@@ -3,6 +3,39 @@
 
 
 
+## v3.278.0 (2026-11-28)
+
+### Bug fixes
+
+* fix(tenant): the AI usage endpoint takes the gateway secret only, unthrottled
+
+Declare X-Internal-Token on both operations and drop session/token authentication and the anonymous throttle, like the gateway's order read: the gateway calls it on every chat turn, and the default AnonIpRateThrottle would have keyed those calls on the relayed shopper address. ([`7dac09b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7dac09b4a1fec7e3869482cff6ede9aa706fc3b2))
+
+* fix(tenant): bound an AI usage report's token counts
+
+An unbounded count reached Postgres as a bigint overflow (500); a ceiling far above any model turn answers it 400. Found by the independent review. ([`7dac09b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7dac09b4a1fec7e3869482cff6ede9aa706fc3b2))
+
+### Features
+
+* feat(tenant): record each store's AI token usage and a monthly budget (#852) ([`7dac09b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7dac09b4a1fec7e3869482cff6ede9aa706fc3b2))
+
+* feat(tenant): record each store's AI token usage and a monthly budget
+
+The agent gateway reports every model turn to the new internal
+/api/v1/tenant/ai-usage endpoint (X-Internal-Token, 404 otherwise) and
+asks it before a turn whether the store may start one. Django keeps the
+only record: AIUsage rows per store, day, feature and model, written by
+one atomic upsert, summed over the calendar month. Tenant gains an
+optional ai_monthly_token_budget (tokens in + out per month); a store
+whose month reached it is exhausted, and the gateway refuses its next
+turn. Empty means no cap.
+
+The AI tab of the store admin shows the budget and the tokens spent this
+month; a store owner sets the budget. No prompt text or customer data is
+stored.
+
+Refs #843, vasilistotskas/grooveshop-agent-gateway#216 ([`7dac09b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7dac09b4a1fec7e3869482cff6ede9aa706fc3b2))
+
 ## v3.277.1 (2026-11-28)
 
 ### Bug fixes

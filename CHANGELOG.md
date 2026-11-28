@@ -3,6 +3,75 @@
 
 
 
+## v3.279.0 (2026-11-28)
+
+### Bug fixes
+
+* fix(builder): declare the 404 an AI app gets on every staff route while its store has AI access off ([`077132f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/077132ff77519d6fed2bab2048e1babe83cfe006))
+
+* fix(builder): an AI app's versions are pruned apart from a person's, and a token issued to no app is refused
+
+An AI app's many small saves shared the person's pool of unreleased checkpoints and could prune the person's frozen draft and named saves; each now has its own limit (BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT). A token without an OAuth client would have counted as a person, with a person's right to publish; it is refused. Found by the security review. ([`077132f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/077132ff77519d6fed2bab2048e1babe83cfe006))
+
+* fix(builder): an AI app ends only its own preview links and has a link limit of its own
+
+A write-scope app could revoke the links a person shared and use up the store's open-link limit; it now ends only the links it made for its person, and app links count against BUILDER_MAX_AGENT_PREVIEW_LINKS apart from people's. The write scope's consent text says it can share previews that expire soon. Found by the security re-review. ([`077132f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/077132ff77519d6fed2bab2048e1babe83cfe006))
+
+* fix(builder): own links by client id, record an app's discard, document every credential
+
+An AI app's preview links are matched on its OAuth client's id, so a
+rename keeps them its own and a namesake app never gets them. An app's
+discard records the draft it leaves as its own version, so its
+save-and-discard cycles never freeze checkpoints in the person's name.
+The schema lists every credential the API takes: the customer token,
+StaffBearer, and the shopper's and staff member's OAuth bearer tokens. ([`077132f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/077132ff77519d6fed2bab2048e1babe83cfe006))
+
+* fix(builder): an app is told by its name, its links by its id; catalogue the new field ([`077132f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/077132ff77519d6fed2bab2048e1babe83cfe006))
+
+### Features
+
+* feat(builder): AI apps edit drafts, credited, and never publish (#855) ([`077132f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/077132ff77519d6fed2bab2048e1babe83cfe006))
+
+* feat(builder): AI app drafts credited to their app, and an AI app never publishes
+
+An AI app a store admin or owner connects to the staff MCP server can now
+edit page builder drafts with its own access token:
+
+- StaffAgentTokenAuthentication names the app (its OAuth client) on the
+  user; tenant.staff_actors.agent_client reads it. The builder's staff
+  views accept the token first and hold it to the store's staff AI switch,
+  the new admin:builder:write scope and the role permission behind it.
+- Every AI draft save, restore and discard first freezes the person's
+  draft it replaces, and the save is a version credited to the app
+  (BuilderVersion.agent, served as `agent` on the version list).
+- require_permission refuses an AI app the publish and delete permissions
+  (403 agent_cannot_publish), covering publish, publish check, publish a
+  version, rollback, page deletion and every schedule write; creating a
+  share-preview link is refused too. delete_page now needs the delete
+  permission.
+- A data migration gives already registered staff clients the new scope. ([`077132f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/077132ff77519d6fed2bab2048e1babe83cfe006))
+
+* feat(builder): AI apps read pages, check a publish, read media and share a short-lived preview
+
+- New staff scope admin:builder:read (builder.view_builderdocument). An AI
+  app reads with it or with admin:builder:write and writes with
+  admin:builder:write alone, so a STAFF member's app reads and never
+  writes. tenant 0081 adds it to the registered staff clients.
+- POST publish/check is open to an AI app with the change permission; a
+  person still needs the publish permission. Publishing stays refused.
+- GET builder/catalogue: the storefront catalogue this store's saves are
+  validated against, as the storefront served it, without the blocks
+  whose store feature is off, plus the document limits from settings.
+  503 storefront_unavailable when there is no catalogue.
+- The media library's staff routes accept an AI app's staff token: it
+  reads the library and every write answers 403 agent_cannot_change_media.
+- An AI app may create a share-preview link: it lives
+  BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS (default 3600) and records the
+  app in BuilderPreviewLink.agent (builder 0014, db_default ""), served
+  as agent on the link.
+
+Refs #843, #841. ([`077132f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/077132ff77519d6fed2bab2048e1babe83cfe006))
+
 ## v3.278.2 (2026-11-28)
 
 ### Bug fixes

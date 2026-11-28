@@ -298,6 +298,22 @@ class CartService:
             order.save(update_fields=["metadata"])
         return moved
 
+    @staticmethod
+    def _orders_awaiting_on(cart: Cart) -> list[Order]:
+        """The orders awaiting an online payment whose lines are in *cart*:
+        its owner's (settlement finds a signed-in order's cart by its user)
+        and the guest orders an earlier sign-in moved to it."""
+        from django.db.models import Q
+
+        from order.models.order import Order
+
+        named = Q(
+            metadata__contains={"cart_snapshot": {"cart_uuid": str(cart.uuid)}}
+        )
+        if cart.user_id is not None:
+            named |= Q(user_id=cart.user_id)
+        return list(Order.objects.awaiting_online_payment().filter(named))
+
     @transaction.atomic
     def merge_carts(self, source_cart: Cart, target_cart: Cart | None = None):
         if not target_cart:
@@ -352,12 +368,13 @@ class CartService:
         repointed = self._repoint_awaiting_orders(
             source_uuid=source_cart.uuid, target_cart=target_cart
         )
-        # Their units are out of ``stock`` already (checkout took them),
-        # so the stock cap below counts them as this cart's: otherwise a
-        # merged line capped at the stock left would lose the shopper's own
-        # units when the settlement takes the order's out of it.
+        # Their units are out of ``stock`` already (checkout took them), as
+        # are those of the target cart's own orders awaiting a payment, so
+        # the stock cap below counts both as this cart's: otherwise a merged
+        # line capped at the stock left would lose the shopper's own units
+        # when a settlement takes an order's out of it.
         held: dict[int, int] = {}
-        for order in repointed:
+        for order in [*repointed, *self._orders_awaiting_on(target_cart)]:
             for product_id, quantity in ordered_cart_quantities(order).items():
                 held[product_id] = held.get(product_id, 0) + quantity
 

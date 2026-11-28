@@ -432,6 +432,36 @@ class TestAGuestWhoSignsInWhilePaying:
 
         assert merged.items.get(product=product).quantity == 1
 
+    def test_the_cap_counts_the_shoppers_own_pending_order_too(self):
+        # The shopper checked out 2 online and has not paid yet: their
+        # cart still holds the 2, and 1 is left in stock. A guest unit
+        # merged in must survive that order's settlement.
+        product = ProductFactory(num_images=0, num_reviews=0, stock=1)
+        user = UserAccountFactory(num_addresses=0)
+        own_cart = CartFactory(user=user, num_cart_items=0)
+        CartItemFactory(cart=own_cart, product=product, quantity=2)
+        pending = OrderFactory(
+            user=user,
+            pay_way=PayWayFactory.create_online_payment("stripe"),
+            status=OrderStatus.PENDING,
+            payment_status=PaymentStatus.PENDING,
+            num_order_items=0,
+            payment_id="pi_own_pending",
+            metadata={"cart_snapshot": {"cart_uuid": str(own_cart.uuid)}},
+        )
+        _ordered(pending, product, 2)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+
+        merged = self._sign_in_with(guest_cart, user)
+        assert merged.items.get(product=product).quantity == 3
+
+        OrderService.handle_payment_succeeded(
+            "pi_own_pending", captured=pending.calculate_order_total_amount()
+        )
+
+        assert merged.items.get(product=product).quantity == 1
+
     def test_a_settled_order_is_left_where_it_was(self):
         product = ProductFactory(num_images=0, num_reviews=0)
         guest_cart = CartFactory(user=None, num_cart_items=0)

@@ -648,14 +648,24 @@ class TenantAdminSerializer(serializers.ModelSerializer):
         }
 
 
+#: A ceiling far above any model turn (the largest context windows are a few
+#: million tokens) that keeps a malformed count a 400 instead of a bigint
+#: overflow in the day's running sum.
+MAX_AI_TOKENS_PER_REPORT = 10**9
+
+
 class AIUsageReportSerializer(serializers.Serializer):
     """One model turn the agent gateway made with a store's AI key."""
 
     schema_name = serializers.CharField(max_length=63)
     feature = serializers.ChoiceField(choices=AIFeature.choices)
     model = serializers.CharField(max_length=128)
-    input_tokens = serializers.IntegerField(min_value=0)
-    output_tokens = serializers.IntegerField(min_value=0)
+    input_tokens = serializers.IntegerField(
+        min_value=0, max_value=MAX_AI_TOKENS_PER_REPORT
+    )
+    output_tokens = serializers.IntegerField(
+        min_value=0, max_value=MAX_AI_TOKENS_PER_REPORT
+    )
 
 
 class AIBudgetSerializer(serializers.Serializer):

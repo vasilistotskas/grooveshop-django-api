@@ -194,6 +194,7 @@ class TestAIUsageEndpoint:
         [
             {"feature": "builder"},
             {"inputTokens": -1},
+            {"outputTokens": 10**9 + 1},
             {"model": ""},
         ],
     )

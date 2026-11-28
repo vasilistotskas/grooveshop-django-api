@@ -35567,9 +35567,11 @@ components:
           maxLength: 128
         inputTokens:
           type: integer
+          maximum: 1000000000
           minimum: 0
         outputTokens:
           type: integer
+          maximum: 1000000000
           minimum: 0
       required:
       - feature

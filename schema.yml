@@ -10586,7 +10586,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/BuilderRevisionConflict'
           description: ''
         '404':
           content:
@@ -10818,7 +10818,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/BuilderRevisionConflict'
           description: ''
         '404':
           content:
@@ -11180,7 +11180,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/BuilderRevisionConflict'
           description: ''
         '404':
           content:
@@ -48956,6 +48956,14 @@ components:
           type: string
           default: ''
           maxLength: 255
+        revisions:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: The draft revision of each named document as its person reviewed
+            it (`draftRevision`), keyed by document. When sent it names exactly the
+            documents, and a draft that moved since is refused with 409 `revision_conflict`.
       required:
       - documents
     PreviewResolveRequest:
@@ -52721,6 +52729,14 @@ components:
           type: string
           default: ''
           maxLength: 255
+        revisions:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: The draft revision of each named document as its person reviewed
+            it (`draftRevision`), keyed by document. When sent it names exactly the
+            documents, and a draft that moved since is refused with 409 `revision_conflict`.
       required:
       - documents
     PublishedIndex:
@@ -53754,6 +53770,14 @@ components:
           type: string
           default: ''
           maxLength: 255
+        revisions:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: The draft revision of each named document as its person reviewed
+            it (`draftRevision`), keyed by document. When sent it names exactly the
+            documents, and a draft that moved since is refused with 409 `revision_conflict`.
       required:
       - documents
       - scheduledFor

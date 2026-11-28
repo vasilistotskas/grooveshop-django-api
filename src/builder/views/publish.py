@@ -26,6 +26,7 @@ from builder.schema import (
     DOCUMENT_INVALID_ERRORS,
     ERRORS,
     NOT_FOUND,
+    REVIEWED_DOCUMENT_ERRORS,
     STORE_UNAVAILABLE,
     TAGS,
 )
@@ -82,7 +83,7 @@ class PublishView(StaffView):
         request=PublishWriteSerializer,
         responses={
             201: ReleaseSerializer,
-            **DOCUMENT_INVALID_ERRORS,
+            **REVIEWED_DOCUMENT_ERRORS,
             **NOT_FOUND,
             **AGENT_REFUSED,
             **STORE_UNAVAILABLE,
@@ -100,6 +101,7 @@ class PublishView(StaffView):
             request.user,
             keys=body.validated_data["documents"],
             note=body.validated_data["note"],
+            reviewed=body.validated_data.get("revisions"),
         )
         return Response(
             ReleaseSerializer(result.release).data,

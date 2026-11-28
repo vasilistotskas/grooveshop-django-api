@@ -11,7 +11,7 @@ nothing, because no public read touches a draft.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -267,6 +267,35 @@ def _conflict(document: BuilderDocument) -> RevisionConflict:
 def _check_revision(document: BuilderDocument, expected: int) -> None:
     if document.draft_revision != expected:
         raise _conflict(document)
+
+
+def check_reviewed(
+    documents: Sequence[BuilderDocument], reviewed: Mapping[str, int] | None
+) -> None:
+    """Refuse to publish, schedule or share a draft that moved since its
+    person reviewed it: *reviewed* is each document's ``draftRevision`` as
+    they saw it, and must name exactly *documents*. An AI app's save that
+    lands between the person's last look and their click is then theirs to
+    see first (409 ``revision_conflict``), never released in their name.
+    The caller holds the documents' locks. ``None`` checks nothing, while
+    the editor that sends it is not yet live (#856)."""
+    if reviewed is None:
+        return
+    if set(reviewed) != {document.key for document in documents}:
+        raise DocumentInvalid(
+            [
+                Issue(
+                    path="/revisions",
+                    code="revisions_mismatch",
+                    message=_(
+                        "Name the reviewed revision of exactly the "
+                        "documents chosen."
+                    ),
+                )
+            ]
+        )
+    for document in documents:
+        _check_revision(document, reviewed[document.key])
 
 
 def _apply_draft(
@@ -677,13 +706,16 @@ def validated_drafts(
     catalogue: storefront.Catalogue,
     *,
     lock: bool = True,
+    reviewed: Mapping[str, int] | None = None,
 ) -> tuple[list[BuilderDocument], dict[str, validation.Validated]]:
     """The locked documents of *keys* with every draft validated in full,
     references included. One problem anywhere is a ``DocumentInvalid``
     listing every problem with its document. The caller holds the
     transaction; ``lock=False`` reads without taking the row locks, for a
-    check that writes nothing."""
+    check that writes nothing. *reviewed* is checked first
+    (``check_reviewed``): a person sees a newer draft before its problems."""
     documents = _publish_documents(keys, lock=lock)
+    check_reviewed(documents, reviewed)
     problems: list[Issue] = []
     checked: dict[str, validation.Validated] = {}
     for document in documents:
@@ -829,7 +861,13 @@ def release_again(note: str) -> BuilderRelease | None:
     return _create_release(None, versions, note=note) if versions else None
 
 
-def publish(user: Any, *, keys: Iterable[str], note: str = "") -> PublishResult:
+def publish(
+    user: Any,
+    *,
+    keys: Iterable[str],
+    note: str = "",
+    reviewed: Mapping[str, int] | None = None,
+) -> PublishResult:
     """Release the drafts of *keys* together, or none of them.
 
     Every draft is validated in full, references included; one problem in
@@ -852,7 +890,9 @@ def publish(user: Any, *, keys: Iterable[str], note: str = "") -> PublishResult:
     catalogue = _catalogue()
     with transaction.atomic():
         _lock_release_sequence()
-        documents, checked = validated_drafts(wanted, catalogue)
+        documents, checked = validated_drafts(
+            wanted, catalogue, reviewed=reviewed
+        )
 
         previous = published_versions()
         versions = dict(previous)

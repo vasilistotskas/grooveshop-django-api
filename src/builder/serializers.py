@@ -133,6 +133,16 @@ class PreviewLinkWriteSerializer(serializers.Serializer):
     note = serializers.CharField(
         max_length=255, required=False, allow_blank=True, default=""
     )
+    revisions = serializers.DictField(
+        child=serializers.IntegerField(min_value=0),
+        required=False,
+        help_text=(
+            "The draft revision of each named document as its person "
+            "reviewed it (`draftRevision`), keyed by document. When sent it "
+            "names exactly the documents, and a draft that moved since is "
+            "refused with 409 `revision_conflict`."
+        ),
+    )
 
 
 class PreviewLinkSerializer(serializers.ModelSerializer):
@@ -453,6 +463,16 @@ class PublishWriteSerializer(serializers.Serializer):
     note = serializers.CharField(
         max_length=255, required=False, allow_blank=True, default=""
     )
+    revisions = serializers.DictField(
+        child=serializers.IntegerField(min_value=0),
+        required=False,
+        help_text=(
+            "The draft revision of each named document as its person "
+            "reviewed it (`draftRevision`), keyed by document. When sent it "
+            "names exactly the documents, and a draft that moved since is "
+            "refused with 409 `revision_conflict`."
+        ),
+    )
 
 
 class RollbackWriteSerializer(serializers.Serializer):
@@ -506,6 +526,16 @@ class ScheduleWriteSerializer(serializers.Serializer):
     scheduled_for = serializers.DateTimeField()
     note = serializers.CharField(
         max_length=255, required=False, allow_blank=True, default=""
+    )
+    revisions = serializers.DictField(
+        child=serializers.IntegerField(min_value=0),
+        required=False,
+        help_text=(
+            "The draft revision of each named document as its person "
+            "reviewed it (`draftRevision`), keyed by document. When sent it "
+            "names exactly the documents, and a draft that moved since is "
+            "refused with 409 `revision_conflict`."
+        ),
     )
 
 

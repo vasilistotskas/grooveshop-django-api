@@ -330,7 +330,7 @@ lock: the draft's `If-Match` revision still decides a save.
 
 `GET catalogue` (`src/builder/views/catalogue.py`,
 `services.offered_catalogue`, any store role) is what an AI app writes blocks
-with: `{catalogue, limits}`. `catalogue` is the body the storefront answered
+with: `{catalogue, limits, languages}`. `catalogue` is the body the storefront answered
 for this store (`Catalogue.payload`, the copy `builder.storefront` holds and
 validates every save against), served as it came (`CatalogueRenderer`: its
 keys are the storefront's and are not camelCased), less every block whose
@@ -339,7 +339,11 @@ store feature is off or unknown here, since a save would refuse it
 `{maxSectionsPerDocument, maxBlocksPerNode, maxDepth, maxDocumentBytes}` from
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,
 `BUILDER_MAX_DEPTH` and `BUILDER_MAX_DOCUMENT_BYTES`; a block's own `limits`
-can only tighten them. No catalogue is `503 storefront_unavailable`, as on a
+can only tighten them. `languages` is `{base, overlays}`: a draft's settings
+are written in `base` (`PARLER_DEFAULT_LANGUAGE_CODE`) and its `i18n` overlay
+holds only `overlays` (the other `available_language_codes()`), the
+platform's, whatever the store's own default language; a client that writes
+texts reads them here. No catalogue is `503 storefront_unavailable`, as on a
 save. The schema declares `catalogue` an open object with `hash` and
 `blocks`: the block shapes are the storefront's.
 

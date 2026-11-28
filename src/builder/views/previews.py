@@ -15,6 +15,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from agent.staff_auth import AgentBuilderAccess
 from builder import (
     preview_links,
     services,
@@ -34,6 +35,7 @@ from builder.rendering import (
     PreviewJSONParser,
 )
 from builder.schema import (
+    AGENT_REFUSED,
     DOCUMENT_INVALID_ERRORS,
     LOCALE_OPENAPI_PARAMETER,
     NOT_FOUND,
@@ -60,7 +62,7 @@ class PreviewResolveView(StaffView):
     parser_classes = [PreviewJSONParser]
     # A POST that stores nothing: ``StoreStaffModelPermissions`` would ask
     # for the ADD permission, so the service asks for VIEW instead.
-    permission_classes = [IsStoreStaff]
+    permission_classes = [AgentBuilderAccess, IsStoreStaff]
 
     @extend_schema(
         tags=TAGS,
@@ -134,6 +136,7 @@ class PreviewLinkListView(StaffView):
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
             **STORE_UNAVAILABLE,
+            **AGENT_REFUSED,
         },
         description=(
             "Freeze the current drafts of the named documents behind a link "

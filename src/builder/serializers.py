@@ -251,6 +251,12 @@ class PreviewResolveSerializer(serializers.Serializer):
 class VersionListSerializer(serializers.ModelSerializer):
     kind = serializers.ChoiceField(choices=VersionKind.choices)
     created_by = serializers.SerializerMethodField()
+    agent = serializers.SerializerMethodField(
+        help_text=(
+            "The AI app that made this version for `createdBy`, by the "
+            "name it had then; null when the person made it."
+        )
+    )
 
     class Meta:
         model = BuilderVersion
@@ -262,6 +268,7 @@ class VersionListSerializer(serializers.ModelSerializer):
             "note",
             "created_at",
             "created_by",
+            "agent",
             "size_bytes",
             "block_types",
             "catalogue_hash",
@@ -271,6 +278,10 @@ class VersionListSerializer(serializers.ModelSerializer):
     @extend_schema_field(StaffSerializer(allow_null=True))
     def get_created_by(self, obj: BuilderVersion) -> dict[str, Any] | None:
         return staff_summary(obj.created_by_staff)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_agent(self, obj: BuilderVersion) -> str | None:
+        return obj.agent or None
 
 
 class VersionDetailSerializer(VersionListSerializer):

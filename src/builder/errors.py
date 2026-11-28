@@ -77,6 +77,19 @@ class RevisionConflict(BuilderError):
     )
 
 
+class AgentCannotPublish(BuilderError):
+    """An AI app asked for what only a person may do: publish, schedule,
+    roll back, delete a page or share a draft. A 403, never a 401: the agent
+    gateway reads a 401 as "connect again"."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    default_code = "agent_cannot_publish"
+    default_detail = _(
+        "An AI app can only edit drafts. Ask a store admin or owner to "
+        "publish or share them."
+    )
+
+
 class PreconditionRequired(BuilderError):
     status_code = status.HTTP_428_PRECONDITION_REQUIRED
     default_code = "precondition_required"

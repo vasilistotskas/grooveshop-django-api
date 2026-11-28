@@ -21,6 +21,7 @@ from builder.models import (
     BuilderRelease,
 )
 from builder.schema import (
+    AGENT_REFUSED,
     DOCUMENT_INVALID_ERRORS,
     ERRORS,
     NOT_FOUND,
@@ -47,6 +48,7 @@ class PublishVersionView(StaffView):
             201: ReleaseSerializer,
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
+            **AGENT_REFUSED,
         },
         description=(
             "Release one stored version of ONE document: the previous "
@@ -80,6 +82,7 @@ class PublishView(StaffView):
             201: ReleaseSerializer,
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
+            **AGENT_REFUSED,
             **STORE_UNAVAILABLE,
         },
         description=(
@@ -112,6 +115,7 @@ class PublishCheckView(StaffView):
             200: PublishCheckSerializer,
             **ERRORS,
             **NOT_FOUND,
+            **AGENT_REFUSED,
             **STORE_UNAVAILABLE,
         },
         description=(
@@ -151,6 +155,7 @@ class RollbackView(StaffView):
             201: ReleaseSerializer,
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
+            **AGENT_REFUSED,
         },
         description=("A new release pointing at the versions of an older one."),
     )

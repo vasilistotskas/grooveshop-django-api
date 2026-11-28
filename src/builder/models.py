@@ -216,6 +216,17 @@ class BuilderVersion(_Immutable):
         ),
     )
     note = models.CharField(_("Note"), max_length=255, blank=True, default="")
+    agent = models.CharField(
+        _("AI app"),
+        max_length=100,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The AI app that made this change for the person named, as it "
+            "was called then; empty when the person made it."
+        ),
+    )
     created_at = models.DateTimeField(_("Created At"), auto_now_add=True)
 
     class Meta(TypedModelMeta):

@@ -38,6 +38,7 @@ from builder.services import (
     _catalogue,
     _issues,
     require_permission,
+    require_person,
 )
 from core.retention import delete_in_batches
 from tenant.staff_actors import staff_id
@@ -60,8 +61,10 @@ def create(
     user: Any, *, keys: list[str], note: str = ""
 ) -> tuple[BuilderPreviewLink, str]:
     """Freeze the current drafts of *keys* behind a new link; returns the
-    link and its token, which exists nowhere else."""
+    link and its token, which exists nowhere else. Never for an AI app:
+    a link shows the drafts to whoever holds it."""
     require_permission(user, CHANGE_PERMISSION)
+    require_person(user)
     wanted = list(dict.fromkeys(keys))
     if not wanted:
         raise _problem(

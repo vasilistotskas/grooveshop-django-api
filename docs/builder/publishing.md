@@ -7,14 +7,14 @@ catalogue, then the write):
 
 | Function | What |
 |---|---|
-| `save_draft` | `If-Match` revision (`0` creates); a stale one is `409 revision_conflict` with `currentRevision`, `updatedBy`, `updatedAt`; saving what is stored changes nothing |
+| `save_draft` | `If-Match` revision (`0` creates); a stale one is `409 revision_conflict` with `currentRevision`, `updatedBy`, `updatedAt`; saving what is stored changes nothing; an AI app's save is also a `checkpoint` version credited to it, after the person's draft it replaces (see "AI apps") |
 | `create_checkpoint` | A named save; the same content is the same version; older unreleased checkpoints and restores beyond the setting are pruned |
-| `restore_version` | Back as the draft (revision + 1), not validated; records a `restore` version naming the source number (nothing new when the newest version already holds that content) |
-| `discard_draft` | The draft becomes the published version |
+| `restore_version` | Back as the draft (revision + 1), not validated; records a `restore` version naming the source number (nothing new when the newest version already holds that content); an AI app's keeps the draft it replaces first |
+| `discard_draft` | The draft becomes the published version; an AI app's keeps the draft it throws away first |
 | `publish` | Validates every named draft (references included), reports every problem with its `document`, creates the versions, one release, one transaction, per-store advisory lock for the release number; `nothing_to_publish` when nothing changed |
 | `rollback` | A new release with an older release's map |
 | `publish_version` | A new release that repoints ONE key at one of its stored versions and leaves every other document and the draft alone; its references must exist (`reference_not_found`), `nothing_to_publish` when it is already the published one; the document counts as published only if its draft is exactly that version |
-| `delete_page` | A released page leaves the store with a new release; a page another released document links to is `page_in_use` |
+| `delete_page` | The delete permission (`builder.delete_builderdocument`); a released page leaves the store with a new release; a page another released document links to is `page_in_use` |
 
 ## What a release moves
 
@@ -32,7 +32,9 @@ own content** (`draft`, `i18n`, `data`, `theme`, `groups`, `page`,
 `versions`): its keys are the storefront's and travel untouched
 (`src/builder/rendering.py`).
 
-Staff (`StoreStaffModelPermissions`):
+Staff (`StoreStaffModelPermissions`), with a person's credentials (the
+editor's `StaffBearer` session, a staff API token, the admin session) or an
+AI app's staff access token (see "AI apps"):
 
 | Route | |
 |---|---|
@@ -96,6 +98,9 @@ storefront needs no schema of its own for a refusal:
 - `404` (`not_found`, `preview_link_expired`, ...), `503`
   (`storefront_unavailable`) and `428` (`precondition_required`): the plain
   `{detail, code}`.
+- `403 agent_cannot_publish`, the plain body, on every operation an AI app
+  is refused (publish, publish check, publish a version, rollback, delete a
+  page, the four schedule writes, create a share link).
 - `409`: `BuilderRevisionConflict {code: revision_conflict, currentRevision,
   updatedBy, updatedAt}` on every operation that takes `If-Match`;
   `BuilderMediaInUse {code: media_in_use, usedBy}` on deleting an asset;
@@ -108,6 +113,44 @@ or a JSON body that does not satisfy the declared schema fails the test
 that provoked it. A declared answer that is not JSON is not judged by its
 body. So a new operation or a new refusal that a test reaches cannot go
 undeclared.
+
+## AI apps
+
+A store's admin or owner can connect an AI app (Claude, ChatGPT) to the
+store's staff MCP server and let it edit the pages' drafts
+(``docs/api-staff-identity.md``, "AI apps"). It calls these same routes with
+its own access token, never with the person's session, and it edits drafts
+only.
+
+- **What it needs.** The store's ``staff_ai_access`` switch (off: 404), the
+  ``admin:builder:write`` scope granted on the consent page, and the role
+  permission behind it, ``builder.change_builderdocument`` (ADMIN and OWNER;
+  a STAFF member's app gets 403): ``agent.staff_auth.AgentBuilderAccess``,
+  first in every staff view's permissions. The role is read without
+  ``has_perm``'s superuser short-circuit. The media routes are not staff
+  views and answer its token 401.
+- **It never publishes.** ``services.require_permission`` refuses an AI app
+  the publish and delete permissions (``AGENT_REFUSED_PERMISSIONS``) with
+  ``403 agent_cannot_publish`` before anything is read, so every path that
+  releases or schedules is covered by the one check: publish, publish check,
+  publish a version, rollback, deleting a page (a release when the page is
+  released), and scheduling, rescheduling, cancelling or acknowledging a
+  schedule. ``preview_links.create`` refuses it too (``require_person``).
+  Presence and the live preview stay open.
+- **Every write is credited and can be undone.** Its draft save, restore and
+  discard first freeze the draft they replace as a ``checkpoint``, unless the
+  newest version already holds it (``_keep_before_agent``), credited to who
+  saved that draft, as a person: every AI write leaves a version equal to the
+  draft, so a draft no version holds was saved by a person. The save itself
+  is then a ``checkpoint`` version, the restore its ``restore`` version; both
+  carry ``agent``, the app's name, with ``created_by_staff_id`` the person.
+  ``GET documents/<key>/versions`` answers ``agent`` (``null`` for a person),
+  so the history can say "AI via <agent>". Each write can make two versions,
+  and both count against ``BUILDER_UNRELEASED_CHECKPOINTS_KEPT``.
+- **What the check costs.** The frozen draft is validated against the
+  current catalogue, so its restore and discard fetch the catalogue too (a
+  person's do not), and a stored draft that no longer validates refuses the
+  app's write (``400 invalid_document``).
 
 ## The live preview
 
@@ -190,6 +233,8 @@ to someone without an account:
   `BUILDER_PREVIEW_LINK_TTL_SECONDS`; `BUILDER_MAX_PREVIEW_LINKS` may be open
   at once (`too_many_preview_links`) and a link takes at most
   `BUILDER_PREVIEW_MAX_DOCUMENTS` documents.
+- An AI app may not create one (`403 agent_cannot_publish`): a link hands the
+  drafts to whoever holds it.
 - `GET preview-links` lists the open ones (no token), `DELETE
   preview-links/<id>` revokes one at once (the change permission; STAFF may
   list).

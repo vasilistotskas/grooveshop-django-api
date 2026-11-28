@@ -1363,6 +1363,9 @@ msgctxt "legal acceptance source"
 msgid "AI agent checkout"
 msgstr "Αγορά μέσω πράκτορα AI"
 
+msgid "AI app"
+msgstr "Εφαρμογή AI"
+
 msgid "AI tokens this month"
 msgstr "Tokens AI αυτόν τον μήνα"
 
@@ -1796,6 +1799,9 @@ msgstr "Ποσό που επιστράφηκε"
 
 msgid "Amount to be Collected"
 msgstr "Ποσό προς Είσπραξη"
+
+msgid "An AI app can only edit drafts. Ask a store admin or owner to publish or share them."
+msgstr "Μια εφαρμογή AI μπορεί μόνο να επεξεργάζεται πρόχειρα. Ζητήστε από έναν διαχειριστή ή τον ιδιοκτήτη του καταστήματος να τα δημοσιεύσει ή να τα κοινοποιήσει."
 
 msgid "An IP address is not a store domain; use a host name."
 msgstr "Μια διεύθυνση IP δεν είναι domain καταστήματος· χρησιμοποιήστε όνομα host."
@@ -4713,6 +4719,9 @@ msgstr "Κέρδος"
 
 msgid "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 msgstr "Επεξεργαστείτε απευθείας το «Locker External ID» για να παρακάμψετε το locker σε δοκιμές stage (π.χ. ορίστε το σε «4» σύμφωνα με τις οδηγίες stage της BoxNow)."
+
+msgid "Edit drafts of the store's pages (never publish them)"
+msgstr "Επεξεργασία των πρόχειρων των σελίδων του καταστήματος (χωρίς ποτέ δημοσίευση)"
 
 msgid "Edit storefront"
 msgstr "Επεξεργασία καταστήματος"
@@ -14830,6 +14839,9 @@ msgstr "Το voucher ACS ακυρώθηκε."
 
 msgid "The AI API key must contain only printable ASCII characters with no spaces."
 msgstr "Το κλειδί API AI πρέπει να περιέχει μόνο εκτυπώσιμους χαρακτήρες ASCII χωρίς κενά."
+
+msgid "The AI app that made this change for the person named, as it was called then; empty when the person made it."
+msgstr "Η εφαρμογή AI που έκανε αυτή την αλλαγή για λογαριασμό του προσώπου που αναφέρεται, με το όνομα που είχε τότε· κενό όταν την έκανε το ίδιο το πρόσωπο."
 
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 msgstr "Ο πάροχος AI που χρησιμοποιείται από τον βοηθό συνομιλίας και τα εργαλεία AI του δημιουργού σελίδων αυτού του καταστήματος. Επιλέγεται από τη λίστα της πλατφόρμας (ποτέ αυθαίρετη διεύθυνση URL). Αφήστε το κενό για να απενεργοποιήσετε τις λειτουργίες AI."

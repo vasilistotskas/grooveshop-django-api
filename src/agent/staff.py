@@ -43,6 +43,9 @@ SCOPE_STAFF_CATALOG_READ = "admin:catalog:read"
 SCOPE_STAFF_CUSTOMERS_READ = "admin:customers:read"
 SCOPE_STAFF_REVIEWS_READ = "admin:reviews:read"
 SCOPE_STAFF_MESSAGES_READ = "admin:messages:read"
+# Drafts of the page builder only: an AI app never publishes
+# (``builder.services.require_permission``).
+SCOPE_STAFF_BUILDER_WRITE = "admin:builder:write"
 
 # The Django permission each scope stands for. A tool answers only when
 # the token holds the scope AND the caller's role holds the permission.
@@ -54,6 +57,7 @@ STAFF_SCOPE_PERMISSIONS: dict[str, str] = {
     SCOPE_STAFF_CUSTOMERS_READ: "user.view_useraccount",
     SCOPE_STAFF_REVIEWS_READ: "product.view_productreview",
     SCOPE_STAFF_MESSAGES_READ: "contact.view_contact",
+    SCOPE_STAFF_BUILDER_WRITE: "builder.change_builderdocument",
 }
 
 # Asked for by Claude's hosted apps on every authorization. allauth
@@ -75,6 +79,9 @@ STAFF_SCOPE_DISPLAY: dict[str, StrOrPromise] = {
     SCOPE_STAFF_CUSTOMERS_READ: _("View customers"),
     SCOPE_STAFF_REVIEWS_READ: _("View product reviews"),
     SCOPE_STAFF_MESSAGES_READ: _("View contact messages"),
+    SCOPE_STAFF_BUILDER_WRITE: _(
+        "Edit drafts of the store's pages (never publish them)"
+    ),
     SCOPE_OFFLINE_ACCESS: _("Stay connected until you disconnect"),
 }
 

@@ -16,7 +16,9 @@
   `catalogue_hash`, `content_hash` (sha256 of the canonical encoding) and
   `size_bytes`. `kind` is `checkpoint` (a named save), `publish` or `restore` (a
   restored version; `restored_from` is the number it restores, `null` for
-  every other kind).
+  every other kind). `agent` names the AI app that made the version for
+  `created_by_staff_id` (the app's OAuth client name at the time, a snapshot,
+  since a client can be renamed or deleted); empty when the person made it.
 - `BuilderRelease`: immutable, a monotonic `number` and a map
   `{document key: version id}`. It is the only thing the public storefront
   reads. A publish is the previous release's map with the published keys
@@ -26,8 +28,9 @@
   document, node path), rebuilt on every release, so the product, category
   and page admins can say where a thing is used.
 
-Autosaves never create versions. Restoring a version always lands as a
-draft. Staff are public-schema identities, so every actor column is a plain
+A person's autosaves never create versions; an AI app's draft saves do
+(`docs/builder/publishing.md`, "AI apps"). Restoring a version always lands
+as a draft. Staff are public-schema identities, so every actor column is a plain
 id read through `StaffActor`.
 
 ## A document

@@ -29,6 +29,7 @@ from builder.models import (
     DocumentKind,
 )
 from builder.schema import (
+    AGENT_REFUSED,
     DOCUMENT_INVALID_ERRORS,
     ERRORS,
     IF_MATCH,
@@ -119,6 +120,7 @@ class DocumentView(StaffView):
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
             **REVISION_ERRORS,
+            **AGENT_REFUSED,
         },
         description="Delete a page. A released page leaves the store with a "
         "new release; a page another released document links to is refused "

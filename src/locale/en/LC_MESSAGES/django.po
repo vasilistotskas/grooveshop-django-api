@@ -1358,6 +1358,9 @@ msgctxt "legal acceptance source"
 msgid "AI agent checkout"
 msgstr "AI agent checkout"
 
+msgid "AI app"
+msgstr "AI app"
+
 msgid "AI tokens this month"
 msgstr "AI tokens this month"
 
@@ -1791,6 +1794,9 @@ msgstr "Amount refunded"
 
 msgid "Amount to be Collected"
 msgstr "Amount to be Collected"
+
+msgid "An AI app can only edit drafts. Ask a store admin or owner to publish or share them."
+msgstr "An AI app can only edit drafts. Ask a store admin or owner to publish or share them."
 
 msgid "An IP address is not a store domain; use a host name."
 msgstr "An IP address is not a store domain; use a host name."
@@ -4708,6 +4714,9 @@ msgstr "Earn"
 
 msgid "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 msgstr "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
+
+msgid "Edit drafts of the store's pages (never publish them)"
+msgstr "Edit drafts of the store's pages (never publish them)"
 
 msgid "Edit storefront"
 msgstr "Edit storefront"
@@ -14828,6 +14837,9 @@ msgstr "The ACS voucher was cancelled."
 
 msgid "The AI API key must contain only printable ASCII characters with no spaces."
 msgstr "The AI API key must contain only printable ASCII characters with no spaces."
+
+msgid "The AI app that made this change for the person named, as it was called then; empty when the person made it."
+msgstr "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 msgstr "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."

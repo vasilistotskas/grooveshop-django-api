@@ -403,6 +403,33 @@ class TestEveryErrorStatusIsTyped:
         assert again.status_code == status.HTTP_409_CONFLICT
         assert again.json()["code"] == "schedule_not_pending"
 
+    def test_what_an_ai_app_is_refused_declares_its_403(self, openapi_schema):
+        """``agent_cannot_publish`` is answered by the view, so each
+        operation that answers it declares it."""
+        declared = {
+            (method, path)
+            for path, operations in openapi_schema["paths"].items()
+            if path.startswith("/api/v1/builder/")
+            for method, operation in operations.items()
+            if method != "parameters" and "403" in operation["responses"]
+        }
+
+        assert declared == {
+            ("post", "/api/v1/builder/publish"),
+            ("post", "/api/v1/builder/publish/check"),
+            (
+                "post",
+                "/api/v1/builder/documents/{key}/versions/{number}/publish",
+            ),
+            ("post", "/api/v1/builder/rollback"),
+            ("delete", "/api/v1/builder/documents/{key}"),
+            ("post", "/api/v1/builder/schedules"),
+            ("patch", "/api/v1/builder/schedules/{id}"),
+            ("delete", "/api/v1/builder/schedules/{id}"),
+            ("post", "/api/v1/builder/schedules/{id}/acknowledge"),
+            ("post", "/api/v1/builder/preview-links"),
+        }
+
     def test_every_operation_with_if_match_declares_both_refusals(
         self, openapi_schema
     ):

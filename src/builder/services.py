@@ -29,6 +29,7 @@ from builder import (
     validation,
 )
 from builder.errors import (
+    AgentCannotPublish,
     DocumentInvalid,
     Issue,
     NotFoundError,
@@ -48,18 +49,48 @@ from builder.models import (
     kind_of_key,
 )
 from core.storefront import StorefrontUnavailable
+from tenant.auth_backends import TenantRolePermissionBackend
 from tenant.features import feature_on
-from tenant.staff_actors import staff_id
+from tenant.staff_actors import StaffRef, agent_client, staff_id
 
 VIEW_PERMISSION = "builder.view_builderdocument"
 CHANGE_PERMISSION = "builder.change_builderdocument"
 PUBLISH_PERMISSION = "builder.add_builderrelease"
+DELETE_PERMISSION = "builder.delete_builderdocument"
+
+#: What an AI app is refused whatever its person's role: each of these
+#: changes what visitors see (deleting a released page is a release too).
+AGENT_REFUSED_PERMISSIONS = frozenset({PUBLISH_PERMISSION, DELETE_PERMISSION})
 
 #: ``If-Match`` of a document that does not exist yet.
 NEW_DOCUMENT_REVISION = 0
 
 
+def require_person(user: Any) -> None:
+    """Refuse an AI app what only a person may do (``agent_cannot_publish``).
+
+    An AI app edits drafts and nothing more: a release, a schedule, a
+    rollback, a page deletion or a share link puts its work in front of
+    someone, and that stays a person's decision.
+    """
+    if agent_client(user) is not None:
+        raise AgentCannotPublish()
+
+
 def require_permission(user: Any, permission: str) -> None:
+    """*user* may do what *permission* names, or the request is refused.
+
+    An AI app's token is refused every permission in
+    ``AGENT_REFUSED_PERMISSIONS``, and the rest is decided by its person's
+    store role alone: ``has_perm``'s superuser short-circuit would hand a
+    platform superuser's AI app every permission (``agent.staff``).
+    """
+    if agent_client(user) is not None:
+        if permission in AGENT_REFUSED_PERMISSIONS:
+            require_person(user)
+        if not TenantRolePermissionBackend().has_perm(user, permission):
+            raise PermissionDenied
+        return
     if not user.has_perm(permission):
         raise PermissionDenied
 
@@ -272,8 +303,13 @@ def save_draft(
     publish: a product deleted since is not the merchant's mistake).
     Saving what is already stored changes nothing, so a repeated autosave
     does not move the revision.
+
+    An AI app's save is also recorded as a version credited to it, after
+    the person's draft it replaces (``_keep_before_agent``): the history
+    shows what the app changed, and each change can be undone.
     """
     require_permission(user, CHANGE_PERMISSION)
+    agent = agent_client(user) is not None
     kind = kind_of_key(key)
     catalogue = _catalogue()
     validated = _validated(key, draft, i18n, catalogue)
@@ -296,6 +332,8 @@ def save_draft(
                 document.draft, document.draft_i18n
             ) == validation.encode(validated.data, validated.i18n):
                 return document
+            if agent:
+                _keep_before_agent(document, catalogue)
         _apply_draft(
             user,
             document,
@@ -304,6 +342,16 @@ def save_draft(
             catalogue_hash=catalogue.hash,
         )
         document.save()
+        if agent:
+            _new_version(
+                user,
+                document,
+                validated,
+                kind=VersionKind.CHECKPOINT,
+                note="",
+                catalogue_hash=catalogue.hash,
+            )
+            prune_unreleased_checkpoints(document)
     return document
 
 
@@ -334,7 +382,32 @@ def _new_version(
         content_hash=validated.content_hash,
         size_bytes=validated.size_bytes,
         created_by_staff_id=staff_id(user),
+        agent=agent_client(user) or "",
         note=note,
+    )
+
+
+def _keep_before_agent(
+    document: BuilderDocument, catalogue: storefront.Catalogue
+) -> None:
+    """Freeze the draft an AI app is about to replace, unless the newest
+    version already holds it, so the person can always go back to their own
+    work.
+
+    It is credited to whoever saved the draft last, as a person: every AI
+    write leaves a version equal to the draft, so a draft no version holds
+    was last saved by a person. The caller holds the document's lock.
+    """
+    person = document.updated_by_staff_id
+    _new_version(
+        StaffRef(person) if person is not None else None,
+        document,
+        _validated(
+            document.key, document.draft, document.draft_i18n, catalogue
+        ),
+        kind=VersionKind.CHECKPOINT,
+        note="",
+        catalogue_hash=catalogue.hash,
     )
 
 
@@ -403,8 +476,11 @@ def restore_version(
     already holds that content nothing new is recorded, like a named save of
     unchanged content. It is not checked against the catalogue: the
     storefront may have moved on since, and the editor upgrades old blocks
-    when it opens the draft; publishing validates."""
+    when it opens the draft; publishing validates. An AI app's restore keeps
+    the draft it replaces first (``_keep_before_agent``), which is checked
+    against the catalogue."""
     require_permission(user, CHANGE_PERMISSION)
+    catalogue = _catalogue() if agent_client(user) is not None else None
     with transaction.atomic():
         document = _locked(key)
         _check_revision(document, expected_revision)
@@ -413,6 +489,8 @@ def restore_version(
         ).first()
         if version is None:
             raise NotFoundError(_("There is no such version."))
+        if catalogue is not None:
+            _keep_before_agent(document, catalogue)
         _apply_draft(
             user,
             document,
@@ -422,7 +500,8 @@ def restore_version(
         )
         document.save()
         latest = document.versions.order_by("-number").first()
-        if latest is None or latest.content_hash != version.content_hash:
+        recorded = latest is None or latest.content_hash != version.content_hash
+        if recorded:
             BuilderVersion.objects.create(
                 document=document,
                 number=(latest.number if latest else 0) + 1,
@@ -435,8 +514,10 @@ def restore_version(
                 content_hash=version.content_hash,
                 size_bytes=version.size_bytes,
                 created_by_staff_id=staff_id(user),
+                agent=agent_client(user) or "",
                 restored_from=version.number,
             )
+        if recorded or catalogue is not None:
             prune_unreleased_checkpoints(document)
     return document
 
@@ -445,11 +526,16 @@ def discard_draft(
     user: Any, *, key: str, expected_revision: int
 ) -> BuilderDocument:
     """Throw the draft away: it becomes what is published (empty for a
-    document never published)."""
+    document never published). An AI app's discard keeps the draft it
+    throws away first (``_keep_before_agent``)."""
     require_permission(user, CHANGE_PERMISSION)
+    catalogue = _catalogue() if agent_client(user) is not None else None
     with transaction.atomic():
         document = _locked(key)
         _check_revision(document, expected_revision)
+        if catalogue is not None:
+            _keep_before_agent(document, catalogue)
+            prune_unreleased_checkpoints(document)
         version_id = published_versions().get(key)
         version = BuilderVersion.objects.filter(pk=version_id).first()
         _apply_draft(
@@ -813,7 +899,7 @@ def delete_page(user: Any, *, key: str, expected_revision: int) -> None:
     """Delete a page. One that is released leaves the store with a new
     release, in the same transaction; a page another released document
     links to is refused."""
-    require_permission(user, CHANGE_PERMISSION)
+    require_permission(user, DELETE_PERMISSION)
     if kind_of_key(key) is not DocumentKind.PAGE:
         raise DocumentInvalid(
             [

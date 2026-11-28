@@ -9227,6 +9227,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/builder/documents/{key}/checkpoint:
     post:
       operationId: api_v1_builder_documents_checkpoint_create
@@ -9540,6 +9546,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -10238,6 +10250,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/builder/preview-links/{id}:
     delete:
       operationId: api_v1_builder_preview_links_destroy
@@ -10451,6 +10469,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '503':
           content:
             application/json:
@@ -10498,6 +10522,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -10656,6 +10686,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/builder/schedules:
     get:
       operationId: api_v1_builder_schedules_list
@@ -10769,6 +10805,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
         '503':
           content:
             application/json:
@@ -10854,6 +10896,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
     delete:
       operationId: api_v1_builder_schedules_destroy
       description: Cancel a pending schedule (it stays listed as `cancelled`); 409
@@ -10893,6 +10941,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -10938,6 +10992,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -55906,6 +55966,12 @@ components:
           - $ref: '#/components/schemas/Staff'
           nullable: true
           readOnly: true
+        agent:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The AI app that made this version for `createdBy`, by the name
+            it had then; null when the person made it.
         sizeBytes:
           type: integer
           readOnly: true
@@ -55930,6 +55996,7 @@ components:
           title: Αναφορές
           description: '{είδος: {αναγνωριστικό στόχου: [δείκτες κόμβων]}}'
       required:
+      - agent
       - blockTypes
       - catalogueHash
       - createdAt
@@ -55975,6 +56042,12 @@ components:
           - $ref: '#/components/schemas/Staff'
           nullable: true
           readOnly: true
+        agent:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The AI app that made this version for `createdBy`, by the name
+            it had then; null when the person made it.
         sizeBytes:
           type: integer
           readOnly: true
@@ -55993,6 +56066,7 @@ components:
           readOnly: true
           title: Αποτύπωμα καταλόγου
       required:
+      - agent
       - blockTypes
       - catalogueHash
       - createdAt

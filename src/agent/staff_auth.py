@@ -20,9 +20,15 @@ from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import BasePermission
 
-from agent.staff import role_permission_holds, store_staff_mcp_resource
-from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
+from agent.staff import (
+    SCOPE_STAFF_BUILDER_WRITE,
+    role_permission_holds,
+    store_staff_mcp_resource,
+)
+from tenant.auth_backends import AGENT_CLIENT_ATTR, PLATFORM_IDENTITY_ATTR
 from tenant.membership import get_current_tenant, get_membership
+from tenant.permissions import IsStaffAiAccessEnabled
+from tenant.staff_actors import agent_client
 
 # The challenge realm the gateway reads a 401 by, as for the shoppers'
 # ``realm="agent"``.
@@ -48,7 +54,9 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
 
     The user comes back stamped with ``PLATFORM_IDENTITY_ATTR``, as from
     the admin login and the staff API token, so the role backend answers
-    for it.
+    for it, and with ``AGENT_CLIENT_ATTR``: the name of the AI app the
+    token was issued to (its id when it registered no name), so what the
+    app writes is credited to it (``tenant.staff_actors.agent_client``).
     """
 
     def authenticate(self, request) -> tuple[Any, Any] | None:
@@ -63,6 +71,8 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
             # the user table of the store's schema holds its customers.
             user = orequest.user
             resources = access_token.get_resources() if access_token else []
+            client = access_token.client if access_token else None
+            app = (client.name.strip() or client.id) if client else None
         if access_token is None or user is None:
             return None
         if resources != [store_staff_mcp_resource()]:
@@ -72,6 +82,7 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
         setattr(user, PLATFORM_IDENTITY_ATTR, True)
         if get_membership(user, get_current_tenant()) is None:
             raise AuthenticationFailed("Not a member of this store's team.")
+        setattr(user, AGENT_CLIENT_ATTR, app)
         return user, access_token
 
     def authenticate_header(self, request) -> str:
@@ -100,4 +111,26 @@ class HasStaffScope(BasePermission):
             and user.is_authenticated
             and scope in granted_scopes(request)
             and role_permission_holds(user, scope)
+        )
+
+
+class AgentBuilderAccess(BasePermission):
+    """What an AI app's token must hold on the page builder's staff routes.
+
+    A request that is not an AI app's passes untouched: a person is judged
+    by the view's own permission. An AI app also needs the store's
+    ``staff_ai_access`` switch on (404 otherwise, like the rest of the
+    staff surface), ``admin:builder:write`` granted on the consent page,
+    and its person's role holding the permission behind it. The builder's
+    services then refuse it every publish
+    (``builder.services.require_permission``).
+    """
+
+    def has_permission(self, request, view) -> bool:
+        if agent_client(request.user) is None:
+            return True
+        return (
+            IsStaffAiAccessEnabled().has_permission(request, view)
+            and SCOPE_STAFF_BUILDER_WRITE in granted_scopes(request)
+            and role_permission_holds(request.user, SCOPE_STAFF_BUILDER_WRITE)
         )

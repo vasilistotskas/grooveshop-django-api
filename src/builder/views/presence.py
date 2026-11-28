@@ -10,6 +10,7 @@ from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from agent.staff_auth import AgentBuilderAccess
 from builder import (
     services,
 )
@@ -27,7 +28,7 @@ class PresenceView(StaffView):
     """Who else has a document open: a heartbeat, and sign-out."""
 
     # Nothing is stored in the database; the service asks for VIEW.
-    permission_classes = [IsStoreStaff]
+    permission_classes = [AgentBuilderAccess, IsStoreStaff]
 
     @extend_schema(
         tags=TAGS,

@@ -7,7 +7,7 @@ order was no longer unpaid while the cart still held its lines: a checkout
 landing in that gap created a second payable order.
 
 Every online settlement path therefore locks the order's cart FIRST
-(:func:`lock_cart_for_order_id` or :func:`lock_cart_for_order_fields`),
+(:func:`lock_cart_for_order_id`),
 then locks the order row, and calls :func:`clear_locked_cart_for_order`
 inside the same transaction when it transitions the order to paid. Because
 checkout (``OrderService._create_order_locked``) and stock reservation
@@ -62,42 +62,61 @@ def _cart_queryset(*, user_id: int | None, metadata: Mapping[str, Any] | None):
     return Cart.objects.filter(uuid=cart_uuid)
 
 
-def lock_cart_for_order_fields(
-    *, user_id: int | None, metadata: Mapping[str, Any] | None
+def _lock_cart_named_by(
+    user_id: int | None, metadata: Mapping[str, Any] | None
 ) -> Cart | None:
-    """Lock the cart an order was built from, or return ``None`` if gone.
-
-    Must run inside ``transaction.atomic()`` BEFORE locking the ``Order``
-    row so settlement takes locks in the same order as checkout
-    (cart, then order).
-    """
     qs = _cart_queryset(user_id=user_id, metadata=metadata)
     if qs is None:
         return None
     return qs.select_for_update().first()
 
 
+def _cart_key(row: Mapping[str, Any]) -> tuple[int | None, UUID | None]:
+    if row["user_id"] is not None:
+        return row["user_id"], None
+    return None, _cart_uuid(row["metadata"])
+
+
 def lock_cart_for_order_id(order_id: int | str) -> Cart | None:
-    """Look up *order_id* without locking it, then lock its cart row.
+    """Lock the cart *order_id* names, or return ``None`` if it has none.
 
     Must run inside ``transaction.atomic()`` BEFORE locking the ``Order``
-    row so settlement takes locks in the same order as checkout
-    (cart, then order).
+    row, so settlement takes locks in the same order as checkout (cart,
+    then order).
+
+    The order is read without a lock, so the cart it names can change while
+    this waits for that cart: a guest who signs in meanwhile has the guest
+    cart merged into their own and deleted, and the merge moves the order to
+    the merged cart (``CartService.merge_carts``). The wait then ends with
+    no row. So the order is read again once its cart is locked (READ
+    COMMITTED: the read sees the merge's commit), and the lock follows a cart
+    that moved. A merge moves an order once, from the guest's cart to the
+    shopper's, which no later merge deletes; a cart that moves again is an
+    error, never a settlement without its cart.
     """
     from order.models.order import Order
 
-    try:
-        row = (
-            Order.objects.filter(pk=order_id)
-            .values("user_id", "metadata")
-            .first()
-        )
-    except TypeError, ValueError:
-        return None
-    if row is None:
-        return None
-    return lock_cart_for_order_fields(
-        user_id=row["user_id"], metadata=row["metadata"]
+    def read() -> Mapping[str, Any] | None:
+        try:
+            return (
+                Order.objects.filter(pk=order_id)
+                .values("user_id", "metadata")
+                .first()
+            )
+        except TypeError, ValueError:
+            return None
+
+    row = read()
+    for _ in range(2):
+        if row is None:
+            return None
+        cart = _lock_cart_named_by(row["user_id"], row["metadata"])
+        locked_key = _cart_key(row)
+        row = read()
+        if row is None or _cart_key(row) == locked_key:
+            return cart
+    raise RuntimeError(
+        f"order {order_id}'s cart moved more than once while settling"
     )
 
 
@@ -195,7 +214,5 @@ def clear_cart_for_order(order: Order) -> None:
     :func:`clear_locked_cart_for_order` inside their own transaction.
     """
     with transaction.atomic():
-        cart = lock_cart_for_order_fields(
-            user_id=order.user_id, metadata=order.metadata
-        )
+        cart = lock_cart_for_order_id(order.pk)
         clear_locked_cart_for_order(order, cart)

@@ -146,6 +146,10 @@ def wait_for_a_blocked_backend(timeout: float) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         with connection.cursor() as cursor:
+            # Inside a transaction PostgreSQL keeps the first statistics
+            # snapshot it read (``stats_fetch_consistency``), so a caller
+            # polling while it holds the lock would never see the waiter.
+            cursor.execute("SELECT pg_stat_clear_snapshot()")
             cursor.execute(
                 "SELECT count(*) FROM pg_stat_activity "
                 "WHERE datname = current_database() "

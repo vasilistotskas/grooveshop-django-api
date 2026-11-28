@@ -76,7 +76,7 @@ from order.models.order import (
 from order.models.stock_reservation import StockReservation
 from order.payments.cart_clear import (
     clear_locked_cart_for_order,
-    lock_cart_for_order_fields,
+    lock_cart_for_order_id,
 )
 from order.payments.payment import (
     StripePaymentProvider,
@@ -2641,9 +2641,7 @@ class OrderService:
                 payment_intent_id, captured=captured, metadata=metadata
             )
             return None
-        locked_cart = lock_cart_for_order_fields(
-            user_id=target["user_id"], metadata=target["metadata"]
-        )
+        locked_cart = lock_cart_for_order_id(target["pk"])
         order = orders.filter(pk=target["pk"]).first()
         if order is None:
             logger.error(

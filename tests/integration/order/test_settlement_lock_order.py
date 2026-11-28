@@ -81,3 +81,31 @@ def test_a_checkout_session_read_back_locks_the_cart_first(stripe_order):
             captured=stripe_order.calculate_order_total_amount(),
         )
     _assert_cart_then_order(ctx.captured_queries)
+
+
+def test_a_sign_in_merge_locks_the_carts_before_the_orders():
+    from unittest.mock import MagicMock
+
+    from django.test import RequestFactory
+
+    from cart.services import CartService
+
+    product = ProductFactory(num_images=0, num_reviews=0)
+    guest_cart = CartFactory(user=None, num_cart_items=0)
+    CartItemFactory(cart=guest_cart, product=product, quantity=1)
+    OrderFactory(
+        user=None,
+        pay_way=PayWayFactory.create_online_payment("stripe"),
+        status=OrderStatus.PENDING,
+        payment_status=PaymentStatus.PENDING,
+        num_order_items=0,
+        metadata={"cart_snapshot": {"cart_uuid": str(guest_cart.uuid)}},
+    )
+    request = RequestFactory().get("/")
+    request.user = UserAccountFactory(num_addresses=0)
+    request.META["HTTP_X_CART_ID"] = str(guest_cart.uuid)
+    request.session = MagicMock()
+
+    with CaptureQueriesContext(connection) as ctx:
+        CartService(request=request)
+    _assert_cart_then_order(ctx.captured_queries)

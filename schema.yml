@@ -31352,6 +31352,12 @@ paths:
         the agent gateway only: it must send the shared secret in `X-Internal-Token`;
         any other caller gets 404.'
       parameters:
+      - in: header
+        name: X-Internal-Token
+        schema:
+          type: string
+        description: The agent gateway's shared secret. A request without it is answered
+          404.
       - in: query
         name: schemaName
         schema:
@@ -31360,7 +31366,6 @@ paths:
       tags:
       - Tenant
       security:
-      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -31374,6 +31379,13 @@ paths:
       description: 'Records one model turn made with the store''s own AI key and answers
         the month after it. For the agent gateway only: it must send the shared secret
         in `X-Internal-Token`; any other caller gets 404.'
+      parameters:
+      - in: header
+        name: X-Internal-Token
+        schema:
+          type: string
+        description: The agent gateway's shared secret. A request without it is answered
+          404.
       tags:
       - Tenant
       requestBody:
@@ -31389,7 +31401,6 @@ paths:
               $ref: '#/components/schemas/AIUsageReportRequest'
         required: true
       security:
-      - cookieAuth: []
       - {}
       responses:
         '200':

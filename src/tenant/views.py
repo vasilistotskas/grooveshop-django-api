@@ -14,7 +14,9 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import (
     action,
     api_view,
+    authentication_classes,
     permission_classes,
+    throttle_classes,
 )
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
@@ -167,6 +169,15 @@ def _budget_response(answer: AIBudget) -> Response:
             location=OpenApiParameter.QUERY,
             required=True,
         ),
+        OpenApiParameter(
+            name="X-Internal-Token",
+            type=str,
+            location=OpenApiParameter.HEADER,
+            description=(
+                "The agent gateway's shared secret. A request without it "
+                "is answered 404."
+            ),
+        ),
     ],
     responses=AIBudgetSerializer,
     tags=["Tenant"],
@@ -178,6 +189,17 @@ def _budget_response(answer: AIBudget) -> Response:
 )
 @extend_schema(  # ty: ignore[invalid-argument-type]
     methods=["POST"],
+    parameters=[
+        OpenApiParameter(
+            name="X-Internal-Token",
+            type=str,
+            location=OpenApiParameter.HEADER,
+            description=(
+                "The agent gateway's shared secret. A request without it "
+                "is answered 404."
+            ),
+        ),
+    ],
     request=AIUsageReportSerializer,
     responses=AIBudgetSerializer,
     tags=["Tenant"],
@@ -189,7 +211,13 @@ def _budget_response(answer: AIBudget) -> Response:
     ),
 )
 @api_view(["GET", "POST"])
+# The shared secret is the only credential, checked in the view (404
+# otherwise), like the gateway's order read (``agent.views``): no session
+# or token authentication, and no anonymous throttle on a call the
+# gateway makes on every chat turn.
+@authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([])
 def tenant_ai_usage(request: Request) -> Response:
     """The agent gateway's record of a store's AI usage and budget.
 

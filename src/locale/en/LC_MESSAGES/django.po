@@ -1361,6 +1361,9 @@ msgstr "AI agent checkout"
 msgid "AI app"
 msgstr "AI app"
 
+msgid "AI app id"
+msgstr "AI app id"
+
 msgid "AI tokens this month"
 msgstr "AI tokens this month"
 
@@ -15103,6 +15106,9 @@ msgstr "The gift for this code is not available right now"
 
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
+
+msgid "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
+msgstr "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
 
 msgid "The id of the showing the event was recorded under."
 msgstr "The id of the showing the event was recorded under."

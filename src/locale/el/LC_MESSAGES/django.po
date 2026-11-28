@@ -1366,6 +1366,9 @@ msgstr "Αγορά μέσω πράκτορα AI"
 msgid "AI app"
 msgstr "Εφαρμογή AI"
 
+msgid "AI app id"
+msgstr "Αναγνωριστικό εφαρμογής AI"
+
 msgid "AI tokens this month"
 msgstr "Tokens AI αυτόν τον μήνα"
 
@@ -15105,6 +15108,9 @@ msgstr "Το δώρο αυτού του κωδικού δεν είναι δια�
 
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "Η τελική τιμή μονάδας (με ΦΠΑ) που πλήρωσε ο καταναλωτής: τιμή συν ΦΠΑ, μείον την έκπτωση προϊόντος και κάθε άνευ όρων αυτόματη προσφορά."
+
+msgid "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
+msgstr "Το αναγνωριστικό του OAuth client της εφαρμογής AI, που η εφαρμογή δεν μπορεί να αλλάξει: μια εφαρμογή τερματίζει μόνο τους συνδέσμους που φέρουν το δικό της αναγνωριστικό."
 
 msgid "The id of the showing the event was recorded under."
 msgstr "Το αναγνωριστικό της εμφάνισης με το οποίο καταγράφηκε το συμβάν."

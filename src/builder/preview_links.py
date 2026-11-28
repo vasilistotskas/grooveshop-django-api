@@ -156,9 +156,12 @@ def revoke(user: Any, *, pk: int) -> None:
     same name never gets them): a person's shares are theirs to end."""
     require_permission(user, CHANGE_PERMISSION)
     links = active().filter(pk=pk)
-    if (app := agent_client_id(user)) is not None:
+    if agent_client(user) is not None:
+        # Matched on the client's id; a caller stamped with a name and no
+        # id (none is today) matches no link rather than a person's.
         links = links.filter(
-            agent_client_id=app, created_by_staff_id=staff_id(user)
+            agent_client_id=agent_client_id(user),
+            created_by_staff_id=staff_id(user),
         )
     deleted, _rows = links.delete()
     if not deleted:

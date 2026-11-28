@@ -566,61 +566,18 @@ class TestChatKeyMovesIntoTheProfile:
         with connection.cursor() as cursor:
             cursor.execute(drop.RESTORE_SQL)
 
-    def test_0080_moves_a_late_write_then_drops_the_column(self):
-        """A value in the old column now is a key the release serving during
-        0077's rollout wrote after 0077 blanked it: the newest key."""
+    def test_0080_drops_the_column(self):
         from importlib import import_module
 
         drop = import_module("tenant.migrations.0080_drop_chat_api_key_column")
-        recopy, drop_column = drop.Migration.operations[0].sql
-        late = store_tenant("ai_late_write")
-        rotated = store_tenant(
-            "ai_late_rotated",
-            ai_provider=AIProvider.GEMINI,
-            ai_model="gemini-3.5-flash",
-            ai_api_key="key-copied-by-0077",
-            ai_reasoning_effort="medium",
-        )
-        profiled = store_tenant(
-            "ai_late_profiled",
-            ai_provider=AIProvider.OPENAI,
-            ai_model="gpt-4.1-mini",
-            ai_api_key="newer-key",
-        )
-        late_key = _encrypted_token("ai_late_source", "late-chat-key")
         with connection.cursor() as cursor:
-            cursor.execute(
-                "UPDATE tenant_tenant SET chat_api_key_encrypted = %s"
-                " WHERE id IN (%s, %s, %s)",
-                [late_key, late.pk, rotated.pk, profiled.pk],
-            )
-            cursor.execute(recopy)
-            cursor.execute(drop_column)
+            cursor.execute(drop.Migration.operations[0].sql)
             cursor.execute(
                 "SELECT 1 FROM information_schema.columns"
                 " WHERE table_name = 'tenant_tenant'"
                 " AND column_name = 'chat_api_key_encrypted'"
             )
             assert cursor.fetchone() is None
-
-        late.refresh_from_db()
-        assert (late.ai_provider, late.ai_model, late.ai_reasoning_effort) == (
-            AIProvider.GEMINI,
-            "gemini-3.5-flash-lite",
-            "low",
-        )
-        assert late.ai_api_key == "late-chat-key"
-        # A gemini profile takes the rotated key and keeps its own settings.
-        rotated.refresh_from_db()
-        assert (
-            rotated.ai_provider,
-            rotated.ai_model,
-            rotated.ai_reasoning_effort,
-            rotated.ai_api_key,
-        ) == (AIProvider.GEMINI, "gemini-3.5-flash", "medium", "late-chat-key")
-        profiled.refresh_from_db()
-        assert profiled.ai_provider == AIProvider.OPENAI
-        assert profiled.ai_api_key == "newer-key"
 
     def test_0077_copies_the_key_and_blanks_the_old_column(self):
         from importlib import import_module

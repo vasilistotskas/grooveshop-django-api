@@ -645,6 +645,14 @@ class TestTheCatalogue:
             "maxDepth": 4,
             "maxDocumentBytes": settings.BUILDER_MAX_DOCUMENT_BYTES,
         }
+        assert body["languages"] == {
+            "base": settings.PARLER_DEFAULT_LANGUAGE_CODE,
+            "overlays": sorted(
+                code
+                for code, _name in settings.LANGUAGES
+                if code != settings.PARLER_DEFAULT_LANGUAGE_CODE
+            ),
+        }
         assert_matches_response(
             openapi_schema, "/api/v1/builder/catalogue", body
         )

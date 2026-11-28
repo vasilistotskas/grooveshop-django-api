@@ -45,6 +45,7 @@ from order.signals import order_confirmed, order_created
 from order.signals.handlers import announce_stripe_payment_applied
 from order.tasks import auto_cancel_stuck_pending_orders
 from pay_way.factories import PayWayFactory
+from tests.utils.settlement import locked_cart
 from tests.utils.viva import verified_payment
 
 pytestmark = [pytest.mark.django_db]
@@ -204,6 +205,7 @@ class TestConfirmedWhenThePaymentSettles:
                     {"StatusId": "F"},
                     "e32827bb-03bf-43d1-abe9-593eb5d2cd43",
                     verified=verified,
+                    cart=locked_cart(Order.objects.get(pk=order.pk)),
                 )
 
         order.refresh_from_db()

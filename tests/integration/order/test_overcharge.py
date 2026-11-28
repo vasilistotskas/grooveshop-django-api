@@ -42,6 +42,7 @@ from order.signals.handlers import (
     handle_stripe_refund_made,
 )
 from product.factories.product import ProductFactory
+from tests.utils.settlement import locked_cart
 from tests.utils.stripe_refunds import refund_event
 from tests.utils.viva import verified_payment
 from user.factories import UserAccountFactory
@@ -93,7 +94,9 @@ def _viva(order, transaction_id, order_code="OC1"):
             "shipping.services.ShippingService.dispatch_create_shipment_task"
         ),
     ):
-        handle_payment_created(order, {"StatusId": "F"}, transaction_id)
+        handle_payment_created(
+            order, {"StatusId": "F"}, transaction_id, cart=locked_cart(order)
+        )
     order.refresh_from_db()
 
 

@@ -37,6 +37,7 @@ from order.tasks import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
+from tests.utils.settlement import locked_cart
 from tests.utils.viva import FakeVivaApi, verified_payment
 from user.factories.account import UserAccountFactory
 
@@ -695,7 +696,10 @@ class TestALatePaymentAfterTheHoldIsBookedSafely:
             ) as dispatch,
         ):
             outcome = handle_payment_created(
-                order, {"StatusId": "F"}, "viva_txn_late"
+                order,
+                {"StatusId": "F"},
+                "viva_txn_late",
+                cart=locked_cart(order),
             )
 
         assert outcome is None

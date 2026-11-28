@@ -30,9 +30,6 @@ from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments import payment_hold
 from order.payments.cart_clear import (
-    CART_UNSET,
-    CartUnsetType,
-    clear_cart_for_order,
     clear_locked_cart_for_order,
     lock_cart_for_order_id,
 )
@@ -224,7 +221,7 @@ def handle_payment_created(
     transaction_id,
     *,
     verified: tuple[PaymentStatus | None, dict[str, Any]] | None = None,
-    cart: Cart | None | CartUnsetType = CART_UNSET,
+    cart: Cart | None,
 ):
     """Settle *order* for the Viva payment *transaction_id*.
 
@@ -551,10 +548,7 @@ def handle_payment_created(
 
     order.save(update_fields=update_fields)
     if previous_payment_status != PaymentStatus.COMPLETED:
-        if isinstance(cart, CartUnsetType):
-            clear_cart_for_order(order)
-        else:
-            clear_locked_cart_for_order(order, cart)
+        clear_locked_cart_for_order(order, cart)
 
     OrderHistory.log_payment_update(
         order=order,

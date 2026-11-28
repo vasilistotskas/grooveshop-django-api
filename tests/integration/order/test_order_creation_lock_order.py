@@ -41,6 +41,7 @@ from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.checkout import priced
 from tests.utils.legal import checkout_acceptance
+from tests.utils.sql_locks import locked_tables
 from user.factories.account import UserAccountFactory
 
 pytestmark = [
@@ -55,20 +56,6 @@ def _eur(amount: str) -> Money:
 # ``values_list("pk")`` orders by its first output column, so the same
 # ordering is spelled ``ORDER BY 1`` there and by name elsewhere.
 ORDERED_BY_PK = re.compile(r'ORDER BY (?:1|"product_product"\."id") ASC')
-
-
-def locked_tables(sql: str) -> set[str]:
-    """The tables a ``FOR UPDATE`` statement takes row locks on.
-
-    With ``OF`` only the named ones; without it every table in the
-    statement, which is how a join locks rows the query never asked for.
-    """
-    match = re.search(r"\bFOR UPDATE(?: OF (?P<of>[^;]+?))?\s*$", sql)
-    if match is None:
-        return set()
-    if match.group("of"):
-        return set(re.findall(r'"(\w+)"', match.group("of")))
-    return set(re.findall(r'(?:FROM|JOIN) "(\w+)"', sql))
 
 
 def product_locks(queries) -> list[tuple[int, str, list[int] | None]]:

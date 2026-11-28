@@ -319,3 +319,205 @@ class TestSettlementClearsCartAtomicallyOnce:
         )
 
         assert cart.items.get(product=product).quantity == 1
+
+
+def _guest_order(guest_cart: Cart, product, payment_id: str):
+    order = OrderFactory(
+        user=None,
+        pay_way=PayWayFactory.create_online_payment("stripe"),
+        status=OrderStatus.PENDING,
+        payment_status=PaymentStatus.PENDING,
+        num_order_items=0,
+        payment_id=payment_id,
+        metadata={"cart_snapshot": {"cart_uuid": str(guest_cart.uuid)}},
+    )
+    _ordered(order, product, 1)
+    return order
+
+
+def _sign_in_with(guest_cart: Cart, user) -> Cart:
+    from unittest.mock import MagicMock
+
+    from django.test import RequestFactory
+
+    from cart.services import CartService
+
+    request = RequestFactory().get("/")
+    request.user = user
+    request.META["HTTP_X_CART_ID"] = str(guest_cart.uuid)
+    request.session = MagicMock()
+    cart = CartService(request=request).cart
+    assert cart is not None
+    return cart
+
+
+class TestAGuestWhoSignsInWhilePaying:
+    """A guest who signs in while the hosted payment page is open has the
+    guest cart merged into their own and deleted. The order still awaiting
+    its payment moves with it, so its settlement clears its paid lines from
+    the cart the shopper now has, and they cannot be ordered again."""
+
+    def _sign_in_with(self, guest_cart: Cart, user) -> Cart:
+        return _sign_in_with(guest_cart, user)
+
+    def test_the_paid_lines_leave_the_merged_cart(self):
+        product = ProductFactory(num_images=0, num_reviews=0)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+        order = OrderFactory(
+            user=None,
+            pay_way=PayWayFactory.create_online_payment("stripe"),
+            status=OrderStatus.PENDING,
+            payment_status=PaymentStatus.PENDING,
+            num_order_items=0,
+            payment_id="pi_signed_in_meanwhile",
+            metadata={"cart_snapshot": {"cart_uuid": str(guest_cart.uuid)}},
+        )
+        _ordered(order, product, 1)
+        user = UserAccountFactory(num_addresses=0)
+
+        own_cart = self._sign_in_with(guest_cart, user)
+
+        assert not Cart.objects.filter(pk=guest_cart.pk).exists()
+        assert own_cart.items.get(product=product).quantity == 1
+        order.refresh_from_db()
+        assert order.metadata["cart_snapshot"]["cart_uuid"] == str(
+            own_cart.uuid
+        )
+
+        OrderService.handle_payment_succeeded(
+            "pi_signed_in_meanwhile",
+            captured=order.calculate_order_total_amount(),
+        )
+
+        assert not own_cart.items.filter(product=product).exists()
+
+    def test_a_shopper_who_had_the_product_keeps_their_own_units(self):
+        product = ProductFactory(num_images=0, num_reviews=0, stock=10)
+        user = UserAccountFactory(num_addresses=0)
+        own_cart = CartFactory(user=user, num_cart_items=0)
+        CartItemFactory(cart=own_cart, product=product, quantity=2)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+        order = _guest_order(guest_cart, product, "pi_combined_lines")
+
+        merged = self._sign_in_with(guest_cart, user)
+        assert merged.pk == own_cart.pk
+        assert merged.items.get(product=product).quantity == 3
+
+        OrderService.handle_payment_succeeded(
+            "pi_combined_lines", captured=order.calculate_order_total_amount()
+        )
+
+        assert merged.items.get(product=product).quantity == 2
+
+    def test_the_stock_cap_counts_the_units_the_order_holds(self):
+        # The guest's checkout took its unit out of stock, so one is left
+        # for the shopper's own: their line and the order's together must
+        # not be capped to that one, or the settlement would take it.
+        product = ProductFactory(num_images=0, num_reviews=0, stock=1)
+        user = UserAccountFactory(num_addresses=0)
+        own_cart = CartFactory(user=user, num_cart_items=0)
+        CartItemFactory(cart=own_cart, product=product, quantity=1)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+        order = _guest_order(guest_cart, product, "pi_capped_merge")
+
+        merged = self._sign_in_with(guest_cart, user)
+        assert merged.items.get(product=product).quantity == 2
+
+        OrderService.handle_payment_succeeded(
+            "pi_capped_merge", captured=order.calculate_order_total_amount()
+        )
+
+        assert merged.items.get(product=product).quantity == 1
+
+    def test_the_cap_counts_the_shoppers_own_pending_order_too(self):
+        # The shopper checked out 2 online and has not paid yet: their
+        # cart still holds the 2, and 1 is left in stock. A guest unit
+        # merged in must survive that order's settlement.
+        product = ProductFactory(num_images=0, num_reviews=0, stock=1)
+        user = UserAccountFactory(num_addresses=0)
+        own_cart = CartFactory(user=user, num_cart_items=0)
+        CartItemFactory(cart=own_cart, product=product, quantity=2)
+        pending = OrderFactory(
+            user=user,
+            pay_way=PayWayFactory.create_online_payment("stripe"),
+            status=OrderStatus.PENDING,
+            payment_status=PaymentStatus.PENDING,
+            num_order_items=0,
+            payment_id="pi_own_pending",
+            metadata={"cart_snapshot": {"cart_uuid": str(own_cart.uuid)}},
+        )
+        _ordered(pending, product, 2)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+
+        merged = self._sign_in_with(guest_cart, user)
+        assert merged.items.get(product=product).quantity == 3
+
+        OrderService.handle_payment_succeeded(
+            "pi_own_pending", captured=pending.calculate_order_total_amount()
+        )
+
+        assert merged.items.get(product=product).quantity == 1
+
+    def test_a_settled_order_is_left_where_it_was(self):
+        product = ProductFactory(num_images=0, num_reviews=0)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+        settled = OrderFactory(
+            user=None,
+            pay_way=PayWayFactory.create_online_payment("stripe"),
+            status=OrderStatus.PROCESSING,
+            payment_status=PaymentStatus.COMPLETED,
+            num_order_items=0,
+            metadata={"cart_snapshot": {"cart_uuid": str(guest_cart.uuid)}},
+        )
+
+        self._sign_in_with(guest_cart, UserAccountFactory(num_addresses=0))
+
+        settled.refresh_from_db()
+        assert settled.metadata["cart_snapshot"]["cart_uuid"] == str(
+            guest_cart.uuid
+        )
+
+
+@pytest.mark.django_db(transaction=True)
+class TestASettlementWaitingOnTheMerge:
+    """The settlement read the order's guest cart before the sign-in merge
+    committed and waited for its lock; the merge deleted that cart and moved
+    the order. The settlement follows the order to the merged cart instead
+    of settling with no cart (real commits on real connections)."""
+
+    def test_the_settlement_follows_the_order_to_the_merged_cart(self):
+        from django.db import transaction
+
+        from tests.utils.concurrency import (
+            in_thread,
+            wait_for_a_blocked_backend,
+        )
+
+        product = ProductFactory(num_images=0, num_reviews=0)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+        order = _guest_order(guest_cart, product, "pi_settle_beside_merge")
+        total = order.calculate_order_total_amount()
+        user = UserAccountFactory(num_addresses=0)
+        failures: list[BaseException] = []
+
+        with transaction.atomic():
+            merged = _sign_in_with(guest_cart, user)
+            settling = in_thread(
+                lambda: OrderService.handle_payment_succeeded(
+                    "pi_settle_beside_merge", captured=total
+                ),
+                failures,
+            )
+            wait_for_a_blocked_backend(timeout=10)
+        settling.finish(timeout=30)
+
+        assert not failures, failures
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.COMPLETED
+        assert not merged.items.filter(product=product).exists()

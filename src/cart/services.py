@@ -17,6 +17,7 @@ from cart.models import Cart, CartAttribution, CartItem
 from core.cart_id import cart_uuid_from_request
 from order.checkout.attribution import ClassifiedAttribution
 from order.models.stock_reservation import StockReservation
+from order.payments.cart_clear import ordered_cart_quantities
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
     from rest_framework.request import Request
 
+    from order.models.order import Order
     from product.models.product import Product
 
 
@@ -274,6 +276,44 @@ class CartService:
 
             return Cart.objects.create(user=None)
 
+    @staticmethod
+    def _repoint_awaiting_orders(
+        *, source_uuid: uuid.UUID, target_cart: Cart
+    ) -> list[Order]:
+        from order.models.order import Order
+
+        orders = (
+            Order.objects.awaiting_online_payment()
+            .filter(
+                metadata__contains={
+                    "cart_snapshot": {"cart_uuid": str(source_uuid)}
+                }
+            )
+            .order_by("pk")
+            .select_for_update(of=("self",))
+        )
+        moved = list(orders)
+        for order in moved:
+            order.metadata["cart_snapshot"]["cart_uuid"] = str(target_cart.uuid)
+            order.save(update_fields=["metadata"])
+        return moved
+
+    @staticmethod
+    def _orders_awaiting_on(cart: Cart) -> list[Order]:
+        """The orders awaiting an online payment whose lines are in *cart*:
+        its owner's (settlement finds a signed-in order's cart by its user)
+        and the guest orders an earlier sign-in moved to it."""
+        from django.db.models import Q
+
+        from order.models.order import Order
+
+        named = Q(
+            metadata__contains={"cart_snapshot": {"cart_uuid": str(cart.uuid)}}
+        )
+        if cart.user_id is not None:
+            named |= Q(user_id=cart.user_id)
+        return list(Order.objects.awaiting_online_payment().filter(named))
+
     @transaction.atomic
     def merge_carts(self, source_cart: Cart, target_cart: Cart | None = None):
         if not target_cart:
@@ -318,6 +358,26 @@ class CartService:
                 touched_at=source_touch.created_at,
             )
 
+        # The guest's orders still awaiting an online payment name the cart
+        # they were built from, and settlement clears their lines from it
+        # (#839) while a repeat checkout looks them up by it (#806). That
+        # cart is deleted below, so they move to the merged cart: otherwise
+        # a payment settling after the sign-in leaves its paid lines in the
+        # shopper's cart for a second order. Locked after both carts and
+        # before any cart line, the order settlement and checkout lock in.
+        repointed = self._repoint_awaiting_orders(
+            source_uuid=source_cart.uuid, target_cart=target_cart
+        )
+        # Their units are out of ``stock`` already (checkout took them), as
+        # are those of the target cart's own orders awaiting a payment, so
+        # the stock cap below counts both as this cart's: otherwise a merged
+        # line capped at the stock left would lose the shopper's own units
+        # when a settlement takes an order's out of it.
+        held: dict[int, int] = {}
+        for order in [*repointed, *self._orders_awaiting_on(target_cart)]:
+            for product_id, quantity in ordered_cart_quantities(order).items():
+                held[product_id] = held.get(product_id, 0) + quantity
+
         lines_moved = 0
         lines_combined = 0
         lines_capped = 0
@@ -347,8 +407,9 @@ class CartService:
                 # out-of-stock product's line isn't zeroed mid-merge.
                 merged_quantity = existing_item.quantity + item.quantity
                 stock = item.product.stock if item.product else 0
-                if stock > 0 and merged_quantity > stock:
-                    merged_quantity = stock
+                available = stock + held.get(item.product_id, 0)
+                if stock > 0 and merged_quantity > available:
+                    merged_quantity = available
                     lines_capped += 1
                 existing_item.quantity = merged_quantity
                 existing_item.save()
@@ -385,13 +446,15 @@ class CartService:
         # were quantity-capped at stock.
         logger.info(
             "Merged guest cart %s into cart %s: moved=%s combined=%s "
-            "capped_at_stock=%s rehomed_reservations=%s",
+            "capped_at_stock=%s rehomed_reservations=%s "
+            "repointed_orders=%s",
             source_uuid,
             target_cart.id,
             lines_moved,
             lines_combined,
             lines_capped,
             rehomed,
+            len(repointed),
         )
 
     @staticmethod

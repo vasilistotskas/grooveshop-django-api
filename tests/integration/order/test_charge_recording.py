@@ -26,6 +26,7 @@ from order.signals.handlers import (
     handle_stripe_payment_succeeded,
 )
 from tests.utils.payments import CAPTURED
+from tests.utils.settlement import locked_cart
 
 pytestmark = pytest.mark.django_db
 
@@ -236,7 +237,9 @@ class TestVivaPaymentCreated:
                 "shipping.services.ShippingService.dispatch_create_shipment_task"
             ),
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_a")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_a", cart=locked_cart(order)
+            )
 
         [charge] = _charges(order)
         assert charge.provider == "viva_wallet"
@@ -254,13 +257,17 @@ class TestVivaPaymentCreated:
                 "shipping.services.ShippingService.dispatch_create_shipment_task"
             ),
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_a")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_a", cart=locked_cart(order)
+            )
             order.refresh_from_db()
         with (
             self._verified(amount, "OC2"),
             patch("order.signals.handlers.dispatch_on_commit"),
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_b")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_b", cart=locked_cart(order)
+            )
 
         assert sorted(c.provider_reference for c in _charges(order)) == [
             "viva_txn_a",
@@ -278,9 +285,13 @@ class TestVivaPaymentCreated:
                 "shipping.services.ShippingService.dispatch_create_shipment_task"
             ),
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_a")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_a", cart=locked_cart(order)
+            )
             order.refresh_from_db()
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_a")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_a", cart=locked_cart(order)
+            )
 
         assert len(_charges(order)) == 1
 
@@ -290,6 +301,8 @@ class TestVivaPaymentCreated:
         amount = float(order.calculate_order_total_amount().amount) + 5
 
         with self._verified(amount):
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_a")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_a", cart=locked_cart(order)
+            )
 
         assert _charges(order) == []

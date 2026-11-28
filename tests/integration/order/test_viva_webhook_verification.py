@@ -39,6 +39,7 @@ from order.views.viva_webhook import (
     _process_event_in_tenant,
 )
 from pay_way.factories import PayWayFactory
+from tests.utils.settlement import locked_cart
 from tests.utils.viva import (
     CANCEL_SUCCESS,
     REVERSAL_CREATED_EVENT,
@@ -500,6 +501,7 @@ class TestVivaReversalWebhook:
                     PaymentStatus.COMPLETED,
                     verified_payment(order, str(ORDER_CODE)),
                 ),
+                cart=locked_cart(order),
             )
 
         dispatch.assert_not_called()
@@ -563,6 +565,7 @@ class TestVivaReversalWebhook:
                     PaymentStatus.COMPLETED,
                     verified_payment(order, str(ORDER_CODE)),
                 ),
+                cart=locked_cart(order),
             )
 
         assert (
@@ -794,6 +797,7 @@ class TestVivaReversalWebhook:
                         order, str(ORDER_CODE), amount=float(owed) + 10
                     ),
                 ),
+                cart=locked_cart(order),
             )
             with _viva(refund_amount=CAPTURED):
                 _deliver()
@@ -830,6 +834,7 @@ class TestVivaReversalWebhook:
                         order, str(ORDER_CODE), amount=float(owed) + 10
                     ),
                 ),
+                cart=locked_cart(order),
             )
             order.refresh_from_db()
             flag = order.metadata[AMOUNT_MISMATCH_FLAG]
@@ -872,6 +877,7 @@ class TestVivaReversalWebhook:
                         order, str(ORDER_CODE), amount=float(owed) + 10
                     ),
                 ),
+                cart=locked_cart(order),
             )
             viva = _viva(refund_amount=CAPTURED)
             viva.transactions[second] = _payment_answer()
@@ -1117,7 +1123,9 @@ class TestVivaPaymentCreatedVerification:
             FakeVivaApi(retrieve=(404, "Not Found")),
             pytest.raises(RuntimeError),
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "foreign_txn")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "foreign_txn", cart=locked_cart(order)
+            )
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING
@@ -1128,7 +1136,9 @@ class TestVivaPaymentCreatedVerification:
             FakeVivaApi(retrieve=(503, "Service Unavailable")),
             pytest.raises(RuntimeError),
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "txn")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "txn", cart=locked_cart(order)
+            )
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING
@@ -1146,7 +1156,9 @@ class TestVivaPaymentCreatedVerification:
             ),
         ):
             # Does not raise.
-            handle_payment_created(order, {"StatusId": "F"}, "txn")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "txn", cart=locked_cart(order)
+            )
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING

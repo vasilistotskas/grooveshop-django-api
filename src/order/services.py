@@ -2,7 +2,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, ClassVar, NoReturn
+from typing import Any, ClassVar, NoReturn
 from uuid import UUID
 
 from django.conf import settings
@@ -75,10 +75,8 @@ from order.models.order import (
 )
 from order.models.stock_reservation import StockReservation
 from order.payments.cart_clear import (
-    CART_UNSET,
-    CartUnsetType,
     clear_locked_cart_for_order,
-    lock_cart_for_order_fields,
+    lock_cart_for_order_id,
 )
 from order.payments.payment import (
     StripePaymentProvider,
@@ -94,9 +92,6 @@ from order.payments.payment_ledger import (
     PAYMENT_AMOUNT_TOLERANCE,
     PaymentLedger,
 )
-
-if TYPE_CHECKING:
-    from cart.models import Cart
 from order.signals import (
     order_stripe_payment_polled,
     payment_without_order_found,
@@ -2575,7 +2570,6 @@ class OrderService:
         *,
         captured: Money,
         metadata: Mapping[str, str] | None = None,
-        cart: Cart | None | CartUnsetType = CART_UNSET,
     ) -> PaymentEventOutcome | None:
         """Book a succeeded Stripe PaymentIntent.
 
@@ -2593,9 +2587,10 @@ class OrderService:
         by ``binding_mismatch``.
 
         Locks the order's cart BEFORE the order row (same lock order as
-        checkout) when *cart* is not already locked by the caller, and
-        clears the order's lines from it inside this transaction when
-        transitioning the order to paid (#839).
+        checkout) and clears the order's lines from it inside this
+        transaction when transitioning the order to paid (#839). A caller
+        that already holds the cart (the webhook) loses nothing: locking a
+        row twice in one transaction is free.
         """
         # Acquire a row lock and hydrate related objects in one query.
         # ``for_detail()`` adds COUNT/SUM annotations which Postgres
@@ -2635,28 +2630,19 @@ class OrderService:
                 "invoice",
             )
         )
-        if isinstance(cart, CartUnsetType):
-            target = cls._order_target_for_stripe_intent(
-                payment_intent_id, metadata
+        target = cls._order_target_for_stripe_intent(
+            payment_intent_id, metadata
+        )
+        if target is None:
+            logger.error(
+                "Order not found for payment_intent: %s", payment_intent_id
             )
-            if target is None:
-                logger.error(
-                    "Order not found for payment_intent: %s", payment_intent_id
-                )
-                cls.report_payment_without_order(
-                    payment_intent_id, captured=captured, metadata=metadata
-                )
-                return None
-            locked_cart = lock_cart_for_order_fields(
-                user_id=target["user_id"], metadata=target["metadata"]
+            cls.report_payment_without_order(
+                payment_intent_id, captured=captured, metadata=metadata
             )
-            order = orders.filter(pk=target["pk"]).first()
-        else:
-            locked_cart = cart
-            found = orders.filter(payment_id=payment_intent_id).first()
-            if found is None and (bound := cls._bound_order_uuid(metadata)):
-                found = orders.filter(uuid=bound).first()
-            order = found
+            return None
+        locked_cart = lock_cart_for_order_id(target["pk"])
+        order = orders.filter(pk=target["pk"]).first()
         if order is None:
             logger.error(
                 "Order not found for payment_intent: %s", payment_intent_id

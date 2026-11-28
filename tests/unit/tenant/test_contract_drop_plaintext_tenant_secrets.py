@@ -24,6 +24,8 @@ pytestmark = pytest.mark.django_db
 
 contract = import_module("tenant.migrations.0052_drop_plaintext_tenant_secrets")
 expand = import_module("tenant.migrations.0050_encrypt_tenant_secrets")
+# 0080 dropped the chat key's encrypted column, which 0050..0052 still write.
+drop_chat_key = import_module("tenant.migrations.0080_drop_chat_api_key_column")
 
 SCHEMA_EDITOR = SimpleNamespace(connection=connection)
 
@@ -35,6 +37,12 @@ def _columns() -> set[str]:
             "WHERE table_schema = 'public' AND table_name = 'tenant_tenant'"
         )
         return {row[0] for row in cursor.fetchall()}
+
+
+@pytest.fixture(autouse=True)
+def _chat_key_column():
+    with connection.cursor() as cursor:
+        cursor.execute(drop_chat_key.RESTORE_SQL)
 
 
 @pytest.fixture

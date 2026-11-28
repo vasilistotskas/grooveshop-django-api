@@ -388,6 +388,28 @@ class TestWhatTheAppNeeds:
         )
         assert read.status_code == status.HTTP_404_NOT_FOUND
 
+    @pytest.mark.parametrize(
+        ("name", "kwargs"),
+        [
+            ("builder:document-list", {}),
+            ("builder:version-list", {"key": HOME}),
+            ("builder:release-list", {}),
+            ("builder:schedule-list", {}),
+            ("builder:preview-link-list", {}),
+            ("builder:features", {}),
+            ("builder:link-search", {}),
+            ("builder:link-labels", {}),
+        ],
+    )
+    def test_no_route_answers_an_app_while_it_is_off(
+        self, admin, app, name, kwargs
+    ):
+        switch_store_settings(STAFF_AI_ACCESS_ENABLED=False)
+
+        response = bearer(app, admin).get(reverse(name, kwargs=kwargs))
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
     def test_a_token_for_another_store_is_refused(self, admin, app):
         client = bearer(app, admin, resource="https://other.example/mcp/admin")
 

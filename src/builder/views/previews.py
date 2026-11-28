@@ -117,7 +117,7 @@ class PreviewLinkListView(StaffView):
 
     @extend_schema(
         tags=TAGS,
-        responses={200: PreviewLinkSerializer(many=True)},
+        responses={200: PreviewLinkSerializer(many=True), **NOT_FOUND},
         description="The links that still open, newest first.",
     )
     def get(self, request: Request) -> Response:

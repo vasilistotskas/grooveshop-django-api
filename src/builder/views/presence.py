@@ -14,7 +14,7 @@ from agent.staff_auth import AgentBuilderAccess
 from builder import (
     services,
 )
-from builder.schema import TAGS
+from builder.schema import NOT_FOUND, TAGS
 from builder.serializers import (
     BuilderDocumentInvalidErrorSerializer,
     PresenceSerializer,
@@ -36,6 +36,7 @@ class PresenceView(StaffView):
         responses={
             200: PresenceSerializer,
             400: OpenApiResponse(BuilderDocumentInvalidErrorSerializer),
+            **NOT_FOUND,
         },
         description=(
             "A heartbeat: the documents this editor has open (the full "
@@ -57,7 +58,7 @@ class PresenceView(StaffView):
             }
         )
 
-    @extend_schema(tags=TAGS, request=None, responses={204: None})
+    @extend_schema(tags=TAGS, request=None, responses={204: None, **NOT_FOUND})
     def delete(self, request: Request) -> Response:
         services.leave_presence(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)

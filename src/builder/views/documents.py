@@ -70,6 +70,7 @@ from core.api.serializers import ErrorResponseSerializer
     responses={
         200: DocumentListSerializer(many=True),
         400: OpenApiResponse(response=ErrorResponseSerializer),
+        **NOT_FOUND,
     },
 )
 class DocumentListView(StaffListView):
@@ -199,7 +200,10 @@ class VersionListView(StaffListView):
             "-number"
         )
 
-    @extend_schema(tags=TAGS)
+    @extend_schema(
+        tags=TAGS,
+        responses={200: VersionListSerializer(many=True), **NOT_FOUND},
+    )
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         return super().get(request, *args, **kwargs)
 

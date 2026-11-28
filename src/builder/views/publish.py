@@ -172,7 +172,9 @@ class RollbackView(StaffView):
         )
 
 
-@extend_schema(tags=TAGS)
+@extend_schema(
+    tags=TAGS, responses={200: ReleaseSerializer(many=True), **NOT_FOUND}
+)
 class ReleaseListView(StaffListView):
     queryset = BuilderRelease.objects.all()
     serializer_class = ReleaseSerializer

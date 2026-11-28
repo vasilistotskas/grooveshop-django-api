@@ -52,6 +52,7 @@ from builder.views.base import StaffListView, StaffView
             ),
         )
     ],
+    responses={200: ScheduleSerializer(many=True), **NOT_FOUND},
 )
 class ScheduleListView(StaffListView):
     """Scheduled publishes, soonest first; ``?status=`` narrows."""

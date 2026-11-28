@@ -3,6 +3,26 @@
 
 
 
+## v3.278.1 (2026-11-28)
+
+### Bug fixes
+
+* fix(tenant): 0080 moves a late Gemini key into a gemini profile too, and restores the column as text
+
+0077 blanked the column, so a value in it is a key the release serving during the rollout wrote later: the newest one. A store whose profile is still gemini takes it; only a store on another provider keeps its key. The column is restored as text, the type EncryptedCharField gave it. ([`e090d77`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e090d7741dd687c68355dbe7dc0164b8b4e7b911))
+
+* fix(tenant): 0080 drops the column without a re-copy
+
+SQL cannot tell a key a merchant typed during 0077's rollout from an old key a stale object saved back, so any re-copy rule loses one. Production and staging held no value in the column (counted read-only 2026-11-28), so the drop alone loses nothing. Found by the independent review. ([`e090d77`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e090d7741dd687c68355dbe7dc0164b8b4e7b911))
+
+### Refactoring
+
+* refactor(tenant): drop the chat key's old column (contract of 0077) (#853) ([`e090d77`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e090d7741dd687c68355dbe7dc0164b8b4e7b911))
+
+* refactor(tenant): drop the chat key's old column (contract of 0077)
+
+Release v3.276.0 took chat_api_key out of Django's state and moved every key into the AI profile; it runs in production. 0080 moves any key the release serving during that rollout wrote to the old column (stores without a profile only), then drops the column. ([`e090d77`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e090d7741dd687c68355dbe7dc0164b8b4e7b911))
+
 ## v3.278.0 (2026-11-28)
 
 ### Bug fixes

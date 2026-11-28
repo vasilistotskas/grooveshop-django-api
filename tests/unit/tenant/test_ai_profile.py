@@ -540,8 +540,71 @@ class TestTenantAdminSerializerAIProfile:
         assert off.data["ai_api_key_set"] is False
 
 
+def _encrypted_token(schema: str, key: str) -> str:
+    """``key`` as the encrypted field stores it."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT ai_api_key FROM tenant_tenant WHERE id = %s",
+            [
+                store_tenant(
+                    schema, ai_provider="gemini", ai_model="m", ai_api_key=key
+                ).pk
+            ],
+        )
+        return cursor.fetchone()[0]
+
+
 @pytest.mark.django_db
 class TestChatKeyMovesIntoTheProfile:
+    @pytest.fixture(autouse=True)
+    def _old_column(self):
+        """0080 dropped the column from the test database; put it back as
+        the database had it before (rolled back with the test)."""
+        from importlib import import_module
+
+        drop = import_module("tenant.migrations.0080_drop_chat_api_key_column")
+        with connection.cursor() as cursor:
+            cursor.execute(drop.RESTORE_SQL)
+
+    def test_0080_moves_a_late_write_then_drops_the_column(self):
+        from importlib import import_module
+
+        drop = import_module("tenant.migrations.0080_drop_chat_api_key_column")
+        recopy, drop_column = drop.Migration.operations[0].sql
+        late = store_tenant("ai_late_write")
+        profiled = store_tenant(
+            "ai_late_profiled",
+            ai_provider=AIProvider.OPENAI,
+            ai_model="gpt-4.1-mini",
+            ai_api_key="newer-key",
+        )
+        stale = _encrypted_token("ai_late_source", "late-chat-key")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE tenant_tenant SET chat_api_key_encrypted = %s"
+                " WHERE id IN (%s, %s)",
+                [stale, late.pk, profiled.pk],
+            )
+            cursor.execute(recopy)
+            cursor.execute(drop_column)
+            cursor.execute(
+                "SELECT 1 FROM information_schema.columns"
+                " WHERE table_name = 'tenant_tenant'"
+                " AND column_name = 'chat_api_key_encrypted'"
+            )
+            assert cursor.fetchone() is None
+
+        late.refresh_from_db()
+        assert (late.ai_provider, late.ai_model, late.ai_reasoning_effort) == (
+            AIProvider.GEMINI,
+            "gemini-3.5-flash-lite",
+            "low",
+        )
+        assert late.ai_api_key == "late-chat-key"
+        profiled.refresh_from_db()
+        assert profiled.ai_provider == AIProvider.OPENAI
+        assert profiled.ai_api_key == "newer-key"
+
     def test_0077_copies_the_key_and_blanks_the_old_column(self):
         from importlib import import_module
 
@@ -551,19 +614,8 @@ class TestChatKeyMovesIntoTheProfile:
         copy_sql, params = migration.Migration.operations[1].sql[0]
         with_key = store_tenant("ai_move_with_key")
         without_key = store_tenant("ai_move_without_key")
+        token = _encrypted_token("ai_move_token_source", "old-chat-key")
         with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT ai_api_key FROM tenant_tenant WHERE id = %s",
-                [
-                    store_tenant(
-                        "ai_move_token_source",
-                        ai_provider="gemini",
-                        ai_model="m",
-                        ai_api_key="old-chat-key",
-                    ).pk
-                ],
-            )
-            token = cursor.fetchone()[0]
             cursor.execute(
                 "UPDATE tenant_tenant SET chat_api_key_encrypted = %s"
                 " WHERE id = %s",

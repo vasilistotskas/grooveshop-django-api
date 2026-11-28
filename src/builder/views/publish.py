@@ -14,6 +14,7 @@ from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from agent.staff_auth import AgentBuilderAccess
 from builder import (
     services,
 )
@@ -36,6 +37,7 @@ from builder.serializers import (
     RollbackWriteSerializer,
 )
 from builder.views.base import StaffListView, StaffView
+from core.api.permissions import IsStoreStaff
 
 
 class PublishVersionView(StaffView):
@@ -107,6 +109,10 @@ class PublishView(StaffView):
 
 class PublishCheckView(StaffView):
     queryset = BuilderRelease.objects.none()
+    # A POST that stores nothing: ``StoreStaffModelPermissions`` would ask
+    # for the ADD permission of a release, so the service asks for the
+    # publish permission (a person) or the change permission (an AI app).
+    permission_classes = [AgentBuilderAccess, IsStoreStaff]
 
     @extend_schema(
         tags=TAGS,
@@ -115,7 +121,6 @@ class PublishCheckView(StaffView):
             200: PublishCheckSerializer,
             **ERRORS,
             **NOT_FOUND,
-            **AGENT_REFUSED,
             **STORE_UNAVAILABLE,
         },
         description=(
@@ -124,8 +129,9 @@ class PublishCheckView(StaffView):
             "released version (`changed`), and every problem with its "
             "`document` (a draft that fails validation, a reference that "
             "no longer exists, `nothing_to_publish`). Same permission as "
-            "the publish; stores nothing and takes no lock. An unknown "
-            "document is `404`; no catalogue is `503`."
+            "the publish for a person; an AI app, which never publishes, "
+            "needs the change permission. Stores nothing and takes no "
+            "lock. An unknown document is `404`; no catalogue is `503`."
         ),
     )
     def post(self, request: Request) -> Response:

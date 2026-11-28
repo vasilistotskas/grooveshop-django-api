@@ -267,7 +267,9 @@ class StaffAgentAPITestCase(APITestCase):
         self.assertNotIn(
             "admin:builder:write", scopes(TenantMembershipRole.STAFF)
         )
+        self.assertIn("admin:builder:read", scopes(TenantMembershipRole.STAFF))
         for role in (TenantMembershipRole.ADMIN, TenantMembershipRole.OWNER):
+            self.assertIn("admin:builder:read", scopes(role))
             self.assertIn("admin:builder:write", scopes(role))
 
     # ── what the tools read ────────────────────────────────────────
@@ -287,7 +289,9 @@ class StaffAgentAPITestCase(APITestCase):
         self.assertTrue(scopes["admin:sales:read"]["granted"])
         self.assertFalse(scopes["admin:sales:read"]["allowed"])
         self.assertFalse(scopes["admin:profit:read"]["granted"])
-        self.assertEqual(len(scopes), 8)
+        self.assertEqual(len(scopes), 9)
+        self.assertFalse(scopes["admin:builder:read"]["granted"])
+        self.assertTrue(scopes["admin:builder:read"]["allowed"])
         self.assertFalse(scopes["admin:builder:write"]["granted"])
         self.assertFalse(scopes["admin:builder:write"]["allowed"])
 

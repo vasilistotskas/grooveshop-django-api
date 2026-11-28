@@ -9090,6 +9090,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/builder/catalogue:
+    get:
+      operationId: api_v1_builder_catalogue_retrieve
+      description: '`{catalogue, limits}`. `catalogue` is the storefront''s own catalogue
+        for this store, the one every save is validated against, as the storefront
+        serves it (its keys are not camelCased): `hash`, `blocks` (each block and
+        section type with its `schema`, `version`, `kinds`, `presets`, `translatable`,
+        `children`, `limits`), `documentKinds`, `templates`, `icons`. A block whose
+        store feature is off is left out, since a save would refuse it. `limits`:
+        the caps every document is held to (`BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,
+        `BUILDER_MAX_DEPTH`, `BUILDER_MAX_DOCUMENT_BYTES`); a block''s own `limits`
+        can only tighten them. 503 `storefront_unavailable` when the storefront cannot
+        answer.'
+      tags:
+      - Builder
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuilderCatalogue'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/builder/documents:
     get:
       operationId: api_v1_builder_documents_list
@@ -9884,6 +9920,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedAssetList'
           description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
     post:
       operationId: api_v1_builder_media_create
       description: 'Upload an image (multipart): `file`, optionally `focalX`, `focalY`
@@ -9917,6 +9959,18 @@ paths:
                 - $ref: '#/components/schemas/ApiError'
           description: ''
         '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -10006,6 +10060,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
     delete:
       operationId: api_v1_builder_media_destroy
       description: Delete an asset no published page uses; otherwise 409 `media_in_use`
@@ -10041,6 +10101,12 @@ paths:
                 $ref: '#/components/schemas/BuilderMediaInUse'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -10082,6 +10148,18 @@ paths:
                 - $ref: '#/components/schemas/ApiError'
           description: ''
         '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
           content:
             application/json:
               schema:
@@ -10168,6 +10246,12 @@ paths:
                 - $ref: '#/components/schemas/ApiValidationError'
                 - $ref: '#/components/schemas/ApiError'
           description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/builder/presence:
     post:
       operationId: api_v1_builder_presence_create
@@ -10249,11 +10333,12 @@ paths:
           description: ''
     post:
       operationId: api_v1_builder_preview_links_create
-      description: Freeze the current drafts of the named documents behind a link
-        anyone can open without signing in, for `BUILDER_PREVIEW_LINK_TTL_SECONDS`.
-        Every draft is validated like a save (400 `invalid_document` with each problem's
+      description: 'Freeze the current drafts of the named documents behind a link
+        anyone can open without signing in, for `BUILDER_PREVIEW_LINK_TTL_SECONDS`
+        (an AI app''s, credited to it in `agent`: `BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS`).
+        Every draft is validated like a save (400 `invalid_document` with each problem''s
         `document`). The `token` is in this answer only; open `published`-style at
-        `preview/<token>/<pageKey>`.
+        `preview/<token>/<pageKey>`.'
       tags:
       - Builder
       requestBody:
@@ -10293,12 +10378,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '503':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: ''
-        '403':
           content:
             application/json:
               schema:
@@ -10535,8 +10614,9 @@ paths:
       description: 'What `POST publish` of the same documents would do, without doing
         it: `ok`, the documents whose draft differs from the released version (`changed`),
         and every problem with its `document` (a draft that fails validation, a reference
-        that no longer exists, `nothing_to_publish`). Same permission as the publish;
-        stores nothing and takes no lock. An unknown document is `404`; no catalogue
+        that no longer exists, `nothing_to_publish`). Same permission as the publish
+        for a person; an AI app, which never publishes, needs the change permission.
+        Stores nothing and takes no lock. An unknown document is `404`; no catalogue
         is `503`.'
       tags:
       - Builder
@@ -10570,12 +10650,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: ''
-        '403':
           content:
             application/json:
               schema:
@@ -39073,6 +39147,31 @@ components:
       required:
       - id
       - name
+    BuilderCatalogue:
+      type: object
+      description: |-
+        ``GET catalogue``: what a document of this store is validated
+        against.
+      properties:
+        catalogue:
+          type: object
+          properties:
+            hash:
+              type: string
+            blocks:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+          required:
+          - hash
+          - blocks
+          additionalProperties: true
+        limits:
+          $ref: '#/components/schemas/CatalogueLimits'
+      required:
+      - catalogue
+      - limits
     BuilderDocumentInvalidCodeEnum:
       enum:
       - invalid_document
@@ -40413,6 +40512,22 @@ components:
             της παραγγελίας· από το οφειλόμενο ποσό αφαιρείται η έκπτωση που προκύπτει.
             Στείλτε την ίδια τιμή στο σώμα της δημιουργίας παραγγελίας. Απαιτεί πιστοποιημένο
             αίτημα.
+    CatalogueLimits:
+      type: object
+      properties:
+        maxSectionsPerDocument:
+          type: integer
+        maxBlocksPerNode:
+          type: integer
+        maxDepth:
+          type: integer
+        maxDocumentBytes:
+          type: integer
+      required:
+      - maxBlocksPerNode
+      - maxDepth
+      - maxDocumentBytes
+      - maxSectionsPerDocument
     CheckoutQuote:
       type: object
       description: |-
@@ -47984,6 +48099,12 @@ components:
           - $ref: '#/components/schemas/Staff'
           nullable: true
           readOnly: true
+        agent:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The AI app that made this link for `createdBy`, by the name
+            it had then; null when the person made it.
         createdAt:
           type: string
           format: date-time
@@ -47994,6 +48115,7 @@ components:
           format: date-time
           title: Λήγει στις
       required:
+      - agent
       - createdAt
       - createdBy
       - documents
@@ -48022,6 +48144,12 @@ components:
           - $ref: '#/components/schemas/Staff'
           nullable: true
           readOnly: true
+        agent:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The AI app that made this link for `createdBy`, by the name
+            it had then; null when the person made it.
         createdAt:
           type: string
           format: date-time
@@ -48032,6 +48160,7 @@ components:
           format: date-time
           title: Λήγει στις
       required:
+      - agent
       - createdAt
       - createdBy
       - documents

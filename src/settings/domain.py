@@ -67,6 +67,10 @@ BUILDER_PREVIEW_LINK_TTL_SECONDS = int(
     getenv("BUILDER_PREVIEW_LINK_TTL_SECONDS", str(7 * 24 * 60 * 60))
 )
 BUILDER_MAX_PREVIEW_LINKS = int(getenv("BUILDER_MAX_PREVIEW_LINKS", "50"))
+# How long a link an AI app makes opens: its person looks at it now.
+BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS = int(
+    getenv("BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS", "3600")
+)
 # Who else has a document open (``builder/presence``): how long a heartbeat
 # keeps someone listed, and how many documents one heartbeat may name.
 BUILDER_PRESENCE_TTL_SECONDS = int(getenv("BUILDER_PRESENCE_TTL_SECONDS", "45"))

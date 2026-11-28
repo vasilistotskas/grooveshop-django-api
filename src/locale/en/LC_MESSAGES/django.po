@@ -1795,8 +1795,11 @@ msgstr "Amount refunded"
 msgid "Amount to be Collected"
 msgstr "Amount to be Collected"
 
-msgid "An AI app can only edit drafts. Ask a store admin or owner to publish or share them."
-msgstr "An AI app can only edit drafts. Ask a store admin or owner to publish or share them."
+msgid "An AI app can only edit drafts. Ask a store admin or owner to publish them."
+msgstr "An AI app can only edit drafts. Ask a store admin or owner to publish them."
+
+msgid "An AI app can only look at the media library. Ask a store admin or owner to add, change or delete images."
+msgstr "An AI app can only look at the media library. Ask a store admin or owner to add, change or delete images."
 
 msgid "An IP address is not a store domain; use a host name."
 msgstr "An IP address is not a store domain; use a host name."
@@ -14841,6 +14844,9 @@ msgstr "The AI API key must contain only printable ASCII characters with no spac
 msgid "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 msgstr "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 
+msgid "The AI app that made this link for the person named, as it was called then; empty when the person made it."
+msgstr "The AI app that made this link for the person named, as it was called then; empty when the person made it."
+
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 msgstr "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 
@@ -16995,6 +17001,9 @@ msgstr "View the product"
 
 msgid "View the store's orders"
 msgstr "View the store's orders"
+
+msgid "View the store's pages, their drafts and the media library"
+msgstr "View the store's pages, their drafts and the media library"
 
 msgid "View the store's profit and costs"
 msgstr "View the store's profit and costs"

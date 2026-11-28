@@ -45,7 +45,7 @@ AI app's staff access token (see "AI apps"):
 | `GET documents/<key>/versions`, `.../versions/<n>`, `POST .../versions/<n>/restore` | |
 | `POST documents/<key>/versions/<n>/publish` `{note}` | Release that version of that key alone (a release, not a rollback: `rolledBackFrom` is empty) |
 | `POST publish` `{documents: [key], note}`, `POST rollback` `{release, note}`, `GET releases` | A release lists `versions` (`{key: version id}`) and `documents: [{key, versionNumber, changed}]`: each document it holds at which version number, and whether it differs from the release before it (the first changes everything) |
-| `POST publish/check` `{documents: [key]}` | What the publish would do, writing nothing: `{ok, changed: [key], problems: [{document, path, code, message, params?}]}`. `changed` are the documents whose draft differs from the version the current release holds (by content, so editing back to the released text is not a change); `nothing_to_publish` is a problem when none is. Same permission as the publish, no lock taken; unknown document 404, no catalogue 503 |
+| `POST publish/check` `{documents: [key]}` | What the publish would do, writing nothing: `{ok, changed: [key], problems: [{document, path, code, message, params?}]}`. `changed` are the documents whose draft differs from the version the current release holds (by content, so editing back to the released text is not a change); `nothing_to_publish` is a problem when none is. Same permission as the publish for a person, the change permission for an AI app (which never publishes); no lock taken; unknown document 404, no catalogue 503 |
 
 Roles: `builder` is in `STORE_SETTINGS_APP_LABELS` and
 `STAFF_READ_ONLY_APP_LABELS`: ADMIN and OWNER edit and publish, STAFF may
@@ -99,8 +99,9 @@ storefront needs no schema of its own for a refusal:
   (`storefront_unavailable`) and `428` (`precondition_required`): the plain
   `{detail, code}`.
 - `403 agent_cannot_publish`, the plain body, on every operation an AI app
-  is refused (publish, publish check, publish a version, rollback, delete a
-  page, the four schedule writes, create a share link).
+  is refused (publish, publish a version, rollback, delete a page, the four
+  schedule writes); `403 agent_cannot_change_media` on the media library's
+  writes (upload, import, change, delete; `docs/builder/media.md`).
 - `409`: `BuilderRevisionConflict {code: revision_conflict, currentRevision,
   updatedBy, updatedAt}` on every operation that takes `If-Match`;
   `BuilderMediaInUse {code: media_in_use, usedBy}` on deleting an asset;
@@ -119,24 +120,37 @@ undeclared.
 A store's admin or owner can connect an AI app (Claude, ChatGPT) to the
 store's staff MCP server and let it edit the pages' drafts
 (``docs/api-staff-identity.md``, "AI apps"). It calls these same routes with
-its own access token, never with the person's session, and it edits drafts
-only.
+its own access token, never with the person's session; it reads, edits
+drafts, checks a publish and shares a short-lived preview, and never
+publishes.
 
-- **What it needs.** The store's ``staff_ai_access`` switch (off: 404), the
-  ``admin:builder:write`` scope granted on the consent page, and the role
-  permission behind it, ``builder.change_builderdocument`` (ADMIN and OWNER;
-  a STAFF member's app gets 403): ``agent.staff_auth.AgentBuilderAccess``,
-  first in every staff view's permissions. The role is read without
-  ``has_perm``'s superuser short-circuit. The media routes are not staff
-  views and answer its token 401.
+- **What it needs.** The store's ``staff_ai_access`` switch (off: 404) and
+  a scope granted on the consent page whose role permission its person
+  holds: a read (GET, HEAD, OPTIONS) takes ``admin:builder:read``
+  (``builder.view_builderdocument``, every store role) or
+  ``admin:builder:write`` (``builder.change_builderdocument``, ADMIN and
+  OWNER); any other method takes ``admin:builder:write`` alone, so a STAFF
+  member's app reads and gets 403 on every write.
+  ``agent.staff_auth.AgentBuilderAccess`` is first in every staff view's
+  permissions, the media library's included. The role is read without
+  ``has_perm``'s superuser short-circuit.
+- **What it reads.** Everything a staff route answers, plus ``GET
+  catalogue``: the storefront's catalogue its writes are validated against
+  and the document limits (below). The media library it may only read
+  (``docs/builder/media.md``).
 - **It never publishes.** ``services.require_permission`` refuses an AI app
   the publish and delete permissions (``AGENT_REFUSED_PERMISSIONS``) with
   ``403 agent_cannot_publish`` before anything is read, so every path that
-  releases or schedules is covered by the one check: publish, publish check,
-  publish a version, rollback, deleting a page (a release when the page is
-  released), and scheduling, rescheduling, cancelling or acknowledging a
-  schedule. ``preview_links.create`` refuses it too (``require_person``).
-  Presence and the live preview stay open.
+  releases or schedules is covered by the one check: publish, publish a
+  version, rollback, deleting a page (a release when the page is released),
+  and scheduling, rescheduling, cancelling or acknowledging a schedule.
+  ``POST publish/check`` stays open to it with the change permission instead
+  of the publish one (``services.check_publish``), so it can tell its person
+  what a publish would answer. Presence, the live preview and share-preview
+  links stay open: a link shows the drafts to whoever the person gives it to
+  and puts nothing in front of visitors; an AI app's link opens for
+  ``BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS`` and carries ``agent``
+  (below).
 - **Every write is credited and can be undone.** Its draft save, restore and
   discard first freeze the draft they replace as a ``checkpoint``, unless the
   newest version already holds it (``_keep_before_agent``), credited to who
@@ -236,14 +250,18 @@ to someone without an account:
   OWNER) validates the current drafts like a draft save (references are not
   checked) and **freezes** them in the link, outside the version history: no
   `BuilderVersion` is made, so numbering, retention and releases are untouched.
-  It answers `{token, id, documents, note, createdBy, createdAt, expiresAt}`;
+  It answers `{token, id, documents, note, createdBy, agent, createdAt,
+  expiresAt}`;
   the token (`secrets.token_urlsafe(32)`, 256 random bits) is in this answer
   only, the database holds its SHA-256. A link lives
   `BUILDER_PREVIEW_LINK_TTL_SECONDS`; `BUILDER_MAX_PREVIEW_LINKS` may be open
   at once (`too_many_preview_links`) and a link takes at most
   `BUILDER_PREVIEW_MAX_DOCUMENTS` documents.
-- An AI app may not create one (`403 agent_cannot_publish`): a link hands the
-  drafts to whoever holds it.
+- An AI app may create one for its person: it lives
+  `BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS` (an hour by default) instead,
+  `BuilderPreviewLink.agent` records the app's name (`agent` in the answer and
+  the list, `null` for a person's link, so the editor can say "AI via
+  <agent>"), and it is listed and revocable like any other.
 - `GET preview-links` lists the open ones (no token), `DELETE
   preview-links/<id>` revokes one at once (the change permission; STAFF may
   list).
@@ -289,6 +307,23 @@ lock: the draft's `If-Match` revision still decides a save.
   refused heartbeat changes nothing.
 - Every store role may call it (`builder.view_builderdocument`), so the
   read-only editor of a STAFF member is seen too.
+
+## The catalogue
+
+`GET catalogue` (`src/builder/views/catalogue.py`,
+`services.offered_catalogue`, any store role) is what an AI app writes blocks
+with: `{catalogue, limits}`. `catalogue` is the body the storefront answered
+for this store (`Catalogue.payload`, the copy `builder.storefront` holds and
+validates every save against), served as it came (`CatalogueRenderer`: its
+keys are the storefront's and are not camelCased), less every block whose
+store feature is off or unknown here, since a save would refuse it
+(`feature_disabled`, `unknown_feature`). `limits` are
+`{maxSectionsPerDocument, maxBlocksPerNode, maxDepth, maxDocumentBytes}` from
+`BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,
+`BUILDER_MAX_DEPTH` and `BUILDER_MAX_DOCUMENT_BYTES`; a block's own `limits`
+can only tighten them. No catalogue is `503 storefront_unavailable`, as on a
+save. The schema declares `catalogue` an open object with `hash` and
+`blocks`: the block shapes are the storefront's.
 
 ## Which features are on, and where to turn one on
 

@@ -404,8 +404,9 @@ class TestEveryErrorStatusIsTyped:
         assert again.json()["code"] == "schedule_not_pending"
 
     def test_what_an_ai_app_is_refused_declares_its_403(self, openapi_schema):
-        """``agent_cannot_publish`` is answered by the view, so each
-        operation that answers it declares it."""
+        """``agent_cannot_publish`` and ``agent_cannot_change_media`` are
+        answered by the view, so each operation that answers one declares
+        it."""
         declared = {
             (method, path)
             for path, operations in openapi_schema["paths"].items()
@@ -416,7 +417,6 @@ class TestEveryErrorStatusIsTyped:
 
         assert declared == {
             ("post", "/api/v1/builder/publish"),
-            ("post", "/api/v1/builder/publish/check"),
             (
                 "post",
                 "/api/v1/builder/documents/{key}/versions/{number}/publish",
@@ -427,7 +427,10 @@ class TestEveryErrorStatusIsTyped:
             ("patch", "/api/v1/builder/schedules/{id}"),
             ("delete", "/api/v1/builder/schedules/{id}"),
             ("post", "/api/v1/builder/schedules/{id}/acknowledge"),
-            ("post", "/api/v1/builder/preview-links"),
+            ("post", "/api/v1/builder/media"),
+            ("post", "/api/v1/builder/media/import"),
+            ("patch", "/api/v1/builder/media/{id}"),
+            ("delete", "/api/v1/builder/media/{id}"),
         }
 
     def test_every_operation_with_if_match_declares_both_refusals(

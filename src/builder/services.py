@@ -70,8 +70,8 @@ def require_person(user: Any) -> None:
     """Refuse an AI app what only a person may do (``agent_cannot_publish``).
 
     An AI app edits drafts and nothing more: a release, a schedule, a
-    rollback, a page deletion or a share link puts its work in front of
-    someone, and that stays a person's decision.
+    rollback or a page deletion puts its work in front of visitors, and
+    that stays a person's decision.
     """
     if agent_client(user) is not None:
         raise AgentCannotPublish()
@@ -110,6 +110,42 @@ def _catalogue() -> storefront.Catalogue:
         return storefront.fetch_catalogue(connection.schema_name)
     except StorefrontUnavailable as exc:
         raise StorefrontUnavailableError() from exc
+
+
+def offered_catalogue() -> dict[str, Any]:
+    """What this store's documents are validated against, for an AI app
+    that writes them: the storefront's catalogue as it answered it, less
+    the blocks whose store feature is off or unknown here (a save would
+    refuse them, ``feature_disabled`` / ``unknown_feature``), and the
+    limits from settings that a document is held to. Refused like a save
+    when the storefront cannot answer."""
+    catalogue = _catalogue()
+
+    def offered(raw: dict[str, Any]) -> bool:
+        feature = raw.get("feature")
+        if feature is None:
+            return True
+        try:
+            return feature_on(feature)
+        except KeyError:
+            return False
+
+    return {
+        "catalogue": {
+            **catalogue.payload,
+            "blocks": [
+                raw for raw in catalogue.payload["blocks"] if offered(raw)
+            ],
+        },
+        "limits": {
+            "max_sections_per_document": (
+                settings.BUILDER_MAX_SECTIONS_PER_DOCUMENT
+            ),
+            "max_blocks_per_node": settings.BUILDER_MAX_BLOCKS_PER_NODE,
+            "max_depth": settings.BUILDER_MAX_DEPTH,
+            "max_document_bytes": settings.BUILDER_MAX_DOCUMENT_BYTES,
+        },
+    }
 
 
 def _issues(
@@ -656,9 +692,14 @@ def check_publish(user: Any, *, keys: Iterable[str]) -> PublishCheck:
     """What ``publish`` of *keys* would answer, writing nothing: every
     problem it would report (with its document), and the documents whose
     draft differs from the version the current release holds. Same
-    permission as the publish; takes no lock, so it never holds up a save.
+    permission as the publish for a person; an AI app, which never
+    publishes, needs the change permission, so it can tell its person what
+    a publish would answer. Takes no lock, so it never holds up a save.
     An unknown document is still a ``NotFoundError``."""
-    require_permission(user, PUBLISH_PERMISSION)
+    require_permission(
+        user,
+        PUBLISH_PERMISSION if agent_client(user) is None else CHANGE_PERMISSION,
+    )
     wanted = list(dict.fromkeys(keys))
     if not wanted:
         return PublishCheck(

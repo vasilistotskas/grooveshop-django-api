@@ -1,9 +1,10 @@
-"""Give the AI apps already connected for staff the page builder scope.
+"""Give the AI apps already connected for staff the page builder scopes.
 
 A staff client (an OAuth client registered on the platform's issuer) holds
 the staff scopes it registered with, frozen when it registered
 (``agent.oidc.AgentOIDCAdapter._register_staff_client``), so it would get
-``invalid_scope`` asking for ``admin:builder:write``, added with it. Every
+``invalid_scope`` asking for ``admin:builder:read`` or
+``admin:builder:write``, added with it. Every
 client holding an ``admin:*`` scope gets the whole staff list as it stands
 in this release. Clients live in the public schema, which is the only one
 this app migrates. It only adds a scope a client may ask for: what a token
@@ -25,6 +26,7 @@ STAFF_CLIENT_SCOPES = (
     "admin:customers:read",
     "admin:reviews:read",
     "admin:messages:read",
+    "admin:builder:read",
     "admin:builder:write",
     "offline_access",
 )

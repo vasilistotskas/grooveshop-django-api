@@ -141,6 +141,12 @@ class PreviewLinkSerializer(serializers.ModelSerializer):
 
     documents = serializers.SerializerMethodField()
     created_by = serializers.SerializerMethodField()
+    agent = serializers.SerializerMethodField(
+        help_text=(
+            "The AI app that made this link for `createdBy`, by the name it "
+            "had then; null when the person made it."
+        )
+    )
 
     class Meta:
         model = BuilderPreviewLink
@@ -149,6 +155,7 @@ class PreviewLinkSerializer(serializers.ModelSerializer):
             "documents",
             "note",
             "created_by",
+            "agent",
             "created_at",
             "expires_at",
         )
@@ -159,6 +166,10 @@ class PreviewLinkSerializer(serializers.ModelSerializer):
     @extend_schema_field(StaffSerializer(allow_null=True))
     def get_created_by(self, obj: BuilderPreviewLink) -> dict[str, Any] | None:
         return staff_summary(obj.created_by_staff)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_agent(self, obj: BuilderPreviewLink) -> str | None:
+        return obj.agent or None
 
 
 class PreviewLinkCreatedSerializer(PreviewLinkSerializer):
@@ -233,6 +244,40 @@ class StoreFeatureStatesSerializer(serializers.Serializer):
 
 class BuilderFeaturesSerializer(serializers.Serializer):
     features = StoreFeatureStatesSerializer()
+
+
+@extend_schema_field(
+    {
+        "type": "object",
+        "properties": {
+            "hash": {"type": "string"},
+            "blocks": {
+                "type": "array",
+                "items": {"type": "object", "additionalProperties": True},
+            },
+        },
+        "required": ["hash", "blocks"],
+        "additionalProperties": True,
+    }
+)
+class StorefrontCatalogueField(serializers.Field):
+    """Only describes the storefront's catalogue in the schema: its shape
+    is the storefront's own (``builder.storefront``), so it stays open."""
+
+
+class CatalogueLimitsSerializer(serializers.Serializer):
+    max_sections_per_document = serializers.IntegerField()
+    max_blocks_per_node = serializers.IntegerField()
+    max_depth = serializers.IntegerField()
+    max_document_bytes = serializers.IntegerField()
+
+
+class BuilderCatalogueSerializer(serializers.Serializer):
+    """``GET catalogue``: what a document of this store is validated
+    against."""
+
+    catalogue = StorefrontCatalogueField()
+    limits = CatalogueLimitsSerializer()
 
 
 class PreviewCopySerializer(serializers.Serializer):

@@ -18,9 +18,10 @@ from allauth.idp.oidc.internal.oauthlib.utils import (
 from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from agent.staff import (
+    SCOPE_STAFF_BUILDER_READ,
     SCOPE_STAFF_BUILDER_WRITE,
     role_permission_holds,
     store_staff_mcp_resource,
@@ -124,17 +125,27 @@ class AgentBuilderAccess(BasePermission):
     A request that is not an AI app's passes untouched: a person is judged
     by the view's own permission. An AI app also needs the store's
     ``staff_ai_access`` switch on (404 otherwise, like the rest of the
-    staff surface), ``admin:builder:write`` granted on the consent page,
-    and its person's role holding the permission behind it. The builder's
-    services then refuse it every publish
-    (``builder.services.require_permission``).
+    staff surface) and a scope granted on the consent page whose role
+    permission its person holds: a read (GET, HEAD, OPTIONS) takes
+    ``admin:builder:read`` (``view``) or ``admin:builder:write``
+    (``change``), anything else ``admin:builder:write`` alone, so a STAFF
+    member's app may read and never write. The builder's services then
+    refuse it every publish (``builder.services.require_permission``) and
+    every change to the media library (``builder.media_services``).
     """
 
     def has_permission(self, request, view) -> bool:
         if agent_client(request.user) is None:
             return True
-        return (
-            IsStaffAiAccessEnabled().has_permission(request, view)
-            and SCOPE_STAFF_BUILDER_WRITE in granted_scopes(request)
-            and role_permission_holds(request.user, SCOPE_STAFF_BUILDER_WRITE)
+        if not IsStaffAiAccessEnabled().has_permission(request, view):
+            return False
+        usable = (
+            (SCOPE_STAFF_BUILDER_READ, SCOPE_STAFF_BUILDER_WRITE)
+            if request.method in SAFE_METHODS
+            else (SCOPE_STAFF_BUILDER_WRITE,)
+        )
+        granted = granted_scopes(request)
+        return any(
+            scope in granted and role_permission_holds(request.user, scope)
+            for scope in usable
         )

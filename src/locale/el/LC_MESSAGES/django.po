@@ -1800,8 +1800,11 @@ msgstr "Ποσό που επιστράφηκε"
 msgid "Amount to be Collected"
 msgstr "Ποσό προς Είσπραξη"
 
-msgid "An AI app can only edit drafts. Ask a store admin or owner to publish or share them."
-msgstr "Μια εφαρμογή AI μπορεί μόνο να επεξεργάζεται πρόχειρα. Ζητήστε από έναν διαχειριστή ή τον ιδιοκτήτη του καταστήματος να τα δημοσιεύσει ή να τα κοινοποιήσει."
+msgid "An AI app can only edit drafts. Ask a store admin or owner to publish them."
+msgstr "Μια εφαρμογή AI μπορεί μόνο να επεξεργάζεται πρόχειρα. Ζητήστε από έναν διαχειριστή ή τον ιδιοκτήτη του καταστήματος να τα δημοσιεύσει."
+
+msgid "An AI app can only look at the media library. Ask a store admin or owner to add, change or delete images."
+msgstr "Μια εφαρμογή AI μπορεί μόνο να βλέπει τη βιβλιοθήκη πολυμέσων. Ζητήστε από έναν διαχειριστή ή τον ιδιοκτήτη του καταστήματος να προσθέσει, να αλλάξει ή να διαγράψει εικόνες."
 
 msgid "An IP address is not a store domain; use a host name."
 msgstr "Μια διεύθυνση IP δεν είναι domain καταστήματος· χρησιμοποιήστε όνομα host."
@@ -14843,6 +14846,9 @@ msgstr "Το κλειδί API AI πρέπει να περιέχει μόνο ε�
 msgid "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 msgstr "Η εφαρμογή AI που έκανε αυτή την αλλαγή για λογαριασμό του προσώπου που αναφέρεται, με το όνομα που είχε τότε· κενό όταν την έκανε το ίδιο το πρόσωπο."
 
+msgid "The AI app that made this link for the person named, as it was called then; empty when the person made it."
+msgstr "Η εφαρμογή AI που δημιούργησε αυτόν τον σύνδεσμο για λογαριασμό του προσώπου που αναφέρεται, με το όνομα που είχε τότε· κενό όταν τον δημιούργησε το ίδιο το πρόσωπο."
+
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 msgstr "Ο πάροχος AI που χρησιμοποιείται από τον βοηθό συνομιλίας και τα εργαλεία AI του δημιουργού σελίδων αυτού του καταστήματος. Επιλέγεται από τη λίστα της πλατφόρμας (ποτέ αυθαίρετη διεύθυνση URL). Αφήστε το κενό για να απενεργοποιήσετε τις λειτουργίες AI."
 
@@ -16997,6 +17003,9 @@ msgstr "Δείτε το προϊόν"
 
 msgid "View the store's orders"
 msgstr "Προβολή των παραγγελιών του καταστήματος"
+
+msgid "View the store's pages, their drafts and the media library"
+msgstr "Προβολή των σελίδων του καταστήματος, των πρόχειρών τους και της βιβλιοθήκης πολυμέσων"
 
 msgid "View the store's profit and costs"
 msgstr "Προβολή του κέρδους και του κόστους του καταστήματος"

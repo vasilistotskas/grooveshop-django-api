@@ -130,6 +130,11 @@ class Catalogue:
     #: The icons the builder offers (``icons``), for a field that holds one
     #: icon outside a block: a blog category's (``blog.icons``).
     icons: tuple[CatalogueIcon, ...] = ()
+    #: The body the storefront answered, as it answered it: what an AI app
+    #: is shown to write blocks with (``services.offered_catalogue``).
+    payload: dict[str, Any] = field(
+        default_factory=dict, compare=False, repr=False
+    )
     _index: dict[str, BlockDefinition] = field(
         default_factory=dict, compare=False, repr=False
     )
@@ -320,6 +325,7 @@ def parse_catalogue(payload: Any) -> Catalogue:
                 if raw_limits is not None
                 else None
             ),
+            payload=dict(payload),
             _index={block.type: block for block in blocks},
         )
     except (KeyError, TypeError, ValueError, AttributeError) as exc:

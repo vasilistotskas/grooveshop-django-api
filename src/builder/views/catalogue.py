@@ -1,0 +1,46 @@
+"""The catalogue a store's documents are validated against (staff route)."""
+
+from __future__ import annotations
+
+from drf_spectacular.utils import extend_schema
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from builder import services
+from builder.rendering import CatalogueRenderer
+from builder.schema import NOT_FOUND, STORE_UNAVAILABLE, TAGS
+from builder.serializers import BuilderCatalogueSerializer
+from builder.views.base import StaffView
+
+
+class CatalogueView(StaffView):
+    """What an AI app writes blocks with: the storefront's catalogue for
+    this store and the limits a document is held to."""
+
+    renderer_classes = [CatalogueRenderer]
+
+    @extend_schema(
+        tags=TAGS,
+        responses={
+            200: BuilderCatalogueSerializer,
+            **NOT_FOUND,
+            **STORE_UNAVAILABLE,
+        },
+        description=(
+            "`{catalogue, limits}`. `catalogue` is the storefront's own "
+            "catalogue for this store, the one every save is validated "
+            "against, as the storefront serves it (its keys are not "
+            "camelCased): `hash`, `blocks` (each block and section type "
+            "with its `schema`, `version`, `kinds`, `presets`, "
+            "`translatable`, `children`, `limits`), `documentKinds`, "
+            "`templates`, `icons`. A block whose store feature is off is "
+            "left out, since a save would refuse it. `limits`: the caps "
+            "every document is held to (`BUILDER_MAX_SECTIONS_PER_DOCUMENT`, "
+            "`BUILDER_MAX_BLOCKS_PER_NODE`, `BUILDER_MAX_DEPTH`, "
+            "`BUILDER_MAX_DOCUMENT_BYTES`); a block's own `limits` can only "
+            "tighten them. 503 `storefront_unavailable` when the storefront "
+            "cannot answer."
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        return Response(services.offered_catalogue())

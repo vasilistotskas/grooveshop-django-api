@@ -38,10 +38,9 @@ from builder.services import (
     _catalogue,
     _issues,
     require_permission,
-    require_person,
 )
 from core.retention import delete_in_batches
-from tenant.staff_actors import staff_id
+from tenant.staff_actors import agent_client, staff_id
 
 
 def hash_token(token: str) -> str:
@@ -61,10 +60,13 @@ def create(
     user: Any, *, keys: list[str], note: str = ""
 ) -> tuple[BuilderPreviewLink, str]:
     """Freeze the current drafts of *keys* behind a new link; returns the
-    link and its token, which exists nowhere else. Never for an AI app:
-    a link shows the drafts to whoever holds it."""
+    link and its token, which exists nowhere else. An AI app's link is
+    credited to it like its versions and opens for
+    ``BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS`` only: long enough for its
+    person to look, and listed and revocable in the editor like any
+    other."""
     require_permission(user, CHANGE_PERMISSION)
-    require_person(user)
+    agent = agent_client(user)
     wanted = list(dict.fromkeys(keys))
     if not wanted:
         raise _problem(
@@ -122,8 +124,13 @@ def create(
             snapshots=snapshots,
             note=note,
             expires_at=timezone.now()
-            + timedelta(seconds=settings.BUILDER_PREVIEW_LINK_TTL_SECONDS),
+            + timedelta(
+                seconds=settings.BUILDER_PREVIEW_LINK_TTL_SECONDS
+                if agent is None
+                else settings.BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS
+            ),
             created_by_staff_id=staff_id(user),
+            agent=agent or "",
         )
     return link, token
 

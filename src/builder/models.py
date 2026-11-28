@@ -414,6 +414,17 @@ class BuilderPreviewLink(TimeStampMixinModel):
         _("Shared by (staff)"), null=True, blank=True
     )
     created_by_staff = StaffActor()
+    agent = models.CharField(
+        _("AI app"),
+        max_length=100,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The AI app that made this link for the person named, as it was "
+            "called then; empty when the person made it."
+        ),
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("Preview link")

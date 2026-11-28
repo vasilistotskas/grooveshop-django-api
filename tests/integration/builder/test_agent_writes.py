@@ -1,27 +1,34 @@
 """What an AI app may do in the page builder, through its staff token.
 
-An AI app connected by a store's admin or owner (``admin:builder:write``)
-edits drafts with its person's role; every write is a version credited to
-the app, after the person's draft it replaced, and it never publishes,
-schedules, rolls back, deletes a page or shares a draft
-(``403 agent_cannot_publish``).
+An AI app reads the pages, the catalogue and the media library
+(``admin:builder:read``, any store role). Connected by a store's admin or
+owner (``admin:builder:write``) it also edits drafts with its person's
+role, checks a publish and shares a short-lived preview; every write is a
+version credited to the app, after the person's draft it replaced. It never
+publishes, schedules, rolls back or deletes a page
+(``403 agent_cannot_publish``) and never changes the media library
+(``403 agent_cannot_change_media``).
 """
 
 from __future__ import annotations
 
+import io
 import secrets
 from datetime import timedelta
 from typing import Any
+from unittest import mock
 
 import pytest
 from allauth.idp.oidc.models import Client, Token
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from agent.staff import STAFF_CLIENT_SCOPES, STAFF_SCOPE_PERMISSIONS
-from builder import scheduling, services, staff_session
+from builder import media_services, scheduling, services, staff_session
 from builder.errors import AgentCannotPublish
 from builder.models import (
     BuilderDocument,
@@ -29,6 +36,7 @@ from builder.models import (
     BuilderRelease,
     BuilderScheduledPublish,
     BuilderVersion,
+    MediaAsset,
     ScheduleStatus,
 )
 from tenant.auth_backends import AGENT_CLIENT_ATTR
@@ -51,7 +59,12 @@ PAGE = "page:about"
 DOMAIN = "builder-agent.example"
 RESOURCE = f"https://{DOMAIN}/mcp/admin"
 EVERY_SCOPE = list(STAFF_SCOPE_PERMISSIONS)
-READ_ONLY = [scope for scope in EVERY_SCOPE if scope != "admin:builder:write"]
+BUILDER_READ = "admin:builder:read"
+BUILDER_WRITE = "admin:builder:write"
+NO_BUILDER = [
+    scope for scope in EVERY_SCOPE if scope not in {BUILDER_READ, BUILDER_WRITE}
+]
+READ_ONLY = [scope for scope in EVERY_SCOPE if scope != BUILDER_WRITE]
 
 
 @pytest.fixture(autouse=True)
@@ -248,12 +261,6 @@ def later() -> str:
 
 REFUSED = {
     "publish": lambda w: ("post", "builder:publish", {}, {"documents": [HOME]}),
-    "publish check": lambda w: (
-        "post",
-        "builder:publish-check",
-        {},
-        {"documents": [HOME]},
-    ),
     "publish a version": lambda w: (
         "post",
         "builder:version-publish",
@@ -295,12 +302,6 @@ REFUSED = {
         "builder:schedule-acknowledge",
         {"pk": w["schedule"]},
         None,
-    ),
-    "share a preview link": lambda w: (
-        "post",
-        "builder:preview-link-list",
-        {},
-        {"documents": [HOME]},
     ),
 }
 
@@ -356,18 +357,53 @@ class TestAnAiAppNeverPublishes:
 
 
 class TestWhatTheAppNeeds:
-    def test_a_token_without_the_scope_is_forbidden(self, admin, app):
-        client = bearer(app, admin, READ_ONLY)
+    def test_a_token_without_a_builder_scope_is_forbidden(self, admin, app):
+        client = bearer(app, admin, NO_BUILDER)
 
         assert put(client, "x", 0).status_code == status.HTTP_403_FORBIDDEN
         listed = client.get(reverse("builder:document-list"))
         assert listed.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_a_role_that_may_only_look_is_forbidden(self, staff, app):
-        assert (
-            put(bearer(app, staff), "x", 0).status_code
-            == status.HTTP_403_FORBIDDEN
+    def test_the_read_scope_reads_and_never_writes(self, admin, app):
+        save(admin, "mine", 0)
+        client = bearer(app, admin, READ_ONLY)
+
+        read = client.get(
+            reverse("builder:document-detail", kwargs={"key": HOME})
         )
+
+        assert read.status_code == status.HTTP_200_OK
+        assert put(client, "x", 1).status_code == status.HTTP_403_FORBIDDEN
+        check = client.post(
+            reverse("builder:publish-check"),
+            {"documents": [HOME]},
+            format="json",
+        )
+        assert check.status_code == status.HTTP_403_FORBIDDEN
+        assert draft_title() == "mine"
+
+    def test_a_role_that_may_only_look_reads_and_never_writes(
+        self, admin, staff, app
+    ):
+        save(admin, "mine", 0)
+        client = bearer(app, staff)
+
+        listed = client.get(reverse("builder:document-list"))
+
+        assert listed.status_code == status.HTTP_200_OK
+        assert put(client, "x", 1).status_code == status.HTTP_403_FORBIDDEN
+
+    def test_without_its_role_permission_the_read_scope_opens_nothing(
+        self, staff, app
+    ):
+        with mock.patch(
+            "agent.staff_auth.role_permission_holds", return_value=False
+        ):
+            listed = bearer(app, staff, READ_ONLY).get(
+                reverse("builder:document-list")
+            )
+
+        assert listed.status_code == status.HTTP_403_FORBIDDEN
 
     def test_a_platform_superuser_gets_their_store_role_only(self, tenant, app):
         superuser = store_staff(
@@ -397,6 +433,8 @@ class TestWhatTheAppNeeds:
             ("builder:schedule-list", {}),
             ("builder:preview-link-list", {}),
             ("builder:features", {}),
+            ("builder:catalogue", {}),
+            ("builder:media-list", {}),
             ("builder:link-search", {}),
             ("builder:link-labels", {}),
         ],
@@ -496,3 +534,229 @@ def test_a_token_issued_to_no_app_is_refused(admin):
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
 
     assert put(client, "x", 0).status_code == status.HTTP_401_UNAUTHORIZED
+
+
+class TestAnAppChecksAPublish:
+    def test_it_learns_what_a_publish_would_answer_and_nothing_moves(
+        self, admin, app, openapi_schema
+    ):
+        save(admin, "mine", 0)
+
+        response = bearer(app, admin).post(
+            reverse("builder:publish-check"),
+            {"documents": [HOME]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        body = response.json()
+        assert (body["ok"], body["changed"]) == (True, [HOME])
+        assert not BuilderRelease.objects.exists()
+        assert_matches_response(
+            openapi_schema, "/api/v1/builder/publish/check", body, "post"
+        )
+
+    def test_a_role_that_may_only_look_may_not(self, admin, staff, app):
+        save(admin, "mine", 0)
+
+        response = bearer(app, staff).post(
+            reverse("builder:publish-check"),
+            {"documents": [HOME]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    def test_a_person_still_needs_the_publish_permission(self, admin, staff):
+        save(admin, "mine", 0)
+
+        response = api_as(staff).post(
+            reverse("builder:publish-check"),
+            {"documents": [HOME]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+class TestTheCatalogue:
+    def test_an_app_reads_what_its_writes_are_held_to(
+        self, staff, app, catalogue, openapi_schema, settings
+    ):
+        settings.BUILDER_MAX_DEPTH = 4
+
+        response = bearer(app, staff, READ_ONLY).get(
+            reverse("builder:catalogue")
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        body = response.json()
+        assert body["catalogue"]["hash"] == catalogue.hash
+        # The storefront's keys travel untouched, as it served them.
+        assert body["catalogue"]["blocks"] == catalogue.blocks
+        assert body["catalogue"]["documentKinds"] == catalogue.document_kinds
+        assert body["limits"] == {
+            "maxSectionsPerDocument": settings.BUILDER_MAX_SECTIONS_PER_DOCUMENT,
+            "maxBlocksPerNode": settings.BUILDER_MAX_BLOCKS_PER_NODE,
+            "maxDepth": 4,
+            "maxDocumentBytes": settings.BUILDER_MAX_DOCUMENT_BYTES,
+        }
+        assert_matches_response(
+            openapi_schema, "/api/v1/builder/catalogue", body
+        )
+
+    def test_a_block_whose_feature_is_off_is_left_out(
+        self, admin, catalogue, features_on
+    ):
+        features_on.side_effect = lambda name: name != "newsletter"
+
+        blocks = (
+            api_as(admin)
+            .get(reverse("builder:catalogue"))
+            .json()["catalogue"]["blocks"]
+        )
+
+        types = [block["type"] for block in blocks]
+        assert "newsletter" not in types
+        assert len(types) == len(catalogue.blocks) - 1
+
+    def test_a_block_naming_a_feature_unknown_here_is_left_out(
+        self, admin, catalogue, features_on
+    ):
+        features_on.side_effect = KeyError("newsletter")
+
+        blocks = (
+            api_as(admin)
+            .get(reverse("builder:catalogue"))
+            .json()["catalogue"]["blocks"]
+        )
+
+        assert "newsletter" not in [block["type"] for block in blocks]
+
+    def test_no_storefront_is_a_503(self, admin, catalogue):
+        catalogue.status = 500
+
+        response = api_as(admin).get(reverse("builder:catalogue"))
+
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert response.json()["code"] == "storefront_unavailable"
+
+
+def png(name: str = "red.png") -> SimpleUploadedFile:
+    buffer = io.BytesIO()
+    Image.new("RGB", (40, 20), "red").save(buffer, format="PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), "image/png")
+
+
+@pytest.fixture
+def asset(admin) -> MediaAsset:
+    return media_services.create_asset(admin, upload=png()).asset
+
+
+class TestTheMediaLibrary:
+    def test_an_app_reads_it_with_the_read_scope(
+        self, staff, app, asset, openapi_schema
+    ):
+        client = bearer(app, staff, READ_ONLY)
+
+        listed = client.get(reverse("builder:media-list"))
+        one = client.get(
+            reverse("builder:media-detail", kwargs={"pk": asset.pk})
+        )
+
+        assert listed.status_code == status.HTTP_200_OK
+        assert [item["id"] for item in listed.json()["results"]] == [asset.pk]
+        assert one.status_code == status.HTTP_200_OK
+        assert_matches_response(
+            openapi_schema, "/api/v1/builder/media/{id}", one.json()
+        )
+
+    @pytest.mark.parametrize(
+        "call",
+        [
+            lambda pk: ("post", "builder:media-list", {}, {"file": png()}),
+            lambda pk: (
+                "post",
+                "builder:media-import",
+                {},
+                {"url": "/img/red.png"},
+            ),
+            lambda pk: (
+                "patch",
+                "builder:media-detail",
+                {"pk": pk},
+                {"focalX": 0.1},
+            ),
+            lambda pk: ("delete", "builder:media-detail", {"pk": pk}, None),
+        ],
+        ids=["upload", "import", "change", "delete"],
+    )
+    def test_every_change_is_refused_even_to_an_owners_app(
+        self, tenant, app, asset, call
+    ):
+        owner = store_staff(tenant, role=TenantMembershipRole.OWNER)
+        method, name, kwargs, body = call(asset.pk)
+
+        response = getattr(bearer(app, owner), method)(
+            reverse(name, kwargs=kwargs),
+            body,
+            format="multipart" if name == "builder:media-list" else "json",
+        )
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["code"] == "agent_cannot_change_media"
+        asset.refresh_from_db()
+        assert (MediaAsset.objects.count(), asset.focal_x) == (1, 0.5)
+
+    def test_a_person_still_changes_it(self, admin, asset):
+        response = api_as(admin).patch(
+            reverse("builder:media-detail", kwargs={"pk": asset.pk}),
+            {"focalX": 0.1},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+
+
+class TestAnAppSharesAPreview:
+    def test_its_link_is_short_lived_credited_and_listed(
+        self, admin, app, openapi_schema, settings
+    ):
+        settings.BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS = 600
+        save(admin, "mine", 0)
+        before = timezone.now()
+
+        response = bearer(app, admin).post(
+            reverse("builder:preview-link-list"),
+            {"documents": [HOME]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        assert response.json()["agent"] == "Claude"
+        link = BuilderPreviewLink.objects.get()
+        assert (link.agent, link.created_by_staff_id) == ("Claude", admin.pk)
+        assert (
+            before + timedelta(seconds=600)
+            <= link.expires_at
+            <= timezone.now() + timedelta(seconds=600)
+        )
+        listed = api_as(admin).get(reverse("builder:preview-link-list")).json()
+        assert [
+            (item["agent"], item["createdBy"]["id"]) for item in listed
+        ] == [("Claude", admin.pk)]
+        assert_matches_response(
+            openapi_schema, "/api/v1/builder/preview-links", listed
+        )
+
+    def test_a_persons_link_names_no_app(self, admin):
+        save(admin, "mine", 0)
+
+        response = api_as(admin).post(
+            reverse("builder:preview-link-list"),
+            {"documents": [HOME]},
+            format="json",
+        )
+
+        assert response.json()["agent"] is None
+        assert BuilderPreviewLink.objects.get().agent == ""

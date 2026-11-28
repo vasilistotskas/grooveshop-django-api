@@ -214,12 +214,15 @@ superuser's AI app holds their store role and nothing more.
 It is accepted on `/api/v1/agent/staff/*` and on the page builder's staff
 routes (`builder.views.base.StaffView`, `StaffListView`), where it comes first
 in the authentication classes: the customer token authentication claims every
-`Bearer` and refuses one it does not know. There an AI app needs the store's
-`staff_ai_access` switch (404 otherwise), the `admin:builder:write` scope and
-its role's `builder.change_builderdocument`
-(`agent.staff_auth.AgentBuilderAccess`); it edits drafts, every write is a
-version credited to it, and it never publishes
-(`docs/builder/publishing.md`, "AI apps").
+`Bearer` and refuses one it does not know. The media library's staff routes
+(`builder.media_api`) accept it the same way. There an AI app needs the
+store's `staff_ai_access` switch (404 otherwise) and, held by
+`agent.staff_auth.AgentBuilderAccess`, `admin:builder:read` (its role's
+`builder.view_builderdocument`) or `admin:builder:write` (its role's
+`builder.change_builderdocument`) to read, and `admin:builder:write` for
+anything else. It reads, edits drafts, checks a publish and shares a
+short-lived preview; every write is credited to it, it only reads the media
+library, and it never publishes (`docs/builder/publishing.md`, "AI apps").
 
 ### Consequences
 

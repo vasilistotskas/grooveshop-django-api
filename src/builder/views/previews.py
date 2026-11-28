@@ -35,7 +35,6 @@ from builder.rendering import (
     PreviewJSONParser,
 )
 from builder.schema import (
-    AGENT_REFUSED,
     DOCUMENT_INVALID_ERRORS,
     LOCALE_OPENAPI_PARAMETER,
     NOT_FOUND,
@@ -136,12 +135,12 @@ class PreviewLinkListView(StaffView):
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
             **STORE_UNAVAILABLE,
-            **AGENT_REFUSED,
         },
         description=(
             "Freeze the current drafts of the named documents behind a link "
             "anyone can open without signing in, for "
-            "`BUILDER_PREVIEW_LINK_TTL_SECONDS`. Every draft is validated "
+            "`BUILDER_PREVIEW_LINK_TTL_SECONDS` (an AI app's, credited to it "
+            "in `agent`: `BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS`). Every draft is validated "
             "like a save (400 `invalid_document` with each problem's "
             "`document`). The `token` is in this answer only; open "
             "`published`-style at `preview/<token>/<pageKey>`."

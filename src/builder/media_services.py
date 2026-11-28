@@ -36,7 +36,11 @@ from django.utils.translation import gettext as _
 from rest_framework import status
 
 from builder import references
-from builder.errors import BuilderError, StorefrontUnavailableError
+from builder.errors import (
+    AgentCannotChangeMedia,
+    BuilderError,
+    StorefrontUnavailableError,
+)
 from builder.models import MediaAsset, ReferenceKind
 from builder.services import require_permission
 from core import storefront
@@ -44,13 +48,21 @@ from core.cache.invalidation import mark_surface_stale
 from core.uploads import image_limits, prepare_servable_image
 from core.utils.i18n import available_language_codes
 from tenant.cache import bump_cache_generation
-from tenant.staff_actors import staff_id
+from tenant.staff_actors import agent_client, staff_id
 
 ADD_PERMISSION = "builder.add_mediaasset"
 CHANGE_PERMISSION = "builder.change_mediaasset"
 DELETE_PERMISSION = "builder.delete_mediaasset"
 
 SURFACE = "builder"
+
+
+def _require_writer(user: Any, permission: str) -> None:
+    """*user* may change the library as *permission* names. An AI app only
+    reads it (``agent_cannot_change_media``), whatever its person's role."""
+    if agent_client(user) is not None:
+        raise AgentCannotChangeMedia()
+    require_permission(user, permission)
 
 
 class MediaInvalid(BuilderError):
@@ -194,7 +206,7 @@ def create_asset(
     focal_y: float | None = None,
     alt: Mapping[str, Any] | None = None,
 ) -> Stored:
-    require_permission(user, ADD_PERMISSION)
+    _require_writer(user, ADD_PERMISSION)
     return _store(user, upload, focal_x=focal_x, focal_y=focal_y, alt=alt)
 
 
@@ -327,7 +339,7 @@ def import_url(
     this store's own uploads (copied, so deleting the asset never touches
     the original) or one the storefront serves (``/img/...``). Both go
     through the checks of an upload. Nothing outside the store is fetched."""
-    require_permission(user, ADD_PERMISSION)
+    _require_writer(user, ADD_PERMISSION)
     return store_import(
         url, user=user, focal_x=focal_x, focal_y=focal_y, alt=alt
     )
@@ -378,7 +390,7 @@ def update_asset(
 ) -> MediaAsset:
     """Change the focal point and the alt text of some languages; what is
     not named stays. The file never changes: a new image is a new asset."""
-    require_permission(user, CHANGE_PERMISSION)
+    _require_writer(user, CHANGE_PERMISSION)
     new_alt = _checked_alt(alt or {})
     with transaction.atomic():
         if focal_x is not None:
@@ -417,7 +429,7 @@ def delete_asset(user: Any, asset: MediaAsset) -> None:
     locked before the uses are read: a delete that meets a command which is
     about to release documents naming the asset (it holds the row,
     :func:`lock_assets`) waits for it, and then reads the release it made."""
-    require_permission(user, DELETE_PERMISSION)
+    _require_writer(user, DELETE_PERMISSION)
     with transaction.atomic():
         lock_assets([asset.pk])
         used = references.used_by(ReferenceKind.MEDIA, asset.pk)

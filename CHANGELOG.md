@@ -3,6 +3,41 @@
 
 
 
+## v3.278.2 (2026-11-28)
+
+### Bug fixes
+
+* fix(order): a guest's pending order follows a sign-in, and settlement always holds the cart first (#854) ([`d5f2968`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d5f2968ecc5c231796ef771845add94aff4b85df))
+
+* fix(order): a guest's pending order follows a sign-in, and settlement always holds the cart first
+
+A guest who signed in while a payment page was open had the guest cart
+merged into their own and deleted, but the order still named the deleted
+cart. Its settlement then cleared nothing, and the paid lines stayed in
+the shopper's cart for a second order. The merge now moves the guest's
+orders awaiting an online payment to the merged cart, under both cart
+locks and then the order locks.
+
+The Stripe and Viva settlement helpers took the cart as optional and, when
+it was left out, cleared it after locking the order, the reverse of
+checkout's lock order. The cart is now a required argument, the sentinel
+is gone, and handle_payment_succeeded always locks the order's cart
+itself. A lock-order test reads the order off the SQL of each entry point.
+
+Follow-up of #839. ([`d5f2968`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d5f2968ecc5c231796ef771845add94aff4b85df))
+
+* fix(order): settlement follows an order its sign-in merge moved while it waited
+
+Settlement read the order's cart before locking it, so a merge that committed while settlement waited for the guest cart left it with no cart, and the paid lines stayed. lock_cart_for_order_id now reads the order again once its cart is locked and follows a cart that moved; every entry point locks through it. The concurrency probe clears the statistics snapshot so it sees a waiter from inside a transaction. Found by the independent review. ([`d5f2968`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d5f2968ecc5c231796ef771845add94aff4b85df))
+
+* fix(cart): a sign-in merge counts the units a pending order holds as the cart's
+
+The merge capped a combined line at the stock left, which already excludes the units the guest's pending order took at checkout, so a shopper's own units could be capped away and the settlement then removed the rest. The pending orders now move before the lines combine, and the cap adds the units they hold (order.payments.cart_clear.ordered_cart_quantities). Found by CodeRabbit. ([`d5f2968`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d5f2968ecc5c231796ef771845add94aff4b85df))
+
+* fix(cart): the merge cap counts the target cart's own pending orders too
+
+A signed-in shopper's order awaiting payment also keeps its lines in their cart and its units out of stock; a guest line merged in was capped against the stock left and lost when that order settled. The cap now adds the units of every order awaiting an online payment on the target cart (its owner's, and guest orders an earlier merge moved there). Found by the independent review. ([`d5f2968`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d5f2968ecc5c231796ef771845add94aff4b85df))
+
 ## v3.278.1 (2026-11-28)
 
 ### Bug fixes

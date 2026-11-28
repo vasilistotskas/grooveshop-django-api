@@ -1342,6 +1342,9 @@ msgstr "Κλειδί API AI"
 msgid "AI Model"
 msgstr "Μοντέλο AI"
 
+msgid "AI Monthly Token Budget"
+msgstr "Μηνιαίο όριο tokens AI"
+
 msgid "AI Provider"
 msgstr "Πάροχος AI"
 
@@ -1359,6 +1362,12 @@ msgstr "Πράκτορας AI (%(protocol)s)"
 msgctxt "legal acceptance source"
 msgid "AI agent checkout"
 msgstr "Αγορά μέσω πράκτορα AI"
+
+msgid "AI tokens this month"
+msgstr "Tokens AI αυτόν τον μήνα"
+
+msgid "AI usage"
+msgstr "Χρήση AI"
 
 msgid "API"
 msgstr "API"
@@ -5301,6 +5310,9 @@ msgstr "Αγαπημένα"
 msgid "Favourites limit reached"
 msgstr "Συμπληρώθηκε το όριο αγαπημένων"
 
+msgid "Feature"
+msgstr "Λειτουργία"
+
 msgid "Feature Image"
 msgstr "Χαρακτηριστική εικόνα"
 
@@ -7843,6 +7855,9 @@ msgstr "Μόνο πληροφοριακό — οι αξίες των γραμμ�
 msgid "Initial Value"
 msgstr "Αρχική αξία"
 
+msgid "Input tokens"
+msgstr "Tokens εισόδου"
+
 msgid "Insert"
 msgstr "Εισαγωγή"
 
@@ -9040,6 +9055,12 @@ msgstr "Μικτό"
 
 msgid "Mode"
 msgstr "Λειτουργία"
+
+msgid "Model"
+msgstr "Μοντέλο"
+
+msgid "Model turns"
+msgstr "Κλήσεις μοντέλου"
 
 msgid "Moderation"
 msgstr "Έλεγχος"
@@ -10438,6 +10459,9 @@ msgstr "Εξαντλημένο"
 
 msgid "Outcome"
 msgstr "Έκβαση"
+
+msgid "Output tokens"
+msgstr "Tokens εξόδου"
 
 msgid "Overcharge"
 msgstr "Υπερχρέωση"
@@ -14180,6 +14204,9 @@ msgstr "Κείμενα καταστήματος"
 msgid "Storefront UI"
 msgstr "Διεπαφή καταστήματος"
 
+msgid "Storefront chat"
+msgstr "Συνομιλία καταστήματος"
+
 msgid "Storefront pages"
 msgstr "Σελίδες καταστήματος"
 
@@ -14807,8 +14834,8 @@ msgstr "Το κλειδί API AI πρέπει να περιέχει μόνο ε�
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 msgstr "Ο πάροχος AI που χρησιμοποιείται από τον βοηθό συνομιλίας και τα εργαλεία AI του δημιουργού σελίδων αυτού του καταστήματος. Επιλέγεται από τη λίστα της πλατφόρμας (ποτέ αυθαίρετη διεύθυνση URL). Αφήστε το κενό για να απενεργοποιήσετε τις λειτουργίες AI."
 
-msgid "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
-msgstr "Ο πάροχος AI, το μοντέλο, το κλειδί API και η προσπάθεια συλλογισμού που χρησιμοποιούν ο βοηθός συνομιλίας του καταστήματος και τα εργαλεία AI του δημιουργού σελίδων. Αδειάστε τον πάροχο, το μοντέλο και την προσπάθεια συλλογισμού για να απενεργοποιήσετε τις λειτουργίες AI· το αποθηκευμένο κλειδί αφαιρείται μαζί τους. Δεν υπάρχει εναλλακτική ρύθμιση της πλατφόρμας. Ένα αποθηκευμένο κλειδί δεν εμφανίζεται ποτέ ξανά."
+msgid "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools, and the monthly token budget they are held to. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
+msgstr "Ο πάροχος AI, το μοντέλο, το κλειδί API και η προσπάθεια συλλογισμού που χρησιμοποιούν ο βοηθός συνομιλίας του καταστήματος και τα εργαλεία AI του δημιουργού σελίδων, και το μηνιαίο όριο tokens που τηρούν. Αδειάστε τον πάροχο, το μοντέλο και την προσπάθεια συλλογισμού για να απενεργοποιήσετε τις λειτουργίες AI· το αποθηκευμένο κλειδί αφαιρείται μαζί τους. Δεν υπάρχει εναλλακτική ρύθμιση της πλατφόρμας. Ένα αποθηκευμένο κλειδί δεν εμφανίζεται ποτέ ξανά."
 
 msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 msgstr "Τα πεδία Cloudflare αφορούν μόνο κατάστημα με δικό του domain σε δικό του λογαριασμό Cloudflare. Αφήστε τα κενά αν χρησιμοποιείτε hostname της πλατφόρμας."
@@ -15167,6 +15194,9 @@ msgstr "Το αναγνωριστικό του μοντέλου ακριβώς �
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "Τα χρήματα πέρα από την απόδειξη και τα εμπορεύματα που λείπουν από αυτήν επιβεβαιώθηκαν."
+
+msgid "The most tokens (sent and received together) the AI features may spend with your key in a calendar month. Once they are spent, the chat assistant stops answering until the next month or until you raise the budget. Leave empty for no cap: your provider's own limits then apply."
+msgstr "Τα περισσότερα tokens (σταλμένα και ληφθέντα μαζί) που μπορούν να ξοδέψουν οι λειτουργίες AI με το κλειδί σας σε έναν ημερολογιακό μήνα. Μόλις εξαντληθούν, ο βοηθός συνομιλίας σταματά να απαντά μέχρι τον επόμενο μήνα ή μέχρι να αυξήσετε το όριο. Αφήστε το κενό για χωρίς όριο: ισχύουν τότε τα όρια του παρόχου σας."
 
 msgid "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 msgstr "Η ένδειξη διακίνησης με την οποία στάλθηκε η απόδειξη στο myDATA: ημερομηνία αποστολής, διεύθυνση φόρτωσης και παράδοσης, και τα αγαθά που διακινούνται με τις ποσότητές τους. Κενή για απόδειξη χωρίς ένδειξη (παραγγελία που δεν διακινείται μέσω μεταφορέα)."
@@ -19468,9 +19498,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "No templates found"
 #~ msgstr "Δεν βρέθηκαν πρότυπα"
 
-#~ msgid "No usage"
-#~ msgstr "Χωρίς χρήση"
-
 #~ msgid "Not Configured"
 #~ msgstr "Δεν έχει ρυθμιστεί"
 
@@ -19571,9 +19598,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Order tags by usage count (most used first)"
 #~ msgstr "Ταξινόμηση ετικετών κατά πλήθος χρήσης (πιο δημοφιλείς πρώτα)"
-
-#~ msgid "Orders this month"
-#~ msgstr "Παραγγελίες αυτόν τον μήνα"
 
 #~ msgid "Out of Stock (0)"
 #~ msgstr "Εξαντλημένα (0)"

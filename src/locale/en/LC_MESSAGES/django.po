@@ -1337,6 +1337,9 @@ msgstr "AI API Key"
 msgid "AI Model"
 msgstr "AI Model"
 
+msgid "AI Monthly Token Budget"
+msgstr "AI Monthly Token Budget"
+
 msgid "AI Provider"
 msgstr "AI Provider"
 
@@ -1354,6 +1357,12 @@ msgstr "AI agent (%(protocol)s)"
 msgctxt "legal acceptance source"
 msgid "AI agent checkout"
 msgstr "AI agent checkout"
+
+msgid "AI tokens this month"
+msgstr "AI tokens this month"
+
+msgid "AI usage"
+msgstr "AI usage"
 
 msgid "API"
 msgstr "API"
@@ -5296,6 +5305,9 @@ msgstr "Favourites"
 msgid "Favourites limit reached"
 msgstr "Favourites limit reached"
 
+msgid "Feature"
+msgstr "Feature"
+
 msgid "Feature Image"
 msgstr "Feature Image"
 
@@ -7836,6 +7848,9 @@ msgstr "Informational only — the line values are already net of the allocation
 msgid "Initial Value"
 msgstr "Initial Value"
 
+msgid "Input tokens"
+msgstr "Input tokens"
+
 msgid "Insert"
 msgstr "Insert"
 
@@ -9032,6 +9047,12 @@ msgstr "Mixed"
 
 msgid "Mode"
 msgstr "Mode"
+
+msgid "Model"
+msgstr "Model"
+
+msgid "Model turns"
+msgstr "Model turns"
 
 msgid "Moderation"
 msgstr "Moderation"
@@ -10431,6 +10452,9 @@ msgstr "Out of stock"
 
 msgid "Outcome"
 msgstr "Outcome"
+
+msgid "Output tokens"
+msgstr "Output tokens"
 
 msgid "Overcharge"
 msgstr "Overcharge"
@@ -14176,6 +14200,9 @@ msgstr "Storefront Texts"
 msgid "Storefront UI"
 msgstr "Storefront UI"
 
+msgid "Storefront chat"
+msgstr "Storefront chat"
+
 msgid "Storefront pages"
 msgstr "Storefront pages"
 
@@ -14805,8 +14832,8 @@ msgstr "The AI API key must contain only printable ASCII characters with no spac
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 msgstr "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 
-msgid "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
-msgstr "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
+msgid "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools, and the monthly token budget they are held to. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
+msgstr "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools, and the monthly token budget they are held to. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
 
 msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 msgstr "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
@@ -15165,6 +15192,9 @@ msgstr "The model ID exactly as the chosen provider names it. Leave empty to dis
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "The money beyond the receipt and the goods short of it are acknowledged."
+
+msgid "The most tokens (sent and received together) the AI features may spend with your key in a calendar month. Once they are spent, the chat assistant stops answering until the next month or until you raise the budget. Leave empty for no cap: your provider's own limits then apply."
+msgstr "The most tokens (sent and received together) the AI features may spend with your key in a calendar month. Once they are spent, the chat assistant stops answering until the next month or until you raise the budget. Leave empty for no cap: your provider's own limits then apply."
 
 msgid "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 msgstr "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."

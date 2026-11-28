@@ -5,6 +5,7 @@ from copy import copy
 from django.conf import settings
 from rest_framework import serializers
 
+from tenant.enum import AIFeature
 from tenant.models import Tenant, TenantDomain
 
 
@@ -556,6 +557,7 @@ class TenantAdminSerializer(serializers.ModelSerializer):
             "ai_api_key",
             "ai_api_key_set",
             "ai_reasoning_effort",
+            "ai_monthly_token_budget",
             "acp_bearer_token",
             "agent_hosted_payment_enabled",
             "agent_stripe_delegated_enabled",
@@ -644,6 +646,24 @@ class TenantAdminSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "ai_api_key": {"write_only": True, "required": False},
         }
+
+
+class AIUsageReportSerializer(serializers.Serializer):
+    """One model turn the agent gateway made with a store's AI key."""
+
+    schema_name = serializers.CharField(max_length=63)
+    feature = serializers.ChoiceField(choices=AIFeature.choices)
+    model = serializers.CharField(max_length=128)
+    input_tokens = serializers.IntegerField(min_value=0)
+    output_tokens = serializers.IntegerField(min_value=0)
+
+
+class AIBudgetSerializer(serializers.Serializer):
+    """A store's AI tokens this calendar month and the budget they meet."""
+
+    month_tokens = serializers.IntegerField()
+    monthly_token_budget = serializers.IntegerField(allow_null=True)
+    exhausted = serializers.BooleanField()
 
 
 class TenantSuspendRequestSerializer(serializers.Serializer):

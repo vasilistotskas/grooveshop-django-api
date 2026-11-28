@@ -4,6 +4,7 @@ from tenant.views import (
     internal_domains,
     merchant_legal_identity_view,
     my_memberships,
+    tenant_ai_usage,
     tenant_resolve,
 )
 
@@ -11,6 +12,9 @@ app_name = "tenant"
 
 urlpatterns = [
     path("tenant/resolve", tenant_resolve, name="tenant-resolve"),
+    # Internal-token-gated: the agent gateway's record of each store's
+    # AI usage and the monthly budget it is held to.
+    path("tenant/ai-usage", tenant_ai_usage, name="tenant-ai-usage"),
     # Public: the seller identity the storefront must publish
     # (ECD art. 5, N. 4919/2022 art. 22). Tenant-schema scoped, so
     # it lives here rather than on the public-schema resolve path.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models.expressions import Combinable
 from django.utils.translation import gettext_lazy as _
@@ -1219,6 +1219,19 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
             "How much the model reasons before it answers. Choose a value "
             "the chosen model accepts, or leave empty to use the model's "
             "default."
+        ),
+    )
+    ai_monthly_token_budget = models.PositiveBigIntegerField(
+        _("AI Monthly Token Budget"),
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+        help_text=_(
+            "The most tokens (sent and received together) the AI features "
+            "may spend with your key in a calendar month. Once they are "
+            "spent, the chat assistant stops answering until the next "
+            "month or until you raise the budget. Leave empty for no cap: "
+            "your provider's own limits then apply."
         ),
     )
 

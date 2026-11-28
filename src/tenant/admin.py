@@ -223,6 +223,7 @@ class TenantAdmin(BaseModelAdmin):
         "suspended_reason",
         "billing_notice_stage",
         "billing_notice_term",
+        "display_ai_month_tokens",
     ]
     inlines = [TenantDomainInline]
 
@@ -275,6 +276,16 @@ class TenantAdmin(BaseModelAdmin):
 
         return billing_badge(billing_state(obj, timezone.localdate()))
 
+    @display(description=_("AI tokens this month"))
+    def display_ai_month_tokens(self, obj):
+        """What the store's AI key spent this calendar month, the figure
+        ``ai_monthly_token_budget`` is held to (``tenant.ai_usage``)."""
+        from tenant.ai_usage import month_tokens
+
+        if obj is None or obj.pk is None:
+            return "—"
+        return f"{month_tokens(obj):n}"
+
     @display(description=_("Last order"))
     def display_last_activity(self, obj):
         """The store's latest order, from its ``TenantStatsSnapshot``.
@@ -324,12 +335,15 @@ class TenantAdmin(BaseModelAdmin):
             TENANT_SELF_EDITABLE_FIELDS,
         )
 
+        model_fields = {field.name for field in self.model._meta.fields}
         return (
             *(
-                field.name
-                for field in self.model._meta.fields
-                if field.name not in TENANT_SELF_EDITABLE_FIELDS
+                name
+                for name in model_fields
+                if name not in TENANT_SELF_EDITABLE_FIELDS
             ),
+            # Computed columns (``display_*``) are never editable.
+            *(name for name in readonly if name not in model_fields),
             *(f"{name}_is_set" for name in _platform_secret_fields()),
         )
 
@@ -704,11 +718,14 @@ class TenantAdmin(BaseModelAdmin):
                     "ai_model",
                     "ai_api_key",
                     "ai_reasoning_effort",
+                    "ai_monthly_token_budget",
+                    "display_ai_month_tokens",
                 ],
                 "description": _(
                     "The AI provider, model, API key and reasoning effort "
                     "used by the storefront chat assistant and "
-                    "page-builder AI tools. Clear the provider, the model "
+                    "page-builder AI tools, and the monthly token budget "
+                    "they are held to. Clear the provider, the model "
                     "and the reasoning effort to switch AI features off; "
                     "the saved key is removed with them. "
                     "There is no platform fallback. A saved key is never "

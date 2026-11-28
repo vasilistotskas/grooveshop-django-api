@@ -31345,6 +31345,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/tenant/ai-usage:
+    get:
+      operationId: api_v1_tenant_ai_usage_retrieve
+      description: 'The store''s AI tokens this calendar month and its budget. For
+        the agent gateway only: it must send the shared secret in `X-Internal-Token`;
+        any other caller gets 404.'
+      parameters:
+      - in: query
+        name: schemaName
+        schema:
+          type: string
+        required: true
+      tags:
+      - Tenant
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIBudget'
+          description: ''
+    post:
+      operationId: api_v1_tenant_ai_usage_create
+      description: 'Records one model turn made with the store''s own AI key and answers
+        the month after it. For the agent gateway only: it must send the shared secret
+        in `X-Internal-Token`; any other caller gets 404.'
+      tags:
+      - Tenant
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AIUsageReportRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AIUsageReportRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIUsageReportRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIBudget'
+          description: ''
   /api/v1/tenant/legal-identity:
     get:
       operationId: api_v1_tenant_legal_identity_retrieve
@@ -35467,6 +35520,52 @@ paths:
           description: No response body
 components:
   schemas:
+    AIBudget:
+      type: object
+      description: A store's AI tokens this calendar month and the budget they meet.
+      properties:
+        monthTokens:
+          type: integer
+        monthlyTokenBudget:
+          type: integer
+          nullable: true
+        exhausted:
+          type: boolean
+      required:
+      - exhausted
+      - monthTokens
+      - monthlyTokenBudget
+    AIFeatureEnum:
+      enum:
+      - chat
+      type: string
+      description: '* `chat` - Συνομιλία καταστήματος'
+    AIUsageReportRequest:
+      type: object
+      description: One model turn the agent gateway made with a store's AI key.
+      properties:
+        schemaName:
+          type: string
+          minLength: 1
+          maxLength: 63
+        feature:
+          $ref: '#/components/schemas/AIFeatureEnum'
+        model:
+          type: string
+          minLength: 1
+          maxLength: 128
+        inputTokens:
+          type: integer
+          minimum: 0
+        outputTokens:
+          type: integer
+          minimum: 0
+      required:
+      - feature
+      - inputTokens
+      - model
+      - outputTokens
+      - schemaName
     AcsAddressValidationRequestRequest:
       type: object
       description: Free-text address payload — ACS does its own parsing.

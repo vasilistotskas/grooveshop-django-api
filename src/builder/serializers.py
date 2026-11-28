@@ -467,6 +467,15 @@ class PublishVersionWriteSerializer(serializers.Serializer):
     )
 
 
+class PublishCheckWriteSerializer(serializers.Serializer):
+    """``POST publish/check``: the documents a publish would name. It writes
+    nothing, so it takes no note and no reviewed revisions."""
+
+    documents = serializers.ListField(
+        child=serializers.CharField(max_length=80), allow_empty=False
+    )
+
+
 class PublishWriteSerializer(serializers.Serializer):
     documents = serializers.ListField(
         child=serializers.CharField(max_length=80), allow_empty=False

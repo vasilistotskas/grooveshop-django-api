@@ -10856,7 +10856,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PublishWriteRequest'
+              $ref: '#/components/schemas/PublishCheckWriteRequest'
         required: true
       security:
       - staffAgentAuth: []
@@ -52706,6 +52706,20 @@ components:
       - changed
       - ok
       - problems
+    PublishCheckWriteRequest:
+      type: object
+      description: |-
+        ``POST publish/check``: the documents a publish would name. It writes
+        nothing, so it takes no note and no reviewed revisions.
+      properties:
+        documents:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+      required:
+      - documents
     PublishProblem:
       type: object
       properties:

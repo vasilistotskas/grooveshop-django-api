@@ -16,13 +16,25 @@ from allauth.idp.oidc.internal.oauthlib.utils import (
     get_validator_context,
 )
 from django_tenants.utils import get_public_schema_name, schema_context
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-from agent.staff import role_permission_holds, store_staff_mcp_resource
-from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
+from agent.staff import (
+    SCOPE_STAFF_BUILDER_READ,
+    SCOPE_STAFF_BUILDER_WRITE,
+    role_permission_holds,
+    store_staff_mcp_resource,
+)
+from tenant.auth_backends import (
+    AGENT_CLIENT_ATTR,
+    AGENT_CLIENT_ID_ATTR,
+    PLATFORM_IDENTITY_ATTR,
+)
 from tenant.membership import get_current_tenant, get_membership
+from tenant.permissions import IsStaffAiAccessEnabled
+from tenant.staff_actors import agent_client
 
 # The challenge realm the gateway reads a 401 by, as for the shoppers'
 # ``realm="agent"``.
@@ -48,7 +60,9 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
 
     The user comes back stamped with ``PLATFORM_IDENTITY_ATTR``, as from
     the admin login and the staff API token, so the role backend answers
-    for it.
+    for it, and with ``AGENT_CLIENT_ATTR``: the name of the AI app the
+    token was issued to (its id when it registered no name), so what the
+    app writes is credited to it (``tenant.staff_actors.agent_client``).
     """
 
     def authenticate(self, request) -> tuple[Any, Any] | None:
@@ -63,8 +77,15 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
             # the user table of the store's schema holds its customers.
             user = orequest.user
             resources = access_token.get_resources() if access_token else []
+            client = access_token.client if access_token else None
+            app = (client.name.strip() or client.id) if client else None
+            app_id = client.id if client else None
         if access_token is None or user is None:
             return None
+        if app is None:
+            # allauth issues every token to a client; one without would
+            # be treated as a person, with a person's right to publish.
+            raise AuthenticationFailed("This token was issued to no app.")
         if resources != [store_staff_mcp_resource()]:
             raise AuthenticationFailed("Invalid target resource.")
         if not (user.is_active and user.is_staff):
@@ -72,10 +93,31 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
         setattr(user, PLATFORM_IDENTITY_ATTR, True)
         if get_membership(user, get_current_tenant()) is None:
             raise AuthenticationFailed("Not a member of this store's team.")
+        setattr(user, AGENT_CLIENT_ATTR, app)
+        setattr(user, AGENT_CLIENT_ID_ATTR, app_id)
         return user, access_token
 
     def authenticate_header(self, request) -> str:
         return STAFF_AGENT_REALM
+
+
+class StaffAgentTokenScheme(OpenApiAuthenticationExtension):
+    """``StaffAgentTokenAuthentication`` in the OpenAPI schema: an AI
+    app's OAuth access token for its person, ``Authorization: Bearer``
+    (``staffAgentAuth``)."""
+
+    target_class = "agent.staff_auth.StaffAgentTokenAuthentication"
+    name = "staffAgentAuth"
+
+    def get_security_definition(self, auto_schema):
+        return {
+            "type": "http",
+            "scheme": "bearer",
+            "description": (
+                "An access token the platform issued to an AI app for a "
+                "staff member, bound to this store's /mcp/admin."
+            ),
+        }
 
 
 def granted_scopes(request) -> set[str]:
@@ -100,4 +142,36 @@ class HasStaffScope(BasePermission):
             and user.is_authenticated
             and scope in granted_scopes(request)
             and role_permission_holds(user, scope)
+        )
+
+
+class AgentBuilderAccess(BasePermission):
+    """What an AI app's token must hold on the page builder's staff routes.
+
+    A request that is not an AI app's passes untouched: a person is judged
+    by the view's own permission. An AI app also needs the store's
+    ``staff_ai_access`` switch on (404 otherwise, like the rest of the
+    staff surface) and a scope granted on the consent page whose role
+    permission its person holds: a read (GET, HEAD, OPTIONS) takes
+    ``admin:builder:read`` (``view``) or ``admin:builder:write``
+    (``change``), anything else ``admin:builder:write`` alone, so a STAFF
+    member's app may read and never write. The builder's services then
+    refuse it every publish (``builder.services.require_permission``) and
+    every change to the media library (``builder.media_services``).
+    """
+
+    def has_permission(self, request, view) -> bool:
+        if agent_client(request.user) is None:
+            return True
+        if not IsStaffAiAccessEnabled().has_permission(request, view):
+            return False
+        usable = (
+            (SCOPE_STAFF_BUILDER_READ, SCOPE_STAFF_BUILDER_WRITE)
+            if request.method in SAFE_METHODS
+            else (SCOPE_STAFF_BUILDER_WRITE,)
+        )
+        granted = granted_scopes(request)
+        return any(
+            scope in granted and role_permission_holds(request.user, scope)
+            for scope in usable
         )

@@ -6,6 +6,8 @@ from allauth.headless.tokens.strategies.sessions import (
 from django.conf import settings
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
+from drf_spectacular.plumbing import build_bearer_security_scheme_object
 from knox.auth import TokenAuthentication as KnoxTokenAuthentication
 from knox.models import get_token_model
 from knox.settings import knox_settings
@@ -154,3 +156,17 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
                 AuthToken.objects.filter(pk__in=pks).delete()
         _, token = AuthToken.objects.create(user)
         return token
+
+
+class BoundedTokenScheme(OpenApiAuthenticationExtension):
+    """``BoundedTokenAuthentication`` in the OpenAPI schema: a customer's
+    API token, sent with knox's prefix (``tokenAuth``)."""
+
+    target_class = "core.api.tokens.BoundedTokenAuthentication"
+    name = "tokenAuth"
+
+    def get_security_definition(self, auto_schema):
+        return build_bearer_security_scheme_object(
+            header_name="Authorization",
+            token_prefix=knox_settings.AUTH_HEADER_PREFIX,
+        )

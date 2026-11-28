@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from builder import (
     features,
 )
-from builder.schema import TAGS
+from builder.schema import NOT_FOUND, TAGS
 from builder.serializers import (
     BuilderFeaturesSerializer,
 )
@@ -23,7 +23,7 @@ class FeaturesView(StaffView):
 
     @extend_schema(
         tags=TAGS,
-        responses={200: BuilderFeaturesSerializer},
+        responses={200: BuilderFeaturesSerializer, **NOT_FOUND},
         description=(
             "`{features: {<name>: {on, turnOnUrl}}}` for every store feature "
             "(the names of the tenant payload's `features`). `on`: its plan "

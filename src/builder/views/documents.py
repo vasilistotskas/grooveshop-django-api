@@ -29,6 +29,7 @@ from builder.models import (
     DocumentKind,
 )
 from builder.schema import (
+    AGENT_REFUSED,
     DOCUMENT_INVALID_ERRORS,
     ERRORS,
     IF_MATCH,
@@ -69,6 +70,7 @@ from core.api.serializers import ErrorResponseSerializer
     responses={
         200: DocumentListSerializer(many=True),
         400: OpenApiResponse(response=ErrorResponseSerializer),
+        **NOT_FOUND,
     },
 )
 class DocumentListView(StaffListView):
@@ -119,6 +121,7 @@ class DocumentView(StaffView):
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
             **REVISION_ERRORS,
+            **AGENT_REFUSED,
         },
         description="Delete a page. A released page leaves the store with a "
         "new release; a page another released document links to is refused "
@@ -197,7 +200,10 @@ class VersionListView(StaffListView):
             "-number"
         )
 
-    @extend_schema(tags=TAGS)
+    @extend_schema(
+        tags=TAGS,
+        responses={200: VersionListSerializer(many=True), **NOT_FOUND},
+    )
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         return super().get(request, *args, **kwargs)
 

@@ -30,12 +30,14 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from agent.staff_auth import AgentBuilderAccess
 from builder import media_services, preview_links
 from builder.errors import BuilderError
 from builder.localization import LOCALE_PARAM, requested_locale
 from builder.models import BuilderReference, MediaAsset, ReferenceKind
 from builder.serializers import BuilderMediaInUseSerializer, StaffSerializer
 from builder.services import staff_summary
+from builder.views.base import STAFF_AUTHENTICATION
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from core.utils.i18n import available_language_codes
@@ -47,6 +49,13 @@ _PLAIN = OpenApiResponse(response=ErrorResponseSerializer)
 ERRORS = {400: _PLAIN, 409: _PLAIN}
 NOT_FOUND = {404: _PLAIN}
 STORE_UNAVAILABLE = {503: _PLAIN}
+#: A change an AI app is refused: 403 ``agent_cannot_change_media``
+#: (``builder.media_services``). It reads the library with the
+#: ``admin:builder:read`` or ``admin:builder:write`` scope.
+AGENT_REFUSED = {403: _PLAIN}
+#: Who the staff routes serve: a person, or an AI app's staff token held
+#: to its scope and the store's switch (404 while it is off).
+STAFF_PERMISSIONS = [AgentBuilderAccess, StoreStaffModelPermissions]
 
 
 def _held_alt(asset: MediaAsset) -> dict[str, str]:
@@ -255,7 +264,8 @@ def _private(response: Response) -> Response:
 class AssetListView(ListCreateAPIView):
     """Staff: the library, and an upload into it."""
 
-    permission_classes = [StoreStaffModelPermissions]
+    authentication_classes = STAFF_AUTHENTICATION
+    permission_classes = STAFF_PERMISSIONS
     queryset = MediaAsset.objects.all()
     serializer_class = AssetSerializer
     parser_classes = [CamelCaseMultiPartParser, CamelCaseJSONParser]
@@ -279,14 +289,19 @@ class AssetListView(ListCreateAPIView):
             "used_by": getattr(self, "_used_by", {}),
         }
 
-    @extend_schema(tags=TAGS)
+    @extend_schema(tags=TAGS, responses={200: AssetSerializer, **NOT_FOUND})
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         return super().get(request, *args, **kwargs)
 
     @extend_schema(
         tags=TAGS,
         request={"multipart/form-data": AssetUploadSerializer},
-        responses={201: AssetStoredSerializer, **ERRORS},
+        responses={
+            201: AssetStoredSerializer,
+            **ERRORS,
+            **NOT_FOUND,
+            **AGENT_REFUSED,
+        },
         description=(
             "Upload an image (multipart): `file`, optionally `focalX`, "
             "`focalY` (0 to 1) and `alt` (a JSON object, language to text). "
@@ -310,7 +325,8 @@ class AssetListView(ListCreateAPIView):
 
 
 class AssetDetailView(RetrieveUpdateDestroyAPIView):
-    permission_classes = [StoreStaffModelPermissions]
+    authentication_classes = STAFF_AUTHENTICATION
+    permission_classes = STAFF_PERMISSIONS
     queryset = MediaAsset.objects.all()
     serializer_class = AssetSerializer
     http_method_names = ["get", "patch", "delete", "head", "options"]
@@ -331,7 +347,12 @@ class AssetDetailView(RetrieveUpdateDestroyAPIView):
     @extend_schema(
         tags=TAGS,
         request=AssetUpdateSerializer,
-        responses={200: AssetSerializer, **ERRORS, **NOT_FOUND},
+        responses={
+            200: AssetSerializer,
+            **ERRORS,
+            **NOT_FOUND,
+            **AGENT_REFUSED,
+        },
         description=(
             "Change the focal point and the alt text of the languages "
             "named; the file never changes. A used asset's change reaches "
@@ -362,6 +383,7 @@ class AssetDetailView(RetrieveUpdateDestroyAPIView):
             204: None,
             **ERRORS,
             **NOT_FOUND,
+            **AGENT_REFUSED,
             409: OpenApiResponse(response=BuilderMediaInUseSerializer),
         },
         description=(
@@ -421,14 +443,21 @@ class ResolvedMediaView(APIView):
 class AssetImportView(APIView):
     """Staff: bring an image the store already shows into the library."""
 
-    permission_classes = [StoreStaffModelPermissions]
+    authentication_classes = STAFF_AUTHENTICATION
+    permission_classes = STAFF_PERMISSIONS
     queryset = MediaAsset.objects.none()
     parser_classes = [CamelCaseJSONParser]
 
     @extend_schema(
         tags=TAGS,
         request=AssetImportSerializer,
-        responses={201: AssetStoredSerializer, **ERRORS, **STORE_UNAVAILABLE},
+        responses={
+            201: AssetStoredSerializer,
+            **ERRORS,
+            **NOT_FOUND,
+            **AGENT_REFUSED,
+            **STORE_UNAVAILABLE,
+        },
         description=(
             "Import an image of THIS store by path: one the storefront serves "
             "(`/img/...`, fetched from its internal address, no redirect "
@@ -457,7 +486,8 @@ class StaffResolvedMediaView(APIView):
     """Staff: any asset of the library resolved, published or not, for the
     editor's preview of a draft that uses an image nobody has published."""
 
-    permission_classes = [StoreStaffModelPermissions]
+    authentication_classes = STAFF_AUTHENTICATION
+    permission_classes = STAFF_PERMISSIONS
     queryset = MediaAsset.objects.none()
 
     @extend_schema(
@@ -466,6 +496,7 @@ class StaffResolvedMediaView(APIView):
         responses={
             200: ResolvedMediaSerializer,
             400: OpenApiResponse(response=ErrorResponseSerializer),
+            **NOT_FOUND,
         },
         description=(
             "The shape of `media/resolve`, for any asset of the library. "

@@ -36,6 +36,9 @@ ERRORS = {
 #: Statuses that more than one operation answers, with their plain body.
 _PLAIN = OpenApiResponse(response=ErrorResponseSerializer)
 NOT_FOUND = {404: _PLAIN}
+#: An operation an AI app's token is refused: 403 ``agent_cannot_publish``
+#: (``builder.services.require_person``).
+AGENT_REFUSED = {403: _PLAIN}
 STORE_UNAVAILABLE = {503: _PLAIN}
 #: An operation that takes ``If-Match``: ``428`` without it, and a stale one is
 #: the conflict that names the current revision and who made it.

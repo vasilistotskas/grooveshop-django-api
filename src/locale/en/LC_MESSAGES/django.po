@@ -1358,6 +1358,12 @@ msgctxt "legal acceptance source"
 msgid "AI agent checkout"
 msgstr "AI agent checkout"
 
+msgid "AI app"
+msgstr "AI app"
+
+msgid "AI app id"
+msgstr "AI app id"
+
 msgid "AI tokens this month"
 msgstr "AI tokens this month"
 
@@ -1791,6 +1797,12 @@ msgstr "Amount refunded"
 
 msgid "Amount to be Collected"
 msgstr "Amount to be Collected"
+
+msgid "An AI app can only edit drafts. Ask a store admin or owner to publish them."
+msgstr "An AI app can only edit drafts. Ask a store admin or owner to publish them."
+
+msgid "An AI app can only look at the media library. Ask a store admin or owner to add, change or delete images."
+msgstr "An AI app can only look at the media library. Ask a store admin or owner to add, change or delete images."
 
 msgid "An IP address is not a store domain; use a host name."
 msgstr "An IP address is not a store domain; use a host name."
@@ -4708,6 +4720,9 @@ msgstr "Earn"
 
 msgid "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 msgstr "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
+
+msgid "Edit drafts of the store's pages and share previews that expire soon (never publish them)"
+msgstr "Edit drafts of the store's pages and share previews that expire soon (never publish them)"
 
 msgid "Edit storefront"
 msgstr "Edit storefront"
@@ -14829,6 +14844,12 @@ msgstr "The ACS voucher was cancelled."
 msgid "The AI API key must contain only printable ASCII characters with no spaces."
 msgstr "The AI API key must contain only printable ASCII characters with no spaces."
 
+msgid "The AI app that made this change for the person named, as it was called then; empty when the person made it."
+msgstr "The AI app that made this change for the person named, as it was called then; empty when the person made it."
+
+msgid "The AI app that made this link for the person named, as it was called then; empty when the person made it."
+msgstr "The AI app that made this link for the person named, as it was called then; empty when the person made it."
+
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 msgstr "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 
@@ -15085,6 +15106,9 @@ msgstr "The gift for this code is not available right now"
 
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
+
+msgid "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
+msgstr "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
 
 msgid "The id of the showing the event was recorded under."
 msgstr "The id of the showing the event was recorded under."
@@ -16983,6 +17007,9 @@ msgstr "View the product"
 
 msgid "View the store's orders"
 msgstr "View the store's orders"
+
+msgid "View the store's pages, their drafts and the media library"
+msgstr "View the store's pages, their drafts and the media library"
 
 msgid "View the store's profit and costs"
 msgstr "View the store's profit and costs"

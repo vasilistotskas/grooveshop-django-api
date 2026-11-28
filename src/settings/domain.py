@@ -67,6 +67,14 @@ BUILDER_PREVIEW_LINK_TTL_SECONDS = int(
     getenv("BUILDER_PREVIEW_LINK_TTL_SECONDS", str(7 * 24 * 60 * 60))
 )
 BUILDER_MAX_PREVIEW_LINKS = int(getenv("BUILDER_MAX_PREVIEW_LINKS", "50"))
+# The links AI apps make: how many may be open at once (counted apart from
+# people's) and how long one opens (its person looks at it now).
+BUILDER_MAX_AGENT_PREVIEW_LINKS = int(
+    getenv("BUILDER_MAX_AGENT_PREVIEW_LINKS", "5")
+)
+BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS = int(
+    getenv("BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS", "3600")
+)
 # Who else has a document open (``builder/presence``): how long a heartbeat
 # keeps someone listed, and how many documents one heartbeat may name.
 BUILDER_PRESENCE_TTL_SECONDS = int(getenv("BUILDER_PRESENCE_TTL_SECONDS", "45"))
@@ -121,6 +129,11 @@ BUILDER_MAX_PAGES = int(getenv("BUILDER_MAX_PAGES", "100"))
 # Named saves kept per document that no release points at; older ones go.
 BUILDER_UNRELEASED_CHECKPOINTS_KEPT = int(
     getenv("BUILDER_UNRELEASED_CHECKPOINTS_KEPT", "20")
+)
+# The same for the versions an AI app made, counted apart so its many small
+# edits never push a person's saves out.
+BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT = int(
+    getenv("BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT", "20")
 )
 
 # Most assets one ``builder/media/resolve`` call answers for.

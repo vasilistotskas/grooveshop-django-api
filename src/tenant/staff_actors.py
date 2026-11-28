@@ -27,7 +27,11 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
+from tenant.auth_backends import (
+    AGENT_CLIENT_ATTR,
+    AGENT_CLIENT_ID_ATTR,
+    PLATFORM_IDENTITY_ATTR,
+)
 
 
 class UnknownActor:
@@ -89,6 +93,24 @@ def staff_id(user: Any) -> int | None:
     if user is None or not getattr(user, PLATFORM_IDENTITY_ATTR, False):
         return None
     return user.pk
+
+
+def agent_client(user: Any) -> str | None:
+    """The AI app acting for *user* on this request, or None for a person.
+
+    Only the staff agent token's authenticator sets it, from the OAuth
+    client the token was issued to, so a browser session or a staff API
+    token never carries it. The name is the client's own choice at
+    registration: show it only as the app, never as a person.
+    """
+    return getattr(user, AGENT_CLIENT_ATTR, None)
+
+
+def agent_client_id(user: Any) -> str | None:
+    """The id of the AI app acting for *user*, or None for a person: the
+    OAuth client's id, which the app cannot change, unlike its name. Match
+    what an app may act on as its own on this, never on the name."""
+    return getattr(user, AGENT_CLIENT_ID_ATTR, None)
 
 
 def resolve_staff(ids: Iterable[int | None]) -> dict[int, Any]:

@@ -22,12 +22,18 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from agent.oidc import AgentOIDCAdapter
-from agent.staff import STAFF_CLIENT_SCOPES, STAFF_SCOPE_PERMISSIONS
+from agent.staff import (
+    STAFF_CLIENT_SCOPES,
+    STAFF_SCOPE_PERMISSIONS,
+    scopes_for_role,
+)
+from agent.staff_connect import StaffAuthorizationForm
 from contact.models import Contact
 from order.factories.order import OrderFactory
 from product.factories.product import ProductFactory
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, TenantDomain, UserTenantMembership
+from tests.utils.staff import stamp_platform_identity
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 
@@ -249,6 +255,23 @@ class StaffAgentAPITestCase(APITestCase):
         response = self.client.get(reverse("agent-staff-profit"))
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_only_a_role_that_edits_pages_opens_the_builder_scope(
+        self,
+    ) -> None:
+        """STAFF may only look at the pages, so an AI app connected by a
+        STAFF member can never be given their drafts."""
+
+        def scopes(role: str) -> list[str]:
+            return scopes_for_role(stamp_platform_identity(self._member(role)))
+
+        self.assertNotIn(
+            "admin:builder:write", scopes(TenantMembershipRole.STAFF)
+        )
+        self.assertIn("admin:builder:read", scopes(TenantMembershipRole.STAFF))
+        for role in (TenantMembershipRole.ADMIN, TenantMembershipRole.OWNER):
+            self.assertIn("admin:builder:read", scopes(role))
+            self.assertIn("admin:builder:write", scopes(role))
+
     # ── what the tools read ────────────────────────────────────────
 
     def test_me_names_the_store_role_and_scopes(self) -> None:
@@ -266,6 +289,11 @@ class StaffAgentAPITestCase(APITestCase):
         self.assertTrue(scopes["admin:sales:read"]["granted"])
         self.assertFalse(scopes["admin:sales:read"]["allowed"])
         self.assertFalse(scopes["admin:profit:read"]["granted"])
+        self.assertEqual(len(scopes), 9)
+        self.assertFalse(scopes["admin:builder:read"]["granted"])
+        self.assertTrue(scopes["admin:builder:read"]["allowed"])
+        self.assertFalse(scopes["admin:builder:write"]["granted"])
+        self.assertFalse(scopes["admin:builder:write"]["allowed"])
 
     def test_orders_filter_and_never_carry_the_street_or_phone(self) -> None:
         staff = self._member(TenantMembershipRole.STAFF)
@@ -462,6 +490,16 @@ class StaffIssuerAdapterTestCase(APITestCase):
             AgentOIDCAdapter().validate_resource_uris(
                 uris=["https://issuer-store.example/mcp/admin"]
             )
+
+    def test_the_consent_offers_the_builder_scope(self) -> None:
+        form = StaffAuthorizationForm(
+            user=None,
+            requested_scopes=["admin:orders:read", "admin:builder:write"],
+        )
+        self.assertEqual(
+            [scope for scope, _label in form.fields["scopes"].choices],
+            ["admin:orders:read", "admin:builder:write"],
+        )
 
     def test_a_registration_gets_the_staff_scopes_and_the_code_flow(
         self,

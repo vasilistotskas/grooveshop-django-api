@@ -15,6 +15,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from agent.staff_auth import AgentBuilderAccess
 from builder import (
     preview_links,
     services,
@@ -60,7 +61,7 @@ class PreviewResolveView(StaffView):
     parser_classes = [PreviewJSONParser]
     # A POST that stores nothing: ``StoreStaffModelPermissions`` would ask
     # for the ADD permission, so the service asks for VIEW instead.
-    permission_classes = [IsStoreStaff]
+    permission_classes = [AgentBuilderAccess, IsStoreStaff]
 
     @extend_schema(
         tags=TAGS,
@@ -115,7 +116,7 @@ class PreviewLinkListView(StaffView):
 
     @extend_schema(
         tags=TAGS,
-        responses={200: PreviewLinkSerializer(many=True)},
+        responses={200: PreviewLinkSerializer(many=True), **NOT_FOUND},
         description="The links that still open, newest first.",
     )
     def get(self, request: Request) -> Response:
@@ -138,7 +139,8 @@ class PreviewLinkListView(StaffView):
         description=(
             "Freeze the current drafts of the named documents behind a link "
             "anyone can open without signing in, for "
-            "`BUILDER_PREVIEW_LINK_TTL_SECONDS`. Every draft is validated "
+            "`BUILDER_PREVIEW_LINK_TTL_SECONDS` (an AI app's, credited to it "
+            "in `agent`: `BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS`). Every draft is validated "
             "like a save (400 `invalid_document` with each problem's "
             "`document`). The `token` is in this answer only; open "
             "`published`-style at `preview/<token>/<pageKey>`."

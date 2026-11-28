@@ -77,6 +77,32 @@ class RevisionConflict(BuilderError):
     )
 
 
+class AgentCannotPublish(BuilderError):
+    """An AI app asked for what only a person may do: publish, schedule,
+    roll back or delete a page. A 403, never a 401: the agent gateway reads
+    a 401 as "connect again"."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    default_code = "agent_cannot_publish"
+    default_detail = _(
+        "An AI app can only edit drafts. Ask a store admin or owner to "
+        "publish them."
+    )
+
+
+class AgentCannotChangeMedia(BuilderError):
+    """An AI app asked to upload, import, change or delete an image of the
+    media library, which it may only read. A 403, like
+    :class:`AgentCannotPublish`."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    default_code = "agent_cannot_change_media"
+    default_detail = _(
+        "An AI app can only look at the media library. Ask a store admin or "
+        "owner to add, change or delete images."
+    )
+
+
 class PreconditionRequired(BuilderError):
     status_code = status.HTTP_428_PRECONDITION_REQUIRED
     default_code = "precondition_required"

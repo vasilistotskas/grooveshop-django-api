@@ -216,6 +216,17 @@ class BuilderVersion(_Immutable):
         ),
     )
     note = models.CharField(_("Note"), max_length=255, blank=True, default="")
+    agent = models.CharField(
+        _("AI app"),
+        max_length=100,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The AI app that made this change for the person named, as it "
+            "was called then; empty when the person made it."
+        ),
+    )
     created_at = models.DateTimeField(_("Created At"), auto_now_add=True)
 
     class Meta(TypedModelMeta):
@@ -403,6 +414,28 @@ class BuilderPreviewLink(TimeStampMixinModel):
         _("Shared by (staff)"), null=True, blank=True
     )
     created_by_staff = StaffActor()
+    agent = models.CharField(
+        _("AI app"),
+        max_length=100,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The AI app that made this link for the person named, as it was "
+            "called then; empty when the person made it."
+        ),
+    )
+    agent_client_id = models.CharField(
+        _("AI app id"),
+        max_length=100,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The id of the AI app's OAuth client, which it cannot change: "
+            "an app ends only the links that carry its own id."
+        ),
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("Preview link")

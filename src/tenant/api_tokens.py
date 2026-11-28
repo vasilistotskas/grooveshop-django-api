@@ -24,6 +24,8 @@ from hmac import compare_digest
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_tenants.utils import get_public_schema_name, schema_context
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
+from drf_spectacular.plumbing import build_bearer_security_scheme_object
 from knox.crypto import hash_token
 from knox.settings import CONSTANTS, knox_settings
 from knox.signals import token_expired
@@ -222,3 +224,17 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
                 _("User is no longer platform staff."), code="staff_revoked"
             )
         return user, auth_token
+
+
+class PlatformStaffTokenScheme(OpenApiAuthenticationExtension):
+    """``PlatformStaffTokenAuthentication`` in the OpenAPI schema: a
+    staff member's API token or builder session, sent as
+    ``Authorization: StaffBearer <token>`` (``staffTokenAuth``)."""
+
+    target_class = "tenant.api_tokens.PlatformStaffTokenAuthentication"
+    name = "staffTokenAuth"
+
+    def get_security_definition(self, auto_schema):
+        return build_bearer_security_scheme_object(
+            header_name="Authorization", token_prefix="StaffBearer"
+        )

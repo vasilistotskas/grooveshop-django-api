@@ -40,7 +40,7 @@ from builder.services import (
     require_permission,
 )
 from core.retention import delete_in_batches
-from tenant.staff_actors import staff_id
+from tenant.staff_actors import agent_client, agent_client_id, staff_id
 
 
 def hash_token(token: str) -> str:
@@ -60,8 +60,14 @@ def create(
     user: Any, *, keys: list[str], note: str = ""
 ) -> tuple[BuilderPreviewLink, str]:
     """Freeze the current drafts of *keys* behind a new link; returns the
-    link and its token, which exists nowhere else."""
+    link and its token, which exists nowhere else. An AI app's link is
+    credited to it like its versions and opens for
+    ``BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS`` only: long enough for its
+    person to look, and listed and revocable in the editor like any
+    other. People and apps each have their own limit of open links
+    (``BUILDER_MAX_PREVIEW_LINKS``, ``BUILDER_MAX_AGENT_PREVIEW_LINKS``)."""
     require_permission(user, CHANGE_PERMISSION)
+    agent = agent_client(user)
     wanted = list(dict.fromkeys(keys))
     if not wanted:
         raise _problem(
@@ -76,12 +82,24 @@ def create(
             _("A preview can carry at most %(limit)s documents.")
             % {"limit": settings.BUILDER_PREVIEW_MAX_DOCUMENTS},
         )
-    if active().count() >= settings.BUILDER_MAX_PREVIEW_LINKS:
+    # People and AI apps count apart, so apps can never use up the links a
+    # person shares.
+    limit = (
+        settings.BUILDER_MAX_PREVIEW_LINKS
+        if agent is None
+        else settings.BUILDER_MAX_AGENT_PREVIEW_LINKS
+    )
+    counted = (
+        active().filter(agent="")
+        if agent is None
+        else active().exclude(agent="")
+    )
+    if counted.count() >= limit:
         raise _problem(
             "",
             "too_many_preview_links",
             _("A store can have at most %(limit)s open preview links.")
-            % {"limit": settings.BUILDER_MAX_PREVIEW_LINKS},
+            % {"limit": limit},
         )
     documents = {
         document.key: document
@@ -119,16 +137,33 @@ def create(
             snapshots=snapshots,
             note=note,
             expires_at=timezone.now()
-            + timedelta(seconds=settings.BUILDER_PREVIEW_LINK_TTL_SECONDS),
+            + timedelta(
+                seconds=settings.BUILDER_PREVIEW_LINK_TTL_SECONDS
+                if agent is None
+                else settings.BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS
+            ),
             created_by_staff_id=staff_id(user),
+            agent=agent or "",
+            agent_client_id=agent_client_id(user) or "",
         )
     return link, token
 
 
 def revoke(user: Any, *, pk: int) -> None:
-    """End a link at once. Unknown and already expired are both not found."""
+    """End a link at once. Unknown and already expired are both not found.
+    An AI app ends only the links it made for its person, matched on its
+    client's id (a rename keeps them its own, and another app given the
+    same name never gets them): a person's shares are theirs to end."""
     require_permission(user, CHANGE_PERMISSION)
-    deleted, _rows = active().filter(pk=pk).delete()
+    links = active().filter(pk=pk)
+    if agent_client(user) is not None:
+        # Matched on the client's id; a caller stamped with a name and no
+        # id (none is today) matches no link rather than a person's.
+        links = links.filter(
+            agent_client_id=agent_client_id(user),
+            created_by_staff_id=staff_id(user),
+        )
+    deleted, _rows = links.delete()
     if not deleted:
         raise NotFoundError(_("There is no such preview link."))
 

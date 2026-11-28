@@ -22,6 +22,7 @@ from builder.models import (
     ScheduleStatus,
 )
 from builder.schema import (
+    AGENT_REFUSED,
     DOCUMENT_INVALID_ERRORS,
     ERRORS,
     NOT_FOUND,
@@ -51,6 +52,7 @@ from builder.views.base import StaffListView, StaffView
             ),
         )
     ],
+    responses={200: ScheduleSerializer(many=True), **NOT_FOUND},
 )
 class ScheduleListView(StaffListView):
     """Scheduled publishes, soonest first; ``?status=`` narrows."""
@@ -74,6 +76,7 @@ class ScheduleListView(StaffListView):
             201: ScheduleSerializer,
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
+            **AGENT_REFUSED,
             **STORE_UNAVAILABLE,
         },
         description=(
@@ -115,6 +118,7 @@ class ScheduleView(StaffView):
             200: ScheduleSerializer,
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
+            **AGENT_REFUSED,
         },
         description="Move a pending schedule; 409 `schedule_not_pending` otherwise.",
     )
@@ -128,7 +132,12 @@ class ScheduleView(StaffView):
 
     @extend_schema(
         tags=TAGS,
-        responses={200: ScheduleSerializer, **ERRORS, **NOT_FOUND},
+        responses={
+            200: ScheduleSerializer,
+            **ERRORS,
+            **NOT_FOUND,
+            **AGENT_REFUSED,
+        },
         description=(
             "Cancel a pending schedule (it stays listed as `cancelled`); "
             "409 `schedule_not_pending` once it has run."
@@ -146,7 +155,12 @@ class ScheduleAcknowledgeView(StaffView):
     @extend_schema(
         tags=TAGS,
         request=None,
-        responses={200: ScheduleSerializer, **ERRORS, **NOT_FOUND},
+        responses={
+            200: ScheduleSerializer,
+            **ERRORS,
+            **NOT_FOUND,
+            **AGENT_REFUSED,
+        },
         description=(
             "Say that a failed schedule was seen; it stops showing on the "
             "store dashboard. Repeating it changes nothing."

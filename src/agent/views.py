@@ -12,6 +12,7 @@ from allauth.idp.oidc.internal.oauthlib.utils import (
     get_validator_context,
 )
 from allauth.idp.oidc.internal.resources import is_resources_subset
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import AuthenticationFailed, NotFound
@@ -88,6 +89,25 @@ class AgentTokenAuthentication(TokenAuthentication):
 
     def authenticate_header(self, request):
         return 'Bearer realm="agent"'
+
+
+class AgentTokenScheme(OpenApiAuthenticationExtension):
+    """``AgentTokenAuthentication`` in the OpenAPI schema: a shopper's
+    OAuth access token from the store's issuer, ``Authorization: Bearer``
+    (``agentAuth``)."""
+
+    target_class = "agent.views.AgentTokenAuthentication"
+    name = "agentAuth"
+
+    def get_security_definition(self, auto_schema):
+        return {
+            "type": "http",
+            "scheme": "bearer",
+            "description": (
+                "An access token the store issued to an AI agent for a "
+                "shopper, bound to this store's /mcp."
+            ),
+        }
 
 
 class AgentInternalOrderView(APIView):

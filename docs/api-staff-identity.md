@@ -193,17 +193,36 @@ A staff member's id is a public-schema id, so a `history_user` or a
 mislead on every staff write. Those columns are plain ids resolved in `public`
 (see "Staff members named on store rows" below).
 
-### Why not OAuth2 / allauth.idp
+### AI apps: the platform's OAuth issuer
 
-`allauth.idp.oidc` runs here, but in **TENANT_APPS**: it is a per-store IdP
-whose resource owners are that store's CUSTOMERS (it is what the agent surface
-authenticates against). Staff are public-schema identities, so the existing IdP
-structurally cannot issue for them, and a second, public-schema IdP would be
-real extra surface. PAT-style staff tokens cover operator scripting and
-first-party clients. Third-party access would need a public-schema OAuth2
-IdP: the authorization-code grant for access a staff member delegates,
-client credentials for a service acting as itself, and in both cases scopes
-mapping onto `tenant.role_scopes`, the same policy source.
+Staff tokens above are for the staff themselves (operator scripting, the
+editor). An AI app a staff member connects gets its own credential from a
+second issuer: `allauth.idp.oidc` is in SHARED_APPS as well as TENANT_APPS,
+and on the platform host (public schema) it issues access tokens to platform
+identities, each bound to one store's `/mcp/admin` (`src/agent/staff.py`). A
+store's own issuer keeps issuing to its customers from its schema.
+`agent.staff_auth.StaffAgentTokenAuthentication` accepts such a token on the
+store host (public-schema lookup, bound to this store, active staff with a
+membership here, all re-read on every call) and stamps the user with
+`PLATFORM_IDENTITY_ATTR` and `AGENT_CLIENT_ATTR`, the name of the app's
+OAuth client (its id when it registered no name; read it with
+`tenant.staff_actors.agent_client`). Its scopes map onto `tenant.role_scopes`
+(`STAFF_SCOPE_PERMISSIONS`), and the role is read through
+`TenantRolePermissionBackend` directly, never `has_perm`, so a platform
+superuser's AI app holds their store role and nothing more.
+
+It is accepted on `/api/v1/agent/staff/*` and on the page builder's staff
+routes (`builder.views.base.StaffView`, `StaffListView`), where it comes first
+in the authentication classes: the customer token authentication claims every
+`Bearer` and refuses one it does not know. The media library's staff routes
+(`builder.media_api`) accept it the same way. There an AI app needs the
+store's `staff_ai_access` switch (404 otherwise) and, held by
+`agent.staff_auth.AgentBuilderAccess`, `admin:builder:read` (its role's
+`builder.view_builderdocument`) or `admin:builder:write` (its role's
+`builder.change_builderdocument`) to read, and `admin:builder:write` for
+anything else. It reads, edits drafts, checks a publish and shares a
+short-lived preview; every write is credited to it, it only reads the media
+library, and it never publishes (`docs/builder/publishing.md`, "AI apps").
 
 ### Consequences
 

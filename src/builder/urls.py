@@ -1,6 +1,7 @@
 from django.urls import path
 
 from builder import media_api, session_api
+from builder.views.catalogue import CatalogueView
 from builder.views.documents import (
     CheckpointView,
     DiscardView,
@@ -173,6 +174,11 @@ urlpatterns = [
         "builder/presence",
         PresenceView.as_view(),
         name="presence",
+    ),
+    path(
+        "builder/catalogue",
+        CatalogueView.as_view(),
+        name="catalogue",
     ),
     path(
         "builder/features",

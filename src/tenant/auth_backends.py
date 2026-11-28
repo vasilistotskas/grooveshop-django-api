@@ -48,6 +48,16 @@ PLATFORM_STAFF_BACKEND_PATH = "tenant.auth_backends.PlatformStaffBackend"
 # class for why this attribute, and not the pk, is the safe signal.
 PLATFORM_IDENTITY_ATTR = "_is_platform_identity"
 
+# Set beside it by one authenticator only,
+# ``agent.staff_auth.StaffAgentTokenAuthentication``: the name of the AI
+# app (the OAuth client) whose token the request came with. Read it
+# through ``tenant.staff_actors.agent_client``. Beside it, the client's id,
+# which the app cannot change: what an app may later act on as its own (a
+# share link it made) is matched on that, never on the name. Read it
+# through ``tenant.staff_actors.agent_client_id``.
+AGENT_CLIENT_ATTR = "_agent_client"
+AGENT_CLIENT_ID_ATTR = "_agent_client_id"
+
 
 class PlatformStaffBackend(ModelBackend):
     """Authenticates/loads platform staff against the PUBLIC schema only."""

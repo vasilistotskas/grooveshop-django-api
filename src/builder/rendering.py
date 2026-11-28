@@ -52,6 +52,18 @@ _LABEL_OPTIONS = {
 }
 
 
+#: The catalogue is the storefront's own JSON (block types, setting names in
+#: its schemas), which camel-casing would rewrite.
+_CATALOGUE_OPTIONS = {
+    "ignore_fields": (*DOCUMENT_FIELDS, "catalogue"),
+    "ignore_keys": ("i18n",),
+}
+
+
+class CatalogueRenderer(CamelCaseJSONRenderer):
+    json_underscoreize = _CATALOGUE_OPTIONS
+
+
 class PreviewJSONParser(CamelCaseJSONParser):
     json_underscoreize = _PREVIEW_OPTIONS
 

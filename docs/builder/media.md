@@ -33,7 +33,16 @@ moves the cache generation and the `builder` surface (a release is immutable
 and the media is resolved at render, so the release cannot carry it);
 changing an unused one purges nothing.
 
-Staff (`StoreStaffModelPermissions`, so ADMIN and OWNER write, STAFF look):
+Staff (`StoreStaffModelPermissions`, so ADMIN and OWNER write, STAFF look).
+An AI app's staff token is accepted too (`STAFF_AUTHENTICATION`, held to
+`agent.staff_auth.AgentBuilderAccess`; `docs/builder/publishing.md`, "AI
+apps"): it reads the library (`GET media`, `GET media/<id>`,
+`media/staff-resolve`) with `admin:builder:read` or `admin:builder:write`,
+and a write (upload, import, `PATCH`, `DELETE`) by an app holding
+`admin:builder:write` for a person who may change the library answers `403
+agent_cannot_change_media` (`media_services._require_writer`, before
+anything is read). Any other app's write fails `AgentBuilderAccess` first:
+the generic `403 permission_denied`.
 
 | Route | |
 |---|---|

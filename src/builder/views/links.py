@@ -36,7 +36,7 @@ from builder.rendering import (
     BuilderJSONRenderer,
     LinkLabelsRenderer,
 )
-from builder.schema import LOCALE_OPENAPI_PARAMETER, TAGS
+from builder.schema import LOCALE_OPENAPI_PARAMETER, NOT_FOUND, TAGS
 from builder.serializers import (
     LinkLabelsResponseSerializer,
     LinkSearchResponseSerializer,
@@ -165,6 +165,7 @@ class LinkSearchView(StaffView):
         responses={
             200: LinkSearchResponseSerializer,
             400: OpenApiResponse(ErrorResponseSerializer),
+            **NOT_FOUND,
         },
         description=(
             "`{results: [{kind, id, label, slug, active}]}`, grouped by "
@@ -242,6 +243,7 @@ class LinkLabelsView(StaffView):
         responses={
             200: LinkLabelsResponseSerializer,
             400: OpenApiResponse(ErrorResponseSerializer),
+            **NOT_FOUND,
         },
         description=(
             "`{kind: {id: {label, active}}}` for the ids asked about, "

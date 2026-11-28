@@ -86,7 +86,8 @@ STAFF_SCOPE_DISPLAY: dict[str, StrOrPromise] = {
         "View the store's pages, their drafts and the media library"
     ),
     SCOPE_STAFF_BUILDER_WRITE: _(
-        "Edit drafts of the store's pages (never publish them)"
+        "Edit drafts of the store's pages and share previews that expire "
+        "soon (never publish them)"
     ),
     SCOPE_OFFLINE_ACCESS: _("Stay connected until you disconnect"),
 }

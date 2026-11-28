@@ -4723,8 +4723,8 @@ msgstr "Κέρδος"
 msgid "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 msgstr "Επεξεργαστείτε απευθείας το «Locker External ID» για να παρακάμψετε το locker σε δοκιμές stage (π.χ. ορίστε το σε «4» σύμφωνα με τις οδηγίες stage της BoxNow)."
 
-msgid "Edit drafts of the store's pages (never publish them)"
-msgstr "Επεξεργασία των πρόχειρων των σελίδων του καταστήματος (χωρίς ποτέ δημοσίευση)"
+msgid "Edit drafts of the store's pages and share previews that expire soon (never publish them)"
+msgstr "Επεξεργασία των πρόχειρων των σελίδων του καταστήματος και κοινοποίηση προεπισκοπήσεων που λήγουν σύντομα (χωρίς ποτέ δημοσίευση)"
 
 msgid "Edit storefront"
 msgstr "Επεξεργασία καταστήματος"

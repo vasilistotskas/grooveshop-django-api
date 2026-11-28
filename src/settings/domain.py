@@ -67,7 +67,11 @@ BUILDER_PREVIEW_LINK_TTL_SECONDS = int(
     getenv("BUILDER_PREVIEW_LINK_TTL_SECONDS", str(7 * 24 * 60 * 60))
 )
 BUILDER_MAX_PREVIEW_LINKS = int(getenv("BUILDER_MAX_PREVIEW_LINKS", "50"))
-# How long a link an AI app makes opens: its person looks at it now.
+# The links AI apps make: how many may be open at once (counted apart from
+# people's) and how long one opens (its person looks at it now).
+BUILDER_MAX_AGENT_PREVIEW_LINKS = int(
+    getenv("BUILDER_MAX_AGENT_PREVIEW_LINKS", "5")
+)
 BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS = int(
     getenv("BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS", "3600")
 )

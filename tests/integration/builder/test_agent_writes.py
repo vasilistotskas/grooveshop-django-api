@@ -760,3 +760,55 @@ class TestAnAppSharesAPreview:
 
         assert response.json()["agent"] is None
         assert BuilderPreviewLink.objects.get().agent == ""
+
+
+class TestAnAppsPreviewLinks:
+    def _share(self, client: APIClient):
+        return client.post(
+            reverse("builder:preview-link-list"),
+            {"documents": [HOME]},
+            format="json",
+        )
+
+    def test_an_app_ends_only_its_own_links(self, admin, app):
+        save(admin, "mine", 0)
+        persons = api_as(admin).post(
+            reverse("builder:preview-link-list"),
+            {"documents": [HOME]},
+            format="json",
+        )
+        assert persons.status_code == status.HTTP_201_CREATED
+        client = bearer(app, admin)
+        own = self._share(client)
+        assert own.status_code == status.HTTP_201_CREATED
+
+        theirs = client.delete(
+            reverse(
+                "builder:preview-link-detail",
+                kwargs={"pk": persons.json()["id"]},
+            )
+        )
+        mine = client.delete(
+            reverse(
+                "builder:preview-link-detail", kwargs={"pk": own.json()["id"]}
+            )
+        )
+
+        assert theirs.status_code == status.HTTP_404_NOT_FOUND
+        assert mine.status_code == status.HTTP_204_NO_CONTENT
+
+    def test_apps_have_a_limit_of_their_own(self, admin, app, settings):
+        settings.BUILDER_MAX_AGENT_PREVIEW_LINKS = 1
+        save(admin, "mine", 0)
+        client = bearer(app, admin)
+        assert self._share(client).status_code == status.HTTP_201_CREATED
+
+        refused = self._share(client)
+        person = api_as(admin).post(
+            reverse("builder:preview-link-list"),
+            {"documents": [HOME]},
+            format="json",
+        )
+
+        assert refused.status_code == status.HTTP_400_BAD_REQUEST
+        assert person.status_code == status.HTTP_201_CREATED

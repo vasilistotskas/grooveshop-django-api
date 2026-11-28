@@ -4718,8 +4718,8 @@ msgstr "Earn"
 msgid "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 msgstr "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 
-msgid "Edit drafts of the store's pages (never publish them)"
-msgstr "Edit drafts of the store's pages (never publish them)"
+msgid "Edit drafts of the store's pages and share previews that expire soon (never publish them)"
+msgstr "Edit drafts of the store's pages and share previews that expire soon (never publish them)"
 
 msgid "Edit storefront"
 msgstr "Edit storefront"

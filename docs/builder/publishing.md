@@ -261,7 +261,7 @@ to someone without an account:
   `BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS` (an hour by default) instead,
   `BuilderPreviewLink.agent` records the app's name (`agent` in the answer and
   the list, `null` for a person's link, so the editor can say "AI via
-  <agent>"), and it is listed and revocable like any other.
+  <agent>"), and it is listed and revocable like any other; an app ends only the links it made for its person, and apps have their own limit of open links (`BUILDER_MAX_AGENT_PREVIEW_LINKS`, 5 by default), apart from people's.
 - `GET preview-links` lists the open ones (no token), `DELETE
   preview-links/<id>` revokes one at once (the change permission; STAFF may
   list).

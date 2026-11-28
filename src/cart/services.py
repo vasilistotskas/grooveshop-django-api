@@ -17,6 +17,7 @@ from cart.models import Cart, CartAttribution, CartItem
 from core.cart_id import cart_uuid_from_request
 from order.checkout.attribution import ClassifiedAttribution
 from order.models.stock_reservation import StockReservation
+from order.payments.cart_clear import ordered_cart_quantities
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
     from rest_framework.request import Request
 
+    from order.models.order import Order
     from product.models.product import Product
 
 
@@ -277,7 +279,7 @@ class CartService:
     @staticmethod
     def _repoint_awaiting_orders(
         *, source_uuid: uuid.UUID, target_cart: Cart
-    ) -> int:
+    ) -> list[Order]:
         from order.models.order import Order
 
         orders = (
@@ -290,12 +292,11 @@ class CartService:
             .order_by("pk")
             .select_for_update(of=("self",))
         )
-        count = 0
-        for order in orders:
+        moved = list(orders)
+        for order in moved:
             order.metadata["cart_snapshot"]["cart_uuid"] = str(target_cart.uuid)
             order.save(update_fields=["metadata"])
-            count += 1
-        return count
+        return moved
 
     @transaction.atomic
     def merge_carts(self, source_cart: Cart, target_cart: Cart | None = None):
@@ -341,6 +342,25 @@ class CartService:
                 touched_at=source_touch.created_at,
             )
 
+        # The guest's orders still awaiting an online payment name the cart
+        # they were built from, and settlement clears their lines from it
+        # (#839) while a repeat checkout looks them up by it (#806). That
+        # cart is deleted below, so they move to the merged cart: otherwise
+        # a payment settling after the sign-in leaves its paid lines in the
+        # shopper's cart for a second order. Locked after both carts and
+        # before any cart line, the order settlement and checkout lock in.
+        repointed = self._repoint_awaiting_orders(
+            source_uuid=source_cart.uuid, target_cart=target_cart
+        )
+        # Their units are out of ``stock`` already (checkout took them),
+        # so the stock cap below counts them as this cart's: otherwise a
+        # merged line capped at the stock left would lose the shopper's own
+        # units when the settlement takes the order's out of it.
+        held: dict[int, int] = {}
+        for order in repointed:
+            for product_id, quantity in ordered_cart_quantities(order).items():
+                held[product_id] = held.get(product_id, 0) + quantity
+
         lines_moved = 0
         lines_combined = 0
         lines_capped = 0
@@ -370,8 +390,9 @@ class CartService:
                 # out-of-stock product's line isn't zeroed mid-merge.
                 merged_quantity = existing_item.quantity + item.quantity
                 stock = item.product.stock if item.product else 0
-                if stock > 0 and merged_quantity > stock:
-                    merged_quantity = stock
+                available = stock + held.get(item.product_id, 0)
+                if stock > 0 and merged_quantity > available:
+                    merged_quantity = available
                     lines_capped += 1
                 existing_item.quantity = merged_quantity
                 existing_item.save()
@@ -402,16 +423,6 @@ class CartService:
             session_id=str(target_cart.uuid),
             reserved_by=target_cart.user,
         )
-        # The guest's orders still awaiting an online payment name the cart
-        # they were built from, and settlement clears their lines from it
-        # (#839) while a repeat checkout looks them up by it (#806). That
-        # cart is deleted below, so they move to the merged cart with the
-        # holds: otherwise a payment settling after the sign-in leaves its
-        # paid lines in the shopper's cart for a second order. Locked
-        # after both carts, so the lock order stays cart, then order.
-        repointed = self._repoint_awaiting_orders(
-            source_uuid=source_uuid, target_cart=target_cart
-        )
         source_cart.delete()
         # One line per merge answers "why did my cart change after
         # logging in" without DB archaeology — especially which lines
@@ -426,7 +437,7 @@ class CartService:
             lines_combined,
             lines_capped,
             rehomed,
-            repointed,
+            len(repointed),
         )
 
     @staticmethod

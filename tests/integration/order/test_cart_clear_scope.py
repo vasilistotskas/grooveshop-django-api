@@ -393,7 +393,7 @@ class TestAGuestWhoSignsInWhilePaying:
         assert not own_cart.items.filter(product=product).exists()
 
     def test_a_shopper_who_had_the_product_keeps_their_own_units(self):
-        product = ProductFactory(num_images=0, num_reviews=0)
+        product = ProductFactory(num_images=0, num_reviews=0, stock=10)
         user = UserAccountFactory(num_addresses=0)
         own_cart = CartFactory(user=user, num_cart_items=0)
         CartItemFactory(cart=own_cart, product=product, quantity=2)
@@ -410,6 +410,27 @@ class TestAGuestWhoSignsInWhilePaying:
         )
 
         assert merged.items.get(product=product).quantity == 2
+
+    def test_the_stock_cap_counts_the_units_the_order_holds(self):
+        # The guest's checkout took its unit out of stock, so one is left
+        # for the shopper's own: their line and the order's together must
+        # not be capped to that one, or the settlement would take it.
+        product = ProductFactory(num_images=0, num_reviews=0, stock=1)
+        user = UserAccountFactory(num_addresses=0)
+        own_cart = CartFactory(user=user, num_cart_items=0)
+        CartItemFactory(cart=own_cart, product=product, quantity=1)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+        order = _guest_order(guest_cart, product, "pi_capped_merge")
+
+        merged = self._sign_in_with(guest_cart, user)
+        assert merged.items.get(product=product).quantity == 2
+
+        OrderService.handle_payment_succeeded(
+            "pi_capped_merge", captured=order.calculate_order_total_amount()
+        )
+
+        assert merged.items.get(product=product).quantity == 1
 
     def test_a_settled_order_is_left_where_it_was(self):
         product = ProductFactory(num_images=0, num_reviews=0)

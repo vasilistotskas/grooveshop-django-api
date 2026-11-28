@@ -120,7 +120,7 @@ def lock_cart_for_order_id(order_id: int | str) -> Cart | None:
     )
 
 
-def _ordered_cart_quantities(order: Order) -> dict[int, int]:
+def ordered_cart_quantities(order: Order) -> dict[int, int]:
     """Product id -> units this order took from its cart.
 
     Online orders record the exact cart lines in
@@ -177,7 +177,7 @@ def clear_locked_cart_for_order(order: Order, cart: Cart | None) -> None:
     if cart is None:
         return
 
-    ordered = _ordered_cart_quantities(order)
+    ordered = ordered_cart_quantities(order)
 
     if ordered:
         for cart_item in (

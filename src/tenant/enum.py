@@ -96,6 +96,12 @@ class AIProvider(models.TextChoices):
     OPENROUTER = "openrouter", _("OpenRouter")
 
 
+class AIFeature(models.TextChoices):
+    """What a store's AI usage was spent on (``AIUsage.feature``)."""
+
+    CHAT = "chat", _("Storefront chat")
+
+
 class AIReasoningEffort(models.TextChoices):
     """The chat-completions ``reasoning_effort`` values a store can choose.
 

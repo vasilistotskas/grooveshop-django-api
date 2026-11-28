@@ -296,6 +296,7 @@ TENANT_SELF_EDITABLE_FIELDS: frozenset[str] = frozenset(
         "ai_model",
         "ai_api_key",
         "ai_reasoning_effort",
+        "ai_monthly_token_budget",
         # Security-adjacent but store-owned
         "totp_issuer",
     }

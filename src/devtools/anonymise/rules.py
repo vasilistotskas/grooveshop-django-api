@@ -486,6 +486,10 @@ NOT_PERSONAL: dict[str, str] = {
         "tenant.TenantStatsSnapshot",
     ),
     **_exempt(
+        "token counts of a store's AI key per day and model, no prompt text",
+        "tenant.AIUsage",
+    ),
+    **_exempt(
         "scheduler configuration of the platform, no customer data",
         "scheduler.PeriodicTask",
     ),

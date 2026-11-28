@@ -206,6 +206,7 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "StaffSessionRoleEnum": "builder.staff_session.ROLES",
         "OrderStatus": "order.enum.status.OrderStatus",
+        "AIFeatureEnum": "tenant.enum.AIFeature",
         # ``PayWay.key`` and ``Order.pay_way_key`` share one vocabulary; the
         # override keeps the established ``PayWayKeyEnum`` name for both
         # instead of a second ``KeyEnum`` for the same choice set.

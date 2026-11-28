@@ -102,16 +102,18 @@ for the part you touch.
 The multi-tenancy control plane. Models: `Tenant` (the django-tenants
 `TenantMixin`, with branding, plan flags and every per-store credential
 field), `TenantDomain`, `UserTenantMembership` (staff roles),
-`PlatformStaffToken`, `TenantArchive`, `TenantStatsSnapshot` and
+`PlatformStaffToken`, `TenantArchive`, `TenantStatsSnapshot`, `AIUsage` and
 `DeferredDispatch`, one module each in `src/tenant/models/`; the choices
 (`TenantPlan`, `StoreVertical`, `SuspendedReason`, `TenantMembershipRole`,
-`StaffTokenScope`) are in `src/tenant/enum.py`, and the cross-field rules
+`StaffTokenScope`, `AIProvider`, `AIFeature`) are in `src/tenant/enum.py`, and the cross-field rules
 `Tenant.clean()` runs are in `src/tenant/models/tenant_rules.py`. A domain is a bare lowercase host name:
 `tenant.validators.validate_store_hostname` runs in the form and in
 `save()`, because routing matches the text exactly.
 
-Entry points: `src/tenant/urls.py` (`/api/v1/tenant/resolve` and
-memberships, on every host), `src/tenant/urls_public.py`,
+Entry points: `src/tenant/urls.py` (`/api/v1/tenant/resolve`, the
+gateway's `/api/v1/tenant/ai-usage` and memberships, on every host),
+`src/tenant/ai_usage.py` (a store's AI token usage, the one record the
+gateway's monthly budget check reads), `src/tenant/urls_public.py`,
 `src/tenant/middleware.py`, `src/tenant/auth_backends.py`
 (`PlatformStaffBackend`), `src/tenant/api_tokens.py` (`StaffBearer`
 tokens), `src/tenant/membership.py` (`is_store_staff`, `bound_tenant`),

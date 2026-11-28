@@ -14,7 +14,9 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import (
     action,
     api_view,
+    authentication_classes,
     permission_classes,
+    throttle_classes,
 )
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
@@ -22,6 +24,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from tenant.ai_providers import serialize_ai_profile
+from tenant.ai_usage import AIBudget, budget, record_usage
 from tenant.cache import tenant_resolve_key
 from tenant.legal_identity import (
     merchant_legal_identity,
@@ -37,6 +40,8 @@ from tenant.lifecycle import (
 from tenant.membership import get_current_tenant
 from tenant.models import Tenant, TenantDomain, UserTenantMembership
 from tenant.serializers import (
+    AIBudgetSerializer,
+    AIUsageReportSerializer,
     MerchantLegalIdentitySerializer,
     TenantAdminSerializer,
     TenantConfigSerializer,
@@ -147,6 +152,107 @@ def tenant_resolve(request: Request) -> Response:
     if is_gateway:
         response["Cache-Control"] = "private, no-store"
     return response
+
+
+def _budget_response(answer: AIBudget) -> Response:
+    response = Response(AIBudgetSerializer(answer).data)
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@extend_schema(
+    methods=["GET"],
+    parameters=[
+        OpenApiParameter(
+            name="schema_name",
+            type=str,
+            location=OpenApiParameter.QUERY,
+            required=True,
+        ),
+        OpenApiParameter(
+            name="X-Internal-Token",
+            type=str,
+            location=OpenApiParameter.HEADER,
+            description=(
+                "The agent gateway's shared secret. A request without it "
+                "is answered 404."
+            ),
+        ),
+    ],
+    responses=AIBudgetSerializer,
+    tags=["Tenant"],
+    description=(
+        "The store's AI tokens this calendar month and its budget. For "
+        "the agent gateway only: it must send the shared secret in "
+        "`X-Internal-Token`; any other caller gets 404."
+    ),
+)
+@extend_schema(  # ty: ignore[invalid-argument-type]
+    methods=["POST"],
+    parameters=[
+        OpenApiParameter(
+            name="X-Internal-Token",
+            type=str,
+            location=OpenApiParameter.HEADER,
+            description=(
+                "The agent gateway's shared secret. A request without it "
+                "is answered 404."
+            ),
+        ),
+    ],
+    request=AIUsageReportSerializer,
+    responses=AIBudgetSerializer,
+    tags=["Tenant"],
+    description=(
+        "Records one model turn made with the store's own AI key and "
+        "answers the month after it. For the agent gateway only: it must "
+        "send the shared secret in `X-Internal-Token`; any other caller "
+        "gets 404."
+    ),
+)
+@api_view(["GET", "POST"])
+# The shared secret is the only credential, checked in the view (404
+# otherwise), like the gateway's order read (``agent.views``): no session
+# or token authentication, and no anonymous throttle on a call the
+# gateway makes on every chat turn.
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([])
+def tenant_ai_usage(request: Request) -> Response:
+    """The agent gateway's record of a store's AI usage and budget.
+
+    Django is the one record (``tenant.ai_usage``): the gateway asks
+    before a turn whether the store may start one, and reports the
+    tokens after it. Hidden behind 404 like ``internal_domains``.
+    """
+    from django.http import Http404
+
+    if not _is_gateway(request):
+        raise Http404
+    if request.method == "GET":
+        schema_name = request.query_params.get("schema_name", "")
+        payload = None
+    else:
+        payload = AIUsageReportSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        schema_name = payload.validated_data["schema_name"]
+    tenant = Tenant.objects.filter(
+        schema_name=schema_name, is_active=True
+    ).first()
+    if tenant is None:
+        raise Http404
+    if payload is None:
+        return _budget_response(budget(tenant))
+    data = payload.validated_data
+    return _budget_response(
+        record_usage(
+            tenant,
+            feature=data["feature"],
+            model=data["model"],
+            input_tokens=data["input_tokens"],
+            output_tokens=data["output_tokens"],
+        )
+    )
 
 
 @extend_schema(exclude=True)  # ty: ignore[invalid-argument-type]

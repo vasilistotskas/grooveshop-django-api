@@ -49,7 +49,6 @@ from builder.models import (
     kind_of_key,
 )
 from core.storefront import StorefrontUnavailable
-from core.utils.i18n import available_language_codes
 from tenant.auth_backends import TenantRolePermissionBackend
 from tenant.features import feature_on
 from tenant.staff_actors import StaffRef, agent_client, staff_id
@@ -118,11 +117,8 @@ def offered_catalogue() -> dict[str, Any]:
     that writes them: the storefront's catalogue as it answered it, less
     the blocks whose store feature is off or unknown here (a save would
     refuse them, ``feature_disabled`` / ``unknown_feature``), and the
-    limits from settings that a document is held to, and its languages:
-    the one a draft's settings are written in (``base``) and those its
-    ``i18n`` overlay may hold (``overlays``), the platform's, whatever
-    the store's own default language. Refused like a save when the
-    storefront cannot answer."""
+    limits from settings that a document is held to. Refused like a save
+    when the storefront cannot answer."""
     catalogue = _catalogue()
 
     def offered(raw: dict[str, Any]) -> bool:
@@ -148,13 +144,6 @@ def offered_catalogue() -> dict[str, Any]:
             "max_blocks_per_node": settings.BUILDER_MAX_BLOCKS_PER_NODE,
             "max_depth": settings.BUILDER_MAX_DEPTH,
             "max_document_bytes": settings.BUILDER_MAX_DOCUMENT_BYTES,
-        },
-        "languages": {
-            "base": settings.PARLER_DEFAULT_LANGUAGE_CODE,
-            "overlays": sorted(
-                available_language_codes()
-                - {settings.PARLER_DEFAULT_LANGUAGE_CODE}
-            ),
         },
     }
 

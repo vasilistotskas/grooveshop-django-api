@@ -27,7 +27,7 @@ class CatalogueView(StaffView):
             **STORE_UNAVAILABLE,
         },
         description=(
-            "`{catalogue, limits, languages}`. `catalogue` is the storefront's own "
+            "`{catalogue, limits}`. `catalogue` is the storefront's own "
             "catalogue for this store, the one every save is validated "
             "against, as the storefront serves it (its keys are not "
             "camelCased): `hash`, `blocks` (each block and section type "
@@ -38,10 +38,7 @@ class CatalogueView(StaffView):
             "every document is held to (`BUILDER_MAX_SECTIONS_PER_DOCUMENT`, "
             "`BUILDER_MAX_BLOCKS_PER_NODE`, `BUILDER_MAX_DEPTH`, "
             "`BUILDER_MAX_DOCUMENT_BYTES`); a block's own `limits` can only "
-            "tighten them. `languages`: `base`, the language a draft's "
-            "settings are written in, and `overlays`, those its `i18n` may "
-            "hold (the platform's, whatever the store's own default "
-            "language). 503 `storefront_unavailable` when the storefront "
+            "tighten them. 503 `storefront_unavailable` when the storefront "
             "cannot answer."
         ),
     )

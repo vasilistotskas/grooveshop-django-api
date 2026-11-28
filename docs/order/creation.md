@@ -457,7 +457,17 @@ caller:
     lines inside the settlement transaction, so no checkout can land between a
     payment's commit and its cart cleanup (#839). A checkout waiting on a cart
     deleted by settlement is refused cleanly with `CartNotReadyError` (empty
-    cart).
+    cart). The settlement helpers take the locked cart as a required argument
+    (`stripe_settlement.settle_paid_checkout_session`,
+    `viva_settlement.handle_payment_created`), and
+    `OrderService.handle_payment_succeeded` locks it itself, so no path can
+    lock the order first. A guest who signs in while a payment page is open
+    has the guest cart merged into their own and deleted
+    (`CartService.merge_carts`); the guest's orders still awaiting an online
+    payment move to the merged cart with the stock holds (their
+    `cart_snapshot.cart_uuid`, under both cart locks, then the order locks),
+    so the settlement clears the paid lines from the cart the shopper now has
+    and a repeat checkout is judged against them.
   - **The stock.** The storefront reserves before every order
     (`StockManager.reserve_cart_stock`), and only the creation can tell a
     repeat from a new order, so every checkout is held against the stock as it

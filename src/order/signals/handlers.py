@@ -772,7 +772,9 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
             payment_intent_id, intent_metadata
         )
         if target is not None:
-            cart = lock_cart_for_order_fields(
+            # The cart before the order, since the idempotency mark below
+            # locks the order; settlement locks both again, which is free.
+            lock_cart_for_order_fields(
                 user_id=target["user_id"], metadata=target["metadata"]
             )
             order = (
@@ -797,18 +799,11 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
                     order.metadata = {}
                 order.metadata[f"webhook_processed_{event_id}"] = True
                 order.save(update_fields=["metadata"])
-            outcome = OrderService.handle_payment_succeeded(
-                payment_intent_id,
-                captured=captured,
-                metadata=intent_metadata,
-                cart=cart,
-            )
-        else:
-            outcome = OrderService.handle_payment_succeeded(
-                payment_intent_id,
-                captured=captured,
-                metadata=intent_metadata,
-            )
+        outcome = OrderService.handle_payment_succeeded(
+            payment_intent_id,
+            captured=captured,
+            metadata=intent_metadata,
+        )
 
     announce_stripe_payment_applied(outcome, payment_intent_id)
     record_stripe_fee_for_intent(payment_intent_id, latest_charge_id)

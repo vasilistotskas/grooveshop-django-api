@@ -30,6 +30,7 @@ from order.services import OrderService
 from order.signals.handlers import handle_stripe_checkout_completed
 from product.factories.product import ProductFactory
 from tests.utils.payments import CAPTURED
+from tests.utils.settlement import locked_cart
 from tests.utils.viva import verified_payment
 
 pytestmark = pytest.mark.django_db
@@ -93,7 +94,7 @@ class TestVivaChargeOnACanceledOrder:
             patch("order.signals.handlers.dispatch_on_commit") as confirmation,
         ):
             outcome = handle_payment_created(
-                order, {"StatusId": "F"}, "viva_txn_9"
+                order, {"StatusId": "F"}, "viva_txn_9", cart=locked_cart(order)
             )
 
         assert outcome is None  # processed, not skipped
@@ -121,9 +122,13 @@ class TestVivaChargeOnACanceledOrder:
             self._verified(order),
             patch("emails.send.send_email") as alert,
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_9")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_9", cart=locked_cart(order)
+            )
             order.refresh_from_db()
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_9")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_9", cart=locked_cart(order)
+            )
 
         alert.assert_called_once()
 
@@ -141,7 +146,9 @@ class TestVivaChargeOnACanceledOrder:
             self._verified(order),
             patch("emails.send.send_email") as alert,
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_9")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_9", cart=locked_cart(order)
+            )
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.REFUNDED

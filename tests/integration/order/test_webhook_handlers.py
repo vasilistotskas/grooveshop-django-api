@@ -94,7 +94,6 @@ class TestHandleStripePaymentSucceeded:
             payment_intent_id,
             captured=STRIPE_CAPTURED,
             metadata=None,
-            cart=None,
         )
 
     def test_successful_payment_enqueues_confirmation_email(
@@ -315,7 +314,6 @@ class TestHandleStripePaymentSucceeded:
             payment_intent_id,
             captured=STRIPE_CAPTURED,
             metadata=None,
-            cart=None,
         )
 
     def test_extracts_payment_intent_id_correctly(self, mock_djstripe_event):
@@ -346,7 +344,6 @@ class TestHandleStripePaymentSucceeded:
             payment_intent_id,
             captured=STRIPE_CAPTURED,
             metadata=None,
-            cart=None,
         )
 
     @pytest.mark.parametrize(

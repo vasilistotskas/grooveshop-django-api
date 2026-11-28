@@ -32,17 +32,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class CartUnsetType:
-    """Sentinel type for callers that did not pre-lock the order's cart."""
-
-
-#: Sentinel default on settlement helpers that accept a pre-locked cart.
-#: Production entry points lock the cart before the order and pass the
-#: locked ``Cart`` (or ``None`` when no cart existed); direct unit-test
-#: calls that omit ``cart`` fall back to :func:`clear_cart_for_order`.
-CART_UNSET = CartUnsetType()
-
-
 def _cart_uuid(metadata: Mapping[str, Any] | None) -> UUID | None:
     if not metadata:
         return None
@@ -67,7 +56,10 @@ def _cart_queryset(*, user_id: int | None, metadata: Mapping[str, Any] | None):
     cart_uuid = _cart_uuid(metadata)
     if cart_uuid is None:
         return None
-    return Cart.objects.filter(uuid=cart_uuid, user__isnull=True)
+    # A guest order's cart is a guest cart until the shopper signs in while
+    # it awaits its payment; the merge then moves the order to their own
+    # cart (``CartService.merge_carts``), which this finds by its uuid too.
+    return Cart.objects.filter(uuid=cart_uuid)
 
 
 def lock_cart_for_order_fields(

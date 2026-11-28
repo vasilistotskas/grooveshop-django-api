@@ -21,6 +21,7 @@ from order.signals.handlers import (
     handle_stripe_payment_failed,
     handle_stripe_payment_succeeded,
 )
+from tests.utils.settlement import locked_cart
 from tests.utils.viva import verified_payment
 
 pytestmark = pytest.mark.django_db
@@ -133,7 +134,9 @@ class TestVivaWebhookHistory:
                 "shipping.services.ShippingService.dispatch_create_shipment_task"
             ),
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "viva_txn_c")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "viva_txn_c", cart=locked_cart(order)
+            )
 
         assert (
             self._history(order).new_value["payment_status"]

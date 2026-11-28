@@ -29,6 +29,7 @@ from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments.viva_settlement import handle_payment_created
 from pay_way.enum.settlement import PaySettlement
+from tests.utils.settlement import locked_cart
 
 pytestmark = pytest.mark.django_db
 
@@ -68,7 +69,10 @@ class TestSkipsAreReportedAsSkips:
 
         with _verified(PaymentStatus.COMPLETED, str(expected - Decimal(2))):
             outcome = handle_payment_created(
-                order, {"StatusId": "F"}, "txn-mismatch"
+                order,
+                {"StatusId": "F"},
+                "txn-mismatch",
+                cart=locked_cart(order),
             )
 
         assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
@@ -80,7 +84,7 @@ class TestSkipsAreReportedAsSkips:
 
         with _verified(PaymentStatus.PENDING, "50.00"):
             outcome = handle_payment_created(
-                order, {"StatusId": "F"}, "txn-pending"
+                order, {"StatusId": "F"}, "txn-pending", cart=locked_cart(order)
             )
 
         assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
@@ -94,7 +98,7 @@ class TestSkipsAreReportedAsSkips:
 
         with _verified(PaymentStatus.COMPLETED, "not-a-number"):
             outcome = handle_payment_created(
-                order, {"StatusId": "F"}, "txn-garbage"
+                order, {"StatusId": "F"}, "txn-garbage", cart=locked_cart(order)
             )
 
         order.refresh_from_db()
@@ -109,7 +113,9 @@ class TestChargedOrderIsNotAutoCancelled:
         expected = order.calculate_order_total_amount().amount
 
         with _verified(PaymentStatus.COMPLETED, str(expected - Decimal(2))):
-            handle_payment_created(order, {"StatusId": "F"}, "txn-1")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "txn-1", cart=locked_cart(order)
+            )
 
         order.refresh_from_db()
         flag = order.metadata[AMOUNT_MISMATCH_FLAG]
@@ -187,7 +193,7 @@ class TestCurrencyIsCompared:
         )
         with provider:
             outcome = handle_payment_created(
-                order, {"StatusId": "F"}, "txn-usd"
+                order, {"StatusId": "F"}, "txn-usd", cart=locked_cart(order)
             )
 
         order.refresh_from_db()
@@ -211,7 +217,9 @@ class TestCurrencyIsCompared:
             ),
         )
         with provider:
-            handle_payment_created(order, {"StatusId": "F"}, "txn-eur")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "txn-eur", cart=locked_cart(order)
+            )
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.COMPLETED
@@ -252,7 +260,10 @@ class TestTransactionMustBelongToTheOrder:
             order_code="9999999999999999",
         ):
             outcome = handle_payment_created(
-                order, {"StatusId": "F"}, "txn-not-ours"
+                order,
+                {"StatusId": "F"},
+                "txn-not-ours",
+                cart=locked_cart(order),
             )
 
         order.refresh_from_db()
@@ -276,7 +287,10 @@ class TestTransactionMustBelongToTheOrder:
             order_code="txn-earlier",
         ):
             outcome = handle_payment_created(
-                order, {"StatusId": "F"}, "txn-not-ours"
+                order,
+                {"StatusId": "F"},
+                "txn-not-ours",
+                cart=locked_cart(order),
             )
 
         order.refresh_from_db()
@@ -296,7 +310,9 @@ class TestTransactionMustBelongToTheOrder:
             ),
             pytest.raises(RuntimeError, match="orderCode"),
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "txn-no-code")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "txn-no-code", cart=locked_cart(order)
+            )
 
     def test_an_earlier_session_code_still_settles(self):
         """A shopper may pay on a stale tab, so ANY code the order issued
@@ -313,7 +329,9 @@ class TestTransactionMustBelongToTheOrder:
             str(expected.amount),
             order_code="OLD-CODE",
         ):
-            handle_payment_created(order, {"StatusId": "F"}, "txn-old")
+            handle_payment_created(
+                order, {"StatusId": "F"}, "txn-old", cart=locked_cart(order)
+            )
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.COMPLETED

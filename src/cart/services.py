@@ -274,6 +274,29 @@ class CartService:
 
             return Cart.objects.create(user=None)
 
+    @staticmethod
+    def _repoint_awaiting_orders(
+        *, source_uuid: uuid.UUID, target_cart: Cart
+    ) -> int:
+        from order.models.order import Order
+
+        orders = (
+            Order.objects.awaiting_online_payment()
+            .filter(
+                metadata__contains={
+                    "cart_snapshot": {"cart_uuid": str(source_uuid)}
+                }
+            )
+            .order_by("pk")
+            .select_for_update(of=("self",))
+        )
+        count = 0
+        for order in orders:
+            order.metadata["cart_snapshot"]["cart_uuid"] = str(target_cart.uuid)
+            order.save(update_fields=["metadata"])
+            count += 1
+        return count
+
     @transaction.atomic
     def merge_carts(self, source_cart: Cart, target_cart: Cart | None = None):
         if not target_cart:
@@ -379,19 +402,31 @@ class CartService:
             session_id=str(target_cart.uuid),
             reserved_by=target_cart.user,
         )
+        # The guest's orders still awaiting an online payment name the cart
+        # they were built from, and settlement clears their lines from it
+        # (#839) while a repeat checkout looks them up by it (#806). That
+        # cart is deleted below, so they move to the merged cart with the
+        # holds: otherwise a payment settling after the sign-in leaves its
+        # paid lines in the shopper's cart for a second order. Locked
+        # after both carts, so the lock order stays cart, then order.
+        repointed = self._repoint_awaiting_orders(
+            source_uuid=source_uuid, target_cart=target_cart
+        )
         source_cart.delete()
         # One line per merge answers "why did my cart change after
         # logging in" without DB archaeology — especially which lines
         # were quantity-capped at stock.
         logger.info(
             "Merged guest cart %s into cart %s: moved=%s combined=%s "
-            "capped_at_stock=%s rehomed_reservations=%s",
+            "capped_at_stock=%s rehomed_reservations=%s "
+            "repointed_orders=%s",
             source_uuid,
             target_cart.id,
             lines_moved,
             lines_combined,
             lines_capped,
             rehomed,
+            repointed,
         )
 
     @staticmethod

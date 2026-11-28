@@ -25,9 +25,6 @@ from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments import payment_hold
 from order.payments.cart_clear import (
-    CART_UNSET,
-    CartUnsetType,
-    clear_cart_for_order,
     clear_locked_cart_for_order,
     lock_cart_for_order_id,
 )
@@ -52,7 +49,7 @@ def settle_paid_checkout_session(
     session_id: str,
     payment_intent_id: str,
     captured: Money | None,
-    cart: Cart | None | CartUnsetType = CART_UNSET,
+    cart: Cart | None,
 ) -> None:
     """Settle *order*, locked by the caller, for the paid Checkout Session
     *session_id*: book the charge, then mark the order paid unless it was
@@ -83,7 +80,7 @@ def _settle_paid_checkout_session(
     session_id: str,
     payment_intent_id: str,
     captured: Money | None,
-    cart: Cart | None | CartUnsetType = CART_UNSET,
+    cart: Cart | None,
 ) -> None:
     from order.lifecycle.service import OrderLifecycleService
     from order.payments.payment_events import publish_payment_status
@@ -196,10 +193,7 @@ def _settle_paid_checkout_session(
     order.mark_as_paid(payment_id=payment_intent_id, payment_method="stripe")
     order.save(update_fields=["metadata"])
     if previous_payment_status != PaymentStatus.COMPLETED:
-        if isinstance(cart, CartUnsetType):
-            clear_cart_for_order(order)
-        else:
-            clear_locked_cart_for_order(order, cart)
+        clear_locked_cart_for_order(order, cart)
 
     OrderHistory.log_payment_update(
         order=order,

@@ -319,3 +319,77 @@ class TestSettlementClearsCartAtomicallyOnce:
         )
 
         assert cart.items.get(product=product).quantity == 1
+
+
+class TestAGuestWhoSignsInWhilePaying:
+    """A guest who signs in while the hosted payment page is open has the
+    guest cart merged into their own and deleted. The order still awaiting
+    its payment moves with it, so its settlement clears its paid lines from
+    the cart the shopper now has, and they cannot be ordered again."""
+
+    def _sign_in_with(self, guest_cart: Cart, user) -> Cart:
+        from unittest.mock import MagicMock
+
+        from django.test import RequestFactory
+
+        from cart.services import CartService
+
+        request = RequestFactory().get("/")
+        request.user = user
+        request.META["HTTP_X_CART_ID"] = str(guest_cart.uuid)
+        request.session = MagicMock()
+        cart = CartService(request=request).cart
+        assert cart is not None
+        return cart
+
+    def test_the_paid_lines_leave_the_merged_cart(self):
+        product = ProductFactory(num_images=0, num_reviews=0)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+        order = OrderFactory(
+            user=None,
+            pay_way=PayWayFactory.create_online_payment("stripe"),
+            status=OrderStatus.PENDING,
+            payment_status=PaymentStatus.PENDING,
+            num_order_items=0,
+            payment_id="pi_signed_in_meanwhile",
+            metadata={"cart_snapshot": {"cart_uuid": str(guest_cart.uuid)}},
+        )
+        _ordered(order, product, 1)
+        user = UserAccountFactory(num_addresses=0)
+
+        own_cart = self._sign_in_with(guest_cart, user)
+
+        assert not Cart.objects.filter(pk=guest_cart.pk).exists()
+        assert own_cart.items.get(product=product).quantity == 1
+        order.refresh_from_db()
+        assert order.metadata["cart_snapshot"]["cart_uuid"] == str(
+            own_cart.uuid
+        )
+
+        OrderService.handle_payment_succeeded(
+            "pi_signed_in_meanwhile",
+            captured=order.calculate_order_total_amount(),
+        )
+
+        assert not own_cart.items.filter(product=product).exists()
+
+    def test_a_settled_order_is_left_where_it_was(self):
+        product = ProductFactory(num_images=0, num_reviews=0)
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+        settled = OrderFactory(
+            user=None,
+            pay_way=PayWayFactory.create_online_payment("stripe"),
+            status=OrderStatus.PROCESSING,
+            payment_status=PaymentStatus.COMPLETED,
+            num_order_items=0,
+            metadata={"cart_snapshot": {"cart_uuid": str(guest_cart.uuid)}},
+        )
+
+        self._sign_in_with(guest_cart, UserAccountFactory(num_addresses=0))
+
+        settled.refresh_from_db()
+        assert settled.metadata["cart_snapshot"]["cart_uuid"] == str(
+            guest_cart.uuid
+        )

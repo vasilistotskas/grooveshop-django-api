@@ -425,6 +425,17 @@ class BuilderPreviewLink(TimeStampMixinModel):
             "called then; empty when the person made it."
         ),
     )
+    agent_client_id = models.CharField(
+        _("AI app id"),
+        max_length=100,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The id of the AI app's OAuth client, which it cannot change: "
+            "an app ends only the links that carry its own id."
+        ),
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("Preview link")

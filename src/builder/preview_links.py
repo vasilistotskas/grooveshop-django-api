@@ -40,7 +40,7 @@ from builder.services import (
     require_permission,
 )
 from core.retention import delete_in_batches
-from tenant.staff_actors import agent_client, staff_id
+from tenant.staff_actors import agent_client, agent_client_id, staff_id
 
 
 def hash_token(token: str) -> str:
@@ -144,18 +144,22 @@ def create(
             ),
             created_by_staff_id=staff_id(user),
             agent=agent or "",
+            agent_client_id=agent_client_id(user) or "",
         )
     return link, token
 
 
 def revoke(user: Any, *, pk: int) -> None:
     """End a link at once. Unknown and already expired are both not found.
-    An AI app ends only the links it made for its person: a person's shares
-    are theirs to end."""
+    An AI app ends only the links it made for its person, matched on its
+    client's id (a rename keeps them its own, and another app given the
+    same name never gets them): a person's shares are theirs to end."""
     require_permission(user, CHANGE_PERMISSION)
     links = active().filter(pk=pk)
-    if (agent := agent_client(user)) is not None:
-        links = links.filter(agent=agent, created_by_staff_id=staff_id(user))
+    if (app := agent_client_id(user)) is not None:
+        links = links.filter(
+            agent_client_id=app, created_by_staff_id=staff_id(user)
+        )
     deleted, _rows = links.delete()
     if not deleted:
         raise NotFoundError(_("There is no such preview link."))

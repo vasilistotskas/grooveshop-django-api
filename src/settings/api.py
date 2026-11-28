@@ -182,10 +182,14 @@ SPECTACULAR_SETTINGS = {
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"]
     if DEBUG
     else ["rest_framework.permissions.IsAuthenticated"],
+    # Matched by exact class: the classes the views authenticate with, each
+    # described by the OpenApiAuthenticationExtension beside it.
     "AUTHENTICATION_WHITELIST": [
-        "knox.auth.TokenAuthentication",
-        # Matched by exact class: the one REST_FRAMEWORK authenticates with.
+        "core.api.tokens.BoundedTokenAuthentication",
+        "tenant.api_tokens.PlatformStaffTokenAuthentication",
         "tenant.customer_accounts.StoreSessionAuthentication",
+        "agent.views.AgentTokenAuthentication",
+        "agent.staff_auth.StaffAgentTokenAuthentication",
     ],
     "SERVE_AUTHENTICATION": [
         "knox.auth.TokenAuthentication",

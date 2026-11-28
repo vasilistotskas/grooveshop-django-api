@@ -156,8 +156,11 @@ publishes.
   newest version already holds it (``_keep_before_agent``), credited to who
   saved that draft, as a person: every AI write leaves a version equal to the
   draft, so a draft no version holds was saved by a person. The save itself
-  is then a ``checkpoint`` version, the restore its ``restore`` version; both
-  carry ``agent``, the app's name, with ``created_by_staff_id`` the person.
+  is then a ``checkpoint`` version, the restore its ``restore`` version, the
+  discard a ``restore`` of the published version (a ``checkpoint`` of the
+  empty document when nothing is published), so the draft every app write
+  leaves is held by a version of the app's; all carry ``agent``, the app's
+  name, with ``created_by_staff_id`` the person.
   ``GET documents/<key>/versions`` answers ``agent`` (``null`` for a person),
   so the history can say "AI via <agent>". Each write can make two versions.
   An app's versions are pruned apart from a person's
@@ -261,7 +264,7 @@ to someone without an account:
   `BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS` (an hour by default) instead,
   `BuilderPreviewLink.agent` records the app's name (`agent` in the answer and
   the list, `null` for a person's link, so the editor can say "AI via
-  <agent>"), and it is listed and revocable like any other; an app ends only the links it made for its person, and apps have their own limit of open links (`BUILDER_MAX_AGENT_PREVIEW_LINKS`, 5 by default), apart from people's.
+  <agent>"), and it is listed and revocable like any other; an app ends only the links it made for its person, matched on its OAuth client's id (`BuilderPreviewLink.agent_client_id`, which a rename does not change and a namesake app does not share), and apps have their own limit of open links (`BUILDER_MAX_AGENT_PREVIEW_LINKS`, 5 by default), apart from people's.
 - `GET preview-links` lists the open ones (no token), `DELETE
   preview-links/<id>` revokes one at once (the change permission; STAFF may
   list).

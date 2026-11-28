@@ -543,27 +543,38 @@ def restore_version(
             catalogue_hash=version.catalogue_hash,
         )
         document.save()
-        latest = document.versions.order_by("-number").first()
-        recorded = latest is None or latest.content_hash != version.content_hash
-        if recorded:
-            BuilderVersion.objects.create(
-                document=document,
-                number=(latest.number if latest else 0) + 1,
-                kind=VersionKind.RESTORE,
-                data=version.data,
-                i18n=version.i18n,
-                block_types=version.block_types,
-                refs=version.refs,
-                catalogue_hash=version.catalogue_hash,
-                content_hash=version.content_hash,
-                size_bytes=version.size_bytes,
-                created_by_staff_id=staff_id(user),
-                agent=agent_client(user) or "",
-                restored_from=version.number,
-            )
+        recorded = _record_restore(user, document, version)
         if recorded or catalogue is not None:
             prune_unreleased_checkpoints(document)
     return document
+
+
+def _record_restore(
+    user: Any, document: BuilderDocument, version: BuilderVersion
+) -> bool:
+    """Record *version*, just put back as the draft, as a new version of
+    kind ``restore`` naming it, unless the newest version already holds
+    that content. Returns whether one was recorded. The caller holds the
+    document's lock."""
+    latest = document.versions.order_by("-number").first()
+    if latest is not None and latest.content_hash == version.content_hash:
+        return False
+    BuilderVersion.objects.create(
+        document=document,
+        number=(latest.number if latest else 0) + 1,
+        kind=VersionKind.RESTORE,
+        data=version.data,
+        i18n=version.i18n,
+        block_types=version.block_types,
+        refs=version.refs,
+        catalogue_hash=version.catalogue_hash,
+        content_hash=version.content_hash,
+        size_bytes=version.size_bytes,
+        created_by_staff_id=staff_id(user),
+        agent=agent_client(user) or "",
+        restored_from=version.number,
+    )
+    return True
 
 
 def discard_draft(
@@ -571,7 +582,11 @@ def discard_draft(
 ) -> BuilderDocument:
     """Throw the draft away: it becomes what is published (empty for a
     document never published). An AI app's discard keeps the draft it
-    throws away first (``_keep_before_agent``)."""
+    throws away first (``_keep_before_agent``) and records the draft it
+    leaves as its own version, the published one restored (or the empty
+    document as a checkpoint), like every write of an app: the next app
+    write then finds its draft held and freezes nothing in the person's
+    name, so an app's discards never push out a person's saves."""
     require_permission(user, CHANGE_PERMISSION)
     catalogue = _catalogue() if agent_client(user) is not None else None
     with transaction.atomic():
@@ -579,7 +594,6 @@ def discard_draft(
         _check_revision(document, expected_revision)
         if catalogue is not None:
             _keep_before_agent(document, catalogue)
-            prune_unreleased_checkpoints(document)
         version_id = published_versions().get(key)
         version = BuilderVersion.objects.filter(pk=version_id).first()
         _apply_draft(
@@ -593,6 +607,19 @@ def discard_draft(
             document.draft_revision if version else None
         )
         document.save()
+        if catalogue is not None:
+            if version is not None:
+                _record_restore(user, document, version)
+            else:
+                _new_version(
+                    user,
+                    document,
+                    _validated(key, empty_document(), {}, catalogue),
+                    kind=VersionKind.CHECKPOINT,
+                    note="",
+                    catalogue_hash=catalogue.hash,
+                )
+            prune_unreleased_checkpoints(document)
     return document
 
 

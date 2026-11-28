@@ -16,6 +16,7 @@ from allauth.idp.oidc.internal.oauthlib.utils import (
     get_validator_context,
 )
 from django_tenants.utils import get_public_schema_name, schema_context
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import SAFE_METHODS, BasePermission
@@ -26,7 +27,11 @@ from agent.staff import (
     role_permission_holds,
     store_staff_mcp_resource,
 )
-from tenant.auth_backends import AGENT_CLIENT_ATTR, PLATFORM_IDENTITY_ATTR
+from tenant.auth_backends import (
+    AGENT_CLIENT_ATTR,
+    AGENT_CLIENT_ID_ATTR,
+    PLATFORM_IDENTITY_ATTR,
+)
 from tenant.membership import get_current_tenant, get_membership
 from tenant.permissions import IsStaffAiAccessEnabled
 from tenant.staff_actors import agent_client
@@ -74,6 +79,7 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
             resources = access_token.get_resources() if access_token else []
             client = access_token.client if access_token else None
             app = (client.name.strip() or client.id) if client else None
+            app_id = client.id if client else None
         if access_token is None or user is None:
             return None
         if app is None:
@@ -88,10 +94,30 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
         if get_membership(user, get_current_tenant()) is None:
             raise AuthenticationFailed("Not a member of this store's team.")
         setattr(user, AGENT_CLIENT_ATTR, app)
+        setattr(user, AGENT_CLIENT_ID_ATTR, app_id)
         return user, access_token
 
     def authenticate_header(self, request) -> str:
         return STAFF_AGENT_REALM
+
+
+class StaffAgentTokenScheme(OpenApiAuthenticationExtension):
+    """``StaffAgentTokenAuthentication`` in the OpenAPI schema: an AI
+    app's OAuth access token for its person, ``Authorization: Bearer``
+    (``staffAgentAuth``)."""
+
+    target_class = "agent.staff_auth.StaffAgentTokenAuthentication"
+    name = "staffAgentAuth"
+
+    def get_security_definition(self, auto_schema):
+        return {
+            "type": "http",
+            "scheme": "bearer",
+            "description": (
+                "An access token the platform issued to an AI app for a "
+                "staff member, bound to this store's /mcp/admin."
+            ),
+        }
 
 
 def granted_scopes(request) -> set[str]:

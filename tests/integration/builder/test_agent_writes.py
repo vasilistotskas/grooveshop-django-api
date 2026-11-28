@@ -228,12 +228,54 @@ class TestAnAiWriteIsCreditedToTheApp:
 
         assert response.status_code == status.HTTP_200_OK
         assert [
-            (v["number"], v["kind"], v["agent"]) for v in history(admin)
+            (v["number"], v["kind"], v["agent"], v["restoredFrom"])
+            for v in history(admin)
         ] == [
-            (2, "checkpoint", None),
-            (1, "publish", None),
+            (3, "restore", "Claude", 1),
+            (2, "checkpoint", None, None),
+            (1, "publish", None, None),
         ]
         assert (title_of(2), draft_title()) == ("two", "one")
+
+    def test_an_apps_save_and_discard_freeze_nothing_in_the_persons_name(
+        self, admin, app
+    ):
+        save(admin, "one", 0)
+        services.publish(admin, keys=[HOME])
+        client = bearer(app, admin)
+        for step in range(3):
+            revision = BuilderDocument.objects.get(key=HOME).draft_revision
+            assert put(client, f"ai {step}", revision).status_code == 200
+            discarded = client.post(
+                reverse("builder:document-discard", kwargs={"key": HOME}),
+                headers={"If-Match": str(revision + 1)},
+            )
+            assert discarded.status_code == status.HTTP_200_OK
+
+        persons = BuilderVersion.objects.filter(
+            document__key=HOME, agent=""
+        ).exclude(kind="publish")
+        assert list(persons) == []
+        assert draft_title() == "one"
+
+    def test_a_discard_of_a_page_never_published_records_the_empty_draft(
+        self, admin, app
+    ):
+        save(admin, "mine", 0)
+
+        response = bearer(app, admin).post(
+            reverse("builder:document-discard", kwargs={"key": HOME}),
+            headers={"If-Match": "1"},
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert [
+            (v["number"], v["kind"], v["agent"]) for v in history(admin)
+        ] == [
+            (2, "checkpoint", "Claude"),
+            (1, "checkpoint", None),
+        ]
+        assert title_of(1) == "mine"
 
 
 @pytest.fixture
@@ -491,8 +533,10 @@ class TestPeopleAreUnchanged:
         ]
 
     def test_a_persons_save_makes_no_version(self, admin):
-        put(api_as(admin), "mine", 0)
+        saved = put(api_as(admin), "mine", 0)
 
+        assert saved.status_code == status.HTTP_200_OK
+        assert draft_title() == "mine"
         assert history(admin) == []
         assert agent_client(admin) is None
 
@@ -623,7 +667,12 @@ class TestTheCatalogue:
     def test_a_block_naming_a_feature_unknown_here_is_left_out(
         self, admin, catalogue, features_on
     ):
-        features_on.side_effect = KeyError("newsletter")
+        def features(name: str) -> bool:
+            if name == "newsletter":
+                raise KeyError(name)
+            return True
+
+        features_on.side_effect = features
 
         blocks = (
             api_as(admin)
@@ -631,7 +680,9 @@ class TestTheCatalogue:
             .json()["catalogue"]["blocks"]
         )
 
-        assert "newsletter" not in [block["type"] for block in blocks]
+        assert blocks == [
+            block for block in catalogue.blocks if block["type"] != "newsletter"
+        ]
 
     def test_no_storefront_is_a_503(self, admin, catalogue):
         catalogue.status = 500
@@ -797,6 +848,38 @@ class TestAnAppsPreviewLinks:
         assert theirs.status_code == status.HTTP_404_NOT_FOUND
         assert mine.status_code == status.HTTP_204_NO_CONTENT
 
+    def test_a_renamed_app_still_ends_its_own_links(self, admin, app):
+        save(admin, "mine", 0)
+        own = self._share(bearer(app, admin))
+        assert own.status_code == status.HTTP_201_CREATED
+        app.name = "Claude for Work"
+        app.save()
+
+        ended = bearer(app, admin).delete(
+            reverse(
+                "builder:preview-link-detail", kwargs={"pk": own.json()["id"]}
+            )
+        )
+
+        assert ended.status_code == status.HTTP_204_NO_CONTENT
+
+    def test_another_app_with_the_same_name_cannot_end_them(self, admin, app):
+        save(admin, "mine", 0)
+        own = self._share(bearer(app, admin))
+        assert own.status_code == status.HTTP_201_CREATED
+        namesake = Client.objects.create(name=app.name)
+        namesake.set_scopes(list(STAFF_CLIENT_SCOPES))
+        namesake.save()
+
+        refused = bearer(namesake, admin).delete(
+            reverse(
+                "builder:preview-link-detail", kwargs={"pk": own.json()["id"]}
+            )
+        )
+
+        assert refused.status_code == status.HTTP_404_NOT_FOUND
+        assert BuilderPreviewLink.objects.filter(pk=own.json()["id"]).exists()
+
     def test_apps_have_a_limit_of_their_own(self, admin, app, settings):
         settings.BUILDER_MAX_AGENT_PREVIEW_LINKS = 1
         save(admin, "mine", 0)
@@ -812,3 +895,19 @@ class TestAnAppsPreviewLinks:
 
         assert refused.status_code == status.HTTP_400_BAD_REQUEST
         assert person.status_code == status.HTTP_201_CREATED
+
+
+def test_the_schema_names_every_credential_a_builder_route_takes(
+    openapi_schema,
+):
+    """A person signs in with a session or a ``StaffBearer`` token, an
+    AI app with its OAuth bearer token: the schema lists all three on the
+    builder's staff routes."""
+    operation = openapi_schema["paths"]["/api/v1/builder/catalogue"]["get"]
+
+    assert {name for entry in operation["security"] for name in entry} == {
+        "cookieAuth",
+        "staffAgentAuth",
+        "staffTokenAuth",
+        "tokenAuth",
+    }

@@ -15,4 +15,9 @@ class Migration(migrations.Migration):
             name='agent',
             field=models.CharField(blank=True, db_default='', default='', help_text='The AI app that made this link for the person named, as it was called then; empty when the person made it.', max_length=100, verbose_name='AI app'),
         ),
+        migrations.AddField(
+            model_name='builderpreviewlink',
+            name='agent_client_id',
+            field=models.CharField(blank=True, db_default='', default='', help_text="The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id.", max_length=100, verbose_name='AI app id'),
+        ),
     ]

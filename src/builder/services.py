@@ -413,7 +413,10 @@ def _keep_before_agent(
 
 def prune_unreleased_checkpoints(document: BuilderDocument) -> int:
     """Delete the oldest named saves and restores no release points at,
-    keeping ``BUILDER_UNRELEASED_CHECKPOINTS_KEPT``. Returns how many
+    keeping ``BUILDER_UNRELEASED_CHECKPOINTS_KEPT`` of a person's and
+    ``BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT`` of an AI app's, counted
+    apart: an app's many small edits never push out a person's saves or
+    the draft of theirs frozen before the app wrote. Returns how many
     went."""
     released = {
         int(version_id)
@@ -429,17 +432,22 @@ def prune_unreleased_checkpoints(document: BuilderDocument) -> int:
         ).values_list("versions", flat=True)
         for version_id in versions.values()
     }
-    stale = list(
-        BuilderVersion.objects.filter(
-            document=document,
-            kind__in=(VersionKind.CHECKPOINT, VersionKind.RESTORE),
-        )
-        .exclude(pk__in=released)
+    unreleased = BuilderVersion.objects.filter(
+        document=document,
+        kind__in=(VersionKind.CHECKPOINT, VersionKind.RESTORE),
+    ).exclude(pk__in=released)
+    stale = [
+        *unreleased.filter(agent="")
         .order_by("-number")
         .values_list("pk", flat=True)[
             settings.BUILDER_UNRELEASED_CHECKPOINTS_KEPT :
-        ]
-    )
+        ],
+        *unreleased.exclude(agent="")
+        .order_by("-number")
+        .values_list("pk", flat=True)[
+            settings.BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT :
+        ],
+    ]
     if not stale:
         return 0
     return BuilderVersion.objects.filter(pk__in=stale).delete()[0]

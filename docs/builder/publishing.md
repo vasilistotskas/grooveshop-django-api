@@ -145,12 +145,21 @@ only.
   is then a ``checkpoint`` version, the restore its ``restore`` version; both
   carry ``agent``, the app's name, with ``created_by_staff_id`` the person.
   ``GET documents/<key>/versions`` answers ``agent`` (``null`` for a person),
-  so the history can say "AI via <agent>". Each write can make two versions,
-  and both count against ``BUILDER_UNRELEASED_CHECKPOINTS_KEPT``.
+  so the history can say "AI via <agent>". Each write can make two versions.
+  An app's versions are pruned apart from a person's
+  (``BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT`` beside
+  ``BUILDER_UNRELEASED_CHECKPOINTS_KEPT``), so its many small edits never push
+  out a person's saves or the draft of theirs frozen before it wrote.
 - **What the check costs.** The frozen draft is validated against the
   current catalogue, so its restore and discard fetch the catalogue too (a
   person's do not), and a stored draft that no longer validates refuses the
-  app's write (``400 invalid_document``).
+  app's write (``400 invalid_document``, about the stored draft) until a
+  person fixes it. It is never frozen unvalidated: a version is valid when it
+  is made, which is what lets a person publish it without checking it again
+  (``publish_version``), and its ``refs`` drive that publish's reference
+  check.
+- **A token issued to no app is refused** (401): it would otherwise count as
+  a person, with a person's right to publish.
 
 ## The live preview
 

@@ -75,6 +75,10 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
             app = (client.name.strip() or client.id) if client else None
         if access_token is None or user is None:
             return None
+        if app is None:
+            # allauth issues every token to a client; one without would
+            # be treated as a person, with a person's right to publish.
+            raise AuthenticationFailed("This token was issued to no app.")
         if resources != [store_staff_mcp_resource()]:
             raise AuthenticationFailed("Invalid target resource.")
         if not (user.is_active and user.is_staff):

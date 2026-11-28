@@ -122,6 +122,11 @@ BUILDER_MAX_PAGES = int(getenv("BUILDER_MAX_PAGES", "100"))
 BUILDER_UNRELEASED_CHECKPOINTS_KEPT = int(
     getenv("BUILDER_UNRELEASED_CHECKPOINTS_KEPT", "20")
 )
+# The same for the versions an AI app made, counted apart so its many small
+# edits never push a person's saves out.
+BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT = int(
+    getenv("BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT", "20")
+)
 
 # Most assets one ``builder/media/resolve`` call answers for.
 BUILDER_MEDIA_RESOLVE_MAX_IDS = int(

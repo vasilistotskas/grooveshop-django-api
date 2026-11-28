@@ -457,3 +457,42 @@ class TestPeopleAreUnchanged:
 
         assert history(admin) == []
         assert agent_client(admin) is None
+
+
+class TestAnAppsVersionsArePrunedApart:
+    def test_many_app_edits_keep_the_persons_frozen_draft(
+        self, admin, app, settings
+    ):
+        settings.BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT = 2
+        save(admin, "mine", 0)
+        client = bearer(app, admin)
+        for step in range(5):
+            revision = BuilderDocument.objects.get(key=HOME).draft_revision
+            assert put(client, f"ai {step}", revision).status_code == 200
+
+        versions = BuilderVersion.objects.filter(document__key=HOME)
+        assert versions.exclude(agent="").count() == 2
+        assert [
+            title_of(number)
+            for number in versions.filter(agent="").values_list(
+                "number", flat=True
+            )
+        ] == ["mine"]
+
+
+def test_a_token_issued_to_no_app_is_refused(admin):
+    raw = secrets.token_urlsafe(32)
+    token = Token(
+        type=Token.Type.ACCESS_TOKEN,
+        client=None,
+        user=admin,
+        expires_at=timezone.now() + timedelta(hours=1),
+    )
+    token.set_value(raw)
+    token.set_scopes(EVERY_SCOPE)
+    token.set_resources([RESOURCE])
+    token.save()
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
+
+    assert put(client, "x", 0).status_code == status.HTTP_401_UNAUTHORIZED

@@ -179,7 +179,7 @@ setting and every language reads what it read.
 Limits come from settings, never from code paths:
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,
 `BUILDER_MAX_DEPTH`, `BUILDER_MAX_DOCUMENT_BYTES`, `BUILDER_MAX_PAGES`,
-`BUILDER_UNRELEASED_CHECKPOINTS_KEPT`. A block's own `limits` can only
+`BUILDER_UNRELEASED_CHECKPOINTS_KEPT`, `BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT`. A block's own `limits` can only
 tighten them.
 
 ## Translations

@@ -15,4 +15,4 @@ class OrderConfig(AppConfig):
 
     def ready(self):
         import order.signals.handlers
-        import order.webhooks.stripe  # noqa
+        import order.webhooks.stripe  # noqa: F401  — registers the Stripe receivers

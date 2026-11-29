@@ -136,6 +136,24 @@ class TestOpening:
 
         assert body["staff"]["role"] == TenantMembershipRole.OWNER
 
+    @pytest.mark.parametrize(
+        ("role", "superuser", "may_change"),
+        [
+            (TenantMembershipRole.OWNER, False, True),
+            (TenantMembershipRole.ADMIN, False, True),
+            (TenantMembershipRole.STAFF, False, False),
+            (TenantMembershipRole.STAFF, True, True),
+        ],
+    )
+    def test_it_says_who_may_change_the_ai_profile(
+        self, tenant, role, superuser, may_change
+    ):
+        person = store_staff(tenant, role=role, is_superuser=superuser)
+
+        body = spend(staff_session.mint_ticket(person)).json()
+
+        assert body["staff"]["mayChangeAiProfile"] is may_change
+
     def test_a_ticket_is_single_use(self, admin):
         ticket = staff_session.mint_ticket(admin)
 

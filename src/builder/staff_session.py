@@ -46,6 +46,10 @@ from tenant.staff_actors import resolve_staff, staff_id
 #: membership.
 SUPERUSER_ROLE = "superuser"
 
+#: The permission that lets a person change the store's AI profile (its
+#: own ``Tenant`` row, ``tenant.role_scopes.TENANT_SELF_EDITABLE_FIELDS``).
+CHANGE_AI_PROFILE_PERMISSION = "tenant.change_tenant"
+
 #: Every ``role`` the session answer can carry.
 ROLES = (*TenantMembershipRole.values, SUPERUSER_ROLE)
 
@@ -75,6 +79,7 @@ class Session:
     staff_id: int
     name: str
     role: str
+    may_change_ai_profile: bool
 
 
 def _role_of(user: Any) -> str:
@@ -126,4 +131,8 @@ def open_session(ticket: str) -> Session:
         staff_id=user.pk,
         name=user.get_full_name().strip() or user.get_username(),
         role=_role_of(user),
+        # The store's own row, where its AI profile lives: the narrow
+        # grant ADMIN and OWNER hold (``tenant.auth_backends``). Asked by
+        # permission, so the editor never infers it from a role name.
+        may_change_ai_profile=user.has_perm(CHANGE_AI_PROFILE_PERMISSION),
     )

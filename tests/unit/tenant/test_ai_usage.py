@@ -4,20 +4,28 @@ from __future__ import annotations
 
 from datetime import date
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
+from rest_framework.fields import DateTimeField
 
-from tenant.ai_usage import budget, month_tokens, record_usage
+from tenant.ai_usage import budget, month_tokens, record_usage, resets_at
 from tenant.enum import AIFeature
 from tenant.models import AIUsage
 from tests.utils.staff import store_tenant
 
 SECRET = "gw-secret"
 URL = "tenant:tenant-ai-usage"
+
+
+def _renews() -> str:
+    """This month's ``resetsAt`` as the API writes it."""
+    return DateTimeField().to_representation(resets_at(timezone.localdate()))
 
 
 def _report(client, **body):
@@ -125,6 +133,31 @@ class TestBudget:
         assert "ai_monthly_token_budget" in exc.value.message_dict
 
 
+class TestResetsAt:
+    """The budget renews at midnight of the next month's first day, in
+    the platform's time zone, whatever its offset is that day."""
+
+    @pytest.mark.parametrize(
+        ("today", "renews"),
+        [
+            (date(2026, 11, 29), "2026-12-01T00:00:00+02:00"),
+            (date(2026, 12, 31), "2027-01-01T00:00:00+02:00"),
+            (date(2027, 3, 1), "2027-04-01T00:00:00+03:00"),
+            (date(2028, 2, 29), "2028-03-01T00:00:00+02:00"),
+        ],
+    )
+    def test_the_next_months_first_midnight(self, settings, today, renews):
+        settings.TIME_ZONE = "Europe/Athens"
+        with timezone.override(ZoneInfo("Europe/Athens")):
+            assert resets_at(today).isoformat() == renews
+
+    @pytest.mark.django_db
+    def test_the_budget_answer_carries_it(self):
+        today = date(2026, 11, 29)
+        tenant = store_tenant("ai_usage_store")
+        assert budget(tenant, today).resets_at == resets_at(today)
+
+
 @pytest.mark.django_db
 class TestAIUsageEndpoint:
     @pytest.fixture(autouse=True)
@@ -140,6 +173,7 @@ class TestAIUsageEndpoint:
             "monthTokens": 120,
             "monthlyTokenBudget": 1000,
             "exhausted": False,
+            "resetsAt": _renews(),
         }
         row = AIUsage.objects.get(tenant=tenant)
         assert (row.feature, row.model) == ("chat", "gemini-3.5-flash-lite")
@@ -157,6 +191,7 @@ class TestAIUsageEndpoint:
             "monthTokens": 100,
             "monthlyTokenBudget": 100,
             "exhausted": True,
+            "resetsAt": _renews(),
         }
         assert AIUsage.objects.get().requests == 1
 

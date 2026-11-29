@@ -173,6 +173,7 @@ def _budget_response(answer: AIBudget) -> Response:
             name="X-Internal-Token",
             type=str,
             location=OpenApiParameter.HEADER,
+            required=True,
             description=(
                 "The agent gateway's shared secret. A request without it "
                 "is answered 404."
@@ -194,6 +195,7 @@ def _budget_response(answer: AIBudget) -> Response:
             name="X-Internal-Token",
             type=str,
             location=OpenApiParameter.HEADER,
+            required=True,
             description=(
                 "The agent gateway's shared secret. A request without it "
                 "is answered 404."

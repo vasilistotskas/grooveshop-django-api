@@ -32226,6 +32226,7 @@ paths:
           type: string
         description: The agent gateway's shared secret. A request without it is answered
           404.
+        required: true
       - in: query
         name: schemaName
         schema:
@@ -32254,6 +32255,7 @@ paths:
           type: string
         description: The agent gateway's shared secret. A request without it is answered
           404.
+        required: true
       tags:
       - Tenant
       requestBody:
@@ -36508,10 +36510,16 @@ components:
           nullable: true
         exhausted:
           type: boolean
+        resetsAt:
+          type: string
+          format: date-time
+          description: 'When this month''s budget renews: midnight of the next month''s
+            first day in the platform''s time zone.'
       required:
       - exhausted
       - monthTokens
       - monthlyTokenBudget
+      - resetsAt
     AIFeatureEnum:
       enum:
       - chat
@@ -54953,8 +54961,13 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/StaffSessionRoleEnum'
+        mayChangeAiProfile:
+          type: boolean
+          description: Whether this person may change the store's AI profile in the
+            store admin; the editor offers that page only to them.
       required:
       - id
+      - mayChangeAiProfile
       - name
       - role
     StaffSessionTicketRequest:

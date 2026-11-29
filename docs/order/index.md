@@ -40,7 +40,8 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-11-28 (settlement helpers take the locked cart as a
+Last refresh: 2026-11-29 (`expectedCartDigest` is required on order
+creation, [§3.0](creation.md)). Before that, 2026-11-28 (settlement helpers take the locked cart as a
 required argument, and a login merge moves a guest's orders awaiting payment
 to the merged cart, [§3.2](creation.md)). Before that, 2026-11-24 (shipping zones: a rate belongs to a zone, a
 whole country or some of its regions, a home delivery is priced by its

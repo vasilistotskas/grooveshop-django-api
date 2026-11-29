@@ -1359,12 +1359,11 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         ),
     )
     expected_cart_digest = serializers.CharField(
-        required=False,
         write_only=True,
         max_length=64,
         help_text=_(
             "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was "
-            "shown. When sent, the order is created only if it is made of "
+            "shown. The order is created only if it is made of "
             "exactly what that quote priced (lines, promotions, delivery, "
             "pickup point); otherwise the answer is 409 "
             "``cart_changed`` with the new quote and nothing is created."

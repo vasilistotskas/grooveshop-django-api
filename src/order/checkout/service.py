@@ -306,7 +306,7 @@ class CheckoutService:
         loyalty_points_to_redeem: int | None,
         gift_card_codes: list[str] | None,
         expected_total: ExpectedTotal,
-        expected_cart_digest: str | None,
+        expected_cart_digest: str,
     ) -> CheckoutQuote:
         """The total an order is created at, computed once.
 
@@ -342,10 +342,7 @@ class CheckoutService:
             gift_card_codes=gift_card_codes,
             lock=True,
         )
-        if (
-            expected_cart_digest is not None
-            and expected_cart_digest != quote.cart_digest
-        ):
+        if expected_cart_digest != quote.cart_digest:
             logger.info(
                 "Order refused for cart %s: it changed since its quote",
                 cart.uuid,
@@ -535,7 +532,7 @@ class CheckoutService:
         meta_context: dict[str, Any] | None,
         legal_acceptance: LegalAcceptance,
         expected_total: ExpectedTotal,
-        expected_cart_digest: str | None,
+        expected_cart_digest: str,
     ) -> Order | None:
         """The cart's unpaid online order when this checkout is the one that
         made it (``order.checkout.resume``), else ``None``.
@@ -573,9 +570,9 @@ class CheckoutService:
             )
         except OrderServiceError:
             return None
-        if expected_total != quote.expected_total or (
-            expected_cart_digest is not None
-            and expected_cart_digest != quote.cart_digest
+        if (
+            expected_total != quote.expected_total
+            or expected_cart_digest != quote.cart_digest
         ):
             return None
         order = order_to_resume(
@@ -667,7 +664,7 @@ class CheckoutService:
         attribution: AttributionInput | None = None,
         legal_acceptance: LegalAcceptance,
         expected_total: ExpectedTotal,
-        expected_cart_digest: str | None = None,
+        expected_cart_digest: str,
         agent_checkout: UUID | None = None,
     ) -> Order:
         """
@@ -771,7 +768,7 @@ class CheckoutService:
         attribution: AttributionInput | None,
         legal_acceptance: LegalAcceptance,
         expected_total: ExpectedTotal,
-        expected_cart_digest: str | None,
+        expected_cart_digest: str,
         agent_checkout: UUID | None,
     ) -> Order:
         """The locked half of ``create_order_from_cart``: one

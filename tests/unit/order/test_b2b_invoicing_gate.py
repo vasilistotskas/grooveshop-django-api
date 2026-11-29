@@ -5,13 +5,14 @@ from extra_settings.models import Setting
 
 from country.factories import CountryFactory
 from order.serializers.order import OrderCreateFromCartSerializer
-from tests.utils.checkout import UNQUOTED
+from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
 
 BASE_PAYLOAD = {
     "pay_way_id": 1,
     "terms_accepted": True,
     # The serializer checks the shape alone; no quote is compared here.
     "expected_total": UNQUOTED,
+    "expected_cart_digest": UNQUOTED_DIGEST,
     "first_name": "Nikos",
     "last_name": "Papadopoulos",
     "email": "nikos@example.com",

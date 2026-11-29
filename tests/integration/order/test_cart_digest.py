@@ -40,6 +40,7 @@ from tests.integration.order.test_checkout_quote import (
     _address,
     _checkout,
     _choices,
+    _guards,
     _money,
     _post_order,
     _product,
@@ -63,13 +64,6 @@ def _swap_line(checkout) -> None:
     item = checkout.cart.items.get()
     item.product = _product(checkout.product.price.amount)
     item.save()
-
-
-def _guards(quote: dict) -> dict:
-    return {
-        "expected_total": quote["expectedTotal"],
-        "expected_cart_digest": quote["cartDigest"],
-    }
 
 
 class TestTheDigest:
@@ -270,14 +264,28 @@ class TestOrderCreation:
         assert response.status_code == 409, response.content
         assert response.json()["code"] == CART_CHANGED_CODE
 
-    def test_without_a_digest_the_contents_are_not_compared(self):
+    def test_an_order_without_a_digest_is_refused(self, documented):
         checkout = _checkout()
         quote = _quote(checkout, **_choices(checkout))
-        _swap_line(checkout)
 
-        response = _post_order(checkout, expected_total=quote["expectedTotal"])
+        response = checkout.client.post(
+            reverse("order-list"),
+            {
+                **_address(checkout),
+                "pay_way_id": checkout.pay_way.id,
+                "terms_accepted": True,
+                "expected_total": quote["expectedTotal"],
+            },
+            format="json",
+            HTTP_X_CART_ID=str(checkout.cart.uuid),
+        )
 
-        assert response.status_code == 201, response.content
+        assert response.status_code == 400, response.content
+        documented(response, ORDER_PATH, "post")
+        [error] = response.json()["fields"]["expectedCartDigest"]
+        assert error["code"] == "required"
+        assert not Order.objects.exists()
+        assert checkout.cart.items.count() == 1
 
     def test_a_stripe_order_compares_it_too(self):
         """Stripe is paid after the order, so its order is refused for a

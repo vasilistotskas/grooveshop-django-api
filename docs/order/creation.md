@@ -127,8 +127,9 @@ caller:
   no pay way (a UCP checkout may name its payment method only when it
   completes) and no shipping charge, fee, loyalty or gift-card amount;
   `expectedTotal` holds what is paid, the pay way's fee included. It is stable while those do not change and reveals
-  nothing of the cart. `POST /api/v1/order` takes an optional
-  `expectedCartDigest`; order creation compares it under the cart
+  nothing of the cart. `POST /api/v1/order` requires
+  `expectedCartDigest` (the quote's `cartDigest`; a quote that returns an
+  `expectedTotal` always has one, since both need a delivery); order creation compares it under the cart
   lock, before the total, and a difference creates nothing and answers
   **409** `{detail, error: {type, quote}, code: "cart_changed"}`. It
   catches what the total cannot: a line swapped for one at the same
@@ -145,7 +146,9 @@ caller:
   - **A code, not an enum value.** As `total_changed`, `cart_changed` is
     sent under `error.type` `invalid_order_data`
     (`order.enum.create_error.CART_CHANGED_CODE`), and only to a request
-    carrying `expectedCartDigest`, which is optional.
+    carrying `expectedCartDigest`, which every request does: it is required
+    since #755's second release, once the storefront (v3.363.1) and the
+    gateway (v1.56.1) in production and staging sent it on every order.
 - **`POST /api/v1/cart/quote`** takes the checkout's choices, each
   optional (`CartQuoteRequestSerializer`). A delivery is priced
   once `shippingKind` and `countryId` are both given (order creation

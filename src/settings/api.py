@@ -190,6 +190,7 @@ SPECTACULAR_SETTINGS = {
         "tenant.customer_accounts.StoreSessionAuthentication",
         "agent.views.AgentTokenAuthentication",
         "agent.staff_auth.StaffAgentTokenAuthentication",
+        "tenant.internal.InternalTokenAuthentication",
     ],
     "SERVE_AUTHENTICATION": [
         "knox.auth.TokenAuthentication",

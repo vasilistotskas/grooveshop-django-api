@@ -196,6 +196,43 @@ publishes.
 - **A token issued to no app is refused** (401): it would otherwise count as
   a person, with a person's right to publish.
 
+## The editor's assistant
+
+The editor's own AI assistant runs in the agent gateway with the store's AI
+profile and proposes changes; it writes nothing. The person keeps a change in
+the editor, which saves it at once through the editor's own session with
+``PUT documents/<key>/draft {draft, i18n, assistant: true}``:
+
+- **Credited like an app's write.** The draft it replaces is frozen first
+  (``_keep_before_ai``), and the save is a ``checkpoint`` version with
+  ``assistant`` set, ``agent`` empty and the person as ``created_by_staff_id``.
+  ``GET documents/<key>/versions`` answers ``assistant``, so the history
+  says the change came from the assistant and can go back to before it.
+  These versions are pruned with the AI apps' (``prune_unreleased_checkpoints``).
+- **The person's write.** The flag adds a version and a label and lifts
+  nothing: the person's role decides as for any save, and the ``If-Match``
+  revision still refuses a save over someone else's. An AI app that sends it
+  is refused (``400 assistant_not_for_apps``): its writes are credited to it.
+  Like an app's write, the keep freezes the draft it replaces as a version,
+  and a version is always valid (a person publishes it without checking it
+  again), so a stored draft that no longer validates against the current
+  catalogue refuses the keep with its problems, as it refuses an app's write
+  ("What the check costs" above). The editor saves the person's pending edit
+  first, and the kept copy is that draft plus the change, so it carries the
+  same problems.
+- **What the panel shows first.** ``GET builder/assistant``
+  (``src/builder/assistant.py``) answers ``{available, settingsUrl, budget:
+  {exhausted, resetsAt}}``: whether the store has an AI profile, the store
+  admin page of the profile and budget only for a person who may change the
+  store's own row (``tenant.change_tenant``: Admin, Owner; null for anyone
+  else, as ``builder/features`` answers a feature's page), and this month's
+  budget with the moment it renews. The gateway checks the profile and the
+  budget again on every ask.
+- **Its session check.** The gateway runs the assistant only for an editor
+  whose ``StaffBearer`` token ``GET builder/staff-session`` answers, and
+  reports its tokens as ``AIFeature.builder``, held to the store's monthly
+  budget with the chat's (``src/tenant/ai_usage.py``).
+
 ## The live preview
 
 `POST builder/preview/resolve` (`src/builder/services.py: preview`,

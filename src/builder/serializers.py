@@ -80,6 +80,15 @@ class DocumentDetailSerializer(DocumentListSerializer):
 class DraftWriteSerializer(serializers.Serializer):
     draft = serializers.JSONField()
     i18n = serializers.JSONField(required=False, default=dict)
+    assistant = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text=(
+            "The person keeps a change the editor's AI assistant proposed: "
+            "the draft it replaces is kept as a version first, and the new "
+            "one is credited to the assistant."
+        ),
+    )
 
 
 @extend_schema_field({"type": "object", "additionalProperties": True})
@@ -255,6 +264,34 @@ class BuilderFeaturesSerializer(serializers.Serializer):
     features = StoreFeatureStatesSerializer()
 
 
+class AssistantBudgetSerializer(serializers.Serializer):
+    exhausted = serializers.BooleanField(
+        help_text="This month's AI budget is used up."
+    )
+    resets_at = serializers.DateTimeField(
+        help_text=(
+            "When this month's budget renews: midnight of the next month's "
+            "first day in the platform's time zone."
+        )
+    )
+
+
+class AssistantStateSerializer(serializers.Serializer):
+    """The editor's AI assistant in this store, as this person sees it."""
+
+    available = serializers.BooleanField(
+        help_text="The store has an AI profile, so the assistant can run."
+    )
+    settings_url = WebURLField(
+        allow_null=True,
+        help_text=(
+            "The store admin page of the store's AI profile and budget; null "
+            "when this person may not change them."
+        ),
+    )
+    budget = AssistantBudgetSerializer()
+
+
 @extend_schema_field(
     {
         "type": "object",
@@ -346,6 +383,7 @@ class VersionListSerializer(serializers.ModelSerializer):
             "created_at",
             "created_by",
             "agent",
+            "assistant",
             "size_bytes",
             "block_types",
             "catalogue_hash",

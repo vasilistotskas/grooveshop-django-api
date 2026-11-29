@@ -113,7 +113,8 @@ field), `TenantDomain`, `UserTenantMembership` (staff roles),
 Entry points: `src/tenant/urls.py` (`/api/v1/tenant/resolve`, the
 gateway's `/api/v1/tenant/ai-usage` and memberships, on every host),
 `src/tenant/ai_usage.py` (a store's AI token usage, the one record the
-gateway's monthly budget check reads), `src/tenant/urls_public.py`,
+gateway's monthly budget check reads, and `resets_at`, when the month's
+budget renews), `src/tenant/urls_public.py`,
 `src/tenant/middleware.py`, `src/tenant/auth_backends.py`
 (`PlatformStaffBackend`), `src/tenant/api_tokens.py` (`StaffBearer`
 tokens), `src/tenant/membership.py` (`is_store_staff`, `bound_tenant`),

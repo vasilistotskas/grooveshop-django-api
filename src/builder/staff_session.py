@@ -69,23 +69,40 @@ def mint_ticket(user: Any) -> str:
 
 
 @dataclass(frozen=True, slots=True)
-class Session:
-    token: str
-    expires_at: datetime
+class Staff:
+    """The person behind a builder session, as the editor needs them."""
+
     staff_id: int
     name: str
     role: str
 
 
-def _role_of(user: Any) -> str:
+@dataclass(frozen=True, slots=True)
+class Session:
+    token: str
+    expires_at: datetime
+    staff: Staff
+
+
+def describe(user: Any) -> Staff | None:
+    """*user* as a builder session states them in the store being served,
+    or ``None`` when they hold no role here.
+
+    ``user`` carries the provenance stamp, so its permissions resolve
+    through the role backend like the admin's.
+    """
     if user.is_superuser:
-        return SUPERUSER_ROLE
-    membership = get_membership(user, get_current_tenant())
-    # The role backend grants the view permission to a member, so a
-    # person who got this far has a membership.
-    if membership is None:
-        raise InvalidTicket()
-    return membership.role
+        role = SUPERUSER_ROLE
+    else:
+        membership = get_membership(user, get_current_tenant())
+        if membership is None:
+            return None
+        role = membership.role
+    return Staff(
+        staff_id=user.pk,
+        name=user.get_full_name().strip() or user.get_username(),
+        role=role,
+    )
 
 
 def open_session(ticket: str) -> Session:
@@ -107,7 +124,10 @@ def open_session(ticket: str) -> Session:
     if user is None or not (user.is_active and user.is_staff):
         raise InvalidTicket()
     setattr(user, PLATFORM_IDENTITY_ATTR, True)
-    if not user.has_perm(VIEW_PERMISSION):
+    # The role backend grants the view permission to a member only, so
+    # a person who passes it has a role here.
+    staff = describe(user) if user.has_perm(VIEW_PERMISSION) else None
+    if staff is None:
         raise InvalidTicket()
 
     with schema_context(get_public_schema_name()):
@@ -120,10 +140,4 @@ def open_session(ticket: str) -> Session:
         )
     expires_at = instance.expiry
     assert expires_at is not None  # a session always has an expiry
-    return Session(
-        token=token,
-        expires_at=expires_at,
-        staff_id=user.pk,
-        name=user.get_full_name().strip() or user.get_username(),
-        role=_role_of(user),
-    )
+    return Session(token=token, expires_at=expires_at, staff=staff)

@@ -163,6 +163,7 @@ class DraftView(StaffView):
             draft=body.validated_data["draft"],
             i18n=body.validated_data["i18n"],
             expected_revision=expected_revision(request),
+            assistant=body.validated_data["assistant"],
         )
         return etagged(
             Response(DocumentDetailSerializer(document).data), document

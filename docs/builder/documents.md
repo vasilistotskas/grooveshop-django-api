@@ -28,8 +28,9 @@
   document, node path), rebuilt on every release, so the product, category
   and page admins can say where a thing is used.
 
-A person's autosaves never create versions; an AI app's draft saves do
-(`docs/builder/publishing.md`, "AI apps"). Restoring a version always lands
+A person's autosaves never create versions; an AI app's draft saves do, and
+so does a person's save of a change kept from the editor's assistant
+(`docs/builder/publishing.md`, "AI apps" and "The editor's assistant"). Restoring a version always lands
 as a draft. Staff are public-schema identities, so every actor column is a plain
 id read through `StaffActor`.
 

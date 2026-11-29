@@ -674,6 +674,12 @@ class AIBudgetSerializer(serializers.Serializer):
     month_tokens = serializers.IntegerField()
     monthly_token_budget = serializers.IntegerField(allow_null=True)
     exhausted = serializers.BooleanField()
+    resets_at = serializers.DateTimeField(
+        help_text=(
+            "When this month's budget renews: midnight of the next "
+            "month's first day in the platform's time zone."
+        )
+    )
 
 
 class TenantSuspendRequestSerializer(serializers.Serializer):

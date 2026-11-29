@@ -13,8 +13,7 @@ from allauth.idp.oidc.internal.oauthlib.utils import (
 )
 from allauth.idp.oidc.internal.resources import is_resources_subset
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import AuthenticationFailed, NotFound
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -35,7 +34,7 @@ from order.models.order import Order
 from order.serializers.order import OrderDetailSerializer, OrderSerializer
 from product.models.favourite import ProductFavourite
 from tenant.features import feature_gates
-from tenant.internal import is_internal_caller
+from tenant.internal import InternalTokenAuthentication, IsInternalCaller
 
 # Agents want "my recent items", not a paginated browse — cap the lists.
 AGENT_ORDERS_LIMIT = 20
@@ -125,23 +124,12 @@ class AgentInternalOrderView(APIView):
     404 an unknown order gets, so the route does not advertise itself.
     """
 
-    authentication_classes = []
-    permission_classes = []
+    authentication_classes = [InternalTokenAuthentication]
+    permission_classes = [IsInternalCaller]
     throttle_classes = []
 
     @extend_schema(
         operation_id="getAgentInternalOrder",
-        parameters=[
-            OpenApiParameter(
-                name="X-Internal-Token",
-                type=OpenApiTypes.STR,
-                location=OpenApiParameter.HEADER,
-                description=(
-                    "The agent gateway's shared secret. A request without "
-                    "it is answered 404, like an unknown order."
-                ),
-            )
-        ],
         responses={
             200: OrderDetailSerializer,
             404: ErrorResponseSerializer,
@@ -153,11 +141,8 @@ class AgentInternalOrderView(APIView):
             "order gets 404."
         ),
         tags=["Agent"],
-        auth=[],
     )
     def get(self, request: Request, uuid) -> Response:
-        if not is_internal_caller(request.headers.get("X-Internal-Token", "")):
-            raise NotFound
         try:
             order = OrderLifecycleService.get_agent_order_by_uuid(uuid)
         except Order.DoesNotExist as e:

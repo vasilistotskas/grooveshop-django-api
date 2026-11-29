@@ -16,6 +16,7 @@ from __future__ import annotations
 import copy
 import secrets
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from allauth.idp.oidc.models import Client, Token
@@ -277,9 +278,11 @@ def test_changing_a_kept_nodes_type_to_a_feature_off_block_is_refused(
     ]
 
 
-def test_restoring_a_version_holding_a_feature_off_block_succeeds(
+def test_a_person_restoring_a_version_holding_a_feature_off_block_succeeds(
     admin, home_doc
 ):
+    """A person's restore never validates, so this proves the checkpoint and
+    the restored draft keep the blocks, not the validation."""
     checkpoint = services.create_checkpoint(
         admin, key=HOME, note="With loyalty"
     )
@@ -304,3 +307,68 @@ def test_restoring_a_version_holding_a_feature_off_block_succeeds(
         "offers_1",
         "loyalty_1",
     }
+
+
+def _restore(client: APIClient, number: int, revision: int):
+    return client.post(
+        reverse(
+            "builder:version-restore", kwargs={"key": HOME, "number": number}
+        ),
+        headers={"If-Match": str(revision)},
+    )
+
+
+def test_an_ai_app_restoring_over_a_draft_holding_feature_off_blocks_succeeds(
+    admin, home_doc
+):
+    """An AI app's restore first freezes the draft it replaces
+    (``_keep_before_ai``), and that draft is checked against the catalogue
+    with its own nodes kept: it holds the feature-off blocks."""
+    services.create_checkpoint(admin, key=HOME, note="Before")
+    # The person edits an unrelated section, so the newest version no longer
+    # holds the draft and the freeze has something to record.
+    edited = copy.deepcopy(home_doc.draft)
+    edited["sections"]["hero_1"]["settings"]["title"] = "Summer sale"
+    services.save_draft(
+        admin, key=HOME, draft=edited, i18n={}, expected_revision=1
+    )
+
+    restored = _restore(_agent_client(admin), number=1, revision=2)
+
+    assert restored.status_code == status.HTTP_200_OK
+    home_doc.refresh_from_db()
+    assert set(home_doc.draft["sections"]) == {
+        "hero_1",
+        "offers_1",
+        "loyalty_1",
+    }
+    # The person's edited draft was frozen before the restore replaced it.
+    frozen = BuilderVersion.objects.get(document=home_doc, number=2)
+    assert frozen.agent == ""
+    assert frozen.data["sections"]["hero_1"]["settings"]["title"] == (
+        "Summer sale"
+    )
+    assert set(frozen.data["sections"]) == {
+        "hero_1",
+        "offers_1",
+        "loyalty_1",
+    }
+
+
+def test_the_ai_restore_fails_when_the_kept_nodes_are_not_passed(
+    admin, home_doc
+):
+    """The control: without ``kept`` the frozen draft holds feature-off
+    blocks the validator refuses, so the restore itself fails."""
+    services.create_checkpoint(admin, key=HOME, note="Before")
+    edited = copy.deepcopy(home_doc.draft)
+    edited["sections"]["hero_1"]["settings"]["title"] = "Summer sale"
+    services.save_draft(
+        admin, key=HOME, draft=edited, i18n={}, expected_revision=1
+    )
+
+    with patch("builder.services.validation.node_types", return_value={}):
+        restored = _restore(_agent_client(admin), number=1, revision=2)
+
+    assert restored.status_code == status.HTTP_400_BAD_REQUEST
+    assert "feature_disabled" in restored.content.decode()

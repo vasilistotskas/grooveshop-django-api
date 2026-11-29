@@ -39,6 +39,7 @@ from builder.models import (
     MediaAsset,
     ScheduleStatus,
 )
+from core.utils.i18n import available_language_codes
 from tenant.auth_backends import AGENT_CLIENT_ATTR
 from tenant.enum import TenantMembershipRole
 from tenant.models import TenantDomain
@@ -644,6 +645,13 @@ class TestTheCatalogue:
             "maxBlocksPerNode": settings.BUILDER_MAX_BLOCKS_PER_NODE,
             "maxDepth": 4,
             "maxDocumentBytes": settings.BUILDER_MAX_DOCUMENT_BYTES,
+        }
+        assert body["languages"] == {
+            "base": settings.PARLER_DEFAULT_LANGUAGE_CODE,
+            "overlays": sorted(
+                available_language_codes()
+                - {settings.PARLER_DEFAULT_LANGUAGE_CODE}
+            ),
         }
         assert_matches_response(
             openapi_schema, "/api/v1/builder/catalogue", body

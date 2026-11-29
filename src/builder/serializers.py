@@ -265,8 +265,20 @@ class BuilderFeaturesSerializer(serializers.Serializer):
                 "type": "array",
                 "items": {"type": "object", "additionalProperties": True},
             },
+            "documentKinds": {
+                "type": "object",
+                "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": True,
+                },
+            },
+            "templates": {"type": "array", "items": {"type": "string"}},
+            "icons": {
+                "type": "array",
+                "items": {"type": "object", "additionalProperties": True},
+            },
         },
-        "required": ["hash", "blocks"],
+        "required": ["hash", "blocks", "icons"],
         "additionalProperties": True,
     }
 )
@@ -282,12 +294,23 @@ class CatalogueLimitsSerializer(serializers.Serializer):
     max_document_bytes = serializers.IntegerField()
 
 
+class CatalogueLanguagesSerializer(serializers.Serializer):
+    base = serializers.CharField(
+        help_text="The language a draft's settings are written in."
+    )
+    overlays = serializers.ListField(
+        child=serializers.CharField(),
+        help_text="The languages a draft's `i18n` overlay may hold.",
+    )
+
+
 class BuilderCatalogueSerializer(serializers.Serializer):
     """``GET catalogue``: what a document of this store is validated
     against."""
 
     catalogue = StorefrontCatalogueField()
     limits = CatalogueLimitsSerializer()
+    languages = CatalogueLanguagesSerializer()
 
 
 class PreviewCopySerializer(serializers.Serializer):

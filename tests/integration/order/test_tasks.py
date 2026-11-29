@@ -102,7 +102,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         self.assertFalse(result)
         mock_logger.assert_called_once()
 
-    # ``order.tasks.cache`` is mocked in the three tests below for the
+    # ``order.tasks.email.cache`` is mocked in the three tests below for the
     # reason spelled out in the worker-kill test: the lock key collides
     # across xdist workers on the shared Redis.
 
@@ -399,7 +399,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         - If the worker is killed the lock auto-expires; the next invocation
           can acquire the lock and complete the send.
 
-        ``order.tasks.cache`` is mocked (not exercised via the live ``cache``
+        ``order.tasks.email.cache`` is mocked (not exercised via the live ``cache``
         proxy) because the cache proxy in this test suite is bound to the
         production Redis backend — keys clash across xdist workers whose
         per-worker DBs both mint ``order.id=1`` and target the same

@@ -3034,7 +3034,7 @@ class OrderAdmin(BaseModelAdmin):
         the receipt is registered); this is for a store that issues by
         hand and for a credit that was refused or never answered, and it
         releases a canceled order's receipt myDATA could not see, held for
-        staff (``order.tasks.credit_receipt_held_for_staff``), to the
+        staff (``order.tasks.fiscal.credit_receipt_held_for_staff``), to the
         credit path.
         """
         from order.tasks.fiscal import (

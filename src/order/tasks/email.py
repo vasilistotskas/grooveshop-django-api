@@ -851,9 +851,6 @@ def send_shipping_notification_email(self, order_id: int) -> bool:
         return False
 
 
-#: ``Order.metadata`` key: the receipt waits for a refund claim to resolve.
-
-
 @celery_app.task(
     name="order.tasks.alert_payment_without_order_task",
     base=MonitoredTask,

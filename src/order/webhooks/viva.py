@@ -35,6 +35,10 @@ from order.models.order import Order
 from order.payments import payment_hold, viva_settlement
 from order.payments.disputes import announce_chargeback
 from order.payments.payment import order_viva_codes, provider_amount
+from order.webhooks.unbooked_payment import (
+    note_event_for_unbooked_payment,
+    payment_left_unbooked,
+)
 from tenant.celery import dispatch_on_commit
 
 
@@ -1394,6 +1398,11 @@ def _viva_charge_for(order, payment_id: str, reported=None):
     charge = viva_settlement.ledger_charge(order, payment_id)
     if charge is not None:
         return charge
+    if payment_left_unbooked(order, payment_id):
+        note_event_for_unbooked_payment(
+            order, payment_id, "Viva reports a refund or dispute"
+        )
+        return None
     owned = bool(order.payment_id) and (
         payment_id.lower() == order.payment_id.lower()
     )

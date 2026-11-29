@@ -340,24 +340,23 @@ def handle_payment_created(
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
 
-    # Currency first: an amount only means something once we know it is
-    # denominated in the order's currency. Viva reports ISO 4217 in its
-    # NUMERIC form ("978"); the provider normalises that to the
-    # alphabetic code, so this compares like with like.
+    # An amount only means something once we know its currency. Viva
+    # reports ISO 4217 in its NUMERIC form ("978"); the provider normalises
+    # that to the alphabetic code, or to nothing when it cannot name it. One
+    # we cannot name is refused here; one in another currency than the
+    # order's is judged by ``settle_paid``, which books nothing for it.
     order_total = order.calculate_order_total_amount()
     verified_currency = (
         verified_data.get("currency")
         if isinstance(verified_data, dict)
         else None
     )
-    if verified_currency != order_total.currency.code:
+    if not verified_currency:
         logger.error(
-            "Viva transaction %s is in %r but order %s is in %s — refusing "
-            "to mark as paid",
+            "Viva transaction %s reports no currency for order %s — "
+            "refusing to mark as paid",
             transaction_id,
-            verified_currency,
             order.id,
-            order_total.currency.code,
         )
         flag_amount_mismatch(
             order, transaction_id, verified_currency, order_total.currency.code
@@ -413,7 +412,7 @@ def handle_payment_created(
         provider_code=VivaWalletPaymentProvider.code,
         payment_method="viva_wallet",
         payment_id=transaction_id,
-        captured=Money(verified_amount, order_total.currency),
+        captured=Money(verified_amount, verified_currency),
         cart=cart,
         history_details={
             "payment_id": transaction_id,

@@ -169,6 +169,21 @@ it books nothing and calls `PaymentSettlementService.report_payment_without_orde
 event: the guards, the transition and the side effects above are written
 once, and a rule added there reaches all three.
 
+**One currency per order's ledger.** Every sum over the ledger (`held`,
+`captured`, `refundable`, the overcharge check, `refund_status`) adds amounts
+without converting, so `PaymentLedger._record` refuses a row whose currency is
+not the order's (`CurrencyMismatchError`), and `settle_paid` checks the
+currency before it books anything: a charge in another currency is flagged
+(`AMOUNT_MISMATCH_FLAG`, the note, `ops.payment_mismatch`), booked nowhere, and
+does not pay the order. Only the account owner can cause one, since every
+intent, session and Viva order the platform creates carries the order's
+currency. `PaymentLedger.ensure_charge` refuses a foreign capture the same
+way, so a refund cannot book it later: staff refund it from the provider's
+dashboard. The provider's events about that refund, or a dispute of the
+payment, are answered with a log line and a note on the order, never an
+error and never a ledger row (`src/order/webhooks/unbooked_payment.py`): the
+flag stays.
+
 **The collected amount must be the order's total.** `settle_paid` compares what Stripe collected
 with `order.calculate_order_total_amount()` (currency, and amount within
 `PAYMENT_AMOUNT_TOLERANCE`) before `mark_as_paid`. A charge that does not

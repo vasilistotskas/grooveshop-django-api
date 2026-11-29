@@ -45,6 +45,10 @@ from order.tasks.email import (
 )
 from order.webhooks.idempotency import already_processed, mark_processed
 from order.webhooks.stripe_tenant import with_tenant_schema_from_event
+from order.webhooks.unbooked_payment import (
+    note_event_for_unbooked_payment,
+    payment_left_unbooked,
+)
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -532,6 +536,13 @@ def handle_stripe_refund_made(sender, **kwargs):
                 provider=StripePaymentProvider.code,
                 provider_reference=payment_intent_id,
             ).first()
+            if charge is None and payment_left_unbooked(
+                order, payment_intent_id
+            ):
+                note_event_for_unbooked_payment(
+                    order, payment_intent_id, f"Stripe refund {refund_id}"
+                )
+                return
             if charge is None:
                 # Raised, not logged: the payment's own event may still be
                 # on its way, and a 200 would make Stripe never redeliver
@@ -652,6 +663,14 @@ def handle_stripe_refund_failed(sender, **kwargs):
                     refund_id,
                     payment_intent_id,
                 )
+                if order is not None and payment_left_unbooked(
+                    order, payment_intent_id
+                ):
+                    note_event_for_unbooked_payment(
+                        order,
+                        payment_intent_id,
+                        f"Stripe reports refund {refund_id} failed",
+                    )
                 return
 
             previous_payment_status = order.payment_status
@@ -897,6 +916,13 @@ def handle_stripe_dispute_closed(sender, **kwargs):
                 amount = money_from_minor_units(
                     int(dispute_data["amount"]), dispute_data["currency"]
                 )
+                if payment_left_unbooked(order, payment_intent_id):
+                    note_event_for_unbooked_payment(
+                        order,
+                        payment_intent_id,
+                        f"Stripe dispute {dispute_id} was lost",
+                    )
+                    return
                 charge = PaymentLedger.ensure_charge(
                     order,
                     provider_code=StripePaymentProvider.code,

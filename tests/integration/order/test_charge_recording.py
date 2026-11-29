@@ -251,7 +251,7 @@ class TestVivaPaymentCreated:
         [charge] = _charges(order)
         assert charge.provider == "viva_wallet"
         assert charge.provider_reference == "viva_txn_a"
-        assert charge.amount.amount == Decimal(str(amount))
+        assert charge.amount.amount == Decimal(str(round(amount, 2)))
 
     def test_a_second_payment_under_another_code_is_a_second_charge(self):
         order = self._order()
@@ -318,5 +318,5 @@ class TestVivaPaymentCreated:
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING
         [charge] = _charges(order)
-        assert charge.amount.amount == Decimal(str(amount))
+        assert charge.amount.amount == Decimal(str(round(amount, 2)))
         assert AMOUNT_MISMATCH_FLAG in order.metadata

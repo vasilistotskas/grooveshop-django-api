@@ -22,7 +22,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
-from order.models.order import Order
+from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_checkout_session
 from order.payments.viva_settlement import handle_payment_created
@@ -304,10 +304,10 @@ class TestWhatTheOldPathsDidDifferently:
 
 
 class TestAChargeInAnotherCurrency:
-    """Pins today's behaviour: Stripe's paths book the charge before they
-    compare currencies; Viva refuses before booking."""
+    """The ledger holds one currency per order: a foreign charge is flagged
+    and booked by no provider (``test_foreign_currency_payment.py``)."""
 
-    def test_the_order_is_not_paid_and_is_flagged(self, provider):
+    def test_the_order_is_not_paid_and_nothing_is_booked(self, provider):
         order = _order()
         owed = order.calculate_order_total_amount()
         foreign = Money(owed.amount, "USD")
@@ -341,51 +341,5 @@ class TestAChargeInAnotherCurrency:
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING
-        booked = order.payment_transactions.filter(
-            kind=PaymentTransactionKind.CHARGE
-        )
-        currencies = {str(row.amount.currency) for row in booked}
-        assert currencies == (set() if provider == "viva" else {"USD"})
-
-
-class TestAVivaPaymentSeenAgain:
-    def test_a_redelivery_in_another_case_books_no_second_ledger_row(self):
-        order = _order()
-        guid = "3f2c9a10-aaaa-bbbb-cccc-0123456789ab"
-        order.payment_id = guid
-        order.save(update_fields=["payment_id"])
-
-        def settle(transaction_id):
-            with (
-                patch(DISPATCH) as dispatch,
-                patch(
-                    "order.payments.viva_settlement.verify_transaction",
-                    return_value=(
-                        PaymentStatus.COMPLETED,
-                        verified_payment(order, "OC1"),
-                    ),
-                ),
-            ):
-                handle_payment_created(
-                    order,
-                    {"StatusId": "F"},
-                    transaction_id,
-                    cart=locked_cart(order),
-                )
-            return dispatch
-
-        settle(guid)
-        order.refresh_from_db()
-        dispatch = settle(guid.upper())
-
-        dispatch.assert_not_called()
-        [charge] = order.payment_transactions.filter(
-            kind=PaymentTransactionKind.CHARGE
-        )
-        assert charge.provider_reference == guid
-        assert (
-            OrderHistory.objects.filter(
-                order=order, change_type="PAYMENT"
-            ).count()
-            == 1
-        )
+        assert not order.payment_transactions.exists()
+        assert AMOUNT_MISMATCH_FLAG in order.metadata

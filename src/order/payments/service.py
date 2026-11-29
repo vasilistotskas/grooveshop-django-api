@@ -786,7 +786,9 @@ class PaymentSettlementService:
         1. *captured*, what the provider collected (``None`` when the event
            does not say), goes on the ledger under *charge_reference*
            (default *payment_id*) whatever state the order is in: the money
-           has moved.
+           has moved. Except in another currency than the order's: the
+           ledger holds one currency per order, so that charge is flagged
+           for staff and booked nowhere.
         2. The order is already settled by this very payment (a redelivery,
            or a payment read back before its webhook): nothing more.
         3. A charge on a CANCELED order is recorded and escalated, and ships
@@ -818,6 +820,21 @@ class PaymentSettlementService:
             return a == b
 
         order.metadata = {**(order.metadata or {}), **metadata}
+
+        expected = order.calculate_order_total_amount()
+        if captured is not None and captured.currency != expected.currency:
+            # The ledger holds one currency per order, so this money is never
+            # booked: the order is flagged for staff, who refund it from the
+            # provider's dashboard.
+            cls.flag_payment_mismatch(
+                order,
+                payment_id=payment_id,
+                provider=provider_code,
+                observed=captured,
+                expected=expected,
+            )
+            publish_payment_status(order)
+            return SettleResult.MISMATCH
 
         if captured is not None:
             PaymentLedger.record_charge(
@@ -870,10 +887,10 @@ class PaymentSettlementService:
             order.save(update_fields=["metadata"])
             return SettleResult.STALE
 
-        expected = order.calculate_order_total_amount()
-        if captured is not None and (
-            captured.currency != expected.currency
-            or abs(captured.amount - expected.amount) > PAYMENT_AMOUNT_TOLERANCE
+        if (
+            captured is not None
+            and abs(captured.amount - expected.amount)
+            > PAYMENT_AMOUNT_TOLERANCE
         ):
             cls.flag_payment_mismatch(
                 order,

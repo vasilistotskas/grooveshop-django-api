@@ -3,6 +3,45 @@
 
 
 
+## v3.281.0 (2026-11-29)
+
+### Build system
+
+* build(arch): the services contract covers the legal-acceptance module too ([`b4d16cc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b4d16ccacee1fc93eb24ba6a87f0e0d13a408edb))
+
+### Features
+
+* feat(builder): the catalogue names the builder's languages and declares its fields (#859) ([`90c8a83`](https://github.com/vasilistotskas/grooveshop-django-api/commit/90c8a83186ecfee12e59ac7122e4b5344a0cd3d1))
+
+* feat(builder): the catalogue names the builder's languages
+
+GET builder/catalogue answers languages {base, overlays}: the language a
+draft's settings are written in (the platform's default) and those its
+i18n overlay may hold. A client that writes texts, such as the agent
+gateway, reads them here instead of taking the store's default language,
+which the builder does not use. ([`90c8a83`](https://github.com/vasilistotskas/grooveshop-django-api/commit/90c8a83186ecfee12e59ac7122e4b5344a0cd3d1))
+
+* feat(builder): the catalogue declares its document kinds, templates and icons
+
+The operation said the catalogue carried documentKinds, templates and
+icons, but the schema left them to additionalProperties, so a generated
+validator stripped them. They are declared now, icons required as
+parse_catalogue requires them; the block shapes stay open. ([`90c8a83`](https://github.com/vasilistotskas/grooveshop-django-api/commit/90c8a83186ecfee12e59ac7122e4b5344a0cd3d1))
+
+### Refactoring
+
+* refactor(order): order creation and checkout validation into CheckoutService; OrderService is gone (#860) ([`b4d16cc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b4d16ccacee1fc93eb24ba6a87f0e0d13a408edb))
+
+* refactor(order): order creation and checkout validation into CheckoutService; OrderService is gone
+
+Order creation and checkout validation move from order/services.py to order/checkout/service.py as CheckoutService, and the legal acceptance resolution (LegalAcceptance, OrderLegalAcceptanceService) to order/checkout/legal_acceptance.py. order/services.py is deleted. Every caller, test, patch target and doc reference is repointed, and the order-services import contract now covers the new module.
+
+Refs #571 ([`b4d16cc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b4d16ccacee1fc93eb24ba6a87f0e0d13a408edb))
+
+### Testing
+
+* test(builder): the catalogue's overlays are held to available_language_codes ([`90c8a83`](https://github.com/vasilistotskas/grooveshop-django-api/commit/90c8a83186ecfee12e59ac7122e4b5344a0cd3d1))
+
 ## v3.280.0 (2026-11-29)
 
 ### Bug fixes

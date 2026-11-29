@@ -567,3 +567,53 @@ class TestPageSurfacesAreWired:
             "promotion.PromotionRedemption",
         ):
             assert label not in declared
+
+
+@pytest.mark.django_db
+class TestClaimedSurfacesSurviveCancellation:
+    """The task claims the pending surfaces before it purges. A task cut
+    short between the two (a lost broker connection cancels it, the pod's
+    grace period ends, the node is lost) must leave them to its redelivery:
+    an empty set found by the redelivered task is a storefront that stays
+    stale until the TTL."""
+
+    def _edit(self):
+        with mock.patch(
+            "core.tasks.invalidate_cache_surfaces_task.apply_async"
+        ):
+            with transaction.atomic():
+                PayWay.objects.create(provider_code="edit")
+
+    def test_a_task_killed_between_claim_and_purge_is_redone(self, purge):
+        from core.cache import invalidation
+
+        self._edit()
+        purge.side_effect = SystemExit("worker terminated")
+        with pytest.raises(SystemExit):
+            invalidation.run_queued_purge()
+
+        purge.side_effect = None
+        purge.return_value = mock.Mock(
+            failed_surfaces=[], django_headline=0, nuxt_headline=0
+        )
+        assert invalidation.run_queued_purge() == ["pay_way"]
+        assert invalidation.run_queued_purge() == []
+
+    def test_an_edit_during_the_purge_is_not_lost(self, purge):
+        from core.cache import invalidation
+
+        self._edit()
+
+        edits = iter([True])
+
+        def edit_meanwhile(codes):
+            if next(edits, False):
+                self._edit()
+            return mock.Mock(
+                failed_surfaces=[], django_headline=0, nuxt_headline=0
+            )
+
+        purge.side_effect = edit_meanwhile
+        assert invalidation.run_queued_purge() == ["pay_way"]
+        assert invalidation.run_queued_purge() == ["pay_way"]
+        assert invalidation.run_queued_purge() == []

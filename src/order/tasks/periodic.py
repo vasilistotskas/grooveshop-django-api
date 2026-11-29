@@ -7,10 +7,11 @@ from typing import Literal
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from core import celery_app
+from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
 from core.retry import (
@@ -682,40 +683,50 @@ def send_review_request_emails() -> dict[str, int]:
 
     Which orders is
     ``order.communications.review_request.awaiting_review_request`` (the
-    store's ``REVIEW_REQUEST_DELAY_DAYS``; 0 is off). Each order is CLAIMED
-    first, by stamping ``Order.review_request_sent_at`` where it is still
-    empty, so two overlapping runs cannot both mail it. The claim is kept
-    when the order is settled without a mail (nothing left to review, the
-    customer opted out, the store switched the email off) and when the
-    failure cannot succeed on another attempt; it is released after a
-    transient failure, and the next daily run is the retry for as long as
-    the order stays in the catch-up window.
+    store's ``REVIEW_REQUEST_DELAY_DAYS``; 0 is off). Each order is read,
+    mailed and stamped (``Order.review_request_sent_at``) under an advisory
+    lock on it (``core.db.locks.held_across_calls``), so two overlapping runs
+    cannot both mail it: the one that waits finds it stamped. The stamp is
+    set only after the order is settled: mailed, skipped (nothing left to
+    review, the customer opted out, the store switched the email off) or
+    failed in a way another attempt cannot fix. A transient failure leaves
+    it unstamped, and the next daily run is the retry for as long as the
+    order stays in the catch-up window. A stamp set BEFORE the mail would
+    lose it with a worker that is cancelled or killed mid-send (a lost
+    broker connection, the pod's grace period ending); the lock goes with
+    that worker's session instead, and the redelivered run mails the order.
+    Delivery is at-least-once: a worker killed after the mail left and
+    before the stamp mails it again (under the same delivery id).
     """
     window = delivery_window()
     if window is None:
         return {"sent": 0, "skipped": 0, "failed": 0}
     sent = skipped = failed = 0
     for order in awaiting_review_request(window).select_related("user"):
-        claimed = Order.objects.filter(
-            pk=order.pk, review_request_sent_at__isnull=True
-        ).update(review_request_sent_at=timezone.now())
-        if not claimed:
-            continue
-        try:
-            if not unreviewed_products(order):
-                skipped += 1
+        with held_across_calls(
+            f"order.review_request:{connection.schema_name}:{order.pk}"
+        ):
+            if not Order.objects.filter(
+                pk=order.pk, review_request_sent_at__isnull=True
+            ).exists():
                 continue
-            if was_sent(send_email("order.review_request", order)):
-                sent += 1
-            else:
-                skipped += 1
-        except Exception as error:
-            failed += 1
-            logger.exception("Review request for order #%s failed", order.id)
-            if not is_permanent_failure(error):
-                Order.objects.filter(pk=order.pk).update(
-                    review_request_sent_at=None
+            try:
+                if not unreviewed_products(order):
+                    skipped += 1
+                elif was_sent(send_email("order.review_request", order)):
+                    sent += 1
+                else:
+                    skipped += 1
+            except Exception as error:
+                failed += 1
+                logger.exception(
+                    "Review request for order #%s failed", order.id
                 )
+                if not is_permanent_failure(error):
+                    continue
+            Order.objects.filter(pk=order.pk).update(
+                review_request_sent_at=timezone.now()
+            )
     if sent or failed:
         logger.info(
             "Review requests: sent=%s skipped=%s failed=%s",

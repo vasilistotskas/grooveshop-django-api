@@ -223,29 +223,30 @@ def send_price_drop_notifications(
 def check_low_stock_products() -> dict:
     """Send a single consolidated low-stock alert to the admin.
 
-    - Triggers per product only once: flips `low_stock_alert_sent=True`
-      atomically (row-locked) before sending, preventing duplicate
-      sends from concurrent beat executions in HA setups.
+    - Triggers per product only once: the run reads the products to alert,
+      mails them and then flips `low_stock_alert_sent=True`, all under an
+      advisory lock (``core.db.locks.held_across_calls``) so concurrent beat
+      executions in HA setups do not both send. The flag is set only after
+      the mail left: a flag set before it would lose the alert with a
+      worker that is cancelled or killed mid-send; the lock goes with that
+      worker's session and the next run alerts those products. Delivery is
+      at-least-once: a worker killed after the mail left and before the flag
+      repeats the alert.
     - Alerts on a product whose ``StockState`` is low or out of stock;
       clears the flag once it is back in stock.
     - Respects `low_stock_threshold=0` as "disabled for this product".
     """
-    from django.db import transaction
-
     from product.models.product import Product
 
-    # Auto-clear the flag on products back in stock. Runs on every
-    # invocation regardless of whether an alert will be sent this time.
-    Product.objects.by_stock_state(StockState.IN_STOCK).filter(
-        low_stock_alert_sent=True
-    ).update(low_stock_alert_sent=False)
+    with held_across_calls(f"product.low_stock_alert:{connection.schema_name}"):
+        # Auto-clear the flag on products back in stock. Runs on every
+        # invocation regardless of whether an alert will be sent this time.
+        Product.objects.by_stock_state(StockState.IN_STOCK).filter(
+            low_stock_alert_sent=True
+        ).update(low_stock_alert_sent=False)
 
-    # Atomically claim the product rows we are about to alert on —
-    # any concurrent worker that sees them will get an empty set.
-    with transaction.atomic():
         product_ids = list(
-            Product.objects.select_for_update(skip_locked=True)
-            .by_stock_state(*RESTOCK_STATES)
+            Product.objects.by_stock_state(*RESTOCK_STATES)
             .filter(
                 active=True,
                 low_stock_alert_sent=False,
@@ -255,40 +256,36 @@ def check_low_stock_products() -> dict:
         )
         if not product_ids:
             return {"alerted": 0}
+
+        products_to_alert = list(
+            Product.objects.filter(id__in=product_ids).prefetch_related(
+                "translations"
+            )
+        )
+
+        try:
+            deliveries = send_email(
+                "team.low_stock", LowStock(products_to_alert)
+            )
+        except Exception as e:
+            logger.exception(
+                "check_low_stock_products: failed to send alert email",
+            )
+            return {"alerted": 0, "error": str(e)}
+
+        if not was_sent(deliveries):
+            # Nobody to write to, the type switched off or its feature
+            # closed: nothing is marked, so a run after that is fixed sends.
+            reason = deliveries[0].status
+            logger.warning(
+                "check_low_stock_products: not sent (%s)",
+                reason,
+            )
+            return {"alerted": 0, "reason": reason}
+
         Product.objects.filter(id__in=product_ids).update(
             low_stock_alert_sent=True
         )
-
-    products_to_alert = list(
-        Product.objects.filter(id__in=product_ids).prefetch_related(
-            "translations"
-        )
-    )
-
-    try:
-        deliveries = send_email("team.low_stock", LowStock(products_to_alert))
-    except Exception as e:
-        logger.exception(
-            "check_low_stock_products: failed to send alert email",
-        )
-        # Release the claim so the next run can retry the send.
-        Product.objects.filter(id__in=product_ids).update(
-            low_stock_alert_sent=False
-        )
-        return {"alerted": 0, "error": str(e)}
-
-    if not was_sent(deliveries):
-        # Nobody to write to, the type switched off or its feature closed:
-        # release the claim so a run after that is fixed can send.
-        reason = deliveries[0].status
-        logger.warning(
-            "check_low_stock_products: not sent (%s) — rolling back claim",
-            reason,
-        )
-        Product.objects.filter(id__in=product_ids).update(
-            low_stock_alert_sent=False
-        )
-        return {"alerted": 0, "reason": reason}
 
     logger.info(
         "Low-stock alert email sent for %s product(s): %s",

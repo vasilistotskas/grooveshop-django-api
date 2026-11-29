@@ -23,10 +23,16 @@ def reindex_offer_products_task() -> dict[str, int]:
     ``promotion.offer_sync.queue_refresh`` a few seconds after the first
     change, so every change made meanwhile rides along.
     """
-    from promotion.offer_sync import drain_pending, refresh_products
+    from promotion.offer_sync import (
+        claim_pending,
+        refresh_products,
+        settle_marks,
+    )
 
-    product_ids = drain_pending()
+    claimed = claim_pending()
+    product_ids = claimed.product_ids()
     documents = refresh_products(product_ids)
+    settle_marks(claimed)
     logger.info(
         "Offer reindex: %s products, %s documents",
         len(product_ids),

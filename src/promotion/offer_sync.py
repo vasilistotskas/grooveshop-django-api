@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.core.cache import cache
@@ -115,19 +116,39 @@ def _add_marks(promotions: list[str], products: list[str]) -> None:
         )
 
 
-def drain_pending() -> set[int]:
-    """Product ids to reindex for every mark queued in this schema."""
-    cache.delete(_SCHEDULED_KEY)
-    promotions = cache.pop_set(_PENDING_PROMOTIONS_KEY)
-    products = cache.pop_set(_PENDING_PRODUCTS_KEY)
-    try:
-        return {int(pk) for pk in products} | scope_product_ids(
-            int(pk) for pk in promotions
+@dataclass(frozen=True)
+class ClaimedMarks:
+    """The marks one reindex run took: they stay recoverable in Redis until
+    :func:`settle_marks`, so a run that is cancelled, killed or fails leaves
+    them to the next one."""
+
+    promotions: frozenset[str]
+    products: frozenset[str]
+
+    def product_ids(self) -> set[int]:
+        """Product ids to reindex for every mark claimed."""
+        return {int(pk) for pk in self.products} | scope_product_ids(
+            int(pk) for pk in self.promotions
         )
-    except Exception:
-        # Give the marks back so the task's retry still has them.
-        _add_marks(sorted(promotions), sorted(products))
-        raise
+
+
+def claim_pending() -> ClaimedMarks:
+    """Claim every mark queued in this schema, and any an earlier run left."""
+    cache.delete(_SCHEDULED_KEY)
+    return ClaimedMarks(
+        promotions=cache.claim_set(
+            _PENDING_PROMOTIONS_KEY, timeout=_PENDING_TIMEOUT
+        ),
+        products=cache.claim_set(
+            _PENDING_PRODUCTS_KEY, timeout=_PENDING_TIMEOUT
+        ),
+    )
+
+
+def settle_marks(claimed: ClaimedMarks) -> None:
+    """The claimed marks are reindexed: drop them."""
+    cache.settle_claim(_PENDING_PROMOTIONS_KEY, claimed.promotions)
+    cache.settle_claim(_PENDING_PRODUCTS_KEY, claimed.products)
 
 
 def refresh_products(product_ids: Iterable[int]) -> int:

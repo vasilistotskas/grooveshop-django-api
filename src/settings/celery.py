@@ -167,6 +167,14 @@ CELERY_WORKER_MAX_TASKS_PER_CHILD = (
 CELERY_WORKER_MAX_MEMORY_PER_CHILD = 250000  # 250MB limit per worker
 CELERY_WORKER_DISABLE_RATE_LIMITS = False
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # Fetch one task at a time
+# A worker whose consuming connection drops cancels the acks_late tasks it
+# is still running, so the broker redelivers each one. Without it the task
+# runs to its end, cannot ack on the closed connection ("Couldn't ack ...
+# connection already closed", CRITICAL) and the broker redelivers it anyway:
+# it ran twice. It is Celery 6's default; setting it also silences the
+# CPendingDeprecationWarning of 5.x. A rollout during a beat burst lost a
+# worker's socket six seconds before the pod's warm shutdown (#862).
+CELERY_WORKER_CANCEL_LONG_RUNNING_TASKS_ON_CONNECTION_LOSS = True
 # Allow ``app.control.pool_restart()`` to recycle worker child processes
 # without restarting the pod.
 CELERY_WORKER_POOL_RESTARTS = True

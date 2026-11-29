@@ -31,13 +31,13 @@ from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold
 from order.payments.viva_settlement import handle_payment_created
-from order.payments.webhooks.viva import (
+from order.refunds.service import RefundService
+from order.signals import order_refunded
+from order.webhooks.viva import (
     _handle_payment_failed,
     _handle_reversal_created,
     _process_event_in_tenant,
 )
-from order.refunds.service import RefundService
-from order.signals import order_refunded
 from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
 from tests.utils.viva import (

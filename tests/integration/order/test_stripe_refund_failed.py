@@ -21,11 +21,11 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models.history import OrderHistory
 from order.payments.payment_ledger import PaymentLedger
-from order.payments.webhooks.stripe import (
+from order.refunds.service import RefundService
+from order.webhooks.stripe import (
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
 )
-from order.refunds.service import RefundService
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import (
     CURRENT_REFUND_STATUS,
@@ -93,7 +93,7 @@ def _deliver(event: Mock) -> None:
 
 @pytest.fixture
 def alerts():
-    with patch("order.payments.webhooks.stripe.send_email") as send:
+    with patch("order.webhooks.stripe.send_email") as send:
         yield send
 
 

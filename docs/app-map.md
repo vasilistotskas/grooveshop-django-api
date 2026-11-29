@@ -241,7 +241,7 @@ shipping price and the pay-way fee),
 `src/order/payments/payment.py` (the payment providers),
 `src/order/payments/payment_ledger.py` (`PaymentLedger`),
 `src/order/signals/handlers.py` (the side effects of a change),
-`src/order/payments/webhooks/` (the Stripe receivers and the Viva webhook),
+`src/order/webhooks/` (the Stripe receivers and the Viva webhook),
 `src/order/tasks/`, `src/order/emails.py`, `src/order/communications/notifications.py`
 (live toasts), `src/order/accounting/mydata/` and `src/order/views/`.
 
@@ -445,8 +445,8 @@ changed as a `PendingUrl` row, and `submit_pending_urls`
 
 Stripe is dj-stripe (`djstripe` in `TENANT_APPS`, its webhook under
 `stripe/` in `src/core/urls.py`, its receivers in
-`src/order/payments/webhooks/stripe.py`). Viva Wallet is
-`src/order/payments/webhooks/viva.py` and `src/order/payments/payment_events.py`. Both
+`src/order/webhooks/stripe.py`). Viva Wallet is
+`src/order/webhooks/viva.py` and `src/order/payments/payment_events.py`. Both
 read their credentials from the `Tenant` row through
 `src/tenant/credentials.py`. Read `docs/order/payments.md`, and
 `docs/order/payments-viva.md` for Viva.

@@ -34,7 +34,6 @@ from order.payments.payment_ledger import (
 )
 from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_paid_checkout_session
-from order.payments.webhooks.stripe_tenant import with_tenant_schema_from_event
 from order.refunds.service import RefundService
 from order.signals import (
     order_refunded,
@@ -45,6 +44,7 @@ from order.tasks.email import (
     alert_payment_without_order_task,
     send_dispute_notification_email,
 )
+from order.webhooks.stripe_tenant import with_tenant_schema_from_event
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)

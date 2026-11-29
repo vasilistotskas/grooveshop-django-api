@@ -2145,7 +2145,7 @@ class OrderViewSet(BaseModelViewSet):
                 resolved_via = "transaction_id"
 
         if row is None and order_code:
-            from order.payments.webhooks.viva import viva_order_code_q
+            from order.webhooks.viva import viva_order_code_q
 
             row = (
                 Order.objects.filter(viva_order_code_q(order_code))

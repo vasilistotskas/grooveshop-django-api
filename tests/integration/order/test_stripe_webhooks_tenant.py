@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from order.payments.webhooks.stripe_tenant import (
+from order.webhooks.stripe_tenant import (
     _claimed_schema_from_event,
     _resolve_event_schema,
     with_tenant_schema_from_event,
@@ -145,7 +145,7 @@ class TestWithTenantSchemaFromEvent:
             handler_was_called["yes"] = True
 
         with caplog.at_level(
-            logging.WARNING, logger="order.payments.webhooks.stripe_tenant"
+            logging.WARNING, logger="order.webhooks.stripe_tenant"
         ):
             result = _handler(sender=None, event=event)
 
@@ -203,7 +203,7 @@ class TestMetadataCannotCrossTenants:
         event = _make_event(metadata={"tenant_schema": "webside"})
 
         with caplog.at_level(
-            logging.ERROR, logger="order.payments.webhooks.stripe_tenant"
+            logging.ERROR, logger="order.webhooks.stripe_tenant"
         ):
             assert _resolve_event_schema(event) is None
 

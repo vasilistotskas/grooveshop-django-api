@@ -41,10 +41,10 @@ from order.lifecycle.service import OrderLifecycleService
 from order.models import Invoice, Order, RetailCredit
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
-from order.payments.webhooks.stripe import handle_stripe_refund_made
-from order.payments.webhooks.viva import _handle_reversal_created
 from order.refunds.service import RefundService
 from order.tasks.fiscal import generate_order_invoice, send_invoice_to_mydata
+from order.webhooks.stripe import handle_stripe_refund_made
+from order.webhooks.viva import _handle_reversal_created
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.mydata import FakeAade, mydata_enabled

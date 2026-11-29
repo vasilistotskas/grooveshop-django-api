@@ -103,7 +103,7 @@ on.
 ### 4.1 Stripe online (`payment_intent.succeeded`)
 
 Webhook handler:
-`src/order/payments/webhooks/stripe.py::handle_stripe_payment_succeeded`.
+`src/order/webhooks/stripe.py::handle_stripe_payment_succeeded`.
 
 ```text
 payment_intent.succeeded → handle_stripe_payment_succeeded
@@ -267,7 +267,7 @@ converts nothing).
 ### 4.2 Stripe refund (`refund.created`, `refund.updated`)
 
 Webhook handler: `handle_stripe_refund_made`
-(`src/order/payments/webhooks/stripe.py`), registered for both events, which carry the Refund object (Stripe:
+(`src/order/webhooks/stripe.py`), registered for both events, which carry the Refund object (Stripe:
 `charge.refunded` says to listen to `refund.created` for the refund itself,
 docs.stripe.com/refunds).
 
@@ -307,7 +307,7 @@ row to free its credit.
 #### 4.2.0 A Stripe refund that FAILS after it was accepted (`refund.failed`, `refund.updated`, `charge.refund.updated`)
 
 Webhook handler: `handle_stripe_refund_failed`
-(`src/order/payments/webhooks/stripe.py`), registered for all three event types, which
+(`src/order/webhooks/stripe.py`), registered for all three event types, which
 carry the Refund object; only a refund Stripe NOW reports `failed` or
 `canceled` acts (read with `StripePaymentProvider.retrieve_refund`, never from
 the event; Stripe: a refund is `succeeded` or `pending` when accepted and can
@@ -350,7 +350,7 @@ and the merchant must pay the customer another way: docs.stripe.com/refunds).
 
 Webhook handlers: `handle_stripe_dispute_created` and
 `handle_stripe_dispute_closed`
-(`src/order/payments/webhooks/stripe.py`). Both find the
+(`src/order/webhooks/stripe.py`). Both find the
 order by the dispute's `payment_intent` and are guarded by the
 `webhook_processed_<event id>` metadata flag.
 

@@ -584,7 +584,7 @@ class TestStripeAfterThisReview:
 
         from djstripe.models import Event
 
-        from order.payments.webhooks.stripe import (
+        from order.webhooks.stripe import (
             handle_stripe_checkout_expired,
         )
 

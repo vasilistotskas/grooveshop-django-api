@@ -679,7 +679,7 @@ ignore_imports = [
     "core.middleware.idempotency -> cart.agent_token",
     "core.templatetags.store_brand -> admin.branding",
     "core.urls -> emails.webhooks",
-    "core.urls -> order.payments.webhooks.viva",
+    "core.urls -> order.webhooks.viva",
     "core.utils.files -> search.transliteration",
     "core.validators.address -> country.models",
     "core.validators.address -> region.models",
@@ -752,7 +752,7 @@ allowed_importers = ["core.urls", "order.urls"]
 name = "order receivers are imported only by the app config"
 type = "protected"
 protected_modules = [
-    "order.payments.webhooks.stripe",
+    "order.webhooks.stripe",
     "order.signals.handlers",
 ]
 allowed_importers = ["order.apps"]
@@ -760,7 +760,7 @@ allowed_importers = ["order.apps"]
 [[tool.importlinter.contracts]]
 name = "the Viva webhook is imported only by the URL conf and the order views"
 type = "protected"
-protected_modules = ["order.payments.webhooks.viva"]
+protected_modules = ["order.webhooks.viva"]
 allowed_importers = ["core.urls", "order.views.order"]
 
 [[tool.importlinter.contracts]]
@@ -786,7 +786,9 @@ source_modules = [
 forbidden_modules = ["order.accounting.credit_documents"]
 allow_indirect_imports = true
 
-# The subpackages that exist so far (#566). A layer contract also forbids
+# The subpackages that exist so far (#566). `webhooks` (the Stripe receivers
+# and the Viva webhook) is the entry layer: it books refunds through
+# `refunds` and reads `accounting`, and nothing below imports it. A layer contract also forbids
 # indirect chains. The ignored edge is the chain that held when it was
 # written: credit documents queue their task through `order.tasks.fiscal`,
 # which imports the refund reconciliation.
@@ -795,6 +797,7 @@ name = "order subpackages: reporting and refunds over accounting"
 type = "layers"
 containers = ["order"]
 layers = [
+    "webhooks",
     "reporting | refunds",
     "accounting",
 ]
@@ -820,26 +823,11 @@ allow_indirect_imports = true
 # contract above cannot hold it without one ignored chain per module: this
 # contract checks its direct imports. A refund is booked above both, by
 # ``order.refunds.service.RefundService`` (#658), so the ledger imports
-# none of them. ``order.payments.webhooks`` is not listed: the Stripe
-# receivers and the Viva webhook are entry points above the services, and
-# they book refunds through ``RefundService``.
+# none of them.
 [[tool.importlinter.contracts]]
 name = "order payments import neither accounting, refunds, reporting nor checkout"
 type = "forbidden"
-source_modules = [
-    "order.payments.cart_clear",
-    "order.payments.disputes",
-    "order.payments.payment",
-    "order.payments.payment_binding",
-    "order.payments.payment_events",
-    "order.payments.payment_fees",
-    "order.payments.payment_hold",
-    "order.payments.payment_ledger",
-    "order.payments.service",
-    "order.payments.settlement",
-    "order.payments.stripe_settlement",
-    "order.payments.viva_settlement",
-]
+source_modules = ["order.payments"]
 forbidden_modules = [
     "order.accounting",
     "order.checkout",

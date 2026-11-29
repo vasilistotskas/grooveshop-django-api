@@ -193,7 +193,7 @@ def test_viva_source_check_ignores_a_forged_forwarded_entry(
 ):
     """It used to accept a Viva address from ANY X-Forwarded-For entry,
     and entries left of Traefik's own hop are the caller's to write."""
-    from order.payments.webhooks.viva import _check_source_ip
+    from order.webhooks.viva import _check_source_ip
 
     settings.ORIGIN_VERIFY_SECRET = SECRET
     forged = _req(rf, HTTP_X_FORWARDED_FOR=f"{VIVA_IP}, {EDGE_HOP}")
@@ -211,7 +211,7 @@ def test_viva_source_check_ignores_a_forged_forwarded_entry(
 def test_viva_handshake_budget_does_not_follow_a_forged_x_real_ip(rf, settings):
     from django.core.cache import cache
 
-    from order.payments.webhooks.viva import _webhook_get_rate_limit
+    from order.webhooks.viva import _webhook_get_rate_limit
 
     settings.ORIGIN_VERIFY_SECRET = SECRET
     cache.clear()

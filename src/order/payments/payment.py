@@ -1267,7 +1267,7 @@ def order_viva_codes(order) -> set[str]:
     ``metadata['viva_order_codes']``
     (:meth:`VivaWalletPaymentProvider.record_checkout_session`). The
     webhook's resolver matches the same list in SQL
-    (``order.payments.webhooks.viva.viva_order_code_q``).
+    (``order.webhooks.viva.viva_order_code_q``).
     """
     # Exactly what the resolver matches, nothing more: ``payment_id``
     # holds a TransactionId once an order is paid, never an orderCode.

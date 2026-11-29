@@ -27,7 +27,7 @@ from order.factories import OrderFactory
 from order.models.history import OrderHistory
 from order.payments.service import PaymentSettlementService
 from order.payments.viva_settlement import handle_payment_created
-from order.payments.webhooks.stripe import handle_stripe_checkout_completed
+from order.webhooks.stripe import handle_stripe_checkout_completed
 from product.factories.product import ProductFactory
 from tests.utils.payments import CAPTURED
 from tests.utils.settlement import locked_cart

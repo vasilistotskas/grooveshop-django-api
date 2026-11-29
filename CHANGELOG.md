@@ -3,6 +3,18 @@
 
 
 
+## v3.282.0 (2026-11-29)
+
+### Chores
+
+* chore(api-contract): drop the overrides storefront v3.363.1 made unnecessary (#864) ([`e1f3933`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e1f39331533b66466061b5d56c54bf9a7fb1ee41))
+
+### Features
+
+* feat(builder): the editor assistant's Django side, and the gateway secret as a security scheme (#866)
+
+Closes #865, closes #867. ([`5e86e8b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5e86e8b6d3d4cbda4baca23cdd1143d43f113294))
+
 ## v3.281.2 (2026-11-29)
 
 ### Bug fixes

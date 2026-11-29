@@ -26,11 +26,9 @@ from django.db import transaction
 from order.enum.landed_payment import LandedPayment
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentStatusUnavailableError
-from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments import payment_hold
 from order.payments.cart_clear import (
-    clear_locked_cart_for_order,
     lock_cart_for_order_id,
 )
 from order.payments.payment import (
@@ -229,7 +227,6 @@ def handle_payment_created(
     before locking the order (:func:`apply_event`); without it the
     transaction is retrieved here.
     """
-    from django.utils import timezone
 
     from order.models.viva_webhook_event import (
         VivaWebhookEvent,
@@ -417,22 +414,8 @@ def handle_payment_created(
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
 
-    # The same payment again (a replay, or the webhook of a payment read
-    # back from Viva already): booked, settled and confirmed once.
-    # Viva's ids are GUIDs and compared without regard to case.
-    if (
-        order.payment_status == PaymentStatus.COMPLETED
-        and (order.payment_id or "").lower() == str(transaction_id).lower()
-    ):
-        logger.info(
-            "Viva transaction %s already settled order %s",
-            transaction_hash(transaction_id),
-            order.id,
-        )
-        return VivaWebhookEvent.OUTCOME_SKIPPED
-
     logger.info(
-        "Viva transaction %s VERIFIED COMPLETED — updating order %s",
+        "Viva transaction %s VERIFIED COMPLETED — settling order %s",
         transaction_id,
         order.id,
     )
@@ -441,140 +424,33 @@ def handle_payment_created(
 
     from order.lifecycle.service import OrderLifecycleService
     from order.payments.payment import VivaWalletPaymentProvider
-    from order.payments.payment_ledger import PaymentLedger
-    from order.payments.service import PaymentSettlementService
+    from order.payments.service import PaymentSettlementService, SettleResult
 
-    # The money is in, whatever state the order is in: a canceled order or
-    # a second payment under another of its checkout codes is still a
-    # charge, and the one a refund has to name. A charge the ledger holds
-    # already (booked by a refund of it that came first, under the
-    # spelling its ``ParentId`` used) keeps that row.
+    # What Viva collected is booked on the ledger whatever state the order is
+    # in, and even when it is not what the order is for: the money has
+    # moved, and a refund has to name it. A charge the ledger holds already
+    # (booked by a refund of it that came first, under the spelling its
+    # ``ParentId`` used) keeps that row.
     booked = ledger_charge(order, transaction_id)
-    PaymentLedger.record_charge(
+    result = PaymentSettlementService.settle_paid(
         order,
-        amount=Money(verified_amount, order_total.currency),
-        provider=VivaWalletPaymentProvider.code,
-        reference=booked.provider_reference if booked else transaction_id,
-    )
-
-    # Before the settled guard: a canceled order's payment is already
-    # settled (``Order.save`` settles an unpaid one to CANCELED), so
-    # behind the guard a verified charge on it was dropped with only a
-    # WARNING — the customer charged, the order dead, nobody told. The
-    # money is booked, staff are paged, nothing ships (G0281).
-    if PaymentSettlementService.is_payment_after_cancel(order):
-        if not order.metadata:
-            order.metadata = {}
-        order.metadata["viva_transaction_id"] = transaction_id
-        PaymentSettlementService.record_payment_after_cancel(
-            order, payment_id=transaction_id, payment_method="viva_wallet"
-        )
-        from order.payments.payment_events import publish_payment_status
-
-        publish_payment_status(order)
-        return None
-
-    # A second payment on an order another transaction already paid: the
-    # ledger booked it above and, when it takes the order past what it is
-    # for, ``PaymentLedger.sync_overcharge`` told staff. The order keeps
-    # its first ``payment_id``; confirming it again would overwrite that
-    # id and mail the customer a second confirmation.
-    if (
-        order.payment_status == PaymentStatus.COMPLETED
-        and order.payment_id
-        and order.payment_id.lower() != str(transaction_id).lower()
-    ):
-        logger.error(
-            "Viva transaction %s is a second payment on order %s, already "
-            "paid by %s: recorded in the ledger, order left as it is",
-            transaction_id,
-            order.id,
-            order.payment_id,
-        )
-        return None
-
-    # Guard: a stale or out-of-order Viva webhook must not un-refund or
-    # un-cancel an order that is already in a settled financial state.
-    # Viva does NOT guarantee delivery order.  COMPLETED is allowed
-    # through (idempotent — the PENDING→PROCESSING block below is gated
-    # on order.status so no double-shipment dispatch occurs).
-    _refund_or_cancel = {
-        PaymentStatus.REFUNDED,
-        PaymentStatus.PARTIALLY_REFUNDED,
-        PaymentStatus.CANCELED,
-    }
-    if order.payment_status in _refund_or_cancel:
-        logger.warning(
-            "Ignoring stale payment_created (Viva) for order %s: "
-            "payment_status already %s",
-            order.id,
-            order.payment_status,
-        )
-        return
-
-    # Capture previous state for audit log before mutating
-    previous_payment_status = order.payment_status
-
-    # Set all fields at once to avoid multiple DB writes
-    order.metadata["viva_transaction_id"] = transaction_id
-    order.payment_id = transaction_id
-    order.payment_status = PaymentStatus.COMPLETED
-    order.payment_method = "viva_wallet"
-    if not order.amount_due:
-        order.amount_due = order.calculate_order_total_amount()
-
-    update_fields = [
-        "metadata",
-        "payment_id",
-        "payment_status",
-        "payment_method",
-        "amount_due",
-        "amount_due_currency",
-    ]
-
-    if order.status == OrderStatus.PENDING:
-        # Mirror the Stripe handler's PR #7 suppression: the Viva
-        # webhook dispatches ``send_order_confirmation_email`` directly
-        # below — that already conveys "your order is being processed".
-        # Without this pre-stamp the post-save signal would fire a
-        # second PROCESSING email + toast within ms of the
-        # confirmation email.
-        OrderLifecycleService.suppress_customer_status_notifications(
-            order, OrderStatus.PROCESSING.value
-        )
-        order.status = OrderStatus.PROCESSING
-        order.status_updated_at = timezone.now()
-        update_fields += ["status", "status_updated_at"]
-
-    order.save(update_fields=update_fields)
-    if previous_payment_status != PaymentStatus.COMPLETED:
-        clear_locked_cart_for_order(order, cart)
-
-    OrderHistory.log_payment_update(
-        order=order,
-        previous_value={"payment_status": previous_payment_status},
-        new_value={
-            "payment_status": PaymentStatus.COMPLETED,
+        provider_code=VivaWalletPaymentProvider.code,
+        payment_method="viva_wallet",
+        payment_id=transaction_id,
+        captured=Money(verified_amount, order_total.currency),
+        cart=cart,
+        history_details={
             "payment_id": transaction_id,
             "provider": "viva_wallet",
         },
+        metadata={"viva_transaction_id": transaction_id},
+        charge_reference=booked.provider_reference if booked else None,
+        ids_ignore_case=True,
     )
-
-    from order.payments.payment_events import publish_payment_status
-
-    publish_payment_status(order)
-
     OrderLifecycleService.confirm(order)
-
-    # Enqueue the carrier's delivery-request creation. Provider-agnostic
-    # dispatch through the registry — Stripe's ``handle_payment_succeeded``
-    # uses the same hook. Without this call, ACS (and any future
-    # carrier) orders paid via Viva would never get their shipment task
-    # fired on payment success, leaving the order stuck in PROCESSING
-    # with no voucher / no parcel.
-    from shipping.services import ShippingService
-
-    ShippingService.dispatch_create_shipment_task(order)
+    if result in (SettleResult.ALREADY_SETTLED, SettleResult.MISMATCH):
+        return VivaWebhookEvent.OUTCOME_SKIPPED
+    return None
 
 
 def read_payment_created(

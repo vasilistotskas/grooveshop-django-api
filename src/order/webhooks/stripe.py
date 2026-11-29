@@ -151,7 +151,7 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
             metadata=intent_metadata,
         )
 
-    announce_stripe_payment_applied(outcome, payment_intent_id)
+    announce_stripe_payment_applied(outcome)
     record_stripe_fee_for_intent(payment_intent_id, latest_charge_id)
 
 
@@ -170,30 +170,20 @@ def handle_stripe_charge_fee(sender, **kwargs):
     record_stripe_charge_fee(event.data["object"])
 
 
-def announce_stripe_payment_applied(outcome, payment_intent_id: str) -> None:
-    """What follows a Stripe payment the order service handled: the history
-    row when it applied the payment, and the order's confirmation.
+def announce_stripe_payment_applied(outcome) -> None:
+    """What follows a Stripe payment the order service handled: the order's
+    confirmation (``OrderLifecycleService.confirm``).
 
     Shared by the webhook and by the polled-status path
-    (``handle_stripe_payment_polled``), which settles
-    through the same ``PaymentSettlementService.handle_payment_succeeded``. A stale
-    event or a repeat writes no history row, and still confirms an order
-    paid but not yet confirmed (``OrderLifecycleService.confirm``, which
-    leaves a confirmed, unpaid or canceled order as it is).
+    (``handle_stripe_payment_polled``), which settles through the same
+    ``PaymentSettlementService.handle_payment_succeeded``. A stale event or
+    a repeat still confirms an order paid but not yet confirmed, and
+    ``confirm`` leaves a confirmed, unpaid or canceled order as it is. The
+    payment's history row is written by the settlement itself.
     """
     if outcome is None:
         return
-    order = outcome.order
-    if outcome.applied:
-        OrderHistory.log_payment_update(
-            order=order,
-            previous_value={"payment_status": outcome.previous_payment_status},
-            new_value={
-                "payment_status": PaymentStatus.COMPLETED,
-                "payment_id": payment_intent_id,
-            },
-        )
-    OrderLifecycleService.confirm(order)
+    OrderLifecycleService.confirm(outcome.order)
 
 
 @receiver(
@@ -205,7 +195,7 @@ def handle_stripe_payment_polled(
 ) -> None:
     """A poll put a Stripe payment through the order service: announce it
     as the webhook announces its own."""
-    announce_stripe_payment_applied(outcome, payment_intent_id)
+    announce_stripe_payment_applied(outcome)
 
 
 @receiver(

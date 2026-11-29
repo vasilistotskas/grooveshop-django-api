@@ -15,7 +15,8 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from django.core.cache import cache
@@ -54,6 +55,9 @@ from order.signals import (
 )
 from pay_way.enum.settlement import PaySettlement
 from shipping.interfaces import order_detail_prefetches
+
+if TYPE_CHECKING:
+    from cart.models import Cart
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +103,18 @@ class PaymentEventOutcome:
     order: Order
     previous_payment_status: str
     applied: bool
+
+
+class SettleResult(StrEnum):
+    """What :meth:`PaymentSettlementService.settle_paid` did with a payment
+    a provider reported as made."""
+
+    APPLIED = "applied"
+    ALREADY_SETTLED = "already_settled"
+    PAYMENT_AFTER_CANCEL = "payment_after_cancel"
+    SECOND_PAYMENT = "second_payment"
+    STALE = "stale"
+    MISMATCH = "mismatch"
 
 
 class PaymentSettlementService:
@@ -747,6 +763,163 @@ class PaymentSettlementService:
         return row
 
     @classmethod
+    def settle_paid(
+        cls,
+        order: Order,
+        *,
+        provider_code: str,
+        payment_method: str,
+        payment_id: str,
+        captured: Money | None,
+        cart: Cart | None,
+        history_details: Mapping[str, str],
+        metadata: Mapping[str, Any],
+        charge_reference: str | None = None,
+        ids_ignore_case: bool = False,
+    ) -> SettleResult:
+        """The one rule for "the provider says *payment_id* was paid for
+        *order*", whichever provider and whichever event reported it.
+
+        The caller reads its own event and holds the order row and *cart*
+        locks; everything that follows is decided here, in this order:
+
+        1. *captured*, what the provider collected (``None`` when the event
+           does not say), goes on the ledger under *charge_reference*
+           (default *payment_id*) whatever state the order is in: the money
+           has moved.
+        2. The order is already settled by this very payment (a redelivery,
+           or a payment read back before its webhook): nothing more.
+        3. A charge on a CANCELED order is recorded and escalated, and ships
+           nothing (``record_payment_after_cancel``).
+        4. A second payment on an order another payment paid is left on the
+           ledger; the order keeps its first ``payment_id``.
+        5. A refunded or canceled payment status is final: a stale event
+           does not un-refund it.
+        6. What was collected must be what the order is for, or the order is
+           flagged for review and not paid.
+        7. Otherwise the order is paid: ``payment_status`` COMPLETED, the
+           cart's lines cleared, one payment history row, PENDING advanced
+           to PROCESSING without telling the customer (the confirmation is
+           their one message), the carrier's shipment requested while a
+           delivery is still ahead, and the payment status published.
+
+        *metadata* is written onto the order's metadata before anything
+        else and saved with it; *history_details* are the provider's fields
+        of the history row. Ids compare without regard to case when
+        *ids_ignore_case* (Viva's are GUIDs). The caller confirms the order
+        (``OrderLifecycleService.confirm``) after any result.
+        """
+        from order.models.history import OrderHistory
+        from order.payments.payment_events import publish_payment_status
+
+        def same(a: str | None, b: str) -> bool:
+            if ids_ignore_case:
+                return (a or "").lower() == str(b).lower()
+            return a == b
+
+        order.metadata = {**(order.metadata or {}), **metadata}
+
+        if captured is not None:
+            PaymentLedger.record_charge(
+                order,
+                amount=captured,
+                provider=provider_code,
+                reference=charge_reference or payment_id,
+            )
+
+        if order.payment_status == PaymentStatus.COMPLETED and same(
+            order.payment_id, payment_id
+        ):
+            logger.info(
+                "Payment %s already settled order %s", payment_id, order.id
+            )
+            order.save(update_fields=["metadata"])
+            return SettleResult.ALREADY_SETTLED
+
+        if cls.is_payment_after_cancel(order):
+            cls.record_payment_after_cancel(
+                order, payment_id=payment_id, payment_method=payment_method
+            )
+            publish_payment_status(order)
+            return SettleResult.PAYMENT_AFTER_CANCEL
+
+        if (
+            order.payment_status == PaymentStatus.COMPLETED
+            and order.payment_id
+            and not same(order.payment_id, payment_id)
+        ):
+            logger.error(
+                "Payment %s is a second payment on order %s, already paid "
+                "by %s: recorded in the ledger, order left as it is",
+                payment_id,
+                order.id,
+                order.payment_id,
+            )
+            order.save(update_fields=["metadata"])
+            return SettleResult.SECOND_PAYMENT
+
+        if order.payment_status in (
+            SETTLED_PAYMENT_STATUSES - {PaymentStatus.COMPLETED}
+        ):
+            logger.warning(
+                "Ignoring a payment event for order %s: payment_status "
+                "already %s",
+                order.id,
+                order.payment_status,
+            )
+            order.save(update_fields=["metadata"])
+            return SettleResult.STALE
+
+        expected = order.calculate_order_total_amount()
+        if captured is not None and (
+            captured.currency != expected.currency
+            or abs(captured.amount - expected.amount) > PAYMENT_AMOUNT_TOLERANCE
+        ):
+            cls.flag_payment_mismatch(
+                order,
+                payment_id=payment_id,
+                provider=provider_code,
+                observed=captured,
+                expected=expected,
+            )
+            publish_payment_status(order)
+            return SettleResult.MISMATCH
+
+        previous = order.payment_status
+        order.mark_as_paid(payment_id=payment_id, payment_method=payment_method)
+        order.save(update_fields=["metadata"])
+        if previous != PaymentStatus.COMPLETED:
+            clear_locked_cart_for_order(order, cart)
+
+        OrderHistory.log_payment_update(
+            order=order,
+            previous_value={"payment_status": previous},
+            new_value={
+                "payment_status": PaymentStatus.COMPLETED,
+                **history_details,
+            },
+        )
+
+        if order.status == OrderStatus.PENDING:
+            OrderLifecycleService.update_order_status(
+                order, OrderStatus.PROCESSING, silent_for_customer=True
+            )
+
+        if order.status in _SHIPMENT_DISPATCHABLE_STATUSES:
+            cls._dispatch_shipment_creation_task(order)
+        else:
+            logger.info(
+                "Not dispatching shipment creation for order %s: status is "
+                "%s, which has no delivery ahead of it",
+                order.id,
+                order.status,
+            )
+
+        publish_payment_status(order)
+        logger.info("Order %s marked as paid by %s", order.id, payment_id)
+        return SettleResult.APPLIED
+
+    @classmethod
     @transaction.atomic
     def handle_payment_succeeded(
         cls,
@@ -784,7 +957,6 @@ class PaymentSettlementService:
         from django.db.models import Prefetch
 
         from order.models.history import OrderHistory
-        from order.payments.payment_events import publish_payment_status
 
         # ``of=("self",)`` restricts the row lock to the Order table.
         # Without it Postgres rejects the query with ``FOR UPDATE cannot
@@ -836,125 +1008,19 @@ class PaymentSettlementService:
             )
             return None
 
-        PaymentLedger.record_charge(
-            order,
-            amount=captured,
-            provider=StripePaymentProvider.code,
-            reference=payment_intent_id,
-        )
-
         previous = order.payment_status
-        if cls.is_payment_after_cancel(order):
-            cls.record_payment_after_cancel(
-                order, payment_id=payment_intent_id, payment_method="stripe"
-            )
-            publish_payment_status(order)
-            return PaymentEventOutcome(order, previous, applied=False)
-
-        # A second payment on an order another intent already paid: booked
-        # above (and flagged by ``PaymentLedger.sync_overcharge`` when it
-        # takes the order past what it is for). The order keeps its first
-        # ``payment_id`` and is not confirmed again.
-        if (
-            order.payment_status == PaymentStatus.COMPLETED
-            and order.payment_id
-            and order.payment_id != payment_intent_id
-        ):
-            logger.error(
-                "PaymentIntent %s is a second payment on order %s, already "
-                "paid by %s: recorded in the ledger, order left as it is",
-                payment_intent_id,
-                order.id,
-                order.payment_id,
-            )
-            return PaymentEventOutcome(order, previous, applied=False)
-
-        # Guard: a stale or out-of-order "payment succeeded" event must not
-        # un-refund or un-cancel an order that is already in a settled state.
-        # Stripe does NOT guarantee event delivery order.  COMPLETED is
-        # allowed through (idempotent — mark_as_paid just writes COMPLETED
-        # again, and the PENDING→PROCESSING block below is gated on
-        # order.status so no double-shipment dispatch occurs).
-        _refund_or_cancel = {
-            PaymentStatus.REFUNDED,
-            PaymentStatus.PARTIALLY_REFUNDED,
-            PaymentStatus.CANCELED,
-        }
-        if order.payment_status in _refund_or_cancel:
-            logger.warning(
-                "Ignoring stale payment_succeeded for order %s: "
-                "payment_status already %s",
-                order.id,
-                order.payment_status,
-            )
-            return PaymentEventOutcome(order, previous, applied=False)
-
-        expected = order.calculate_order_total_amount()
-        if (
-            captured.currency != expected.currency
-            or abs(captured.amount - expected.amount) > PAYMENT_AMOUNT_TOLERANCE
-        ):
-            cls.flag_payment_mismatch(
-                order,
-                payment_id=payment_intent_id,
-                provider=StripePaymentProvider.code,
-                observed=captured,
-                expected=expected,
-            )
-            publish_payment_status(order)
-            return PaymentEventOutcome(order, previous, applied=False)
-
-        order.mark_as_paid(
-            payment_id=payment_intent_id, payment_method="stripe"
+        result = cls.settle_paid(
+            order,
+            provider_code=StripePaymentProvider.code,
+            payment_method="stripe",
+            payment_id=payment_intent_id,
+            captured=captured,
+            cart=locked_cart,
+            history_details={"payment_id": payment_intent_id},
+            metadata={},
         )
-        if previous != PaymentStatus.COMPLETED:
-            clear_locked_cart_for_order(order, locked_cart)
-
-        if order.status == OrderStatus.PENDING:
-            # The Stripe webhook handler dispatches
-            # ``send_order_confirmation_email`` immediately after this
-            # method returns — that email already conveys "we received
-            # your order, processing it now". Suppress this transition's
-            # status-update email + WS toast so the customer doesn't get
-            # back-to-back messages saying essentially the same thing.
-            # The COD path doesn't go through this method, so the
-            # PENDING → PROCESSING advance for COD voucher mints
-            # (AcsService._advance_pending_order_to_processing) keeps
-            # firing its email as before.
-            OrderLifecycleService.suppress_customer_status_notifications(
-                order, OrderStatus.PROCESSING.value
-            )
-            OrderLifecycleService.update_order_status(
-                order, OrderStatus.PROCESSING
-            )
-
-        # Enqueue provider-specific shipment creation after payment.
-        # ShippingService.dispatch_create_shipment_task wraps the
-        # delay() in transaction.on_commit so the worker only sees the
-        # committed row.
-        #
-        # Only for an order that still has a delivery ahead of it. The
-        # CANCELED early-return above exists because minting a courier
-        # shipment for a dead order is wrong (G0281), and an order that
-        # already SHIPPED, was DELIVERED, RETURNED or REFUNDED is just as
-        # done with its voucher. A duplicate provider success event — a
-        # different event id for the same intent is not caught by the
-        # webhook_processed_{event_id} flag — would otherwise re-enqueue
-        # carrier work against a finished order.
-        if order.status in _SHIPMENT_DISPATCHABLE_STATUSES:
-            cls._dispatch_shipment_creation_task(order)
-        else:
-            logger.info(
-                "Not dispatching shipment creation for order %s: status is "
-                "%s, which has no delivery ahead of it",
-                order.id,
-                order.status,
-            )
-
-        publish_payment_status(order)
-        logger.info("Order %s marked as paid successfully", order.id)
         return PaymentEventOutcome(
-            order, previous, applied=previous != PaymentStatus.COMPLETED
+            order, previous, applied=result is SettleResult.APPLIED
         )
 
     @classmethod

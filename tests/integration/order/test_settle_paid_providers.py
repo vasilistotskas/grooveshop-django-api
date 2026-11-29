@@ -7,8 +7,6 @@ payment-created event (``viva_settlement.handle_payment_created``). Each
 reads its own event; what follows is one rule, so each case below drives one
 provider against the same order and asserts the same outcome.
 
-The cases marked ``xfail(strict=True)`` pin a place where a path still
-differs from the others; the commit that unifies the rule removes the mark.
 """
 
 from __future__ import annotations
@@ -64,7 +62,7 @@ def _settle_stripe_intent(order: Order) -> None:
     outcome = PaymentSettlementService.handle_payment_succeeded(
         PAYMENT_ID, captured=owed
     )
-    announce_stripe_payment_applied(outcome, PAYMENT_ID)
+    announce_stripe_payment_applied(outcome)
 
 
 def _settle_stripe_session(order: Order) -> None:
@@ -228,15 +226,13 @@ class TestTheSameOutcomeForEveryProvider:
         dispatch.assert_not_called()
 
 
-class TestWhereThePathsStillDiffer:
-    """What the three paths do differently today; each is a case the
-    unifying change closes."""
+class TestWhatTheOldPathsDidDifferently:
+    """Each case was a place one path differed from the others; they now
+    share the rule."""
 
     def test_the_customer_is_told_once(self, provider):
         """PENDING to PROCESSING is silent for the customer: the
         confirmation says it, so the status toast must be suppressed."""
-        if provider == "stripe_session":
-            pytest.xfail("the checkout-session path does not suppress it")
         order = _order()
 
         with patch(DISPATCH):
@@ -246,11 +242,6 @@ class TestWhereThePathsStillDiffer:
         assert order.metadata.get("suppress_status_ws_PROCESSING") is True
 
     def test_a_repeat_requests_no_second_shipment(self, provider):
-        if provider == "stripe_intent":
-            pytest.xfail(
-                "the intent path has no already-settled-by-this-payment "
-                "short-circuit, so it re-enqueues the shipment"
-            )
         order = _order()
 
         with patch(DISPATCH) as dispatch:
@@ -261,8 +252,6 @@ class TestWhereThePathsStillDiffer:
         dispatch.assert_called_once()
 
     def test_no_shipment_for_an_order_with_no_delivery_ahead(self, provider):
-        if provider in {"stripe_session", "viva"}:
-            pytest.xfail("only the intent path gates the dispatch on status")
         order = _order(
             status=OrderStatus.SHIPPED, payment_status=PaymentStatus.FAILED
         )
@@ -274,7 +263,7 @@ class TestWhereThePathsStillDiffer:
 
     def test_the_mismatched_charge_is_booked_on_the_ledger(self, provider):
         """The money moved, so Stripe's paths book it and flag the order.
-        Viva refuses before booking: a decision, not yet changed."""
+        Viva refuses before booking, for now."""
         order = _order()
         short = order.calculate_order_total_amount() - Money(1, "EUR")
 
@@ -358,3 +347,46 @@ class TestAChargeInAnotherCurrency:
         )
         currencies = {str(row.amount.currency) for row in booked}
         assert currencies == (set() if provider == "viva" else {"USD"})
+
+
+class TestAVivaPaymentSeenAgain:
+    def test_a_redelivery_in_another_case_books_no_second_ledger_row(self):
+        order = _order()
+        guid = "3f2c9a10-aaaa-bbbb-cccc-0123456789ab"
+        order.payment_id = guid
+        order.save(update_fields=["payment_id"])
+
+        def settle(transaction_id):
+            with (
+                patch(DISPATCH) as dispatch,
+                patch(
+                    "order.payments.viva_settlement.verify_transaction",
+                    return_value=(
+                        PaymentStatus.COMPLETED,
+                        verified_payment(order, "OC1"),
+                    ),
+                ),
+            ):
+                handle_payment_created(
+                    order,
+                    {"StatusId": "F"},
+                    transaction_id,
+                    cart=locked_cart(order),
+                )
+            return dispatch
+
+        settle(guid)
+        order.refresh_from_db()
+        dispatch = settle(guid.upper())
+
+        dispatch.assert_not_called()
+        [charge] = order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        )
+        assert charge.provider_reference == guid
+        assert (
+            OrderHistory.objects.filter(
+                order=order, change_type="PAYMENT"
+            ).count()
+            == 1
+        )

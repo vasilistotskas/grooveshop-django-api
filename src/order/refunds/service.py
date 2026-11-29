@@ -30,6 +30,7 @@ from order.exceptions import (
     DisputeOpenError,
     PaymentError,
 )
+from order.models.history import OrderHistory
 from order.models.item import OrderItem
 from order.models.order import (
     Order,
@@ -134,6 +135,34 @@ class _ShareDeclined:
 
 
 class RefundService:
+    @staticmethod
+    def announce_reported_refund(
+        order: Order,
+        *,
+        previous_payment_status: str,
+        amount: Money,
+        refund_row: PaymentTransaction,
+        details: dict[str, object],
+    ) -> None:
+        """Announce a refund a provider's webhook reported and
+        :meth:`book_refund` took (``created``): the payment history entry,
+        then ``order_refunded`` once for its ledger row.
+
+        *previous_payment_status* is what ``order.payment_status`` was before
+        the booking; the entry's new status is read from the order. *details*
+        are the provider's own fields of the entry (the refund id, the
+        amount). A refund this app made is announced by
+        :meth:`book_share`, which has no history entry of its own.
+        """
+        OrderHistory.log_payment_update(
+            order=order,
+            previous_value={"payment_status": previous_payment_status},
+            new_value={"payment_status": order.payment_status, **details},
+        )
+        order_refunded.send(
+            sender=Order, order=order, amount=amount, refund=refund_row
+        )
+
     @staticmethod
     def book_refund(
         order: Order,

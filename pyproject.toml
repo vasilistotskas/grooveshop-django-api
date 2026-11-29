@@ -758,6 +758,12 @@ protected_modules = [
 allowed_importers = ["order.apps"]
 
 [[tool.importlinter.contracts]]
+name = "the Viva webhook is imported only by the URL conf and the order views"
+type = "protected"
+protected_modules = ["order.payments.webhooks.viva"]
+allowed_importers = ["core.urls", "order.views.order"]
+
+[[tool.importlinter.contracts]]
 name = "order's services import neither the tasks nor the refund reconciliation"
 type = "forbidden"
 source_modules = [

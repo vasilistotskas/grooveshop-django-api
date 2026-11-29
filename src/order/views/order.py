@@ -1322,7 +1322,7 @@ class OrderViewSet(BaseModelViewSet):
             ),
             legal_acceptance=legal_acceptance,
             expected_total=self._expected_total(validated_data),
-            expected_cart_digest=validated_data.get("expected_cart_digest"),
+            expected_cart_digest=validated_data["expected_cart_digest"],
             agent_checkout=agent_checkout,
         )
 

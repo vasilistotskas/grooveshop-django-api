@@ -26,7 +26,7 @@ from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
-from tests.utils.checkout import UNQUOTED, quoted_body
+from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -75,6 +75,7 @@ class TestOrderCreateSerializerValidation(APITestCase):
             "phone": "+306900000000",
             # Validated as a shape here; nothing is priced.
             "expected_total": {"amount": 1000, "currency": "EUR"},
+            "expected_cart_digest": UNQUOTED_DIGEST,
         }
         data.update(overrides)
         return data
@@ -96,6 +97,7 @@ class TestOrderCreateSerializerValidation(APITestCase):
             "region_id": self.region.alpha,
             "phone": "+306900000001",
             "expected_total": {"amount": 1000, "currency": "EUR"},
+            "expected_cart_digest": UNQUOTED_DIGEST,
         }
         data.update(overrides)
         return data
@@ -272,7 +274,11 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
         if expected_total is None:
             data = quoted_body(self.client, data, **headers)
         else:
-            data = {**data, "expected_total": expected_total}
+            data = {
+                **data,
+                "expected_total": expected_total,
+                "expected_cart_digest": UNQUOTED_DIGEST,
+            }
         return self.client.post(self.create_url, data, format="json", **headers)
 
     def _base_address(self):

@@ -1,10 +1,11 @@
-"""The total an order is created at, asked for the way a client asks.
+"""The total and cart an order is created at, asked for the way a client asks.
 
-Order creation requires ``expectedTotal``: the amount due the client
-showed the buyer, as ``POST /cart/quote`` returned it. A test that
-creates an order quotes it first, with the same inputs, and sends that
-total back, as the storefront and the agent gateway do. A test of the
-refusal (``total_changed``) sends another total on purpose.
+Order creation requires ``expectedTotal`` (the amount due the client
+showed the buyer) and ``expectedCartDigest`` (the cart it priced), as
+``POST /cart/quote`` returned them. A test that creates an order quotes
+it first, with the same inputs, and sends both back, as the storefront
+and the agent gateway do. A test of a refusal (``total_changed``,
+``cart_changed``) sends another on purpose.
 """
 
 from __future__ import annotations
@@ -15,7 +16,6 @@ from django.urls import reverse
 
 from b2b.services import B2BPricingService
 from order.checkout.quote import (
-    ExpectedTotal,
     OrderQuoteService,
     ShippingChoice,
 )
@@ -26,9 +26,10 @@ from shipping.enum import ShippingKind
 # serializer refuses): there is no quoted total to send, and creation
 # refuses the order before it compares one.
 UNQUOTED = {"amount": 0, "currency": "EUR"}
+UNQUOTED_DIGEST = "unquoted"
 
 
-def quoted_total(
+def _quote(
     cart,
     shipping_address: dict[str, Any],
     *,
@@ -36,27 +37,22 @@ def quoted_total(
     user=None,
     loyalty_points_to_redeem: int | None = None,
     gift_card_codes: list[str] | None = None,
-) -> ExpectedTotal:
-    """The ``expected_total`` for ``CheckoutService.create_order_from_cart``
-    called with these arguments: the quote of the same order, priced as
-    creation prices it (the cart's wholesale prices bound first)."""
+):
+    """The quote of the order ``CheckoutService.create_order_from_cart``
+    creates from these arguments, priced as creation prices it (the cart's
+    wholesale prices bound first)."""
     B2BPricingService.bind_cart(cart, user)
     quote = OrderQuoteService.quote(
         cart,
         user=user,
         email=shipping_address.get("email") or "",
         pay_way=pay_way,
-        shipping=ShippingChoice(
-            kind=shipping_address.get("shipping_kind"),
-            provider_code=shipping_address.get("shipping_provider_code"),
-            country_id=shipping_address.get("country_id"),
-            region_id=shipping_address.get("region_id"),
-        ),
+        shipping=ShippingChoice.of(shipping_address),
         loyalty_points=loyalty_points_to_redeem,
         gift_card_codes=gift_card_codes,
     )
     assert quote.expected_total is not None, "the order is not priced"
-    return quote.expected_total
+    return quote
 
 
 def quoted_body(client, body: dict[str, Any], **request) -> dict[str, Any]:
@@ -75,25 +71,33 @@ def quoted_body(client, body: dict[str, Any], **request) -> dict[str, Any]:
     }
     response = client.post(reverse("cart-quote"), quoted, **request)
     assert response.status_code == 200, response.json()
-    expected = response.json()["expectedTotal"]
-    assert expected is not None, "the order is not priced"
-    return {**body, "expectedTotal": expected}
+    quote = response.json()
+    assert quote["expectedTotal"] is not None, "the order is not priced"
+    return {
+        **body,
+        "expectedTotal": quote["expectedTotal"],
+        "expectedCartDigest": quote["cartDigest"],
+    }
 
 
 def priced(**creation) -> dict[str, Any]:
     """The arguments of ``CheckoutService.create_order_from_cart`` with the
-    ``expected_total`` a client would send for them (``quoted_total``),
-    unless they name one of their own."""
+    ``expected_total`` and ``expected_cart_digest`` a client would send for
+    them (``_quote``). The digest is compared before the total, so an order
+    that names a total of its own is refused as ``cart_changed`` unless it
+    names its digest too."""
     if "expected_total" in creation:
-        return creation
+        return {"expected_cart_digest": UNQUOTED_DIGEST, **creation}
+    quote = _quote(
+        creation["cart"],
+        creation["shipping_address"],
+        pay_way=creation["pay_way"],
+        user=creation.get("user"),
+        loyalty_points_to_redeem=creation.get("loyalty_points_to_redeem"),
+        gift_card_codes=creation.get("gift_card_codes"),
+    )
     return {
+        "expected_total": quote.expected_total,
+        "expected_cart_digest": quote.cart_digest,
         **creation,
-        "expected_total": quoted_total(
-            creation["cart"],
-            creation["shipping_address"],
-            pay_way=creation["pay_way"],
-            user=creation.get("user"),
-            loyalty_points_to_redeem=creation.get("loyalty_points_to_redeem"),
-            gift_card_codes=creation.get("gift_card_codes"),
-        ),
     }

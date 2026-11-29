@@ -672,10 +672,10 @@ class CartQuoteRequestSerializer(PickupPointSerializer):
     order-create body will carry, the email and the pickup point
     included, so the quote is the total that order is created at and its
     ``cartDigest`` the cart that order is made of. Send that
-    ``cartDigest`` back as ``expectedCartDigest`` on ``POST /api/v1/order``:
-    only then is the order refused when the cart changed since the quote
-    (409 ``cart_changed``, nothing created), a change at the same total
-    included.
+    ``cartDigest`` back as ``expectedCartDigest`` on ``POST /api/v1/order``,
+    which requires it: the order is refused when the cart changed since
+    the quote (409 ``cart_changed``, nothing created), a change at the
+    same total included.
     """
 
     pay_way_id = serializers.IntegerField(

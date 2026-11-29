@@ -39935,9 +39935,24 @@ components:
               items:
                 type: object
                 additionalProperties: true
+            documentKinds:
+              type: object
+              additionalProperties:
+                type: object
+                additionalProperties: true
+            templates:
+              type: array
+              items:
+                type: string
+            icons:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
           required:
           - hash
           - blocks
+          - icons
           additionalProperties: true
         limits:
           $ref: '#/components/schemas/CatalogueLimits'

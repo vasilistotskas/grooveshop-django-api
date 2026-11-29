@@ -265,8 +265,20 @@ class BuilderFeaturesSerializer(serializers.Serializer):
                 "type": "array",
                 "items": {"type": "object", "additionalProperties": True},
             },
+            "documentKinds": {
+                "type": "object",
+                "additionalProperties": {
+                    "type": "object",
+                    "additionalProperties": True,
+                },
+            },
+            "templates": {"type": "array", "items": {"type": "string"}},
+            "icons": {
+                "type": "array",
+                "items": {"type": "object", "additionalProperties": True},
+            },
         },
-        "required": ["hash", "blocks"],
+        "required": ["hash", "blocks", "icons"],
         "additionalProperties": True,
     }
 )

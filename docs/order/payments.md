@@ -109,6 +109,7 @@ Webhook handler:
 payment_intent.succeeded → handle_stripe_payment_succeeded
                  │
                  ├── webhook_processed_{event_id} idempotency guard
+                 │   (`already_processed` / `mark_processed`, `src/order/webhooks/idempotency.py`)
                  │
                  ├── PaymentSettlementService.handle_payment_succeeded(payment_intent_id, captured=amount_received)
                  │   ├── lock Cart before Order (order.payments.cart_clear, matching checkout)
@@ -296,7 +297,10 @@ row to free its credit.
 - A refund of a payment the ledger does not hold yet is REFUSED (an error, so
   Stripe redelivers it): the payment's own event may still be on its way.
 - Whatever the ledger records fires `order_refunded.send` with that row's
-  `amount`, partial refunds included ([§7.2](refund-execution.md)).
+  `amount`, partial refunds included ([§7.2](refund-execution.md)). A refund a
+  webhook reports is announced by `RefundService.announce_reported_refund`
+  (the payment history entry, then the signal), the same call the Viva
+  reversal makes.
 - `Order.status` is NOT auto-mutated (REFUNDED requires RETURNED first per the
   canonical table; that's a business call).
 - **`charge.refunded`** (`handle_stripe_charge_refunded`) books no order
@@ -352,7 +356,7 @@ Webhook handlers: `handle_stripe_dispute_created` and
 `handle_stripe_dispute_closed`
 (`src/order/webhooks/stripe.py`). Both find the
 order by the dispute's `payment_intent` and are guarded by the
-`webhook_processed_<event id>` metadata flag.
+`webhook_processed_<event id>` metadata flag (`src/order/webhooks/idempotency.py`).
 
 - **Opened** flags the order (`metadata["disputed"]`, `dispute_id`,
   `dispute_status`), writes a NOTE and emails staff

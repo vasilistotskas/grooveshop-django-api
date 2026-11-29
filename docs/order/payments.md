@@ -114,17 +114,18 @@ payment_intent.succeeded → handle_stripe_payment_succeeded
                  ├── PaymentSettlementService.handle_payment_succeeded(payment_intent_id, captured=amount_received)
                  │   ├── lock Cart before Order (order.payments.cart_clear, matching checkout)
                  │   ├── select_for_update on Order row
-                 │   ├── PaymentLedger.record_charge (CHARGE row, whatever state the order is in)
-                 │   ├── mark_as_paid → payment_status=COMPLETED
-                 │   ├── clear_locked_cart_for_order (inside transaction, on transition to paid)
-                 │   ├── suppress_customer_status_notifications(PROCESSING)
-                 │   ├── update_order_status(PROCESSING)
-                 │   └── _dispatch_shipment_creation_task (on_commit)
+                 │   └── settle_paid, the one rule every provider's paid event goes through:
+                 │       ├── PaymentLedger.record_charge (CHARGE row, whatever state the order is in)
+                 │       ├── already settled by this payment / charge on a CANCELED order /
+                 │       │   second payment / refunded or canceled status / amount differs: stop
+                 │       ├── mark_as_paid → payment_status=COMPLETED
+                 │       ├── clear_locked_cart_for_order (inside transaction, on transition to paid)
+                 │       ├── OrderHistory PAYMENT row (previous = the real prior status)
+                 │       ├── update_order_status(PROCESSING), silent for the customer
+                 │       └── _dispatch_shipment_creation_task (on_commit), only from PENDING or PROCESSING
                  │
                  │   └── returns PaymentEventOutcome(order, previous_payment_status, applied)
                  │
-                 │   only when outcome.applied:
-                 ├── OrderHistory PAYMENT row (previous = the real prior status)
                  └── OrderLifecycleService.confirm (claims confirmed_at once)
                        └── order_confirmed → confirmation email, staff email,
                            payment-confirmed note (on_commit, emails-and-notifications.md)
@@ -161,15 +162,21 @@ it books nothing and calls `PaymentSettlementService.report_payment_without_orde
   once. An intent bound with any other purpose (an old `cart` binding) is not
   one of ours and is only logged.
 
-**The collected amount must be the order's total.** `handle_payment_succeeded`
-(and the `checkout.session.completed` handler) compare what Stripe collected
+**One rule settles a paid event.** `PaymentSettlementService.settle_paid`
+(`src/order/payments/service.py`) is what `handle_payment_succeeded`, the
+`checkout.session.completed` handler and Viva's payment-created event
+(`viva_settlement.handle_payment_created`) all call after reading their own
+event: the guards, the transition and the side effects above are written
+once, and a rule added there reaches all three.
+
+**The collected amount must be the order's total.** `settle_paid` compares what Stripe collected
 with `order.calculate_order_total_amount()` (currency, and amount within
 `PAYMENT_AMOUNT_TOLERANCE`) before `mark_as_paid`. A charge that does not
 match is booked on the ledger (the money moved) but does not pay the order:
 `PaymentSettlementService.flag_payment_mismatch` stamps `AMOUNT_MISMATCH_FLAG` (which
 also keeps `auto_cancel_stuck_pending_orders` away from it), notes the order
-and mails `ops.payment_mismatch`; the Viva amount/currency refusals
-use the same function, and it flags a payment once: the same payment met
+and mails `ops.payment_mismatch`; Viva's amount mismatch goes the same way
+(booked, flagged), its currency refusal uses the same function, and it flags a payment once: the same payment met
 again while the order waits for that review (a read-back's next run, a
 refund of it, a redelivery) changes nothing and emails no one. The flag is
 never cleared, so while the order is

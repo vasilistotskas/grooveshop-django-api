@@ -313,3 +313,48 @@ class TestWhereThePathsStillDiffer:
             kind=PaymentTransactionKind.CHARGE
         ).exists()
         assert booked is (provider != "viva")
+
+
+class TestAChargeInAnotherCurrency:
+    """Pins today's behaviour: Stripe's paths book the charge before they
+    compare currencies; Viva refuses before booking."""
+
+    def test_the_order_is_not_paid_and_is_flagged(self, provider):
+        order = _order()
+        owed = order.calculate_order_total_amount()
+        foreign = Money(owed.amount, "USD")
+
+        with patch(DISPATCH), patch("emails.send.send_email"):
+            if provider == "stripe_intent":
+                PaymentSettlementService.handle_payment_succeeded(
+                    PAYMENT_ID, captured=foreign
+                )
+            elif provider == "stripe_session":
+                settle_checkout_session(
+                    order.pk,
+                    session_id="cs_usd",
+                    payment_intent_id=PAYMENT_ID,
+                    captured=foreign,
+                )
+            else:
+                with patch(
+                    "order.payments.viva_settlement.verify_transaction",
+                    return_value=(
+                        PaymentStatus.COMPLETED,
+                        verified_payment(order, "OC1", currency="USD"),
+                    ),
+                ):
+                    handle_payment_created(
+                        order,
+                        {"StatusId": "F"},
+                        PAYMENT_ID,
+                        cart=locked_cart(order),
+                    )
+
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.PENDING
+        booked = order.payment_transactions.filter(
+            kind=PaymentTransactionKind.CHARGE
+        )
+        currencies = {str(row.amount.currency) for row in booked}
+        assert currencies == (set() if provider == "viva" else {"USD"})

@@ -35,6 +35,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
+from order.payments.service import PaymentSettlementService
 from order.services import OrderService
 from order.signals.handlers import handle_stripe_payment_succeeded
 from order.tasks import alert_payment_without_order_task
@@ -126,7 +127,7 @@ def checkout():
 
 def _create_order(checkout, codes=None):
     with patch.object(
-        OrderService, "_dispatch_shipment_creation_task"
+        PaymentSettlementService, "_dispatch_shipment_creation_task"
     ) as dispatch:
         order = OrderService.create_order_from_cart(
             **priced(
@@ -344,12 +345,12 @@ class TestPaymentWithoutOrderAlert:
                 side_effect=RuntimeError("the send failed"),
             ),
             patch(
-                "order.services.cache.delete",
+                "order.payments.service.cache.delete",
                 side_effect=ConnectionError("redis is down"),
             ),
             pytest.raises(RuntimeError, match="the send failed"),
         ):
-            OrderService.alert_payment_without_order(
+            PaymentSettlementService.alert_payment_without_order(
                 payment_id, captured=Money(Decimal(50), "EUR")
             )
 

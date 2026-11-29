@@ -37,6 +37,7 @@ from order.models.item import OrderItem
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.stock_reservation import StockReservation
 from order.payments import payment_hold, stripe_settlement, viva_settlement
+from order.payments.service import PaymentSettlementService
 from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -591,7 +592,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
         repeat_req = checkout.request(pay_way=stripe_pw, extra={"user": user})
 
         outcomes, failures = self._barrier_race(
-            lambda: OrderService.handle_payment_succeeded(
+            lambda: PaymentSettlementService.handle_payment_succeeded(
                 "pi_race_settle_1", captured=total
             ),
             lambda: OrderService.create_order_from_cart(**repeat_req).pk,
@@ -696,7 +697,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
 
         def hold_settlement() -> None:
             with transaction.atomic():
-                OrderService.handle_payment_succeeded(
+                PaymentSettlementService.handle_payment_succeeded(
                     "pi_ordered_wait_1", captured=total
                 )
                 settled_uncommitted.set()
@@ -759,7 +760,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
 
         def hold_settlement() -> None:
             with transaction.atomic():
-                OrderService.handle_payment_succeeded(
+                PaymentSettlementService.handle_payment_succeeded(
                     "pi_extra_item_wait_1", captured=total
                 )
                 settled_uncommitted.set()

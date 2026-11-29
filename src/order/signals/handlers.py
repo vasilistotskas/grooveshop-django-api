@@ -56,9 +56,9 @@ from order.payments.payment_fees import (
 from order.payments.payment_ledger import (
     PaymentLedger,
 )
+from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_paid_checkout_session
 from order.refunds.service import RefundService
-from order.services import OrderService
 from order.signals import (
     order_canceled,
     order_completed,
@@ -767,7 +767,7 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
     # row and Stripe redelivers (G0231).
     intent_metadata = payment_intent.get("metadata")
     with transaction.atomic():
-        target = OrderService._order_target_for_stripe_intent(
+        target = PaymentSettlementService._order_target_for_stripe_intent(
             payment_intent_id, intent_metadata
         )
         if target is not None:
@@ -796,7 +796,7 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
                     order.metadata = {}
                 order.metadata[f"webhook_processed_{event_id}"] = True
                 order.save(update_fields=["metadata"])
-        outcome = OrderService.handle_payment_succeeded(
+        outcome = PaymentSettlementService.handle_payment_succeeded(
             payment_intent_id,
             captured=captured,
             metadata=intent_metadata,
@@ -827,7 +827,7 @@ def announce_stripe_payment_applied(outcome, payment_intent_id: str) -> None:
 
     Shared by the webhook and by the polled-status path
     (``handle_stripe_payment_polled``), which settles
-    through the same ``OrderService.handle_payment_succeeded``. A stale
+    through the same ``PaymentSettlementService.handle_payment_succeeded``. A stale
     event or a repeat writes no history row, and still confirms an order
     paid but not yet confirmed (``OrderLifecycleService.confirm``, which
     leaves a confirmed, unpaid or canceled order as it is).
@@ -937,7 +937,9 @@ def handle_stripe_payment_failed(sender, **kwargs):
         if already_processed:
             return
 
-        outcome = OrderService.handle_payment_failed(payment_intent_id)
+        outcome = PaymentSettlementService.handle_payment_failed(
+            payment_intent_id
+        )
 
         # A stale failure against a settled payment, or a repeat, must
         # not tell a customer who paid that their payment failed.

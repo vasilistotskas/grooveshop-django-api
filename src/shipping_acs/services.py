@@ -555,7 +555,7 @@ class AcsService:
             #
             # Such an order no longer waits for ACS either. It waits for
             # the shopper, and the payment that settles it dispatches the
-            # mint again (``OrderService.handle_payment_succeeded``), held
+            # mint again (``PaymentSettlementService.handle_payment_succeeded``), held
             # like any other while a hold is in force. Left stamped, the
             # sweep would send it tick after tick to be refused here.
             awaits_payment = shipment.order.awaits_online_payment
@@ -4072,7 +4072,7 @@ class AcsService:
         accounting matches the lifecycle.
         """
         from order.lifecycle.service import OrderLifecycleService
-        from order.services import OrderService
+        from order.payments.service import PaymentSettlementService
         from order.signals import order_paid
 
         order = getattr(shipment, "order", None)
@@ -4081,7 +4081,7 @@ class AcsService:
         # The status flip and the ledger row are one atomic step under the
         # order lock (``settle_cod_payment``); what follows is only run by
         # the call that settled it.
-        if not OrderService.settle_cod_payment(
+        if not PaymentSettlementService.settle_cod_payment(
             order,
             amount=shipment.cod_amount,
             provider=_COD_PAYMENT_METHOD,
@@ -4308,7 +4308,7 @@ class AcsService:
         else advances payment_status either; without this nudge the
         shopper sees "Εκκρεμεί" forever even after the voucher is live
         at ACS and the courier has been engaged. Online-paid orders
-        already reach PROCESSING via OrderService.handle_payment_
+        already reach PROCESSING via PaymentSettlementService.handle_payment_
         succeeded — the guard below makes that path a no-op rather
         than tripping the state-machine validator.
 

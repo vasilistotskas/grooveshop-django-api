@@ -84,7 +84,7 @@ def _settle_paid_checkout_session(
 ) -> None:
     from order.lifecycle.service import OrderLifecycleService
     from order.payments.payment_events import publish_payment_status
-    from order.services import OrderService
+    from order.payments.service import PaymentSettlementService
     from shipping.services import ShippingService
 
     order.metadata["stripe_checkout_session_id"] = session_id
@@ -104,8 +104,8 @@ def _settle_paid_checkout_session(
     # Before the settled guard: a canceled order's payment is
     # already settled, and behind the guard a real charge on it
     # was dropped with a WARNING. Never ships (G0281).
-    if OrderService.is_payment_after_cancel(order):
-        OrderService.record_payment_after_cancel(
+    if PaymentSettlementService.is_payment_after_cancel(order):
+        PaymentSettlementService.record_payment_after_cancel(
             order,
             payment_id=payment_intent_id,
             payment_method="stripe",
@@ -152,7 +152,7 @@ def _settle_paid_checkout_session(
     # delivery order, so a delayed checkout.session.completed
     # must never un-refund / un-cancel an order that already
     # reached a settled financial state. Mirrors
-    # OrderService.handle_payment_succeeded.
+    # PaymentSettlementService.handle_payment_succeeded.
     # COMPLETED is excluded on purpose: a "paid" event landing on
     # an already-completed order is a redelivery, and processing
     # it again is a harmless no-op rather than a regression.
@@ -179,7 +179,7 @@ def _settle_paid_checkout_session(
         captured.currency != expected.currency
         or abs(captured.amount - expected.amount) > PAYMENT_AMOUNT_TOLERANCE
     ):
-        OrderService.flag_payment_mismatch(
+        PaymentSettlementService.flag_payment_mismatch(
             order,
             payment_id=payment_intent_id,
             provider=StripePaymentProvider.code,
@@ -253,7 +253,7 @@ def settle_landed_payment(order: Order) -> LandedPayment:
     and say what Stripe holds (``LandedPayment``).
 
     A succeeded PaymentIntent is settled as a poll settles one
-    (``OrderService.settle_polled_completion``: the
+    (``PaymentSettlementService.settle_polled_completion``: the
     ``payment_intent.succeeded`` handler and its announcement). Otherwise
     the hosted Checkout Session the order recorded is read: opening one
     cancels the order's open intent and leaves its ``payment_id``, so a
@@ -277,12 +277,12 @@ def settle_landed_payment(order: Order) -> LandedPayment:
             logger.warning("PaymentIntent %s could not be read", payment_id)
             raise PaymentStatusUnavailableError(payment_id) from e
         if intent.status == "succeeded":
-            from order.services import OrderService
+            from order.payments.service import PaymentSettlementService
 
             received = money_from_minor_units(
                 intent.amount_received, intent.currency
             )
-            OrderService.settle_polled_completion(
+            PaymentSettlementService.settle_polled_completion(
                 order,
                 {
                     "amount": received.amount,
@@ -335,9 +335,9 @@ def _what_settled(
 ) -> LandedPayment:
     """``SETTLED`` once the payment Stripe took (*payment_id*, *captured*)
     left *order* paid or waiting for the store's review. One that settled
-    nothing is flagged for that review (``OrderService.flag_payment_mismatch``,
+    nothing is flagged for that review (``PaymentSettlementService.flag_payment_mismatch``,
     under the order's lock), never left for the next run to repeat."""
-    from order.services import OrderService
+    from order.payments.service import PaymentSettlementService
 
     order.refresh_from_db()
     if order.payment_status == PaymentStatus.COMPLETED or (
@@ -350,7 +350,7 @@ def _what_settled(
             locked.status == OrderStatus.PENDING
             and locked.payment_status != PaymentStatus.COMPLETED
         ):
-            OrderService.flag_payment_mismatch(
+            PaymentSettlementService.flag_payment_mismatch(
                 locked,
                 payment_id=payment_id,
                 provider=StripePaymentProvider.code,

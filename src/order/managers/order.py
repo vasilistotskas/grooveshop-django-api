@@ -94,7 +94,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         the provider refuses leaves the order canceled with its payment
         still COMPLETED; a canceled order refunded only in part still owes
         the rest. A charge that arrives after the cancel
-        (``OrderService.record_payment_after_cancel``) lands here too.
+        (``PaymentSettlementService.record_payment_after_cancel``) lands here too.
         """
         return self.filter(
             status=OrderStatus.CANCELED,

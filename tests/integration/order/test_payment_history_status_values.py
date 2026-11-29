@@ -16,7 +16,7 @@ from djstripe.models import Event
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models import OrderHistory
-from order.services import PaymentEventOutcome
+from order.payments.service import PaymentEventOutcome
 from order.signals.handlers import (
     handle_stripe_payment_failed,
     handle_stripe_payment_succeeded,
@@ -58,7 +58,7 @@ def test_payment_succeeded_history_uses_enum_values():
 
     with (
         patch(
-            "order.signals.handlers.OrderService.handle_payment_succeeded",
+            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded",
             # 3-D Secure: the intent was PROCESSING, not PENDING, and the
             # row must say so rather than assume where it came from.
             return_value=PaymentEventOutcome(
@@ -87,7 +87,7 @@ def test_payment_failed_history_uses_enum_values():
     order = _pending_order("pi_hist_fail")
 
     with patch(
-        "order.signals.handlers.OrderService.handle_payment_failed",
+        "order.signals.handlers.PaymentSettlementService.handle_payment_failed",
         return_value=PaymentEventOutcome(
             order, PaymentStatus.PENDING, applied=True
         ),

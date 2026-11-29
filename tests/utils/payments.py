@@ -12,7 +12,7 @@ CAPTURED = Money(Decimal("50.00"), "EUR")
 
 def captured_for(payment_id: str) -> Money:
     """What a provider collects for the order holding ``payment_id``: its
-    total. ``OrderService.handle_payment_succeeded`` refuses any other
+    total. ``PaymentSettlementService.handle_payment_succeeded`` refuses any other
     amount, so a test about something else settles with the right one. An
     unknown intent gets zero (the handler never reads it)."""
     from order.models.order import Order

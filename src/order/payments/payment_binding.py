@@ -5,9 +5,9 @@ we create carries three server-set metadata keys naming what it pays for, the
 thing itself and the tenant. Only the server writes them (Stripe metadata is
 set with the secret key at creation), so a shopper holding an intent id
 cannot present it for anything else. The webhook finds an order's intent by
-them (``OrderService.handle_payment_succeeded``), and a succeeded intent of
+them (``PaymentSettlementService.handle_payment_succeeded``), and a succeeded intent of
 ours that nothing carries alerts staff
-(``OrderService.report_payment_without_order``).
+(``PaymentSettlementService.report_payment_without_order``).
 """
 
 from __future__ import annotations

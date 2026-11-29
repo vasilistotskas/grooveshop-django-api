@@ -26,8 +26,8 @@ from order.models import OrderHistory
 from order.models.refund_attempt import RefundAttemptStatus
 from order.payments.payment import REFUND_ATTEMPT_METADATA_KEY
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
-from order.services import OrderService
 from order.signals.handlers import (
     handle_stripe_charge_refunded,
     handle_stripe_refund_failed,
@@ -380,7 +380,7 @@ class TestRefundWebhook:
         order = _order("pi_late_success_1")
         _deliver("re_late_success_1", "pi_late_success_1", 1500)
 
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_late_success_1", captured=CAPTURED
         )
 

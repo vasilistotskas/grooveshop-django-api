@@ -683,7 +683,7 @@ class ShippingCarrierInterface(ABC):
     ) -> None:
         """Enqueue the provider's create-shipment Celery task.
 
-        Called from ``OrderService.handle_payment_succeeded`` after a
+        Called from ``PaymentSettlementService.handle_payment_succeeded`` after a
         successful payment.  Default is a no-op so providers without
         an asynchronous create step (e.g. local-only fulfilment
         carriers) don't have to override.

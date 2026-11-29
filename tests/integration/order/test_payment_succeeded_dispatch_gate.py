@@ -23,7 +23,7 @@ import pytest
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.services import OrderService
+from order.payments.service import PaymentSettlementService
 from tests.utils.payments import captured_for
 
 pytestmark = pytest.mark.django_db
@@ -42,7 +42,7 @@ def _order(status, payment_status=PaymentStatus.COMPLETED):
 
 
 def _run():
-    return OrderService.handle_payment_succeeded(
+    return PaymentSettlementService.handle_payment_succeeded(
         "pi_dispatch_gate", captured=captured_for("pi_dispatch_gate")
     )
 

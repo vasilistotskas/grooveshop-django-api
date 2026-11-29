@@ -44,17 +44,17 @@ order_stored_value_returned = Signal()
 # release follows. ``chargeback`` is the ledger row.
 order_charged_back = Signal()
 # Dispatched when a poll of the provider put a Stripe payment through
-# ``OrderService.handle_payment_succeeded``
-# (``OrderService.get_payment_status``), with what that returned. Keyword
-# arguments: ``outcome`` (the ``PaymentEventOutcome``, or ``None`` when no
-# order holds the intent) and ``payment_intent_id``. The receiver announces
-# it as the webhook announces its own (``announce_stripe_payment_applied``).
+# ``PaymentSettlementService.handle_payment_succeeded``
+# (``PaymentSettlementService.get_payment_status``), with what that returned.
+# Keyword arguments: ``outcome`` (the ``PaymentEventOutcome``, or ``None``
+# when no order holds the intent) and ``payment_intent_id``. The receiver
+# announces it as the webhook announces its own (``announce_stripe_payment_applied``).
 # A signal and not a call, because the receivers import the service.
 order_stripe_payment_polled = Signal()
 # Dispatched when a succeeded Stripe intent of the store's own has no order
-# (``OrderService.report_payment_without_order``). Keyword arguments:
-# ``payment_id`` and ``captured`` (``Money``). The receiver queues the
-# alert. A signal and not a call, because the order services import no task.
+# (``PaymentSettlementService.report_payment_without_order``). Keyword
+# arguments: ``payment_id`` and ``captured`` (``Money``). The receiver queues
+# the alert. A signal and not a call, because the order services import no task.
 payment_without_order_found = Signal()
 # Dispatched the first time an order gets a tracking number / carrier.
 # Kept distinct from ``order_shipped`` (which fires on status transition

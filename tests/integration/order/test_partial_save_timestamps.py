@@ -34,7 +34,7 @@ from django.utils import timezone
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.services import OrderService
+from order.payments.service import PaymentSettlementService
 from order.tasks import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -117,7 +117,9 @@ class TestFailedPaymentKeepsItsGraceWindow:
         """
         order = self._order_placed_an_hour_ago()
 
-        failed = OrderService.handle_payment_failed("pi_grace_window_probe")
+        failed = PaymentSettlementService.handle_payment_failed(
+            "pi_grace_window_probe"
+        )
         assert failed is not None, "sanity: the service found the order"
 
         order.refresh_from_db()
@@ -141,7 +143,7 @@ class TestFailedPaymentKeepsItsGraceWindow:
         Guards against 'fixing' the window by making it unreachable.
         """
         order = self._order_placed_an_hour_ago()
-        OrderService.handle_payment_failed("pi_grace_window_probe")
+        PaymentSettlementService.handle_payment_failed("pi_grace_window_probe")
 
         # Age the FAILED state past the grace window.
         Order.objects.filter(pk=order.pk).update(

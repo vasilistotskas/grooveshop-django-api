@@ -19,8 +19,8 @@ from djstripe.models import Event
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
+from order.payments.service import PaymentSettlementService
 from order.payments.viva_settlement import handle_payment_created
-from order.services import OrderService
 from order.signals.handlers import (
     handle_stripe_checkout_completed,
     handle_stripe_payment_succeeded,
@@ -99,7 +99,9 @@ class TestStripePaymentIntentSucceeded:
         )
 
         for _ in range(2):
-            OrderService.handle_payment_succeeded("pi_rec_2", captured=CAPTURED)
+            PaymentSettlementService.handle_payment_succeeded(
+                "pi_rec_2", captured=CAPTURED
+            )
 
         assert len(_charges(order)) == 1
 
@@ -122,7 +124,9 @@ class TestStripePaymentIntentSucceeded:
             payment_status=payment_status,
         )
 
-        OrderService.handle_payment_succeeded("pi_rec_3", captured=CAPTURED)
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_rec_3", captured=CAPTURED
+        )
 
         assert [c.provider_reference for c in _charges(order)] == ["pi_rec_3"]
 
@@ -137,7 +141,9 @@ class TestStripePaymentIntentSucceeded:
         )
 
         with patch("emails.send.send_email"):
-            OrderService.handle_payment_succeeded("pi_rec_4", captured=CAPTURED)
+            PaymentSettlementService.handle_payment_succeeded(
+                "pi_rec_4", captured=CAPTURED
+            )
 
         [charge] = _charges(order)
         assert charge.amount == CAPTURED

@@ -3368,14 +3368,14 @@ class BoxNowService:
         Meta CAPI Purchase dispatch runs (COD orders are past the
         PENDING → PROCESSING transition that normally emits it).
         """
-        from order.services import OrderService
+        from order.payments.service import PaymentSettlementService
         from order.signals import order_paid
 
         order = shipment.order
         # The status flip and the ledger row are one atomic step under the
         # order lock (``settle_cod_payment``); ``order_paid`` is only sent
         # by the call that settled it.
-        if not OrderService.settle_cod_payment(
+        if not PaymentSettlementService.settle_cod_payment(
             order,
             amount=shipment.amount_to_be_collected,
             provider=_COD_PAYMENT_METHOD,

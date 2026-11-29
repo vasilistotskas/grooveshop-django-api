@@ -12,6 +12,7 @@ from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order, OrderItem
 from order.models.stock_log import StockLog
+from order.payments.service import PaymentSettlementService
 from order.services import OrderService
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
@@ -446,7 +447,7 @@ class TestTransactionFailuresRollbackCompletely:
                 with pytest.raises(
                     Exception, match="Order status update failed"
                 ):
-                    OrderService.handle_payment_succeeded(
+                    PaymentSettlementService.handle_payment_succeeded(
                         payment_intent_id,
                         captured=captured_for(payment_intent_id),
                     )

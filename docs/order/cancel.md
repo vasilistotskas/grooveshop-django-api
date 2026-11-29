@@ -313,7 +313,7 @@ locks stock.
 - **A payment that still arrives after the cancel** is not lost: Viva
   `viva_settlement.handle_payment_created` and Stripe `handle_payment_succeeded` /
   `checkout.session.completed` route it to
-  `OrderService.record_payment_after_cancel` ([§2.2](state-machines.md)): the
+  `PaymentSettlementService.record_payment_after_cancel` ([§2.2](state-machines.md)): the
   money is booked, the order stays CANCELED, ops is alerted and the order
   appears in "Canceled orders to refund". Stripe re-delivers a failed webhook
   for up to three days, and a late success is handled the same way.

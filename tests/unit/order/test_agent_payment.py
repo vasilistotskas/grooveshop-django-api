@@ -198,7 +198,7 @@ class ConfirmAgentPaymentEndpointTestCase(APITestCase):
     ) -> None:
         from cart.models import Cart, CartItem
         from order.models.item import OrderItem
-        from order.services import OrderService
+        from order.payments.service import PaymentSettlementService
         from product.factories.product import ProductFactory
 
         product = ProductFactory(num_images=0, num_reviews=0)
@@ -235,7 +235,7 @@ class ConfirmAgentPaymentEndpointTestCase(APITestCase):
 
         # Follow-up payment_intent.succeeded webhook must not remove the
         # remaining unit.
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_agent_clear_1", captured=total
         )
         self.assertEqual(cart.items.get(product=product).quantity, 1)

@@ -32,7 +32,10 @@ from giftcard.services import GiftCardService
 from order.emails import Overcharged, RefundFailed
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
-from order.services import PAYMENT_WITHOUT_ORDER_CLAIM_KEY, OrderService
+from order.payments.service import (
+    PAYMENT_WITHOUT_ORDER_CLAIM_KEY,
+    PaymentSettlementService,
+)
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
@@ -226,7 +229,7 @@ class TestPaymentAlerts:
         order = self._canceled_order()
         mail.outbox.clear()
 
-        OrderService.record_payment_after_cancel(
+        PaymentSettlementService.record_payment_after_cancel(
             order, payment_id="pi_3QxExample", payment_method="stripe"
         )
 
@@ -239,7 +242,7 @@ class TestPaymentAlerts:
             PAYMENT_WITHOUT_ORDER_CLAIM_KEY.format(payment_id="pi_3QxExample")
         )
 
-        OrderService.alert_payment_without_order(
+        PaymentSettlementService.alert_payment_without_order(
             "pi_3QxExample", captured=Money(Decimal("45.50"), "EUR")
         )
 
@@ -254,7 +257,7 @@ class TestPaymentAlerts:
         )
         mail.outbox.clear()
 
-        OrderService.flag_payment_mismatch(
+        PaymentSettlementService.flag_payment_mismatch(
             order,
             payment_id="pi_3QxExample",
             provider="Stripe",

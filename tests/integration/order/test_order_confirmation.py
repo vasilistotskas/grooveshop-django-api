@@ -33,6 +33,7 @@ from order.models.payment_transaction import PaymentTransaction
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_checkout_session
 from order.payments.viva_settlement import (
     VIVA_TRANSACTION_PAYMENT_CREATED,
@@ -40,7 +41,6 @@ from order.payments.viva_settlement import (
     handle_payment_created,
     read_payment_created,
 )
-from order.services import OrderService
 from order.signals import order_confirmed, order_created
 from order.signals.handlers import announce_stripe_payment_applied
 from order.tasks import auto_cancel_stuck_pending_orders
@@ -240,7 +240,7 @@ class TestConfirmedWhenThePaymentSettles:
         order = _created(_order(PayWayFactory.create_online_payment("stripe")))
         Order.objects.filter(pk=order.pk).update(payment_id="pi_declined")
 
-        outcome = OrderService.handle_payment_failed("pi_declined")
+        outcome = PaymentSettlementService.handle_payment_failed("pi_declined")
 
         assert outcome.applied
         order.refresh_from_db()
@@ -256,7 +256,7 @@ class TestConfirmedWhenThePaymentSettles:
         the failure told no one, the success confirms the order once."""
         order = _created(_order(PayWayFactory.create_online_payment("stripe")))
         Order.objects.filter(pk=order.pk).update(payment_id="pi_retry")
-        OrderService.handle_payment_failed("pi_retry")
+        PaymentSettlementService.handle_payment_failed("pi_retry")
         assert _calls(published, "confirmation") == 0
 
         Order.objects.filter(pk=order.pk).update(
@@ -372,7 +372,7 @@ class TestAPaidOrderLeftUnconfirmedHealsItself:
                 "shipping.services.ShippingService.dispatch_create_shipment_task"
             ):
                 for _ in range(2):
-                    outcome = OrderService.handle_payment_succeeded(
+                    outcome = PaymentSettlementService.handle_payment_succeeded(
                         "pi_heal", captured=order.calculate_order_total_amount()
                     )
                     assert not outcome.applied
@@ -395,7 +395,7 @@ class TestAPaidOrderLeftUnconfirmedHealsItself:
                 return_value=provider,
             ):
                 for _ in range(2):
-                    OrderService.get_payment_status(
+                    PaymentSettlementService.get_payment_status(
                         Order.objects.get(pk=order.pk)
                     )
 

@@ -758,6 +758,7 @@ allowed_importers = ["order.apps"]
 name = "order's services import neither the tasks nor the refund reconciliation"
 type = "forbidden"
 source_modules = [
+    "order.checkout.legal_acceptance",
     "order.checkout.service",
     "order.lifecycle.service",
     "order.payments.service",

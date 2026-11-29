@@ -117,12 +117,12 @@ def _catalogue() -> storefront.Catalogue:
 def offered_catalogue() -> dict[str, Any]:
     """What this store's documents are validated against, for an AI app
     that writes them: the storefront's catalogue as it answered it, less
-    the blocks whose store feature is off or unknown here (a save would
-    refuse them, ``feature_disabled`` / ``unknown_feature``), and the
-    limits from settings that a document is held to, and its languages:
-    the one a draft's settings are written in (``base``) and those its
-    ``i18n`` overlay may hold (``overlays``), the platform's, whatever
-    the store's own default language. Refused like a save when the
+    the blocks whose store feature is off or unknown here (a save refuses
+    introducing one, ``feature_disabled`` / ``unknown_feature``; a stored
+    one is kept), and the limits from settings that a document is held to,
+    and its languages: the one a draft's settings are written in
+    (``base``) and those its ``i18n`` overlay may hold (``overlays``), the
+    platform's, whatever the store's own default language. Refused like a save when the
     storefront cannot answer."""
     catalogue = _catalogue()
 

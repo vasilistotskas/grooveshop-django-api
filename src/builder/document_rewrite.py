@@ -147,6 +147,8 @@ def _validates(
         i18n=i18n,
         catalogue=catalogue,
         feature_on=known_feature_on,
+        # Deliberately empty: a catalogue or platform mismatch stops a
+        # rewrite, and nothing is kept (docs/builder/documents.md).
         kept={},
     )
     return validated is not None
@@ -247,6 +249,8 @@ def _rewritten(
         i18n=new_i18n,
         catalogue=catalogue,
         feature_on=known_feature_on,
+        # Deliberately empty: a catalogue or platform mismatch stops a
+        # rewrite, and nothing is kept (docs/builder/documents.md).
         kept={},
     )
     if validated is None:

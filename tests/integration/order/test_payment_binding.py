@@ -280,7 +280,9 @@ class TestTheReverseAndTheOtherIntentKinds:
 
         from djstripe.models import Event
 
-        from order.signals.handlers import handle_stripe_payment_succeeded
+        from order.payments.webhooks.stripe import (
+            handle_stripe_payment_succeeded,
+        )
 
         purchase = _buy_gift_card(stripe, Decimal("25.00"))
         OrderFactory(payment_id=purchase.payment_id, num_order_items=0)

@@ -14,4 +14,5 @@ class OrderConfig(AppConfig):
     verbose_name = _("Orders")
 
     def ready(self):
+        import order.payments.webhooks.stripe
         import order.signals.handlers  # noqa

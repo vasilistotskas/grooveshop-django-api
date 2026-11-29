@@ -37,7 +37,7 @@ from order.factories import OrderFactory
 from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.service import PaymentSettlementService
-from order.signals.handlers import handle_stripe_payment_succeeded
+from order.payments.webhooks.stripe import handle_stripe_payment_succeeded
 from order.tasks.email import alert_payment_without_order_task
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory

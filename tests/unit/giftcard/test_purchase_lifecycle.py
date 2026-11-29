@@ -145,7 +145,7 @@ class TestExpiryReminders:
 
 class TestVivaPurchaseWebhookBranch:
     def _event(self, purchase, event_type_id, status_id="F"):
-        from order.views.viva_webhook import (
+        from order.payments.webhooks.viva import (
             _process_gift_card_purchase_event,
         )
 
@@ -247,7 +247,7 @@ class TestVivaPurchaseWebhookBranch:
 
     def _reversal(self, purchase, refund_id=None):
         """Viva's documented 1797 for a refund of this purchase's payment."""
-        from order.views.viva_webhook import (
+        from order.payments.webhooks.viva import (
             _process_gift_card_purchase_event,
         )
 
@@ -289,7 +289,7 @@ class TestVivaPurchaseWebhookBranch:
     def test_reversal_without_a_transaction_id_voids_nothing(
         self, enable_gift_cards
     ):
-        from order.views.viva_webhook import (
+        from order.payments.webhooks.viva import (
             _process_gift_card_purchase_event,
         )
 

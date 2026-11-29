@@ -2,7 +2,7 @@
 (``EventTypeId`` 1796) runs, and the only code that marks an order paid by
 Viva.
 
-Two things reach it. The webhook (``order.views.viva_webhook``) with the
+Two things reach it. The webhook (``order.payments.webhooks.viva``) with the
 transaction Viva announced, and :func:`settle_landed_payment` with each
 transaction Viva lists as paid for one of the order's payment orders, when
 the webhook may never have landed: before ``auto_cancel_stuck_pending_orders``

@@ -29,8 +29,8 @@ from order.payments.payment_fees import (
     record_stripe_fee_for_intent,
 )
 from order.payments.payment_ledger import PaymentLedger
-from order.signals.handlers import handle_stripe_charge_fee
-from order.views.viva_webhook import (
+from order.payments.webhooks.stripe import handle_stripe_charge_fee
+from order.payments.webhooks.viva import (
     VIVA_TRANSACTION_PRICE_CALCULATED,
     _handle_transaction_price_calculated,
     _process_event_in_tenant,
@@ -510,7 +510,7 @@ class TestStripeFee:
         with (
             _synced(175),
             patch(
-                "order.signals._tenant._resolve_event_schema",
+                "order.payments.webhooks.stripe_tenant._resolve_event_schema",
                 return_value="public",
             ),
         ):

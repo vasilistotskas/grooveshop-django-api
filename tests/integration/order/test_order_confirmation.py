@@ -41,8 +41,8 @@ from order.payments.viva_settlement import (
     handle_payment_created,
     read_payment_created,
 )
+from order.payments.webhooks.stripe import announce_stripe_payment_applied
 from order.signals import order_confirmed, order_created
-from order.signals.handlers import announce_stripe_payment_applied
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart

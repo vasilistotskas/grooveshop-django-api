@@ -43,7 +43,7 @@ ALLOWED: dict[str, tuple[str, Counter[tuple[str, str]]]] = {
     # Every read is an argument to ``logger.info`` / ``logger.warning``
     # (they print REMOTE_ADDR, X-Forwarded-For and X-Real-IP); none feeds
     # a decision. The decisions in this module use ``client_ip_or_peer``.
-    "src/order/views/viva_webhook.py": (
+    "src/order/payments/webhooks/viva.py": (
         "log lines only, decides nothing",
         Counter(
             {

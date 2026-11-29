@@ -48990,10 +48990,11 @@ components:
             type: integer
             minimum: 0
           description: The draft revision of each named document as its person reviewed
-            it (`draftRevision`), keyed by document. When sent it names exactly the
-            documents, and a draft that moved since is refused with 409 `revision_conflict`.
+            it (`draftRevision`), keyed by document. It names exactly the documents,
+            and a draft that moved since is refused with 409 `revision_conflict`.
       required:
       - documents
+      - revisions
     PreviewResolveRequest:
       type: object
       properties:
@@ -52777,10 +52778,11 @@ components:
             type: integer
             minimum: 0
           description: The draft revision of each named document as its person reviewed
-            it (`draftRevision`), keyed by document. When sent it names exactly the
-            documents, and a draft that moved since is refused with 409 `revision_conflict`.
+            it (`draftRevision`), keyed by document. It names exactly the documents,
+            and a draft that moved since is refused with 409 `revision_conflict`.
       required:
       - documents
+      - revisions
     PublishedIndex:
       type: object
       description: '``GET published``: the chrome and the list of pages.'
@@ -53818,10 +53820,11 @@ components:
             type: integer
             minimum: 0
           description: The draft revision of each named document as its person reviewed
-            it (`draftRevision`), keyed by document. When sent it names exactly the
-            documents, and a draft that moved since is refused with 409 `revision_conflict`.
+            it (`draftRevision`), keyed by document. It names exactly the documents,
+            and a draft that moved since is refused with 409 `revision_conflict`.
       required:
       - documents
+      - revisions
       - scheduledFor
     SchemaPropertyEnum:
       enum:

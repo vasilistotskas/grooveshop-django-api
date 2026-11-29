@@ -135,12 +135,11 @@ class PreviewLinkWriteSerializer(serializers.Serializer):
     )
     revisions = serializers.DictField(
         child=serializers.IntegerField(min_value=0),
-        required=False,
         help_text=(
             "The draft revision of each named document as its person "
-            "reviewed it (`draftRevision`), keyed by document. When sent it "
-            "names exactly the documents, and a draft that moved since is "
-            "refused with 409 `revision_conflict`."
+            "reviewed it (`draftRevision`), keyed by document. It names "
+            "exactly the documents, and a draft that moved since is refused "
+            "with 409 `revision_conflict`."
         ),
     )
 
@@ -497,12 +496,11 @@ class PublishWriteSerializer(serializers.Serializer):
     )
     revisions = serializers.DictField(
         child=serializers.IntegerField(min_value=0),
-        required=False,
         help_text=(
             "The draft revision of each named document as its person "
-            "reviewed it (`draftRevision`), keyed by document. When sent it "
-            "names exactly the documents, and a draft that moved since is "
-            "refused with 409 `revision_conflict`."
+            "reviewed it (`draftRevision`), keyed by document. It names "
+            "exactly the documents, and a draft that moved since is refused "
+            "with 409 `revision_conflict`."
         ),
     )
 
@@ -561,12 +559,11 @@ class ScheduleWriteSerializer(serializers.Serializer):
     )
     revisions = serializers.DictField(
         child=serializers.IntegerField(min_value=0),
-        required=False,
         help_text=(
             "The draft revision of each named document as its person "
-            "reviewed it (`draftRevision`), keyed by document. When sent it "
-            "names exactly the documents, and a draft that moved since is "
-            "refused with 409 `revision_conflict`."
+            "reviewed it (`draftRevision`), keyed by document. It names "
+            "exactly the documents, and a draft that moved since is refused "
+            "with 409 `revision_conflict`."
         ),
     )
 

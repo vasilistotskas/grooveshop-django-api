@@ -17,6 +17,7 @@ from builder import staff_session
 from core import tickets
 from tenant.enum import StaffTokenScope, TenantMembershipRole
 from tenant.models import PlatformStaffToken, UserTenantMembership
+from tests.utils.builder import reviewed_now
 from tests.utils.staff import store_staff
 
 pytestmark = pytest.mark.django_db
@@ -307,7 +308,10 @@ class TestTheToken:
             ),
             client.post(
                 reverse("builder:publish"),
-                {"documents": ["template:home"]},
+                {
+                    "documents": ["template:home"],
+                    "revisions": reviewed_now("template:home"),
+                },
                 format="json",
             ),
             client.post(
@@ -317,6 +321,7 @@ class TestTheToken:
                     "scheduledFor": (
                         timezone.now() + timedelta(days=1)
                     ).isoformat(),
+                    "revisions": reviewed_now("template:home"),
                 },
                 format="json",
             ),

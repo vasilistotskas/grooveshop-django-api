@@ -23,7 +23,13 @@ from builder.storefront import clear_catalogue_cache
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import StaffTokenScope, TenantMembershipRole
 from tenant.models import PlatformStaffToken, UserTenantMembership
-from tests.utils.builder import FakeCatalogue, document, hero, section
+from tests.utils.builder import (
+    FakeCatalogue,
+    document,
+    hero,
+    reviewed_now,
+    section,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -66,7 +72,11 @@ def _publish(schema: str, documents: dict[str, dict]) -> None:
                 i18n={},
                 expected_revision=0,
             )
-        services.publish(_Publisher(), keys=list(documents))
+        services.publish(
+            _Publisher(),
+            keys=list(documents),
+            reviewed=reviewed_now(*documents),
+        )
 
 
 @pytest.fixture

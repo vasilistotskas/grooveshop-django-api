@@ -281,17 +281,14 @@ def _check_revision(document: BuilderDocument, expected: int) -> None:
 
 
 def check_reviewed(
-    documents: Sequence[BuilderDocument], reviewed: Mapping[str, int] | None
+    documents: Sequence[BuilderDocument], reviewed: Mapping[str, int]
 ) -> None:
     """Refuse to publish, schedule or share a draft that moved since its
     person reviewed it: *reviewed* is each document's ``draftRevision`` as
     they saw it, and must name exactly *documents*. An AI app's save that
     lands between the person's last look and their click is then theirs to
     see first (409 ``revision_conflict``), never released in their name.
-    The caller holds the documents' locks. ``None`` checks nothing, while
-    the editor that sends it is not yet live (#856)."""
-    if reviewed is None:
-        return
+    The caller holds the documents' locks."""
     if set(reviewed) != {document.key for document in documents}:
         raise DocumentInvalid(
             [
@@ -716,8 +713,8 @@ def validated_drafts(
     keys: Sequence[str],
     catalogue: storefront.Catalogue,
     *,
+    reviewed: Mapping[str, int],
     lock: bool = True,
-    reviewed: Mapping[str, int] | None = None,
 ) -> tuple[list[BuilderDocument], dict[str, validation.Validated]]:
     """The locked documents of *keys* with every draft validated in full,
     references included. One problem anywhere is a ``DocumentInvalid``
@@ -876,8 +873,8 @@ def publish(
     user: Any,
     *,
     keys: Iterable[str],
+    reviewed: Mapping[str, int],
     note: str = "",
-    reviewed: Mapping[str, int] | None = None,
 ) -> PublishResult:
     """Release the drafts of *keys* together, or none of them.
 

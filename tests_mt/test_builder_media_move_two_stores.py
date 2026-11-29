@@ -25,7 +25,14 @@ from builder.management.commands.migrate_builder_media import Command
 from builder.models import BuilderDocument, BuilderRewriteRun
 from builder.storefront import clear_catalogue_cache
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
-from tests.utils.builder import TEXT, FakeCatalogue, _schema, document, section
+from tests.utils.builder import (
+    TEXT,
+    FakeCatalogue,
+    _schema,
+    document,
+    reviewed_now,
+    section,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -108,7 +115,7 @@ def stores(mt_tenant, mt_tenant_b):
                 i18n={},
                 expected_revision=0,
             )
-            services.publish(_Staff(), keys=[HOME])
+            services.publish(_Staff(), keys=[HOME], reviewed=reviewed_now(HOME))
     return assets
 
 

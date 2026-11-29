@@ -308,3 +308,17 @@ def document(*sections: tuple[str, dict[str, Any]]) -> dict[str, Any]:
 
 def hero(title: str = "Welcome", **settings: Any) -> dict[str, Any]:
     return section("hero@2", {"title": title, **settings})
+
+
+def reviewed_now(*keys: str) -> dict[str, int]:
+    """The ``reviewed`` revisions a person who looked at the current drafts
+    of *keys* sends with a publish, schedule or share (the editor's
+    ``draftRevision`` of each). A key with no document is left out, so the
+    call still meets the refusal it is testing."""
+    from builder.models import BuilderDocument
+
+    return dict(
+        BuilderDocument.objects.filter(key__in=keys).values_list(
+            "key", "draft_revision"
+        )
+    )

@@ -52,6 +52,7 @@ from shipping_acs.tasks import (
     alert_unremitted_cod_payouts,
     check_stale_acs_shipments,
 )
+from tests.utils.builder import reviewed_now
 from tests.utils.golden import assert_golden, snapshot
 from tests.utils.staff import (
     bind_store_tenant,
@@ -393,6 +394,7 @@ class TestBuilderAlerts:
             schedule = scheduling.schedule_publish(
                 admin,
                 keys=["template:home"],
+                reviewed=reviewed_now("template:home"),
                 when=NOW + timedelta(hours=1),
                 note="Spring sale",
             )

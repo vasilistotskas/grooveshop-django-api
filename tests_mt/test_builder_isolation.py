@@ -20,7 +20,7 @@ from django_tenants.utils import schema_context
 from builder import published, services
 from builder.storefront import clear_catalogue_cache
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
-from tests.utils.builder import FakeCatalogue, document, section
+from tests.utils.builder import FakeCatalogue, document, reviewed_now, section
 
 HOME = "template:home"
 
@@ -59,7 +59,7 @@ def _publish(text: str) -> None:
         i18n={},
         expected_revision=0,
     )
-    services.publish(staff, keys=[HOME])
+    services.publish(staff, keys=[HOME], reviewed=reviewed_now(HOME))
 
 
 @pytest.mark.django_db

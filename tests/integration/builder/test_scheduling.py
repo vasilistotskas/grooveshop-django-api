@@ -27,7 +27,7 @@ from builder.tasks import run_due_publishes
 from product.factories.product import ProductFactory
 from tenant.models import Tenant
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero
+from tests.utils.builder import document, hero, reviewed_now
 from tests.utils.sql_locks import document_lock_statements, in_key_order
 
 pytestmark = pytest.mark.django_db
@@ -73,7 +73,11 @@ class TestScheduling:
         before = Tenant.objects.get(pk=tenant.pk).cache_generation
 
         schedule = scheduling.schedule_publish(
-            admin, keys=[HOME], when=soon(), note="launch"
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=soon(),
+            note="launch",
         )
 
         assert schedule.status == ScheduleStatus.PENDING
@@ -100,7 +104,9 @@ class TestScheduling:
         save(admin)
 
         with pytest.raises(DocumentInvalid) as caught:
-            scheduling.schedule_publish(admin, keys=[HOME], when=when())
+            scheduling.schedule_publish(
+                admin, keys=[HOME], reviewed=reviewed_now(HOME), when=when()
+            )
 
         assert issue_codes(caught.value) == {code}
         assert not BuilderScheduledPublish.objects.exists()
@@ -109,21 +115,30 @@ class TestScheduling:
         save(admin, productId=987654)
 
         with pytest.raises(DocumentInvalid) as caught:
-            scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+            scheduling.schedule_publish(
+                admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+            )
 
         assert issue_codes(caught.value) == {"reference_not_found"}
 
     def test_something_must_change_and_something_must_be_named(self, admin):
         save(admin)
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         with pytest.raises(DocumentInvalid) as same:
-            scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+            scheduling.schedule_publish(
+                admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+            )
         with pytest.raises(DocumentInvalid) as none:
-            scheduling.schedule_publish(admin, keys=[], when=soon())
+            scheduling.schedule_publish(
+                admin, keys=[], reviewed=reviewed_now(), when=soon()
+            )
         with pytest.raises(NotFoundError):
             scheduling.schedule_publish(
-                admin, keys=["template:missing"], when=soon()
+                admin,
+                keys=["template:missing"],
+                reviewed=reviewed_now("template:missing"),
+                when=soon(),
             )
 
         assert issue_codes(same.value) == {"nothing_to_publish"}
@@ -132,10 +147,14 @@ class TestScheduling:
     def test_the_number_waiting_is_limited(self, admin, settings):
         settings.BUILDER_MAX_PENDING_SCHEDULES = 1
         save(admin)
-        scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
 
         with pytest.raises(DocumentInvalid) as caught:
-            scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+            scheduling.schedule_publish(
+                admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+            )
 
         assert issue_codes(caught.value) == {"too_many_schedules"}
 
@@ -143,14 +162,18 @@ class TestScheduling:
         save(admin)
 
         with pytest.raises(PermissionDenied):
-            scheduling.schedule_publish(staff, keys=[HOME], when=soon())
+            scheduling.schedule_publish(
+                staff, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+            )
 
     def test_frozen_versions_are_not_pruned_while_pending(
         self, admin, settings
     ):
         settings.BUILDER_UNRELEASED_CHECKPOINTS_KEPT = 0
         save(admin)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
         revision = 1
         for n in range(3):
             revision = save(admin, f"v{n}", revision).draft_revision
@@ -166,7 +189,11 @@ class TestExecuting:
     ):
         save(admin, "Spring")
         schedule = scheduling.schedule_publish(
-            admin, keys=[HOME], when=soon(), note="spring"
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=soon(),
+            note="spring",
         )
         due(schedule)
         before = Tenant.objects.get(pk=tenant.pk).cache_generation
@@ -190,7 +217,9 @@ class TestExecuting:
 
     def test_it_locks_its_documents_in_key_order(self, admin):
         save(admin, "Spring")
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
         due(schedule)
 
         with CaptureQueriesContext(connection) as queries:
@@ -204,7 +233,9 @@ class TestExecuting:
         self, admin
     ):
         save(admin, "Scheduled")
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
         save(admin, "Edited after", revision=1)
         due(schedule)
 
@@ -222,7 +253,9 @@ class TestExecuting:
 
     def test_it_is_not_released_before_its_time(self, admin):
         save(admin)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
 
         assert scheduling.execute(schedule.pk) is None
         assert scheduling.run_due() == {"due": 0, "published": 0}
@@ -230,7 +263,9 @@ class TestExecuting:
 
     def test_it_runs_once_however_often_it_is_swept(self, admin):
         save(admin)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
         due(schedule)
 
         first = scheduling.run_due()
@@ -243,7 +278,11 @@ class TestExecuting:
 
     def test_the_sweep_is_a_task_per_store(self, admin):
         save(admin)
-        due(scheduling.schedule_publish(admin, keys=[HOME], when=soon()))
+        due(
+            scheduling.schedule_publish(
+                admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+            )
+        )
 
         result = run_due_publishes.apply().get()
 
@@ -253,10 +292,12 @@ class TestExecuting:
 
     def test_several_due_schedules_go_in_order_each_on_its_own(self, admin):
         save(admin, "One")
-        first = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        first = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
         save(admin, "Two", revision=1)
         second = scheduling.schedule_publish(
-            admin, keys=[HOME], when=soon(hours=2)
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon(hours=2)
         )
         due(first)
         BuilderScheduledPublish.objects.filter(pk=second.pk).update(
@@ -275,7 +316,9 @@ class TestExecuting:
     ):
         product = ProductFactory(active=True)
         save(admin, productId=product.pk)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
         product.delete()
         due(schedule)
 
@@ -296,7 +339,10 @@ class TestExecuting:
             admin, key="page:about", draft=banner, i18n={}, expected_revision=0
         )
         schedule = scheduling.schedule_publish(
-            admin, keys=["page:about"], when=soon()
+            admin,
+            keys=["page:about"],
+            reviewed=reviewed_now("page:about"),
+            when=soon(),
         )
         services.delete_page(
             admin, key="page:about", expected_revision=page.draft_revision
@@ -310,8 +356,10 @@ class TestExecuting:
 
     def test_something_published_meanwhile_leaves_nothing_to_do(self, admin):
         save(admin)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
-        services.publish(admin, keys=[HOME])
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         due(schedule)
 
         scheduling.execute(schedule.pk)
@@ -325,7 +373,9 @@ class TestExecuting:
 class TestCancelAndMove:
     def test_a_cancelled_schedule_never_runs(self, admin):
         save(admin)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
 
         scheduling.cancel(admin, pk=schedule.pk)
         due(schedule)
@@ -337,7 +387,9 @@ class TestCancelAndMove:
 
     def test_it_can_be_moved_until_it_runs(self, admin):
         save(admin)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
         later = soon(hours=5)
 
         moved = scheduling.reschedule(admin, pk=schedule.pk, when=later)
@@ -350,7 +402,9 @@ class TestCancelAndMove:
 
     def test_one_that_has_run_or_been_cancelled_cannot_be_changed(self, admin):
         save(admin)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
         due(schedule)
         scheduling.execute(schedule.pk)
 
@@ -363,7 +417,9 @@ class TestCancelAndMove:
 
     def test_staff_cannot_cancel_or_move(self, admin, staff):
         save(admin)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
 
         with pytest.raises(PermissionDenied):
             scheduling.cancel(staff, pk=schedule.pk)
@@ -386,7 +442,11 @@ class TestApi:
 
         response = client.post(
             reverse("builder:schedule-list"),
-            {"documents": [HOME], "scheduledFor": local.isoformat()},
+            {
+                "documents": [HOME],
+                "scheduledFor": local.isoformat(),
+                "revisions": reviewed_now(HOME),
+            },
             format="json",
         )
 
@@ -406,7 +466,12 @@ class TestApi:
         when = (timezone.now() + timedelta(days=3)).isoformat()
         created = client.post(
             reverse("builder:schedule-list"),
-            {"documents": [HOME], "scheduledFor": when, "note": "n"},
+            {
+                "documents": [HOME],
+                "scheduledFor": when,
+                "note": "n",
+                "revisions": reviewed_now(HOME),
+            },
             format="json",
         ).json()
         url = reverse("builder:schedule-detail", kwargs={"pk": created["id"]})
@@ -438,6 +503,7 @@ class TestApi:
                 "scheduledFor": (
                     timezone.now() - timedelta(hours=1)
                 ).isoformat(),
+                "revisions": reviewed_now(HOME),
             },
             format="json",
         )
@@ -460,6 +526,7 @@ class TestApi:
                 "scheduledFor": (
                     timezone.now() + timedelta(days=1)
                 ).isoformat(),
+                "revisions": reviewed_now(HOME),
             },
             format="json",
         )
@@ -475,7 +542,9 @@ def test_two_sweeps_at_once_make_one_release(admin):
     from django.db import connection
 
     save(admin)
-    schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+    schedule = scheduling.schedule_publish(
+        admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+    )
     due(schedule)
 
     def sweep() -> int | None:
@@ -496,7 +565,9 @@ class TestFailureReachesAPerson:
     def failing(self, admin):
         product = ProductFactory(active=True)
         save(admin, productId=product.pk)
-        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        schedule = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
         product.delete()
         due(schedule)
         return schedule
@@ -521,7 +592,11 @@ class TestFailureReachesAPerson:
         from django.core import mail
 
         save(admin)
-        due(scheduling.schedule_publish(admin, keys=[HOME], when=soon()))
+        due(
+            scheduling.schedule_publish(
+                admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+            )
+        )
         mail.outbox.clear()
 
         scheduling.run_due()

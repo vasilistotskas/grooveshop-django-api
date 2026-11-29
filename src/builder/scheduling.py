@@ -96,8 +96,8 @@ def schedule_publish(
     *,
     keys: Iterable[str],
     when: datetime,
+    reviewed: Mapping[str, int],
     note: str = "",
-    reviewed: Mapping[str, int] | None = None,
 ) -> BuilderScheduledPublish:
     """Release the drafts of *keys* together at *when*.
 

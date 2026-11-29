@@ -20,7 +20,7 @@ from builder.errors import BuilderError
 from builder.models import MediaAsset
 from builder.storefront import clear_catalogue_cache
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
-from tests.utils.builder import FakeCatalogue, document, hero
+from tests.utils.builder import FakeCatalogue, document, hero, reviewed_now
 
 pytestmark = pytest.mark.django_db
 
@@ -95,7 +95,9 @@ def test_a_links_media_is_not_reachable_from_another_store(
             i18n={},
             expected_revision=0,
         )
-        _link, token = preview_links.create(_Staff(), keys=[HOME])
+        _link, token = preview_links.create(
+            _Staff(), keys=[HOME], reviewed=reviewed_now(HOME)
+        )
 
     url = reverse("builder:preview-media", kwargs={"token": token})
     on_a = TenantClient(mt_tenant).get(url, {"ids": str(asset.pk)})

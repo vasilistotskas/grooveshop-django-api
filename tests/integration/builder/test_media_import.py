@@ -23,7 +23,7 @@ from tests.integration.builder.test_media import (
     upload,
     upload_file,
 )
-from tests.utils.builder import document, hero
+from tests.utils.builder import document, hero, reviewed_now
 
 pytestmark = pytest.mark.django_db
 
@@ -416,7 +416,7 @@ class TestSharedPreviewMedia:
         )
         token = client.post(
             reverse("builder:preview-link-list"),
-            {"documents": [HOME]},
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
             format="json",
         ).json()["token"]
         return token, used, unused

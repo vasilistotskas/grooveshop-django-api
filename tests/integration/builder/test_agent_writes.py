@@ -45,7 +45,7 @@ from tenant.enum import TenantMembershipRole
 from tenant.models import TenantDomain
 from tenant.staff_actors import agent_client
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero, section
+from tests.utils.builder import document, hero, reviewed_now, section
 from tests.utils.openapi import assert_matches_response
 from tests.utils.staff import store_staff
 from tests.utils.store_settings import switch_store_settings
@@ -219,7 +219,7 @@ class TestAnAiWriteIsCreditedToTheApp:
 
     def test_a_discard_keeps_the_draft_it_throws_away(self, admin, app):
         save(admin, "one", 0)
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         save(admin, "two", 1)
 
         response = bearer(app, admin).post(
@@ -242,7 +242,7 @@ class TestAnAiWriteIsCreditedToTheApp:
         self, admin, app
     ):
         save(admin, "one", 0)
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         client = bearer(app, admin)
         for step in range(3):
             revision = BuilderDocument.objects.get(key=HOME).draft_revision
@@ -283,10 +283,15 @@ class TestAnAiWriteIsCreditedToTheApp:
 def world(admin) -> dict[str, Any]:
     """A release, a newer draft, a pending schedule and a page."""
     save(admin, "one", 0)
-    release = services.publish(admin, keys=[HOME]).release
+    release = services.publish(
+        admin, keys=[HOME], reviewed=reviewed_now(HOME)
+    ).release
     save(admin, "two", 1)
     schedule = scheduling.schedule_publish(
-        admin, keys=[HOME], when=timezone.now() + timedelta(days=1)
+        admin,
+        keys=[HOME],
+        reviewed=reviewed_now(HOME),
+        when=timezone.now() + timedelta(days=1),
     )
     services.save_draft(
         admin,
@@ -303,7 +308,12 @@ def later() -> str:
 
 
 REFUSED = {
-    "publish": lambda w: ("post", "builder:publish", {}, {"documents": [HOME]}),
+    "publish": lambda w: (
+        "post",
+        "builder:publish",
+        {},
+        {"documents": [HOME], "revisions": reviewed_now(HOME)},
+    ),
     "publish a version": lambda w: (
         "post",
         "builder:version-publish",
@@ -326,7 +336,11 @@ REFUSED = {
         "post",
         "builder:schedule-list",
         {},
-        {"documents": [HOME], "scheduledFor": later()},
+        {
+            "documents": [HOME],
+            "scheduledFor": later(),
+            "revisions": reviewed_now(HOME),
+        },
     ),
     "reschedule": lambda w: (
         "patch",
@@ -524,7 +538,9 @@ class TestPeopleAreUnchanged:
 
         saved = put(editor, "mine", 0)
         published = editor.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
 
         assert saved.status_code == status.HTTP_200_OK
@@ -787,7 +803,7 @@ class TestAnAppSharesAPreview:
 
         response = bearer(app, admin).post(
             reverse("builder:preview-link-list"),
-            {"documents": [HOME]},
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
             format="json",
         )
 
@@ -813,7 +829,7 @@ class TestAnAppSharesAPreview:
 
         response = api_as(admin).post(
             reverse("builder:preview-link-list"),
-            {"documents": [HOME]},
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
             format="json",
         )
 
@@ -825,7 +841,7 @@ class TestAnAppsPreviewLinks:
     def _share(self, client: APIClient):
         return client.post(
             reverse("builder:preview-link-list"),
-            {"documents": [HOME]},
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
             format="json",
         )
 
@@ -833,7 +849,7 @@ class TestAnAppsPreviewLinks:
         save(admin, "mine", 0)
         persons = api_as(admin).post(
             reverse("builder:preview-link-list"),
-            {"documents": [HOME]},
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
             format="json",
         )
         assert persons.status_code == status.HTTP_201_CREATED
@@ -897,7 +913,7 @@ class TestAnAppsPreviewLinks:
         refused = self._share(client)
         person = api_as(admin).post(
             reverse("builder:preview-link-list"),
-            {"documents": [HOME]},
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
             format="json",
         )
 

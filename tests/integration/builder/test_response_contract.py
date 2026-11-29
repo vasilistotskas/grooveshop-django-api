@@ -23,7 +23,7 @@ from builder.models import (
 )
 from builder.serializers import PublishProblemSerializer
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero
+from tests.utils.builder import document, hero, reviewed_now
 from tests.utils.openapi import assert_matches_response, validate_against
 
 pytestmark = [
@@ -67,11 +67,15 @@ class TestReleases:
         self, admin, client, openapi_schema
     ):
         published = client.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
         change(admin, "two")
         client.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
         rolled = client.post(
             reverse("builder:rollback"),
@@ -107,7 +111,10 @@ class TestSchedules:
         self, admin, client, openapi_schema
     ):
         pending = scheduling.schedule_publish(
-            admin, keys=[HOME], when=timezone.now() + timedelta(hours=2)
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=timezone.now() + timedelta(hours=2),
         )
         BuilderScheduledPublish.objects.filter(pk=pending.pk).update(
             scheduled_for=timezone.now() - timedelta(minutes=1)
@@ -115,7 +122,10 @@ class TestSchedules:
         scheduling.run_due()
         change(admin, "two")
         later = scheduling.schedule_publish(
-            admin, keys=[HOME], when=timezone.now() + timedelta(hours=3)
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=timezone.now() + timedelta(hours=3),
         )
 
         listed = client.get(reverse("builder:schedule-list"))
@@ -134,7 +144,10 @@ class TestSchedules:
         self, admin, client, openapi_schema, wanted
     ):
         done = scheduling.schedule_publish(
-            admin, keys=[HOME], when=timezone.now() + timedelta(hours=2)
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=timezone.now() + timedelta(hours=2),
         )
         BuilderScheduledPublish.objects.filter(pk=done.pk).update(
             scheduled_for=timezone.now() - timedelta(minutes=1)
@@ -142,7 +155,10 @@ class TestSchedules:
         scheduling.run_due()
         change(admin, "two")
         waiting = scheduling.schedule_publish(
-            admin, keys=[HOME], when=timezone.now() + timedelta(hours=3)
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=timezone.now() + timedelta(hours=3),
         )
 
         listed = client.get(
@@ -164,7 +180,9 @@ class TestProblems:
 
     def publish_once(self, client):
         client.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
 
     def test_a_check_with_nothing_to_publish_matches_the_schema(
@@ -193,7 +211,9 @@ class TestProblems:
         self.publish_once(client)
 
         refused = client.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
 
         assert refused.status_code == status.HTTP_400_BAD_REQUEST
@@ -262,11 +282,15 @@ class TestInvalidDocumentIsTyped:
 
     def test_a_publish(self, client, openapi_schema):
         client.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
 
         refused = client.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
 
         self.refusal_matches(
@@ -284,6 +308,7 @@ class TestInvalidDocumentIsTyped:
                 "scheduledFor": (
                     timezone.now() - timedelta(days=1)
                 ).isoformat(),
+                "revisions": reviewed_now(HOME),
             },
             format="json",
         )
@@ -314,10 +339,16 @@ class TestInvalidDocumentIsTyped:
 class TestAFailedScheduleListsTypedProblems:
     def test_failure_matches_the_schema(self, admin, client, openapi_schema):
         failed = scheduling.schedule_publish(
-            admin, keys=[HOME], when=timezone.now() + timedelta(hours=2)
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=timezone.now() + timedelta(hours=2),
         )
         later = scheduling.schedule_publish(
-            admin, keys=[HOME], when=timezone.now() + timedelta(hours=3)
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=timezone.now() + timedelta(hours=3),
         )
         BuilderScheduledPublish.objects.filter(pk=failed.pk).update(
             status=ScheduleStatus.FAILED,
@@ -393,7 +424,10 @@ class TestEveryErrorStatusIsTyped:
 
     def test_a_schedule_that_is_no_longer_pending_is_a_409(self, admin, client):
         schedule = scheduling.schedule_publish(
-            admin, keys=[HOME], when=timezone.now() + timedelta(hours=2)
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=timezone.now() + timedelta(hours=2),
         )
         url = path_of("builder:schedule-detail", pk=schedule.pk)
         client.delete(url)

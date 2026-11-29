@@ -14,8 +14,7 @@ TOTAL_CHANGED_CODE = "total_changed"
 # The ``code`` of an order create refused because the request's
 # ``expectedCartDigest`` is not the cart digest computed now (409): the
 # order would be made of something else than what the buyer was shown.
-# Sent only to a request carrying ``expectedCartDigest``, under
-# ``error.type`` ``invalid_order_data``, until the storefront in
+# Sent under ``error.type`` ``invalid_order_data``, until the storefront in
 # production lists it (as ``TOTAL_CHANGED_CODE``, #755).
 CART_CHANGED_CODE = "cart_changed"
 

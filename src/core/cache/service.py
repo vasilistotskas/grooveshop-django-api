@@ -232,10 +232,12 @@ class CacheService:
         if surface.purges_builder_documents and not dry_run:
             from builder import data_purge
 
-            for batch in data_purge.batches(data_purge.take()):
+            for batch in data_purge.batches(data_purge.claim()):
                 documents_result = nuxt_client.request_purge(
                     [], builder_documents=batch
                 )
+                if not documents_result.error:
+                    data_purge.settle(batch)
                 result.nuxt_matched += documents_result.matched
                 result.nuxt_deleted += documents_result.deleted
                 result.nuxt_blocked += documents_result.blocked

@@ -249,6 +249,23 @@ class TestOnce:
 
         assert mail.outbox == []
 
+    def test_a_run_killed_during_the_send_leaves_the_order_for_the_next(
+        self, customer
+    ):
+        """A stamp set before the mail would lose it with the worker."""
+        order = delivered(customer, [product("alpha")])
+
+        with patch(
+            "order.tasks.periodic.send_email",
+            side_effect=SystemExit("worker terminated"),
+        ):
+            with pytest.raises(SystemExit):
+                send_review_request_emails.run()
+
+        assert not stamped(order)
+        assert send_review_request_emails.run()["sent"] == 1
+        assert stamped(order)
+
 
 class TestWhatIsAskedFor:
     def test_each_product_links_straight_to_its_review_form(self, customer):

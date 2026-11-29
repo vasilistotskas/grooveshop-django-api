@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Iterable
 from typing import Any, cast
 
 from django.conf import settings
@@ -208,6 +208,18 @@ if redis.call('TTL', KEYS[1]) < 0 then
   redis.call('EXPIRE', KEYS[1], ARGV[1])
 end
 return value
+"""
+
+# ``CustomCache.claim_set``: everything pending moves into the in-flight set
+# in one step, and the whole in-flight set (what an earlier, dead claimer left
+# there too) comes back.
+_CLAIM_SET = """
+redis.call('SUNIONSTORE', KEYS[2], KEYS[2], KEYS[1])
+redis.call('DEL', KEYS[1])
+if redis.call('EXISTS', KEYS[2]) == 1 then
+  redis.call('EXPIRE', KEYS[2], ARGV[1])
+end
+return redis.call('SMEMBERS', KEYS[2])
 """
 
 # ``CustomCache.uncount``: a counter whose window ended is left alone, and
@@ -544,22 +556,35 @@ class CustomCache(RedisCache):
             self.make_key(key), *members
         )
 
-    def pop_set(self, key: str) -> frozenset[str]:
-        """Atomically read and delete the Redis set at ``key``.
+    def claim_set(self, key: str, timeout: int) -> frozenset[str]:
+        """Claim the Redis set at ``key`` for work that may be cut short.
 
-        One MULTI, so a member added concurrently is either returned now
-        or left for the next reader — never dropped. Raises on a Redis
+        Moves every pending member into the in-flight set beside it and
+        returns that whole set, in ONE Redis script: members an earlier
+        claimer left in flight (its task was cancelled, killed or lost)
+        come back too, so whoever runs next does the work. A member added to
+        ``key`` meanwhile is left pending for the next claim. The claimer
+        calls :meth:`settle_claim` once the work is done; until then the
+        members survive in Redis for ``timeout`` seconds. Raises on a Redis
         error, like ``add_to_set``.
         """
         name = self.make_key(key)
-        pipe = self._cache.get_client(key, write=True).pipeline(
-            transaction=True
+        claimed = self._cache.get_client(key, write=True).eval(
+            _CLAIM_SET, 2, name, f"{name}:in-flight", timeout
         )
-        pipe.smembers(name)
-        pipe.delete(name)
-        members, _ = pipe.execute()
         return frozenset(
-            m.decode("utf-8") if isinstance(m, bytes) else m for m in members
+            m.decode("utf-8") if isinstance(m, bytes) else m for m in claimed
+        )
+
+    def settle_claim(self, key: str, members: Iterable[str]) -> None:
+        """Drop ``members`` from the in-flight set of ``key``: their work is
+        done. Only those, so what another claimer added stays. Raises on a
+        Redis error, like ``add_to_set``."""
+        ordered = list(members)
+        if not ordered:
+            return
+        self._cache.get_client(key, write=True).srem(
+            f"{self.make_key(key)}:in-flight", *ordered
         )
 
     def lock(self, key: str, *, timeout: float) -> Lock:

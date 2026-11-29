@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest import mock
 
 import pytest
+import requests
 
 from builder import data_purge
 from core.cache import nuxt as nuxt_client
@@ -56,7 +57,8 @@ class TestTheSurface:
     def test_the_queued_documents_go_in_batches_of_64(self, _configured):
         documents = [f"page:p{i:03d}" for i in range(70)]
         with (
-            mock.patch.object(data_purge, "take", return_value=documents),
+            mock.patch.object(data_purge, "claim", return_value=documents),
+            mock.patch.object(data_purge, "settle") as settle,
             mock.patch("core.cache.nuxt.requests.post") as post,
         ):
             post.return_value.json.return_value = {
@@ -74,10 +76,26 @@ class TestTheSurface:
         assert [len(batch) for batch in sent] == [64, 6]
         assert [d for batch in sent for d in batch] == documents
         assert report.total_nuxt == 2
+        assert [c.args[0] for c in settle.call_args_list] == [
+            documents[:64],
+            documents[64:],
+        ]
+
+    def test_a_batch_nuxt_refused_stays_claimed(self, _configured):
+        documents = ["page:a", "page:b"]
+        with (
+            mock.patch.object(data_purge, "claim", return_value=documents),
+            mock.patch.object(data_purge, "settle") as settle,
+            mock.patch("core.cache.nuxt.requests.post") as post,
+        ):
+            post.side_effect = requests.ConnectionError("nuxt down")
+            CacheService.purge(["builder_documents"])
+
+        settle.assert_not_called()
 
     def test_a_dry_run_takes_nothing(self, _configured):
         with (
-            mock.patch.object(data_purge, "take") as take,
+            mock.patch.object(data_purge, "claim") as take,
             mock.patch("core.cache.nuxt.requests.post") as post,
         ):
             CacheService.purge(["builder_documents"], dry_run=True)

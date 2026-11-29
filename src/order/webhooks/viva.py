@@ -1256,7 +1256,6 @@ def _handle_reversal_created(
     )
     from order.payments.payment_ledger import PaymentLedger
     from order.refunds.service import RefundService
-    from order.signals import order_refunded
 
     logger.info(
         "Viva Wallet reversal created for order %s",
@@ -1320,21 +1319,16 @@ def _handle_reversal_created(
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
 
-    OrderHistory.log_payment_update(
-        order=order,
-        previous_value={
-            "payment_status": previous_payment_status,
-        },
-        new_value={
-            "payment_status": order.payment_status,
+    RefundService.announce_reported_refund(
+        order,
+        previous_payment_status=previous_payment_status,
+        amount=refund,
+        refund_row=refund_row,
+        details={
             "refund_id": transaction_id,
             "amount": str(refunded),
             "provider": "viva_wallet",
         },
-    )
-
-    order_refunded.send(
-        sender=Order, order=order, amount=refund, refund=refund_row
     )
 
     # An order never confirmed must not stay PENDING with a refunded

@@ -3,6 +3,28 @@
 
 
 
+## v3.283.0 (2026-11-29)
+
+### Bug fixes
+
+* fix(celery): cancel tasks that lose the broker, and keep claimed work recoverable until it is done (#868)
+
+Closes #862. ([`836b84c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/836b84cec87d0a4e4885fd37462d6d61e79e0c2c))
+
+### Features
+
+* feat(order): require expectedCartDigest on order creation (#870)
+
+Release 2 of #755. ([`8da87e5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8da87e55029533ec4e1fdf96ad16e1dc566b2e1c))
+
+## v3.282.1 (2026-11-29)
+
+### Refactoring
+
+* refactor(order): Stripe receivers and the Viva webhook into order/webhooks (#869)
+
+Closes #573. ([`0b22b40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0b22b401794574d3b4fb5d93942c25a9c5d1f364))
+
 ## v3.282.0 (2026-11-29)
 
 ### Chores

@@ -36,7 +36,6 @@ from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_paid_checkout_session
 from order.refunds.service import RefundService
 from order.signals import (
-    order_refunded,
     order_stripe_payment_polled,
     payment_without_order_found,
 )
@@ -44,6 +43,7 @@ from order.tasks.email import (
     alert_payment_without_order_task,
     send_dispute_notification_email,
 )
+from order.webhooks.idempotency import already_processed, mark_processed
 from order.webhooks.stripe_tenant import with_tenant_schema_from_event
 from tenant.celery import dispatch_on_commit
 
@@ -138,21 +138,12 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
                 .first()
             )
             if order:
-                if order.metadata and order.metadata.get(
-                    f"webhook_processed_{event_id}"
-                ):
-                    logger.info(
-                        "Webhook %s already processed for order %s, skipping",
-                        event_id,
-                        order.id,
-                    )
+                if already_processed(order, event_id):
                     # The payment this event reports may be on an order still
                     # unconfirmed: confirm it (a no-op otherwise).
                     OrderLifecycleService.confirm(order)
                     return
-                if not order.metadata:
-                    order.metadata = {}
-                order.metadata[f"webhook_processed_{event_id}"] = True
+                mark_processed(order, event_id)
                 order.save(update_fields=["metadata"])
         outcome = PaymentSettlementService.handle_payment_succeeded(
             payment_intent_id,
@@ -267,7 +258,7 @@ def handle_stripe_payment_failed(sender, **kwargs):
         # A customer who has moved on to a retry (payment_id already
         # overwritten with the new intent) must not get a second
         # failure email from a late redelivery of the old one.
-        already_processed = False
+        redelivered = False
         with transaction.atomic():
             order_lookup = (
                 Order.objects.select_for_update()
@@ -275,24 +266,13 @@ def handle_stripe_payment_failed(sender, **kwargs):
                 .first()
             )
             if order_lookup:
-                if order_lookup.metadata and order_lookup.metadata.get(
-                    f"webhook_processed_{event_id}"
-                ):
-                    logger.info(
-                        "Webhook %s already processed for order %s, skipping",
-                        event_id,
-                        order_lookup.id,
-                    )
-                    already_processed = True
+                if already_processed(order_lookup, event_id):
+                    redelivered = True
                 else:
-                    if not order_lookup.metadata:
-                        order_lookup.metadata = {}
-                    order_lookup.metadata[f"webhook_processed_{event_id}"] = (
-                        True
-                    )
+                    mark_processed(order_lookup, event_id)
                     order_lookup.save(update_fields=["metadata"])
 
-        if already_processed:
+        if redelivered:
             return
 
         outcome = PaymentSettlementService.handle_payment_failed(
@@ -355,14 +335,7 @@ def handle_stripe_payment_requires_action(sender, **kwargs):
                 )
                 return
 
-            if order.metadata and order.metadata.get(
-                f"webhook_processed_{event_id}"
-            ):
-                logger.info(
-                    "Webhook %s already processed for order %s, skipping",
-                    event_id,
-                    order.id,
-                )
+            if already_processed(order, event_id):
                 return
 
             # Only relax PROCESSING/PENDING back to PENDING — never
@@ -388,9 +361,7 @@ def handle_stripe_payment_requires_action(sender, **kwargs):
 
             previous_payment_status = order.payment_status
             order.payment_status = PaymentStatus.PENDING
-            if not order.metadata:
-                order.metadata = {}
-            order.metadata[f"webhook_processed_{event_id}"] = True
+            mark_processed(order, event_id)
             order.save(update_fields=["payment_status", "metadata"])
 
         OrderHistory.log_note(
@@ -606,19 +577,16 @@ def handle_stripe_refund_made(sender, **kwargs):
             if not created:
                 return
 
-        OrderHistory.log_payment_update(
-            order=order,
-            previous_value={"payment_status": str(previous_payment_status)},
-            new_value={
-                "payment_status": str(order.payment_status),
+        RefundService.announce_reported_refund(
+            order,
+            previous_payment_status=previous_payment_status,
+            amount=refunded,
+            refund_row=refund_row,
+            details={
                 "amount_refunded": str(refunded.amount),
                 "is_full_refund": order.payment_status
                 == PaymentStatus.REFUNDED,
             },
-        )
-
-        order_refunded.send(
-            sender=Order, order=order, amount=refunded, refund=refund_row
         )
 
     except KeyError, TypeError:
@@ -821,14 +789,7 @@ def handle_stripe_dispute_created(sender, **kwargs):
                 )
                 return
 
-            if order.metadata and order.metadata.get(
-                f"webhook_processed_{event_id}"
-            ):
-                logger.info(
-                    "Webhook %s already processed for order %s, skipping",
-                    event_id,
-                    order.id,
-                )
+            if already_processed(order, event_id):
                 return
 
             # Flag the order for staff review. Do NOT change order
@@ -839,7 +800,7 @@ def handle_stripe_dispute_created(sender, **kwargs):
             order.metadata["dispute_id"] = dispute_id
             order.metadata["dispute_reason"] = reason
             order.metadata["dispute_status"] = dispute_data.get("status", "")
-            order.metadata[f"webhook_processed_{event_id}"] = True
+            mark_processed(order, event_id)
             order.save(update_fields=["metadata"])
 
         OrderHistory.log_note(
@@ -937,14 +898,7 @@ def handle_stripe_dispute_closed(sender, **kwargs):
                 )
                 return
 
-            if order.metadata and order.metadata.get(
-                f"webhook_processed_{event_id}"
-            ):
-                logger.info(
-                    "Webhook %s already processed for order %s, skipping",
-                    event_id,
-                    order.id,
-                )
+            if already_processed(order, event_id):
                 return
 
             chargeback = None
@@ -985,7 +939,7 @@ def handle_stripe_dispute_closed(sender, **kwargs):
                 # keeps the flag: it names the dispute whose CHARGEBACK row
                 # closes it (``PaymentLedger.dispute_open``).
                 order.metadata.pop("disputed", None)
-            order.metadata[f"webhook_processed_{event_id}"] = True
+            mark_processed(order, event_id)
             order.save(update_fields=["metadata"])
 
         if chargeback is not None:
@@ -1087,22 +1041,13 @@ def handle_stripe_checkout_completed(sender, **kwargs):
             )
             return
 
-        if order.metadata and order.metadata.get(
-            f"webhook_processed_{event_id}"
-        ):
-            logger.info(
-                "Webhook %s already processed for order %s, skipping",
-                event_id,
-                order.id,
-            )
+        if already_processed(order, event_id):
             # An order its session paid may still be unconfirmed: confirm
             # it (a no-op otherwise).
             OrderLifecycleService.confirm(order)
             return
 
-        if not order.metadata:
-            order.metadata = {}
-        order.metadata[f"webhook_processed_{event_id}"] = True
+        mark_processed(order, event_id)
 
         if payment_status == "paid" and payment_intent_id:
             settle_paid_checkout_session(
@@ -1182,27 +1127,18 @@ def handle_stripe_checkout_expired(sender, **kwargs):
                 )
                 return
 
-            if order.metadata and order.metadata.get(
-                f"webhook_processed_{event_id}"
-            ):
-                logger.info(
-                    "Webhook %s already processed for order %s, skipping",
-                    event_id,
-                    order.id,
-                )
+            if already_processed(order, event_id):
                 return
 
             if order.is_paid:
                 return
 
-            if not order.metadata:
-                order.metadata = {}
             # The recorded session is the order's live one: an expired
             # session is never written over it. A session that lost a
             # concurrent request, or one that expired before the current
             # one was opened, would otherwise make the next request mint
             # a second payable session (#643).
-            order.metadata[f"webhook_processed_{event_id}"] = True
+            mark_processed(order, event_id)
             order.save(update_fields=["metadata"])
 
         OrderHistory.log_note(

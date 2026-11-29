@@ -178,6 +178,18 @@ class TestAIUsageEndpoint:
         row = AIUsage.objects.get(tenant=tenant)
         assert (row.feature, row.model) == ("chat", "gemini-3.5-flash-lite")
 
+    def test_the_editors_assistant_is_recorded_apart(self):
+        store_tenant("ai_usage_store", ai_monthly_token_budget=1000)
+        _report(Client())
+
+        response = _report(Client(), feature="builder", outputTokens=30)
+
+        assert response.json()["monthTokens"] == 250
+        assert sorted(AIUsage.objects.values_list("feature", flat=True)) == [
+            "builder",
+            "chat",
+        ]
+
     def test_get_answers_without_recording(self):
         store_tenant("ai_usage_store", ai_monthly_token_budget=100)
         _report(Client(), inputTokens=100, outputTokens=0)
@@ -227,7 +239,7 @@ class TestAIUsageEndpoint:
     @pytest.mark.parametrize(
         "body",
         [
-            {"feature": "builder"},
+            {"feature": "newsletter"},
             {"inputTokens": -1},
             {"outputTokens": 10**9 + 1},
             {"model": ""},

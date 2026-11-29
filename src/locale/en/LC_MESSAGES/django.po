@@ -1804,6 +1804,9 @@ msgstr "An AI app can only edit drafts. Ask a store admin or owner to publish th
 msgid "An AI app can only look at the media library. Ask a store admin or owner to add, change or delete images."
 msgstr "An AI app can only look at the media library. Ask a store admin or owner to add, change or delete images."
 
+msgid "An AI app's save is credited to the app; only a person keeps a change from the editor's assistant."
+msgstr "An AI app's save is credited to the app; only a person keeps a change from the editor's assistant."
+
 msgid "An IP address is not a store domain; use a host name."
 msgstr "An IP address is not a store domain; use a host name."
 
@@ -8106,6 +8109,9 @@ msgstr "Items Update"
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 
+msgid "Kept from the assistant"
+msgstr "Kept from the assistant"
+
 msgid "Key"
 msgstr "Key"
 
@@ -10519,6 +10525,9 @@ msgstr "Page builder session"
 
 msgid "Page deleted"
 msgstr "Page deleted"
+
+msgid "Page editor assistant"
+msgstr "Page editor assistant"
 
 msgid "Page number (pageNumber pagination strategy)"
 msgstr "Page number (pageNumber pagination strategy)"
@@ -15316,6 +15325,9 @@ msgstr "The payment provider's result for the failed call."
 
 msgid "The payment this share is refunded against; none for gift cards and points."
 msgstr "The payment this share is refunded against; none for gift cards and points."
+
+msgid "The person kept this change from the editor's AI assistant."
+msgstr "The person kept this change from the editor's AI assistant."
 
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "The pickup point cannot be checked right now. Try again in a moment."

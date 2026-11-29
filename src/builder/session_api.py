@@ -9,6 +9,7 @@ from __future__ import annotations
 from django_tenants.utils import get_public_schema_name, schema_context
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -37,14 +38,27 @@ class StaffSessionStaffSerializer(StaffSerializer):
     )
 
 
-class StaffSessionResponseSerializer(serializers.Serializer):
-    token = serializers.CharField()
+class StaffSessionInfoSerializer(serializers.Serializer):
     expires_at = serializers.DateTimeField()
     staff = StaffSessionStaffSerializer()
 
 
+class StaffSessionResponseSerializer(StaffSessionInfoSerializer):
+    token = serializers.CharField()
+
+
+def _staff_answer(staff: staff_session.Staff) -> dict:
+    return {
+        "id": staff.staff_id,
+        "name": staff.name,
+        "role": staff.role,
+        "may_change_ai_profile": staff.may_change_ai_profile,
+    }
+
+
 class StaffSessionView(APIView):
-    """``POST``: open a session from a ticket. ``DELETE``: end it."""
+    """``POST``: open a session from a ticket. ``GET``: who it is.
+    ``DELETE``: end it."""
 
     authentication_classes = [PlatformStaffTokenAuthentication]
 
@@ -81,16 +95,35 @@ class StaffSessionView(APIView):
         body.is_valid(raise_exception=True)
         session = staff_session.open_session(body.validated_data["ticket"])
         return Response(
-            {
-                "token": session.token,
-                "expires_at": session.expires_at,
-                "staff": {
-                    "id": session.staff_id,
-                    "name": session.name,
-                    "role": session.role,
-                    "may_change_ai_profile": session.may_change_ai_profile,
-                },
-            }
+            StaffSessionResponseSerializer(
+                {
+                    "token": session.token,
+                    "expires_at": session.expires_at,
+                    "staff": _staff_answer(session.staff),
+                }
+            ).data
+        )
+
+    @extend_schema(
+        tags=TAGS,
+        responses={200: StaffSessionInfoSerializer},
+        description=(
+            "The person this session token belongs to, as the session's "
+            "sign-in stated them, read again now: the agent gateway checks "
+            "an editor's token with it before it runs the assistant."
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        staff = staff_session.describe(request.user)
+        if staff is None:
+            raise PermissionDenied
+        return Response(
+            StaffSessionInfoSerializer(
+                {
+                    "expires_at": request.auth.expiry,
+                    "staff": _staff_answer(staff),
+                }
+            ).data
         )
 
     @extend_schema(tags=TAGS, request=None, responses={204: None})

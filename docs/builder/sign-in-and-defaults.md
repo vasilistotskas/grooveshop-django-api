@@ -22,8 +22,10 @@ The editor runs on the store's own host, where nobody is signed in as staff
    when the ticket is spent: the editor's assistant offers the store
    admin's AI page only then (`src/builder/staff_session.py`).
 3. The storefront keeps the token in its own HttpOnly cookie and sends it as
-   `Authorization: StaffBearer <token>`. `DELETE builder/staff-session`
-   (that token) ends it.
+   `Authorization: StaffBearer <token>`. `GET builder/staff-session` (that
+   token) answers `{expiresAt, staff}` read again now (the agent gateway
+   checks an editor's token with it before it runs the assistant);
+   `DELETE builder/staff-session` ends it.
 
 Security properties, each with a test:
 

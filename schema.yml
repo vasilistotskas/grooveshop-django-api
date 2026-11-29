@@ -11391,6 +11391,22 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
   /api/v1/builder/staff-session:
+    get:
+      operationId: api_v1_builder_staff_session_retrieve
+      description: 'The person this session token belongs to, as the session''s sign-in
+        stated them, read again now: the agent gateway checks an editor''s token with
+        it before it runs the assistant.'
+      tags:
+      - Builder
+      security:
+      - staffTokenAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffSessionInfo'
+          description: ''
     post:
       operationId: api_v1_builder_staff_session_create
       description: 'Spend a single-use ticket (minted by the store admin''s `Edit
@@ -11432,7 +11448,9 @@ paths:
           description: ''
     delete:
       operationId: api_v1_builder_staff_session_destroy
-      description: '``POST``: open a session from a ticket. ``DELETE``: end it.'
+      description: |-
+        ``POST``: open a session from a ticket. ``GET``: who it is.
+        ``DELETE``: end it.
       tags:
       - Builder
       security:
@@ -36504,8 +36522,11 @@ components:
     AIFeatureEnum:
       enum:
       - chat
+      - builder
       type: string
-      description: '* `chat` - Συνομιλία καταστήματος'
+      description: |-
+        * `chat` - Συνομιλία καταστήματος
+        * `builder` - Βοηθός του επεξεργαστή σελίδων
     AIUsageReportRequest:
       type: object
       description: One model turn the agent gateway made with a store's AI key.
@@ -42461,6 +42482,12 @@ components:
       properties:
         draft: {}
         i18n: {}
+        assistant:
+          type: boolean
+          default: false
+          description: 'The person keeps a change the editor''s AI assistant proposed:
+            the draft it replaces is kept as a version first, and the new one is credited
+            to the assistant.'
       required:
       - draft
     EmailPreference:
@@ -54907,16 +54934,27 @@ components:
       - description
       - granted
       - scope
-    StaffSessionResponse:
+    StaffSessionInfo:
       type: object
       properties:
-        token:
-          type: string
         expiresAt:
           type: string
           format: date-time
         staff:
           $ref: '#/components/schemas/StaffSessionStaff'
+      required:
+      - expiresAt
+      - staff
+    StaffSessionResponse:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+        staff:
+          $ref: '#/components/schemas/StaffSessionStaff'
+        token:
+          type: string
       required:
       - expiresAt
       - staff
@@ -57000,6 +57038,11 @@ components:
           readOnly: true
           description: The AI app that made this version for `createdBy`, by the name
             it had then; null when the person made it.
+        assistant:
+          type: boolean
+          readOnly: true
+          title: Από τον βοηθό
+          description: Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του επεξεργαστή.
         sizeBytes:
           type: integer
           readOnly: true
@@ -57025,6 +57068,7 @@ components:
           description: '{είδος: {αναγνωριστικό στόχου: [δείκτες κόμβων]}}'
       required:
       - agent
+      - assistant
       - blockTypes
       - catalogueHash
       - createdAt
@@ -57076,6 +57120,11 @@ components:
           readOnly: true
           description: The AI app that made this version for `createdBy`, by the name
             it had then; null when the person made it.
+        assistant:
+          type: boolean
+          readOnly: true
+          title: Από τον βοηθό
+          description: Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του επεξεργαστή.
         sizeBytes:
           type: integer
           readOnly: true
@@ -57095,6 +57144,7 @@ components:
           title: Αποτύπωμα καταλόγου
       required:
       - agent
+      - assistant
       - blockTypes
       - catalogueHash
       - createdAt

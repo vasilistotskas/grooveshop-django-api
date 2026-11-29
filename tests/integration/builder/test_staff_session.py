@@ -18,6 +18,7 @@ from core import tickets
 from tenant.enum import StaffTokenScope, TenantMembershipRole
 from tenant.models import PlatformStaffToken, UserTenantMembership
 from tests.utils.builder import reviewed_now
+from tests.utils.openapi import assert_matches_response
 from tests.utils.staff import store_staff
 
 pytestmark = pytest.mark.django_db
@@ -221,6 +222,42 @@ class TestOpening:
         body = spend(staff_session.mint_ticket(superuser)).json()
 
         assert body["staff"]["role"] == staff_session.SUPERUSER_ROLE
+
+
+class TestWhoTheSessionIs:
+    def test_it_answers_the_staff_as_the_sign_in_did(
+        self, session, admin, tenant, openapi_schema
+    ):
+        response = bearer(session["token"]).get(
+            reverse("builder:staff-session")
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        body = response.json()
+        assert body["staff"] == session["staff"]
+        assert body["expiresAt"] == session["expiresAt"]
+        assert_matches_response(
+            openapi_schema, "/api/v1/builder/staff-session", body
+        )
+
+    def test_it_is_read_again_now(self, session, admin, tenant):
+        UserTenantMembership.objects.filter(user=admin).update(
+            role=TenantMembershipRole.STAFF
+        )
+
+        staff = (
+            bearer(session["token"])
+            .get(reverse("builder:staff-session"))
+            .json()["staff"]
+        )
+
+        assert staff["role"] == TenantMembershipRole.STAFF
+        assert staff["mayChangeAiProfile"] is False
+
+    def test_it_needs_a_session(self, tenant):
+        response = APIClient().get(reverse("builder:staff-session"))
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
 class TestTheToken:

@@ -29,7 +29,7 @@ from rest_framework.test import APIClient
 
 from agent.staff import STAFF_CLIENT_SCOPES, STAFF_SCOPE_PERMISSIONS
 from builder import media_services, scheduling, services, staff_session
-from builder.errors import AgentCannotPublish
+from builder.errors import AgentCannotPublish, AssistantIsTheEditors
 from builder.models import (
     BuilderDocument,
     BuilderPreviewLink,
@@ -120,13 +120,35 @@ def save(user, title: str, revision: int, key: str = HOME) -> None:
     )
 
 
-def put(client: APIClient, title: str, revision: int):
+def put(
+    client: APIClient, title: str, revision: int, *, assistant: bool = False
+):
     return client.put(
         reverse("builder:document-draft", kwargs={"key": HOME}),
-        {"draft": document(("a", hero(title))), "i18n": {}},
+        {
+            "draft": document(("a", hero(title))),
+            "i18n": {},
+            "assistant": assistant,
+        },
         format="json",
         headers={"If-Match": str(revision)},
     )
+
+
+def editor_session(person) -> APIClient:
+    """The editor's own session, opened the way the storefront opens it."""
+    token = (
+        APIClient()
+        .post(
+            reverse("builder:staff-session"),
+            {"ticket": staff_session.mint_ticket(person)},
+            format="json",
+        )
+        .json()["token"]
+    )
+    editor = APIClient()
+    editor.credentials(HTTP_AUTHORIZATION=f"StaffBearer {token}")
+    return editor
 
 
 def history(person) -> list[dict[str, Any]]:
@@ -524,17 +546,7 @@ class TestWhatTheAppNeeds:
 
 class TestPeopleAreUnchanged:
     def test_the_editors_session_publishes_and_is_not_an_app(self, admin):
-        token = (
-            APIClient()
-            .post(
-                reverse("builder:staff-session"),
-                {"ticket": staff_session.mint_ticket(admin)},
-                format="json",
-            )
-            .json()["token"]
-        )
-        editor = APIClient()
-        editor.credentials(HTTP_AUTHORIZATION=f"StaffBearer {token}")
+        editor = editor_session(admin)
 
         saved = put(editor, "mine", 0)
         published = editor.post(
@@ -556,6 +568,66 @@ class TestPeopleAreUnchanged:
         assert draft_title() == "mine"
         assert history(admin) == []
         assert agent_client(admin) is None
+
+
+class TestAChangeKeptFromTheEditorsAssistant:
+    """The person keeps a change the editor's assistant proposed: their save
+    says so, and the history credits it like an AI app's write."""
+
+    def test_it_is_a_version_after_the_persons_draft(
+        self, admin, openapi_schema
+    ):
+        editor = editor_session(admin)
+        put(editor, "mine", 0)
+
+        kept = put(editor, "kept from the assistant", 1, assistant=True)
+
+        assert kept.status_code == status.HTTP_200_OK
+        listed = history(admin)
+        assert [
+            (v["number"], v["agent"], v["assistant"], v["createdBy"]["id"])
+            for v in listed
+        ] == [(2, None, True, admin.pk), (1, None, False, admin.pk)]
+        assert (title_of(1), title_of(2)) == (
+            "mine",
+            "kept from the assistant",
+        )
+        assert_matches_response(
+            openapi_schema,
+            "/api/v1/builder/documents/{key}/versions",
+            {"count": 2, "next": None, "previous": None, "results": listed},
+        )
+
+    def test_the_persons_role_still_decides(self, staff):
+        response = put(editor_session(staff), "kept", 0, assistant=True)
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert not BuilderVersion.objects.exists()
+
+    def test_an_app_may_not_say_it(self, admin, app):
+        response = put(bearer(app, admin), "from the app", 0, assistant=True)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == AssistantIsTheEditors.default_code
+        assert not BuilderDocument.objects.exists()
+
+    def test_keeps_are_pruned_with_the_ais_versions(self, admin, settings):
+        settings.BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT = 2
+        editor = editor_session(admin)
+        put(editor, "mine", 0)
+        for step in range(4):
+            revision = BuilderDocument.objects.get(key=HOME).draft_revision
+            kept = put(editor, f"kept {step}", revision, assistant=True)
+            assert kept.status_code == status.HTTP_200_OK
+
+        versions = BuilderVersion.objects.filter(document__key=HOME)
+        assert versions.filter(assistant=True).count() == 2
+        assert [
+            title_of(number)
+            for number in versions.filter(assistant=False).values_list(
+                "number", flat=True
+            )
+        ] == ["mine"]
 
 
 class TestAnAppsVersionsArePrunedApart:

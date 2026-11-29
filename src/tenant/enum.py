@@ -100,6 +100,7 @@ class AIFeature(models.TextChoices):
     """What a store's AI usage was spent on (``AIUsage.feature``)."""
 
     CHAT = "chat", _("Storefront chat")
+    BUILDER = "builder", _("Page editor assistant")
 
 
 class AIReasoningEffort(models.TextChoices):

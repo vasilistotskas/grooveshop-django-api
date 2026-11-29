@@ -80,6 +80,15 @@ class DocumentDetailSerializer(DocumentListSerializer):
 class DraftWriteSerializer(serializers.Serializer):
     draft = serializers.JSONField()
     i18n = serializers.JSONField(required=False, default=dict)
+    assistant = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text=(
+            "The person keeps a change the editor's AI assistant proposed: "
+            "the draft it replaces is kept as a version first, and the new "
+            "one is credited to the assistant."
+        ),
+    )
 
 
 @extend_schema_field({"type": "object", "additionalProperties": True})
@@ -346,6 +355,7 @@ class VersionListSerializer(serializers.ModelSerializer):
             "created_at",
             "created_by",
             "agent",
+            "assistant",
             "size_bytes",
             "block_types",
             "catalogue_hash",

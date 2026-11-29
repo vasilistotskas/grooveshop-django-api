@@ -1809,6 +1809,9 @@ msgstr "Μια εφαρμογή AI μπορεί μόνο να επεξεργάζ
 msgid "An AI app can only look at the media library. Ask a store admin or owner to add, change or delete images."
 msgstr "Μια εφαρμογή AI μπορεί μόνο να βλέπει τη βιβλιοθήκη πολυμέσων. Ζητήστε από έναν διαχειριστή ή τον ιδιοκτήτη του καταστήματος να προσθέσει, να αλλάξει ή να διαγράψει εικόνες."
 
+msgid "An AI app's save is credited to the app; only a person keeps a change from the editor's assistant."
+msgstr "Η αποθήκευση μιας εφαρμογής AI πιστώνεται στην εφαρμογή· μόνο ένα πρόσωπο κρατά μια αλλαγή από τον βοηθό του επεξεργαστή."
+
 msgid "An IP address is not a store domain; use a host name."
 msgstr "Μια διεύθυνση IP δεν είναι domain καταστήματος· χρησιμοποιήστε όνομα host."
 
@@ -8114,6 +8117,9 @@ msgstr "Ενημέρωση αντικειμένων"
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Είδη: %(items)d συνολικά, %(unique)d μοναδικά. Συνολική τιμή: %(price)s. Συνολική έκπτωση: %(disc)s. ΦΠΑ: %(vat)s. Τελευταία δραστηριότητα: %(last)s. Δημιουργήθηκε: %(created)s."
 
+msgid "Kept from the assistant"
+msgstr "Από τον βοηθό"
+
 msgid "Key"
 msgstr "Κλειδί"
 
@@ -10526,6 +10532,9 @@ msgstr "Συνεδρία δημιουργού σελίδων"
 
 msgid "Page deleted"
 msgstr "Η σελίδα διαγράφηκε"
+
+msgid "Page editor assistant"
+msgstr "Βοηθός του επεξεργαστή σελίδων"
 
 msgid "Page number (pageNumber pagination strategy)"
 msgstr "Αριθμός σελίδας (στρατηγική σελιδοποίησης pageNumber)"
@@ -15318,6 +15327,9 @@ msgstr "Το αποτέλεσμα του παρόχου πληρωμών για 
 
 msgid "The payment this share is refunded against; none for gift cards and points."
 msgstr "Η πληρωμή από την οποία επιστρέφεται αυτό το μερίδιο· καμία για δωροκάρτες και πόντους."
+
+msgid "The person kept this change from the editor's AI assistant."
+msgstr "Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του επεξεργαστή."
 
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "Το σημείο παραλαβής δεν μπορεί να ελεγχθεί αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο."

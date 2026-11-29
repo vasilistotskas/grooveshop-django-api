@@ -26,7 +26,6 @@ from builder.schema import (
     DOCUMENT_INVALID_ERRORS,
     ERRORS,
     NOT_FOUND,
-    REVIEWED_DOCUMENT_ERRORS,
     STORE_UNAVAILABLE,
     TAGS,
 )
@@ -75,7 +74,7 @@ class ScheduleListView(StaffListView):
         request=ScheduleWriteSerializer,
         responses={
             201: ScheduleSerializer,
-            **REVIEWED_DOCUMENT_ERRORS,
+            **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
             **AGENT_REFUSED,
             **STORE_UNAVAILABLE,

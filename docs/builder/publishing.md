@@ -117,8 +117,12 @@ storefront needs no schema of its own for a refusal:
   schedule writes); `403 agent_cannot_change_media` on the media library's
   writes (upload, import, change, delete; `docs/builder/media.md`).
 - `409`: `BuilderRevisionConflict {code: revision_conflict, currentRevision,
-  updatedBy, updatedAt}` on every operation that takes `If-Match`, and on
-  a publish, a schedule or a share whose `revisions` a draft moved past;
+  updatedBy, updatedAt}` on every operation that takes `If-Match`;
+  a publish, a schedule or a share whose `revisions` a draft moved past
+  answers the same body under its plain 409 declaration (the body carries
+  `code` and `detail`; declaring the richer shape there would add a `code`
+  value the live storefront does not know while it requires the fields the
+  live Django did not declare, a deadlock the contract gate refuses both ways);
   `BuilderMediaInUse {code: media_in_use, usedBy}` on deleting an asset;
   otherwise the plain body (`schedule_not_pending`, `schedule_not_failed`).
 

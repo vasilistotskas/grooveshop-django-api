@@ -35,9 +35,9 @@ from builder.rendering import (
     PreviewJSONParser,
 )
 from builder.schema import (
+    DOCUMENT_INVALID_ERRORS,
     LOCALE_OPENAPI_PARAMETER,
     NOT_FOUND,
-    REVIEWED_DOCUMENT_ERRORS,
     STORE_UNAVAILABLE,
     TAGS,
 )
@@ -132,7 +132,7 @@ class PreviewLinkListView(StaffView):
         request=PreviewLinkWriteSerializer,
         responses={
             201: PreviewLinkCreatedSerializer,
-            **REVIEWED_DOCUMENT_ERRORS,
+            **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
             **STORE_UNAVAILABLE,
         },

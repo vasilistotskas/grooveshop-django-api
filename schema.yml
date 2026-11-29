@@ -10586,7 +10586,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BuilderRevisionConflict'
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
           content:
@@ -10818,7 +10818,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BuilderRevisionConflict'
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
           content:
@@ -11180,7 +11180,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BuilderRevisionConflict'
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
           content:

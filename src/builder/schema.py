@@ -52,13 +52,6 @@ DOCUMENT_INVALID_ERRORS = {
     **ERRORS,
     400: OpenApiResponse(response=BuilderDocumentInvalidErrorSerializer),
 }
-#: A publish, a schedule or a share, which name the revisions their person
-#: reviewed (``revisions``): a draft that moved since is the revision conflict,
-#: their only 409.
-REVIEWED_DOCUMENT_ERRORS = {
-    **DOCUMENT_INVALID_ERRORS,
-    409: OpenApiResponse(response=BuilderRevisionConflictSerializer),
-}
 
 
 IF_MATCH = OpenApiParameter(

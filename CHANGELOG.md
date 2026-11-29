@@ -3,6 +3,20 @@
 
 
 
+## v3.283.2 (2026-11-29)
+
+### Documentation
+
+* docs(order): name the order admin package where admins are described ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+### Refactoring
+
+* refactor(order): split admin.py into an admin package (#871) ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+* refactor(order): split admin.py into an admin package (#574) ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+* refactor(order): import the admin modules by name, as product's admin package does (#574) ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
 ## v3.283.1 (2026-11-29)
 
 ### Refactoring

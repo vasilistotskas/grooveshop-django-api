@@ -40,7 +40,8 @@ from order.accounting.credit_documents import (
 )
 from order.accounting.invoicing import generate_invoice
 from order.accounting.taxation import ChargeKind
-from order.admin import OrderAdmin, ReturnOrderForm
+from order.admin.forms import ReturnOrderForm
+from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -1697,7 +1698,7 @@ class TestTheDialogAnswersAsTheLockedPathDoes:
             return real(*args, **kwargs)
 
         with (
-            patch("order.admin.plan_pieces", quote_then_lose_the_line),
+            patch("order.admin.forms.plan_pieces", quote_then_lose_the_line),
             FakeStripeRefunds() as api,
         ):
             response = order_admin.refund_payment(request, object_id=order.pk)

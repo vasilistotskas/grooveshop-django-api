@@ -47,7 +47,7 @@ from order.accounting.mydata.types import (
     ERROR_NO_ANSWER,
     ERROR_PICKUP_POINT_UNKNOWN,
 )
-from order.admin import OrderAdmin
+from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory

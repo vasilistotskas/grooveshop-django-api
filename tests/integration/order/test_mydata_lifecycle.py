@@ -31,7 +31,7 @@ from order.accounting.credit_documents import (
     credit_breakdown,
 )
 from order.accounting.invoicing import generate_invoice, render_credit_pdf
-from order.admin import OrderAdmin
+from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus

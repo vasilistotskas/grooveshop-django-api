@@ -549,7 +549,7 @@ class TestAStalledStoredShareCanBeFinished:
     def test_the_dialog_offers_the_share_that_stopped(self):
         from django.test import RequestFactory
 
-        from order.admin import ReturnOrderForm
+        from order.admin.forms import ReturnOrderForm
         from user.factories import UserAccountFactory
 
         order, _card, _attempt = self._stalled()

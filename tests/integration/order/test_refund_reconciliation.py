@@ -23,7 +23,7 @@ from django.test import RequestFactory
 from django.utils import timezone
 
 from admin.dashboard.store import widgets
-from order.admin import OrderAdmin
+from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError

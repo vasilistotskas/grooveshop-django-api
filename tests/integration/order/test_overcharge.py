@@ -445,7 +445,7 @@ class TestACorrectPaymentIsNeverFlagged:
     def test_the_admin_no_longer_offers_the_amounts_to_edit(self):
         from django.contrib.admin.sites import AdminSite
 
-        from order.admin import OrderAdmin
+        from order.admin.order import OrderAdmin
 
         order = _order()
         order_admin = OrderAdmin(Order, AdminSite())

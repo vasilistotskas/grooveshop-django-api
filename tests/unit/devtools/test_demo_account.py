@@ -2094,7 +2094,7 @@ class TestStockRestoreReachesSearchAndCaches:
                     for pk in call.kwargs["kwargs"]["pks"]
                 ],
                 stale={call.args[0] for call in stale.call_args_list},
-                pages=data_purge.take(),
+                pages=sorted(cache.set_members(data_purge.KEY)),
                 back_in_stock=back_in_stock,
             )
 

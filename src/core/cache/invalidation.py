@@ -102,6 +102,7 @@ PURGE_DELAY_SECONDS = 10
 # Both keys go through the cache's ``make_key``, so they are per schema.
 _PENDING_KEY = "cache-invalidate:pending"
 _SCHEDULED_KEY = "cache-invalidate:scheduled"
+_PENDING_TIMEOUT = PURGE_DELAY_SECONDS * 30
 
 
 def _flush(schema_name: str) -> None:
@@ -142,9 +143,7 @@ def _queue(ordered: list[str], schema_name: str) -> None:
     from django.core.cache import cache
 
     try:
-        cache.add_to_set(
-            _PENDING_KEY, ordered, timeout=PURGE_DELAY_SECONDS * 30
-        )
+        cache.add_to_set(_PENDING_KEY, ordered, timeout=_PENDING_TIMEOUT)
         # The flag outlives the delay so a slow worker is not raced by a
         # second task; it is cleared the moment the task starts.
         if cache.add(_SCHEDULED_KEY, True, timeout=PURGE_DELAY_SECONDS * 6):
@@ -170,9 +169,12 @@ def _queue(ordered: list[str], schema_name: str) -> None:
 def run_queued_purge() -> list[str]:
     """Purge every surface queued for the current schema; the task body.
 
-    The flag is cleared BEFORE the set is taken, so a commit landing in
+    The flag is cleared BEFORE the set is claimed, so a commit landing in
     between queues another task rather than being missed — at worst that
-    task finds an empty set. Returns the purged surface codes.
+    task finds an empty set. The claimed surfaces stay in an in-flight set
+    until the purge returns: a task cancelled or killed in between (a lost
+    broker connection, the pod's grace period ending) leaves them for its
+    redelivery, or the next run, to purge. Returns the purged surface codes.
     """
     from django.core.cache import cache
     from django.db import connection
@@ -183,11 +185,12 @@ def run_queued_purge() -> list[str]:
     from core.cache.service import CacheService
 
     cache.delete(_SCHEDULED_KEY)
-    ordered = sorted(cache.pop_set(_PENDING_KEY))
+    ordered = sorted(cache.claim_set(_PENDING_KEY, timeout=_PENDING_TIMEOUT))
     if not ordered:
         return []
     schema_name = connection.schema_name
     report = CacheService.purge(ordered)
+    cache.settle_claim(_PENDING_KEY, ordered)
 
     failed = report.failed_surfaces
     log = logger.warning if failed else logger.info

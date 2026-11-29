@@ -95,7 +95,7 @@ def test_the_offer_refresh_marks_survive_the_failed_publish():
     with broker_down(reindex_offer_products_task):
         offer_sync._enqueue(connection.schema_name, ["7"], [])
 
-    assert cache.pop_set(offer_sync._PENDING_PROMOTIONS_KEY) == {"7"}
+    assert cache.set_members(offer_sync._PENDING_PROMOTIONS_KEY) == {"7"}
 
 
 def test_a_product_reindex_keeps_every_document_when_the_broker_is_down():

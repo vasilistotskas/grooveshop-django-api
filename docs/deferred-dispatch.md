@@ -143,6 +143,15 @@ redelivers each once. The worker pods keep Kubernetes' 30 s grace period: a
 task still running after it is killed with the pod and redelivered the same
 way, which every task must tolerate (`task_acks_late`).
 
+Work a task takes from Redis stays recoverable until it is done. The batched
+cache purge, the offer reindex and the builder page purge hand their work
+over in a Redis set, and `CustomCache.claim_set` moves it into an in-flight
+set instead of deleting it. The task calls `settle_claim` once the work
+finished; a task cancelled, killed or failed in between leaves it, and the
+next claim (the redelivery, or the next run) takes over what an earlier one
+left. An edit arriving during the work lands in the pending set and is claimed
+by the next run.
+
 ### A worker through a long alarm (#721)
 
 Two things still restarted or stopped a worker during an alarm, and RabbitMQ

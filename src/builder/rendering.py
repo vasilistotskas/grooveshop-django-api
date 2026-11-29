@@ -25,7 +25,12 @@ DOCUMENT_FIELDS = (
 
 #: ``i18n`` is also kept as written: camelCase conversion would turn it
 #: into ``i_18n`` on the way in.
-_OPTIONS = {"ignore_fields": DOCUMENT_FIELDS, "ignore_keys": ("i18n",)}
+#: ``revisions`` maps document keys (``group:main_menu``) to revisions; the
+#: keys are kept as written.
+_OPTIONS = {
+    "ignore_fields": (*DOCUMENT_FIELDS, "revisions"),
+    "ignore_keys": ("i18n",),
+}
 
 
 class BuilderJSONRenderer(CamelCaseJSONRenderer):

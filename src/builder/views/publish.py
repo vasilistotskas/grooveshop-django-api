@@ -31,6 +31,7 @@ from builder.schema import (
 )
 from builder.serializers import (
     PublishCheckSerializer,
+    PublishCheckWriteSerializer,
     PublishVersionWriteSerializer,
     PublishWriteSerializer,
     ReleaseSerializer,
@@ -100,6 +101,7 @@ class PublishView(StaffView):
             request.user,
             keys=body.validated_data["documents"],
             note=body.validated_data["note"],
+            reviewed=body.validated_data.get("revisions"),
         )
         return Response(
             ReleaseSerializer(result.release).data,
@@ -116,7 +118,7 @@ class PublishCheckView(StaffView):
 
     @extend_schema(
         tags=TAGS,
-        request=PublishWriteSerializer,
+        request=PublishCheckWriteSerializer,
         responses={
             200: PublishCheckSerializer,
             **ERRORS,
@@ -135,7 +137,7 @@ class PublishCheckView(StaffView):
         ),
     )
     def post(self, request: Request) -> Response:
-        body = PublishWriteSerializer(data=request.data)
+        body = PublishCheckWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         result = services.check_publish(
             request.user, keys=body.validated_data["documents"]

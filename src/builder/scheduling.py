@@ -18,7 +18,7 @@ store's timezone (``settings.TIME_ZONE``, Europe/Athens) by the API.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -92,7 +92,12 @@ def _checked_time(when: datetime) -> datetime:
 
 
 def schedule_publish(
-    user: Any, *, keys: Iterable[str], when: datetime, note: str = ""
+    user: Any,
+    *,
+    keys: Iterable[str],
+    when: datetime,
+    note: str = "",
+    reviewed: Mapping[str, int] | None = None,
 ) -> BuilderScheduledPublish:
     """Release the drafts of *keys* together at *when*.
 
@@ -121,7 +126,9 @@ def schedule_publish(
                 % {"limit": settings.BUILDER_MAX_PENDING_SCHEDULES},
                 "",
             )
-        documents, checked = validated_drafts(wanted, catalogue)
+        documents, checked = validated_drafts(
+            wanted, catalogue, reviewed=reviewed
+        )
         versions = {
             document.key: _new_version(
                 user,
@@ -308,8 +315,12 @@ def execute(pk: int) -> int | None:
         release = _create_release(
             schedule.created_by_staff_id, merged, note=schedule.note
         )
-        for document in BuilderDocument.objects.select_for_update().filter(
-            key__in=keys
+        # Key order, like every lock on several documents (publish,
+        # preview links): two of them over the same rows never deadlock.
+        for document in (
+            BuilderDocument.objects.select_for_update()
+            .filter(key__in=keys)
+            .order_by("key")
         ):
             if document.draft_revision == schedule.revisions.get(document.key):
                 document.published_revision = document.draft_revision

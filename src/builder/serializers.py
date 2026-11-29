@@ -133,6 +133,16 @@ class PreviewLinkWriteSerializer(serializers.Serializer):
     note = serializers.CharField(
         max_length=255, required=False, allow_blank=True, default=""
     )
+    revisions = serializers.DictField(
+        child=serializers.IntegerField(min_value=0),
+        required=False,
+        help_text=(
+            "The draft revision of each named document as its person "
+            "reviewed it (`draftRevision`), keyed by document. When sent it "
+            "names exactly the documents, and a draft that moved since is "
+            "refused with 409 `revision_conflict`."
+        ),
+    )
 
 
 class PreviewLinkSerializer(serializers.ModelSerializer):
@@ -446,12 +456,31 @@ class PublishVersionWriteSerializer(serializers.Serializer):
     )
 
 
+class PublishCheckWriteSerializer(serializers.Serializer):
+    """``POST publish/check``: the documents a publish would name. It writes
+    nothing, so it takes no note and no reviewed revisions."""
+
+    documents = serializers.ListField(
+        child=serializers.CharField(max_length=80), allow_empty=False
+    )
+
+
 class PublishWriteSerializer(serializers.Serializer):
     documents = serializers.ListField(
         child=serializers.CharField(max_length=80), allow_empty=False
     )
     note = serializers.CharField(
         max_length=255, required=False, allow_blank=True, default=""
+    )
+    revisions = serializers.DictField(
+        child=serializers.IntegerField(min_value=0),
+        required=False,
+        help_text=(
+            "The draft revision of each named document as its person "
+            "reviewed it (`draftRevision`), keyed by document. When sent it "
+            "names exactly the documents, and a draft that moved since is "
+            "refused with 409 `revision_conflict`."
+        ),
     )
 
 
@@ -506,6 +535,16 @@ class ScheduleWriteSerializer(serializers.Serializer):
     scheduled_for = serializers.DateTimeField()
     note = serializers.CharField(
         max_length=255, required=False, allow_blank=True, default=""
+    )
+    revisions = serializers.DictField(
+        child=serializers.IntegerField(min_value=0),
+        required=False,
+        help_text=(
+            "The draft revision of each named document as its person "
+            "reviewed it (`draftRevision`), keyed by document. When sent it "
+            "names exactly the documents, and a draft that moved since is "
+            "refused with 409 `revision_conflict`."
+        ),
     )
 
 

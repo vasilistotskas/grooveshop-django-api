@@ -9154,6 +9154,9 @@ msgstr "Name must be at least 2 characters long."
 msgid "Name of the content type"
 msgstr "Name of the content type"
 
+msgid "Name the reviewed revision of exactly the documents chosen."
+msgstr "Name the reviewed revision of exactly the documents chosen."
+
 msgid "Named by ACS on a refused pickup list"
 msgstr "Named by ACS on a refused pickup list"
 

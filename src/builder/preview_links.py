@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import timedelta
 from typing import Any
@@ -37,6 +38,7 @@ from builder.services import (
     CHANGE_PERMISSION,
     _catalogue,
     _issues,
+    check_reviewed,
     require_permission,
 )
 from core.retention import delete_in_batches
@@ -57,7 +59,11 @@ def active() -> Any:
 
 
 def create(
-    user: Any, *, keys: list[str], note: str = ""
+    user: Any,
+    *,
+    keys: list[str],
+    note: str = "",
+    reviewed: Mapping[str, int] | None = None,
 ) -> tuple[BuilderPreviewLink, str]:
     """Freeze the current drafts of *keys* behind a new link; returns the
     link and its token, which exists nowhere else. An AI app's link is
@@ -101,37 +107,42 @@ def create(
             _("A store can have at most %(limit)s open preview links.")
             % {"limit": limit},
         )
-    documents = {
-        document.key: document
-        for document in BuilderDocument.objects.filter(key__in=wanted)
-    }
-    unknown = [key for key in wanted if key not in documents]
-    if unknown:
-        raise NotFoundError(
-            _("There is no such document: %(keys)s.")
-            % {"keys": ", ".join(unknown)}
-        )
-
     catalogue = _catalogue()
-    problems: list[Issue] = []
-    snapshots: dict[str, dict[str, Any]] = {}
-    for key in wanted:
-        document = documents[key]
-        issues, validated = _issues(
-            key, document.draft, document.draft_i18n, catalogue
-        )
-        problems.extend(replace(issue, document=key) for issue in issues)
-        if validated is not None:
-            snapshots[key] = {
-                "data": validated.data,
-                "i18n": validated.i18n,
-                "refs": validated.refs,
-            }
-    if problems:
-        raise DocumentInvalid(problems)
-
     token = secrets.token_urlsafe(32)
     with transaction.atomic():
+        # Locked, so the drafts checked against *reviewed* are the drafts
+        # frozen: a save cannot land between the two.
+        locked = list(
+            BuilderDocument.objects.filter(key__in=wanted)
+            .order_by("key")
+            .select_for_update()
+        )
+        documents = {document.key: document for document in locked}
+        unknown = [key for key in wanted if key not in documents]
+        if unknown:
+            raise NotFoundError(
+                _("There is no such document: %(keys)s.")
+                % {"keys": ", ".join(unknown)}
+            )
+        check_reviewed(locked, reviewed)
+
+        problems: list[Issue] = []
+        snapshots: dict[str, dict[str, Any]] = {}
+        for key in wanted:
+            document = documents[key]
+            issues, validated = _issues(
+                key, document.draft, document.draft_i18n, catalogue
+            )
+            problems.extend(replace(issue, document=key) for issue in issues)
+            if validated is not None:
+                snapshots[key] = {
+                    "data": validated.data,
+                    "i18n": validated.i18n,
+                    "refs": validated.refs,
+                }
+        if problems:
+            raise DocumentInvalid(problems)
+
         link = BuilderPreviewLink.objects.create(
             token_hash=hash_token(token),
             snapshots=snapshots,

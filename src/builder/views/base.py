@@ -71,5 +71,6 @@ class StaffView(APIView):
 
 class StaffListView(ListAPIView):
     renderer_classes = [BuilderJSONRenderer]
+    parser_classes = [BuilderJSONParser]
     authentication_classes = STAFF_AUTHENTICATION
     permission_classes = [AgentBuilderAccess, StoreStaffModelPermissions]

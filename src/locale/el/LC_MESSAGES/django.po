@@ -9162,6 +9162,9 @@ msgstr "Το όνομα πρέπει να έχει τουλάχιστον 2 χα
 msgid "Name of the content type"
 msgstr "Όνομα τύπου περιεχομένου"
 
+msgid "Name the reviewed revision of exactly the documents chosen."
+msgstr "Δώστε την αναθεώρηση που ελέγξατε για ακριβώς τα έγγραφα που επιλέξατε."
+
 msgid "Named by ACS on a refused pickup list"
 msgstr "Αναφέρθηκαν από την ACS σε λίστα παραλαβής που απορρίφθηκε"
 

@@ -11,10 +11,24 @@ catalogue, then the write):
 | `create_checkpoint` | A named save; the same content is the same version; older unreleased checkpoints and restores beyond the setting are pruned |
 | `restore_version` | Back as the draft (revision + 1), not validated; records a `restore` version naming the source number (nothing new when the newest version already holds that content); an AI app's keeps the draft it replaces first |
 | `discard_draft` | The draft becomes the published version; an AI app's keeps the draft it throws away first |
-| `publish` | Validates every named draft (references included), reports every problem with its `document`, creates the versions, one release, one transaction, per-store advisory lock for the release number; `nothing_to_publish` when nothing changed |
+| `publish` | Checks the revisions its person reviewed (below), then validates every named draft (references included), reports every problem with its `document`, creates the versions, one release, one transaction, per-store advisory lock for the release number; `nothing_to_publish` when nothing changed |
 | `rollback` | A new release with an older release's map |
 | `publish_version` | A new release that repoints ONE key at one of its stored versions and leaves every other document and the draft alone; its references must exist (`reference_not_found`), `nothing_to_publish` when it is already the published one; the document counts as published only if its draft is exactly that version |
 | `delete_page` | The delete permission (`builder.delete_builderdocument`); a released page leaves the store with a new release; a page another released document links to is `page_in_use` |
+
+**What the person reviewed is what goes out** (#856). `publish`,
+`schedule_publish` and `preview_links.create` take `revisions`, each named
+document's `draftRevision` as its person reviewed it, and check it under the
+documents' row locks before anything else (`services.check_reviewed`): a
+draft that moved since, such as an AI app's save between the person's last
+look and their click, is `409 revision_conflict` (the body `save_draft`
+answers), so the editor reloads and the person sees the change first,
+instead of releasing or sharing it in their name. `revisions` must name
+exactly the documents (`400 revisions_mismatch`). It is optional until the
+storefront's editor that sends it is live in production, then required: the
+one step of this change the deploy order forces. The keys travel as written
+(`builder.rendering`: camel-casing would read `page:sale2026` as
+`page:sale_2026`).
 
 ## What a release moves
 
@@ -104,6 +118,11 @@ storefront needs no schema of its own for a refusal:
   writes (upload, import, change, delete; `docs/builder/media.md`).
 - `409`: `BuilderRevisionConflict {code: revision_conflict, currentRevision,
   updatedBy, updatedAt}` on every operation that takes `If-Match`;
+  a publish, a schedule or a share whose `revisions` a draft moved past
+  answers the same body under its plain 409 declaration (the body carries
+  `code` and `detail`; declaring the richer shape there would add a `code`
+  value the live storefront does not know while it requires the fields the
+  live Django did not declare, a deadlock the contract gate refuses both ways);
   `BuilderMediaInUse {code: media_in_use, usedBy}` on deleting an asset;
   otherwise the plain body (`schedule_not_pending`, `schedule_not_failed`).
 
@@ -249,7 +268,7 @@ per row.
 `src/builder/preview_links.py`, `BuilderPreviewLink`. A store shows unpublished work
 to someone without an account:
 
-- `POST preview-links {documents, note?}` (the change permission: ADMIN and
+- `POST preview-links {documents, revisions?, note?}` (the change permission: ADMIN and
   OWNER) validates the current drafts like a draft save (references are not
   checked) and **freezes** them in the link, outside the version history: no
   `BuilderVersion` is made, so numbering, retention and releases are untouched.
@@ -357,8 +376,8 @@ so it cannot disagree with the 404 gates or the sidebar.
 `src/builder/scheduling.py`, `src/builder/tasks.py`, `BuilderScheduledPublish`. A
 publish can wait for a time:
 
-- `POST schedules` `{documents, scheduledFor, note}` checks exactly what a
-  publish checks (every draft valid, references existing, something to
+- `POST schedules` `{documents, revisions?, scheduledFor, note}` checks exactly what a
+  publish checks (the revisions reviewed, every draft valid, references existing, something to
   change) **now**, and **freezes** the drafts as versions held by the
   schedule. What goes live is what was checked, whatever is edited meanwhile.
   `scheduledFor` is an ISO 8601 time; one without an offset is read in the

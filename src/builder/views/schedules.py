@@ -94,6 +94,7 @@ class ScheduleListView(StaffListView):
             keys=body.validated_data["documents"],
             when=body.validated_data["scheduled_for"],
             note=body.validated_data["note"],
+            reviewed=body.validated_data.get("revisions"),
         )
         return Response(
             ScheduleSerializer(schedule).data, status=status.HTTP_201_CREATED

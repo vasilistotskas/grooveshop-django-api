@@ -25,3 +25,18 @@ def first_lock_position(queries, table: str) -> int | None:
         if table in locked_tables(query["sql"]):
             return position
     return None
+
+
+def document_lock_statements(queries) -> list[str]:
+    """The statements that take row locks on builder documents."""
+    return [
+        query["sql"]
+        for query in queries
+        if "builder_builderdocument" in locked_tables(query["sql"])
+    ]
+
+
+def in_key_order(sql: str) -> bool:
+    """Whether a document lock is taken in key order, the one order every
+    lock on several documents uses, so two never deadlock."""
+    return 'ORDER BY "builder_builderdocument"."key"' in sql

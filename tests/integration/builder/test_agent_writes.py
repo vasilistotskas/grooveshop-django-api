@@ -39,6 +39,7 @@ from builder.models import (
     MediaAsset,
     ScheduleStatus,
 )
+from core.utils.i18n import available_language_codes
 from tenant.auth_backends import AGENT_CLIENT_ATTR
 from tenant.enum import TenantMembershipRole
 from tenant.models import TenantDomain
@@ -648,9 +649,8 @@ class TestTheCatalogue:
         assert body["languages"] == {
             "base": settings.PARLER_DEFAULT_LANGUAGE_CODE,
             "overlays": sorted(
-                code
-                for code, _name in settings.LANGUAGES
-                if code != settings.PARLER_DEFAULT_LANGUAGE_CODE
+                available_language_codes()
+                - {settings.PARLER_DEFAULT_LANGUAGE_CODE}
             ),
         }
         assert_matches_response(

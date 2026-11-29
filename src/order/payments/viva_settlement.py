@@ -18,7 +18,6 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Callable
-from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from django.db import transaction
@@ -382,30 +381,6 @@ def handle_payment_created(
             order, transaction_id, verified_amount_raw, order_total.amount
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
-    expected_amount = order_total.amount
-    # Allow a 1-cent tolerance for any provider-side rounding.
-    if abs(verified_amount - expected_amount) > Decimal("0.01"):
-        logger.error(
-            "Viva transaction %s amount mismatch: verified=%s "
-            "expected=%s for order %s — refusing to mark as paid",
-            transaction_id,
-            verified_amount,
-            expected_amount,
-            order.id,
-        )
-        # Marking it paid would under-charge, so we do not — but
-        # the money HAS left the customer (Viva verified a real
-        # transaction), and the usual cause is a shopper paying
-        # on a stale checkout tab after the total moved. Record
-        # it on the order: without this the order just sat
-        # PENDING and auto_cancel_stuck_pending_orders closed it
-        # a day later with refund_payment=False, leaving a
-        # charged customer, a cancelled order and no alert.
-        flag_amount_mismatch(
-            order, transaction_id, verified_amount, expected_amount
-        )
-        return VivaWebhookEvent.OUTCOME_SKIPPED
-
     if verified_status != PaymentStatus.COMPLETED:
         logger.warning(
             "Viva transaction %s not completed (status: %s) — skipping",

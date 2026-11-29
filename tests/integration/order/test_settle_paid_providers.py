@@ -262,8 +262,7 @@ class TestWhatTheOldPathsDidDifferently:
         dispatch.assert_not_called()
 
     def test_the_mismatched_charge_is_booked_on_the_ledger(self, provider):
-        """The money moved, so Stripe's paths book it and flag the order.
-        Viva refuses before booking, for now."""
+        """The money moved, so every path books it and flags the order."""
         order = _order()
         short = order.calculate_order_total_amount() - Money(1, "EUR")
 
@@ -301,7 +300,7 @@ class TestWhatTheOldPathsDidDifferently:
         booked = order.payment_transactions.filter(
             kind=PaymentTransactionKind.CHARGE
         ).exists()
-        assert booked is (provider != "viva")
+        assert booked
 
 
 class TestAChargeInAnotherCurrency:

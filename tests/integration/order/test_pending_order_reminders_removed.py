@@ -34,10 +34,11 @@ class _SchemaEditor:
 
 
 def test_the_task_and_its_fanout_are_gone():
-    from order import tasks as order_tasks
+    from order.tasks import email, fiscal, periodic
     from tenant import tasks as tenant_tasks
 
-    assert not hasattr(order_tasks, "check_pending_orders")
+    for module in (email, fiscal, periodic):
+        assert not hasattr(module, "check_pending_orders")
     assert not hasattr(tenant_tasks, "fanout_check_pending_orders")
 
 

@@ -240,7 +240,7 @@ class TestCancelACreditInMyData:
         client = self._client(store_staff(tenant, role=role))
         with (
             mydata_enabled(ready=ready),
-            patch("order.tasks.cancel_mydata_credit.delay") as cancel,
+            patch("order.tasks.fiscal.cancel_mydata_credit.delay") as cancel,
         ):
             response = client.post(self._url(credit), CONFIRMED)
         return response, cancel
@@ -265,7 +265,10 @@ class TestCancelACreditInMyData:
         )
         from unittest.mock import patch
 
-        with mydata_enabled(), patch("order.tasks.cancel_mydata_credit.delay"):
+        with (
+            mydata_enabled(),
+            patch("order.tasks.fiscal.cancel_mydata_credit.delay"),
+        ):
             client.post(self._url(credit), CONFIRMED)
             response = client.get(
                 reverse("admin:order_retailcredit_change", args=[credit.pk])
@@ -327,7 +330,7 @@ class TestCancelACreditInMyData:
         )
         with (
             mydata_enabled(),
-            patch("order.tasks.cancel_mydata_credit.delay") as cancel,
+            patch("order.tasks.fiscal.cancel_mydata_credit.delay") as cancel,
         ):
             client.post(self._url(credit), CONFIRMED)
             page = client.get(
@@ -373,7 +376,7 @@ class TestCancelACreditInMyData:
 
         with (
             mydata_enabled(),
-            patch("order.tasks.cancel_mydata_credit.delay") as cancel,
+            patch("order.tasks.fiscal.cancel_mydata_credit.delay") as cancel,
         ):
             response = client.get(self._url(credit))
 
@@ -395,7 +398,7 @@ class TestCancelACreditInMyData:
 
         with (
             mydata_enabled(),
-            patch("order.tasks.cancel_mydata_credit.delay") as cancel,
+            patch("order.tasks.fiscal.cancel_mydata_credit.delay") as cancel,
         ):
             response = client.post(self._url(credit), CONFIRMED)
 
@@ -449,7 +452,7 @@ class TestCancelAReceiptInMyData:
 
         with (
             mydata_enabled(),
-            patch("order.tasks.cancel_mydata_invoice.delay") as cancel,
+            patch("order.tasks.fiscal.cancel_mydata_invoice.delay") as cancel,
         ):
             response = self._client(tenant).get(self._url(order))
 
@@ -464,7 +467,7 @@ class TestCancelAReceiptInMyData:
 
         with (
             mydata_enabled(),
-            patch("order.tasks.cancel_mydata_invoice.delay") as cancel,
+            patch("order.tasks.fiscal.cancel_mydata_invoice.delay") as cancel,
         ):
             response = self._client(tenant).post(self._url(order), CONFIRMED)
 
@@ -481,7 +484,7 @@ class TestCancelAReceiptInMyData:
 
         with (
             mydata_enabled(),
-            patch("order.tasks.cancel_mydata_invoice.delay") as cancel,
+            patch("order.tasks.fiscal.cancel_mydata_invoice.delay") as cancel,
         ):
             response = self._client(tenant, csrf=True).post(
                 self._url(order), CONFIRMED

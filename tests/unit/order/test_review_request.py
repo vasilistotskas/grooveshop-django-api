@@ -28,7 +28,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models import Order, OrderHistory
-from order.tasks import send_review_request_emails
+from order.tasks.periodic import send_review_request_emails
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
@@ -242,7 +242,9 @@ class TestOnce:
             review_request_sent_at=timezone.now()
         )
 
-        with patch("order.tasks.awaiting_review_request", return_value=pending):
+        with patch(
+            "order.tasks.periodic.awaiting_review_request", return_value=pending
+        ):
             assert send_review_request_emails.run()["sent"] == 0
 
         assert mail.outbox == []
@@ -359,7 +361,8 @@ class TestFailures:
         order = delivered(customer, [product("alpha")])
 
         with patch(
-            "order.tasks.send_email", side_effect=ConnectionError("down")
+            "order.tasks.periodic.send_email",
+            side_effect=ConnectionError("down"),
         ):
             result = send_review_request_emails.run()
 
@@ -371,7 +374,7 @@ class TestFailures:
         order = delivered(customer, [product("alpha")])
 
         with patch(
-            "order.tasks.send_email",
+            "order.tasks.periodic.send_email",
             side_effect=smtplib.SMTPResponseException(550, b"no such user"),
         ):
             result = send_review_request_emails.run()
@@ -392,7 +395,7 @@ class TestFailures:
 
         from emails.send import send_email as send_real
 
-        with patch("order.tasks.send_email", side_effect=flaky):
+        with patch("order.tasks.periodic.send_email", side_effect=flaky):
             result = send_review_request_emails.run()
 
         assert result == {"sent": 1, "skipped": 0, "failed": 1}

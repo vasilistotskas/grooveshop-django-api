@@ -15,7 +15,7 @@ from order.emails import REVIEW_FORM_FRAGMENT
 from order.enum.status import OrderStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
-from order.tasks import send_order_status_update_email
+from order.tasks.email import send_order_status_update_email
 from product.factories.product import ProductFactory
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory

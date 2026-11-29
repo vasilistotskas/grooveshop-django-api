@@ -132,11 +132,8 @@ from order.refunds.refund_lines import (
     pending_request,
 )
 from order.refunds.service import RefundService
-from order.tasks import (
-    allocate_credit_sources,
-    generate_order_invoice,
-    send_invoice_to_mydata,
-)
+from order.tasks.fiscal import generate_order_invoice, send_invoice_to_mydata
+from order.tasks.periodic import allocate_credit_sources
 from tests.integration.order.test_credit_allocation import (  # noqa: F401
     _render_and_site,
 )

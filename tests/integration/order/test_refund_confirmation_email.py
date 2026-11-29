@@ -24,7 +24,10 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import OrderHistory, PaymentTransaction, RefundNotification
 from order.refunds.service import RefundService
-from order.tasks import _claim_refund_email, send_refund_confirmation_email
+from order.tasks.email import (
+    _claim_refund_email,
+    send_refund_confirmation_email,
+)
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import FakeStripeRefunds
 
@@ -196,7 +199,8 @@ class TestAFailedSend:
         refund = _refund(order, "30.00", "re_1")
 
         with patch(
-            "order.tasks.OrderHistory.log_note", side_effect=RuntimeError("db")
+            "order.tasks.email.OrderHistory.log_note",
+            side_effect=RuntimeError("db"),
         ):
             assert send_refund_confirmation_email(refund.pk) is True
 

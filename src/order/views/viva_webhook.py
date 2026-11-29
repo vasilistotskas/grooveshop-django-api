@@ -1778,7 +1778,7 @@ def _note_viva_dispute_opened(order, dispute_id: str, raw_status: str):
     (``PaymentLedger.dispute_open``)."""
     from order.models.viva_webhook_event import VivaWebhookEvent
     from order.payments.payment import VivaWalletPaymentProvider
-    from order.tasks import send_dispute_notification_email
+    from order.tasks.email import send_dispute_notification_email
 
     metadata = dict(order.metadata or {})
     announced = (

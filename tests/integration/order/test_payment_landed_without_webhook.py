@@ -38,10 +38,8 @@ from order.signals.handlers import (
     handle_stripe_checkout_completed,
     handle_stripe_payment_succeeded,
 )
-from order.tasks import (
-    auto_cancel_stuck_pending_orders,
-    send_order_confirmation_email,
-)
+from order.tasks.email import send_order_confirmation_email
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.factories import PayWayFactory
 from tenant.models import Tenant
 from tests.utils.viva import FakeVivaApi, retrieve_transaction

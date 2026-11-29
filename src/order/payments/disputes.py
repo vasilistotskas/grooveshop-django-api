@@ -30,7 +30,7 @@ def announce_chargeback(
     too: staff must know the money was taken, even though the ledger has no
     row for it. No customer email and no ``order_refunded``.
     """
-    from order.tasks import send_dispute_notification_email
+    from order.tasks.email import send_dispute_notification_email
 
     if outcome.row is not None and not outcome.created:
         return False

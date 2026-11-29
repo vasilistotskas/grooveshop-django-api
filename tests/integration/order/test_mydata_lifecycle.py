@@ -43,7 +43,7 @@ from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.refunds.service import RefundService
 from order.signals.handlers import handle_stripe_refund_made
-from order.tasks import generate_order_invoice, send_invoice_to_mydata
+from order.tasks.fiscal import generate_order_invoice, send_invoice_to_mydata
 from order.views.viva_webhook import _handle_reversal_created
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory

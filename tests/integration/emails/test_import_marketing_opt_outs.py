@@ -21,7 +21,7 @@ from cart.factories.cart import CartFactory
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
 from order.models.stock_reservation import StockReservation
-from order.tasks import send_checkout_abandonment_emails
+from order.tasks.periodic import send_checkout_abandonment_emails
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.tasks import send_product_alert_restock

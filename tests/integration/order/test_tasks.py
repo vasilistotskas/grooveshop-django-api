@@ -9,18 +9,17 @@ from factory.django import mute_signals
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from order.lifecycle.confirmation import CONFIRMATION_EMAIL_SENT_AT_KEY
 from order.models.order import Order
-from order.tasks import (
-    CONFIRMATION_EMAIL_SENT_AT_KEY,
+from order.tasks.email import (
     _confirmation_already_sent,
     _confirmation_lock_key,
-    generate_order_invoice,
     send_admin_new_order_email,
-    send_invoice_email,
     send_order_confirmation_email,
     send_order_status_update_email,
     send_shipping_notification_email,
 )
+from order.tasks.fiscal import generate_order_invoice, send_invoice_email
 from pay_way.factories import PayWayFactory
 from tests.utils.dispatch import assert_published_once
 from tests.utils.mydata import issuable, mydata_enabled, registered
@@ -70,7 +69,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             payment_status=PaymentStatus.PENDING,
         )
 
-    @patch("order.tasks.OrderHistory.log_note")
+    @patch("order.tasks.email.OrderHistory.log_note")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template")
     @override_settings(
@@ -96,18 +95,18 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         mock_email_instance.send.assert_called_once()
         mock_log_note.assert_called_once()
 
-    @patch("order.tasks.logger.error")
+    @patch("order.tasks.email.logger.error")
     def test_send_order_confirmation_email_order_not_found(self, mock_logger):
         result = send_order_confirmation_email(999999)
 
         self.assertFalse(result)
         mock_logger.assert_called_once()
 
-    # ``order.tasks.cache`` is mocked in the three tests below for the
+    # ``order.tasks.email.cache`` is mocked in the three tests below for the
     # reason spelled out in the worker-kill test: the lock key collides
     # across xdist workers on the shared Redis.
 
-    @patch("order.tasks.cache")
+    @patch("order.tasks.email.cache")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template", return_value="content")
     def test_confirmation_send_failure_schedules_a_retry(
@@ -132,7 +131,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             (self.order.metadata or {}).get(CONFIRMATION_EMAIL_SENT_AT_KEY)
         )
 
-    @patch("order.tasks.cache")
+    @patch("order.tasks.email.cache")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template", return_value="content")
     def test_confirmation_send_gives_up_after_its_retries(
@@ -161,7 +160,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             (self.order.metadata or {}).get(CONFIRMATION_EMAIL_SENT_AT_KEY)
         )
 
-    @patch("order.tasks.cache")
+    @patch("order.tasks.email.cache")
     @patch("emails.transport.EmailMultiAlternatives")
     def test_order_deleted_while_taking_the_lock_sends_nothing(
         self, mock_email, mock_cache
@@ -385,7 +384,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         STATIC_BASE_URL="http://example.com",
         DEFAULT_FROM_EMAIL="no-reply@example.com",
     )
-    @patch("order.tasks.cache")
+    @patch("order.tasks.email.cache")
     def test_send_order_confirmation_email_worker_kill_recovery(
         self, mock_cache, mock_render, mock_email
     ):
@@ -400,7 +399,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         - If the worker is killed the lock auto-expires; the next invocation
           can acquire the lock and complete the send.
 
-        ``order.tasks.cache`` is mocked (not exercised via the live ``cache``
+        ``order.tasks.email.cache`` is mocked (not exercised via the live ``cache``
         proxy) because the cache proxy in this test suite is bound to the
         production Redis backend — keys clash across xdist workers whose
         per-worker DBs both mint ``order.id=1`` and target the same
@@ -455,7 +454,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         self.assertFalse(_confirmation_already_sent({}))
         self.assertFalse(_confirmation_already_sent(None))
 
-    @patch("order.tasks.OrderHistory.log_note")
+    @patch("order.tasks.email.OrderHistory.log_note")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template")
     @override_settings(
@@ -506,7 +505,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             self.assertTrue(result)
         mock_email.assert_not_called()
 
-    @patch("order.tasks.logger.error")
+    @patch("order.tasks.email.logger.error")
     def test_send_order_status_update_email_order_not_found(self, mock_logger):
         result = send_order_status_update_email(999999, OrderStatus.PROCESSING)
 
@@ -564,7 +563,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
                 },
             )
 
-    @patch("order.tasks.OrderHistory.log_note")
+    @patch("order.tasks.email.OrderHistory.log_note")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template")
     @override_settings(
@@ -609,7 +608,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         mock_email_instance.send.assert_called_once()
         self.assertTrue(mock_log_note.called)
 
-    @patch("order.tasks.logger.warning")
+    @patch("order.tasks.email.logger.warning")
     def test_send_shipping_notification_email_shipped_without_tracking_defers(
         self, mock_logger
     ):
@@ -635,7 +634,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             "shipping_notification_email_sent", self.order.metadata or {}
         )
 
-    @patch("order.tasks.logger.debug")
+    @patch("order.tasks.email.logger.debug")
     def test_send_shipping_notification_email_not_shipped_defers(
         self, mock_logger
     ):
@@ -655,7 +654,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             "shipping_notification_email_sent", self.order.metadata or {}
         )
 
-    @patch("order.tasks.logger.error")
+    @patch("order.tasks.email.logger.error")
     def test_send_shipping_notification_email_order_not_found(
         self, mock_logger
     ):
@@ -664,7 +663,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         self.assertFalse(result)
         mock_logger.assert_called_once()
 
-    @patch("order.tasks.send_invoice_to_mydata.apply_async")
+    @patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async")
     @patch(
         "order.accounting.invoicing._render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
@@ -707,7 +706,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         self.order.refresh_from_db()
         self.assertFalse(hasattr(self.order, "invoice"))
 
-    @patch("order.tasks.logger.error")
+    @patch("order.tasks.fiscal.logger.error")
     def test_generate_order_invoice_order_not_found(self, mock_logger):
         result = generate_order_invoice(999999)
 
@@ -859,7 +858,7 @@ class OrderTasksIntegrationTestCase(DjangoTestCase):
         original_status = self.order.status
         _sell_something(self.order)
 
-        with patch("order.tasks.send_invoice_to_mydata.apply_async"):
+        with patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async"):
             with mydata_enabled():
                 result = generate_order_invoice(self.order.id)
         self.assertTrue(result)
@@ -959,7 +958,7 @@ class SendAdminNewOrderEmailTestCase(DjangoTestCase):
             [["contact@store.test"], ["owner@store.test"]],
         )
 
-    @patch("order.tasks.logger.error")
+    @patch("order.tasks.email.logger.error")
     def test_send_admin_new_order_email_order_not_found(self, mock_logger):
         result = send_admin_new_order_email(999999)
 

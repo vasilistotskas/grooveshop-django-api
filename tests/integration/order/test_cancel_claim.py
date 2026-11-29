@@ -24,7 +24,7 @@ from order.factories import OrderFactory
 from order.models.history import OrderHistory
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason, RetailCredit
-from order.tasks import (
+from order.tasks.fiscal import (
     _cancel_claim_key,
     _settle_claim_key,
     cancel_mydata_credit,

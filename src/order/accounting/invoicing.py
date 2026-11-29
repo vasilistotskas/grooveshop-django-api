@@ -96,7 +96,7 @@ RECEIPT_ISSUING_STATUSES = frozenset(
 
 #: Statuses in which an order's carrier shipment is created: a parcel that
 #: moves through a carrier gets its receipt here, before the carrier takes
-#: it (``order.tasks.issue_receipt_for_pickup``).
+#: it (``order.tasks.fiscal.issue_receipt_for_pickup``).
 PRE_SHIPMENT_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.PROCESSING})
 
 

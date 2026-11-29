@@ -474,7 +474,7 @@ class TestStaffEmail:
         bind_tenant(SimpleNamespace(default_locale="en", schema_name="public"))
 
     def _send(self, order, provider="stripe", **kwargs):
-        from order.tasks import send_dispute_notification_email
+        from order.tasks.email import send_dispute_notification_email
 
         with patch(
             "emails.recipients.store_operator_addresses",

@@ -10,7 +10,7 @@ moves through a carrier is an 11.1 with ``isDeliveryNote``, the move
 purpose «Πώληση», the dispatch date and the loading and delivery
 addresses (myDATA REST API v2.0.2, §5.3 and §5.3.2), and Α.1122/2024 art.
 3(1) has it transmitted «πριν την έναρξη διακίνησης»: it is issued when the
-carrier's voucher or parcel is created (``order.tasks.issue_receipt_for_pickup``).
+carrier's voucher or parcel is created (``order.tasks.fiscal.issue_receipt_for_pickup``).
 Shipping never waits for AADE: a receipt myDATA does not answer for is sent
 again as issued, and once its parcel leaves unregistered it is a document
 whose movement started during a loss of connection, sent from then on with
@@ -168,7 +168,7 @@ class ReceiptMovement:
 
     #: The day the movement starts as the receipt declares it: the day it
     #: is issued, which is the day the voucher or parcel is created
-    #: (``order.tasks.issue_receipt_for_pickup``). Never a later day: a
+    #: (``order.tasks.fiscal.issue_receipt_for_pickup``). Never a later day: a
     #: document dated after the real start of the movement misstates it.
     #: Never an earlier one: AADE refuses a ``dispatchDate`` before the
     #: current date (error 280).

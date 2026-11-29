@@ -39,12 +39,12 @@ from order.factories import RefundTransactionFactory
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.stock_reservation import StockReservation
-from order.tasks import (
-    send_checkout_abandonment_emails,
-    send_invoice_email,
+from order.tasks.email import (
     send_order_status_update_email,
     send_refund_confirmation_email,
 )
+from order.tasks.fiscal import send_invoice_email
+from order.tasks.periodic import send_checkout_abandonment_emails
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.tasks import (

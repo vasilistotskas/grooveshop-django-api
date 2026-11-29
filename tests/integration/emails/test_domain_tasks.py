@@ -33,7 +33,7 @@ from giftcard.tasks import (
     send_gift_card_expiry_reminders,
 )
 from order.models.stock_reservation import StockReservation
-from order.tasks import send_checkout_abandonment_emails
+from order.tasks.periodic import send_checkout_abandonment_emails
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.tasks import check_low_stock_products, send_product_alert_restock

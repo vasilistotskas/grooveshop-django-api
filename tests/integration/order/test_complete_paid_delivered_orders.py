@@ -13,7 +13,7 @@ import pytest
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.tasks import complete_paid_delivered_orders
+from order.tasks.periodic import complete_paid_delivered_orders
 
 pytestmark = pytest.mark.django_db
 

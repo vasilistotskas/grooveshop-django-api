@@ -142,7 +142,7 @@ def test_a_poll_that_settles_announces_as_the_webhook_does():
     with (
         _stripe_says_paid(order),
         patch(
-            "order.tasks.send_order_confirmation_email.apply_async"
+            "order.tasks.email.send_order_confirmation_email.apply_async"
         ) as confirmation,
     ):
         PaymentSettlementService.get_payment_status(order)
@@ -165,7 +165,7 @@ def test_a_poll_never_settles_for_an_amount_that_is_not_the_orders():
     with (
         _stripe_says_paid(order, amount=Decimal("0.50")),
         patch(
-            "order.tasks.send_order_confirmation_email.apply_async"
+            "order.tasks.email.send_order_confirmation_email.apply_async"
         ) as confirmation,
     ):
         PaymentSettlementService.get_payment_status(order)

@@ -282,7 +282,7 @@ A publish that follows a committed change goes through the helper, whether it
 is called from a request, a signal, a task or the admin: the order's emails,
 the carrier voucher and shipment tasks (`ShippingCarrierInterface.
 dispatch_create_shipment_task` implementations publish with it and pass the
-`schema_name` the caller captured), the myDATA chain in `src/order/tasks.py`, the
+`schema_name` the caller captured), the myDATA chain in `src/order/tasks/fiscal.py`, the
 data export and account erasure, comment-liked notifications, search
 reindexing, the cache and edge-cache purges, the offer refresh, the
 recommendation impression, the carrier arrival notification and the admin's

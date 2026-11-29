@@ -114,7 +114,7 @@ class OrderSignalsTestCase(TestCase):
         assert_published_once(mock_email_task, [self.order.id])
         assert_published_once(mock_admin_task, [self.order.id])
 
-    @patch("order.tasks.send_order_status_update_email.apply_async")
+    @patch("order.tasks.email.send_order_status_update_email.apply_async")
     def test_order_status_changed_signal(self, mock_email_task):
         # DELIVERED is a shopper-facing transition that uses the generic
         # status-update email (PROCESSING/SHIPPED are handled separately).
@@ -146,8 +146,8 @@ class OrderSignalsTestCase(TestCase):
             ).exists()
         )
 
-    @patch("order.tasks.send_shipping_notification_email.apply_async")
-    @patch("order.tasks.send_order_status_update_email.apply_async")
+    @patch("order.tasks.email.send_shipping_notification_email.apply_async")
+    @patch("order.tasks.email.send_order_status_update_email.apply_async")
     def test_processing_transition_sends_no_customer_email(
         self, mock_status_email, mock_shipping_email
     ):
@@ -192,7 +192,7 @@ class OrderSignalsTestCase(TestCase):
         receiver.assert_called_once()
         self.assertEqual(receiver.call_args.kwargs["order"], self.order)
 
-    @patch("order.tasks.send_order_status_update_email.apply_async")
+    @patch("order.tasks.email.send_order_status_update_email.apply_async")
     def test_canceled_transition_emails_and_fires_order_canceled(
         self, mock_status_email
     ):
@@ -235,10 +235,10 @@ class OrderSignalsTestCase(TestCase):
 
         with (
             patch(
-                "order.tasks.send_shipping_notification_email.apply_async"
+                "order.tasks.email.send_shipping_notification_email.apply_async"
             ) as mock_shipping_task,
             patch(
-                "order.tasks.send_order_status_update_email.apply_async"
+                "order.tasks.email.send_order_status_update_email.apply_async"
             ) as mock_status_task,
         ):
             order_status_changed.send(

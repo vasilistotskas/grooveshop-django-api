@@ -35,7 +35,7 @@ from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
 from giftcard.tasks import send_gift_card_purchase_receipt
 from order.factories.order import OrderFactory
-from order.tasks import (
+from order.tasks.email import (
     send_admin_new_order_email,
     send_dispute_notification_email,
 )

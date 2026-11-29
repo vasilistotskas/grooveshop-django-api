@@ -43,7 +43,7 @@ from order.payments.viva_settlement import (
 )
 from order.signals import order_confirmed, order_created
 from order.signals.handlers import announce_stripe_payment_applied
-from order.tasks import auto_cancel_stuck_pending_orders
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
 from tests.utils.viva import verified_payment
@@ -54,14 +54,14 @@ _VIVA_TRANSACTION = "e32827bb-03bf-43d1-abe9-593eb5d2cd43"
 
 #: Every task that tells someone about an order, by what it is.
 _PUBLISHERS = {
-    "confirmation": "order.tasks.send_order_confirmation_email",
-    "staff": "order.tasks.send_admin_new_order_email",
+    "confirmation": "order.tasks.email.send_order_confirmation_email",
+    "staff": "order.tasks.email.send_admin_new_order_email",
     "placed_note": "order.communications.notifications.notify_order_created_live",
     "paid_note": (
         "order.communications.notifications.notify_payment_confirmed_live"
     ),
     "attach": "recommendation.tasks.record_recommendation_attach",
-    "status_email": "order.tasks.send_order_status_update_email",
+    "status_email": "order.tasks.email.send_order_status_update_email",
     "status_note": (
         "order.communications.notifications.notify_order_status_changed_live"
     ),

@@ -16,7 +16,7 @@ and says which file holds each § number used here.
    declaration with the subject msgid, the kind of requirement
    (`required`), the gates and the `list_id`. Run `makemessages` and
    translate the new msgids (title, description, subject).
-3. Add a Celery task in `src/order/tasks.py` mirroring
+3. Add a Celery task in `src/order/tasks/` (`email.py`, `fiscal.py` or `periodic.py`) mirroring
    `send_admin_new_order_email` or, for a claim per object,
    `send_refund_confirmation_email`:
    - Idempotency reservation helper (`_reserve_<task>_email`).

@@ -14,7 +14,7 @@ from factory.django import mute_signals
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
-from order.tasks import send_order_confirmation_email
+from order.tasks.email import send_order_confirmation_email
 from product.factories.product import ProductFactory
 from product.models import ProductRelation
 from recommendation.enum import EventKind, StrategyCode, Surface

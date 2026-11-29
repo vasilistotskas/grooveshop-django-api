@@ -128,7 +128,7 @@ class TestChargedOrderIsNotAutoCancelled:
 
         from django.utils import timezone
 
-        from order.tasks import auto_cancel_stuck_pending_orders
+        from order.tasks.periodic import auto_cancel_stuck_pending_orders
         from pay_way.factories import PayWayFactory
 
         pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)
@@ -152,7 +152,7 @@ class TestChargedOrderIsNotAutoCancelled:
 
         from django.utils import timezone
 
-        from order.tasks import auto_cancel_stuck_pending_orders
+        from order.tasks.periodic import auto_cancel_stuck_pending_orders
         from pay_way.factories import PayWayFactory
 
         pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)

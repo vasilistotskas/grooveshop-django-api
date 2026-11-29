@@ -138,7 +138,7 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   own number first), as does any other change of the order's tracking (its
   first number, or a voucher recorded over a number staff typed), whose receiver
   (`issue_receipt_when_the_shipment_is_live`) calls
-  `order.tasks.issue_receipt_for_pickup`: `generate_order_invoice` is queued
+  `order.tasks.fiscal.issue_receipt_for_pickup`: `generate_order_invoice` is queued
   while `issues_automatically()`. A store that issues by hand issues it from
   the order ("Issue receipt (myDATA)") before handing the parcel over.
   **Shipping never waits for myDATA**: the voucher, the pickup list and the

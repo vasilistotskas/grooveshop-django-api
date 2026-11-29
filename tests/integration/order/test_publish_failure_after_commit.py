@@ -21,7 +21,7 @@ from order.factories.order import OrderFactory
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.signals import order_created
-from order.tasks import (
+from order.tasks.email import (
     send_admin_new_order_email,
     send_order_confirmation_email,
 )

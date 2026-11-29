@@ -3,6 +3,22 @@
 
 
 
+## v3.281.2 (2026-11-29)
+
+### Bug fixes
+
+* fix(builder): require the reviewed revisions on publish, schedule and share (#863)
+
+Publishing, scheduling and sharing take the draft revision of each
+document as its person reviewed it, and refuse a draft that moved since.
+The field was optional while the storefront editor that sends it was not
+live; storefront v3.363.0 sends it on every publish, schedule and share,
+so a call without it is now refused like any missing field, and the
+services no longer accept a call that names no revisions.
+
+The accepted break is one dated line per route in api-contract/ignore.txt,
+until the storefront's next release, regenerated from this schema. ([`4e6d99c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4e6d99c34f2bb946313ed289bc97acce17400b9c))
+
 ## v3.281.1 (2026-11-29)
 
 ### Refactoring

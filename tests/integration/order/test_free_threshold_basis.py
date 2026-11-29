@@ -2,7 +2,7 @@
 
 ``ShippingRate.free_shipping_threshold`` and ``PayWay.free_threshold`` both
 mean "free above X" to the shopper, and X is the products after promotion
-and coupon discounts, excluding shipping and fees (``OrderService.
+and coupon discounts, excluding shipping and fees (``CheckoutService.
 threshold_value``). Before, the fee compared items + shipping, so a EUR 39.98
 cart with a EUR 40 threshold paid for shipping but not for the COD fee, and
 free shipping compared the gross cart total.
@@ -25,7 +25,7 @@ from rest_framework.test import APIClient
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
-from order.services import OrderService
+from order.checkout.service import CheckoutService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -157,7 +157,7 @@ def test_the_quote_and_a_card_order_agree(products, discount, free):
     assert Decimal(str(quote["paymentMethodFee"]["amount"])) == fee
     assert quote["paymentMethodFee"]["waived"] is free
 
-    order = OrderService.create_order_from_cart(
+    order = CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
             cart=cart,
@@ -188,7 +188,7 @@ def test_offline_creation_charges_the_same(products, discount, free):
     )
     quote = _quote(user, cart, pay_way, address)
 
-    order = OrderService.create_order_from_cart(
+    order = CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
             cart=cart,

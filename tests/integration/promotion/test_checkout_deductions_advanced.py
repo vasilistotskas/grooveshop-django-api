@@ -18,8 +18,8 @@ from djmoney.money import Money
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
 from order.checkout.quote import OrderQuoteService
+from order.checkout.service import CheckoutService
 from order.enum.status import PaymentStatus
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -107,7 +107,7 @@ class TestZeroTotalSettlement:
             benefit_type=BenefitType.FREE_SHIPPING,
         )
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout["cart"],
@@ -146,7 +146,7 @@ class TestGiftInjection:
         )
         self._gift_promotion(gift_product)
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout["cart"],
@@ -189,7 +189,7 @@ class TestGiftInjection:
             session_id="another-shopper",
         )
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout["cart"],
@@ -216,7 +216,7 @@ class TestGiftInjection:
         )
         promotion = self._gift_promotion(gift_product)
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout["cart"],
@@ -270,7 +270,7 @@ class TestLoyaltyOnAnOnlineOrder:
             weight_grams=0,
         ).price.amount + Decimal("95.00")
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout["cart"],

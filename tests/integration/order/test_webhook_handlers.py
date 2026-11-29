@@ -227,7 +227,7 @@ class TestHandleStripePaymentSucceeded:
                 sender=None, event=mock_djstripe_event
             )
 
-        # Verify OrderService was NOT called (idempotency check)
+        # Verify CheckoutService was NOT called (idempotency check)
         mock_service.assert_not_called()
 
     def test_idempotency_marks_webhook_as_processed(self, mock_djstripe_event):
@@ -582,9 +582,9 @@ class TestWebhookHandlerErrorHandling:
 @pytest.mark.django_db
 class TestWebhookHandlerIntegration:
     """
-    Integration tests for webhook handlers with real OrderService calls.
+    Integration tests for webhook handlers with real CheckoutService calls.
 
-    These tests verify the complete flow without mocking OrderService.
+    These tests verify the complete flow without mocking CheckoutService.
     """
 
     def test_payment_succeeded_updates_order_status(self, mock_djstripe_event):

@@ -17,11 +17,11 @@ from djmoney.money import Money
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import InvalidOrderDataError, UnpaidOrderLimitError
 from order.factories import OrderFactory
 from order.models.order import Order
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -84,7 +84,7 @@ def _place(*, email="maria@example.com", user=None, pay_way=None):
     )
     country = CountryFactory()
     enable_rate(country)
-    return OrderService.create_order_from_cart(
+    return CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
             cart=cart,

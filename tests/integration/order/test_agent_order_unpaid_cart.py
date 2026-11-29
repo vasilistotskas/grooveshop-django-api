@@ -37,11 +37,11 @@ from cart.models.cart import Cart
 from cart.models.item import CartItem
 from country.factories import CountryFactory
 from order.checkout.attribution import AttributionInput
+from order.checkout.service import CheckoutService
 from order.enum.attribution import OrderSourceType
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import CartHasUnpaidOrderError, InvalidOrderDataError
 from order.models.order import Order
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -109,7 +109,7 @@ class _Cart:
 
     def order(self, *, pay_way=None, attribution=None) -> Order:
         """Place an order (Viva unless told)."""
-        return OrderService.create_order_from_cart(
+        return CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=self.cart,
@@ -428,7 +428,7 @@ class TestTwoAgentOrdersRacingForOneCart:
         acceptance = checkout_acceptance()
         placed, raised = race(
             lambda: (
-                OrderService.create_order_from_cart(
+                CheckoutService.create_order_from_cart(
                     **priced(
                         legal_acceptance=acceptance,
                         cart=checkout.cart,

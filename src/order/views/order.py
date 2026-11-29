@@ -52,11 +52,16 @@ from core.filters.camel_case_ordering import ActionOrdering
 from giftcard.throttles import gift_card_code_throttles
 from order.accounting.invoicing import SpecimenNotAvailable, render_specimen_pdf
 from order.checkout.attribution_service import OrderAttributionService
+from order.checkout.legal_acceptance import (
+    LEGAL_DOCUMENT_UNAVAILABLE_DETAIL,
+    OrderLegalAcceptanceService,
+)
 from order.checkout.quote import (
     ExpectedTotal,
     OrderQuoteService,
     ShippingChoice,
 )
+from order.checkout.service import CheckoutService
 from order.enum.cancel_error import OrderCancelErrorType
 from order.enum.create_error import (
     CART_CHANGED_CODE,
@@ -128,11 +133,6 @@ from order.serializers.order import (
     VivaReturnOrderResponseSerializer,
 )
 from order.serializers.quote import CheckoutQuoteSerializer
-from order.services import (
-    LEGAL_DOCUMENT_UNAVAILABLE_DETAIL,
-    OrderLegalAcceptanceService,
-    OrderService,
-)
 from order.throttles import (
     OrderCreateAnonThrottle,
     OrderCreateThrottle,
@@ -1282,7 +1282,7 @@ class OrderViewSet(BaseModelViewSet):
             validated_data
         )
         try:
-            OrderService.validate_shipping_address(
+            CheckoutService.validate_shipping_address(
                 shipping_address, pay_way=pay_way
             )
         except DjangoValidationError as e:
@@ -1309,7 +1309,7 @@ class OrderViewSet(BaseModelViewSet):
         legal_acceptance = OrderLegalAcceptanceService.accept(request)
 
         # Step 5: Create order from cart
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             cart=cart,
             shipping_address=shipping_address,
             pay_way=pay_way,
@@ -1399,7 +1399,7 @@ class OrderViewSet(BaseModelViewSet):
     def _order_placed_by(agent_checkout: UUID | None) -> Order | None:
         if agent_checkout is None:
             return None
-        placed = OrderService.order_for_agent_checkout(agent_checkout)
+        placed = CheckoutService.order_for_agent_checkout(agent_checkout)
         if placed is not None:
             logger.info(
                 "Agent checkout %s already placed order %s; answering it",
@@ -1475,7 +1475,7 @@ class OrderViewSet(BaseModelViewSet):
         cross-validated values that match the published OpenAPI schema.
 
         IMPORTANT: this dict is the only path by which the request body
-        reaches ``OrderService.create_order_from_cart``. Every field the
+        reaches ``CheckoutService.create_order_from_cart``. Every field the
         service reads must be forwarded here — silently dropping a key
         means the field is lost on the order without any error to the
         caller.

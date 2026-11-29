@@ -11,9 +11,9 @@ named here, and when a path named here does not exist.
 
 - **Source lives in `src/`.** Every app, `src/settings/` and the `asgi`
   package are in `src/`, and `src/` is on the Python path, so an import
-  names the app and never `src` (`from order.services import ...`). A file
-  is named by its path (`src/order/services.py`), a module by its dotted
-  name (`order.services`). Apps are flat: one folder per app, no nesting.
+  names the app and never `src` (`from order.checkout.service import ...`). A file
+  is named by its path (`src/order/checkout/service.py`), a module by its dotted
+  name (`order.checkout.service`). Apps are flat: one folder per app, no nesting.
 - **Two app lists.** `SHARED_APPS` migrate into the `public` schema,
   `TENANT_APPS` into every store's own schema, and `INSTALLED_APPS` is
   their union (`src/settings/application.py`). The list an app is in decides where its
@@ -23,8 +23,8 @@ named here, and when a path named here does not exist.
 - **A module becomes a package at about 500 lines.** `services.py` turns
   into `services/` with one module per subject, and every import site
   moves in the same change (no re-export shim). The modules that are far
-  past that today (`src/order/services.py`, `src/shipping_acs/services.py`
-  and others) are being split by the architecture
+  past that today (`src/shipping_acs/services.py` and
+  others) are being split by the architecture
   programme, epic #558.
 - **Tasks live in `tasks`, receivers in `signals`.** A Celery task is
   defined in the app's `tasks` module (or package), a signal receiver in
@@ -224,7 +224,8 @@ covers what you are changing. Models under `src/order/models/`: `Order`,
 `RetailCredit`, `CreditCounter`, `StockReservation`, `StockLog`, `Expense`
 and `VivaWebhookEvent`.
 
-Entry points: `src/order/services.py` (creation),
+Entry points: `src/order/checkout/service.py` (`CheckoutService`: creation
+and checkout validation; `legal_acceptance.py` beside it),
 `src/order/payments/service.py` (`PaymentSettlementService`: polling the
 provider, the Stripe settlement handlers, cash-on-delivery and bank-transfer
 settlement, a payment after a cancel or of the wrong amount, tracking and the

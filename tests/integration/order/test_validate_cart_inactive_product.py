@@ -7,7 +7,7 @@ from djmoney.money import Money
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
-from order.services import OrderService
+from order.checkout.service import CheckoutService
 from product.factories.product import ProductFactory
 
 pytestmark = pytest.mark.assert_english
@@ -42,7 +42,7 @@ class ValidateCartInactiveProductTestCase(TestCase):
             cart=cart, product=self.inactive_product, quantity=1
         )
 
-        result = OrderService.validate_cart_for_checkout(cart)
+        result = CheckoutService.validate_cart_for_checkout(cart)
 
         self.assertFalse(result["valid"])
         self.assertTrue(len(result["errors"]) > 0)
@@ -55,7 +55,7 @@ class ValidateCartInactiveProductTestCase(TestCase):
             cart=cart, product=self.active_product, quantity=1
         )
 
-        result = OrderService.validate_cart_for_checkout(cart)
+        result = CheckoutService.validate_cart_for_checkout(cart)
 
         self.assertTrue(result["valid"])
         self.assertEqual(result["errors"], [])
@@ -70,7 +70,7 @@ class ValidateCartInactiveProductTestCase(TestCase):
             cart=cart, product=self.inactive_product, quantity=1
         )
 
-        result = OrderService.validate_cart_for_checkout(cart)
+        result = CheckoutService.validate_cart_for_checkout(cart)
 
         self.assertFalse(result["valid"])
         error_text = " ".join(str(e) for e in result["errors"])
@@ -90,5 +90,5 @@ class ValidateCartInactiveProductTestCase(TestCase):
         CartItemFactory.create(cart=cart, product=product_no_trans, quantity=1)
 
         # Must not raise AttributeError
-        result = OrderService.validate_cart_for_checkout(cart)
+        result = CheckoutService.validate_cart_for_checkout(cart)
         self.assertFalse(result["valid"])

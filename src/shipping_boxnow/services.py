@@ -54,7 +54,7 @@ _COD_PAYMENT_METHOD = "boxnow_cod"
 # State-transition tables
 # ---------------------------------------------------------------------------
 # Using string literals to avoid importing order.enum.status at module level
-# (would risk a circular import since order.services lazy-imports shipping_boxnow).
+# (would risk a circular import since order.checkout.service lazy-imports shipping_boxnow).
 
 # BoxNow webhook events that should advance the Order to SHIPPED.
 # Only applied when the order has not yet reached SHIPPED / a later state.

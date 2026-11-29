@@ -4,7 +4,7 @@ One engine serves every surface that needs to know "what discount does
 this cart get": the cart serializer (preview), the checkout quote, and
 order creation itself, which prices under lock what the quote priced.
 They MUST agree to the cent: an order whose own sum is not the quote's
-amount due is refused (``OrderService._require_quoted_total``), and one
+amount due is refused (``CheckoutService._require_quoted_total``), and one
 created at another total than the client was shown answers 409
 ``total_changed``.
 

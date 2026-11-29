@@ -2,7 +2,7 @@
 
 Before this, five separate facts about providers were written as twelve
 string literals spread across `cart/views`, `order/views`,
-`order/services`, `pay_way/services` and `giftcard/*`:
+`order/checkout/service`, `pay_way/services` and `giftcard/*`:
 
     if pay_way.provider_code != "stripe": ...
     redirect_checkout_providers = {"viva_wallet"}

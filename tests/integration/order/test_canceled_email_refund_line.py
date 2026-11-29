@@ -1,7 +1,7 @@
 """A cancelled order only promises a refund if money was actually taken.
 
 ``order.amount_due`` is what the customer OWES, not what they paid:
-``OrderService`` sets it at creation from
+``CheckoutService`` sets it at creation from
 ``calculate_order_total_amount()``, before anything is charged. The
 cancellation email gated its refund paragraph on that field alone (it was
 then called ``paid_amount``), so every cancelled order was told its money

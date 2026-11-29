@@ -172,7 +172,7 @@ catalogue can no longer change.
   as `AppliedPromotion.line_amounts` / `CartDiscountResult.line_discounts`
   (cart item pk -> amount). The cart preview (`Cart.vat_after_discount`),
   the quote and order creation all read the same
-  evaluation. Checkout (`OrderService._snapshot_line_discounts`) freezes each line's share on `OrderItem.discount_allocation`
+  evaluation. Checkout (`CheckoutService._snapshot_line_discounts`) freezes each line's share on `OrderItem.discount_allocation`
   (the whole line, not per unit) exactly as it freezes `vat_rate`; the
   loyalty redemption is order-wide and is spread over the value left on
   every line. Its amount is rounded to the cent once, where it is priced
@@ -243,7 +243,7 @@ ordering (`CHECKOUT_CONSENT_SLUGS` in `src/page_config/legal_documents.py`).
 so; `false` is refused with `terms_not_accepted`. With it, the view
 resolves the acceptance (`OrderLegalAcceptanceService.accept`) before it
 creates anything, and order creation stores it
-(`OrderLegalAcceptanceService.record`, `src/order/services.py`) right after
+(`OrderLegalAcceptanceService.record`, `src/order/checkout/legal_acceptance.py`) right after
 the attribution, inside the creation transaction: one
 `OrderLegalAcceptance` row per document.
 

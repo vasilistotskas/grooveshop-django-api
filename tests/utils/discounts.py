@@ -3,7 +3,7 @@
 An order built by hand with ``discount_amount`` / ``loyalty_discount`` has
 no snapshot on its lines, and the tax documents refuse it
 (``order.checkout.discounts.discounted_line_gross``). ``snapshot_discounts`` gives
-its lines what ``OrderService`` would have written.
+its lines what ``CheckoutService`` would have written.
 """
 
 from __future__ import annotations

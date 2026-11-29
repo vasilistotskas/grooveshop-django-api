@@ -1680,7 +1680,7 @@ class OrderAdmin(BaseModelAdmin):
     ]
 
     def has_add_permission(self, request):
-        # An order is placed by checkout (``OrderService``), which prices
+        # An order is placed by checkout (``CheckoutService``), which prices
         # it, takes the stock, reserves the discounts and writes the VAT
         # lines. A row typed into a form has none of that behind it.
         return False

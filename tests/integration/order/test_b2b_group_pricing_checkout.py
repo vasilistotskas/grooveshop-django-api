@@ -18,7 +18,7 @@ from b2b.factories import (
 )
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
-from order.services import OrderService
+from order.checkout.service import CheckoutService
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from tests.utils.checkout import priced
@@ -86,7 +86,7 @@ class TestGroupPricingCheckout:
         cart, product = _cart_for(profile.user, "100.00", vat_rate="24")
         country = CountryFactory()
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,
@@ -111,7 +111,7 @@ class TestGroupPricingCheckout:
         )
         country = CountryFactory()
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,
@@ -131,7 +131,7 @@ class TestGroupPricingCheckout:
         cart, _product = _cart_for(profile.user, "100.00")
         country = CountryFactory()
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,
@@ -151,7 +151,7 @@ class TestGroupPricingCheckout:
         cart, product = _cart_for(None, "100.00", vat_rate="24")
         country = CountryFactory()
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,
@@ -171,7 +171,7 @@ class TestGroupPricingCheckout:
         cart, product = _cart_for(profile.user, "100.00")
         country = CountryFactory()
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,
@@ -200,7 +200,7 @@ class TestGroupPricingCheckout:
         # Match the amount, not the wording — the message is localized
         # (Greek when the compiled .mo is present, English in CI).
         with pytest.raises(InvalidOrderDataError, match="500"):
-            OrderService.create_order_from_cart(
+            CheckoutService.create_order_from_cart(
                 **priced(
                     legal_acceptance=checkout_acceptance(),
                     cart=cart,
@@ -216,7 +216,7 @@ class TestGroupPricingCheckout:
         cart, product = _cart_for(profile.user, "100.00")
         country = CountryFactory()
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,

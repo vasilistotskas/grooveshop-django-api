@@ -85,7 +85,7 @@ _COD_PAYMENT_METHOD = "acs_cod"
 
 # State-transition tables (string literals to avoid importing
 # order.enum.status at module import time and risking a circular
-# import chain since src/order/services.py imports shipping providers).
+# import chain since src/order/checkout/service.py imports shipping providers).
 
 _SHIPPED_STATES: frozenset[AcsShipmentState] = frozenset(
     {

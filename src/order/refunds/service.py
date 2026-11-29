@@ -2,7 +2,7 @@
 payments, making each provider share, booking it and declining it.
 
 ``RefundService`` is the one place a refund is made; ``refund_order`` is
-its entry point (the staff Refund action and ``OrderService``'s
+its entry point (the staff Refund action and ``CheckoutService``'s
 cancellation call it), and refund reconciliation books a settled share
 through ``book_share``.
 """

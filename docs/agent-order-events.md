@@ -30,7 +30,7 @@ rolls back with the change only when the save runs inside a transaction:
 `ATOMIC_REQUESTS` is off and `Order.save` opens none of its own. The call
 sites that change these fields do run inside one:
 
-- order creation: `OrderService._create_order_locked` (behind
+- order creation: `CheckoutService._create_order_locked` (behind
   `create_order_from_cart`), `@transaction.atomic`, the attribution row
   included;
 - status: `OrderLifecycleService.update_order_status`, `_cancel_order_locked` (behind

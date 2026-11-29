@@ -414,7 +414,7 @@ def handle_order_item_post_save(
     """Log a line added to an order, and a line marked restocked."""
     if created:
         # Stock is managed by StockManager (either via convert_reservation_to_sale
-        # or decrement_stock in OrderService.create_order_from_cart).
+        # or decrement_stock in CheckoutService.create_order_from_cart).
         # We do NOT decrement stock here to avoid double-decrementing.
         # This signal handler only logs the order history.
 

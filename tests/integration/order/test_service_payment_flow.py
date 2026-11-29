@@ -10,13 +10,13 @@ from djmoney.money import Money
 from cart.models.cart import Cart
 from cart.models.item import CartItem
 from order.checkout.quote import ExpectedTotal
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import CartNotReadyError, InvalidOrderDataError
 from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.stock_reservation import StockReservation
 from order.payments.service import PaymentSettlementService
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
@@ -104,7 +104,7 @@ class TestCreateOrderFromCart:
             "user": self.user,
         }
         kwargs.update(overrides)
-        return OrderService.create_order_from_cart(
+        return CheckoutService.create_order_from_cart(
             **priced(legal_acceptance=checkout_acceptance(), **kwargs)
         )
 
@@ -458,7 +458,7 @@ class TestValidateCartForCheckout:
         )
 
     def test_empty_cart_is_invalid(self):
-        result = OrderService.validate_cart_for_checkout(self.cart)
+        result = CheckoutService.validate_cart_for_checkout(self.cart)
 
         assert result["valid"] is False
         assert result["insufficient_stock"] is False
@@ -468,7 +468,7 @@ class TestValidateCartForCheckout:
         product = ProductFactory.create(stock=20, active=True)
         CartItem.objects.create(cart=self.cart, product=product, quantity=2)
 
-        result = OrderService.validate_cart_for_checkout(self.cart)
+        result = CheckoutService.validate_cart_for_checkout(self.cart)
 
         assert result == {
             "valid": True,
@@ -481,7 +481,7 @@ class TestValidateCartForCheckout:
         product = ProductFactory.create(stock=5, active=True)
         CartItem.objects.create(cart=self.cart, product=product, quantity=10)
 
-        result = OrderService.validate_cart_for_checkout(self.cart)
+        result = CheckoutService.validate_cart_for_checkout(self.cart)
 
         assert result["valid"] is False
         assert result["insufficient_stock"] is True

@@ -79,7 +79,7 @@ def test_it_overwrites_a_key_it_owns():
 def test_the_in_memory_instance_matches_the_row():
     """Callers keep using the instance after the write.
 
-    ``src/order/services.py`` sets ``order.metadata["loyalty_redemption"]``
+    ``src/order/checkout/service.py`` sets ``order.metadata["loyalty_redemption"]``
     immediately after ``redeem_points`` returns and saves later, so the
     instance must carry what the database now holds.
     """

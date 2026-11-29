@@ -5,8 +5,8 @@ and says which file holds each § number used here.
 
 ## 3. Order creation paths
 
-One entry point in `src/order/services.py`,
-`OrderService.create_order_from_cart` (§3.1), for every pay way. Every
+One entry point in `src/order/checkout/service.py`,
+`CheckoutService.create_order_from_cart` (§3.1), for every pay way. Every
 order is created before it is paid, so no money moves before the locked
 quote has run every refusal.
 
@@ -56,7 +56,7 @@ caller:
   price is an HTTP call that can take seconds (ACS: a 15 s timeout), and
   every checkout sharing the cart, a promotion, the customer or a gift
   card would wait behind it. So order creation resolves it BEFORE
-  its transaction (`OrderService._resolve_live_shipping` ->
+  its transaction (`CheckoutService._resolve_live_shipping` ->
   `OrderQuoteService.resolve_live_shipping` ->
   `ShippingService.resolve_live_price`), where the carrier's adapter
   caches the answer, and the locked quote prices with `cached_only`: it
@@ -65,7 +65,7 @@ caller:
   or the entry expired) the creation rolls back
   (`ShippingPriceUnresolvedError`), the cart is priced again with
   nothing locked, and the answer is 409 `total_changed` with that quote
-  (`OrderService._refuse_unpriced`): the client orders again, against a
+  (`CheckoutService._refuse_unpriced`): the client orders again, against a
   resolved price.
 - **Points pay for goods, never for shipping or a fee.** The most a
   redemption takes off is what the goods cost after the promotions
@@ -84,7 +84,7 @@ caller:
   assigned and this rule alike: all three read
   `OrderQuoteService.delivery_kind`.
 - **The order is built from the quote's rows**
-  (`OrderService._quote_under_lock`): `shipping_price`,
+  (`CheckoutService._quote_under_lock`): `shipping_price`,
   `payment_method_fee`, the promotion result, the points and the gift-card
   plan. `Order.calculate_order_total_amount()` still decides what is
   stored, and `_require_quoted_total` refuses (rolls back) an order whose
@@ -269,7 +269,7 @@ caller:
 - **Product locks are taken in ascending pk order, all in one statement, before
   the first row that references a product is inserted.** The cart-item query
   locks only the cart lines (`of=("self",)`, not the joined products), then
-  `OrderService._lock_order_products` → `StockManager.lock_products` locks
+  `CheckoutService._lock_order_products` → `StockManager.lock_products` locks
   every product the order touches (cart lines, the cart session's reservations,
   free-gift products) once, `ORDER BY` pk, so two carts holding the same
   products in different line orders never take them in opposite orders, which
@@ -357,7 +357,7 @@ caller:
     `OrderViewSet.create` reads the bare id from the body (through the
     request serializer's own `agent_checkout` field; a malformed value
     names no checkout and the validation refuses it) and looks the
-    checkout up (`OrderService.order_for_agent_checkout`) before the body
+    checkout up (`CheckoutService.order_for_agent_checkout`) before the body
     is validated. The first order took the stock and kept (online), emptied
     or deleted (cash on delivery) the cart, and validation reads rows that
     can change after it (an active carrier, a country, a region), so the
@@ -389,7 +389,7 @@ caller:
     (`OrderDetailSerializer`; null for any other order), and so does the
     gateway's internal read of an order.
 - **An agent order is refused while its cart's earlier order awaits its
-  online payment** (`OrderService._refuse_agent_order_on_unpaid_cart`, #692).
+  online payment** (`CheckoutService._refuse_agent_order_on_unpaid_cart`, #692).
   The repeat submit above is a person's own act on the storefront ("Back,
   then order again"). Through the agent gateway it is a
   platform that lost its checkout or sent it twice: a second order for the

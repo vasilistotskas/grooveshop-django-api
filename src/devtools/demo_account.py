@@ -36,7 +36,7 @@ What each account gets:
     publishes — there is no third credential.
 
 Orders are written with `bulk_create` and backdated, never through
-`OrderService` or `save()` (see `src/devtools/demo_orders.py`). A seeded order
+`CheckoutService` or `save()` (see `src/devtools/demo_orders.py`). A seeded order
 must not send a confirmation email, must not move stock, and must not
 enter the state machine — it is a fixture, not a sale. The same goes for
 everything that hangs off one: the carrier rows are written directly and

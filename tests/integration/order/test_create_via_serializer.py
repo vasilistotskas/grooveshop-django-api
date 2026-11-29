@@ -290,8 +290,8 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
             "shipping_kind": "home_delivery",
         }
 
-    @patch("order.services.OrderService.validate_cart_for_checkout")
-    @patch("order.services.OrderService.validate_shipping_address")
+    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
+    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
     def test_online_flow_accepted_with_valid_data(
         self,
         mock_validate_address,
@@ -320,8 +320,8 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
             response.data["payment_status"], PaymentStatus.PENDING.value
         )
 
-    @patch("order.services.OrderService.validate_cart_for_checkout")
-    @patch("order.services.OrderService.validate_shipping_address")
+    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
+    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
     def test_offline_flow_accepted(
         self,
         mock_validate_address,
@@ -348,8 +348,8 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["status"], OrderStatus.PENDING.value)
 
-    @patch("order.services.OrderService.validate_cart_for_checkout")
-    @patch("order.services.OrderService.validate_shipping_address")
+    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
+    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
     def test_order_language_is_the_language_the_customer_shopped_in(
         self,
         mock_validate_address,
@@ -391,8 +391,8 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
                 order = Order.objects.get(pk=response.data["id"])
                 self.assertEqual(order.language_code, language)
 
-    @patch("order.services.OrderService.validate_cart_for_checkout")
-    @patch("order.services.OrderService.validate_shipping_address")
+    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
+    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
     def test_inactive_pay_way_rejected_at_creation(
         self, mock_validate_address, mock_validate_cart
     ):
@@ -419,8 +419,8 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("pay_way_id", response.data)
 
-    @patch("order.services.OrderService.validate_cart_for_checkout")
-    @patch("order.services.OrderService.validate_shipping_address")
+    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
+    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
     def test_unconfigured_viva_wallet_rejected_at_creation(
         self, mock_validate_address, mock_validate_cart
     ):
@@ -526,11 +526,11 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
 
         with (
             patch(
-                "order.services.OrderService.validate_cart_for_checkout",
+                "order.checkout.service.CheckoutService.validate_cart_for_checkout",
                 return_value={"valid": True, "errors": []},
             ),
             patch(
-                "order.services.OrderService.validate_shipping_address",
+                "order.checkout.service.CheckoutService.validate_shipping_address",
                 return_value=None,
             ),
         ):

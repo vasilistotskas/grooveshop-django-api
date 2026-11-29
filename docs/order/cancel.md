@@ -38,7 +38,7 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   (`customer_initiated=False`), see §7.1.0.
   An unpaid online order holds its stock until then, so how many one customer
   can have waiting is bounded per store: `ORDER_MAX_UNPAID_ONLINE_ORDERS`
-  (default 5, `0` = off; `OrderService._enforce_unpaid_order_limit`, checked in
+  (default 5, `0` = off; `CheckoutService._enforce_unpaid_order_limit`, checked in
   `create_order_from_cart` for online methods only). The customer is
   the account, or the email (case-insensitive) for a guest. Every PENDING order
   still awaiting its online payment counts

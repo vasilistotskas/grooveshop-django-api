@@ -32,10 +32,10 @@ from djmoney.money import Money
 
 from cart.models.cart import Cart
 from cart.models.item import CartItem
+from order.checkout.service import CheckoutService
 from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
 from order.models.stock_reservation import StockReservation
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
@@ -172,7 +172,7 @@ class TestCheckoutLocksProductsInPkOrder:
         return cart
 
     def _create(self, cart, pay_way):
-        return OrderService.create_order_from_cart(
+        return CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,
@@ -247,7 +247,7 @@ class TestCheckoutLocksProductsInPkOrder:
         paid = [SimpleNamespace(product_id=self.products[2].pk)]
 
         with CaptureQueriesContext(connection) as capture:
-            OrderService._lock_order_products(
+            CheckoutService._lock_order_products(
                 cart_items=paid,
                 reservations=[],
                 promo_result=SimpleNamespace(gift_items=[gift]),

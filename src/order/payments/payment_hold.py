@@ -4,7 +4,7 @@ An online-payment order reserves stock the moment it is created and keeps
 it until it is paid or canceled. The hold must end exactly when the payment
 can no longer succeed, never before: a payment that lands after the stock
 was released books money for goods nobody reserved
-(``OrderService.record_payment_after_cancel``). So the window is handed to
+(``PaymentSettlementService.record_payment_after_cancel``). So the window is handed to
 the provider as the expiry of the payment link or session
 (``expires_at``), the provider reports the expiry it actually applied, and
 ``Order.payment_hold_expires_at`` stores it. The stuck-order sweep
@@ -50,7 +50,7 @@ ALERT_SETTING = "ORDER_UNPAID_ONLINE_ALERT_THRESHOLD"
 
 #: The longest grace a store may keep. The grace is for a confirmation
 #: already on its way when the link expires; one that arrives after the
-#: cancel is still booked (``OrderService.record_payment_after_cancel``)
+#: cancel is still booked (``PaymentSettlementService.record_payment_after_cancel``)
 #: and refunded. Past this, a longer grace only holds stock nobody can pay
 #: for any more.
 MAX_GRACE = timedelta(hours=1)
@@ -306,7 +306,7 @@ def payment_review_orders() -> QuerySet[Order]:
 
     A provider confirmed a charge that did not match the order's total, so
     the payment handler refused to mark the order paid and stamped
-    ``AMOUNT_MISMATCH_FLAG`` instead (``OrderService.flag_payment_mismatch``).
+    ``AMOUNT_MISMATCH_FLAG`` instead (``PaymentSettlementService.flag_payment_mismatch``).
     The sweep never cancels one: it would close a CHARGED order without a
     refund. It needs a person.
 

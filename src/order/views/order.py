@@ -105,6 +105,7 @@ from order.payments.payment import (
     registered_provider_codes,
 )
 from order.payments.payment_binding import PaymentPurpose
+from order.payments.service import PaymentSettlementService
 from order.serializers.invoice import InvoiceDownloadResponseSerializer
 from order.serializers.order import (
     AddTrackingSerializer,
@@ -1837,10 +1838,12 @@ class OrderViewSet(BaseModelViewSet):
             paid = payment_response["status"] == PaymentStatus.COMPLETED
             cart = lock_cart_for_order_id(order.pk) if paid else None
             locked = Order.objects.select_for_update().get(pk=order.pk)
-            if paid and OrderService.is_payment_after_cancel(locked):
+            if paid and PaymentSettlementService.is_payment_after_cancel(
+                locked
+            ):
                 # Canceled while the token was charged: the money is
                 # booked and staff are paged; the order stays canceled.
-                OrderService.record_payment_after_cancel(
+                PaymentSettlementService.record_payment_after_cancel(
                     locked,
                     payment_id=payment_response["payment_id"],
                     payment_method="stripe_agent_spt",
@@ -2399,7 +2402,7 @@ class OrderViewSet(BaseModelViewSet):
         shipping_carrier = validated_data["shipping_carrier"]
 
         try:
-            order = OrderService.add_tracking_info(
+            order = PaymentSettlementService.add_tracking_info(
                 order=order,
                 tracking_number=tracking_number,
                 shipping_carrier=shipping_carrier,
@@ -2509,8 +2512,8 @@ class OrderViewSet(BaseModelViewSet):
         order = self.get_object()
 
         try:
-            payment_status_enum, status_data = OrderService.get_payment_status(
-                order
+            payment_status_enum, status_data = (
+                PaymentSettlementService.get_payment_status(order)
             )
 
             response_data = {"status": payment_status_enum.value, **status_data}

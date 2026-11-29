@@ -15,6 +15,7 @@ from order.exceptions import CartNotReadyError, InvalidOrderDataError
 from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.stock_reservation import StockReservation
+from order.payments.service import PaymentSettlementService
 from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -227,7 +228,7 @@ class TestCreateOrderFromCart:
             "cart was destroyed before the shopper paid"
         )
 
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_hosted_clear_1",
             captured=order.calculate_order_total_amount(),
         )
@@ -277,7 +278,7 @@ class TestHandlePaymentSucceeded:
             price=_eur("100.00"),
         )
 
-        outcome = OrderService.handle_payment_succeeded(
+        outcome = PaymentSettlementService.handle_payment_succeeded(
             self.payment_intent_id,
             captured=captured_for(self.payment_intent_id),
         )
@@ -298,8 +299,8 @@ class TestHandlePaymentSucceeded:
         mock_status_email.assert_not_called()
 
     def test_unknown_payment_id_returns_none(self):
-        with patch("order.services.logger") as mock_logger:
-            result = OrderService.handle_payment_succeeded(
+        with patch("order.payments.service.logger") as mock_logger:
+            result = PaymentSettlementService.handle_payment_succeeded(
                 "pi_nonexistent", captured=captured_for("pi_nonexistent")
             )
 
@@ -312,7 +313,7 @@ class TestHandlePaymentSucceeded:
         self.order.status = OrderStatus.PROCESSING
         self.order.save()
 
-        outcome = OrderService.handle_payment_succeeded(
+        outcome = PaymentSettlementService.handle_payment_succeeded(
             self.payment_intent_id,
             captured=captured_for(self.payment_intent_id),
         )
@@ -322,14 +323,14 @@ class TestHandlePaymentSucceeded:
         assert outcome.order.payment_status == PaymentStatus.COMPLETED
 
     def test_a_repeated_event_is_idempotent(self):
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             self.payment_intent_id,
             captured=captured_for(self.payment_intent_id),
         )
         self.order.refresh_from_db()
         first_updated_at = self.order.status_updated_at
 
-        outcome = OrderService.handle_payment_succeeded(
+        outcome = PaymentSettlementService.handle_payment_succeeded(
             self.payment_intent_id,
             captured=captured_for(self.payment_intent_id),
         )
@@ -364,7 +365,7 @@ class TestHandlePaymentSucceeded:
             amount_due=_eur("55.00"),
         )
 
-        outcome = OrderService.handle_payment_succeeded(
+        outcome = PaymentSettlementService.handle_payment_succeeded(
             "pi_settled", captured=captured_for("pi_settled")
         )
 
@@ -384,7 +385,9 @@ class TestHandlePaymentFailed:
         self.order = _pending_stripe_order(self.pay_way, self.payment_intent_id)
 
     def test_marks_only_the_payment_failed(self):
-        outcome = OrderService.handle_payment_failed(self.payment_intent_id)
+        outcome = PaymentSettlementService.handle_payment_failed(
+            self.payment_intent_id
+        )
 
         assert outcome.applied is True
         assert outcome.previous_payment_status == PaymentStatus.PENDING
@@ -396,12 +399,17 @@ class TestHandlePaymentFailed:
         assert result.shipping_price == _eur("5.00")
 
     def test_unknown_payment_id_returns_none(self):
-        assert OrderService.handle_payment_failed("pi_nonexistent") is None
+        assert (
+            PaymentSettlementService.handle_payment_failed("pi_nonexistent")
+            is None
+        )
 
     def test_a_repeated_event_is_idempotent(self):
-        OrderService.handle_payment_failed(self.payment_intent_id)
+        PaymentSettlementService.handle_payment_failed(self.payment_intent_id)
 
-        outcome = OrderService.handle_payment_failed(self.payment_intent_id)
+        outcome = PaymentSettlementService.handle_payment_failed(
+            self.payment_intent_id
+        )
 
         assert outcome.applied is False
         assert outcome.previous_payment_status == PaymentStatus.FAILED
@@ -431,7 +439,9 @@ class TestHandlePaymentFailed:
             amount_due=_eur("55.00"),
         )
 
-        outcome = OrderService.handle_payment_failed("pi_settled_fail")
+        outcome = PaymentSettlementService.handle_payment_failed(
+            "pi_settled_fail"
+        )
 
         assert outcome.applied is False
         assert outcome.previous_payment_status == settled_payment_status

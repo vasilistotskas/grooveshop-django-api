@@ -102,11 +102,11 @@ No explicit table — flips are direct assignments. Common paths:
 | From → To | Trigger |
 |---|---|
 | `PENDING → COMPLETED` | `Order.mark_as_paid()` (called by Stripe + Viva success handlers, COD reconcile). For a card order, the path that settles it also confirms it (`OrderLifecycleService.confirm`: `Order.confirmed_at`, claimed once), which is when the customer and the store are told ([§6](emails-and-notifications.md)) |
-| `PENDING → FAILED` | `OrderService.handle_payment_failed` (Stripe `payment_intent.payment_failed`), Viva's 1798; a poll that reads the payment failed or canceled (`OrderService._apply_polled_payment_status`, [§4.1](payments.md)). Recorded only: nobody is emailed or notified |
+| `PENDING → FAILED` | `PaymentSettlementService.handle_payment_failed` (Stripe `payment_intent.payment_failed`), Viva's 1798; a poll that reads the payment failed or canceled (`PaymentSettlementService._apply_polled_payment_status`, [§4.1](payments.md)). Recorded only: nobody is emailed or notified |
 | `COMPLETED / PARTIALLY_REFUNDED → PARTIALLY_REFUNDED / REFUNDED` | Every refund path writes a `PaymentTransaction` REFUND row and `PaymentLedger.record_refund` derives the status from the ledger's sums in that one place ([§7.3](payment-ledger.md)): `RefundService.refund_order` (the in-app refund, the staff "Refund" action, a cancel), `handle_stripe_refund_made` ([§4.2](payments.md)) and the Viva reversal webhook (`_handle_reversal_created`, event 1797, [§4.3](payments-viva.md)). (continues under the table) |
 | `PENDING / PROCESSING / FAILED → CANCELED` | `Order.save()` on the `status → CANCELED` **or `RETURNED`** transition (`PAYMENT_CLOSING_STATUSES`, `Order.settle_unpaid_payment`, `src/order/models/order.py`) — one save shared by the service, the admin form and any script, never a second save from the cascade (that re-fires the transition). (continues under the table) |
 | `PENDING → COMPLETED` | `AcsService._mark_cod_order_paid_if_pending` (COD reconcile) |
-| `CANCELED → COMPLETED` on a CANCELED order | `OrderService.record_payment_after_cancel` — a confirmed Stripe (`handle_payment_succeeded`, `checkout.session.completed`) or Viva (`viva_settlement.handle_payment_created`) charge for an order that is already canceled. (continues under the table) |
+| `CANCELED → COMPLETED` on a CANCELED order | `PaymentSettlementService.record_payment_after_cancel` — a confirmed Stripe (`handle_payment_succeeded`, `checkout.session.completed`) or Viva (`viva_settlement.handle_payment_created`) charge for an order that is already canceled. (continues under the table) |
 
 **Starting a payment.** A FAILED payment stays FAILED until a new attempt
 settles it: the shopper opens a new hosted link (`create_checkout_session`)
@@ -139,7 +139,7 @@ uncollected COD parcel that came back RETURNED
 COMPLETED until the refund moves it to REFUNDED.
 
 **`CANCELED → COMPLETED` on a CANCELED order.** Checked **before** the
-settled-state guard (`OrderService.is_payment_after_cancel`), because a
+settled-state guard (`PaymentSettlementService.is_payment_after_cancel`), because a
 canceled order always carries a settled payment and behind the guard the charge
 was dropped with a WARNING. Books the money (`mark_as_paid`), records
 `metadata["payment_after_cancel"]`, logs ERROR, emails ops, notes the order;

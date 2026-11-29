@@ -26,8 +26,8 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
-from order.services import OrderService
 from pay_way.factories import PayWayFactory
 from tests.utils.payments import CAPTURED
 from tests.utils.stripe_refunds import FakeStripeRefunds
@@ -303,7 +303,7 @@ class TestAStripeRefundThatIsNotSettled:
         with FakeStripeRefunds(status="pending"):
             RefundService.refund_order(order, amount=_eur("40.00"))
 
-        outcome = OrderService.handle_payment_succeeded(
+        outcome = PaymentSettlementService.handle_payment_succeeded(
             "pi_ledger", captured=CAPTURED
         )
 

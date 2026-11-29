@@ -25,8 +25,8 @@ from djstripe.models import Event
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models.history import OrderHistory
+from order.payments.service import PaymentSettlementService
 from order.payments.viva_settlement import handle_payment_created
-from order.services import OrderService
 from order.signals.handlers import handle_stripe_checkout_completed
 from product.factories.product import ProductFactory
 from tests.utils.payments import CAPTURED
@@ -165,10 +165,10 @@ class TestStripeChargeOnACanceledOrder:
         with (
             patch("emails.send.send_email") as alert,
             patch(
-                "order.services.OrderService._dispatch_shipment_creation_task"
+                "order.payments.service.PaymentSettlementService._dispatch_shipment_creation_task"
             ) as dispatch,
         ):
-            OrderService.handle_payment_succeeded(
+            PaymentSettlementService.handle_payment_succeeded(
                 "pi_after_cancel", captured=CAPTURED
             )
 

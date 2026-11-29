@@ -38,8 +38,8 @@ from order.payments.payment_ledger import (
     REPAYMENT_REFERENCE_MAX_LENGTH,
     PaymentLedger,
 )
+from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
-from order.services import OrderService
 from order.tasks import send_invoice_to_mydata
 from product.factories.product import ProductFactory
 from tests.utils.mydata import FakeAade, mydata_enabled
@@ -356,7 +356,7 @@ class TestTheCreditNote:
             == MyDataStatus.CONFIRMED
         )
         # The courier pays out later: the collection lands on the ledger.
-        OrderService.settle_cod_payment(
+        PaymentSettlementService.settle_cod_payment(
             order,
             amount=_eur("124.00"),
             provider="acs_cod",

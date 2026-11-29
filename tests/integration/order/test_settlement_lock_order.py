@@ -21,7 +21,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.item import OrderItem
 from order.payments import stripe_settlement
-from order.services import OrderService
+from order.payments.service import PaymentSettlementService
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.sql_locks import first_lock_position
@@ -65,7 +65,7 @@ def _assert_cart_then_order(queries):
 
 def test_a_succeeded_payment_intent_locks_the_cart_first(stripe_order):
     with CaptureQueriesContext(connection) as ctx:
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_lock_order",
             captured=stripe_order.calculate_order_total_amount(),
         )

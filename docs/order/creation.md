@@ -460,7 +460,7 @@ caller:
     cart). The settlement helpers take the locked cart as a required argument
     (`stripe_settlement.settle_paid_checkout_session`,
     `viva_settlement.handle_payment_created`), and
-    `OrderService.handle_payment_succeeded` locks it itself, so no path can
+    `PaymentSettlementService.handle_payment_succeeded` locks it itself, so no path can
     lock the order first. A guest who signs in while a payment page is open
     has the guest cart merged into their own and deleted
     (`CartService.merge_carts`); the guest's orders still awaiting an online

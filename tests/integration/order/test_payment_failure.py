@@ -10,7 +10,7 @@ from order.enum.status import (
 from order.factories.order import OrderFactory
 from order.inventory.stock import StockManager
 from order.models.order import Order
-from order.services import OrderService
+from order.payments.service import PaymentSettlementService
 from order.tasks import (
     auto_cancel_stuck_pending_orders,
 )
@@ -20,7 +20,7 @@ from product.factories import ProductFactory
 @pytest.mark.django_db
 class TestPaymentFailureKeepsStockDuringRetryWindow:
     """
-    ``OrderService.handle_payment_failed`` only flips ``payment_status``
+    ``PaymentSettlementService.handle_payment_failed`` only flips ``payment_status``
     to FAILED — it deliberately does NOT touch stock.
 
     Stock is consumed at order-creation time (``_consume_stock_for_order``),
@@ -74,7 +74,7 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
             metadata={"stock_reservation_ids": [reservation.id]},
         )
 
-        result = OrderService.handle_payment_failed(payment_id)
+        result = PaymentSettlementService.handle_payment_failed(payment_id)
 
         assert result is not None
         order.refresh_from_db()
@@ -114,7 +114,7 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
         product.refresh_from_db()
         assert product.stock == 90
 
-        OrderService.handle_payment_failed(payment_id)
+        PaymentSettlementService.handle_payment_failed(payment_id)
 
         product.refresh_from_db()
         assert product.stock == 90, (
@@ -167,7 +167,7 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
         )
 
         # Execute payment failure handler
-        result = OrderService.handle_payment_failed(payment_id)
+        result = PaymentSettlementService.handle_payment_failed(payment_id)
 
         # Verify handler found the order
         assert result is not None
@@ -199,7 +199,9 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
         - No errors are raised
         """
         # Attempt to process payment failure for non-existent order
-        result = OrderService.handle_payment_failed("pi_nonexistent_12345")
+        result = PaymentSettlementService.handle_payment_failed(
+            "pi_nonexistent_12345"
+        )
 
         # Verify handler returns None
         assert result is None, (
@@ -229,9 +231,9 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
             metadata={"stock_reservation_ids": [reservation.id]},
         )
 
-        result1 = OrderService.handle_payment_failed(payment_id)
-        result2 = OrderService.handle_payment_failed(payment_id)
-        result3 = OrderService.handle_payment_failed(payment_id)
+        result1 = PaymentSettlementService.handle_payment_failed(payment_id)
+        result2 = PaymentSettlementService.handle_payment_failed(payment_id)
+        result3 = PaymentSettlementService.handle_payment_failed(payment_id)
 
         assert result1 is not None
         assert result2 is not None

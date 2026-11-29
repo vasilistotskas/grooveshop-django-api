@@ -18,7 +18,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG
 from order.models.payment_transaction import PaymentTransaction
-from order.services import OrderService
+from order.payments.service import PaymentSettlementService
 from order.signals.handlers import handle_stripe_checkout_completed
 
 pytestmark = pytest.mark.django_db
@@ -47,7 +47,9 @@ class TestPaymentIntentSucceeded:
     def test_the_exact_total_pays_the_order(self, order):
         owed = order.calculate_order_total_amount()
 
-        OrderService.handle_payment_succeeded(PAYMENT_ID, captured=owed)
+        PaymentSettlementService.handle_payment_succeeded(
+            PAYMENT_ID, captured=owed
+        )
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.COMPLETED
@@ -56,7 +58,7 @@ class TestPaymentIntentSucceeded:
     def test_a_smaller_amount_does_not_pay_the_order(self, order, alerts):
         owed = order.calculate_order_total_amount()
 
-        outcome = OrderService.handle_payment_succeeded(
+        outcome = PaymentSettlementService.handle_payment_succeeded(
             PAYMENT_ID, captured=Money(1, owed.currency)
         )
 
@@ -74,7 +76,7 @@ class TestPaymentIntentSucceeded:
     def test_another_currency_does_not_pay_the_order(self, order, alerts):
         owed = order.calculate_order_total_amount()
 
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             PAYMENT_ID, captured=Money(owed.amount, "USD")
         )
 
@@ -134,7 +136,7 @@ def test_a_payment_flagged_again_still_saves_the_callers_metadata():
     but what the caller wrote on the order (a webhook's processed key, the
     session it read) is still saved, as the first flag saved it."""
     from order.models.order import AMOUNT_MISMATCH_FLAG
-    from order.services import OrderService
+    from order.payments.service import PaymentSettlementService
 
     order = OrderFactory(
         num_order_items=0,
@@ -144,7 +146,7 @@ def test_a_payment_flagged_again_still_saves_the_callers_metadata():
     expected = order.calculate_order_total_amount()
     observed = Money(expected.amount + 5, expected.currency)
     with patch("emails.send.send_email") as sent:
-        OrderService.flag_payment_mismatch(
+        PaymentSettlementService.flag_payment_mismatch(
             order,
             payment_id="pi_twice",
             provider="stripe",
@@ -152,7 +154,7 @@ def test_a_payment_flagged_again_still_saves_the_callers_metadata():
             expected=expected,
         )
         order.metadata["webhook_processed_evt_2"] = True
-        OrderService.flag_payment_mismatch(
+        PaymentSettlementService.flag_payment_mismatch(
             order,
             payment_id="pi_twice",
             provider="stripe",

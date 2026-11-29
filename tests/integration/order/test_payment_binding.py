@@ -34,7 +34,7 @@ from order.factories.order import OrderFactory
 from order.models.order import Order
 from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
-from order.services import OrderService
+from order.payments.service import PaymentSettlementService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
@@ -93,8 +93,8 @@ def checkout(db):
 
 
 def _succeeded(payment_id: str, metadata: dict | None = None):
-    """``OrderService.handle_payment_succeeded`` for a collected intent."""
-    return OrderService.handle_payment_succeeded(
+    """``PaymentSettlementService.handle_payment_succeeded`` for a collected intent."""
+    return PaymentSettlementService.handle_payment_succeeded(
         payment_id,
         captured=Money("50.00", settings.DEFAULT_CURRENCY),
         metadata=metadata,

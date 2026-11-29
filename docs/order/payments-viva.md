@@ -155,7 +155,7 @@ wait for that. Nothing is read from the unauthenticated body except
    (`PaymentLedger.held` at zero; a gift card or points it also paid with
    go back with the cancel) cancels it (`cancel_order(refund_payment=False)`,
    stock released). One that leaves part held flags it for the store
-   (`OrderService.flag_payment_mismatch`: what is held against what the
+   (`PaymentSettlementService.flag_payment_mismatch`: what is held against what the
    order is for), so it is on the "Payment review" worklist
    (`payment_hold.payment_review_orders`). An order already waiting for
    that review is the store's to close: the refund is booked and nothing

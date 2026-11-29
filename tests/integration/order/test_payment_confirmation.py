@@ -6,7 +6,7 @@ from django.utils import timezone
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models import OrderHistory
-from order.services import OrderService
+from order.payments.service import PaymentSettlementService
 from product.factories import ProductFactory
 from tests.utils.payments import captured_for
 from user.factories import UserAccountFactory
@@ -14,7 +14,7 @@ from user.factories import UserAccountFactory
 
 def _paid_order(payment_id):
     """The order a success event settled, or None when none matched."""
-    outcome = OrderService.handle_payment_succeeded(
+    outcome = PaymentSettlementService.handle_payment_succeeded(
         payment_id, captured=captured_for(payment_id)
     )
     return outcome.order if outcome else None
@@ -137,7 +137,7 @@ class TestPaymentConfirmationActualTransition:
 
         # Verify handler found the order
         assert result is not None, (
-            f"OrderService.handle_payment_succeeded should return order for {payment_id}"
+            f"PaymentSettlementService.handle_payment_succeeded should return order for {payment_id}"
         )
 
         # Refresh order from database
@@ -216,7 +216,7 @@ class TestPaymentConfirmationActualTransition:
         )
 
         with patch(
-            "order.services.OrderService._dispatch_shipment_creation_task"
+            "order.payments.service.PaymentSettlementService._dispatch_shipment_creation_task"
         ) as mock_dispatch:
             result = _paid_order(payment_id)
 
@@ -588,7 +588,7 @@ class TestIntegrationWithWebhooks:
         This test verifies the end-to-end flow:
         1. Order is created with payment_id
         2. Payment intent succeeds
-        3. OrderService.handle_payment_succeeded is called
+        3. PaymentSettlementService.handle_payment_succeeded is called
         4. Status is transitioned
 
         Note: This test simulates the webhook handler calling OrderService directly,

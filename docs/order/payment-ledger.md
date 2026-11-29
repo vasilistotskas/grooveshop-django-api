@@ -32,8 +32,8 @@ report reads it (`docs/profit-report.md`)
 `UNIQUE (provider, provider_reference, kind)` is the idempotency of every
 writer: a delivery repeated by the provider records nothing the second time
 (`record_*` return `created=False`). Writers (all under the order row lock):
-`OrderService.handle_payment_succeeded`, `handle_stripe_checkout_completed`,
-`viva_settlement.handle_payment_created` (CHARGE); `OrderService.settle_cod_payment`, reached
+`PaymentSettlementService.handle_payment_succeeded`, `handle_stripe_checkout_completed`,
+`viva_settlement.handle_payment_created` (CHARGE); `PaymentSettlementService.settle_cod_payment`, reached
 from `AcsService._mark_cod_order_paid_if_pending` and
 `BoxNowService._mark_cod_order_paid_on_delivery` (COD_COLLECTION, written in
 the same atomic step as the payment status, [§4.4](payments.md));
@@ -92,7 +92,7 @@ row, the order list filter `?overcharged=yes` and the read-only
 `Overcharged at` field. `payment_intent.succeeded` finds the order by
 `payment_id`; an intent the order does not name (a second payment, made
 through a link the order no longer records) is found by the binding metadata
-the server wrote on it (`OrderService._bound_order_uuid`: purpose `order`, this
+the server wrote on it (`PaymentSettlementService._bound_order_uuid`: purpose `order`, this
 order's uuid, this tenant, checked by `binding_mismatch`), so it is booked and
 flagged like any second payment, and the first `payment_id` is kept. The refund, failed-refund and dispute events
 (`charge.refunded`, `refund.failed`, `charge.dispute.created`,

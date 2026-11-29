@@ -56,7 +56,7 @@ from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
-from order.services import OrderService
+from order.payments.service import PaymentSettlementService
 from order.tasks import (
     finish_pending_shipment_cancels,
     generate_order_invoice,
@@ -467,7 +467,7 @@ class TestIssuedWhenTheShipmentIsLive:
             FakeAade() as aade,
             django_capture_on_commit_callbacks(execute=True),
         ):
-            OrderService.add_tracking_info(
+            PaymentSettlementService.add_tracking_info(
                 order, "9810000747", "acs", auto_update_status=False
             )
 
@@ -487,7 +487,7 @@ class TestIssuedWhenTheShipmentIsLive:
             FakeAade() as aade,
             django_capture_on_commit_callbacks(execute=True),
         ):
-            OrderService.add_tracking_info(
+            PaymentSettlementService.add_tracking_info(
                 order, "STAFF-TYPED-1", "acs", auto_update_status=False
             )
             assert aade.sent == []
@@ -514,7 +514,7 @@ class TestIssuedWhenTheShipmentIsLive:
             FakeAade() as aade,
             django_capture_on_commit_callbacks(execute=True),
         ):
-            OrderService.add_tracking_info(
+            PaymentSettlementService.add_tracking_info(
                 order, "9810000749", "acs", auto_update_status=False
             )
             assert aade.sent == []

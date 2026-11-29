@@ -110,7 +110,7 @@ payment_intent.succeeded → handle_stripe_payment_succeeded
                  │
                  ├── webhook_processed_{event_id} idempotency guard
                  │
-                 ├── OrderService.handle_payment_succeeded(payment_intent_id, captured=amount_received)
+                 ├── PaymentSettlementService.handle_payment_succeeded(payment_intent_id, captured=amount_received)
                  │   ├── lock Cart before Order (order.payments.cart_clear, matching checkout)
                  │   ├── select_for_update on Order row
                  │   ├── PaymentLedger.record_charge (CHARGE row, whatever state the order is in)
@@ -132,7 +132,7 @@ payment_intent.succeeded → handle_stripe_payment_succeeded
 **A payment no order carries pages staff.** When
 `handle_payment_succeeded` finds no order for the intent (by `payment_id`,
 then by the order its server-set binding metadata names, `_bound_order_uuid`),
-it books nothing and calls `OrderService.report_payment_without_order`.
+it books nothing and calls `PaymentSettlementService.report_payment_without_order`.
 
 - **Only the store's own payments alert.** An intent whose metadata does not
   carry our binding for this tenant (`payment_binding.own_purpose`: a Payment
@@ -165,7 +165,7 @@ it books nothing and calls `OrderService.report_payment_without_order`.
 with `order.calculate_order_total_amount()` (currency, and amount within
 `PAYMENT_AMOUNT_TOLERANCE`) before `mark_as_paid`. A charge that does not
 match is booked on the ledger (the money moved) but does not pay the order:
-`OrderService.flag_payment_mismatch` stamps `AMOUNT_MISMATCH_FLAG` (which
+`PaymentSettlementService.flag_payment_mismatch` stamps `AMOUNT_MISMATCH_FLAG` (which
 also keeps `auto_cancel_stuck_pending_orders` away from it), notes the order
 and mails `ops.payment_mismatch`; the Viva amount/currency refusals
 use the same function, and it flags a payment once: the same payment met
@@ -185,7 +185,7 @@ from PENDING (fulfils or cancels it), `paymentAwaitsReview` reads false. A null 
 waits for no online payment).
 
 **A poll never writes `COMPLETED` itself.** `GET /order/{id}/payment_status`
-(`OrderService.get_payment_status`) does not write the provider's status onto
+(`PaymentSettlementService.get_payment_status`) does not write the provider's status onto
 the row. A polled COMPLETED settles through the same
 `handle_payment_succeeded` (and announces through
 `announce_stripe_payment_applied`, shared with the webhook and reached by the
@@ -194,7 +194,7 @@ intent no gift-card purchase holds; any other provider's payment is settled by
 its webhook alone; nothing else polls and writes a payment.
 
 **A poll records only an open payment's state**
-(`_POLLED_STATUS_RECORDED` in `src/order/services.py`): PENDING, PROCESSING
+(`_POLLED_STATUS_RECORDED` in `src/order/payments/service.py`): PENDING, PROCESSING
 and FAILED as reported, and a provider's `canceled` (a Stripe intent closed by
 a hosted link opened in its place, a Viva `X`) as **FAILED**. The
 attempt is over, not the order: CANCELED is the payment state of a closed
@@ -499,7 +499,7 @@ refunds and disputes, the return page and a lost webhook.
    for staff review (the "payouts that match no shipment" list) instead of
    being settled at the shipment's amount.
    The status flip and that row are ONE atomic step under the order lock
-   (`OrderService.settle_cod_payment`, shared by the ACS reconcile, the
+   (`PaymentSettlementService.settle_cod_payment`, shared by the ACS reconcile, the
    staff "received outside ACS" action and BoxNow's delivered event): a
    failed ledger insert rolls the status back, so the next payout run still
    sees PENDING instead of skipping an order that is paid but unrecorded.

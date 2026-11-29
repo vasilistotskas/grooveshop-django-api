@@ -112,7 +112,7 @@ refund lives on the charge rather than the intent — so a refunded
 Stripe order still reports its intent as ``succeeded`` forever.
 
 Defined here, beside the enum, because all three enforcement points
-need it: the Viva webhook, ``OrderService`` and ``PayWayService``.
+need it: the Viva webhook, ``PaymentSettlementService`` and ``PayWayService``.
 """
 
 CHARGED_PAYMENT_STATUSES: frozenset[str] = frozenset(

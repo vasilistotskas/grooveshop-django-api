@@ -759,6 +759,7 @@ name = "order's services import neither the tasks nor the refund reconciliation"
 type = "forbidden"
 source_modules = [
     "order.lifecycle.service",
+    "order.payments.service",
     "order.refunds.service",
     "order.services",
 ]

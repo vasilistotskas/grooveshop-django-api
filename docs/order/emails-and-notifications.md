@@ -45,7 +45,7 @@ stale Stripe event (`announce_stripe_payment_applied`, the receivers'
 already-processed branches), a checkout session seen again
 (`settle_paid_checkout_session`), a Viva 1796 already applied
 (`viva_settlement.apply_event`), and a poll that finds the payment completed
-(`OrderService.get_payment_status`). A card order nobody paid is never confirmed:
+(`PaymentSettlementService.get_payment_status`). A card order nobody paid is never confirmed:
 nobody is told about it, its failure sends nothing, and its cancel (customer,
 staff or the sweep) is silent to the customer (`_cancel_order_locked`
 suppresses the CANCELED email and toast when `confirmed_at` is empty), while
@@ -233,7 +233,7 @@ emails / toasts within ms:
    `maybe_advance_to_completed(silent_for_customer=True)` → COMPLETED.
 2. `handle_payment_succeeded` → PENDING → PROCESSING (then the
    confirmation, `OrderLifecycleService.confirm`, covers the same ground).
-3. `OrderService.add_tracking_info` admin path → PENDING → PROCESSING →
+3. `PaymentSettlementService.add_tracking_info` admin path → PENDING → PROCESSING →
    SHIPPED.
 
 `OrderLifecycleService.suppress_customer_status_notifications(order, status)`

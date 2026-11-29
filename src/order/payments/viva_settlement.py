@@ -193,11 +193,11 @@ def flag_amount_mismatch(
     order, transaction_id, verified_amount, expected_amount
 ) -> None:
     """Record a verified charge whose amount does not match the order, and
-    page staff (``OrderService.flag_payment_mismatch``)."""
+    page staff (``PaymentSettlementService.flag_payment_mismatch``)."""
     from order.payments.payment import VivaWalletPaymentProvider
-    from order.services import OrderService
+    from order.payments.service import PaymentSettlementService
 
-    OrderService.flag_payment_mismatch(
+    PaymentSettlementService.flag_payment_mismatch(
         order,
         payment_id=str(transaction_id),
         provider=VivaWalletPaymentProvider.code,
@@ -442,7 +442,7 @@ def handle_payment_created(
     from order.lifecycle.service import OrderLifecycleService
     from order.payments.payment import VivaWalletPaymentProvider
     from order.payments.payment_ledger import PaymentLedger
-    from order.services import OrderService
+    from order.payments.service import PaymentSettlementService
 
     # The money is in, whatever state the order is in: a canceled order or
     # a second payment under another of its checkout codes is still a
@@ -462,11 +462,11 @@ def handle_payment_created(
     # behind the guard a verified charge on it was dropped with only a
     # WARNING — the customer charged, the order dead, nobody told. The
     # money is booked, staff are paged, nothing ships (G0281).
-    if OrderService.is_payment_after_cancel(order):
+    if PaymentSettlementService.is_payment_after_cancel(order):
         if not order.metadata:
             order.metadata = {}
         order.metadata["viva_transaction_id"] = transaction_id
-        OrderService.record_payment_after_cancel(
+        PaymentSettlementService.record_payment_after_cancel(
             order, payment_id=transaction_id, payment_method="viva_wallet"
         )
         from order.payments.payment_events import publish_payment_status
@@ -810,13 +810,13 @@ def _flag_for_review(order: Order, charge: LandedCharge) -> None:
     """Put *order* on the store's review worklist for *charge*, a payment
     Viva took that settled nothing (refunded or disputed before any
     webhook reached the order, or refused by the payment checks): what is
-    held is the store's to reconcile (``OrderService.flag_payment_mismatch``,
+    held is the store's to reconcile (``PaymentSettlementService.flag_payment_mismatch``,
     which flags a payment once). Under the order's lock: an order paid or
     moved on meanwhile is left as it is."""
     from djmoney.money import Money
 
     from order.payments.payment import VivaWalletPaymentProvider
-    from order.services import OrderService
+    from order.payments.service import PaymentSettlementService
 
     with transaction.atomic():
         locked = Order.objects.select_for_update().get(pk=order.pk)
@@ -826,7 +826,7 @@ def _flag_for_review(order: Order, charge: LandedCharge) -> None:
         ):
             return
         expected = locked.calculate_order_total_amount()
-        OrderService.flag_payment_mismatch(
+        PaymentSettlementService.flag_payment_mismatch(
             locked,
             payment_id=charge.transaction_id,
             provider=VivaWalletPaymentProvider.code,

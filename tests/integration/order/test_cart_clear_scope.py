@@ -26,7 +26,7 @@ from order.factories.order import OrderFactory
 from order.models.item import OrderItem
 from order.payments import stripe_settlement, viva_settlement
 from order.payments.cart_clear import clear_cart_for_order
-from order.services import OrderService
+from order.payments.service import PaymentSettlementService
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.viva import verified_payment
@@ -199,7 +199,9 @@ class TestSettlementClearsCartAtomicallyOnce:
         order.save(update_fields=["payment_id"])
         total = order.calculate_order_total_amount()
 
-        OrderService.handle_payment_succeeded("pi_clear_once_1", captured=total)
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_clear_once_1", captured=total
+        )
 
         # Even inside django_db's un-committed test transaction (no on_commit
         # callbacks fired), the order's unit is already gone while the
@@ -208,7 +210,9 @@ class TestSettlementClearsCartAtomicallyOnce:
 
         # Redelivered payment_intent.succeeded and a follow-up Checkout Session
         # event must not remove the shopper's remaining unit.
-        OrderService.handle_payment_succeeded("pi_clear_once_1", captured=total)
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_clear_once_1", captured=total
+        )
         stripe_settlement.settle_checkout_session(
             order.pk,
             session_id="cs_after_pi_1",
@@ -232,7 +236,9 @@ class TestSettlementClearsCartAtomicallyOnce:
 
         # Follow-up payment_intent.succeeded for the same intent leaves the
         # remaining unit untouched.
-        OrderService.handle_payment_succeeded("pi_from_cs_1", captured=total)
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_from_cs_1", captured=total
+        )
         assert cart.items.get(product=product).quantity == 1
 
     def test_viva_settlement_clears_inside_transaction_and_once(
@@ -299,7 +305,7 @@ class TestSettlementClearsCartAtomicallyOnce:
         order.payment_status = PaymentStatus.CANCELED
         order.save(update_fields=["payment_id", "status", "payment_status"])
 
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_after_cancel_cart",
             captured=order.calculate_order_total_amount(),
         )
@@ -313,7 +319,7 @@ class TestSettlementClearsCartAtomicallyOnce:
         order.payment_id = "pi_mismatch_cart"
         order.save(update_fields=["payment_id"])
 
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_mismatch_cart",
             captured=Money(Decimal("1.00"), "EUR"),
         )
@@ -385,7 +391,7 @@ class TestAGuestWhoSignsInWhilePaying:
             own_cart.uuid
         )
 
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_signed_in_meanwhile",
             captured=order.calculate_order_total_amount(),
         )
@@ -405,7 +411,7 @@ class TestAGuestWhoSignsInWhilePaying:
         assert merged.pk == own_cart.pk
         assert merged.items.get(product=product).quantity == 3
 
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_combined_lines", captured=order.calculate_order_total_amount()
         )
 
@@ -426,7 +432,7 @@ class TestAGuestWhoSignsInWhilePaying:
         merged = self._sign_in_with(guest_cart, user)
         assert merged.items.get(product=product).quantity == 2
 
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_capped_merge", captured=order.calculate_order_total_amount()
         )
 
@@ -456,7 +462,7 @@ class TestAGuestWhoSignsInWhilePaying:
         merged = self._sign_in_with(guest_cart, user)
         assert merged.items.get(product=product).quantity == 3
 
-        OrderService.handle_payment_succeeded(
+        PaymentSettlementService.handle_payment_succeeded(
             "pi_own_pending", captured=pending.calculate_order_total_amount()
         )
 
@@ -509,7 +515,7 @@ class TestASettlementWaitingOnTheMerge:
         with transaction.atomic():
             merged = _sign_in_with(guest_cart, user)
             settling = in_thread(
-                lambda: OrderService.handle_payment_succeeded(
+                lambda: PaymentSettlementService.handle_payment_succeeded(
                     "pi_settle_beside_merge", captured=total
                 ),
                 failures,

@@ -224,7 +224,11 @@ covers what you are changing. Models under `src/order/models/`: `Order`,
 `RetailCredit`, `CreditCounter`, `StockReservation`, `StockLog`, `Expense`
 and `VivaWebhookEvent`.
 
-Entry points: `src/order/services.py` (creation, payment settlement),
+Entry points: `src/order/services.py` (creation),
+`src/order/payments/service.py` (`PaymentSettlementService`: polling the
+provider, the Stripe settlement handlers, cash-on-delivery and bank-transfer
+settlement, a payment after a cancel or of the wrong amount, tracking and the
+courier dispatch),
 `src/order/lifecycle/service.py` (`OrderLifecycleService`: the status
 machine, its `ALLOWED_TRANSITIONS`, reorder and cancel),
 `src/order/refunds/service.py` (`RefundService`: claiming,

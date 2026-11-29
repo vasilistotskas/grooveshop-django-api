@@ -152,6 +152,13 @@ next claim (the redelivery, or the next run) takes over what an earlier one
 left. An edit arriving during the work lands in the pending set and is claimed
 by the next run.
 
+Work claimed by a database flag follows the same rule: the review-request and
+low-stock emails read, mail and then mark the order or products under an
+advisory lock (`core.db.locks.held_across_calls`), never mark first. The lock
+goes with a killed worker's session, so the next run mails what that one did
+not; a worker killed after the mail left and before the mark mails it again
+(at-least-once).
+
 ### A worker through a long alarm (#721)
 
 Two things still restarted or stopped a worker during an alarm, and RabbitMQ

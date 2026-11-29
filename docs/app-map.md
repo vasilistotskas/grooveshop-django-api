@@ -244,7 +244,9 @@ shipping price and the pay-way fee),
 `src/order/signals/handlers.py` (the side effects of a change),
 `src/order/webhooks/` (the Stripe receivers and the Viva webhook),
 `src/order/tasks/`, `src/order/emails.py`, `src/order/communications/notifications.py`
-(live toasts), `src/order/accounting/mydata/` and `src/order/views/`.
+(live toasts), `src/order/accounting/mydata/` and `src/order/views/`. The
+admin is the package `src/order/admin/`, one module per model admin (its
+forms in `forms.py`).
 
 ### `cart/`
 

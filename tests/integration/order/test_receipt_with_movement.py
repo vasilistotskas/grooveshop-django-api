@@ -57,8 +57,7 @@ from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
 from order.payments.service import PaymentSettlementService
-from order.tasks import (
-    finish_pending_shipment_cancels,
+from order.tasks.fiscal import (
     generate_order_invoice,
     issue_pending_credits,
     issue_receipt_for_pickup,
@@ -67,6 +66,7 @@ from order.tasks import (
     send_invoice_to_mydata,
     settle_canceled_receipt,
 )
+from order.tasks.periodic import finish_pending_shipment_cancels
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from shipping.enum import ShippingKind
@@ -413,7 +413,7 @@ class TestIssuedWhenTheShipmentIsLive:
     def test_a_store_that_issues_by_itself_gets_the_receipt_queued(self):
         with (
             mydata_enabled(),
-            patch("order.tasks.dispatch_on_commit") as dispatch,
+            patch("order.tasks.fiscal.dispatch_on_commit") as dispatch,
         ):
             issue_receipt_for_pickup(42)
 
@@ -427,7 +427,7 @@ class TestIssuedWhenTheShipmentIsLive:
     def test_any_other_store_sees_nothing(self, kwargs):
         with (
             mydata_enabled(**kwargs),
-            patch("order.tasks.dispatch_on_commit") as dispatch,
+            patch("order.tasks.fiscal.dispatch_on_commit") as dispatch,
         ):
             issue_receipt_for_pickup(42)
 
@@ -1198,7 +1198,7 @@ class TestWhatHappensBetweenTwoSteps:
         """No credit can be created for it, and no email sent, between the
         cancel and its commit hooks: the hold is in the cancel itself."""
         from order.models import RetailCredit
-        from order.tasks import send_invoice_email
+        from order.tasks.fiscal import send_invoice_email
 
         with mydata_enabled(), FakeAade() as aade:
             order, invoice = _registered_cod_receipt(
@@ -1230,7 +1230,7 @@ class TestWhatHappensBetweenTwoSteps:
     ):
         """The email task reads the receipt when it runs: a movement receipt
         whose parcel has not left is not sent, whoever queued the email."""
-        from order.tasks import send_invoice_email
+        from order.tasks.fiscal import send_invoice_email
 
         with mydata_enabled(), FakeAade():
             invoice = _issue(_acs_order(), django_capture_on_commit_callbacks)
@@ -1920,7 +1920,9 @@ class TestCodeRabbitReview:
                 side_effect=CarrierUnavailableError("ACS is down"),
             )
             _untouched_for_a_while(invoice)
-            with patch("order.tasks.settle_canceled_receipt.apply_async"):
+            with patch(
+                "order.tasks.fiscal.settle_canceled_receipt.apply_async"
+            ):
                 assert retry_receipts_with_mydata() == 1
                 # Touched: not taken again ahead of newer ones next run.
                 assert retry_receipts_with_mydata() == 0
@@ -1931,7 +1933,7 @@ class TestCodeRabbitReview:
         """The settle read the receipt before its MARK; the registration saw
         the hold and left the email to the release, which reads the MARK
         as it is now."""
-        from order.tasks import _credit_receipt_instead
+        from order.tasks.fiscal import _credit_receipt_instead
 
         order, invoice = _registered_cod_receipt_in(
             django_capture_on_commit_callbacks
@@ -1942,11 +1944,11 @@ class TestCodeRabbitReview:
         before_its_mark = Invoice.objects.get(pk=invoice.pk)
         before_its_mark.mydata_mark = None
 
-        with patch("order.tasks.dispatch_on_commit") as dispatch:
+        with patch("order.tasks.fiscal.dispatch_on_commit") as dispatch:
             _credit_receipt_instead(order, before_its_mark, "a reason")
 
         queued = [call.args[0] for call in dispatch.call_args_list]
-        from order.tasks import send_invoice_email
+        from order.tasks.fiscal import send_invoice_email
 
         assert send_invoice_email in queued
 
@@ -3127,7 +3129,9 @@ class TestCodeRabbitSecondReview:
 
         with (
             mydata_enabled(),
-            patch("order.tasks.send_invoice_to_mydata.apply_async") as send,
+            patch(
+                "order.tasks.fiscal.send_invoice_to_mydata.apply_async"
+            ) as send,
         ):
             assert retry_receipts_with_mydata() == 1
 
@@ -3159,7 +3163,7 @@ class TestCodeRabbitSecondReview:
             )
             taken = []
             with patch(
-                "order.tasks.settle_canceled_receipt.apply_async"
+                "order.tasks.fiscal.settle_canceled_receipt.apply_async"
             ) as settle:
                 for _ in range(3):
                     Invoice.objects.filter(pk=first.pk).update(

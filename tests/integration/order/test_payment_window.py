@@ -29,7 +29,7 @@ from order.factories import OrderFactory
 from order.models.attribution import OrderAttribution
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.payments import payment_hold
-from order.tasks import auto_cancel_stuck_pending_orders
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.factories import PayWayFactory
 from scheduler.models import PeriodicTask
 from user.factories.account import UserAccountFactory

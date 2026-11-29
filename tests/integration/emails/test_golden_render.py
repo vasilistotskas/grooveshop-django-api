@@ -42,17 +42,16 @@ from order.factories.order import OrderFactory
 from order.models import Invoice, Order, OrderHistory, RetailCredit
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
-from order.tasks import (
+from order.tasks.email import (
     send_admin_new_order_email,
-    send_credit_email,
     send_dispute_notification_email,
-    send_invoice_email,
     send_order_confirmation_email,
     send_order_status_update_email,
     send_refund_confirmation_email,
-    send_review_request_emails,
     send_shipping_notification_email,
 )
+from order.tasks.fiscal import send_credit_email, send_invoice_email
+from order.tasks.periodic import send_review_request_emails
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory

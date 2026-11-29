@@ -40,7 +40,7 @@ from order.payments.payment_ledger import (
 )
 from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
-from order.tasks import send_invoice_to_mydata
+from order.tasks.fiscal import send_invoice_to_mydata
 from product.factories.product import ProductFactory
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.orders import courier_cash_order

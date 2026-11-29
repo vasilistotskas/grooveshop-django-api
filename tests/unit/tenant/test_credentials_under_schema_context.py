@@ -21,7 +21,7 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
 from order.signals.handlers import handle_order_shipped
-from order.tasks import generate_order_invoice
+from order.tasks.fiscal import generate_order_invoice
 from tenant import credentials
 from tenant.membership import bound_tenant, tenant_plan_allows
 from tests.utils.staff import store_tenant

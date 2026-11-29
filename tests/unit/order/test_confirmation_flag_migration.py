@@ -128,7 +128,7 @@ def test_running_twice_changes_nothing():
 def test_the_converted_row_reads_as_sent():
     """The point of the whole exercise: the reader, which no longer knows
     the boolean, must still see these orders as already sent."""
-    from order.tasks import _confirmation_already_sent
+    from order.tasks.email import _confirmation_already_sent
 
     order = _order({LEGACY: True})
 

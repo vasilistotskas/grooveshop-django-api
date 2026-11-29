@@ -18,7 +18,7 @@ from django.utils import timezone
 from cart.factories.cart import CartFactory
 from emails import optout
 from order.models.stock_reservation import StockReservation
-from order.tasks import send_checkout_abandonment_emails
+from order.tasks.periodic import send_checkout_abandonment_emails
 from product.factories.product import ProductFactory
 from user.factories.account import UserAccountFactory
 

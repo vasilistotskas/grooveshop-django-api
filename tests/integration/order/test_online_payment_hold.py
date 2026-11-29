@@ -33,7 +33,7 @@ from order.payments.payment import (
 )
 from order.payments.payment_binding import PaymentPurpose
 from order.payments.viva_settlement import handle_payment_created
-from order.tasks import auto_cancel_stuck_pending_orders
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory

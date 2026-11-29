@@ -28,7 +28,7 @@ from meta_capi.models import MetaCapiEventLog
 from meta_capi.tasks import purge_expired_meta_capi_event_logs
 from order.enum.payment_transaction import PaymentFeeSource
 from order.models import PendingPaymentFee
-from order.tasks import purge_expired_pending_payment_fees
+from order.tasks.periodic import purge_expired_pending_payment_fees
 from product.factories.product import ProductFactory
 from recommendation.enum import EventKind, StrategyCode, Surface
 from recommendation.models import RecommendationEvent

@@ -46,7 +46,7 @@ from order.payments.payment import (
 )
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.service import PaymentSettlementService
-from order.tasks import auto_cancel_stuck_pending_orders
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -263,7 +263,7 @@ class TestACanceledAttemptDoesNotCloseTheOrder:
         provider_class.return_value.close_payment.return_value = True
 
         with patch(
-            "order.tasks.get_payment_provider_class",
+            "order.tasks.periodic.get_payment_provider_class",
             return_value=provider_class,
         ):
             result = auto_cancel_stuck_pending_orders()

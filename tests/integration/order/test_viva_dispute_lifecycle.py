@@ -50,7 +50,7 @@ ORDER_CODE = 7654321098
 CAPTURED = 40.0
 
 EMAIL = "order.signals.handlers.send_dispute_notification_email.apply_async"
-TASK_EMAIL = "order.tasks.send_dispute_notification_email.apply_async"
+TASK_EMAIL = "order.tasks.email.send_dispute_notification_email.apply_async"
 
 
 @pytest.fixture

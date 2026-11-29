@@ -22,7 +22,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import RefundTransactionFactory
 from order.factories.order import OrderFactory
 from order.models import Order
-from order.tasks import (
+from order.tasks.email import (
     send_admin_new_order_email,
     send_order_confirmation_email,
     send_order_status_update_email,

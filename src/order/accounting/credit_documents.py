@@ -260,7 +260,7 @@ def request_credit_documents(order_id: int) -> None:
     the receiving side: nothing is owed until the order's receipt is
     registered, and each refund or chargeback is credited once."""
     from order.accounting.mydata.config import load_config
-    from order.tasks import issue_pending_credits
+    from order.tasks.fiscal import issue_pending_credits
 
     if load_config().issues_automatically():
         dispatch_on_commit(issue_pending_credits, [order_id])

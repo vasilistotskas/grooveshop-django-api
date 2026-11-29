@@ -22,7 +22,7 @@ from celery.exceptions import Retry
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.tasks import (
+from order.tasks.email import (
     SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
     send_shipping_notification_email,
 )
@@ -127,7 +127,7 @@ class TestFailureAfterTheMessageIsSent:
 
         with (
             patch(
-                "order.tasks.OrderHistory.log_note",
+                "order.tasks.email.OrderHistory.log_note",
                 side_effect=RuntimeError("db blip"),
             ),
             patch("emails.transport.EmailMultiAlternatives.send") as send,

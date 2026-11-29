@@ -779,8 +779,8 @@ allow_indirect_imports = true
 
 # The subpackages that exist so far (#566). A layer contract also forbids
 # indirect chains. The ignored edge is the chain that held when it was
-# written: credit documents queue their task through `order.tasks`, which
-# imports the refund reconciliation.
+# written: credit documents queue their task through `order.tasks.fiscal`,
+# which imports the refund reconciliation.
 [[tool.importlinter.contracts]]
 name = "order subpackages: reporting and refunds over accounting"
 type = "layers"
@@ -790,7 +790,7 @@ layers = [
     "accounting",
 ]
 ignore_imports = [
-    "order.accounting.credit_documents -> order.tasks",
+    "order.accounting.credit_documents -> order.tasks.fiscal",
 ]
 
 # `checkout` sits below accounting, refunds and reporting. The quote

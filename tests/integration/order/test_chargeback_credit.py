@@ -277,7 +277,7 @@ class TestNoReceiptYetNetsTheReceipt:
         with mydata_enabled(), FakeAade() as aade:
             _mark_shipped(order)
             generate_invoice(order)
-            from order.tasks import send_invoice_to_mydata
+            from order.tasks.fiscal import send_invoice_to_mydata
 
             send_invoice_to_mydata(order.id)
             create_pending_credits(order.id)
@@ -294,7 +294,7 @@ class TestNoReceiptYetNetsTheReceipt:
         with mydata_enabled(), FakeAade() as aade:
             _mark_shipped(order)
             generate_invoice(order)
-            from order.tasks import send_invoice_to_mydata
+            from order.tasks.fiscal import send_invoice_to_mydata
 
             send_invoice_to_mydata(order.id)
 
@@ -309,7 +309,7 @@ class TestNoReceiptYetNetsTheReceipt:
         with mydata_enabled(), FakeAade() as aade:
             _mark_shipped(order)
             generate_invoice(order)
-            from order.tasks import send_invoice_to_mydata
+            from order.tasks.fiscal import send_invoice_to_mydata
 
             send_invoice_to_mydata(order.id)
 

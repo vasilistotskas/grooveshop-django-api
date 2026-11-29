@@ -1,6 +1,6 @@
 """Live (in-app + WebSocket) notification dispatch tasks for orders.
 
-Kept in a dedicated module so the email tasks in ``src/order/tasks.py`` and
+Kept in a dedicated module so the email tasks in ``src/order/tasks/email.py`` and
 the live-notification tasks don't read as one concern. The two worlds
 share no code today — email tasks render templates and touch
 ``EmailMultiAlternatives``; live-notification tasks call

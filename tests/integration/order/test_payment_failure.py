@@ -11,9 +11,7 @@ from order.factories.order import OrderFactory
 from order.inventory.stock import StockManager
 from order.models.order import Order
 from order.payments.service import PaymentSettlementService
-from order.tasks import (
-    auto_cancel_stuck_pending_orders,
-)
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from product.factories import ProductFactory
 
 

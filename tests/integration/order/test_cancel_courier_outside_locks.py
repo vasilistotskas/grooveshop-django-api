@@ -40,7 +40,7 @@ from order.lifecycle.service import (
 )
 from order.models.history import OrderHistory
 from order.models.order import Order
-from order.tasks import (
+from order.tasks.periodic import (
     auto_cancel_stuck_pending_orders,
     finish_pending_shipment_cancels,
 )

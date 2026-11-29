@@ -34,7 +34,7 @@ from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.refund_reconciliation import record_outcome
 from order.refunds.service import RefundService
-from order.tasks import reconcile_pending_refunds
+from order.tasks.periodic import reconcile_pending_refunds
 from pay_way.factories import PayWayFactory
 from tests.integration.order.test_refund_attempts import (
     VIVA_PAYMENT,

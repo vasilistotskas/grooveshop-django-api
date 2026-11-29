@@ -2952,7 +2952,7 @@ class OrderAdmin(BaseModelAdmin):
         before it was created). Exactly once per order: an order that
         already has its receipt is not issued a second one.
         """
-        from order.tasks import generate_order_invoice
+        from order.tasks.fiscal import generate_order_invoice
 
         try:
             order = Order.objects.get(pk=object_id)
@@ -2985,7 +2985,7 @@ class OrderAdmin(BaseModelAdmin):
                 credit_allocation.allocate_order(locked)
                 waiting = credit_allocation.undecided(locked)
             if waiting:
-                from order.tasks import set_receipt_deferred
+                from order.tasks.fiscal import set_receipt_deferred
 
                 set_receipt_deferred(order.id, True)
                 messages.warning(
@@ -3037,7 +3037,7 @@ class OrderAdmin(BaseModelAdmin):
         staff (``order.tasks.credit_receipt_held_for_staff``), to the
         credit path.
         """
-        from order.tasks import (
+        from order.tasks.fiscal import (
             credit_receipt_held_for_staff,
             issue_pending_credits,
         )
@@ -3161,7 +3161,7 @@ class OrderAdmin(BaseModelAdmin):
             )
             return hx_redirect(self._order_change_url(object_id))
 
-        from order.tasks import send_invoice_to_mydata
+        from order.tasks.fiscal import send_invoice_to_mydata
 
         send_invoice_to_mydata.delay(order.id)
         messages.success(
@@ -3216,7 +3216,7 @@ class OrderAdmin(BaseModelAdmin):
             )
             return hx_redirect(self._order_change_url(object_id))
 
-        from order.tasks import cancel_mydata_invoice
+        from order.tasks.fiscal import cancel_mydata_invoice
 
         cancel_mydata_invoice.delay(order.id)
         messages.success(
@@ -4178,7 +4178,7 @@ class RetailCreditAdmin(BaseModelAdmin):
             )
             return hx_redirect(change_url)
 
-        from order.tasks import cancel_mydata_credit
+        from order.tasks.fiscal import cancel_mydata_credit
 
         cancel_mydata_credit.delay(credit.pk)
         messages.success(

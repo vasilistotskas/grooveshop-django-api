@@ -76,18 +76,20 @@ from order.signals import (
     payment_without_order_found,
 )
 from order.signals._tenant import with_tenant_schema_from_event
-from order.tasks import (
+from order.tasks.email import (
     alert_payment_without_order_task,
-    generate_order_invoice,
-    issue_receipt_for_pickup,
     send_admin_new_order_email,
     send_dispute_notification_email,
-    send_invoice_email,
-    send_invoice_to_mydata,
     send_order_confirmation_email,
     send_order_status_update_email,
     send_refund_confirmation_email,
     send_shipping_notification_email,
+)
+from order.tasks.fiscal import (
+    generate_order_invoice,
+    issue_receipt_for_pickup,
+    send_invoice_email,
+    send_invoice_to_mydata,
     settle_canceled_receipt,
 )
 from tenant.celery import dispatch_on_commit

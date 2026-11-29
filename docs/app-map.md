@@ -241,7 +241,7 @@ shipping price and the pay-way fee),
 `src/order/payments/payment.py` (the payment providers),
 `src/order/payments/payment_ledger.py` (`PaymentLedger`),
 `src/order/signals/handlers.py` (the side effects of a change),
-`src/order/tasks.py`, `src/order/emails.py`, `src/order/communications/notifications.py`
+`src/order/tasks/`, `src/order/emails.py`, `src/order/communications/notifications.py`
 (live toasts), `src/order/accounting/mydata/` and `src/order/views/`.
 
 ### `cart/`

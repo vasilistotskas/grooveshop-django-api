@@ -882,7 +882,7 @@ class TestSourcesBookedByTheOldReleaseAreAllocatedAfterwards:
     books has no allocation until ``allocate_credit_sources`` runs."""
 
     def test_the_task_allocates_them_and_the_credit_follows(self):
-        from order.tasks import allocate_credit_sources
+        from order.tasks.periodic import allocate_credit_sources
 
         order = _mixed()
         charge = order.payment_transactions.get(
@@ -1002,7 +1002,7 @@ class TestRoomHeldByAClaimInFlightIsOnlyTemporary:
     for good."""
 
     def test_a_refund_booked_meanwhile_is_allocated_and_credited_after(self):
-        from order.tasks import allocate_credit_sources
+        from order.tasks.periodic import allocate_credit_sources
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1098,7 +1098,8 @@ class TestAReceiptWaitsForUndecidedMoney:
     def test_the_receipt_is_deferred_then_issued_net(self):
         from order.accounting.invoicing import ReceiptDeferred, generate_invoice
         from order.models import Invoice
-        from order.tasks import allocate_credit_sources, generate_order_invoice
+        from order.tasks.fiscal import generate_order_invoice
+        from order.tasks.periodic import allocate_credit_sources
         from tests.integration.order.test_mydata_lifecycle import (
             _mark_shipped,
         )
@@ -1342,7 +1343,8 @@ class TestASettledClaimKeepsItsExcessWhereverItsRowFalls:
 
 class TestTheDeferredFlagFollowsTheReceipt:
     def test_a_receipt_that_became_unissuable_stops_being_asked_for(self):
-        from order.tasks import allocate_credit_sources, generate_order_invoice
+        from order.tasks.fiscal import generate_order_invoice
+        from order.tasks.periodic import allocate_credit_sources
         from tests.integration.order.test_mydata_lifecycle import (
             _mark_shipped,
         )
@@ -1439,7 +1441,7 @@ class TestUncoveredFollowsWhatStands:
 
 class TestADeferredReceiptIsVisible:
     def _deferred(self):
-        from order.tasks import generate_order_invoice
+        from order.tasks.fiscal import generate_order_invoice
         from tests.integration.order.test_mydata_lifecycle import (
             _mark_shipped,
         )
@@ -1632,7 +1634,7 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         settles. The 50 gave the duplicate back whenever it is decided;
         the goods returned are 10 + 5, so the receipt is 85."""
         from order.models.refund_attempt import RefundAttempt
-        from order.tasks import allocate_credit_sources
+        from order.tasks.periodic import allocate_credit_sources
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1683,7 +1685,7 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         customer kept 70 of goods: the credits total 30, whichever of the
         receipt and the decision came first."""
         from order.accounting.chargebacks import decide_chargebacks
-        from order.tasks import allocate_credit_sources
+        from order.tasks.periodic import allocate_credit_sources
         from user.factories import UserAccountFactory
 
         order = _order(lines=(("24", "100.00"),))
@@ -1719,7 +1721,7 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         """Goods kept means the receipt stands: the money the dispute took
         is sale money lost, and the duplicate given back is all excess."""
         from order.accounting.chargebacks import decide_chargebacks
-        from order.tasks import allocate_credit_sources
+        from order.tasks.periodic import allocate_credit_sources
         from user.factories import UserAccountFactory
 
         order = _order(lines=(("24", "100.00"),))
@@ -1864,7 +1866,7 @@ def _legacy_gift_return(order):
 class TestALegacyStoredValueReturnIsAllocated:
     def test_a_receipt_issued_afterwards_is_net_of_it(self):
         from order.accounting.invoicing import generate_invoice
-        from order.tasks import allocate_credit_sources
+        from order.tasks.periodic import allocate_credit_sources
 
         order = _points_order(gift="20.00")
         _legacy_gift_return(order)
@@ -1877,7 +1879,7 @@ class TestALegacyStoredValueReturnIsAllocated:
         assert invoice.total.amount == Decimal("70.00")
 
     def test_one_returned_after_the_receipt_is_credited(self):
-        from order.tasks import allocate_credit_sources
+        from order.tasks.periodic import allocate_credit_sources
 
         order = _points_order(gift="20.00")
         with mydata_enabled(), FakeAade():
@@ -1890,7 +1892,7 @@ class TestALegacyStoredValueReturnIsAllocated:
 
     def test_one_returned_before_the_receipt_is_left_alone(self):
         from giftcard.models import GiftCardTransaction
-        from order.tasks import allocate_credit_sources
+        from order.tasks.periodic import allocate_credit_sources
 
         order = _points_order(gift="20.00")
         with mydata_enabled(), FakeAade():
@@ -1932,14 +1934,15 @@ class TestAClaimDeclinedWhileTheProviderWasAsked:
 
 class TestTheDeferredFlagMeansWaitingForUndecidedSources:
     def test_it_is_cleared_when_the_receipt_is_asked_for_again(self):
-        from order.tasks import RECEIPT_DEFERRED_FLAG, allocate_credit_sources
+        from order.tasks.fiscal import RECEIPT_DEFERRED_FLAG
+        from order.tasks.periodic import allocate_credit_sources
 
         order = _order(lines=(("24", "100.00"),))
         Order.objects.filter(pk=order.pk).update(
             metadata={RECEIPT_DEFERRED_FLAG: True}
         )
 
-        with patch("order.tasks.dispatch_on_commit") as dispatch:
+        with patch("order.tasks.periodic.dispatch_on_commit") as dispatch:
             allocate_credit_sources()
 
         order.refresh_from_db()
@@ -1947,7 +1950,8 @@ class TestTheDeferredFlagMeansWaitingForUndecidedSources:
         dispatch.assert_called_once()
 
     def test_it_stays_while_a_source_is_undecided(self):
-        from order.tasks import RECEIPT_DEFERRED_FLAG, allocate_credit_sources
+        from order.tasks.fiscal import RECEIPT_DEFERRED_FLAG
+        from order.tasks.periodic import allocate_credit_sources
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1962,7 +1966,7 @@ class TestTheDeferredFlagMeansWaitingForUndecidedSources:
         )
         assert credit_allocation.undecided(order)
 
-        with patch("order.tasks.dispatch_on_commit") as dispatch:
+        with patch("order.tasks.periodic.dispatch_on_commit") as dispatch:
             allocate_credit_sources()
 
         order.refresh_from_db()

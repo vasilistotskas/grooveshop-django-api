@@ -26,7 +26,7 @@ from cart.factories.cart import CartFactory
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
 from order.models.stock_reservation import StockReservation
-from order.tasks import send_checkout_abandonment_emails
+from order.tasks.periodic import send_checkout_abandonment_emails
 from product.factories.product import ProductFactory
 from tests.utils.emails import open_email_gates  # noqa: F401
 from user.factories.account import UserAccountFactory

@@ -17,7 +17,7 @@ from django.core import mail
 from b2b.factories import BusinessProfileFactory
 from b2b.tasks import send_admin_new_business_profile_email
 from order.factories.order import OrderFactory
-from order.tasks import send_admin_new_order_email
+from order.tasks.email import send_admin_new_order_email
 from tests.utils.emails import open_email_gates  # noqa: F401
 
 pytestmark = [

@@ -9224,6 +9224,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/builder/assistant:
+    get:
+      operationId: api_v1_builder_assistant_retrieve
+      description: '`available`: the store has an AI profile. `settingsUrl`: the store
+        admin page of the AI profile and budget, only for a person who may change
+        the store''s own settings (Admin, Owner); null otherwise. `budget`: whether
+        this month''s AI budget is used up, and when it renews. The agent gateway
+        checks both again on every ask.'
+      tags:
+      - Builder
+      security:
+      - staffAgentAuth: []
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantState'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/builder/catalogue:
     get:
       operationId: api_v1_builder_catalogue_retrieve
@@ -37501,6 +37529,39 @@ components:
           description: '{language: text}; a language not named keeps its text.'
       required:
       - file
+    AssistantBudget:
+      type: object
+      properties:
+        exhausted:
+          type: boolean
+          description: This month's AI budget is used up.
+        resetsAt:
+          type: string
+          format: date-time
+          description: 'When this month''s budget renews: midnight of the next month''s
+            first day in the platform''s time zone.'
+      required:
+      - exhausted
+      - resetsAt
+    AssistantState:
+      type: object
+      description: The editor's AI assistant in this store, as this person sees it.
+      properties:
+        available:
+          type: boolean
+          description: The store has an AI profile, so the assistant can run.
+        settingsUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: The store admin page of the store's AI profile and budget;
+            null when this person may not change them.
+        budget:
+          $ref: '#/components/schemas/AssistantBudget'
+      required:
+      - available
+      - budget
+      - settingsUrl
     Attribute:
       type: object
       description: Serializer for Attribute with translations.
@@ -54980,13 +55041,8 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/StaffSessionRoleEnum'
-        mayChangeAiProfile:
-          type: boolean
-          description: Whether this person may change the store's AI profile in the
-            store admin; the editor offers that page only to them.
       required:
       - id
-      - mayChangeAiProfile
       - name
       - role
     StaffSessionTicketRequest:

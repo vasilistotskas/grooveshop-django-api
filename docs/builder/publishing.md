@@ -213,6 +213,14 @@ the editor, which saves it at once through the editor's own session with
   nothing: the person's role decides as for any save, and the ``If-Match``
   revision still refuses a save over someone else's. An AI app that sends it
   is refused (``400 assistant_not_for_apps``): its writes are credited to it.
+- **What the panel shows first.** ``GET builder/assistant``
+  (``src/builder/assistant.py``) answers ``{available, settingsUrl, budget:
+  {exhausted, resetsAt}}``: whether the store has an AI profile, the store
+  admin page of the profile and budget only for a person who may change the
+  store's own row (``tenant.change_tenant``: Admin, Owner; null for anyone
+  else, as ``builder/features`` answers a feature's page), and this month's
+  budget with the moment it renews. The gateway checks the profile and the
+  budget again on every ask.
 - **Its session check.** The gateway runs the assistant only for an editor
   whose ``StaffBearer`` token ``GET builder/staff-session`` answers, and
   reports its tokens as ``AIFeature.builder``, held to the store's monthly

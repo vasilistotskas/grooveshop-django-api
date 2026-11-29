@@ -15691,6 +15691,11 @@ msgstr "There is no automated platform billing rail yet. Merchants pay the platf
 msgid "There is no pending refund of this order to retry."
 msgstr "There is no pending refund of this order to retry."
 
+#, fuzzy
+#| msgid "There is no such release."
+msgid "There is no store here."
+msgstr "There is no such release."
+
 msgid "There is no such document."
 msgstr "There is no such document."
 

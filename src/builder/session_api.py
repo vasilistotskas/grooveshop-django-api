@@ -30,12 +30,6 @@ class StaffSessionTicketSerializer(serializers.Serializer):
 
 class StaffSessionStaffSerializer(StaffSerializer):
     role = serializers.ChoiceField(choices=staff_session.ROLES)
-    may_change_ai_profile = serializers.BooleanField(
-        help_text=(
-            "Whether this person may change the store's AI profile in the "
-            "store admin; the editor offers that page only to them."
-        )
-    )
 
 
 class StaffSessionInfoSerializer(serializers.Serializer):
@@ -52,7 +46,6 @@ def _staff_answer(staff: staff_session.Staff) -> dict:
         "id": staff.staff_id,
         "name": staff.name,
         "role": staff.role,
-        "may_change_ai_profile": staff.may_change_ai_profile,
     }
 
 

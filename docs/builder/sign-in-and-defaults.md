@@ -15,12 +15,8 @@ The editor runs on the store's own host, where nobody is signed in as staff
    `https://<store>/_builder?ticket=<ticket>`.
 2. The storefront's SERVER posts `{ticket}` to `POST /api/v1/builder/
    staff-session` and answers `200 {token, expiresAt, staff: {id, name,
-   role, mayChangeAiProfile}}`; any problem is `400 invalid_ticket`, one
-   body whatever the cause. `role` is the membership role in this store,
-   or `superuser`. `mayChangeAiProfile` is whether the person holds
-   `tenant.change_tenant` here (ADMIN, OWNER and superusers today), read
-   when the ticket is spent: the editor's assistant offers the store
-   admin's AI page only then (`src/builder/staff_session.py`).
+   role}}`; any problem is `400 invalid_ticket`, one body whatever the
+   cause. `role` is the membership role in this store, or `superuser`.
 3. The storefront keeps the token in its own HttpOnly cookie and sends it as
    `Authorization: StaffBearer <token>`. `GET builder/staff-session` (that
    token) answers `{expiresAt, staff}` read again now (the agent gateway

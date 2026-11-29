@@ -264,6 +264,34 @@ class BuilderFeaturesSerializer(serializers.Serializer):
     features = StoreFeatureStatesSerializer()
 
 
+class AssistantBudgetSerializer(serializers.Serializer):
+    exhausted = serializers.BooleanField(
+        help_text="This month's AI budget is used up."
+    )
+    resets_at = serializers.DateTimeField(
+        help_text=(
+            "When this month's budget renews: midnight of the next month's "
+            "first day in the platform's time zone."
+        )
+    )
+
+
+class AssistantStateSerializer(serializers.Serializer):
+    """The editor's AI assistant in this store, as this person sees it."""
+
+    available = serializers.BooleanField(
+        help_text="The store has an AI profile, so the assistant can run."
+    )
+    settings_url = WebURLField(
+        allow_null=True,
+        help_text=(
+            "The store admin page of the store's AI profile and budget; null "
+            "when this person may not change them."
+        ),
+    )
+    budget = AssistantBudgetSerializer()
+
+
 @extend_schema_field(
     {
         "type": "object",

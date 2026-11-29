@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import logging
-from secrets import compare_digest
 
-from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
 from django.db.models import Prefetch
@@ -26,6 +24,11 @@ from rest_framework.response import Response
 from tenant.ai_providers import serialize_ai_profile
 from tenant.ai_usage import AIBudget, budget, record_usage
 from tenant.cache import tenant_resolve_key
+from tenant.internal import (
+    InternalTokenAuthentication,
+    IsInternalCaller,
+    is_internal_caller,
+)
 from tenant.legal_identity import (
     merchant_legal_identity,
     missing_disclosure_fields,
@@ -52,24 +55,6 @@ from tenant.serializers import (
 logger = logging.getLogger(__name__)
 
 TENANT_RESOLVE_CACHE_TTL = 3600  # 1 hour
-
-
-def _is_gateway(request: Request) -> bool:
-    """True when the caller proves it is the agent gateway via the
-    shared internal secret (the same one the order-event push uses).
-    """
-    secret = settings.AGENT_GATEWAY_INTERNAL_SECRET
-    token = request.headers.get("X-Internal-Token", "")
-    # Compare BYTES, not str: `compare_digest` raises TypeError on a
-    # str containing a non-ASCII character, and Django decodes header
-    # bytes with latin-1 — so any byte >= 0x80 in the header turned a
-    # "withhold and 404" into an unhandled 500, which is both an
-    # existence oracle for an endpoint that deliberately hides itself
-    # and a stream of fake incidents in the error tracker.
-    return bool(secret) and compare_digest(
-        token.encode("utf-8", "surrogateescape"),
-        secret.encode("utf-8", "surrogateescape"),
-    )
 
 
 # `@extend_schema` over `@api_view` is drf-spectacular's own documented
@@ -140,7 +125,7 @@ def tenant_resolve(request: Request) -> Response:
     # HTTP layer has to know that too: the body varies on the token
     # header, so a shared cache must key on it and never store the
     # secret-bearing variant.
-    is_gateway = _is_gateway(request)
+    is_gateway = is_internal_caller(request.headers.get("X-Internal-Token", ""))
     if is_gateway:
         data = {
             **data,
@@ -169,16 +154,6 @@ def _budget_response(answer: AIBudget) -> Response:
             location=OpenApiParameter.QUERY,
             required=True,
         ),
-        OpenApiParameter(
-            name="X-Internal-Token",
-            type=str,
-            location=OpenApiParameter.HEADER,
-            required=True,
-            description=(
-                "The agent gateway's shared secret. A request without it "
-                "is answered 404."
-            ),
-        ),
     ],
     responses=AIBudgetSerializer,
     tags=["Tenant"],
@@ -190,18 +165,6 @@ def _budget_response(answer: AIBudget) -> Response:
 )
 @extend_schema(  # ty: ignore[invalid-argument-type]
     methods=["POST"],
-    parameters=[
-        OpenApiParameter(
-            name="X-Internal-Token",
-            type=str,
-            location=OpenApiParameter.HEADER,
-            required=True,
-            description=(
-                "The agent gateway's shared secret. A request without it "
-                "is answered 404."
-            ),
-        ),
-    ],
     request=AIUsageReportSerializer,
     responses=AIBudgetSerializer,
     tags=["Tenant"],
@@ -213,12 +176,12 @@ def _budget_response(answer: AIBudget) -> Response:
     ),
 )
 @api_view(["GET", "POST"])
-# The shared secret is the only credential, checked in the view (404
-# otherwise), like the gateway's order read (``agent.views``): no session
-# or token authentication, and no anonymous throttle on a call the
-# gateway makes on every chat turn.
-@authentication_classes([])
-@permission_classes([AllowAny])
+# The shared secret is the only credential (404 otherwise), like the
+# gateway's order read (``agent.views``): no session or token
+# authentication, and no anonymous throttle on a call the gateway makes on
+# every chat turn.
+@authentication_classes([InternalTokenAuthentication])
+@permission_classes([IsInternalCaller])
 @throttle_classes([])
 def tenant_ai_usage(request: Request) -> Response:
     """The agent gateway's record of a store's AI usage and budget.
@@ -229,8 +192,6 @@ def tenant_ai_usage(request: Request) -> Response:
     """
     from django.http import Http404
 
-    if not _is_gateway(request):
-        raise Http404
     if request.method == "GET":
         schema_name = request.query_params.get("schema_name", "")
         payload = None
@@ -259,7 +220,8 @@ def tenant_ai_usage(request: Request) -> Response:
 
 @extend_schema(exclude=True)  # ty: ignore[invalid-argument-type]
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@authentication_classes([InternalTokenAuthentication])
+@permission_classes([IsInternalCaller])
 def internal_domains(request: Request) -> Response:
     """All active tenants' domains — for internal services only.
 
@@ -275,11 +237,6 @@ def internal_domains(request: Request) -> Response:
     service subdomains of each primary domain (the infra TEMPLATE
     provisions those for every tenant).
     """
-    if not _is_gateway(request):
-        from django.http import Http404
-
-        raise Http404
-
     from tenant.internal import build_domains_payload
 
     return Response(build_domains_payload())

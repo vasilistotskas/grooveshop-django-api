@@ -11,12 +11,6 @@ paths:
         secret in `X-Internal-Token`; any other caller or order gets 404.
       summary: Read an order (agent gateway only)
       parameters:
-      - in: header
-        name: X-Internal-Token
-        schema:
-          type: string
-        description: The agent gateway's shared secret. A request without it is answered
-          404, like an unknown order.
       - in: path
         name: uuid
         schema:
@@ -25,6 +19,8 @@ paths:
         required: true
       tags:
       - Agent
+      security:
+      - internalToken: []
       responses:
         '200':
           content:
@@ -32220,13 +32216,6 @@ paths:
         the agent gateway only: it must send the shared secret in `X-Internal-Token`;
         any other caller gets 404.'
       parameters:
-      - in: header
-        name: X-Internal-Token
-        schema:
-          type: string
-        description: The agent gateway's shared secret. A request without it is answered
-          404.
-        required: true
       - in: query
         name: schemaName
         schema:
@@ -32235,7 +32224,7 @@ paths:
       tags:
       - Tenant
       security:
-      - {}
+      - internalToken: []
       responses:
         '200':
           content:
@@ -32248,14 +32237,6 @@ paths:
       description: 'Records one model turn made with the store''s own AI key and answers
         the month after it. For the agent gateway only: it must send the shared secret
         in `X-Internal-Token`; any other caller gets 404.'
-      parameters:
-      - in: header
-        name: X-Internal-Token
-        schema:
-          type: string
-        description: The agent gateway's shared secret. A request without it is answered
-          404.
-        required: true
       tags:
       - Tenant
       requestBody:
@@ -32271,7 +32252,7 @@ paths:
               $ref: '#/components/schemas/AIUsageReportRequest'
         required: true
       security:
-      - {}
+      - internalToken: []
       responses:
         '200':
           content:
@@ -57335,6 +57316,12 @@ components:
       type: apiKey
       in: cookie
       name: sessionid
+    internalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+      description: The internal services' shared secret (the agent gateway). A request
+        without it is answered 404.
     staffAgentAuth:
       type: http
       scheme: bearer

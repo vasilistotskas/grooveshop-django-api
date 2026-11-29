@@ -16,7 +16,12 @@ from __future__ import annotations
 from secrets import compare_digest
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.http import JsonResponse
+from drf_spectacular.extensions import OpenApiAuthenticationExtension
+from rest_framework.authentication import BaseAuthentication
+from rest_framework.exceptions import NotFound
+from rest_framework.permissions import BasePermission
 
 INTERNAL_DOMAINS_PATH = "/api/v1/tenant/internal/domains"
 
@@ -35,6 +40,54 @@ def is_internal_caller(token: str) -> bool:
         (token or "").encode("utf-8", "surrogateescape"),
         secret.encode("utf-8", "surrogateescape"),
     )
+
+
+#: ``request.auth`` of a request that proved the internal-services token.
+INTERNAL_CALLER = "internal-caller"
+
+
+class InternalTokenAuthentication(BaseAuthentication):
+    """The internal-services token (``X-Internal-Token``) as a DRF
+    credential: the agent gateway's calls on its own routes.
+
+    No person is behind it, so the user stays anonymous and
+    ``request.auth`` is ``INTERNAL_CALLER``. A missing or wrong token
+    authenticates nothing; ``IsInternalCaller`` then answers 404.
+    """
+
+    def authenticate(self, request):
+        if is_internal_caller(request.headers.get("X-Internal-Token", "")):
+            return AnonymousUser(), INTERNAL_CALLER
+        return None
+
+
+class IsInternalCaller(BasePermission):
+    """Only a request that proved the internal-services token. Anyone else
+    gets 404, so the route does not advertise itself."""
+
+    def has_permission(self, request, view) -> bool:
+        if request.auth != INTERNAL_CALLER:
+            raise NotFound
+        return True
+
+
+class InternalTokenScheme(OpenApiAuthenticationExtension):
+    """``InternalTokenAuthentication`` in the OpenAPI schema
+    (``internalToken``)."""
+
+    target_class = "tenant.internal.InternalTokenAuthentication"
+    name = "internalToken"
+
+    def get_security_definition(self, auto_schema):
+        return {
+            "type": "apiKey",
+            "in": "header",
+            "name": "X-Internal-Token",
+            "description": (
+                "The internal services' shared secret (the agent gateway). "
+                "A request without it is answered 404."
+            ),
+        }
 
 
 def build_domains_payload() -> dict:

@@ -3,6 +3,20 @@
 
 
 
+## v3.281.1 (2026-11-29)
+
+### Refactoring
+
+* refactor(order): split order.tasks into email, fiscal and periodic modules (#861) ([`2a2f1e5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2a2f1e5d4f4a279f186b9fb66aee87abffb739b4))
+
+* refactor(order): tasks.py into an order/tasks package, every task name pinned ([`2a2f1e5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2a2f1e5d4f4a279f186b9fb66aee87abffb739b4))
+
+* refactor(order): name order.tasks.fiscal for the helpers it now holds
+
+Docstrings, comments and two order docs still named order.tasks for
+plain functions that moved into the fiscal module, and email.py kept
+the comment of a constant that moved to fiscal.py. ([`2a2f1e5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2a2f1e5d4f4a279f186b9fb66aee87abffb739b4))
+
 ## v3.281.0 (2026-11-29)
 
 ### Build system

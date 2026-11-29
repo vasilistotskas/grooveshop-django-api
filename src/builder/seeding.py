@@ -115,6 +115,7 @@ def derive(seed: Seed) -> validation.Validated:
         i18n=seed.i18n,
         catalogue=seed_catalogue(),
         feature_on=lambda _feature: True,
+        kept={},
     )
     if validated is None:
         raise DocumentInvalid(issues)
@@ -210,7 +211,7 @@ def seed_with_content(seeds: list[Seed], *, note: str) -> BuilderRelease | None:
         checked: dict[str, validation.Validated] = {}
         for seed in seeds:
             issues, validated = _issues(
-                seed.key, seed.data, seed.i18n, catalogue
+                seed.key, seed.data, seed.i18n, catalogue, kept={}
             )
             if validated is not None:
                 checked[seed.key] = validated
@@ -272,7 +273,7 @@ def install_document(
         _lock_release_sequence()
         if BuilderDocument.objects.all_with_deleted().filter(key=key).exists():
             return None
-        issues, validated = _issues(key, data, i18n, catalogue)
+        issues, validated = _issues(key, data, i18n, catalogue, kept={})
         if validated is not None:
             issues = validation.check_before_release(key, validated, catalogue)
         if issues:

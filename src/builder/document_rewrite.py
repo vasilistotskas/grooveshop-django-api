@@ -89,10 +89,10 @@ def source_of(document: BuilderDocument, version: int | None = None) -> str:
 
 def known_feature_on(name: str) -> bool:
     """What the validation asks of a feature during a rewrite. A store may
-    switch a feature off with its block still on a page, which is for its next
-    publish to refuse and no reason for that page to stay in the old shape; a
-    name the platform does not have raises the ``KeyError`` it reports as
-    ``unknown_feature``."""
+    switch a feature off with its block still on a page (the storefront skips
+    it when it renders), which is no reason for that page to stay in the old
+    shape; a name the platform does not have raises the ``KeyError`` it reports
+    as ``unknown_feature``."""
     return STORE_FEATURES[name] is not None
 
 
@@ -147,6 +147,7 @@ def _validates(
         i18n=i18n,
         catalogue=catalogue,
         feature_on=known_feature_on,
+        kept={},
     )
     return validated is not None
 
@@ -246,6 +247,7 @@ def _rewritten(
         i18n=new_i18n,
         catalogue=catalogue,
         feature_on=known_feature_on,
+        kept={},
     )
     if validated is None:
         refuse(

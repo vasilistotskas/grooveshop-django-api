@@ -20,7 +20,7 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 from djmoney.money import Money
 
-from order.admin import OrderAdmin
+from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.inventory.stock import StockManager

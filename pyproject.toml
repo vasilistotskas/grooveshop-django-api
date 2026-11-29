@@ -386,7 +386,7 @@ ignore = [
     # tuples — "# (slug, name, price)" heading a data table,
     # "#   SOCIALACCOUNT_EMAIL_AUTHENTICATION = True" recording a
     # setting. One hit is worse than noise: `# xgettext:no-python-format`
-    # in src/order/admin.py is a FUNCTIONAL directive, and ERA001's fix
+    # in src/order/admin/order.py is a FUNCTIONAL directive, and ERA001's fix
     # deletes it, which hard-fails msgfmt on the Greek catalogue.
     # A rule that is 1-in-13 right and can break the build on the
     # remainder is not worth its suppressions.

@@ -21,7 +21,7 @@ from djmoney.money import Money
 from djstripe.models import Event
 
 from loyalty.signals import handle_order_refunded_loyalty
-from order.admin import ORDER_HISTORY_CHANGE_TYPE_VARIANT
+from order.admin.variants import ORDER_HISTORY_CHANGE_TYPE_VARIANT
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory

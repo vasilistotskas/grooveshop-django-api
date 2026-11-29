@@ -30,7 +30,7 @@ from django.db import OperationalError, connection, transaction
 from django.test import RequestFactory
 from django.utils import timezone, translation
 
-from order.admin import OrderAdmin
+from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.inventory.stock import StockManager
 from order.lifecycle.service import (

@@ -23,7 +23,7 @@ from rest_framework.test import APIClient
 from unfold.admin import StackedInline
 
 from cart.serializers.cart import CartQuoteRequestSerializer
-from order.admin import OrderAdmin
+from order.admin.order import OrderAdmin
 from order.factories.order import OrderFactory
 from order.lifecycle.follow_up import last_carrier_event_at
 from order.models.attribution import OrderAttribution

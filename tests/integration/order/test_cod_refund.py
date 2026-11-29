@@ -23,7 +23,8 @@ from django.test import RequestFactory
 from djmoney.money import Money
 
 from order.accounting.invoicing import generate_invoice
-from order.admin import OrderAdmin, ReturnOrderForm
+from order.admin.forms import ReturnOrderForm
+from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus

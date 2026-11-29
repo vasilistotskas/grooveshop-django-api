@@ -423,7 +423,7 @@ class TestAnOrdersTabs:
     def test_the_wholesale_filter_goes_while_no_order_was_priced_that_way(
         self, store
     ):
-        from order.admin import WholesaleOrderFilter
+        from order.admin.order import WholesaleOrderFilter
 
         store(b2b_enabled=False)
         switch_store_settings(B2B_INVOICING_ENABLED=False)

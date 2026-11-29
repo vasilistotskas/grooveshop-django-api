@@ -36,7 +36,7 @@ from djmoney.money import Money
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from order.admin import OrderAdmin
+from order.admin.order import OrderAdmin
 from order.enum.cancel_error import OrderCancelErrorType
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import (

@@ -17,7 +17,7 @@ from django.urls import reverse
 from djmoney.money import Money
 from rest_framework.test import APIClient
 
-from order.admin import OrderAdmin
+from order.admin.order import OrderAdmin
 from order.enum.status import PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order

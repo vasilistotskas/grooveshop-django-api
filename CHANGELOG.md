@@ -3,6 +3,12 @@
 
 
 
+## v3.283.1 (2026-11-29)
+
+### Refactoring
+
+* refactor(order): one webhook idempotency mark and one reported-refund announcement (#872) ([`808cf4d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/808cf4d0f99ed7efadc33992121b251df2247b25))
+
 ## v3.283.0 (2026-11-29)
 
 ### Bug fixes

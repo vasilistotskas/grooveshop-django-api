@@ -3,6 +3,20 @@
 
 
 
+## v3.283.0 (2026-11-29)
+
+### Bug fixes
+
+* fix(celery): cancel tasks that lose the broker, and keep claimed work recoverable until it is done (#868)
+
+Closes #862. ([`836b84c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/836b84cec87d0a4e4885fd37462d6d61e79e0c2c))
+
+### Features
+
+* feat(order): require expectedCartDigest on order creation (#870)
+
+Release 2 of #755. ([`8da87e5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8da87e55029533ec4e1fdf96ad16e1dc566b2e1c))
+
 ## v3.282.1 (2026-11-29)
 
 ### Refactoring

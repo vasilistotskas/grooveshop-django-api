@@ -126,6 +126,22 @@ class TestTheRevisionsReviewed:
         ]
         assert not made.objects.exists()
 
+    def test_a_document_key_with_a_digit_is_read_as_written(
+        self, client, admin, send, made
+    ):
+        key = "page:sale2026"
+        revision = services.save_draft(
+            admin,
+            key=key,
+            draft={"sections": {}, "order": []},
+            i18n={},
+            expected_revision=0,
+        ).draft_revision
+
+        response = send(client, {key: revision})
+
+        assert response.status_code == status.HTTP_201_CREATED, response.json()
+
     def test_without_revisions_nothing_is_checked_yet(
         self, client, admin, send, made
     ):

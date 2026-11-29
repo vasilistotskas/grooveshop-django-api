@@ -213,6 +213,13 @@ the editor, which saves it at once through the editor's own session with
   nothing: the person's role decides as for any save, and the ``If-Match``
   revision still refuses a save over someone else's. An AI app that sends it
   is refused (``400 assistant_not_for_apps``): its writes are credited to it.
+  Like an app's write, the keep freezes the draft it replaces as a version,
+  and a version is always valid (a person publishes it without checking it
+  again), so a stored draft that no longer validates against the current
+  catalogue refuses the keep with its problems, as it refuses an app's write
+  ("What the check costs" above). The editor saves the person's pending edit
+  first, and the kept copy is that draft plus the change, so it carries the
+  same problems.
 - **What the panel shows first.** ``GET builder/assistant``
   (``src/builder/assistant.py``) answers ``{available, settingsUrl, budget:
   {exhausted, resetsAt}}``: whether the store has an AI profile, the store

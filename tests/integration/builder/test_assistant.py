@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.fields import DateTimeField
+from rest_framework.test import APIClient
 
 from tenant.ai_usage import record_usage, resets_at
 from tenant.enum import AIFeature, AIProvider, TenantMembershipRole
@@ -51,6 +52,16 @@ class TestWhetherItRuns:
 
     def test_it_never_names_the_key(self, ai_profile, admin):
         assert "sk-or-v1" not in ask(admin).content.decode()
+
+    def test_a_shopper_and_a_visitor_may_not(self, ai_profile):
+        from user.factories.account import UserAccountFactory
+
+        shopper = api_as(UserAccountFactory()).get(reverse(URL))
+        visitor = APIClient().get(reverse(URL))
+
+        assert shopper.status_code == status.HTTP_403_FORBIDDEN
+        assert visitor.status_code == status.HTTP_401_UNAUTHORIZED
+        assert "settingsUrl" not in shopper.content.decode()
 
 
 class TestWhoIsSentToTheSettings:

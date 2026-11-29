@@ -8,11 +8,13 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 
-from builder import services
+from builder import preview_links, services
 from builder.models import (
     BuilderDocument,
     BuilderPreviewLink,
@@ -21,6 +23,7 @@ from builder.models import (
 )
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero
+from tests.utils.sql_locks import document_lock_statements, in_key_order
 
 pytestmark = pytest.mark.django_db
 
@@ -165,3 +168,16 @@ def _request(send, documents: list[str], revisions: dict[str, int] | None):
         return reverse("builder:preview-link-list"), body
     body["scheduledFor"] = (timezone.now() + timedelta(days=2)).isoformat()
     return reverse("builder:schedule-list"), body
+
+
+def test_a_share_checks_and_freezes_its_drafts_under_their_row_locks(
+    admin, catalogue, features_on
+):
+    revision = save(admin, "mine")
+
+    with CaptureQueriesContext(connection) as queries:
+        preview_links.create(admin, keys=[HOME], reviewed={HOME: revision})
+
+    locks = document_lock_statements(queries.captured_queries)
+    assert len(locks) == 1
+    assert in_key_order(locks[0])

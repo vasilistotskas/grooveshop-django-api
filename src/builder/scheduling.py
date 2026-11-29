@@ -315,8 +315,12 @@ def execute(pk: int) -> int | None:
         release = _create_release(
             schedule.created_by_staff_id, merged, note=schedule.note
         )
-        for document in BuilderDocument.objects.select_for_update().filter(
-            key__in=keys
+        # Key order, like every lock on several documents (publish,
+        # preview links): two of them over the same rows never deadlock.
+        for document in (
+            BuilderDocument.objects.select_for_update()
+            .filter(key__in=keys)
+            .order_by("key")
         ):
             if document.draft_revision == schedule.revisions.get(document.key):
                 document.published_revision = document.draft_revision

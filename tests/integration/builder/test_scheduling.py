@@ -7,6 +7,8 @@ from datetime import datetime, timedelta
 import pytest
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -26,6 +28,7 @@ from product.factories.product import ProductFactory
 from tenant.models import Tenant
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero
+from tests.utils.sql_locks import document_lock_statements, in_key_order
 
 pytestmark = pytest.mark.django_db
 
@@ -184,6 +187,18 @@ class TestExecuting:
         assert release.versions == schedule.versions
         assert Tenant.objects.get(pk=tenant.pk).cache_generation > before
         assert BuilderDocument.objects.get(key=HOME).published_revision == 1
+
+    def test_it_locks_its_documents_in_key_order(self, admin):
+        save(admin, "Spring")
+        schedule = scheduling.schedule_publish(admin, keys=[HOME], when=soon())
+        due(schedule)
+
+        with CaptureQueriesContext(connection) as queries:
+            scheduling.execute(schedule.pk)
+
+        locks = document_lock_statements(queries.captured_queries)
+        assert locks
+        assert all(in_key_order(sql) for sql in locks), locks
 
     def test_what_goes_live_is_what_was_scheduled_not_what_was_edited_since(
         self, admin

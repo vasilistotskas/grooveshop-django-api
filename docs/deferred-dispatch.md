@@ -131,6 +131,18 @@ now 1 copy and 2 connections. A worker running with `--events` through a 161 s
 alarm opened 15 connections before (its heartbeats reconnecting in a loop) and
 3 now; in both runs an acks_late task running across the alarm ran once.
 
+### A worker that loses its connection (#862)
+
+A worker whose consuming connection drops used to let its `acks_late` tasks
+run on and then fail to ack them ("Couldn't ack ... connection already
+closed"), so the broker delivered them again and each ran twice. Production
+saw it once, when a rollout overlapped a beat burst. The worker now cancels
+those tasks when the connection drops
+(`CELERY_WORKER_CANCEL_LONG_RUNNING_TASKS_ON_CONNECTION_LOSS`), and the broker
+redelivers each once. The worker pods keep Kubernetes' 30 s grace period: a
+task still running after it is killed with the pod and redelivered the same
+way, which every task must tolerate (`task_acks_late`).
+
 ### A worker through a long alarm (#721)
 
 Two things still restarted or stopped a worker during an alarm, and RabbitMQ

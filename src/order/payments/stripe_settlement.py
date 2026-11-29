@@ -1,6 +1,6 @@
 """Settling a paid Stripe Checkout Session: the code its
 ``checkout.session.completed`` webhook runs
-(``order.signals.handlers.handle_stripe_checkout_completed``), and the code
+(``order.webhooks.stripe.handle_stripe_checkout_completed``), and the code
 that settles a session read back from Stripe when that webhook did not land
 (``StripePaymentProvider.settle_landed_payment``).
 """

@@ -9,7 +9,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models import Order, OrderHistory
 from order.payments.service import PaymentEventOutcome
-from order.signals.handlers import (
+from order.webhooks.stripe import (
     handle_stripe_checkout_completed,
     handle_stripe_dispute_created,
     handle_stripe_payment_failed,
@@ -82,7 +82,7 @@ class TestHandleStripePaymentSucceeded:
 
         # Execute
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
         ) as mock_service:
             mock_service.return_value = _applied(order)
             handle_stripe_payment_succeeded(
@@ -118,7 +118,7 @@ class TestHandleStripePaymentSucceeded:
 
         with (
             patch(
-                "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+                "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
             ) as mock_service,
             patch(
                 "order.signals.handlers.send_order_confirmation_email.apply_async"
@@ -144,7 +144,7 @@ class TestHandleStripePaymentSucceeded:
         """
         with (
             patch(
-                "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+                "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
             ) as mock_service,
             patch(
                 "order.signals.handlers.send_order_confirmation_email.apply_async"
@@ -176,7 +176,7 @@ class TestHandleStripePaymentSucceeded:
         # does not count toward this test's history-entry assertion).
         with (
             patch(
-                "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+                "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
             ) as mock_service,
             patch(
                 "order.signals.handlers.send_order_confirmation_email.apply_async"
@@ -221,7 +221,7 @@ class TestHandleStripePaymentSucceeded:
 
         # Execute
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
         ) as mock_service:
             handle_stripe_payment_succeeded(
                 sender=None, event=mock_djstripe_event
@@ -248,7 +248,7 @@ class TestHandleStripePaymentSucceeded:
 
         # Execute
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
         ) as mock_service:
             mock_service.return_value = _applied(order)
             handle_stripe_payment_succeeded(
@@ -269,7 +269,7 @@ class TestHandleStripePaymentSucceeded:
 
         # Execute - should not raise exception
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
         ) as mock_service:
             mock_service.return_value = None
             handle_stripe_payment_succeeded(
@@ -301,7 +301,7 @@ class TestHandleStripePaymentSucceeded:
         )
 
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
         ) as mock_service:
             mock_service.side_effect = Exception("Database error")
 
@@ -332,7 +332,7 @@ class TestHandleStripePaymentSucceeded:
 
         # Execute
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
         ) as mock_service:
             mock_service.return_value = _applied(order)
             handle_stripe_payment_succeeded(
@@ -361,12 +361,12 @@ class TestHandleStripePaymentSucceeded:
         )
         with (
             patch(
-                "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded",
+                "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded",
                 return_value=PaymentEventOutcome(
                     order, previous, applied=False
                 ),
             ),
-            patch("order.signals.handlers.dispatch_on_commit") as dispatch,
+            patch("order.webhooks.stripe.dispatch_on_commit") as dispatch,
         ):
             handle_stripe_payment_succeeded(
                 sender=None, event=mock_djstripe_event
@@ -399,7 +399,7 @@ class TestHandleStripePaymentFailed:
 
         # Execute
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_failed"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_failed"
         ) as mock_service:
             mock_service.return_value = _applied(order)
             handle_stripe_payment_failed(sender=None, event=mock_failed_event)
@@ -423,7 +423,7 @@ class TestHandleStripePaymentFailed:
         initial_history_count = OrderHistory.objects.filter(order=order).count()
 
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_failed"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_failed"
         ) as mock_service:
             mock_service.return_value = _applied(order)
             handle_stripe_payment_failed(sender=None, event=mock_failed_event)
@@ -450,7 +450,7 @@ class TestHandleStripePaymentFailed:
 
         # Execute - should not raise exception
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_failed"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_failed"
         ) as mock_service:
             mock_service.return_value = None
             handle_stripe_payment_failed(sender=None, event=mock_failed_event)
@@ -471,7 +471,7 @@ class TestHandleStripePaymentFailed:
         payment_intent_id = "pi_test_failed_456"
 
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_failed"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_failed"
         ) as mock_service:
             mock_service.side_effect = Exception("Database error")
 
@@ -498,7 +498,7 @@ class TestHandleStripePaymentFailed:
 
         # Execute
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_failed"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_failed"
         ) as mock_service:
             mock_service.return_value = _applied(order)
             handle_stripe_payment_failed(sender=None, event=mock_failed_event)
@@ -516,12 +516,12 @@ class TestHandleStripePaymentFailed:
         )
         with (
             patch(
-                "order.signals.handlers.PaymentSettlementService.handle_payment_failed",
+                "order.webhooks.stripe.PaymentSettlementService.handle_payment_failed",
                 return_value=PaymentEventOutcome(
                     order, PaymentStatus.COMPLETED, applied=False
                 ),
             ),
-            patch("order.signals.handlers.dispatch_on_commit") as dispatch,
+            patch("order.webhooks.stripe.dispatch_on_commit") as dispatch,
         ):
             handle_stripe_payment_failed(sender=None, event=mock_failed_event)
 
@@ -547,7 +547,7 @@ class TestWebhookHandlerErrorHandling:
         event.data = {}  # Missing 'object' key
 
         # Execute - should not raise exception
-        with patch("order.signals.handlers.logger") as mock_logger:
+        with patch("order.webhooks.stripe.logger") as mock_logger:
             handle_stripe_payment_succeeded(sender=None, event=event)
 
             # The handler logs via `logger.exception`, which on a real
@@ -566,7 +566,7 @@ class TestWebhookHandlerErrorHandling:
         # Execute - should not raise: no order matches payment_id=None, so
         # the service returns None and the handler skips post-processing.
         with patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded"
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded"
         ) as mock_service:
             mock_service.return_value = None
             handle_stripe_payment_succeeded(
@@ -712,7 +712,7 @@ class TestHandleStripeDisputeCreated:
         )
 
         with patch(
-            "order.signals.handlers.send_dispute_notification_email.apply_async"
+            "order.webhooks.stripe.send_dispute_notification_email.apply_async"
         ) as mock_email:
             handle_stripe_dispute_created(
                 sender=None, event=self._dispute_event(payment_intent_id)
@@ -744,7 +744,7 @@ class TestHandleStripeDisputeCreated:
         event.data["object"]["payment_intent"] = None
 
         with patch(
-            "order.signals.handlers.send_dispute_notification_email.apply_async"
+            "order.webhooks.stripe.send_dispute_notification_email.apply_async"
         ) as mock_email:
             handle_stripe_dispute_created(sender=None, event=event)
 

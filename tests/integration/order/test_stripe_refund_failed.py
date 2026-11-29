@@ -22,7 +22,7 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models.history import OrderHistory
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
-from order.signals.handlers import (
+from order.webhooks.stripe import (
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
 )
@@ -93,7 +93,7 @@ def _deliver(event: Mock) -> None:
 
 @pytest.fixture
 def alerts():
-    with patch("order.signals.handlers.send_email") as send:
+    with patch("order.webhooks.stripe.send_email") as send:
         yield send
 
 

@@ -33,7 +33,7 @@ from order.payments import payment_hold
 from order.payments.viva_settlement import handle_payment_created
 from order.refunds.service import RefundService
 from order.signals import order_refunded
-from order.views.viva_webhook import (
+from order.webhooks.viva import (
     _handle_payment_failed,
     _handle_reversal_created,
     _process_event_in_tenant,

@@ -365,14 +365,15 @@ def handle_payment_created(
         return VivaWebhookEvent.OUTCOME_SKIPPED
 
     # The amount is required: a transaction that reports none (or none we
-    # can read) cannot be told from one for a different sum, and status
-    # alone settled the order. Refused like a mismatch: the charge is
-    # flagged for staff rather than dropped.
+    # can read, or one that is not money paid in) cannot be told from one
+    # for a different sum, and status alone settled the order. It is no
+    # charge of ours to book, so it is refused and flagged for staff rather
+    # than dropped.
     verified_amount = provider_amount(verified_amount_raw)
-    if verified_amount is None:
+    if verified_amount is None or verified_amount <= 0:
         logger.error(
-            "Viva transaction %s reports no readable amount (%r) for order "
-            "%s — refusing to mark as paid",
+            "Viva transaction %s reports no readable positive amount (%r) "
+            "for order %s — refusing to mark as paid",
             transaction_id,
             verified_amount_raw,
             order.id,

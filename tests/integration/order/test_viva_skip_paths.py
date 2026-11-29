@@ -106,6 +106,23 @@ class TestSkipsAreReportedAsSkips:
         assert AMOUNT_MISMATCH_FLAG in order.metadata
         assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
 
+    @pytest.mark.parametrize("amount", ["0", "-10.00"])
+    def test_an_amount_that_is_not_money_paid_in_books_nothing(self, amount):
+        """A zero or negative amount is no charge: the ledger holds only
+        positive rows, so it is refused and flagged like an unreadable one."""
+        order = _order()
+
+        with _verified(PaymentStatus.COMPLETED, amount):
+            outcome = handle_payment_created(
+                order, {"StatusId": "F"}, "txn-neg", cart=locked_cart(order)
+            )
+
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.PENDING
+        assert AMOUNT_MISMATCH_FLAG in order.metadata
+        assert not order.payment_transactions.exists()
+        assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
+
 
 class TestChargedOrderIsNotAutoCancelled:
     def test_the_mismatch_is_recorded_on_the_order(self):

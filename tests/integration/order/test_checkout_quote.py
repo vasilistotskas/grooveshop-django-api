@@ -47,11 +47,11 @@ from order.checkout.quote import (
     OrderQuoteService,
     ShippingChoice,
 )
+from order.checkout.service import CheckoutService
 from order.exceptions import InvalidOrderDataError, OrderTotalChangedError
 from order.models import OrderVatLine
 from order.models.order import Order
 from order.serializers.quote import CheckoutQuoteSerializer
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory, PayWayShippingExclusionFactory
 from product.factories import ProductFactory
@@ -1401,7 +1401,7 @@ class TestLivePrice:
             creation = priced(**creation)
         else:
             creation["expected_total"] = expected_total
-        return OrderService.create_order_from_cart(**creation)
+        return CheckoutService.create_order_from_cart(**creation)
 
     def test_a_polled_quote_asks_the_carrier_once(self):
         checkout = self._checkout()
@@ -1618,7 +1618,7 @@ class TestExpectedTotal:
         )
 
         def create(expected_total):
-            return OrderService.create_order_from_cart(
+            return CheckoutService.create_order_from_cart(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout.cart,
                 shipping_address=_address(checkout),
@@ -1795,7 +1795,7 @@ def test_an_order_that_does_not_add_up_to_its_quote_is_not_created():
         ),
         pytest.raises(InvalidOrderDataError),
     ):
-        OrderService.create_order_from_cart(
+        CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout.cart,

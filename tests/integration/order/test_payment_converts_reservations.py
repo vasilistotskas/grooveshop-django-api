@@ -4,10 +4,10 @@ import pytest
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.inventory.stock import StockManager
 from order.models import Order, StockLog
-from order.services import OrderService
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from tests.utils.checkout import priced
@@ -145,7 +145,7 @@ class TestOrderCreationConvertsReservations:
 
         # Execute: Create order from cart
         # This should convert reservations to stock decrements
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,
@@ -265,7 +265,7 @@ class TestOrderCreationConvertsReservations:
             "shipping_kind": "home_delivery",
         }
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,
@@ -340,7 +340,7 @@ class TestOrderCreationConvertsReservations:
             "shipping_kind": "home_delivery",
         }
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,
@@ -427,7 +427,7 @@ class TestOrderCreationConvertsReservations:
             ),
             pytest.raises(InsufficientStockError),
         ):
-            OrderService.create_order_from_cart(
+            CheckoutService.create_order_from_cart(
                 **priced(
                     legal_acceptance=checkout_acceptance(),
                     cart=cart,
@@ -497,7 +497,7 @@ class TestOrderCreationConvertsReservations:
             "shipping_kind": "home_delivery",
         }
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,

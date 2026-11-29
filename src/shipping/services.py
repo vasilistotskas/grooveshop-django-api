@@ -385,7 +385,7 @@ class ShippingService:
         or the provider's adapter does not implement
         ``create_shipment_row``.
 
-        Used by the two ``OrderService.create_order_from_cart*`` paths so
+        Used by the two ``CheckoutService.create_order_from_cart*`` paths so
         each path collapses from a per-provider if/elif tower into one
         registry-dispatched call.
         """
@@ -402,7 +402,7 @@ class ShippingService:
         """Fire the provider's create-shipment Celery task.
 
         The order MUST have ``shipping_provider`` set — orders created
-        through either of the ``OrderService.create_order_from_cart*``
+        through either of the ``CheckoutService.create_order_from_cart*``
         paths always go through ``_assign_shipping_provider``, which
         sets it from the quote. A missing provider here means the order is genuinely
         provider-less (e.g. flat-rate home delivery without a courier
@@ -568,7 +568,7 @@ class ShippingService:
         return adapter.serialize_shipment(shipment, context=context or {})
 
     # ------------------------------------------------------------------
-    # Validation (used by order/services._validate_address_data)
+    # Validation (used by order/checkout/service._validate_address_data)
     # ------------------------------------------------------------------
 
     @classmethod
@@ -1153,7 +1153,7 @@ class ShippingService:
         ``ShippingProvider.priority`` wins the tie. Without a
         country, falls back to the lowest-priority active home-delivery
         provider regardless of rate coverage (there is nothing more
-        specific to prefer yet). Moved from ``OrderService.
+        specific to prefer yet). Moved from ``CheckoutService.
         _resolve_active_home_delivery_code`` so both the FK-assignment
         and the pricing paths route ``home_delivery`` through the same
         carrier for the same country — otherwise an order could be

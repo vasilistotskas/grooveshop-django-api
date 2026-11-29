@@ -33,10 +33,10 @@ from order.accounting.invoicing import (
     generate_invoice,
 )
 from order.accounting.mydata.builder import build_receipt_xml
+from order.checkout.service import CheckoutService
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice
 from order.models.item import OrderItem
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -96,7 +96,7 @@ def _address(country):
 def _offline_checkout(cart):
     country = CountryFactory()
     enable_rate(country)
-    return OrderService.create_order_from_cart(
+    return CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
             cart=cart,
@@ -115,7 +115,7 @@ def _offline_checkout(cart):
 def _online_checkout(cart, user):
     country = CountryFactory()
     enable_rate(country)
-    return OrderService.create_order_from_cart(
+    return CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
             cart=cart,

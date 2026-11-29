@@ -27,8 +27,8 @@ from loyalty.models.transaction import PointsTransaction
 from order.accounting.invoicing import generate_invoice
 from order.accounting.mydata.builder import build_receipt_xml
 from order.accounting.taxation import ChargeKind, order_vat_lines
+from order.checkout.service import CheckoutService
 from order.models.item import OrderItem
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductCategoryFactory, ProductFactory
@@ -112,7 +112,7 @@ def _promotion(*, scope=TargetScope.ORDER, targets=(), **kwargs):
 def _checkout(cart, *, user=None, points=None):
     country = CountryFactory()
     enable_rate(country, price=SHIPPING, free_shipping_threshold=None)
-    return OrderService.create_order_from_cart(
+    return CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
             cart=cart,
@@ -510,7 +510,7 @@ class TestOnlinePayWay:
         country = CountryFactory()
         enable_rate(country, price=SHIPPING, free_shipping_threshold=None)
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=_cart((food, 1), (other, 1), user=user),

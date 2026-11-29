@@ -4,7 +4,7 @@
 quote the buyer was shown. ``expectedCartDigest`` refuses one whose
 CONTENTS changed at the same total: a line swapped for one at the same
 price, another pickup point. Both are compared under the cart lock by
-``OrderService._quote_under_lock``, whatever the pay way.
+``CheckoutService._quote_under_lock``, whatever the pay way.
 
 The quote and order creation must take the same inputs, or a digest over
 the delivery would refuse every order the quote cannot see the whole of:

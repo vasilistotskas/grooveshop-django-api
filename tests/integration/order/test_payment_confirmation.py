@@ -591,7 +591,7 @@ class TestIntegrationWithWebhooks:
         3. PaymentSettlementService.handle_payment_succeeded is called
         4. Status is transitioned
 
-        Note: This test simulates the webhook handler calling OrderService directly,
+        Note: This test simulates the webhook handler calling CheckoutService directly,
         as the actual webhook handling is done by dj-stripe signals.
         """
         # Create order

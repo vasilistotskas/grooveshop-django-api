@@ -186,7 +186,7 @@ class InvalidOrderDataError(OrderServiceError):
 
 
 class CartNotReadyError(InvalidOrderDataError):
-    """Raised when a cart fails ``OrderService.validate_cart_for_checkout``.
+    """Raised when a cart fails ``CheckoutService.validate_cart_for_checkout``.
 
     Carries the per-item messages and whether any of them is a stock
     shortfall, so the API answers with a stable ``error.type``
@@ -354,7 +354,7 @@ class ShippingPriceUnresolvedError(InvalidOrderDataError):
     Under its locks order creation never asks a carrier, so it cannot
     price the delivery: the creation rolls back, and its caller prices
     the cart again with nothing locked and answers ``total_changed``
-    with that quote (``OrderService._quoted_again``).
+    with that quote (``CheckoutService._quoted_again``).
 
     A subclass of ``InvalidOrderDataError`` so the locked half passes it
     on as it passes its other refusals.

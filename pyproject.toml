@@ -758,10 +758,10 @@ allowed_importers = ["order.apps"]
 name = "order's services import neither the tasks nor the refund reconciliation"
 type = "forbidden"
 source_modules = [
+    "order.checkout.service",
     "order.lifecycle.service",
     "order.payments.service",
     "order.refunds.service",
-    "order.services",
 ]
 forbidden_modules = ["order.refunds.refund_reconciliation", "order.tasks"]
 allow_indirect_imports = true

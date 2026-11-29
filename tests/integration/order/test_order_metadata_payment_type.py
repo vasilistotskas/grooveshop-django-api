@@ -21,7 +21,7 @@ from djmoney.money import Money
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
-from order.services import OrderService
+from order.checkout.service import CheckoutService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -86,7 +86,7 @@ class TestPaymentTypeMetadataFollowsThePayWay:
         order first and collect payment afterwards, which is exactly how
         the 78 mislabelled production orders were written.
         """
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=_cart(),
@@ -106,7 +106,7 @@ class TestPaymentTypeMetadataFollowsThePayWay:
         locker terminal — the distinction the whole shipping layer
         turns on, and the one an auditor reading this key most needs.
         """
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=_cart(),
@@ -130,7 +130,7 @@ class TestPaymentTypeMetadataFollowsThePayWay:
             cost=Money(Decimal(0), "EUR"),
             free_threshold=Money(Decimal(0), "EUR"),
         )
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=_cart(),

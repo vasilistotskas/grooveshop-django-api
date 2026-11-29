@@ -21,7 +21,7 @@ from rest_framework.test import APIClient
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
-from order.services import OrderService
+from order.checkout.service import CheckoutService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -176,7 +176,7 @@ class TestOrderCreation:
         }
 
     def _place(self, checkout):
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout["cart"],

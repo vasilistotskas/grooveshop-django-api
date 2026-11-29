@@ -822,7 +822,7 @@ class AcsCarrier(ShippingCarrierInterface):
     ) -> None:
         """Persist the ACS shipment row attached to ``order``.
 
-        Mirrors what :meth:`OrderService._create_acs_shipment_row` did
+        Mirrors what :meth:`CheckoutService._create_acs_shipment_row` did
         before the abstraction landed: pulls the locker IDs and
         charge type out of the checkout payload and computes the
         item quantity / weight from the cart line items.

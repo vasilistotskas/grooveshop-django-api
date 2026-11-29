@@ -20,7 +20,7 @@
 
     {% comment %}
        amount_due is what the order was WORTH, not what was collected:
-       OrderService sets it at creation from
+       CheckoutService sets it at creation from
        calculate_order_total_amount(), before any money moves. Gating on
        it alone promised a refund to every cancelled order, including
        cash-on-delivery and BOX NOW Antikatavoli ones the shopper had

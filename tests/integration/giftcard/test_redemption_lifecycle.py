@@ -18,7 +18,7 @@ from country.factories import CountryFactory
 from giftcard.enum import GiftCardTransactionKind
 from giftcard.factories import GiftCardFactory
 from giftcard.services import GiftCardService
-from order.services import OrderService
+from order.checkout.service import CheckoutService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -85,7 +85,7 @@ def checkout():
 
 
 def _create_order(checkout, codes):
-    return OrderService.create_order_from_cart(
+    return CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
             cart=checkout["cart"],
@@ -144,7 +144,7 @@ class TestSplitPayment:
         )
         card = GiftCardFactory(initial_value=Money(Decimal(10), "EUR"))
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout["cart"],

@@ -185,7 +185,7 @@ only the confirmation, never "processing" or a premature "shipped".
 ### 6.2 Locale handling
 
 - `Order.language_code` captured at create time
-  (`OrderService._seed_language_code` stores
+  (`CheckoutService._seed_language_code` stores
   `core.utils.i18n.active_language_code()` — the request language
   `src/core/middleware/locale.py: RequestLanguageMiddleware` activates from
   the storefront's `X-Language`), so an order's emails and invoice come

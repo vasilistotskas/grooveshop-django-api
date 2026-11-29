@@ -621,11 +621,11 @@ class OnlineOrderCreationTestCase(APITestCase):
         ``transaction.atomic`` would put the carrier's live-price HTTP
         call back inside one, idle on a connection that
         ``idle_in_transaction_session_timeout`` kills."""
-        from order.services import OrderService
+        from order.checkout.service import CheckoutService
 
         baseline_depth = len(connection.savepoint_ids)
         depths = []
-        resolve = OrderService._resolve_live_shipping
+        resolve = CheckoutService._resolve_live_shipping
 
         def recording(*args, **kwargs):
             depths.append(len(connection.savepoint_ids))
@@ -634,7 +634,7 @@ class OnlineOrderCreationTestCase(APITestCase):
         self.client.force_authenticate(user=self.user)
 
         with patch.object(
-            OrderService, "_resolve_live_shipping", side_effect=recording
+            CheckoutService, "_resolve_live_shipping", side_effect=recording
         ):
             response = self._post(self._order_data())
 
@@ -661,7 +661,7 @@ class OnlineOrderCreationTestCase(APITestCase):
 
         self.assertFalse(Order.objects.filter(user=self.user).exists())
 
-    @patch("order.services.OrderService.create_order_from_cart")
+    @patch("order.checkout.service.CheckoutService.create_order_from_cart")
     def test_insufficient_stock_error_maps_to_a_typed_400(
         self, mock_create_order
     ):
@@ -684,7 +684,7 @@ class OnlineOrderCreationTestCase(APITestCase):
             },
         )
 
-    @patch("order.services.OrderService.create_order_from_cart")
+    @patch("order.checkout.service.CheckoutService.create_order_from_cart")
     def test_invalid_order_data_error_maps_to_a_typed_400(
         self, mock_create_order
     ):

@@ -24,6 +24,7 @@ from country.factories import CountryFactory
 from giftcard.factories import GiftCardFactory
 from order.checkout import resume
 from order.checkout.resume import FINGERPRINT_KEY
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import (
     CartNotReadyError,
@@ -38,7 +39,6 @@ from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.stock_reservation import StockReservation
 from order.payments import payment_hold, stripe_settlement, viva_settlement
 from order.payments.service import PaymentSettlementService
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -104,7 +104,7 @@ class _Checkout:
         )
 
     def order(self, **choices) -> Order:
-        return OrderService.create_order_from_cart(**self.request(**choices))
+        return CheckoutService.create_order_from_cart(**self.request(**choices))
 
     def reserve(self) -> list:
         """What the storefront does before every order."""
@@ -398,10 +398,10 @@ class TestAChangedCheckoutPlacesAnotherOrder:
         card = GiftCardFactory(initial_value=Money(Decimal("5.00"), "EUR"))
         # The same request twice, the total the client was first shown with it.
         request = checkout.request(extra={"gift_card_codes": [card.code]})
-        OrderService.create_order_from_cart(**request)
+        CheckoutService.create_order_from_cart(**request)
 
         with pytest.raises(InvalidGiftCardError):
-            OrderService.create_order_from_cart(**request)
+            CheckoutService.create_order_from_cart(**request)
 
         assert Order.objects.count() == 1
 
@@ -442,7 +442,7 @@ class TestAnOrderThatCannotBePaidIsNotResumed:
         from order.checkout.attribution import AttributionInput
 
         checkout = _Checkout()
-        agents = OrderService.create_order_from_cart(
+        agents = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout.acceptance,
                 cart=checkout.cart,
@@ -595,7 +595,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
             lambda: PaymentSettlementService.handle_payment_succeeded(
                 "pi_race_settle_1", captured=total
             ),
-            lambda: OrderService.create_order_from_cart(**repeat_req).pk,
+            lambda: CheckoutService.create_order_from_cart(**repeat_req).pk,
         )
 
         # Checkout either resumed the existing order or was refused cleanly
@@ -623,7 +623,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
                 payment_intent_id="pi_race_cs_1",
                 captured=total,
             ),
-            lambda: OrderService.create_order_from_cart(**repeat_req).pk,
+            lambda: CheckoutService.create_order_from_cart(**repeat_req).pk,
         )
 
         if failures:
@@ -661,7 +661,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
                 handle=viva_settlement.handle_payment_created,
                 read=viva_settlement.read_payment_created,
             ),
-            lambda: OrderService.create_order_from_cart(**repeat_req).pk,
+            lambda: CheckoutService.create_order_from_cart(**repeat_req).pk,
         )
 
         if failures:
@@ -707,7 +707,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
         assert settled_uncommitted.wait(timeout=30)
 
         buyer = in_thread(
-            lambda: OrderService.create_order_from_cart(**repeat_req),
+            lambda: CheckoutService.create_order_from_cart(**repeat_req),
             checkout_failures,
         )
         wait_for_a_blocked_backend(timeout=15)
@@ -770,7 +770,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
         assert settled_uncommitted.wait(timeout=30)
 
         buyer = in_thread(
-            lambda: OrderService.create_order_from_cart(**repeat_req),
+            lambda: CheckoutService.create_order_from_cart(**repeat_req),
             checkout_failures,
         )
         wait_for_a_blocked_backend(timeout=15)

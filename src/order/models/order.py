@@ -50,7 +50,7 @@ AMOUNT_MISMATCH_FLAG = "viva_amount_mismatch"
 
 # Prefix of the ``Order.metadata`` key that claims a status-update email.
 # Lives here for the same reason: the email task claims it
-# (``order.tasks``) and ``OrderService`` stamps it ahead of a transition
+# (``order.tasks``) and ``CheckoutService`` stamps it ahead of a transition
 # that must stay silent, and the service must not import the tasks.
 STATUS_UPDATE_EMAIL_SENT_FLAG = "status_update_email_sent"
 
@@ -64,7 +64,7 @@ def status_update_reservation_key(order_id: int, new_status: str) -> str:
     return f"{STATUS_UPDATE_EMAIL_SENT_FLAG}_{new_status}"
 
 
-# The partial unique index on ``Order.payment_id``. ``OrderService`` reads
+# The partial unique index on ``Order.payment_id``. ``CheckoutService`` reads
 # it back off a database error, to tell "this payment already has an
 # order" from any other integrity failure.
 PAYMENT_ID_UNIQUE_CONSTRAINT = "order_payment_id_unique"
@@ -1098,7 +1098,7 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         ``mark_as_paid`` and the provider webhooks set it COMPLETED —
         and the whole test: a settled order can legitimately owe zero
         when deductions (gift card, 100% promotion, full loyalty
-        redemption) cover the whole total. ``OrderService`` settles
+        redemption) cover the whole total. ``CheckoutService`` settles
         those without ever involving a provider, and ``amount_due`` is
         exactly 0.00 there, so a test on the amount would report the
         order unpaid forever, ``awaits_online_payment`` would stay True,

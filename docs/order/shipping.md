@@ -188,7 +188,7 @@ accepting Cyprus orders at the Greek flat rate.
   nothing invented) are on the rate and on each `/shipping/options`
   row as day counts only, never dates, so the response stays cacheable.
   `Order.estimated_delivery` (a date, the max bound) is fixed at
-  creation by `OrderService._seed_estimated_delivery` and read from
+  creation by `CheckoutService._seed_estimated_delivery` and read from
   `tracking_details.estimated_delivery`; later rate edits do not move
   it. `src/shipping/delivery.py` owns the arithmetic: dispatch is the
   placement day when the order lands before the public

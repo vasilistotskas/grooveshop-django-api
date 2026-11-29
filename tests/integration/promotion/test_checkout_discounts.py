@@ -17,8 +17,8 @@ from djmoney.money import Money
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
+from order.checkout.service import CheckoutService
 from order.exceptions import InvalidCouponError
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -88,7 +88,7 @@ def checkout():
 
 
 def _create_offline_order(checkout):
-    return OrderService.create_order_from_cart(
+    return CheckoutService.create_order_from_cart(
         **priced(
             legal_acceptance=checkout_acceptance(),
             cart=checkout["cart"],
@@ -197,7 +197,7 @@ class TestOfflineCheckoutWithCoupon:
         cart = CartFactory(user=second_user)
         cart.items.all().delete()
         CartItemFactory(cart=cart, product=checkout["product"], quantity=1)
-        second = OrderService.create_order_from_cart(
+        second = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,

@@ -12,8 +12,11 @@ from __future__ import annotations
 
 from django.conf import settings
 
+from order.checkout.legal_acceptance import (
+    LegalAcceptance,
+    OrderLegalAcceptanceService,
+)
 from order.enum.legal_acceptance import LegalAcceptanceSource
-from order.services import LegalAcceptance, OrderLegalAcceptanceService
 from page_config.legal_documents import CHECKOUT_CONSENT_SLUGS
 from page_config.models import ContentPage, ContentPageTranslation
 

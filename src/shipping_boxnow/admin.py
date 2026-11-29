@@ -125,7 +125,7 @@ class BoxNowShipmentOrderInline(StackedInline):
 
     def has_add_permission(self, request, obj=None):
         # The shipment row is created at order-creation time by
-        # OrderService — admins should never spawn one manually.
+        # CheckoutService — admins should never spawn one manually.
         return False
 
 

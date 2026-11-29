@@ -288,7 +288,7 @@ class AcsShipmentOrderInline(StackedInline):
         )
 
     def has_add_permission(self, request, obj=None):
-        # Created at order-creation time by OrderService — never spawn
+        # Created at order-creation time by CheckoutService — never spawn
         # one manually from the Order page.
         return False
 

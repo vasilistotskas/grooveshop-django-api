@@ -1,5 +1,4 @@
 import logging
-from dataclasses import dataclass
 from typing import Any, ClassVar, NoReturn
 from uuid import UUID
 
@@ -21,6 +20,10 @@ from order.checkout.discounts import (
     add_line_discounts,
     spread_by_remaining_value,
 )
+from order.checkout.legal_acceptance import (
+    LegalAcceptance,
+    OrderLegalAcceptanceService,
+)
 from order.checkout.quote import (
     CheckoutQuote,
     ExpectedTotal,
@@ -38,7 +41,6 @@ from order.checkout.resume import (
     unpaid_orders_of_cart,
 )
 from order.enum.document_type import OrderDocumentTypeEnum
-from order.enum.legal_acceptance import LegalAcceptanceSource
 from order.enum.status import (
     OrderStatus,
     PaymentStatus,
@@ -61,7 +63,6 @@ from order.exceptions import (
 )
 from order.inventory.stock import StockManager
 from order.models.item import OrderItem
-from order.models.legal_acceptance import OrderLegalAcceptance
 from order.models.order import (
     AGENT_CHECKOUT_UNIQUE_CONSTRAINT,
     Order,
@@ -69,13 +70,10 @@ from order.models.order import (
 from order.models.stock_reservation import StockReservation
 from order.payments.service import PaymentSettlementService
 from order.vat_snapshot import write_vat_lines
-from page_config.legal_documents import CHECKOUT_CONSENT_SLUGS
-from page_config.models import LegalDocumentVersion
 from pay_way.enum.settlement import PaySettlement
 from promotion.coupons import CouponService
 from promotion.engine.redemptions import record_redemptions
 from shipping.enum import ShippingKind
-from tenant.internal import is_internal_caller
 
 logger = logging.getLogger(__name__)
 
@@ -121,84 +119,7 @@ def _log_price_drift_if_needed(cart_item, current_price) -> None:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class LegalAcceptance:
-    """What the buyer of an order accepted, resolved before it is placed:
-    how, and the version of each checkout legal document in force."""
-
-    source: LegalAcceptanceSource
-    documents: tuple[LegalDocumentVersion, ...]
-
-
-LEGAL_DOCUMENT_UNAVAILABLE_DETAIL = _(
-    "The store's terms of use or privacy policy cannot be shown right "
-    "now, so the order cannot be placed. Please contact the store."
-)
-"""Why a checkout is refused for ``LegalDocumentUnavailableError``: a
-store fault, not the buyer's, said at order creation, before the order
-or any payment exists."""
-
-
-class OrderLegalAcceptanceService:
-    """Which legal texts an order was placed under."""
-
-    @staticmethod
-    def documents_in_force(
-        language_code: str,
-    ) -> tuple[LegalDocumentVersion, ...]:
-        """The version of each checkout legal document a buyer reads in
-        *language_code* now.
-
-        Raises ``LegalDocumentUnavailableError`` when one has no
-        published text in that language: the buyer was shown a broken
-        link, so nothing can be accepted. Checked at order creation,
-        before the order is created and so before any payment.
-        """
-        return tuple(
-            LegalDocumentVersion.objects.in_force(slug, language_code)
-            for slug in CHECKOUT_CONSENT_SLUGS
-        )
-
-    @classmethod
-    def accept(cls, request) -> LegalAcceptance:
-        """The acceptance behind *request*, in the language its order is
-        placed in (``active_language_code``, as ``Order.language_code``)."""
-        return LegalAcceptance(
-            source=cls.source_for_request(request),
-            documents=cls.documents_in_force(active_language_code()),
-        )
-
-    @staticmethod
-    def source_for_request(request) -> LegalAcceptanceSource:
-        """How the buyer behind *request* accepted the documents.
-
-        The agent gateway proves itself with its shared secret
-        (``X-Internal-Gateway``), as for the agent attribution: its
-        checkouts link the documents for the agent to present. Every
-        other caller is the storefront's checkout consent.
-        """
-        if is_internal_caller(request.headers.get("X-Internal-Gateway", "")):
-            return LegalAcceptanceSource.AGENT_CHECKOUT
-        return LegalAcceptanceSource.CHECKOUT_CONSENT
-
-    @staticmethod
-    def record(
-        order: Order, acceptance: LegalAcceptance
-    ) -> list[OrderLegalAcceptance]:
-        """Store *acceptance* on *order*, in its creation transaction, or
-        in the one that resumes it: a text already recorded stays as it was
-        first accepted."""
-        return [
-            OrderLegalAcceptance.objects.get_or_create(
-                order=order,
-                document=document,
-                defaults={"source": acceptance.source},
-            )[0]
-            for document in acceptance.documents
-        ]
-
-
-class OrderService:
+class CheckoutService:
     @classmethod
     def _consume_stock_for_order(cls, *, order, cart, cart_items, reservations):
         """Reconcile session reservations against the cart, then decrement
@@ -790,7 +711,7 @@ class OrderService:
                 ``agent_checkout`` committed its order first
 
         Example:
-            >>> order = OrderService.create_order_from_cart(
+            >>> order = CheckoutService.create_order_from_cart(
             ...     cart=cart,
             ...     shipping_address={
             ...         'first_name': 'John',
@@ -1426,7 +1347,7 @@ class OrderService:
             ``errors`` is text in the request's language.
 
         Example:
-            >>> result = OrderService.validate_cart_for_checkout(cart)
+            >>> result = CheckoutService.validate_cart_for_checkout(cart)
             >>> if not result['valid']:
             ...     print(f"Validation failed: {result['errors']}")
             >>> if result['warnings']:
@@ -1524,7 +1445,7 @@ class OrderService:
 
         Example:
             >>> try:
-            ...     OrderService.validate_shipping_address({
+            ...     CheckoutService.validate_shipping_address({
             ...         'first_name': 'John',
             ...         'last_name': 'Doe',
             ...         'email': 'john@example.com',

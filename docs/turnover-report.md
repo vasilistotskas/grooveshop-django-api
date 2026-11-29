@@ -74,7 +74,7 @@ and the discount snapshotted on it), shipping net and fee net (apportioned over
 the goods' rates by value, largest remainder), and the VAT of each. They are
 written once, when the order is created, by
 `order.accounting.taxation.order_vat_lines` (`write_vat_lines`, called at the end of both
-creation paths in `OrderService`), the same function the PDF receipt, the
+creation paths in `CheckoutService`), the same function the PDF receipt, the
 `Invoice` row and the myDATA payload derive their lines from, so a figure cannot
 disagree with the receipt. A zero-gross line has no row, as on the receipt. A
 later change to a product, a VAT row or a promotion rewrites nothing.

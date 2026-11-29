@@ -10,7 +10,7 @@ Every online settlement path therefore locks the order's cart FIRST
 (:func:`lock_cart_for_order_id`),
 then locks the order row, and calls :func:`clear_locked_cart_for_order`
 inside the same transaction when it transitions the order to paid. Because
-checkout (``OrderService._create_order_locked``) and stock reservation
+checkout (``CheckoutService._create_order_locked``) and stock reservation
 (``StockManager.reserve_cart_stock``) also lock the cart row before any
 order or cart-item row, settlement and checkout serialize without
 deadlocking, and the paid order and its cleared cart commit atomically.

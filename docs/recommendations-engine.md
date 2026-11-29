@@ -295,7 +295,7 @@ precedence order and all labelled (`matched_by`):
    shopper follows a strip tile, the storefront remembers the
    impression for that product (`useRecommendationAttribution`, per-tab
    `sessionStorage`, one-hour TTL) and the next add-to-cart of it sends
-   `recommendationImpressionId`; `CartItem` stores it and `OrderService`
+   `recommendationImpressionId`; `CartItem` stores it and `CheckoutService`
    copies it onto the `OrderItem`. Exact, window-free, and the only
    identity that exists for a first-visit guest: the strip is shown
    before any cart exists (`GET /api/cart` returns nothing for a guest
@@ -408,7 +408,7 @@ every deploy. Enable `vectorStore` with the existing
 | `recommendation.RecommendationSlot` | `surface · strategy_chain[] · weights{} · learn_weights · limit · min_fill · price_band_ratio · enabled` | one row per surface; `strategy_chain` is `JSONField(default=list)` validated in `json_schemas.py`; `learn_weights` hands `weights` to the nightly learning (§5) |
 | `recommendation.RecommendationCandidate` | `product · candidate · strategy · score · relation_type · computed_at` | unique (product, candidate, strategy); indexed (product, strategy, -score) |
 | `recommendation.RecommendationEvent` | `surface · strategy · seed · product · position · kind · impression_id · session_key · cart_uuid · user · order · matched_by · event_key · created_at` | `impression | click` from the storefront, `impression` also from the sent order email; `attach` derived from `order_confirmed` (unique per order · product · impression); `impression | click` rows unique per `event_key` (`rec_event_key_unique`: `tenant.celery.dispatch_key` over the task id, kind, impression, product and position), so another copy of one dispatch writes nothing (`docs/deferred-dispatch.md`), NULL on `attach` rows; `cart_uuid` is the journey identity, the cart row is a per-customer singleton |
-| `cart.CartItem.recommendation_impression_id` → `order.OrderItem.recommendation_impression_id` | nullable UUID on the line | the impression carried from add-to-cart (`CartItemCreateSerializer` / `CartItemUpdateSerializer`, latest add wins) and copied at checkout by both `OrderService` cart→order paths; read by `record_attach_events` as the first identity |
+| `cart.CartItem.recommendation_impression_id` → `order.OrderItem.recommendation_impression_id` | nullable UUID on the line | the impression carried from add-to-cart (`CartItemCreateSerializer` / `CartItemUpdateSerializer`, latest add wins) and copied at checkout by both `CheckoutService` cart→order paths; read by `record_attach_events` as the first identity |
 
 Gating is two-tier like everything else: `Tenant.recommendations_enabled`
 (plan flag, declared beside `promotions_enabled` on `Tenant`;

@@ -24,10 +24,10 @@ from cart.factories import CartFactory, CartItemFactory
 from cart.models import Cart
 from cart.services import CartService
 from country.factories import CountryFactory
+from order.checkout.service import CheckoutService
 from order.exceptions import CartStockUnavailableError
 from order.inventory.stock import StockManager
 from order.models import StockLog, StockReservation
-from order.services import OrderService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -232,7 +232,7 @@ class TestOrderCreationAfterReReserve:
         first_ids = _reserve(client).data["reservation_ids"]
         current_ids = _reserve(client).data["reservation_ids"]
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,

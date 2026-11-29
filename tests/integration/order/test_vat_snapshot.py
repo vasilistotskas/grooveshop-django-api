@@ -18,11 +18,11 @@ from djmoney.money import Money
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
 from order.accounting.taxation import ChargeKind, order_vat_lines
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order, OrderHistory, OrderVatLine
-from order.services import OrderService
 from order.vat_snapshot import (
     backfill_shipped_at,
     backfill_vat_lines,
@@ -137,7 +137,7 @@ class TestCheckoutWritesTheLines:
         country = CountryFactory()
         enable_rate(country)
 
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=cart,

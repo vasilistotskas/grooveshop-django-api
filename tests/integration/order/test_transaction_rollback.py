@@ -7,13 +7,13 @@ from djmoney.money import Money
 
 from cart.models import Cart, CartItem
 from country.factories import CountryFactory
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order, OrderItem
 from order.models.stock_log import StockLog
 from order.payments.service import PaymentSettlementService
-from order.services import OrderService
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.checkout import priced
@@ -117,7 +117,7 @@ class TestTransactionFailuresRollbackCompletely:
                 ),
                 pytest.raises(expected_exception, match="Order save failed"),
             ):
-                OrderService.create_order_from_cart(
+                CheckoutService.create_order_from_cart(
                     **priced(
                         legal_acceptance=checkout_acceptance(),
                         cart=cart,
@@ -138,7 +138,7 @@ class TestTransactionFailuresRollbackCompletely:
                     expected_exception, match="OrderItem save failed"
                 ),
             ):
-                OrderService.create_order_from_cart(
+                CheckoutService.create_order_from_cart(
                     **priced(
                         legal_acceptance=checkout_acceptance(),
                         cart=cart,
@@ -157,7 +157,7 @@ class TestTransactionFailuresRollbackCompletely:
                 ),
                 pytest.raises(expected_exception, match="StockLog save failed"),
             ):
-                OrderService.create_order_from_cart(
+                CheckoutService.create_order_from_cart(
                     **priced(
                         legal_acceptance=checkout_acceptance(),
                         cart=cart,
@@ -528,7 +528,7 @@ class TestTransactionFailuresRollbackCompletely:
             with pytest.raises(
                 Exception, match="OrderItem save failed on 3rd item"
             ):
-                OrderService.create_order_from_cart(
+                CheckoutService.create_order_from_cart(
                     **priced(
                         legal_acceptance=checkout_acceptance(),
                         cart=cart,

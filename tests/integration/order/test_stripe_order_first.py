@@ -31,12 +31,12 @@ from rest_framework.test import APIClient
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.service import PaymentSettlementService
-from order.services import OrderService
 from order.signals.handlers import handle_stripe_payment_succeeded
 from order.tasks import alert_payment_without_order_task
 from pay_way.enum.settlement import PaySettlement
@@ -129,7 +129,7 @@ def _create_order(checkout, codes=None):
     with patch.object(
         PaymentSettlementService, "_dispatch_shipment_creation_task"
     ) as dispatch:
-        order = OrderService.create_order_from_cart(
+        order = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout_acceptance(),
                 cart=checkout["cart"],

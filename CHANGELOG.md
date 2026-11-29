@@ -3,6 +3,14 @@
 
 
 
+## v3.282.1 (2026-11-29)
+
+### Refactoring
+
+* refactor(order): Stripe receivers and the Viva webhook into order/webhooks (#869)
+
+Closes #573. ([`0b22b40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0b22b401794574d3b4fb5d93942c25a9c5d1f364))
+
 ## v3.282.0 (2026-11-29)
 
 ### Chores

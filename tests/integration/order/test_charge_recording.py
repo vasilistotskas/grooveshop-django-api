@@ -21,7 +21,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.payments.service import PaymentSettlementService
 from order.payments.viva_settlement import handle_payment_created
-from order.signals.handlers import (
+from order.webhooks.stripe import (
     handle_stripe_checkout_completed,
     handle_stripe_payment_succeeded,
 )

@@ -17,7 +17,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models import OrderHistory
 from order.payments.service import PaymentEventOutcome
-from order.signals.handlers import (
+from order.webhooks.stripe import (
     handle_stripe_payment_failed,
     handle_stripe_payment_succeeded,
 )
@@ -58,7 +58,7 @@ def test_payment_succeeded_history_uses_enum_values():
 
     with (
         patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded",
+            "order.webhooks.stripe.PaymentSettlementService.handle_payment_succeeded",
             # 3-D Secure: the intent was PROCESSING, not PENDING, and the
             # row must say so rather than assume where it came from.
             return_value=PaymentEventOutcome(
@@ -87,7 +87,7 @@ def test_payment_failed_history_uses_enum_values():
     order = _pending_order("pi_hist_fail")
 
     with patch(
-        "order.signals.handlers.PaymentSettlementService.handle_payment_failed",
+        "order.webhooks.stripe.PaymentSettlementService.handle_payment_failed",
         return_value=PaymentEventOutcome(
             order, PaymentStatus.PENDING, applied=True
         ),
@@ -107,7 +107,7 @@ def test_payment_failed_history_uses_enum_values():
 
 
 class TestVivaWebhookHistory:
-    """``src/order/views/viva_webhook.py`` writes the same rows for Viva."""
+    """``src/order/webhooks/viva.py`` writes the same rows for Viva."""
 
     @staticmethod
     def _history(order):
@@ -144,7 +144,7 @@ class TestVivaWebhookHistory:
         )
 
     def test_payment_failed(self):
-        from order.views import viva_webhook
+        from order.webhooks import viva as viva_webhook
 
         order = _pending_order("viva_hist_failed")
         with (

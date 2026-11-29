@@ -33,7 +33,7 @@ PLATFORM_URLCONF = settings.PUBLIC_SCHEMA_URLCONF
 #: A route that answers 500 on purpose, and why.
 DELIBERATE_500 = {
     # Viva's verification GET: with no Viva account on the platform there is
-    # no key to answer, and the receiver says so (``order.views.viva_webhook``)
+    # no key to answer, and the receiver says so (``order.webhooks.viva``)
     # rather than answer Viva with an empty key.
     "/viva-wallet/webhook/": "no Viva account on the platform host",
 }

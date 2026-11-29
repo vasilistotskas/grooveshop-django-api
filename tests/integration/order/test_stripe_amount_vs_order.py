@@ -19,7 +19,7 @@ from order.factories.order import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG
 from order.models.payment_transaction import PaymentTransaction
 from order.payments.service import PaymentSettlementService
-from order.signals.handlers import handle_stripe_checkout_completed
+from order.webhooks.stripe import handle_stripe_checkout_completed
 
 pytestmark = pytest.mark.django_db
 

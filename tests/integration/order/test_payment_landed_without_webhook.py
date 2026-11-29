@@ -34,12 +34,12 @@ from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold
-from order.signals.handlers import (
+from order.tasks.email import send_order_confirmation_email
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
+from order.webhooks.stripe import (
     handle_stripe_checkout_completed,
     handle_stripe_payment_succeeded,
 )
-from order.tasks.email import send_order_confirmation_email
-from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.factories import PayWayFactory
 from tenant.models import Tenant
 from tests.utils.viva import FakeVivaApi, retrieve_transaction
@@ -221,7 +221,7 @@ class TestVivaLostWebhook:
         def _here(_tenant):
             yield
 
-        monkeypatch.setattr("order.views.viva_webhook.tenant_context", _here)
+        monkeypatch.setattr("order.webhooks.viva.tenant_context", _here)
         with (
             _paid_at_viva(order),
             django_capture_on_commit_callbacks(execute=True),
@@ -723,7 +723,7 @@ class TestAViva:
         def _here(_tenant):
             yield
 
-        monkeypatch.setattr("order.views.viva_webhook.tenant_context", _here)
+        monkeypatch.setattr("order.webhooks.viva.tenant_context", _here)
         api = _paid_at_viva(order)
         api.transactions[TXN.upper()] = api.transactions[TXN]
         with api, django_capture_on_commit_callbacks(execute=True):

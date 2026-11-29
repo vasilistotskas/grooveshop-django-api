@@ -3,6 +3,85 @@
 
 
 
+## v3.280.0 (2026-11-29)
+
+### Bug fixes
+
+* fix(builder): publish/check takes only the documents
+
+It shared the publish body, so it accepted a note and the reviewed
+revisions and ignored both. It writes nothing; its own serializer names
+the one field it reads.
+
+* Revert "feat(builder): the catalogue names the builder's languages"
+
+This reverts commit ddeef13970d088928b11a18225e801a9fed866b7. ([`75039cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/75039cd371685bf8e2bd32fa0e0baa66b1e61a8f))
+
+* fix(builder): keep the reviewed routes' 409 declared as the plain body
+
+The revision conflict body these routes now answer carries code and
+detail, so the plain declaration holds. The richer declaration would add
+a code value the live storefront does not know while the storefront
+regenerated from it requires fields the live Django does not declare: a
+pair the API contract gate refuses in both orders. This release changes
+request shapes only. ([`75039cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/75039cd371685bf8e2bd32fa0e0baa66b1e61a8f))
+
+* fix(builder): staff list views parse like the other staff views
+
+ScheduleListView inherits StaffListView, which set no parser, so the
+camel-case parser rewrote a revisions key with a digit (page:sale2026 to
+page:sale_2026) and the schedule was refused as revisions_mismatch. The
+builder parser now sits on the shared base, like StaffView. ([`75039cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/75039cd371685bf8e2bd32fa0e0baa66b1e61a8f))
+
+### Build system
+
+* build(schema): schedule creation accepts JSON only, like every builder write ([`75039cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/75039cd371685bf8e2bd32fa0e0baa66b1e61a8f))
+
+### Features
+
+* feat(builder): publishing, scheduling and sharing take the revisions reviewed (#857) ([`75039cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/75039cd371685bf8e2bd32fa0e0baa66b1e61a8f))
+
+* feat(builder): publishing, scheduling and sharing take the revisions reviewed
+
+POST builder/publish, builder/schedules and builder/preview-links take an
+optional revisions map {documentKey: draftRevision}: the drafts as their
+person reviewed them. Checked under the documents' row locks before
+anything else, a draft that moved since (an AI app's save between the
+person's last look and their click) is 409 revision_conflict, and a map
+naming other documents is 400 revisions_mismatch. A share now freezes the
+drafts it checked under the same locks. The keys are parsed as written.
+Optional until the storefront that sends it is live, then required. ([`75039cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/75039cd371685bf8e2bd32fa0e0baa66b1e61a8f))
+
+* feat(builder): the catalogue names the builder's languages
+
+GET builder/catalogue answers languages {base, overlays}: the language a
+draft's settings are written in (the platform's default) and those its
+i18n overlay may hold. A client that writes texts, such as the agent
+gateway, reads them here instead of taking the store's default language,
+which the builder does not use. ([`75039cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/75039cd371685bf8e2bd32fa0e0baa66b1e61a8f))
+
+### Refactoring
+
+* refactor(order): payment settlement out of OrderService into PaymentSettlementService (#858)
+
+Polling the provider, the Stripe settlement handlers, cash-on-delivery and
+bank-transfer settlement, a payment after a cancel or of the wrong amount,
+the payment-without-order alert, tracking and the courier dispatch move from
+order/services.py to order/payments/service.py, with PaymentEventOutcome and
+the constants they read. The methods keep their names on
+PaymentSettlementService; every caller, test, patch target and doc reference
+is repointed, and no stub stays on OrderService. The order-services import
+contract now covers the new module.
+
+Refs #570 ([`68f9d6e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/68f9d6e937b91bc637e83952d41e3d97df0811ad))
+
+### Testing
+
+* test(builder): document locks are taken in key order, the share's under its check
+
+The scheduled run's lock states its key order explicitly, like publish and
+preview links, instead of relying on the model's default ordering. ([`75039cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/75039cd371685bf8e2bd32fa0e0baa66b1e61a8f))
+
 ## v3.279.0 (2026-11-28)
 
 ### Bug fixes

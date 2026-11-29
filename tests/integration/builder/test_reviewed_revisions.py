@@ -145,15 +145,16 @@ class TestTheRevisionsReviewed:
 
         assert response.status_code == status.HTTP_201_CREATED, response.json()
 
-    def test_without_revisions_nothing_is_checked_yet(
+    def test_a_call_without_revisions_is_refused(
         self, client, admin, send, made
     ):
         save(admin, "mine")
-        save(admin, "moved")
 
         response = client.post(*_request(send, [HOME], None), format="json")
 
-        assert response.status_code == status.HTTP_201_CREATED, response.json()
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert list(response.json()["fields"]) == ["revisions"]
+        assert not made.objects.exists()
 
 
 def _request(send, documents: list[str], revisions: dict[str, int] | None):

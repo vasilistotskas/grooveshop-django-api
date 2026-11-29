@@ -153,7 +153,7 @@ class PreviewLinkListView(StaffView):
             request.user,
             keys=body.validated_data["documents"],
             note=body.validated_data["note"],
-            reviewed=body.validated_data.get("revisions"),
+            reviewed=body.validated_data["revisions"],
         )
         link.token = token
         return Response(

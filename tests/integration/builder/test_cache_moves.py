@@ -22,7 +22,7 @@ from core.cache.invalidation import (
 )
 from core.cache.registry import get_surface
 from tenant.models import Tenant
-from tests.utils.builder import document, hero
+from tests.utils.builder import document, hero, reviewed_now
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -91,7 +91,7 @@ def test_a_publish_purges_the_surface_after_commit_and_moves_the_generation(
     before = _generation(tenant)
 
     with transaction.atomic():
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert queued.call_count == 0, "must wait for commit"
 
     assert queued.call_count == 1
@@ -103,9 +103,11 @@ def test_a_rollback_moves_both_too(
     tenant, admin, catalogue, features_on, purge
 ):
     _save(admin)
-    first = services.publish(admin, keys=[HOME]).release
+    first = services.publish(
+        admin, keys=[HOME], reviewed=reviewed_now(HOME)
+    ).release
     _save(admin, 1, "Other")
-    services.publish(admin, keys=[HOME])
+    services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
     run_queued_purge()
     purge.reset_mock()
     before = _generation(tenant)
@@ -142,7 +144,7 @@ def test_a_refused_publish_moves_nothing(
     before = _generation(tenant)
 
     with pytest.raises(DocumentInvalid):
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
     assert run_queued_purge() == []
     assert _generation(tenant) == before

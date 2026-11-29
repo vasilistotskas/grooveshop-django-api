@@ -21,7 +21,7 @@ from builder.models import (
 )
 from product.factories.product import ProductFactory
 from tenant.models import Tenant
-from tests.utils.builder import document, hero, section
+from tests.utils.builder import document, hero, reviewed_now, section
 
 pytestmark = pytest.mark.django_db
 
@@ -229,7 +229,7 @@ class TestCheckpoints:
         settings.BUILDER_UNRELEASED_CHECKPOINTS_KEPT = 1
         save(admin, draft=document(("a", hero("v0"))))
         services.create_checkpoint(admin, key=HOME)
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         revision = 1
         for n in (1, 2, 3):
             saved = save(
@@ -333,7 +333,7 @@ class TestRestoreAndDiscard:
         self, admin, catalogue, features_on
     ):
         save(admin, draft=document(("a", hero("live"))))
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         save(admin, draft=document(("a", hero("wip"))), revision=1)
 
         discarded = services.discard_draft(admin, key=HOME, expected_revision=2)
@@ -363,7 +363,12 @@ class TestPublish:
             draft=document(("n", section("announcement@1", {"text": "Sale"}))),
         )
 
-        result = services.publish(admin, keys=[HOME, HEADER], note="launch")
+        result = services.publish(
+            admin,
+            keys=[HOME, HEADER],
+            reviewed=reviewed_now(HOME, HEADER),
+            note="launch",
+        )
 
         assert BuilderRelease.objects.count() == 1
         release = result.release
@@ -387,7 +392,9 @@ class TestPublish:
         )
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME, HEADER])
+            services.publish(
+                admin, keys=[HOME, HEADER], reviewed=reviewed_now(HOME, HEADER)
+            )
 
         assert issue_codes(caught.value) == {(HEADER, "invalid_settings")}
         assert not BuilderRelease.objects.exists()
@@ -402,10 +409,14 @@ class TestPublish:
             HEADER,
             draft=document(("n", section("announcement@1", {"text": "Sale"}))),
         )
-        services.publish(admin, keys=[HOME, HEADER])
+        services.publish(
+            admin, keys=[HOME, HEADER], reviewed=reviewed_now(HOME, HEADER)
+        )
         save(admin, HOME, draft=document(("a", hero("new"))), revision=1)
 
-        second = services.publish(admin, keys=[HOME]).release
+        second = services.publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME)
+        ).release
 
         first = BuilderRelease.objects.get(number=1)
         assert second.number == 2
@@ -416,10 +427,10 @@ class TestPublish:
         self, admin, catalogue, features_on
     ):
         save(admin, HOME)
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME])
+            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(None, "nothing_to_publish")}
 
@@ -427,15 +438,19 @@ class TestPublish:
         self, admin, catalogue, features_on
     ):
         with pytest.raises(DocumentInvalid):
-            services.publish(admin, keys=[])
+            services.publish(admin, keys=[], reviewed=reviewed_now())
         with pytest.raises(NotFoundError):
-            services.publish(admin, keys=["template:missing"])
+            services.publish(
+                admin,
+                keys=["template:missing"],
+                reviewed=reviewed_now("template:missing"),
+            )
 
     def test_staff_cannot_publish(self, admin, staff, catalogue, features_on):
         save(admin, HOME)
 
         with pytest.raises(PermissionDenied):
-            services.publish(staff, keys=[HOME])
+            services.publish(staff, keys=[HOME], reviewed=reviewed_now(HOME))
 
     def test_references_must_exist_to_be_published(
         self, admin, catalogue, features_on
@@ -443,7 +458,7 @@ class TestPublish:
         save(admin, HOME, draft=document(("a", hero(productId=987654))))
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME])
+            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         errors = caught.value.detail["errors"]
         assert errors == [
@@ -469,7 +484,7 @@ class TestPublish:
         product = ProductFactory(active=True)
         save(admin, HOME, draft=document(("a", hero(productId=product.pk))))
 
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         row = BuilderReference.objects.get()
         assert (row.kind, row.target, row.document, row.node_path) == (
@@ -480,7 +495,7 @@ class TestPublish:
         )
 
         save(admin, HOME, draft=document(("a", hero())), revision=1)
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert not BuilderReference.objects.exists()
 
     def test_a_page_reference_is_a_page_the_store_built(
@@ -495,7 +510,11 @@ class TestPublish:
             draft=document(("a", section("banner@1", {"text": "x"}))),
         )
 
-        services.publish(admin, keys=[HOME, "page:about"])
+        services.publish(
+            admin,
+            keys=[HOME, "page:about"],
+            reviewed=reviewed_now(HOME, "page:about"),
+        )
 
         assert BuilderReference.objects.get().target == "about"
 
@@ -505,7 +524,7 @@ class TestPublish:
         save(admin, HOME)
         before = Tenant.objects.get(pk=tenant.pk).cache_generation
 
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert Tenant.objects.get(pk=tenant.pk).cache_generation > before
 
@@ -524,9 +543,11 @@ class TestRollback:
         self, admin, catalogue, features_on
     ):
         save(admin, HOME, draft=document(("a", hero("one"))))
-        first = services.publish(admin, keys=[HOME]).release
+        first = services.publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME)
+        ).release
         save(admin, HOME, draft=document(("a", hero("two"))), revision=1)
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         rolled = services.rollback(admin, release_id=first.pk, note="oops")
 
@@ -540,7 +561,9 @@ class TestRollback:
         self, admin, catalogue, features_on
     ):
         save(admin, HOME)
-        current = services.publish(admin, keys=[HOME]).release
+        current = services.publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME)
+        ).release
 
         with pytest.raises(DocumentInvalid):
             services.rollback(admin, release_id=current.pk)
@@ -552,9 +575,11 @@ class TestRollback:
     ):
         product = ProductFactory(active=True)
         save(admin, HOME, draft=document(("a", hero(productId=product.pk))))
-        first = services.publish(admin, keys=[HOME]).release
+        first = services.publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME)
+        ).release
         save(admin, HOME, draft=document(("a", hero())), revision=1)
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert not BuilderReference.objects.exists()
 
         services.rollback(admin, release_id=first.pk)
@@ -569,7 +594,9 @@ class TestDeletePage:
         self, admin, catalogue, features_on
     ):
         save(admin, "page:about", draft=self.banner)
-        services.publish(admin, keys=["page:about"])
+        services.publish(
+            admin, keys=["page:about"], reviewed=reviewed_now("page:about")
+        )
 
         services.delete_page(admin, key="page:about", expected_revision=1)
 
@@ -582,7 +609,11 @@ class TestDeletePage:
     ):
         save(admin, "page:about", draft=self.banner)
         save(admin, HOME, draft=document(("a", hero(pageSlug="about"))))
-        services.publish(admin, keys=[HOME, "page:about"])
+        services.publish(
+            admin,
+            keys=[HOME, "page:about"],
+            reviewed=reviewed_now(HOME, "page:about"),
+        )
 
         with pytest.raises(DocumentInvalid) as caught:
             services.delete_page(admin, key="page:about", expected_revision=1)
@@ -606,7 +637,7 @@ class TestBlogCategoryReference:
         save(
             admin, HOME, draft=document(("a", hero(blogCategoryId=category.pk)))
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert BuilderReference.objects.get().kind == "blogCategory"
 
         save(
@@ -616,7 +647,7 @@ class TestBlogCategoryReference:
             revision=1,
         )
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME])
+            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(HOME, "reference_not_found")}
 
@@ -656,7 +687,7 @@ class TestLinkReferences:
             HOME,
             draft=document(("a", hero(**self.link(kind, targets[kind])))),
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         row = BuilderReference.objects.get()
         assert (row.kind, row.target, row.node_path) == (
             kind,
@@ -672,7 +703,7 @@ class TestLinkReferences:
             revision=1,
         )
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME])
+            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(HOME, "reference_not_found")}
 
@@ -687,7 +718,7 @@ class TestLinkReferences:
             draft=document(("a", hero(**self.link("page", "kelari")))),
         )
 
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         row = BuilderReference.objects.get()
         assert (row.kind, row.target) == ("page", "kelari")
@@ -702,7 +733,7 @@ class TestLinkReferences:
         ]
         save(admin, HOME, draft=document(("a", hero(cards=cards))))
 
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert {
             (r.kind, r.node_path) for r in BuilderReference.objects.all()
@@ -723,7 +754,7 @@ class TestLinkReferences:
             ),
         )
 
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert not BuilderReference.objects.exists()
 
@@ -736,7 +767,7 @@ class TestPageReferences:
         save(admin, "template:about", draft=banner)
         save(admin, HOME, draft=document(("a", hero(pageSlug="about"))))
 
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert BuilderReference.objects.get().target == "about"
 
@@ -746,7 +777,7 @@ class TestPageReferences:
         save(admin, HOME, draft=document(("a", hero(pageSlug="nowhere"))))
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME])
+            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(HOME, "reference_not_found")}
 
@@ -761,7 +792,7 @@ class TestPageReferences:
             HOME,
             draft=document(("a", hero(contentSlug="privacy-policy"))),
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert BuilderReference.objects.get().kind == "contentPage"
 
         save(
@@ -771,6 +802,6 @@ class TestPageReferences:
             revision=1,
         )
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME])
+            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(HOME, "reference_not_found")}

@@ -11,6 +11,7 @@ from django.utils import translation
 
 from builder import services
 from builder.errors import DocumentInvalid, InvalidCatalogueError, message_for
+from tests.utils.builder import reviewed_now
 
 pytestmark = pytest.mark.django_db
 
@@ -63,7 +64,12 @@ class TestPublishing:
     ):
         save(admin, GOOD)
 
-        assert services.publish(admin, keys=[THEME]).release.number >= 1
+        assert (
+            services.publish(
+                admin, keys=[THEME], reviewed=reviewed_now(THEME)
+            ).release.number
+            >= 1
+        )
 
     def test_body_text_that_misses_its_contrast_blocks_with_the_rule(
         self, admin, theme_catalogue, features_on
@@ -71,7 +77,7 @@ class TestPublishing:
         save(admin, PALE_LIGHT)
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[THEME])
+            services.publish(admin, keys=[THEME], reviewed=reviewed_now(THEME))
 
         (issue,) = caught.value.issues
         assert issue.code == "insufficient_contrast"
@@ -111,7 +117,9 @@ class TestPublishing:
 
         with translation.override(language):
             with pytest.raises(DocumentInvalid) as caught:
-                services.publish(admin, keys=[THEME])
+                services.publish(
+                    admin, keys=[THEME], reviewed=reviewed_now(THEME)
+                )
             check = services.check_publish(admin, keys=[THEME])
 
         assert [i.message for i in caught.value.issues] == [sentence]
@@ -125,7 +133,9 @@ class TestPublishing:
         save(admin, PALE_LIGHT)
         with translation.override("el"):
             with pytest.raises(DocumentInvalid) as caught:
-                services.publish(admin, keys=[THEME])
+                services.publish(
+                    admin, keys=[THEME], reviewed=reviewed_now(THEME)
+                )
         (issue,) = caught.value.issues
 
         with translation.override("en"):
@@ -139,7 +149,7 @@ class TestPublishing:
         save(admin, DIM_DARK)
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[THEME])
+            services.publish(admin, keys=[THEME], reviewed=reviewed_now(THEME))
 
         assert [i.params["rule"] for i in caught.value.issues] == [
             "body-text-dark"
@@ -150,7 +160,12 @@ class TestPublishing:
     ):
         save(admin, YELLOW)
 
-        assert services.publish(admin, keys=[THEME]).release.number >= 1
+        assert (
+            services.publish(
+                admin, keys=[THEME], reviewed=reviewed_now(THEME)
+            ).release.number
+            >= 1
+        )
 
     def test_the_check_reports_it_and_writes_nothing(
         self, admin, theme_catalogue, features_on
@@ -181,4 +196,4 @@ class TestAContradictoryCatalogue:
         save(admin, GOOD)
 
         with pytest.raises(InvalidCatalogueError):
-            services.publish(admin, keys=[THEME])
+            services.publish(admin, keys=[THEME], reviewed=reviewed_now(THEME))

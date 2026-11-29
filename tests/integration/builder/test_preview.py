@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 
 from builder.models import BuilderDocument, BuilderRelease, BuilderVersion
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero, section
+from tests.utils.builder import document, hero, reviewed_now, section
 
 pytestmark = pytest.mark.django_db
 
@@ -74,7 +74,9 @@ def released(client):
             draft_url(key), content, format="json", headers={"If-Match": "0"}
         )
     client.post(
-        reverse("builder:publish"), {"documents": list(drafts)}, format="json"
+        reverse("builder:publish"),
+        {"documents": list(drafts), "revisions": reviewed_now(*drafts)},
+        format="json",
     )
     return client
 

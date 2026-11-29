@@ -9,7 +9,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero, section
+from tests.utils.builder import document, hero, reviewed_now, section
 
 pytestmark = pytest.mark.django_db
 
@@ -197,12 +197,18 @@ class TestLifecycle:
         put(client, body_of(("a", hero("one"))))
         first = client.post(
             reverse("builder:publish"),
-            {"documents": [HOME], "note": "v1"},
+            {
+                "documents": [HOME],
+                "note": "v1",
+                "revisions": reviewed_now(HOME),
+            },
             format="json",
         )
         put(client, body_of(("a", hero("two"))), revision="1")
         client.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
 
         releases = client.get(reverse("builder:release-list"))
@@ -234,7 +240,10 @@ class TestLifecycle:
 
         response = client.post(
             reverse("builder:publish"),
-            {"documents": [HOME, "group:header"]},
+            {
+                "documents": [HOME, "group:header"],
+                "revisions": reviewed_now(HOME, "group:header"),
+            },
             format="json",
         )
 
@@ -298,7 +307,9 @@ class TestWhoMay:
         writes = [
             put(reader, body_of(("a", hero("x"))), revision="1"),
             reader.post(
-                reverse("builder:publish"), {"documents": [HOME]}, format="json"
+                reverse("builder:publish"),
+                {"documents": [HOME], "revisions": reviewed_now(HOME)},
+                format="json",
             ),
             reader.post(
                 reverse("builder:rollback"), {"release": 1}, format="json"
@@ -370,7 +381,10 @@ class TestPublishedRead:
         )
         client.post(
             reverse("builder:publish"),
-            {"documents": [HOME, "group:header", "theme"]},
+            {
+                "documents": [HOME, "group:header", "theme"],
+                "revisions": reviewed_now(HOME, "group:header", "theme"),
+            },
             format="json",
         )
         return client
@@ -430,7 +444,9 @@ class TestPublishedRead:
         self.read(locale="el")
         put(released, body_of(("hero_1", hero("v2"))), revision="1")
         released.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
         # Every request loads the store row afresh; this suite binds one.
         tenant.refresh_from_db()
@@ -449,7 +465,10 @@ class TestPublishedRead:
         )
         released.post(
             reverse("builder:publish"),
-            {"documents": ["page:home"]},
+            {
+                "documents": ["page:home"],
+                "revisions": reviewed_now("page:home"),
+            },
             format="json",
         )
 
@@ -498,7 +517,10 @@ class TestRootSettingsInThePublishedRead:
         )
         client.post(
             reverse("builder:publish"),
-            {"documents": ["page:about"]},
+            {
+                "documents": ["page:about"],
+                "revisions": reviewed_now("page:about"),
+            },
             format="json",
         )
         read = APIClient()
@@ -546,7 +568,12 @@ class TestPublishedIndex:
         put("theme", body_of(("t", section("theme@1", {"radius": "lg"}))))
         client.post(
             reverse("builder:publish"),
-            {"documents": [HOME, "page:about", "group:header", "theme"]},
+            {
+                "documents": [HOME, "page:about", "group:header", "theme"],
+                "revisions": reviewed_now(
+                    HOME, "page:about", "group:header", "theme"
+                ),
+            },
             format="json",
         )
         # A draft nobody released.
@@ -592,7 +619,10 @@ class TestPublishedIndex:
         )
         released.post(
             reverse("builder:publish"),
-            {"documents": ["group:header"]},
+            {
+                "documents": ["group:header"],
+                "revisions": reviewed_now("group:header"),
+            },
             format="json",
         )
 
@@ -638,7 +668,10 @@ class TestPublishedIndex:
         )
         released.post(
             reverse("builder:publish"),
-            {"documents": ["page:about"]},
+            {
+                "documents": ["page:about"],
+                "revisions": reviewed_now("page:about"),
+            },
             format="json",
         )
         tenant.refresh_from_db()

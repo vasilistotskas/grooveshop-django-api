@@ -21,7 +21,7 @@ from builder import preview_links, services
 from builder.models import BuilderPreviewLink
 from builder.storefront import clear_catalogue_cache
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
-from tests.utils.builder import FakeCatalogue, document, section
+from tests.utils.builder import FakeCatalogue, document, reviewed_now, section
 
 pytestmark = pytest.mark.django_db
 
@@ -61,7 +61,9 @@ def _share(schema: str, text: str) -> str:
             i18n={},
             expected_revision=0,
         )
-        _link, token = preview_links.create(_Staff(), keys=[HOME])
+        _link, token = preview_links.create(
+            _Staff(), keys=[HOME], reviewed=reviewed_now(HOME)
+        )
     return token
 
 

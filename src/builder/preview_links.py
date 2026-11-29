@@ -62,8 +62,8 @@ def create(
     user: Any,
     *,
     keys: list[str],
+    reviewed: Mapping[str, int],
     note: str = "",
-    reviewed: Mapping[str, int] | None = None,
 ) -> tuple[BuilderPreviewLink, str]:
     """Freeze the current drafts of *keys* behind a new link; returns the
     link and its token, which exists nowhere else. An AI app's link is

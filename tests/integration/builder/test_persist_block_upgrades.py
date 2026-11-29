@@ -19,7 +19,7 @@ from builder.models import (
     BuilderVersion,
 )
 from builder.storefront import clear_catalogue_cache
-from tests.utils.builder import TEXT, _schema, document, section
+from tests.utils.builder import TEXT, _schema, document, reviewed_now, section
 
 pytestmark = pytest.mark.django_db
 
@@ -100,7 +100,7 @@ def published(admin, catalogue, upgraded_catalogue, features_on):
     services.save_draft(
         admin, key=HOME, draft=draft, i18n={}, expected_revision=0
     )
-    services.publish(admin, keys=[HOME])
+    services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
     upgraded_catalogue()
     return BuilderDocument.objects.get(key=HOME)
 
@@ -222,7 +222,7 @@ def test_a_translation_moves_with_its_setting(
         i18n={"en": {"a": {"/title": "Offers"}}},
         expected_revision=0,
     )
-    services.publish(admin, keys=[HOME])
+    services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
     upgraded_catalogue()
     current = offers(2)
     catalogue.blocks = [

@@ -24,9 +24,8 @@ draft that moved since, such as an AI app's save between the person's last
 look and their click, is `409 revision_conflict` (the body `save_draft`
 answers), so the editor reloads and the person sees the change first,
 instead of releasing or sharing it in their name. `revisions` must name
-exactly the documents (`400 revisions_mismatch`). It is optional until the
-storefront's editor that sends it is live in production, then required: the
-one step of this change the deploy order forces. The keys travel as written
+exactly the documents (`400 revisions_mismatch`), and a call without it is
+refused like any missing field. The keys travel as written
 (`builder.rendering`: camel-casing would read `page:sale2026` as
 `page:sale_2026`).
 
@@ -58,7 +57,7 @@ AI app's staff access token (see "AI apps"):
 | `POST documents/<key>/discard`, `.../checkpoint` | |
 | `GET documents/<key>/versions`, `.../versions/<n>`, `POST .../versions/<n>/restore` | |
 | `POST documents/<key>/versions/<n>/publish` `{note}` | Release that version of that key alone (a release, not a rollback: `rolledBackFrom` is empty) |
-| `POST publish` `{documents: [key], note}`, `POST rollback` `{release, note}`, `GET releases` | A release lists `versions` (`{key: version id}`) and `documents: [{key, versionNumber, changed}]`: each document it holds at which version number, and whether it differs from the release before it (the first changes everything) |
+| `POST publish` `{documents: [key], revisions: {key: draftRevision}, note}`, `POST rollback` `{release, note}`, `GET releases` | A release lists `versions` (`{key: version id}`) and `documents: [{key, versionNumber, changed}]`: each document it holds at which version number, and whether it differs from the release before it (the first changes everything) |
 | `POST publish/check` `{documents: [key]}` | What the publish would do, writing nothing: `{ok, changed: [key], problems: [{document, path, code, message, params?}]}`. `changed` are the documents whose draft differs from the version the current release holds (by content, so editing back to the released text is not a change); `nothing_to_publish` is a problem when none is. Same permission as the publish for a person, the change permission for an AI app (which never publishes); no lock taken; unknown document 404, no catalogue 503 |
 
 Roles: `builder` is in `STORE_SETTINGS_APP_LABELS` and
@@ -268,7 +267,7 @@ per row.
 `src/builder/preview_links.py`, `BuilderPreviewLink`. A store shows unpublished work
 to someone without an account:
 
-- `POST preview-links {documents, revisions?, note?}` (the change permission: ADMIN and
+- `POST preview-links {documents, revisions, note?}` (the change permission: ADMIN and
   OWNER) validates the current drafts like a draft save (references are not
   checked) and **freezes** them in the link, outside the version history: no
   `BuilderVersion` is made, so numbering, retention and releases are untouched.
@@ -380,7 +379,7 @@ so it cannot disagree with the 404 gates or the sidebar.
 `src/builder/scheduling.py`, `src/builder/tasks.py`, `BuilderScheduledPublish`. A
 publish can wait for a time:
 
-- `POST schedules` `{documents, revisions?, scheduledFor, note}` checks exactly what a
+- `POST schedules` `{documents, revisions, scheduledFor, note}` checks exactly what a
   publish checks (the revisions reviewed, every draft valid, references existing, something to
   change) **now**, and **freezes** the drafts as versions held by the
   schedule. What goes live is what was checked, whatever is edited meanwhile.

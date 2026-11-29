@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 from builder.models import BuilderDocument, BuilderRelease
 from product.factories.product import ProductFactory
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero, section
+from tests.utils.builder import document, hero, reviewed_now, section
 
 pytestmark = pytest.mark.django_db
 
@@ -36,7 +36,9 @@ def save(client, key, content, revision):
 
 def publish(client, *keys):
     response = client.post(
-        reverse("builder:publish"), {"documents": list(keys)}, format="json"
+        reverse("builder:publish"),
+        {"documents": list(keys), "revisions": reviewed_now(*keys)},
+        format="json",
     )
     assert response.status_code == status.HTTP_201_CREATED, response.json()
 

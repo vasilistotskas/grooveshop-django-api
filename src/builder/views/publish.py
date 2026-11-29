@@ -101,7 +101,7 @@ class PublishView(StaffView):
             request.user,
             keys=body.validated_data["documents"],
             note=body.validated_data["note"],
-            reviewed=body.validated_data.get("revisions"),
+            reviewed=body.validated_data["revisions"],
         )
         return Response(
             ReleaseSerializer(result.release).data,

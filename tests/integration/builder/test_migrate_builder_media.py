@@ -39,7 +39,7 @@ from builder.models import (
 from builder.storefront import clear_catalogue_cache
 from tenant.models import TenantDomain
 from tests.integration.builder.test_media import image_bytes
-from tests.utils.builder import TEXT, _schema, document, section
+from tests.utils.builder import TEXT, _schema, document, reviewed_now, section
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -150,7 +150,7 @@ def save_and_publish(admin, draft, i18n=None, key=HOME):
     services.save_draft(
         admin, key=key, draft=draft, i18n=i18n or {}, expected_revision=0
     )
-    services.publish(admin, keys=[key])
+    services.publish(admin, keys=[key], reviewed=reviewed_now(key))
     return BuilderDocument.objects.get(key=key)
 
 
@@ -397,7 +397,7 @@ class TestAlt:
             i18n={},
             expected_revision=first.draft_revision,
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         run()
 
@@ -952,7 +952,7 @@ class TestDecisions:
             i18n={},
             expected_revision=doc.draft_revision,
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         return BuilderDocument.objects.get(pk=doc.pk), url, asset
 
     def test_a_value_becomes_the_image_named_in_every_version(
@@ -1196,7 +1196,7 @@ class TestTheWayBack:
             i18n={"en": {"a": {"/imageAlt": "Shop window"}}},
             expected_revision=doc.draft_revision,
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         doc = BuilderDocument.objects.get(pk=doc.pk)
         versions = {
             row["pk"]: row
@@ -1382,7 +1382,9 @@ def test_a_preview_link_keeps_the_copy_it_froze(admin, stored_image, run):
     reads, until it expires."""
     imported(url := stored_image(120))
     save_and_publish(admin, document(("a", banner(imageUrl=url))))
-    _link, token = preview_links.create(admin, keys=[HOME])
+    _link, token = preview_links.create(
+        admin, keys=[HOME], reviewed=reviewed_now(HOME)
+    )
 
     run()
 
@@ -1512,7 +1514,10 @@ class TestWhatARunMeetsInAStore:
             expected_revision=doc.draft_revision,
         )
         schedule = scheduling.schedule_publish(
-            admin, keys=[HOME], when=timezone.now() + timedelta(days=1)
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=timezone.now() + timedelta(days=1),
         )
         assert schedule.revisions == {HOME: saved.draft_revision}
 
@@ -2005,7 +2010,7 @@ class TestAVersionThatNoLongerValidates:
             i18n={},
             expected_revision=doc.draft_revision,
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         catalogue.blocks = [b for b in catalogue.blocks if b is not promo]
         clear_catalogue_cache()
         return BuilderDocument.objects.get(pk=doc.pk), url, asset
@@ -2090,7 +2095,7 @@ class TestAVersionThatNoLongerValidates:
             i18n={},
             expected_revision=doc.draft_revision,
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         catalogue.blocks = [b for b in catalogue.blocks if b is not promo]
         clear_catalogue_cache()
 
@@ -2138,7 +2143,10 @@ class TestAVersionThatNoLongerValidates:
             expected_revision=doc.draft_revision,
         )
         scheduling.schedule_publish(
-            admin, keys=[HOME], when=timezone.now() + timedelta(days=1)
+            admin,
+            keys=[HOME],
+            reviewed=reviewed_now(HOME),
+            when=timezone.now() + timedelta(days=1),
         )
         catalogue.blocks = [b for b in catalogue.blocks if b is not promo]
         clear_catalogue_cache()
@@ -2166,7 +2174,7 @@ class TestAVersionThatNoLongerValidates:
             i18n={},
             expected_revision=doc.draft_revision,
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         block = next(b for b in catalogue.blocks if b["type"] == "hero_banner")
         block["schema"]["properties"]["mobileImage"] = {"type": "string"}
         clear_catalogue_cache()
@@ -2234,7 +2242,7 @@ class TestWhatChangesWhileTheStoreIsRead:
                 i18n={},
                 expected_revision=doc.draft_revision,
             )
-            services.publish(admin, keys=[HOME])
+            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         with mock.patch.object(
             media_migration,

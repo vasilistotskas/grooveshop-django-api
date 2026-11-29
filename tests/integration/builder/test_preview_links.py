@@ -19,7 +19,7 @@ from builder.models import (
     BuilderVersion,
 )
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero, section
+from tests.utils.builder import document, hero, reviewed_now, section
 
 pytestmark = pytest.mark.django_db
 
@@ -40,7 +40,11 @@ def save(client, key, content, revision=0):
 def share(client, *keys, note=""):
     return client.post(
         reverse("builder:preview-link-list"),
-        {"documents": list(keys), "note": note},
+        {
+            "documents": list(keys),
+            "note": note,
+            "revisions": reviewed_now(*keys),
+        },
         format="json",
     )
 
@@ -150,7 +154,10 @@ class TestOpening:
         )
         draft.post(
             reverse("builder:publish"),
-            {"documents": ["group:header"]},
+            {
+                "documents": ["group:header"],
+                "revisions": reviewed_now("group:header"),
+            },
             format="json",
         )
         token = share(draft, HOME).json()["token"]
@@ -167,7 +174,9 @@ class TestOpening:
         token = share(draft, HOME).json()["token"]
         save(draft, HOME, document(("h", hero("Published"))), revision=1)
         draft.post(
-            reverse("builder:publish"), {"documents": [HOME]}, format="json"
+            reverse("builder:publish"),
+            {"documents": [HOME], "revisions": reviewed_now(HOME)},
+            format="json",
         )
 
         assert title(open_link(token)) == "Draft title"
@@ -296,7 +305,7 @@ class TestRefusing:
     def test_something_to_share_is_required(self, draft):
         response = draft.post(
             reverse("builder:preview-link-list"),
-            {"documents": []},
+            {"documents": [], "revisions": reviewed_now()},
             format="json",
         )
 

@@ -15,7 +15,7 @@ from builder import services
 from builder.models import MediaAsset
 from tenant.models import Tenant
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero
+from tests.utils.builder import document, hero, reviewed_now
 
 pytestmark = pytest.mark.django_db
 
@@ -254,7 +254,7 @@ class TestMaintain:
             i18n={},
             expected_revision=0,
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         results = client.get(reverse("builder:media-list")).json()["results"]
 
@@ -283,7 +283,7 @@ class TestUsed:
             i18n={},
             expected_revision=0,
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         return asset_id
 
     def test_a_used_asset_cannot_be_deleted_silently(self, client, published):
@@ -356,7 +356,7 @@ class TestAsAReference:
         )
 
         with pytest.raises(services.DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME])
+            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert [e["code"] for e in caught.value.detail["errors"]] == [
             "reference_not_found"
@@ -389,7 +389,7 @@ class TestResolve:
             i18n={},
             expected_revision=0,
         )
-        services.publish(admin, keys=[HOME])
+        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         return used, greek_only, unused
 
     def test_it_answers_for_assets_the_current_release_uses(self, assets):

@@ -722,7 +722,10 @@ class CheckoutService:
             ...         'phone': '+30123456789'
             ...     },
             ...     pay_way=pay_way,
-            ...     user=user
+            ...     user=user,
+            ...     legal_acceptance=legal_acceptance,
+            ...     expected_total=quote.expected_total,
+            ...     expected_cart_digest=quote.cart_digest,
             ... )
         """
         cls._resolve_live_shipping(

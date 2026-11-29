@@ -1723,13 +1723,17 @@ class TestDeductions:
             "gift_card_codes": [card.code],
         }
 
+        quote = _quote(checkout, **_choices(checkout), **deductions)
+
         response = _post_order(
             checkout,
             **deductions,
             expected_total={"amount": 2500, "currency": "EUR"},
+            expected_cart_digest=quote["cartDigest"],
         )
 
         assert response.status_code == 409, response.content
+        assert response.json()["code"] == "total_changed"
         fresh = response.json()["error"]["quote"]
         assert _money(fresh["loyaltyDiscount"]) == Decimal("5.00")
         assert _money(fresh["giftCardAmount"]) == Decimal("10.00")

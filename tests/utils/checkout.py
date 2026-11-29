@@ -83,8 +83,9 @@ def quoted_body(client, body: dict[str, Any], **request) -> dict[str, Any]:
 def priced(**creation) -> dict[str, Any]:
     """The arguments of ``CheckoutService.create_order_from_cart`` with the
     ``expected_total`` and ``expected_cart_digest`` a client would send for
-    them (``_quote``). A total of their own is sent with a digest no quote
-    gave: the order is refused before it is compared."""
+    them (``_quote``). The digest is compared before the total, so an order
+    that names a total of its own is refused as ``cart_changed`` unless it
+    names its digest too."""
     if "expected_total" in creation:
         return {"expected_cart_digest": UNQUOTED_DIGEST, **creation}
     quote = _quote(

@@ -94,3 +94,60 @@ def test_a_missing_currency_flag_keeps_the_amount_viva_stated(order):
         f"{float(owed.amount)} (no currency stated)"
     )
     assert flag["expected_amount"] == str(owed)
+
+
+def test_nothing_stated_is_said_plainly_in_the_flag(order):
+    owed = order.calculate_order_total_amount()
+
+    with patch("emails.send.send_email"):
+        _deliver(order, currency=None, amount=None)
+
+    order.refresh_from_db()
+    flag = order.metadata[AMOUNT_MISMATCH_FLAG]
+    assert flag["verified_amount"] == "no amount and no currency stated"
+    assert flag["expected_amount"] == str(owed)
+
+
+def test_a_missing_amount_flag_names_the_currency_and_the_order_total(order):
+    owed = order.calculate_order_total_amount()
+
+    with patch("emails.send.send_email"):
+        _deliver(order, amount=None)
+
+    order.refresh_from_db()
+    flag = order.metadata[AMOUNT_MISMATCH_FLAG]
+    assert flag["verified_amount"] == f"no amount stated ({owed.currency})"
+    assert flag["expected_amount"] == str(owed)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"amount": None}, {"currency": None}],
+    ids=["amount", "currency"],
+)
+def test_a_transaction_not_completed_is_skipped_without_a_flag(
+    order, overrides
+):
+    owed = order.calculate_order_total_amount()
+    data = {
+        "amount": float(owed.amount),
+        "currency": str(owed.currency),
+        "order_code": ORDER_CODE,
+        **overrides,
+    }
+    with (
+        patch(
+            "order.payments.viva_settlement.verify_transaction",
+            return_value=(PaymentStatus.PENDING, data),
+        ),
+        patch("emails.send.send_email") as alert,
+    ):
+        outcome = handle_payment_created(
+            order, {"StatusId": "F"}, "txn-1", cart=locked_cart(order)
+        )
+
+    order.refresh_from_db()
+    assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
+    assert AMOUNT_MISMATCH_FLAG not in order.metadata
+    assert "unbooked_payment_ids" not in order.metadata
+    alert.assert_not_called()

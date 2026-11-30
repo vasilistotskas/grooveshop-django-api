@@ -342,6 +342,16 @@ def handle_payment_created(
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
 
+    # Only a completed transaction is money taken, so only it can be
+    # refused and flagged below; one still pending or failed is skipped.
+    if verified_status != PaymentStatus.COMPLETED:
+        logger.warning(
+            "Viva transaction %s not completed (status: %s) — skipping",
+            transaction_id,
+            verified_status,
+        )
+        return VivaWebhookEvent.OUTCOME_SKIPPED
+
     # An amount only means something once we know its currency. Viva
     # reports ISO 4217 in its NUMERIC form ("978"); the provider normalises
     # that to the alphabetic code, or to nothing when it cannot name it. One
@@ -363,7 +373,9 @@ def handle_payment_created(
         flag_amount_mismatch(
             order,
             transaction_id,
-            f"{verified_amount_raw} (no currency stated)",
+            f"{verified_amount_raw} (no currency stated)"
+            if verified_amount_raw is not None
+            else "no amount and no currency stated",
             order_total,
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
@@ -383,17 +395,14 @@ def handle_payment_created(
             order.id,
         )
         flag_amount_mismatch(
-            order, transaction_id, verified_amount_raw, order_total.amount
-        )
-        return VivaWebhookEvent.OUTCOME_SKIPPED
-    if verified_status != PaymentStatus.COMPLETED:
-        logger.warning(
-            "Viva transaction %s not completed (status: %s) — skipping",
+            order,
             transaction_id,
-            verified_status,
+            f"{verified_amount_raw} {verified_currency}"
+            if verified_amount_raw is not None
+            else f"no amount stated ({verified_currency})",
+            order_total,
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
-
     logger.info(
         "Viva transaction %s VERIFIED COMPLETED — settling order %s",
         transaction_id,

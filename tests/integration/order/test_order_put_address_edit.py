@@ -41,7 +41,6 @@ def _put_body(order):
         "last_name": order.last_name,
         "email": order.email,
         "zipcode": order.zipcode,
-        "place": order.place,
         "city": "Thessaloniki",
         # E.164 — the factory's stored form does not round-trip.
         "phone": "+306912345678",

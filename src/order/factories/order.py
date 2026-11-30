@@ -156,9 +156,6 @@ class OrderFactory(factory.django.DjangoModelFactory):
     street_number = factory.Faker("numerify", text="%##")
     city = factory.Faker("city")
     zipcode = factory.Faker("postcode")
-    place = factory.LazyFunction(
-        lambda: fake.secondary_address() if random.randint(1, 10) > 5 else ""
-    )
     phone = factory.LazyAttribute(
         lambda _: PhoneNumber.from_string(fake.phone_number(), region="US")
     )

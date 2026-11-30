@@ -211,6 +211,32 @@ class TestTheProvidersLaterEventsAboutIt:
         assert any("viva-event-1" in note for note in _notes(order))
 
 
+def test_a_reversal_of_an_unbooked_payment_reads_nothing_from_viva_for_it():
+    from order.webhooks.viva import _read_reversal
+
+    parent = "e32827bb-03bf-43d1-abe9-593eb5d2cd43"
+    order = _flagged_order()
+    order.metadata["unbooked_payment_ids"] = [parent]
+    order.save(update_fields=["metadata"])
+    read = {"reported": object()}
+
+    with (
+        patch("order.webhooks.viva._read_event_transaction", return_value=read),
+        patch(
+            "order.webhooks.viva._verify_viva_reversal", return_value=True
+        ) as verify,
+        patch(
+            "order.payments.payment.VivaWalletPaymentProvider.get_payment_status"
+        ) as status,
+    ):
+        answer = _read_reversal(order, {"ParentId": parent}, "refund-1")
+
+    assert answer is read
+    assert "parent" not in answer
+    status.assert_not_called()
+    verify.assert_not_called()
+
+
 class TestStaffRefundingIt:
     def test_refund_order_refuses_cleanly(self):
         from order.refunds.service import RefundService
@@ -288,6 +314,59 @@ class TestOneNotePerEventAndEveryUnbookedPayment:
         order.refresh_from_db()
         assert sum("re_a" in note for note in _notes(order)) == 1
         assert sum("re_b" in note for note in _notes(order)) == 1
+
+    def test_a_refund_whose_id_is_inside_an_earlier_ones_is_still_noted(self):
+        """The earlier note is matched on the event's id, not on its text."""
+        order = _flagged_order()
+
+        handle_stripe_refund_made(
+            sender=None, event=refund_event("re_12", PI, 5000)
+        )
+        handle_stripe_refund_made(
+            sender=None, event=refund_event("re_1", PI, 5000)
+        )
+
+        order.refresh_from_db()
+        assert sum("(re_12)" in note for note in _notes(order)) == 1
+        assert sum("(re_1)" in note for note in _notes(order)) == 1
+
+    def test_an_unrelated_note_naming_the_id_does_not_hide_the_event(self):
+        order = _flagged_order()
+        OrderHistory.log_note(order=order, note="Customer wrote about re_one")
+
+        handle_stripe_refund_made(
+            sender=None, event=refund_event("re_one", PI, 5000)
+        )
+
+        assert sum("(re_one)" in note for note in _notes(order)) == 1
+
+    def test_a_first_payment_met_again_after_a_second_alerts_no_one_again(
+        self,
+    ):
+        order = _flagged_order()
+        owed = order.calculate_order_total_amount()
+        metadata = binding_metadata(PaymentPurpose.ORDER, order.uuid)
+
+        with patch("emails.send.send_email") as send:
+            PaymentSettlementService.handle_payment_succeeded(
+                "pi_usd_2",
+                captured=Money(owed.amount, "USD"),
+                metadata=metadata,
+            )
+            assert send.call_count == 1
+            PaymentSettlementService.handle_payment_succeeded(
+                PI,
+                captured=Money(owed.amount, "USD"),
+                metadata=metadata,
+            )
+            assert send.call_count == 1
+
+        order.refresh_from_db()
+        assert order.metadata["payment_mismatch_alerted_ids"] == [
+            PI,
+            "pi_usd_2",
+        ]
+        assert order.metadata["unbooked_payment_ids"] == [PI, "pi_usd_2"]
 
     def test_a_second_unbooked_payment_does_not_hide_the_first(self):
         order = _flagged_order()

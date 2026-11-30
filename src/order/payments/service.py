@@ -598,9 +598,10 @@ class PaymentSettlementService:
         the order with ``refund_payment=False``; a human reconciles it.
         Called with the order row locked by the payment handler.
 
-        Once per payment: the same payment met again while the order still
-        waits for that review (a read-back's next run, a refund of it, a
-        redelivery) changes nothing and emails no one. Another payment is
+        Once per payment: a payment met again while the order still waits
+        for review (a read-back's next run, a refund of it, a redelivery,
+        even after another payment was flagged since) changes nothing and
+        emails no one. Another payment is
         news, and flags it again. Either way the order's ``metadata`` is
         saved, with what the caller wrote on it.
         """
@@ -609,6 +610,7 @@ class PaymentSettlementService:
         from order.models.history import OrderHistory
         from order.models.order import (
             AMOUNT_MISMATCH_FLAG,
+            MISMATCH_ALERTED_PAYMENTS_KEY,
             UNBOOKED_PAYMENTS_KEY,
         )
         from order.payments import payment_hold
@@ -620,18 +622,16 @@ class PaymentSettlementService:
             if str(payment_id).lower() not in {str(i).lower() for i in ids}:
                 ids.append(str(payment_id))
 
-        flagged = (order.metadata or {}).get(AMOUNT_MISMATCH_FLAG)
-        if (
-            isinstance(flagged, dict)
-            and str(flagged.get("transaction_id", "")).lower()
-            == str(payment_id).lower()
-            and payment_hold.awaits_payment_review(order)
-        ):
-            order.save(update_fields=["metadata"])
-            return
-
         if not order.metadata:
             order.metadata = {}
+        alerted = order.metadata.setdefault(MISMATCH_ALERTED_PAYMENTS_KEY, [])
+        known = str(payment_id).lower() in {str(i).lower() for i in alerted}
+        if known and payment_hold.awaits_payment_review(order):
+            order.save(update_fields=["metadata"])
+            return
+        if not known:
+            alerted.append(str(payment_id))
+
         order.metadata[AMOUNT_MISMATCH_FLAG] = {
             "transaction_id": str(payment_id),
             "provider": provider,

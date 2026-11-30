@@ -361,7 +361,10 @@ def handle_payment_created(
             order.id,
         )
         flag_amount_mismatch(
-            order, transaction_id, verified_currency, order_total.currency.code
+            order,
+            transaction_id,
+            f"{verified_amount_raw} (no currency stated)",
+            order_total,
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
 

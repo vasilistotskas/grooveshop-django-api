@@ -186,7 +186,9 @@ error and never a ledger row (`src/order/webhooks/unbooked_payment.py`): the
 flag stays. The flag names only the latest payment; every unbooked payment's
 id stays in `unbooked_payment_ids`, which is what tells the refund or dispute
 of an earlier one from a payment the ledger has not seen yet. One refund or
-dispute leaves one note, however many events the provider sends for it.
+dispute leaves one note, however many events the provider sends for it: the
+note carries the event's id and the payment's in its `new_value`, and the next
+event is matched on those exactly, never on the note's text.
 
 **The collected amount must be the order's total.** After the charge is
 booked, `settle_paid` compares what the provider collected with
@@ -200,9 +202,11 @@ and mails `ops.payment_mismatch`; Viva's amount mismatch goes the same way
 (booked, flagged), a charge in another currency and the transactions Viva
 cannot state (no currency, no readable positive amount) use the same
 function without booking, keeping the payment's id in the order's
-`unbooked_payment_ids` (`UNBOOKED_PAYMENTS_KEY`), and it flags a payment once: the same payment met
-again while the order waits for that review (a read-back's next run, a
-refund of it, a redelivery) changes nothing and emails no one. The flag is
+`unbooked_payment_ids` (`UNBOOKED_PAYMENTS_KEY`), and it flags a payment once (every payment alerted is kept in
+`payment_mismatch_alerted_ids`, `MISMATCH_ALERTED_PAYMENTS_KEY`, since the flag
+names only the latest): a payment met again while the order waits for that
+review (a read-back's next run, a refund of it, a redelivery, even after
+another payment was flagged) changes nothing and emails no one. The flag is
 never cleared, so while the order is
 still undecided (PENDING, and the charge not accepted: payment not
 `COMPLETED`, whatever else it says, a refund in full or in part included;
@@ -280,10 +284,6 @@ PaymentIntent already settled (a redelivery, or the webhook arriving after the
 sweep settled it) changes nothing: no second history row, shipment request or
 confirmation.
 
-### 4.2a Stripe fee (`charge.succeeded`, `charge.updated`)
-
-`src/order/payments/payment_fees.py`. A Stripe fee is the `fee` of the charge's balance
-transaction, which dj-stripe syncs with the charge
 **An agent's delegated card (`confirm_agent_payment`)** settles through the
 same `settle_paid` and then calls `confirm`, which announces only a paid,
 uncanceled order. Its response says `COMPLETED` only when the result is one of
@@ -291,6 +291,10 @@ uncanceled order. Its response says `COMPLETED` only when the result is one of
 for a mismatch, a payment after a cancel, a second payment or a stale one the
 money is booked and staff reconcile it, so the response says `PENDING`.
 
+### 4.2a Stripe fee (`charge.succeeded`, `charge.updated`)
+
+`src/order/payments/payment_fees.py`. A Stripe fee is the `fee` of the charge's balance
+transaction, which dj-stripe syncs with the charge
 (`Charge.sync_from_stripe_data`, `Charge.balance_transaction`).
 `handle_stripe_charge_fee` writes it onto the CHARGE row keyed on the
 PaymentIntent id; `charge.updated` is as much a fee event as

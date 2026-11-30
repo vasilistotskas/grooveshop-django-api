@@ -52,7 +52,8 @@ def note_event_for_unbooked_payment(
     if OrderHistory.objects.filter(
         order=order,
         change_type="NOTE",
-        new_value__note__icontains=reference,
+        new_value__unbooked_event_reference=reference,
+        new_value__unbooked_event_payment=str(payment_id),
     ).exists():
         return
     OrderHistory.log_note(
@@ -63,4 +64,6 @@ def note_event_for_unbooked_payment(
             "nothing was booked for this event either; the order stays "
             "flagged for review."
         ),
+        unbooked_event_reference=reference,
+        unbooked_event_payment=str(payment_id),
     )

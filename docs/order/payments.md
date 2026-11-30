@@ -114,17 +114,19 @@ payment_intent.succeeded → handle_stripe_payment_succeeded
                  ├── PaymentSettlementService.handle_payment_succeeded(payment_intent_id, captured=amount_received)
                  │   ├── lock Cart before Order (order.payments.cart_clear, matching checkout)
                  │   ├── select_for_update on Order row
-                 │   ├── PaymentLedger.record_charge (CHARGE row, whatever state the order is in)
-                 │   ├── mark_as_paid → payment_status=COMPLETED
-                 │   ├── clear_locked_cart_for_order (inside transaction, on transition to paid)
-                 │   ├── suppress_customer_status_notifications(PROCESSING)
-                 │   ├── update_order_status(PROCESSING)
-                 │   └── _dispatch_shipment_creation_task (on_commit)
+                 │   └── settle_paid, the one rule every provider's paid event goes through:
+                 │       ├── the charge's currency is not the order's: flag, book nothing, stop
+                 │       ├── PaymentLedger.record_charge (CHARGE row, whatever state the order is in)
+                 │       ├── already settled by this payment / charge on a CANCELED order /
+                 │       │   second payment / refunded or canceled status / amount differs: stop
+                 │       ├── mark_as_paid → payment_status=COMPLETED
+                 │       ├── clear_locked_cart_for_order (inside transaction, on transition to paid)
+                 │       ├── OrderHistory PAYMENT row (previous = the real prior status)
+                 │       ├── update_order_status(PROCESSING), silent for the customer
+                 │       └── _dispatch_shipment_creation_task (on_commit), only from PENDING or PROCESSING
                  │
                  │   └── returns PaymentEventOutcome(order, previous_payment_status, applied)
                  │
-                 │   only when outcome.applied:
-                 ├── OrderHistory PAYMENT row (previous = the real prior status)
                  └── OrderLifecycleService.confirm (claims confirmed_at once)
                        └── order_confirmed → confirmation email, staff email,
                            payment-confirmed note (on_commit, emails-and-notifications.md)
@@ -161,17 +163,51 @@ it books nothing and calls `PaymentSettlementService.report_payment_without_orde
   once. An intent bound with any other purpose (an old `cart` binding) is not
   one of ours and is only logged.
 
-**The collected amount must be the order's total.** `handle_payment_succeeded`
-(and the `checkout.session.completed` handler) compare what Stripe collected
-with `order.calculate_order_total_amount()` (currency, and amount within
-`PAYMENT_AMOUNT_TOLERANCE`) before `mark_as_paid`. A charge that does not
-match is booked on the ledger (the money moved) but does not pay the order:
+**One rule settles a paid event.** `PaymentSettlementService.settle_paid`
+(`src/order/payments/service.py`) is what `handle_payment_succeeded`, the
+`checkout.session.completed` handler and Viva's payment-created event
+(`viva_settlement.handle_payment_created`) all call after reading their own
+event: the guards, the transition and the side effects above are written
+once, and a rule added there reaches all three.
+
+**One currency per order's ledger.** Every sum over the ledger (`held`,
+`captured`, `refundable`, the overcharge check, `refund_status`) adds amounts
+without converting, so `PaymentLedger._record` refuses a row whose currency is
+not the order's (`CurrencyMismatchError`), and `settle_paid` checks the
+currency before it books anything: a charge in another currency is flagged
+(`AMOUNT_MISMATCH_FLAG`, the note, `ops.payment_mismatch`), booked nowhere, and
+does not pay the order. Only the account owner can cause one, since every
+intent, session and Viva order the platform creates carries the order's
+currency. `PaymentLedger.ensure_charge` refuses a foreign capture the same
+way, so a refund cannot book it later: staff refund it from the provider's
+dashboard. The provider's events about that refund, or a dispute of the
+payment, are answered with a log line and a note on the order, never an
+error and never a ledger row (`src/order/webhooks/unbooked_payment.py`): the
+flag stays. The flag names only the latest payment; every unbooked payment's
+id stays in `unbooked_payment_ids`, which is what tells the refund or dispute
+of an earlier one from a payment the ledger has not seen yet. One refund or
+dispute leaves one note, however many events the provider sends for it: the
+note carries the event's id and the payment's in its `new_value`, and the next
+event is matched on those exactly, never on the note's text.
+
+**The collected amount must be the order's total.** After the charge is
+booked, `settle_paid` compares what the provider collected with
+`order.calculate_order_total_amount()` (the amount within
+`PAYMENT_AMOUNT_TOLERANCE`; the currency was checked before booking) before
+`mark_as_paid`. A charge of another amount is booked on the ledger (the money
+moved) but does not pay the order:
 `PaymentSettlementService.flag_payment_mismatch` stamps `AMOUNT_MISMATCH_FLAG` (which
 also keeps `auto_cancel_stuck_pending_orders` away from it), notes the order
-and mails `ops.payment_mismatch`; the Viva amount/currency refusals
-use the same function, and it flags a payment once: the same payment met
-again while the order waits for that review (a read-back's next run, a
-refund of it, a redelivery) changes nothing and emails no one. The flag is
+and mails `ops.payment_mismatch`; Viva's amount mismatch goes the same way
+(booked, flagged), a charge in another currency and the transactions Viva
+cannot state (no currency, no readable positive amount) use the same
+function without booking, keeping the payment's id in the order's
+`unbooked_payment_ids` (`UNBOOKED_PAYMENTS_KEY`), and it flags a payment once, for good (every payment alerted is kept in
+`payment_mismatch_alerted_ids`, `MISMATCH_ALERTED_PAYMENTS_KEY`, since the flag
+names only the latest): a payment met again (a read-back's next run, a refund
+of it, a redelivery, the same charge reported by a second event, even after
+another payment was flagged or the order was decided) changes nothing and
+emails no one. The flag is
 never cleared, so while the order is
 still undecided (PENDING, and the charge not accepted: payment not
 `COMPLETED`, whatever else it says, a refund in full or in part included;
@@ -248,6 +284,13 @@ sweep, [cancel.md](cancel.md)). A session event for an order this very
 PaymentIntent already settled (a redelivery, or the webhook arriving after the
 sweep settled it) changes nothing: no second history row, shipment request or
 confirmation.
+
+**An agent's delegated card (`confirm_agent_payment`)** settles through the
+same `settle_paid` and then calls `confirm`, which announces only a paid,
+uncanceled order. Its response says `COMPLETED` only when the result is one of
+`SETTLED_BY_PAYMENT` (the payment applied, or had already settled the order);
+for a mismatch, a payment after a cancel, a second payment or a stale one the
+money is booked and staff reconcile it, so the response says `PENDING`.
 
 ### 4.2a Stripe fee (`charge.succeeded`, `charge.updated`)
 

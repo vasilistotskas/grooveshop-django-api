@@ -45,6 +45,10 @@ from order.tasks.email import (
 )
 from order.webhooks.idempotency import already_processed, mark_processed
 from order.webhooks.stripe_tenant import with_tenant_schema_from_event
+from order.webhooks.unbooked_payment import (
+    note_event_for_unbooked_payment,
+    payment_left_unbooked,
+)
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -151,7 +155,7 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
             metadata=intent_metadata,
         )
 
-    announce_stripe_payment_applied(outcome, payment_intent_id)
+    announce_stripe_payment_applied(outcome)
     record_stripe_fee_for_intent(payment_intent_id, latest_charge_id)
 
 
@@ -170,30 +174,20 @@ def handle_stripe_charge_fee(sender, **kwargs):
     record_stripe_charge_fee(event.data["object"])
 
 
-def announce_stripe_payment_applied(outcome, payment_intent_id: str) -> None:
-    """What follows a Stripe payment the order service handled: the history
-    row when it applied the payment, and the order's confirmation.
+def announce_stripe_payment_applied(outcome) -> None:
+    """What follows a Stripe payment the order service handled: the order's
+    confirmation (``OrderLifecycleService.confirm``).
 
     Shared by the webhook and by the polled-status path
-    (``handle_stripe_payment_polled``), which settles
-    through the same ``PaymentSettlementService.handle_payment_succeeded``. A stale
-    event or a repeat writes no history row, and still confirms an order
-    paid but not yet confirmed (``OrderLifecycleService.confirm``, which
-    leaves a confirmed, unpaid or canceled order as it is).
+    (``handle_stripe_payment_polled``), which settles through the same
+    ``PaymentSettlementService.handle_payment_succeeded``. A stale event or
+    a repeat still confirms an order paid but not yet confirmed, and
+    ``confirm`` leaves a confirmed, unpaid or canceled order as it is. The
+    payment's history row is written by the settlement itself.
     """
     if outcome is None:
         return
-    order = outcome.order
-    if outcome.applied:
-        OrderHistory.log_payment_update(
-            order=order,
-            previous_value={"payment_status": outcome.previous_payment_status},
-            new_value={
-                "payment_status": PaymentStatus.COMPLETED,
-                "payment_id": payment_intent_id,
-            },
-        )
-    OrderLifecycleService.confirm(order)
+    OrderLifecycleService.confirm(outcome.order)
 
 
 @receiver(
@@ -205,7 +199,7 @@ def handle_stripe_payment_polled(
 ) -> None:
     """A poll put a Stripe payment through the order service: announce it
     as the webhook announces its own."""
-    announce_stripe_payment_applied(outcome, payment_intent_id)
+    announce_stripe_payment_applied(outcome)
 
 
 @receiver(
@@ -542,6 +536,13 @@ def handle_stripe_refund_made(sender, **kwargs):
                 provider=StripePaymentProvider.code,
                 provider_reference=payment_intent_id,
             ).first()
+            if charge is None and payment_left_unbooked(
+                order, payment_intent_id
+            ):
+                note_event_for_unbooked_payment(
+                    order, payment_intent_id, "Stripe refund", refund_id
+                )
+                return
             if charge is None:
                 # Raised, not logged: the payment's own event may still be
                 # on its way, and a 200 would make Stripe never redeliver
@@ -662,6 +663,12 @@ def handle_stripe_refund_failed(sender, **kwargs):
                     refund_id,
                     payment_intent_id,
                 )
+                if order is not None and payment_left_unbooked(
+                    order, payment_intent_id
+                ):
+                    note_event_for_unbooked_payment(
+                        order, payment_intent_id, "Stripe refund", refund_id
+                    )
                 return
 
             previous_payment_status = order.payment_status
@@ -907,6 +914,11 @@ def handle_stripe_dispute_closed(sender, **kwargs):
                 amount = money_from_minor_units(
                     int(dispute_data["amount"]), dispute_data["currency"]
                 )
+                if payment_left_unbooked(order, payment_intent_id):
+                    note_event_for_unbooked_payment(
+                        order, payment_intent_id, "Stripe dispute", dispute_id
+                    )
+                    return
                 charge = PaymentLedger.ensure_charge(
                     order,
                     provider_code=StripePaymentProvider.code,

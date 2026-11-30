@@ -191,7 +191,9 @@ class OrderHistory(TranslatableModel, TimeStampMixinModel, UUIDModel):
         )
 
     @classmethod
-    def log_note(cls, order, note, user=None, request=None):
+    def log_note(cls, order, note, user=None, request=None, **details):
+        """Add a NOTE row. *details* are extra keys of ``new_value`` beside
+        the note's text, for a caller that must find its own note again."""
         ip_address = None
         user_agent = ""
 
@@ -203,7 +205,7 @@ class OrderHistory(TranslatableModel, TimeStampMixinModel, UUIDModel):
             order=order,
             user=user,
             change_type="NOTE",
-            new_value={"note": note},
+            new_value={"note": note, **details},
             description="Note added to order",
             ip_address=ip_address,
             user_agent=user_agent,

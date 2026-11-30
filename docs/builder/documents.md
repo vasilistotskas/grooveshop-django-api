@@ -134,7 +134,10 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
   `block_limit_exceeded`, `invalid_settings` (the schema, at the setting's
   own pointer);
 - this store: `feature_disabled` / `unknown_feature` (`block.feature` is a
-  name in `tenant/features.STORE_FEATURES`), `invalid_reference`,
+  name in `tenant/features.STORE_FEATURES`; refuses a block **introduced**
+  while its feature is off or unknown — a node not in the stored document or
+  kept under another block type — whereas a kept node stays and the storefront
+  skips it until the feature is on), `invalid_reference`,
   `reference_not_found` (publish only), `unsupported_markup` (rich text the
   sanitiser would lose; the rest is stored sanitised);
 - translations: `unknown_locale`, `unknown_node`, `untranslatable_setting`,
@@ -161,7 +164,7 @@ dependency rows for them. `manage.py persist_block_upgrades --tenant <schema>`
 upgrades into every stored draft and version, each validated against the
 store's catalogue, then rebuilds the current release's reference index. One
 document that does not pass stops its store with nothing written; a feature
-switched off does not count against a document here, as it does at a publish,
+switched off does not count against a document here,
 but one the platform does not know does. An older storefront leaves out a node
 newer than it knows, so run it once the storefront release it follows has
 proved itself. It rewrites a `BuilderVersion` in place

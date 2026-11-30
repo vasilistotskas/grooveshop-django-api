@@ -43,6 +43,7 @@ class TestEverySeedOnEveryDesign:
             i18n=seed.i18n,
             catalogue=catalogue(design),
             feature_on=lambda name: True,
+            kept={},
         )
         assert issues == []
         assert validated is not None

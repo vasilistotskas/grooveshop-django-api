@@ -101,6 +101,7 @@ class TestTheDataset(TestCase):
                 i18n=page.i18n,
                 catalogue=CATALOGUE,
                 feature_on=lambda name: True,
+                kept={},
             )
             assert issues == [], (seed.key, issues)
             assert validated is not None

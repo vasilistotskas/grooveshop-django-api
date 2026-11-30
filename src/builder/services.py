@@ -117,12 +117,12 @@ def _catalogue() -> storefront.Catalogue:
 def offered_catalogue() -> dict[str, Any]:
     """What this store's documents are validated against, for an AI app
     that writes them: the storefront's catalogue as it answered it, less
-    the blocks whose store feature is off or unknown here (a save would
-    refuse them, ``feature_disabled`` / ``unknown_feature``), and the
-    limits from settings that a document is held to, and its languages:
-    the one a draft's settings are written in (``base``) and those its
-    ``i18n`` overlay may hold (``overlays``), the platform's, whatever
-    the store's own default language. Refused like a save when the
+    the blocks whose store feature is off or unknown here (a save refuses
+    introducing one, ``feature_disabled`` / ``unknown_feature``; a stored
+    one is kept), and the limits from settings that a document is held to,
+    and its languages: the one a draft's settings are written in
+    (``base``) and those its ``i18n`` overlay may hold (``overlays``), the
+    platform's, whatever the store's own default language. Refused like a save when the
     storefront cannot answer."""
     catalogue = _catalogue()
 
@@ -161,7 +161,12 @@ def offered_catalogue() -> dict[str, Any]:
 
 
 def _issues(
-    key: str, data: Any, i18n: Any, catalogue: storefront.Catalogue
+    key: str,
+    data: Any,
+    i18n: Any,
+    catalogue: storefront.Catalogue,
+    *,
+    kept: Mapping[str, str],
 ) -> tuple[list[Issue], validation.Validated | None]:
     return validation.validate_document(
         key=key,
@@ -169,13 +174,19 @@ def _issues(
         i18n=i18n,
         catalogue=catalogue,
         feature_on=feature_on,
+        kept=kept,
     )
 
 
 def _validated(
-    key: str, data: Any, i18n: Any, catalogue: storefront.Catalogue
+    key: str,
+    data: Any,
+    i18n: Any,
+    catalogue: storefront.Catalogue,
+    *,
+    kept: Mapping[str, str],
 ) -> validation.Validated:
-    issues, validated = _issues(key, data, i18n, catalogue)
+    issues, validated = _issues(key, data, i18n, catalogue, kept=kept)
     if validated is None:
         raise DocumentInvalid(issues)
     return validated
@@ -210,9 +221,20 @@ def preview(
     sources: dict[str, published.Source] = {}
     if copies:
         catalogue = _catalogue()
+        stored = dict(
+            BuilderDocument.objects.filter(key__in=copies).values_list(
+                "key", "draft"
+            )
+        )
         problems: list[Issue] = []
         for key, (draft, i18n) in copies.items():
-            issues, validated = _issues(key, draft, i18n, catalogue)
+            issues, validated = _issues(
+                key,
+                draft,
+                i18n,
+                catalogue,
+                kept=validation.node_types(stored.get(key)),
+            )
             problems.extend(replace(issue, document=key) for issue in issues)
             if validated is not None:
                 sources[key] = published.Source(validated.data, validated.i18n)
@@ -391,13 +413,18 @@ def save_draft(
     credited = agent or assistant
     kind = kind_of_key(key)
     catalogue = _catalogue()
-    validated = _validated(key, draft, i18n, catalogue)
-    assert kind is not None  # an invalid key is an issue above
 
     with transaction.atomic():
         existing = (
             BuilderDocument.objects.select_for_update().filter(key=key).first()
         )
+        kept = (
+            validation.node_types(existing.draft)
+            if existing is not None
+            else {}
+        )
+        validated = _validated(key, draft, i18n, catalogue, kept=kept)
+        assert kind is not None  # an invalid key is an issue above
         if existing is None:
             if expected_revision != NEW_DOCUMENT_REVISION:
                 raise NotFoundError(_("There is no such document."))
@@ -486,7 +513,11 @@ def _keep_before_ai(
         StaffRef(person) if person is not None else None,
         document,
         _validated(
-            document.key, document.draft, document.draft_i18n, catalogue
+            document.key,
+            document.draft,
+            document.draft_i18n,
+            catalogue,
+            kept=validation.node_types(document.draft),
         ),
         kind=VersionKind.CHECKPOINT,
         note="",
@@ -545,7 +576,11 @@ def create_checkpoint(user: Any, *, key: str, note: str = "") -> BuilderVersion:
     with transaction.atomic():
         document = _locked(key)
         validated = _validated(
-            key, document.draft, document.draft_i18n, catalogue
+            key,
+            document.draft,
+            document.draft_i18n,
+            catalogue,
+            kept=validation.node_types(document.draft),
         )
         version = _new_version(
             user,
@@ -662,7 +697,7 @@ def discard_draft(
                 _new_version(
                     user,
                     document,
-                    _validated(key, empty_document(), {}, catalogue),
+                    _validated(key, empty_document(), {}, catalogue, kept={}),
                     kind=VersionKind.CHECKPOINT,
                     note="",
                     catalogue_hash=catalogue.hash,
@@ -739,7 +774,11 @@ def validated_drafts(
     checked: dict[str, validation.Validated] = {}
     for document in documents:
         issues, validated = _issues(
-            document.key, document.draft, document.draft_i18n, catalogue
+            document.key,
+            document.draft,
+            document.draft_i18n,
+            catalogue,
+            kept=validation.node_types(document.draft),
         )
         if validated is not None:
             issues = validation.check_before_release(
@@ -797,7 +836,11 @@ def check_publish(user: Any, *, keys: Iterable[str]) -> PublishCheck:
         documents = _publish_documents(wanted, lock=False)
         for document in documents:
             issues, validated = _issues(
-                document.key, document.draft, document.draft_i18n, catalogue
+                document.key,
+                document.draft,
+                document.draft_i18n,
+                catalogue,
+                kept=validation.node_types(document.draft),
             )
             if validated is not None:
                 issues = validation.check_before_release(

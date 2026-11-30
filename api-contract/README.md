@@ -107,6 +107,15 @@ proved safe by the same check.
 **A route nothing calls.** No consumer sends a request to it, so no order
 can break one.
 
+**A status the server always sent and the schema never declared.** A `204` on
+a delete, or a `202` where the schema declared a `200` the view never answered.
+No order passes the gate: Django first adds a success status (an error in
+`storefront-levels.txt`), storefront first has to drop one its document does
+not declare yet. The pull request must show that the response judge
+(`tests/response_contract.py`) receives that status in the suite, that the
+schema declared none such, and that the live consumers' routes never read the
+status or the body (or read a body of the same shape).
+
 **A declaration that never matched the body.** The schema declared a response
 field the server never sent (a comment's parent author declared as the full
 account while the body carried the public author). The consumer generates its

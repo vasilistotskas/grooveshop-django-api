@@ -30,6 +30,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import jsonschema
+from django.conf import settings
 from jsonschema.protocols import Validator
 
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -122,8 +123,20 @@ def _is_uri(value: object) -> bool:
     return True
 
 
-@cache
+#: The store's root URL conf, read when this module is imported: a test
+#: that overrides ``ROOT_URLCONF`` (the platform admin's) must not change
+#: what "the store's document" means.
+STORE_URLCONF = settings.ROOT_URLCONF
+
+
 def openapi_document(urlconf: str | None = None) -> dict:
+    """``_document`` for ``urlconf``, the store's when ``None``, so a call
+    that names the store's conf and one that does not share an entry."""
+    return _document(urlconf or STORE_URLCONF)
+
+
+@cache
+def _document(urlconf: str) -> dict:
     """The OpenAPI document ``manage.py spectacular`` writes for ``urlconf``
     (the store's root URL conf when ``None``), built once per process.
 

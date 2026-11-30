@@ -19,9 +19,13 @@ URL conf that served it, the store's or the platform host's:
 - **A documented status without a JSON body** (a 204, a redirect, a file)
   is judged for its media type: no content declared means an empty body,
   a declared media type means that ``Content-Type``.
-- **An error the operation does not declare** (any view can raise a 401, a
-  403, a 429 or a validation error; no operation lists a 405 or a 415) is
-  judged against the error contract, ``ApiError`` or ``ApiValidationError``;
+- **An error the operation does not declare** is judged against the error
+  contract, ``ApiError`` or ``ApiValidationError``, whatever its status
+  from 400 up: any view can raise a 401, a 403, a 429 or a validation
+  error, no operation lists a 405 or a 415, and a client reads an error body
+  generically, by its ``detail`` and ``code``, never by the status the
+  operation named. So an undeclared status is not a failure, a body outside
+  the contract is;
   under ``STRICT_PREFIXES`` (the builder) only a 401 or 403 may go
   undeclared.
   A 2xx or 3xx the operation does not declare fails: declare it.

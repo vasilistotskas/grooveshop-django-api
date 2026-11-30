@@ -144,7 +144,6 @@ serializers_config: SerializersConfig = {
         tags=["User Accounts"],
     ),
     "request_data_export": ActionConfig(
-        response=UserDataExportSerializer,
         responses={
             202: OpenApiResponse(
                 response=UserDataExportSerializer,
@@ -195,7 +194,6 @@ serializers_config: SerializersConfig = {
     ),
     "delete_account": ActionConfig(
         request=DeleteAccountRequestSerializer,
-        response=DeleteAccountResponseSerializer,
         responses={
             202: OpenApiResponse(
                 response=DeleteAccountResponseSerializer,

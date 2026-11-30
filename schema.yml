@@ -33301,18 +33301,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeleteAccountResponse'
-          description: ''
         '202':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteAccountResponse'
-          description: The erasure is queued
+          description: Η διαγραφή έχει μπει στην ουρά
   /api/v1/user/account/{id}/favourite_products:
     get:
       operationId: getUserAccountFavouriteProducts
@@ -33932,18 +33926,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserDataExport'
-          description: ''
         '202':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserDataExport'
-          description: The export is queued, or the one already in flight
+          description: Η εξαγωγή έχει μπει στην ουρά ή είναι ήδη σε εξέλιξη
   /api/v1/user/address:
     get:
       operationId: listUserAddress

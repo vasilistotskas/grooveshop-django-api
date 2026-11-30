@@ -103,9 +103,27 @@ def test_a_method_the_path_lacks_is_judged_as_the_error_contract(tally):
     assert tally.error_contract == 1
 
 
-def test_a_documented_method_is_not_left_out(tally):
+def test_a_method_the_path_does_not_document_answered_200_fails(tally):
     with pytest.raises(AssertionError, match="documents no such method"):
         check("DELETE", PUBLIC_SETTINGS, JsonResponse({}))
+
+
+def test_a_documented_204_that_carries_a_body_fails(tally):
+    with pytest.raises(AssertionError, match="documents none"):
+        check(
+            "DELETE",
+            "/api/v1/cart",
+            JsonResponse({"detail": "x"}, status=204),
+        )
+
+
+def test_a_file_of_an_undeclared_media_type_fails(tally):
+    with pytest.raises(AssertionError, match="and documents"):
+        check(
+            "GET",
+            "/api/v1/user/account/1/data_exports/1/download",
+            HttpResponse(b"x", content_type="text/csv"),
+        )
 
 
 def test_options_is_answered_for_every_route(tally):

@@ -3,6 +3,32 @@
 
 
 
+## v3.283.8 (2026-11-30)
+
+### Bug fixes
+
+* fix(api): declare the 204 and 202 statuses the API always sent, and judge every response against its schema (#879) ([`0daf9b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0daf9b369922ec95988ba0fe6ada219fe74bc820))
+
+* fix(api): declare the answers the suite found undeclared and judge them all ([`0daf9b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0daf9b369922ec95988ba0fe6ada219fe74bc820))
+
+* fix(api): declare only the statuses the account actions answer and accept the declared-status additions in the contract ([`0daf9b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0daf9b369922ec95988ba0fe6ada219fe74bc820))
+
+### Chores
+
+* chore(api): regenerate schema.yml ([`0daf9b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0daf9b369922ec95988ba0fe6ada219fe74bc820))
+
+* chore(i18n): add the account action response descriptions to the catalogues ([`0daf9b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0daf9b369922ec95988ba0fe6ada219fe74bc820))
+
+* chore(api-contract): expire the accepted status changes at the regenerated storefront patch ([`0daf9b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0daf9b369922ec95988ba0fe6ada219fe74bc820))
+
+### Testing
+
+* test(api): judge every response against the schema it is served from ([`0daf9b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0daf9b369922ec95988ba0fe6ada219fe74bc820))
+
+* test(api): read the platform URL conf before the suite removes it ([`0daf9b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0daf9b369922ec95988ba0fe6ada219fe74bc820))
+
+* test(api): count documented bodiless answers on their own and qualify the strict-prefix rule ([`0daf9b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0daf9b369922ec95988ba0fe6ada219fe74bc820))
+
 ## v3.283.7 (2026-11-30)
 
 ### Bug fixes

@@ -48,6 +48,7 @@ from tenant.serializers import (
     MerchantLegalIdentitySerializer,
     TenantAdminSerializer,
     TenantConfigSerializer,
+    TenantDestroyResultSerializer,
     TenantLifecycleStateSerializer,
     TenantSuspendRequestSerializer,
 )
@@ -373,6 +374,14 @@ class TenantAdminViewSet(viewsets.ModelViewSet):
         self._require_public_schema()
         return super().update(request, *args, **kwargs)
 
+    @extend_schema(
+        responses={200: TenantDestroyResultSerializer},
+        summary="Destroy a store",
+        description=(
+            "Erase a suspended store through the lifecycle path: its schema,"
+            " files and search indexes. Answers what was erased."
+        ),
+    )
     def destroy(self, request, *args, **kwargs):
         """Destroy a tenant through the SAME path as the admin action.
 

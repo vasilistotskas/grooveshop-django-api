@@ -21,7 +21,9 @@ URL conf that served it, the store's or the platform host's:
   a declared media type means that ``Content-Type``.
 - **An error the operation does not declare** (any view can raise a 401, a
   403, a 429 or a validation error; no operation lists a 405 or a 415) is
-  judged against the error contract, ``ApiError`` or ``ApiValidationError``.
+  judged against the error contract, ``ApiError`` or ``ApiValidationError``;
+  under ``STRICT_PREFIXES`` (the builder) only a 401 or 403 may go
+  undeclared.
   A 2xx or 3xx the operation does not declare fails: declare it.
 - **What no operation can judge** is listed once, with its reason, in
   ``OUTSIDE_THE_SCHEMA`` and ``ANSWERED_FOR_EVERY_ROUTE``. Anything else
@@ -54,6 +56,8 @@ from django.test import Client
 from django.urls import Resolver404, resolve
 from jsonschema.exceptions import best_match
 from rest_framework.status import (
+    HTTP_401_UNAUTHORIZED,
+    HTTP_403_FORBIDDEN,
     HTTP_404_NOT_FOUND,
     HTTP_405_METHOD_NOT_ALLOWED,
 )
@@ -81,6 +85,18 @@ ERROR_CONTRACT = {
 #: Methods DRF answers for every route (the metadata class, a body-less
 #: ``HEAD``) and no operation documents.
 ANSWERED_FOR_EVERY_ROUTE = frozenset({"OPTIONS", "HEAD"})
+
+#: Operations under these prefixes declare every status they answer, except
+#: 401 and 403 (answered by authentication before any view).
+STRICT_PREFIXES = ("/api/v1/builder/",)
+
+#: Statuses DRF answers before it looks for the view's method: the
+#: authentication and permission classes run first, so a method the path
+#: lacks is a 401 or 403 to a caller who may not use it, and a 405 to one
+#: who may.
+ANSWERED_BEFORE_THE_METHOD = frozenset(
+    {HTTP_401_UNAUTHORIZED, HTTP_403_FORBIDDEN, HTTP_405_METHOD_NOT_ALLOWED}
+)
 
 #: Routes the schema leaves out on purpose, each with why. A route that is
 #: not here and has no operation fails the request that reaches it.
@@ -299,7 +315,16 @@ def check(method: str, path: str, response) -> None:
     document = openapi_document(urlconf)
     operation = document["paths"][template].get(method.lower())
     declared = (operation or {}).get("responses", {}).get(str(status))
-    if declared is None and status == HTTP_405_METHOD_NOT_ALLOWED:
+    if (
+        declared is None
+        and template.startswith(STRICT_PREFIXES)
+        and status not in (HTTP_401_UNAUTHORIZED, HTTP_403_FORBIDDEN)
+    ):
+        raise AssertionError(
+            f"{method} {template} answered {status} "
+            f"({response.content[:500]!r}), which it does not declare"
+        )
+    if declared is None and status in ANSWERED_BEFORE_THE_METHOD:
         _judge_error_contract(method, path, response)
         return
     if operation is None:
@@ -309,6 +334,9 @@ def check(method: str, path: str, response) -> None:
         )
     schema = (declared or {}).get("content", {}).get("application/json", {})
     schema = schema.get("schema")
+    if schema is not None and schema.get("format") == "binary":
+        # A file the operation names as bytes, whatever its media type.
+        schema = None
     if schema is None:
         if status >= 400 and _is_json(response):
             _judge_error_contract(method, path, response)

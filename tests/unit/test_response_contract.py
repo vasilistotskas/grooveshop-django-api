@@ -216,6 +216,15 @@ def test_a_test_whose_call_did_not_pass_is_not_told_its_drift_is_gone(
     DRIFTS.met.add(("GET", HEALTH, 200))
 
 
+def test_an_undeclared_status_under_a_strict_prefix_fails(tally):
+    with pytest.raises(AssertionError, match="does not declare"):
+        check(
+            "GET",
+            "/api/v1/builder/media/7",
+            JsonResponse({"detail": "x", "code": "y"}, status=418),
+        )
+
+
 def test_a_path_with_no_route_that_is_answered_fails(tally):
     with pytest.raises(AssertionError, match="no route for it"):
         check("GET", "/api/v1/builder/nothing/here/at/all", HttpResponse())

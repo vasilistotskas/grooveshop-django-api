@@ -5,7 +5,7 @@ from copy import copy
 from django.conf import settings
 from rest_framework import serializers
 
-from tenant.enum import AIFeature
+from tenant.enum import AIFeature, SuspendedReason
 from tenant.models import Tenant, TenantDomain
 
 
@@ -472,6 +472,14 @@ class TenantAdminSerializer(serializers.ModelSerializer):
 
     domains = TenantDomainSerializer(many=True, read_only=True)
     ai_api_key_set = serializers.SerializerMethodField()
+    # Declared, not left to the model field: a store that is not suspended
+    # answers "", which a read-only model choice field leaves out of its
+    # enum.
+    suspended_reason = serializers.ChoiceField(
+        choices=SuspendedReason.choices,
+        allow_blank=True,
+        read_only=True,
+    )
 
     def get_ai_api_key_set(self, obj: Tenant) -> bool:
         return bool(obj.ai_api_key)
@@ -710,6 +718,14 @@ class TenantLifecycleStateSerializer(serializers.Serializer):
     suspended_reason = serializers.CharField(
         source="tenant.suspended_reason", allow_blank=True
     )
+
+
+class TenantDestroyResultSerializer(serializers.Serializer):
+    """What ``destroy_tenant`` erased."""
+
+    schema_name = serializers.CharField()
+    retention_until = serializers.DateField(allow_null=True)
+    indexes_dropped = serializers.IntegerField()
 
 
 class MerchantLegalIdentitySerializer(serializers.Serializer):

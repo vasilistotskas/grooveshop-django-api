@@ -1002,12 +1002,14 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
                     .values_list("price_currency", flat=True)
                     .distinct()
                 )
-                if items_total
+                if items_total is not None
                 else set()
             )
 
-        if not items_total:
-            if self.shipping_price:
+        if items_total is None:
+            # No lines: the order is in its shipping price's currency. A
+            # zero ``Money`` is falsy, so presence is ``is not None``.
+            if self.shipping_price is not None:
                 return Money(0, self.shipping_price.currency)
             return Money(0, default_currency)
 

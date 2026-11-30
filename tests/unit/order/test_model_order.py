@@ -216,3 +216,47 @@ def test_each_status_shortcut_filters_on_its_status(method, status):
     getattr(OrderQuerySet, method)(queryset)
 
     queryset.filter.assert_called_once_with(status=status)
+
+
+@pytest.mark.django_db
+class TestItemlessOrderCurrency:
+    """An order with no lines is in its shipping price's currency, zero
+    shipping included: a zero ``Money`` is falsy, so "is it set" is
+    ``is not None``, never truthiness."""
+
+    def _order(self):
+        from decimal import Decimal
+
+        from order.factories import OrderFactory
+
+        return OrderFactory(
+            num_order_items=0,
+            shipping_price=Money(Decimal("0.00"), "USD"),
+            payment_method_fee=Money(Decimal("0.00"), "USD"),
+            discount_amount=Money(Decimal("0.00"), "USD"),
+        )
+
+    def test_the_lines_total_carries_the_shipping_currency(self, settings):
+        settings.DEFAULT_CURRENCY = "EUR"
+
+        total = self._order().total_price_items
+
+        assert str(total.currency) == "USD"
+        assert total.amount == 0
+
+    def test_the_grand_total_is_priced_not_refused(self, settings):
+        settings.DEFAULT_CURRENCY = "EUR"
+        order = self._order()
+
+        assert str(order.grand_total.currency) == "USD"
+        assert order.calculate_order_total_amount().amount == 0
+
+    def test_the_breakdown_states_that_currency(self, settings):
+        from order.serializers.order import OrderDetailSerializer
+
+        settings.DEFAULT_CURRENCY = "EUR"
+
+        breakdown = OrderDetailSerializer().get_pricing_breakdown(self._order())
+
+        assert breakdown["currency"] == "USD"
+        assert breakdown["grand_total"] == 0

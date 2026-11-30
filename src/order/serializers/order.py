@@ -978,9 +978,7 @@ class OrderDetailSerializer(OrderSerializer):
             "loyalty_discount": loyalty,
             "gift_card_amount": gift_card,
             "grand_total": grand_total,
-            "currency": obj.total_price_items.currency.code
-            if obj.total_price_items
-            else "EUR",
+            "currency": obj.total_price_items.currency.code,
             "amount_due": obj.amount_due.amount,
             "remaining_amount": obj.remaining_amount.amount,
         }

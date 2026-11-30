@@ -10,6 +10,7 @@ from tests import response_contract
 from tests.response_contract import (
     CALL_PASSED,
     DRIFTS,
+    OUTSIDE_THE_SCHEMA,
     Tally,
     check,
     drift_gone_report,
@@ -59,39 +60,77 @@ def test_an_error_body_is_judged_too(tally):
         check("GET", PUBLIC_SETTINGS, JsonResponse({"detail": 1}, status=500))
 
 
-@pytest.mark.parametrize(
-    ("response", "reason"),
-    [
-        (
-            JsonResponse({}, status=418),
-            f"GET {PUBLIC_SETTINGS} 418: undocumented",
-        ),
-        (
-            HttpResponse("a,b", content_type="text/csv"),
-            f"GET {PUBLIC_SETTINGS} 200: no JSON body",
-        ),
-    ],
-)
-def test_what_cannot_be_judged_is_counted(tally, response, reason):
-    check("GET", PUBLIC_SETTINGS, response)
+def test_an_undeclared_error_is_judged_as_the_error_contract(tally):
+    check(
+        "GET",
+        PUBLIC_SETTINGS,
+        JsonResponse({"detail": "Slow down", "code": "throttled"}, status=429),
+    )
 
-    assert tally.not_judged == {reason: 1}
+    assert tally.error_contract == 1
     assert tally.validated == 0
+
+
+def test_an_undeclared_error_that_is_not_the_contract_fails(tally):
+    with pytest.raises(AssertionError, match="not the error contract"):
+        check("GET", PUBLIC_SETTINGS, JsonResponse({}, status=418))
+
+
+def test_an_undeclared_success_fails(tally):
+    with pytest.raises(AssertionError, match="does not declare"):
+        check("GET", PUBLIC_SETTINGS, JsonResponse({}, status=202))
+
+
+def test_a_body_where_json_is_documented_fails(tally):
+    with pytest.raises(AssertionError, match="documents JSON"):
+        check(
+            "GET",
+            PUBLIC_SETTINGS,
+            HttpResponse("a,b", content_type="text/csv"),
+        )
+
+
+def test_a_method_the_path_lacks_is_judged_as_the_error_contract(tally):
+    check(
+        "DELETE",
+        PUBLIC_SETTINGS,
+        JsonResponse(
+            {"detail": 'Method "DELETE" not allowed.', "code": "x"},
+            status=405,
+        ),
+    )
+
+    assert tally.error_contract == 1
+
+
+def test_a_documented_method_is_not_left_out(tally):
+    with pytest.raises(AssertionError, match="documents no such method"):
+        check("DELETE", PUBLIC_SETTINGS, JsonResponse({}))
+
+
+def test_options_is_answered_for_every_route(tally):
+    check("OPTIONS", PUBLIC_SETTINGS, JsonResponse({"name": "x"}))
+
+    assert tally.outside == {"OPTIONS: answered by DRF for every route": 1}
+
+
+def test_a_route_kept_out_of_the_schema_is_listed_with_its_reason(tally):
+    path = "/api/v1/health/live"
+    check("GET", path, HttpResponse("ok"))
+
+    assert list(tally.outside) == [f"{path}: {OUTSIDE_THE_SCHEMA[path]}"]
+
+
+def test_a_path_the_url_conf_does_not_route_is_a_404(tally):
+    check("GET", "/api/v1/nothing/here", HttpResponse(status=404))
+
+    assert tally.outside == {"no route: Django answered 404": 1}
 
 
 def test_a_path_outside_the_api_is_not_looked_at(tally):
     check("GET", "/admin/", HttpResponse("<html>"))
 
     assert tally == Tally()
-
-
-def test_an_undocumented_status_under_a_strict_prefix_fails(tally):
-    with pytest.raises(AssertionError, match="does not declare"):
-        check(
-            "GET",
-            "/api/v1/builder/media/7",
-            JsonResponse({}, status=418),
-        )
 
 
 HEALTH = "/api/v1/health"
@@ -177,8 +216,8 @@ def test_a_test_whose_call_did_not_pass_is_not_told_its_drift_is_gone(
     DRIFTS.met.add(("GET", HEALTH, 200))
 
 
-def test_a_builder_path_no_operation_fits_fails(tally):
-    with pytest.raises(AssertionError, match="no operation of the schema"):
+def test_a_path_with_no_route_that_is_answered_fails(tally):
+    with pytest.raises(AssertionError, match="no route for it"):
         check("GET", "/api/v1/builder/nothing/here/at/all", HttpResponse())
 
 

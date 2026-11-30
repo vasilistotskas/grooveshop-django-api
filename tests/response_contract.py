@@ -60,6 +60,11 @@ from rest_framework.status import (
 
 from tests.utils.openapi import judge, openapi_document
 
+#: The platform host's URL conf. ``tests/conftest.py`` removes the setting
+#: (the suite serves every request from ``ROOT_URLCONF``, which the platform
+#: tests override), so it is read here, when the module is imported.
+PLATFORM_URLCONF = settings.PUBLIC_SCHEMA_URLCONF
+
 #: The prefix every documented operation lives under.
 API_PREFIX = "/api/v1/"
 
@@ -369,7 +374,7 @@ def responses_match_the_schema():
     own document is built beside it.
     """
     openapi_document(settings.ROOT_URLCONF)
-    openapi_document(settings.PUBLIC_SCHEMA_URLCONF)
+    openapi_document(PLATFORM_URLCONF)
     Client.request = _checked_request
     yield
     Client.request = _original_request

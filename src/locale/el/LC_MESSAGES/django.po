@@ -15911,6 +15911,10 @@ msgstr "Αυτή η σελίδα συνδέεται από: %(documents)s."
 msgid "This payment method is not available for this store."
 msgstr "Αυτή η μέθοδος πληρωμής δεν είναι διαθέσιμη για αυτό το κατάστημα."
 
+#, python-format
+msgid "This payment was made in %(paid)s but the order is in %(expected)s, so it is not on the order's ledger. Refund it from the payment provider's dashboard."
+msgstr "Αυτή η πληρωμή έγινε σε %(paid)s αλλά η παραγγελία είναι σε %(expected)s, επομένως δεν υπάρχει στο καθολικό της παραγγελίας. Επιστρέψτε την από τον πίνακα ελέγχου του παρόχου πληρωμών."
+
 msgid "This payout is already reconciled."
 msgstr "Αυτή η απόδοση έχει ήδη συμφωνηθεί."
 

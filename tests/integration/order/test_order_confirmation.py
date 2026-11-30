@@ -228,7 +228,7 @@ class TestConfirmedWhenThePaymentSettles:
         for _ in range(2):
             outcome = _Applied()
             outcome.order = Order.objects.get(pk=order.pk)
-            announce_stripe_payment_applied(outcome, "pi_confirm")
+            announce_stripe_payment_applied(outcome)
 
         order.refresh_from_db()
         assert order.confirmed_at is not None
@@ -269,7 +269,7 @@ class TestConfirmedWhenThePaymentSettles:
 
         outcome = _Applied()
         outcome.order = Order.objects.get(pk=order.pk)
-        announce_stripe_payment_applied(outcome, "pi_retry")
+        announce_stripe_payment_applied(outcome)
 
         order.refresh_from_db()
         assert order.confirmed_at is not None
@@ -376,7 +376,7 @@ class TestAPaidOrderLeftUnconfirmedHealsItself:
                         "pi_heal", captured=order.calculate_order_total_amount()
                     )
                     assert not outcome.applied
-                    announce_stripe_payment_applied(outcome, "pi_heal")
+                    announce_stripe_payment_applied(outcome)
 
         _assert_told_once(publishers, order)
 

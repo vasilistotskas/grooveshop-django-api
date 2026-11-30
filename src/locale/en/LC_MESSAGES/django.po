@@ -15909,6 +15909,10 @@ msgstr "This page is linked from %(documents)s."
 msgid "This payment method is not available for this store."
 msgstr "This payment method is not available for this store."
 
+#, python-format
+msgid "This payment was made in %(paid)s but the order is in %(expected)s, so it is not on the order's ledger. Refund it from the payment provider's dashboard."
+msgstr "This payment was made in %(paid)s but the order is in %(expected)s, so it is not on the order's ledger. Refund it from the payment provider's dashboard."
+
 msgid "This payout is already reconciled."
 msgstr "This payout is already reconciled."
 

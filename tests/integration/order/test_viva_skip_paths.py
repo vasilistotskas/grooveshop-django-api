@@ -22,6 +22,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from djmoney.money import Money
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -106,6 +107,23 @@ class TestSkipsAreReportedAsSkips:
         assert AMOUNT_MISMATCH_FLAG in order.metadata
         assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
 
+    @pytest.mark.parametrize("amount", ["0", "-10.00"])
+    def test_an_amount_that_is_not_money_paid_in_books_nothing(self, amount):
+        """A zero or negative amount is no charge: the ledger holds only
+        positive rows, so it is refused and flagged like an unreadable one."""
+        order = _order()
+
+        with _verified(PaymentStatus.COMPLETED, amount):
+            outcome = handle_payment_created(
+                order, {"StatusId": "F"}, "txn-neg", cart=locked_cart(order)
+            )
+
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.PENDING
+        assert AMOUNT_MISMATCH_FLAG in order.metadata
+        assert not order.payment_transactions.exists()
+        assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
+
 
 class TestChargedOrderIsNotAutoCancelled:
     def test_the_mismatch_is_recorded_on_the_order(self):
@@ -120,8 +138,13 @@ class TestChargedOrderIsNotAutoCancelled:
         order.refresh_from_db()
         flag = order.metadata[AMOUNT_MISMATCH_FLAG]
         assert flag["transaction_id"] == "txn-1"
-        assert Decimal(flag["expected_amount"]) == expected
-        assert Decimal(flag["verified_amount"]) == expected - Decimal(2)
+        assert flag["provider"] == "viva_wallet"
+        assert flag["expected_amount"] == str(
+            order.calculate_order_total_amount()
+        )
+        assert flag["verified_amount"] == str(
+            Money(expected - Decimal(2), "EUR")
+        )
 
     def test_auto_cancel_leaves_a_charged_order_alone(self):
         from datetime import timedelta

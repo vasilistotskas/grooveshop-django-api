@@ -18,8 +18,9 @@ Differences from the Stripe path that are easy to miss:
   a service method. For 1796 (`handle_payment_created`), `apply_event` locks
   the order's cart first (`order.payments.cart_clear.lock_cart_for_order_id`,
   matching checkout's `Cart → Order` lock order) before locking the order row,
-  and `handle_payment_created` clears the order's lines from the locked cart
-  inside the same transaction (#839). The whole event runs inside one
+  and `handle_payment_created` reads and verifies the event, then settles it
+  through `PaymentSettlementService.settle_paid`, which clears the order's
+  lines from the locked cart inside the same transaction (#839). The whole event runs inside one
   ``select_for_update`` block, and no Viva call is made inside it: each
   event's ``EventRead`` (`_EVENT_HANDLERS` pairs each handler with one)
   retrieves what the handler needs before the lock (the transaction; for
@@ -84,9 +85,12 @@ explicit empty list says nobody paid. Every Viva amount is parsed by
 
 **Settlement is bound to the thing paid for.** A 1796 settles an order only
 when the verified transaction carries one of the order's own codes, states its
-currency and amount, and both are the order's; a transaction that states
-neither (or whose amount is unreadable) is refused and flagged, not settled on
-status alone. The gift-card branch (`_gift_card_payment_problem`) makes the
+currency and amount, and both are the order's. A transaction with no currency,
+or no readable positive amount (absent, unreadable, zero or negative), is refused and flagged, booking nothing: it is
+not a charge of ours. A positive amount in the order's currency outside the
+one-cent tolerance is a charge of ours, so it is booked on the ledger, and the
+order is flagged and not paid; one in another currency is flagged and booked
+nowhere. The gift-card branch (`_gift_card_payment_problem`) makes the
 same check against the purchase's own order code, currency and amount.
 
 **Refund webhook (1797, `_handle_reversal_created`).** The event's

@@ -117,6 +117,8 @@ class TestRefundWebhook:
             payment_id=pi,
             status=OrderStatus.DELIVERED,
             payment_status=PaymentStatus.COMPLETED,
+            # The ledger holds the order's own currency.
+            amount_due=Money(Decimal(0), expected.currency),
         )
         PaymentTransactionFactory(
             order=order,

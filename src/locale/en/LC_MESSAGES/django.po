@@ -5900,9 +5900,6 @@ msgstr "Filter by phone number"
 msgid "Filter by phone number (partial match)"
 msgstr "Filter by phone number (partial match)"
 
-msgid "Filter by place (case-insensitive)"
-msgstr "Filter by place (case-insensitive)"
-
 msgid "Filter by product ID"
 msgstr "Filter by product ID"
 
@@ -11237,6 +11234,9 @@ msgstr "Points Transactions"
 
 msgid "Points amount must be positive."
 msgstr "Points amount must be positive."
+
+msgid "Points can only be redeemed in the order's currency."
+msgstr "Points can only be redeemed in the order's currency."
 
 msgid "Points can only be redeemed on a pending order."
 msgstr "Points can only be redeemed on a pending order."
@@ -18891,6 +18891,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Filter by online payment methods"
 #~ msgstr "Filter by online payment methods"
+
+#~ msgid "Filter by place (case-insensitive)"
+#~ msgstr "Filter by place (case-insensitive)"
 
 #~ msgid "Flow Steps"
 #~ msgstr "Flow Steps"

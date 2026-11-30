@@ -163,7 +163,7 @@ class ConfirmAgentPaymentEndpointTestCase(APITestCase):
             {
                 "payment_id": "pi_agent_123",
                 "status": PaymentStatus.COMPLETED,
-                "amount": "47.50",
+                "amount": str(order.calculate_order_total_amount().amount),
                 "currency": str(settings.DEFAULT_CURRENCY),
                 "provider": "stripe",
             },
@@ -190,6 +190,54 @@ class ConfirmAgentPaymentEndpointTestCase(APITestCase):
         )
         self.assertEqual(token_kwarg["token"], SPT)
         self.assertEqual(token_kwarg["order_uuid"], str(order.uuid))
+
+    @override_settings(AGENT_STRIPE_DELEGATED_ENABLED=True)
+    @mock.patch("order.views.order.get_payment_provider")
+    def test_a_charge_advances_and_ships_the_order_once_with_its_webhook(
+        self, mock_get
+    ) -> None:
+        """The delegated charge is a payment-succeeded path like the others:
+        the order is PROCESSING, booked and shipped now, and the
+        ``payment_intent.succeeded`` that follows finds it settled."""
+        from order.enum.payment_transaction import PaymentTransactionKind
+        from order.payments.service import PaymentSettlementService
+
+        order = self._guest_stripe_order()
+        owed = order.calculate_order_total_amount()
+        mock_get.return_value.confirm_delegated_payment.return_value = (
+            True,
+            {
+                "payment_id": "pi_agent_once",
+                "status": PaymentStatus.COMPLETED,
+                "amount": str(owed.amount),
+                "currency": str(owed.currency),
+                "provider": "stripe",
+            },
+        )
+
+        with mock.patch(
+            "shipping.services.ShippingService.dispatch_create_shipment_task"
+        ) as dispatch:
+            response = self.client.post(
+                self._url(order), {"sharedPaymentToken": SPT}, format="json"
+            )
+            PaymentSettlementService.handle_payment_succeeded(
+                "pi_agent_once", captured=owed
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        order.refresh_from_db()
+        self.assertEqual(order.status, OrderStatus.PROCESSING)
+        self.assertEqual(order.payment_status, PaymentStatus.COMPLETED)
+        self.assertEqual(order.payment_method, "stripe_agent_spt")
+        self.assertIsNotNone(order.confirmed_at)
+        dispatch.assert_called_once()
+        self.assertEqual(
+            order.payment_transactions.filter(
+                kind=PaymentTransactionKind.CHARGE
+            ).count(),
+            1,
+        )
 
     @override_settings(AGENT_STRIPE_DELEGATED_ENABLED=True)
     @mock.patch("order.views.order.get_payment_provider")

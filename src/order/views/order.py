@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import logging
 from collections.abc import Mapping
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.http import FileResponse
 from django.utils.translation import gettext_lazy as _
+from djmoney.money import Money
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -99,11 +101,11 @@ from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments import payment_hold, settlement
 from order.payments.cart_clear import (
-    clear_locked_cart_for_order,
     lock_cart_for_order_id,
 )
 from order.payments.payment import (
     OpenPayment,
+    StripePaymentProvider,
     VivaWalletPaymentProvider,
     get_payment_provider,
     provider_supports,
@@ -1838,41 +1840,40 @@ class OrderViewSet(BaseModelViewSet):
             paid = payment_response["status"] == PaymentStatus.COMPLETED
             cart = lock_cart_for_order_id(order.pk) if paid else None
             locked = Order.objects.select_for_update().get(pk=order.pk)
-            if paid and PaymentSettlementService.is_payment_after_cancel(
-                locked
-            ):
-                # Canceled while the token was charged: the money is
-                # booked and staff are paged; the order stays canceled.
-                PaymentSettlementService.record_payment_after_cancel(
+            if paid:
+                # The same rule every paid event goes through, so the order
+                # advances, ships and is confirmed now and the
+                # ``payment_intent.succeeded`` that follows finds it settled.
+                PaymentSettlementService.settle_paid(
                     locked,
-                    payment_id=payment_response["payment_id"],
+                    provider_code=StripePaymentProvider.code,
                     payment_method="stripe_agent_spt",
-                )
-            elif paid:
-                was_paid = locked.payment_status == PaymentStatus.COMPLETED
-                locked.mark_as_paid(
                     payment_id=payment_response["payment_id"],
-                    payment_method="stripe_agent_spt",
+                    captured=Money(
+                        Decimal(payment_response["amount"]),
+                        payment_response["currency"],
+                    ),
+                    cart=cart,
+                    history_details={
+                        "payment_id": payment_response["payment_id"],
+                        "agent_delegated": True,
+                    },
+                    metadata={},
                 )
-                if not was_paid:
-                    clear_locked_cart_for_order(locked, cart)
-                # The webhook that follows is a backstop that may not
-                # come: confirmed now, once.
                 OrderLifecycleService.confirm(locked)
             else:
                 locked.payment_id = payment_response["payment_id"]
                 locked.save(update_fields=["payment_id"])
+                OrderHistory.log_payment_update(
+                    order=locked,
+                    previous_value={"payment_status": previous_payment_status},
+                    new_value={
+                        "payment_status": str(locked.payment_status),
+                        "payment_id": locked.payment_id or "",
+                        "agent_delegated": True,
+                    },
+                )
             order = locked
-
-        OrderHistory.log_payment_update(
-            order=order,
-            previous_value={"payment_status": previous_payment_status},
-            new_value={
-                "payment_status": str(order.payment_status),
-                "payment_id": order.payment_id or "",
-                "agent_delegated": True,
-            },
-        )
 
         response_serializer_class = self.get_response_serializer()
         response_serializer = response_serializer_class(data=payment_response)

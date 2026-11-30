@@ -18,7 +18,7 @@ DISPUTE
   Customer:          {{ order.first_name }} {{ order.last_name }} <{{ order.email }}>
 {% if order.payment_id %}  Payment reference: {{ order.payment_id }}
 {% endif %}  Order placed:      {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}
-  Order total:       {{ order.total_price }}
+  Order total:       {{ order.calculate_order_total_amount }}
 
 {% if not lost %}NEXT STEPS
   - Open the {{ provider_name }} dashboard, find dispute {{ dispute_id }}.

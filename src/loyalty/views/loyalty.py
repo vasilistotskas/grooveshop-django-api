@@ -246,6 +246,19 @@ class LoyaltyViewSet(BaseModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # An order has one currency, the one its lines are in: a discount
+        # stamped in another would be subtracted as the same number.
+        if currency != str(order.total_price_items.currency):
+            return Response(
+                {
+                    "detail": _(
+                        "Points can only be redeemed in the order's currency."
+                    ),
+                    "code": "currency_mismatch",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # Points pay for goods, never for shipping or a fee: the cap is
         # what the goods cost after the order's promotions, as checkout
         # caps it (``OrderQuoteService.quote``).

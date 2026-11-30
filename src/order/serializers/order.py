@@ -962,15 +962,12 @@ class OrderDetailSerializer(OrderSerializer):
         loyalty = obj.loyalty_discount.amount if obj.loyalty_discount else 0
         gift_card = obj.gift_card_amount.amount if obj.gift_card_amount else 0
 
-        # What the order totals to — discounts reduce it. ``amount_due``
-        # is what the customer owes after the gift-card portion too, and
-        # ``remaining_amount`` what of that is still to be paid (the whole
-        # of it until the payment settles). The Go gateway relays this
-        # payload to AI agents.
-        grand_total = max(
-            items_total + shipping_total + payment_fee - discount - loyalty,
-            0,
-        )
+        # ``Order.grand_total`` is what the order totals to, discounts
+        # taken off; ``amount_due`` is what the customer owes after the
+        # gift-card portion too, and ``remaining_amount`` what of that is
+        # still to be paid (the whole of it until the payment settles).
+        # The Go gateway relays this payload to AI agents.
+        grand_total = obj.grand_total.amount
 
         return {
             "items_subtotal": items_total,
@@ -981,9 +978,7 @@ class OrderDetailSerializer(OrderSerializer):
             "loyalty_discount": loyalty,
             "gift_card_amount": gift_card,
             "grand_total": grand_total,
-            "currency": obj.total_price_items.currency.code
-            if obj.total_price_items
-            else "EUR",
+            "currency": obj.total_price_items.currency.code,
             "amount_due": obj.amount_due.amount,
             "remaining_amount": obj.remaining_amount.amount,
         }

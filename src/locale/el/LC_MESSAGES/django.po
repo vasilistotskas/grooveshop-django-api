@@ -5905,9 +5905,6 @@ msgstr "Φίλτρο ανά αριθμό τηλεφώνου"
 msgid "Filter by phone number (partial match)"
 msgstr "Φίλτρο ανά αριθμό τηλεφώνου (μερική αντιστοίχιση)"
 
-msgid "Filter by place (case-insensitive)"
-msgstr "Φίλτρο ανά τοποθεσία (χωρίς διάκριση πεζών/κεφαλαίων)"
-
 msgid "Filter by product ID"
 msgstr "Φίλτρο ανά ID προϊόντος"
 
@@ -11244,6 +11241,9 @@ msgstr "Συναλλαγές Πόντων"
 
 msgid "Points amount must be positive."
 msgstr "Το ποσό πόντων πρέπει να είναι θετικό."
+
+msgid "Points can only be redeemed in the order's currency."
+msgstr "Οι πόντοι μπορούν να εξαργυρωθούν μόνο στο νόμισμα της παραγγελίας."
 
 msgid "Points can only be redeemed on a pending order."
 msgstr "Οι πόντοι μπορούν να εξαργυρωθούν μόνο σε παραγγελία σε εκκρεμότητα."
@@ -19153,6 +19153,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Filter by online payment status"
 #~ msgstr "Φίλτρο ανά κατάσταση online πληρωμής"
+
+#~ msgid "Filter by place (case-insensitive)"
+#~ msgstr "Φίλτρο ανά τοποθεσία (χωρίς διάκριση πεζών/κεφαλαίων)"
 
 #~ msgid "Filter items deleted after this date"
 #~ msgstr "Φίλτρο αντικειμένων που διαγράφηκαν μετά από αυτή την ημερομηνία"

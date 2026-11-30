@@ -3,6 +3,52 @@
 
 
 
+## v3.283.4 (2026-11-30)
+
+### Bug fixes
+
+* fix(order): book a Viva charge of another amount, then flag it ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* fix(order): a Viva amount that is not money paid in is refused, not booked ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* fix(order): one currency per order's ledger; a charge in another currency is flagged, never booked ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* fix(order): an agent's delegated-card payment settles through settle_paid, so it advances and ships ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* fix(order): keep every unbooked payment id, one note per refund or dispute, and the docs that said otherwise ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* fix(order): an agent's delegated charge that settles nothing is not reported as paid ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* fix(order): alert once per mismatched payment and match an unbooked event's note on its exact id ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* fix(order): skip the parent read of an unbooked payment's reversal, keep the amount of a currency-less Viva capture, assert exact values in the settle tests ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* fix(order): a payment alerted once is never alerted again, even after the order was decided ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* fix(order): a Viva transaction not completed is skipped before it can be flagged, and its flags state what Viva reported ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+### Chores
+
+* chore(api-contract): drop the expectedCartDigest overrides storefront v3.364.0 made unnecessary ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+### Documentation
+
+* docs(order): the settle rule every paid event goes through ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+### Refactoring
+
+* refactor(order): one settle rule for every paid event, one currency per order's ledger (#875) ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* refactor(order): one settle rule for a payment reported as made ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+### Testing
+
+* test(order): pin the outcome of a paid order across the three settle paths ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* test(order): pin how each settle path treats a charge in another currency ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
+* test(order): prove the settle's PROCESSING step queues no live status notification ([`a2b0547`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2b054799c5b9b73689c45132042351a3736dcb6))
+
 ## v3.283.3 (2026-11-30)
 
 ### Bug fixes

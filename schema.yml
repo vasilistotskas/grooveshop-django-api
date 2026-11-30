@@ -17565,15 +17565,6 @@ paths:
         schema:
           type: string
       - in: query
-        name: place
-        schema:
-          type: string
-        description: Φίλτρο ανά τοποθεσία (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: place_Icontains
-        schema:
-          type: string
-      - in: query
         name: recentOrders
         schema:
           oneOf:
@@ -20319,15 +20310,6 @@ paths:
         description: Φίλτρο ανά αριθμό τηλεφώνου
       - in: query
         name: phone_Icontains
-        schema:
-          type: string
-      - in: query
-        name: place
-        schema:
-          type: string
-        description: Φίλτρο ανά τοποθεσία (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: place_Icontains
         schema:
           type: string
       - in: query
@@ -44081,10 +44063,6 @@ components:
           type: string
           title: Τ.Κ.
           maxLength: 255
-        place:
-          type: string
-          title: Τόπος
-          maxLength: 255
         city:
           type: string
           title: Πόλη
@@ -44940,10 +44918,6 @@ components:
         zipcode:
           type: string
           title: Τ.Κ.
-          maxLength: 255
-        place:
-          type: string
-          title: Τόπος
           maxLength: 255
         city:
           type: string
@@ -45846,10 +45820,6 @@ components:
           type: string
           minLength: 1
           title: Τ.Κ.
-          maxLength: 255
-        place:
-          type: string
-          title: Τόπος
           maxLength: 255
         city:
           type: string
@@ -47843,10 +47813,6 @@ components:
           type: string
           minLength: 1
           title: Τ.Κ.
-          maxLength: 255
-        place:
-          type: string
-          title: Τόπος
           maxLength: 255
         city:
           type: string

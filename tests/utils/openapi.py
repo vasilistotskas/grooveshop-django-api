@@ -123,18 +123,21 @@ def _is_uri(value: object) -> bool:
 
 
 @cache
-def openapi_document() -> dict:
-    """The OpenAPI document ``manage.py spectacular`` writes, built once per
-    process.
+def openapi_document(urlconf: str | None = None) -> dict:
+    """The OpenAPI document ``manage.py spectacular`` writes for ``urlconf``
+    (the store's root URL conf when ``None``), built once per process.
 
     The command is this same call plus rendering
     (``drf_spectacular/management/commands/spectacular.py``), and CI fails a
-    change whose committed ``schema.yml`` differs from it. Shared by every
+    change whose committed ``schema.yml`` differs from it. The platform
+    host serves another URL conf (``settings.PUBLIC_SCHEMA_URLCONF``), whose
+    operations are in no committed file; ``tests/response_contract.py``
+    judges its answers against that conf's own document. Shared by every
     test: read it, never mutate it.
     """
     from drf_spectacular.settings import spectacular_settings
 
-    generator = spectacular_settings.DEFAULT_GENERATOR_CLASS()
+    generator = spectacular_settings.DEFAULT_GENERATOR_CLASS(urlconf=urlconf)
     return generator.get_schema(request=None, public=True)
 
 

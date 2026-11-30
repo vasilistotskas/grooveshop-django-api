@@ -3,6 +3,36 @@
 
 
 
+## v3.283.3 (2026-11-30)
+
+### Bug fixes
+
+* fix(builder): a stored block whose store feature is off no longer blocks saving its document (#874) ([`1c82e30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c82e306ba466b031b8af1b0539e784f4a1f7a27))
+
+* fix(builder): a stored block whose store feature is off no longer blocks saving its document (#873) ([`1c82e30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c82e306ba466b031b8af1b0539e784f4a1f7a27))
+
+### Documentation
+
+* docs(builder): offered_catalogue says introducing a feature-off block is refused; kept={} is deliberate in the rewrite ([`1c82e30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c82e306ba466b031b8af1b0539e784f4a1f7a27))
+
+### Testing
+
+* test(builder): an AI app's restore over a draft holding feature-off blocks, with a control ([`1c82e30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c82e306ba466b031b8af1b0539e784f4a1f7a27))
+
+## v3.283.2 (2026-11-29)
+
+### Documentation
+
+* docs(order): name the order admin package where admins are described ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+### Refactoring
+
+* refactor(order): split admin.py into an admin package (#871) ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+* refactor(order): split admin.py into an admin package (#574) ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+* refactor(order): import the admin modules by name, as product's admin package does (#574) ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
 ## v3.283.1 (2026-11-29)
 
 ### Refactoring

@@ -31,7 +31,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from builder import published
+from builder import published, validation
 from builder.errors import DocumentInvalid, Issue, NotFoundError
 from builder.models import BuilderDocument, BuilderPreviewLink, ReferenceKind
 from builder.services import (
@@ -131,7 +131,11 @@ def create(
         for key in wanted:
             document = documents[key]
             issues, validated = _issues(
-                key, document.draft, document.draft_i18n, catalogue
+                key,
+                document.draft,
+                document.draft_i18n,
+                catalogue,
+                kept=validation.node_types(document.draft),
             )
             problems.extend(replace(issue, document=key) for issue in issues)
             if validated is not None:

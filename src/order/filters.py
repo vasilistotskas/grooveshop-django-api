@@ -105,11 +105,6 @@ class OrderFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
     zipcode = filters.CharFilter(
         field_name="zipcode", help_text=_("Filter by zipcode")
     )
-    place = filters.CharFilter(
-        field_name="place",
-        lookup_expr="icontains",
-        help_text=_("Filter by place (case-insensitive)"),
-    )
     street = filters.CharFilter(
         field_name="street",
         lookup_expr="icontains",
@@ -271,7 +266,6 @@ class OrderFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
             "location_type": ["exact"],
             "city": ["exact", "icontains"],
             "zipcode": ["exact"],
-            "place": ["exact", "icontains"],
             "street": ["exact", "icontains"],
             "street_number": ["exact", "icontains"],
             "first_name": ["exact", "icontains"],

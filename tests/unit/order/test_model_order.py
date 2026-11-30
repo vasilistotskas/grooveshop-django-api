@@ -34,7 +34,6 @@ class OrderModelTestCase(TestCase):
         self.order.street_number = "123"
         self.order.city = "Test City"
         self.order.zipcode = "12345"
-        self.order.place = ""
         # Unsaved (no stored row), so ``clean()`` judges the address
         # against the country's postcode format.
         self.order.pk = None

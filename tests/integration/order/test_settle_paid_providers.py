@@ -254,13 +254,16 @@ class TestWhatTheOldPathsDidDifferently:
         order.refresh_from_db()
         assert order.metadata.get("suppress_status_ws_PROCESSING") is True
 
-    def test_the_customer_gets_one_confirmation_and_no_status_email(
+    def test_the_customer_gets_one_confirmation_and_no_status_notification(
         self, provider
     ):
+        """PENDING to PROCESSING is silent: the confirmation is the one
+        message, so no live status notification is queued either."""
         order = _order(
             pay_way=PayWayFactory.create_online_payment("stripe"),
             confirmed_at=None,
         )
+        assert order.user_id, "the live notification needs a user to go to"
 
         with (
             patch(DISPATCH),
@@ -270,7 +273,7 @@ class TestWhatTheOldPathsDidDifferently:
 
         tasks = [call.args[0].name for call in queued.call_args_list]
         assert tasks.count("order.tasks.send_order_confirmation_email") == 1
-        assert "order.tasks.send_order_status_update_email" not in tasks
+        assert "notify_order_status_changed_live" not in tasks
 
     def test_a_repeat_requests_no_second_shipment(self, provider):
         order = _order()

@@ -46,7 +46,10 @@ from order.enum.payment_transaction import (
     PaymentTransactionKind,
 )
 from order.enum.status import PaymentStatus
-from order.exceptions import PaymentStatusUnavailableError
+from order.exceptions import (
+    CurrencyMismatchError,
+    PaymentStatusUnavailableError,
+)
 from order.models.credit_allocation import CreditAllocation
 from order.models.payment_transaction import PaymentTransaction
 from order.models.pending_payment_fee import PendingPaymentFee
@@ -606,6 +609,13 @@ class PaymentLedger:
         """Write one ledger row. *sync* is off for a row whose effect on the
         overcharge flag is only known once its credit allocation is decided
         (a refund, a reversal): the caller syncs afterwards."""
+        # One currency per order: every sum below adds amounts without
+        # converting, so a row in another currency would be counted as if it
+        # were the order's.
+        if amount.currency != order.amount_due.currency:
+            raise CurrencyMismatchError(
+                paid=amount.currency, expected=order.amount_due.currency
+            )
         row, created = PaymentTransaction.objects.get_or_create(
             provider=provider,
             provider_reference=reference,

@@ -16,25 +16,18 @@ from djmoney.money import Money
 
 from order.enum.landed_payment import LandedPayment
 from order.enum.status import (
-    SETTLED_PAYMENT_STATUSES,
     OrderStatus,
     PaymentStatus,
 )
 from order.exceptions import PaymentStatusUnavailableError
-from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments import payment_hold
 from order.payments.cart_clear import (
-    clear_locked_cart_for_order,
     lock_cart_for_order_id,
 )
 from order.payments.payment import (
     StripePaymentProvider,
     money_from_minor_units,
-)
-from order.payments.payment_ledger import (
-    PAYMENT_AMOUNT_TOLERANCE,
-    PaymentLedger,
 )
 
 if TYPE_CHECKING:
@@ -82,146 +75,29 @@ def _settle_paid_checkout_session(
     captured: Money | None,
     cart: Cart | None,
 ) -> None:
-    from order.lifecycle.service import OrderLifecycleService
-    from order.payments.payment_events import publish_payment_status
     from order.payments.service import PaymentSettlementService
-    from shipping.services import ShippingService
 
-    order.metadata["stripe_checkout_session_id"] = session_id
-    order.metadata["stripe_payment_intent_id"] = payment_intent_id
-
-    # The money is in whatever state the order is. The
-    # ``payment_intent.succeeded`` event that follows records the
-    # same charge under the same key and changes nothing.
-    if captured is not None:
-        PaymentLedger.record_charge(
-            order,
-            amount=captured,
-            provider=StripePaymentProvider.code,
-            reference=payment_intent_id,
-        )
-
-    # Before the settled guard: a canceled order's payment is
-    # already settled, and behind the guard a real charge on it
-    # was dropped with a WARNING. Never ships (G0281).
-    if PaymentSettlementService.is_payment_after_cancel(order):
-        PaymentSettlementService.record_payment_after_cancel(
-            order,
-            payment_id=payment_intent_id,
-            payment_method="stripe",
-        )
-        publish_payment_status(order)
-        return
-
-    # A second payment on an order another PaymentIntent already
-    # paid: booked above, and ``PaymentLedger.sync_overcharge``
-    # told staff when it took the order past what it is for. The
-    # order keeps its first ``payment_id``.
-    if (
-        order.payment_status == PaymentStatus.COMPLETED
-        and order.payment_id
-        and order.payment_id != payment_intent_id
-    ):
-        logger.error(
-            "PaymentIntent %s is a second payment on order %s, "
-            "already paid by %s: recorded in the ledger, order "
-            "left as it is",
-            payment_intent_id,
-            order.id,
-            order.payment_id,
-        )
-        order.save(update_fields=["metadata"])
-        return
-
-    # Already settled by this very payment: a redelivery, or the webhook of a
-    # payment ``settle_landed_payment`` read back from Stripe before it
-    # arrived. Writing it again would log it, ship it and confirm it twice.
-    if (
-        order.payment_status == PaymentStatus.COMPLETED
-        and order.payment_id == payment_intent_id
-    ):
-        logger.info(
-            "Checkout session %s of order %s is already settled",
-            session_id,
-            order.id,
-        )
-        order.save(update_fields=["metadata"])
-        return
-
-    # Settled-state guard: Stripe does not guarantee event
-    # delivery order, so a delayed checkout.session.completed
-    # must never un-refund / un-cancel an order that already
-    # reached a settled financial state. Mirrors
-    # PaymentSettlementService.handle_payment_succeeded.
-    # COMPLETED is excluded on purpose: a "paid" event landing on
-    # an already-completed order is a redelivery, and processing
-    # it again is a harmless no-op rather than a regression.
-    if order.payment_status in (
-        SETTLED_PAYMENT_STATUSES - {PaymentStatus.COMPLETED}
-    ):
-        logger.warning(
-            "Ignoring checkout.session.completed for order %s: "
-            "payment_status already %s",
-            order.id,
-            order.payment_status,
-        )
-        # Persist the webhook_processed flag set above so a
-        # Stripe redelivery short-circuits on the idempotency
-        # check instead of re-running this guard (harmless, but
-        # avoids duplicate warning logs on every retry).
-        order.save(update_fields=["metadata"])
-        return
-
-    # What Stripe collected must be what the order is for: a
-    # session paid for another amount settles nothing.
-    expected = order.calculate_order_total_amount()
-    if captured is not None and (
-        captured.currency != expected.currency
-        or abs(captured.amount - expected.amount) > PAYMENT_AMOUNT_TOLERANCE
-    ):
-        PaymentSettlementService.flag_payment_mismatch(
-            order,
-            payment_id=payment_intent_id,
-            provider=StripePaymentProvider.code,
-            observed=captured,
-            expected=expected,
-        )
-        publish_payment_status(order)
-        return
-
-    previous_payment_status = order.payment_status
-    order.mark_as_paid(payment_id=payment_intent_id, payment_method="stripe")
-    order.save(update_fields=["metadata"])
-    if previous_payment_status != PaymentStatus.COMPLETED:
-        clear_locked_cart_for_order(order, cart)
-
-    OrderHistory.log_payment_update(
-        order=order,
-        previous_value={"payment_status": previous_payment_status},
-        new_value={
-            "payment_status": PaymentStatus.COMPLETED,
+    # Booked whatever state the order is in; the ``payment_intent.succeeded``
+    # event that follows records the same charge under the same key and
+    # changes nothing. Stripe's guidance is to fulfil hosted Checkout
+    # Sessions on ``checkout.session.completed`` (not on the intent's
+    # event), so the shipment is requested here too: idempotent on the
+    # shipment row.
+    PaymentSettlementService.settle_paid(
+        order,
+        provider_code=StripePaymentProvider.code,
+        payment_method="stripe",
+        payment_id=payment_intent_id,
+        captured=captured,
+        cart=cart,
+        history_details={
             "payment_id": payment_intent_id,
             "checkout_session_id": session_id,
         },
-    )
-
-    if order.status == OrderStatus.PENDING:
-        OrderLifecycleService.update_order_status(order, OrderStatus.PROCESSING)
-
-    # Stripe's guidance is to fulfil hosted Checkout Sessions on
-    # checkout.session.completed (not payment_intent.succeeded).
-    # Dispatch the courier task here so a Stripe-Checkout order
-    # isn't left paid-but-never-shipped when the PaymentIntent
-    # event's payment_id lookup races/misses. Idempotent on the
-    # shipment row; wrapped in on_commit by ShippingService.
-    ShippingService.dispatch_create_shipment_task(order)
-
-    publish_payment_status(order)
-
-    logger.info(
-        "Order %s marked as paid via checkout session %s",
-        order.id,
-        session_id,
+        metadata={
+            "stripe_checkout_session_id": session_id,
+            "stripe_payment_intent_id": payment_intent_id,
+        },
     )
 
 

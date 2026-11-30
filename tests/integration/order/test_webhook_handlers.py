@@ -157,9 +157,13 @@ class TestHandleStripePaymentSucceeded:
 
         mock_email.assert_not_called()
 
-    def test_successful_payment_logs_order_history(self, mock_djstripe_event):
+    def test_the_receiver_leaves_the_payment_history_to_the_settlement(
+        self, mock_djstripe_event
+    ):
         """
-        Test that successful payment creates OrderHistory entry.
+        The payment's history row is written by the settlement
+        (``PaymentSettlementService.settle_paid``), once, whichever provider
+        paid: the receiver adds none of its own.
         """
         # Setup
         payment_intent_id = "pi_test_123456"
@@ -187,18 +191,10 @@ class TestHandleStripePaymentSucceeded:
                 sender=None, event=mock_djstripe_event
             )
 
-        # Verify OrderHistory was created
-        history_entries = OrderHistory.objects.filter(order=order).order_by(
-            "-created_at"
-        )
-        assert history_entries.count() == initial_history_count + 1
-
-        latest_entry = history_entries.first()
-        assert latest_entry.previous_value == {
-            "payment_status": PaymentStatus.PENDING
-        }
+        # The settlement is mocked, so nothing wrote a PAYMENT row.
         assert (
-            latest_entry.new_value["payment_status"] == PaymentStatus.COMPLETED
+            OrderHistory.objects.filter(order=order).count()
+            == initial_history_count
         )
 
     def test_idempotency_prevents_duplicate_processing(

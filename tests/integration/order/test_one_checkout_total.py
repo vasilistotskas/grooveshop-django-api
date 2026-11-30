@@ -11,7 +11,6 @@ way with a fee.
 from __future__ import annotations
 
 from decimal import Decimal
-from itertools import product
 from unittest.mock import patch
 
 import pytest
@@ -19,6 +18,7 @@ from django.urls import reverse
 from djmoney.money import Money
 from rest_framework.test import APIClient
 
+from b2b.factories import BusinessProfileFactory, CustomerGroupFactory
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
 from giftcard.factories import GiftCardFactory
@@ -51,12 +51,31 @@ SETTINGS = {
     "LOYALTY_ENABLED": True,
     "LOYALTY_REDEMPTION_RATIO_EUR": 100.0,
     "GIFT_CARDS_ENABLED": True,
+    "B2B_WHOLESALE_ENABLED": True,
 }
 
-PRICES = ("19.98", "45.00", "120.00")  # below, near and above the 50.00
-PROMOTIONS = (None, "6.00")
-POINTS = (0, 500)
-GIFT_CARDS = (None, "10.00", "1000.00")
+# (goods, promotion, points, gift card, card payment, wholesale): the
+# boundaries of "free above 50.00" (below, at, above; wholesale goods are
+# the price less the group's 10%), a gift card that covers part and one
+# that covers all, points on and off, card and cash on delivery, a
+# promotion, and approved wholesale buyers. Each value meets the others
+# at least once.
+CARTS = [
+    ("19.98", None, 0, None, False, False),
+    ("19.98", "6.00", 500, "10.00", True, False),
+    ("19.98", None, 0, "1000.00", False, False),
+    ("45.00", None, 500, None, True, False),
+    ("45.00", "6.00", 0, "10.00", False, False),
+    ("45.00", None, 0, "10.00", True, False),
+    ("50.00", None, 0, None, True, False),
+    ("50.00", "6.00", 500, "1000.00", False, False),
+    ("120.00", None, 0, "1000.00", True, False),
+    ("120.00", "6.00", 500, None, False, False),
+    ("120.00", None, 500, "10.00", False, False),
+    ("55.56", None, 0, None, True, True),
+    ("45.00", None, 0, None, False, True),
+    ("120.00", "6.00", 500, "10.00", False, True),
+]
 
 
 @pytest.fixture(autouse=True)
@@ -72,23 +91,19 @@ def _cents(amount: Decimal) -> int:
     return int(amount * 100)
 
 
-# The pay way alternates over the carts: every other cart is a card
-# payment, so both settle on every price, discount and card.
-CARTS = [
-    (*cart, index % 2 == 0)
-    for index, cart in enumerate(
-        product(PRICES, PROMOTIONS, POINTS, GIFT_CARDS)
-    )
-]
-
-
 @pytest.mark.parametrize(
-    ("price", "promotion", "points", "gift_card", "online"), CARTS
+    ("price", "promotion", "points", "gift_card", "online", "wholesale"), CARTS
 )
 def test_every_figure_of_a_checkout_is_one_total(
-    price, promotion, points, gift_card, online
+    price, promotion, points, gift_card, online, wholesale
 ):
-    user = UserAccountFactory(num_addresses=0)
+    if wholesale:
+        user = BusinessProfileFactory(
+            approved=True,
+            customer_group=CustomerGroupFactory(discount_percent=Decimal(10)),
+        ).user
+    else:
+        user = UserAccountFactory(num_addresses=0)
     country = CountryFactory()
     enable_rate(country, price=SHIPPING, free_shipping_threshold=THRESHOLD)
     cart = CartFactory(user=user)

@@ -10,11 +10,14 @@ way with a fee.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from djmoney.money import Money
 from rest_framework.test import APIClient
 
@@ -31,7 +34,6 @@ from product.factories import ProductFactory
 from promotion.enum import BenefitType, PromotionTrigger
 from promotion.factories import PromotionFactory
 from tests.utils.checkout import priced
-from tests.utils.fake_stripe import fake_stripe
 from tests.utils.legal import checkout_acceptance
 from tests.utils.shipping import enable_rate
 from user.factories import UserAccountFactory
@@ -87,8 +89,62 @@ def _features_on():
         yield
 
 
+@pytest.fixture(autouse=True)
+def _stripe_configured():
+    with (
+        patch(
+            "tenant.credentials.stripe_credentials",
+            return_value={
+                "secret_key": "sk_test_dummy",
+                "publishable_key": "pk_test_dummy",
+                "live_mode": False,
+            },
+        ),
+        patch(
+            "pay_way.services.PayWayService.is_provider_configured",
+            return_value=True,
+        ),
+    ):
+        yield
+
+
 def _cents(amount: Decimal) -> int:
     return int(amount * 100)
+
+
+def _stripe_charge(client, order) -> int:
+    """The cents the order's hosted Stripe checkout asks the shopper for,
+    as the storefront opens it (``create_checkout_session``): the item
+    line plus the shipping line Stripe adds to it."""
+    sent: list[dict] = []
+
+    def create(**params):
+        sent.append(params)
+        return SimpleNamespace(
+            id="cs_test_1",
+            url="https://checkout.stripe.test/cs_test_1",
+            expires_at=int((timezone.now() + timedelta(hours=2)).timestamp()),
+        )
+
+    with (
+        patch("order.payments.payment.stripe.checkout.Session.create", create),
+    ):
+        response = client.post(
+            reverse("order-create-checkout-session", kwargs={"pk": order.pk}),
+            {
+                "successUrl": "https://shop.example/ok",
+                "cancelUrl": "https://shop.example/no",
+            },
+            format="json",
+        )
+    assert response.status_code == 200, response.content
+    [params] = sent
+    [line] = params["line_items"]
+    shipping = sum(
+        option["shipping_rate_data"]["fixed_amount"]["amount"]
+        for option in params.get("shipping_options", [])
+    )
+    return line["price_data"]["unit_amount"] + shipping
 
 
 @pytest.mark.parametrize(
@@ -160,35 +216,33 @@ def test_every_figure_of_a_checkout_is_one_total(
     client = APIClient()
     client.force_authenticate(user=user)
 
-    with fake_stripe() as stripe:
-        quote = client.post(
-            reverse("cart-quote"),
-            {
-                "pay_way_id": pay_way.id,
-                "shipping_kind": "home_delivery",
-                "country_id": country.alpha_2,
-                "email": address["email"],
-                **({"loyalty_points_to_redeem": points} if points else {}),
-                **({"gift_card_codes": codes} if codes else {}),
-            },
-            format="json",
-            HTTP_X_CART_ID=str(cart.uuid),
-        )
-        assert quote.status_code == 200, quote.content
-        quote = quote.json()
+    quote = client.post(
+        reverse("cart-quote"),
+        {
+            "pay_way_id": pay_way.id,
+            "shipping_kind": "home_delivery",
+            "country_id": country.alpha_2,
+            "email": address["email"],
+            **({"loyalty_points_to_redeem": points} if points else {}),
+            **({"gift_card_codes": codes} if codes else {}),
+        },
+        format="json",
+        HTTP_X_CART_ID=str(cart.uuid),
+    )
+    assert quote.status_code == 200, quote.content
+    quote = quote.json()
 
-        order = CheckoutService.create_order_from_cart(
-            **priced(
-                legal_acceptance=checkout_acceptance(),
-                cart=cart,
-                shipping_address=address,
-                pay_way=pay_way,
-                user=user,
-                loyalty_points_to_redeem=points or None,
-                gift_card_codes=codes,
-            )
+    order = CheckoutService.create_order_from_cart(
+        **priced(
+            legal_acceptance=checkout_acceptance(),
+            cart=cart,
+            shipping_address=address,
+            pay_way=pay_way,
+            user=user,
+            loyalty_points_to_redeem=points or None,
+            gift_card_codes=codes,
         )
-        intents = list(stripe.intents.values())
+    )
 
     detail = client.get(reverse("order-detail", args=[order.pk]))
     assert detail.status_code == 200, detail.content
@@ -199,9 +253,8 @@ def test_every_figure_of_a_checkout_is_one_total(
     assert order.calculate_order_total_amount().amount == due
     assert Decimal(str(breakdown["amountDue"])) == due
     assert Decimal(str(detail.json()["amountDue"])) == due
-    if intents and due > 0:
-        [intent] = intents
-        assert intent.amount == _cents(due)
+    if online and due > 0:
+        assert _stripe_charge(client, order) == _cents(due)
     # The breakdown's total is the quote's, less the points, as the order
     # states it: gift cards are payment, not a discount.
     assert Decimal(str(breakdown["grandTotal"])) == Decimal(

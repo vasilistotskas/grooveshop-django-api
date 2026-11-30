@@ -1257,8 +1257,8 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         return Money(max(Decimal(0), total.amount - discounts), total.currency)
 
     def calculate_order_total_amount(self) -> Money:
-        """What the customer actually owes: line items + extras, minus
-        any loyalty redemption.
+        """What the customer actually owes: ``grand_total`` less the
+        gift-card portion.
 
         This is the ONE amount the shopper is charged, the order-create
         verification compares against, and the payment webhooks check.
@@ -1266,11 +1266,8 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         charge site read the undiscounted ``total_price``: a shopper who
         spent 500 points for EUR 5 off a EUR 50 cart saw EUR 45 in the
         sidebar, had the points burnt, and was charged EUR 50 by both
-        Stripe and Viva — and the webhook amount guard, reading the same
-        undiscounted figure, endorsed the overcharge instead of catching
-        it. Cash on delivery disagreed and collected the discounted
-        figure, which is what made it a bug rather than a pricing
-        policy.
+        Stripe and Viva. Every charge site reads this method, and the
+        webhook amount guard compares a capture with it.
 
         Kept separate from ``total_price`` so the discounts stay
         visible lines rather than being folded into the subtotal.

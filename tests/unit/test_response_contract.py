@@ -108,6 +108,14 @@ def test_a_method_the_path_does_not_document_answered_200_fails(tally):
         check("DELETE", PUBLIC_SETTINGS, JsonResponse({}))
 
 
+def test_a_documented_empty_answer_is_counted_on_its_own(tally):
+    check("DELETE", "/api/v1/cart", HttpResponse(status=204))
+
+    assert tally.no_json_body == 1
+    assert tally.validated == 0
+    assert tally.error_contract == 0
+
+
 def test_a_documented_204_that_carries_a_body_fails(tally):
     with pytest.raises(AssertionError, match="documents none"):
         check(

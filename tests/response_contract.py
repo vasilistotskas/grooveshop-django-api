@@ -41,7 +41,8 @@ URL conf that served it, the store's or the platform host's:
   gone, take the marker off.
 
 The terminal summary counts the responses judged against an operation,
-against the error contract, and answered outside the schema (``-v`` lists
+against the error contract, as a documented answer with no JSON body (an
+empty 204 or redirect, a file), and answered outside the schema (``-v`` lists
 those by reason).
 """
 
@@ -124,17 +125,20 @@ class Tally:
 
     validated: int = 0
     error_contract: int = 0
+    no_json_body: int = 0
     outside: Counter[str] = field(default_factory=Counter)
 
     def merge(self, other: dict[str, Any]) -> None:
         self.validated += other["validated"]
         self.error_contract += other["error_contract"]
+        self.no_json_body += other["no_json_body"]
         self.outside.update(other["outside"])
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "validated": self.validated,
             "error_contract": self.error_contract,
+            "no_json_body": self.no_json_body,
             "outside": dict(self.outside),
         }
 
@@ -346,6 +350,7 @@ def check(method: str, path: str, response) -> None:
             _judge_error_contract(method, path, response)
         elif declared is not None:
             _check_undeclared_body(method, path, status, declared, response)
+            TALLY.no_json_body += 1
         else:
             raise AssertionError(
                 f"{method} {template} answered {status} "
@@ -477,11 +482,17 @@ def pytest_testnodedown(node, error):
 def pytest_terminal_summary(terminalreporter, config):
     if hasattr(config, "workeroutput"):
         return
-    if not (TALLY.validated or TALLY.error_contract or TALLY.outside):
+    if not (
+        TALLY.validated
+        or TALLY.error_contract
+        or TALLY.no_json_body
+        or TALLY.outside
+    ):
         return
     terminalreporter.write_line(
         f"API responses judged against the schema: {TALLY.validated}; "
         f"against the error contract: {TALLY.error_contract}; "
+        f"as documented bodiless or file answers: {TALLY.no_json_body}; "
         f"answered outside the schema: {TALLY.outside.total()} "
         "(-v lists them)"
     )

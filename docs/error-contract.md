@@ -60,7 +60,9 @@ where the serializer nests:
   every JSON error body a test receives: against the operation's own schema
   where it documents that status, otherwise against `ApiError` or
   `ApiValidationError` (any view can raise one). No operation documents a 405
-  or 415; the handler sends the same `{detail, code}` for them.
+  or 415; the handler sends the same `{detail, code}` for them. Under
+  `STRICT_PREFIXES` (`/api/v1/builder/`) an undeclared status other than
+  401/403 fails before its body is judged.
 
 ## Raising one
 

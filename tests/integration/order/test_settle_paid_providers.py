@@ -27,6 +27,7 @@ from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_checkout_session
 from order.payments.viva_settlement import handle_payment_created
 from order.webhooks.stripe import announce_stripe_payment_applied
+from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
 from tests.utils.viva import verified_payment
 
@@ -34,6 +35,7 @@ pytestmark = pytest.mark.django_db
 
 PAYMENT_ID = "pay_settle_1"
 DISPATCH = "shipping.services.ShippingService.dispatch_create_shipment_task"
+DISPATCH_ON_COMMIT = "order.signals.handlers.dispatch_on_commit"
 
 #: provider -> (``Order.payment_method`` written, ledger provider code)
 PROVIDERS = {
@@ -105,6 +107,10 @@ class TestTheSameOutcomeForEveryProvider:
     def test_the_order_is_paid_and_processing(self, provider):
         order = _order()
         method, _ = PROVIDERS[provider]
+        # ``amount_due`` is the total copied at creation; settlement keeps it.
+        owed = order.calculate_order_total_amount()
+        order.amount_due = owed
+        order.save(update_fields=["amount_due"])
 
         with patch(DISPATCH):
             SETTLE[provider](order)
@@ -114,7 +120,7 @@ class TestTheSameOutcomeForEveryProvider:
         assert order.status == OrderStatus.PROCESSING
         assert order.payment_id == PAYMENT_ID
         assert order.payment_method == method
-        assert order.amount_due
+        assert order.amount_due == owed
         assert order.confirmed_at is not None
 
     def test_the_charge_is_on_the_ledger_once(self, provider):
@@ -177,17 +183,24 @@ class TestTheSameOutcomeForEveryProvider:
         order = _order(
             status=OrderStatus.CANCELED, payment_status=PaymentStatus.CANCELED
         )
+        _, ledger_provider = PROVIDERS[provider]
+        owed = order.calculate_order_total_amount()
 
         with patch(DISPATCH) as dispatch, patch("emails.send.send_email"):
             SETTLE[provider](order)
 
         order.refresh_from_db()
         assert order.status == OrderStatus.CANCELED
-        assert "payment_after_cancel" in order.metadata
+        assert order.metadata["payment_after_cancel"]["payment_id"] == (
+            PAYMENT_ID
+        )
         dispatch.assert_not_called()
-        assert order.payment_transactions.filter(
+        [charge] = order.payment_transactions.filter(
             kind=PaymentTransactionKind.CHARGE
-        ).exists()
+        )
+        assert charge.provider == ledger_provider
+        assert charge.provider_reference == PAYMENT_ID
+        assert charge.amount == owed
 
     def test_a_refunded_order_is_not_paid_again(self, provider):
         order = _order(
@@ -240,6 +253,24 @@ class TestWhatTheOldPathsDidDifferently:
 
         order.refresh_from_db()
         assert order.metadata.get("suppress_status_ws_PROCESSING") is True
+
+    def test_the_customer_gets_one_confirmation_and_no_status_email(
+        self, provider
+    ):
+        order = _order(
+            pay_way=PayWayFactory.create_online_payment("stripe"),
+            confirmed_at=None,
+        )
+
+        with (
+            patch(DISPATCH),
+            patch(DISPATCH_ON_COMMIT) as queued,
+        ):
+            SETTLE[provider](order)
+
+        tasks = [call.args[0].name for call in queued.call_args_list]
+        assert tasks.count("order.tasks.send_order_confirmation_email") == 1
+        assert "order.tasks.send_order_status_update_email" not in tasks
 
     def test_a_repeat_requests_no_second_shipment(self, provider):
         order = _order()
@@ -297,10 +328,13 @@ class TestWhatTheOldPathsDidDifferently:
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING
-        booked = order.payment_transactions.filter(
+        assert order.metadata[AMOUNT_MISMATCH_FLAG]["transaction_id"] == (
+            PAYMENT_ID
+        )
+        [booked] = order.payment_transactions.filter(
             kind=PaymentTransactionKind.CHARGE
-        ).exists()
-        assert booked
+        )
+        assert booked.amount == short
 
 
 class TestAChargeInAnotherCurrency:

@@ -85,10 +85,12 @@ explicit empty list says nobody paid. Every Viva amount is parsed by
 
 **Settlement is bound to the thing paid for.** A 1796 settles an order only
 when the verified transaction carries one of the order's own codes, states its
-currency and amount, and both are the order's. A transaction that states
-neither (or whose amount is unreadable) is refused and flagged, booking
-nothing: it is not a charge of ours. One for a different amount is a charge of
-ours, so it is booked on the ledger, and the order is flagged and not paid. The gift-card branch (`_gift_card_payment_problem`) makes the
+currency and amount, and both are the order's. A transaction with no currency,
+or no readable positive amount (absent, unreadable, zero or negative), is refused and flagged, booking nothing: it is
+not a charge of ours. A positive amount in the order's currency outside the
+one-cent tolerance is a charge of ours, so it is booked on the ledger, and the
+order is flagged and not paid; one in another currency is flagged and booked
+nowhere. The gift-card branch (`_gift_card_payment_problem`) makes the
 same check against the purchase's own order code, currency and amount.
 
 **Refund webhook (1797, `_handle_reversal_created`).** The event's

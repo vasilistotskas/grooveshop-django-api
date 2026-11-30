@@ -80,3 +80,17 @@ def test_a_transaction_missing_either_is_refused_and_flagged(order, overrides):
         "the customer was charged: the order is flagged, not auto-canceled"
     )
     alert.assert_called_once()
+
+
+def test_a_missing_currency_flag_keeps_the_amount_viva_stated(order):
+    owed = order.calculate_order_total_amount()
+
+    with patch("emails.send.send_email"):
+        _deliver(order, currency=None)
+
+    order.refresh_from_db()
+    flag = order.metadata[AMOUNT_MISMATCH_FLAG]
+    assert flag["verified_amount"] == (
+        f"{float(owed.amount)} (no currency stated)"
+    )
+    assert flag["expected_amount"] == str(owed)

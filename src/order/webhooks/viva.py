@@ -1868,6 +1868,7 @@ def _read_reversal(order, event_data, transaction_id):
         read
         and _is_viva_transaction_id(parent_id)
         and not viva_settlement.ledger_charge(order, parent_id)
+        and not payment_left_unbooked(order, parent_id)
         and _verify_viva_reversal(
             f"order {order.id}",
             transaction_id,

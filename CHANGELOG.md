@@ -3,6 +3,12 @@
 
 
 
+## v3.283.6 (2026-11-30)
+
+### Refactoring
+
+* refactor(order): drop the order_order.place column (#877) ([`990372d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/990372d3fe68215724dc93373fa133168a82f424))
+
 ## v3.283.5 (2026-11-30)
 
 ### Documentation

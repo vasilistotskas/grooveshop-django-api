@@ -3,6 +3,30 @@
 
 
 
+## v3.283.7 (2026-11-30)
+
+### Bug fixes
+
+* fix(checkout): the charged-amount test opens the real payment; a redemption keeps the order's currency; the dispute alert states the amount owed ([`117a38d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/117a38da2ce860249d24aaca8310cf3eb494d6d6))
+
+* fix(order): an order without lines takes its shipping price's currency, zero included ([`117a38d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/117a38da2ce860249d24aaca8310cf3eb494d6d6))
+
+### Chores
+
+* chore(i18n): catalogue the loyalty redemption currency refusal ([`117a38d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/117a38da2ce860249d24aaca8310cf3eb494d6d6))
+
+### Refactoring
+
+* refactor(checkout): one Order.grand_total for the charged amount and the price breakdown (#878) ([`117a38d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/117a38da2ce860249d24aaca8310cf3eb494d6d6))
+
+* refactor(checkout): the pricing breakdown and the charged amount read one Order.grand_total ([`117a38d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/117a38da2ce860249d24aaca8310cf3eb494d6d6))
+
+### Testing
+
+* test(checkout): one total across the quote, the order, the payment and the breakdown ([`117a38d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/117a38da2ce860249d24aaca8310cf3eb494d6d6))
+
+* test(checkout): choose the carts by boundary and add a wholesale buyer ([`117a38d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/117a38da2ce860249d24aaca8310cf3eb494d6d6))
+
 ## v3.283.6 (2026-11-30)
 
 ### Refactoring

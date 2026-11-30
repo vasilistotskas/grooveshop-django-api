@@ -26,7 +26,7 @@ from rest_framework.test import APITestCase
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
-from order.models.order import Order
+from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.payments.payment import StripePaymentProvider
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -175,6 +175,7 @@ class ConfirmAgentPaymentEndpointTestCase(APITestCase):
         # response.data holds pre-render (snake_case) keys; the camelCase
         # conversion happens in the renderer.
         self.assertEqual(response.data["payment_id"], "pi_agent_123")
+        self.assertEqual(response.data["status"], PaymentStatus.COMPLETED)
 
         row = (
             Order.objects.filter(pk=order.pk)
@@ -319,16 +320,55 @@ class ConfirmAgentPaymentEndpointTestCase(APITestCase):
             _charge_while_canceled
         )
         with mock.patch("emails.send.send_email"):
-            self.client.post(
+            response = self.client.post(
                 self._url(order), {"sharedPaymentToken": SPT}, format="json"
             )
 
+        # The agent is not told the canceled order is paid.
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["status"], PaymentStatus.PENDING)
         order.refresh_from_db()
         self.assertEqual(order.status, OrderStatus.CANCELED)
         self.assertIsNone(order.confirmed_at)
         self.assertEqual(
             order.metadata["payment_after_cancel"]["payment_id"],
             "pi_agent_late",
+        )
+
+    @override_settings(AGENT_STRIPE_DELEGATED_ENABLED=True)
+    @mock.patch("order.views.order.get_payment_provider")
+    def test_a_charge_of_another_amount_is_flagged_and_not_reported_paid(
+        self, mock_get
+    ) -> None:
+        """The order's total moved after the amount was read: the charge is
+        booked and flagged for staff, the order is not paid or confirmed,
+        and the agent is not told it is."""
+        order = self._guest_stripe_order()
+        short = order.calculate_order_total_amount().amount - Decimal(1)
+        mock_get.return_value.confirm_delegated_payment.return_value = (
+            True,
+            {
+                "payment_id": "pi_agent_short",
+                "status": PaymentStatus.COMPLETED,
+                "amount": str(short),
+                "currency": str(settings.DEFAULT_CURRENCY),
+                "provider": "stripe",
+            },
+        )
+        with mock.patch("emails.send.send_email"):
+            response = self.client.post(
+                self._url(order), {"sharedPaymentToken": SPT}, format="json"
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["status"], PaymentStatus.PENDING)
+        self.assertEqual(response.data["payment_id"], "pi_agent_short")
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, PaymentStatus.PENDING)
+        self.assertIsNone(order.confirmed_at)
+        self.assertEqual(
+            order.metadata[AMOUNT_MISMATCH_FLAG]["transaction_id"],
+            "pi_agent_short",
         )
 
     @override_settings(AGENT_STRIPE_DELEGATED_ENABLED=True)

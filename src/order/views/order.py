@@ -112,7 +112,10 @@ from order.payments.payment import (
     registered_provider_codes,
 )
 from order.payments.payment_binding import PaymentPurpose
-from order.payments.service import PaymentSettlementService
+from order.payments.service import (
+    SETTLED_BY_PAYMENT,
+    PaymentSettlementService,
+)
 from order.serializers.invoice import InvoiceDownloadResponseSerializer
 from order.serializers.order import (
     AddTrackingSerializer,
@@ -1844,7 +1847,7 @@ class OrderViewSet(BaseModelViewSet):
                 # The same rule every paid event goes through, so the order
                 # advances, ships and is confirmed now and the
                 # ``payment_intent.succeeded`` that follows finds it settled.
-                PaymentSettlementService.settle_paid(
+                result = PaymentSettlementService.settle_paid(
                     locked,
                     provider_code=StripePaymentProvider.code,
                     payment_method="stripe_agent_spt",
@@ -1860,7 +1863,19 @@ class OrderViewSet(BaseModelViewSet):
                     },
                     metadata={},
                 )
+                # Self-guarded: confirms only an order that is due and not
+                # canceled, so a charge that settled nothing announces
+                # nothing.
                 OrderLifecycleService.confirm(locked)
+                if result not in SETTLED_BY_PAYMENT:
+                    # The money moved but this charge did not pay the
+                    # order (a mismatch, a cancel, a second payment, a
+                    # refunded order): staff reconcile it, so the agent is
+                    # not told the order is paid.
+                    payment_response = {
+                        **payment_response,
+                        "status": PaymentStatus.PENDING,
+                    }
             else:
                 locked.payment_id = payment_response["payment_id"]
                 locked.save(update_fields=["payment_id"])

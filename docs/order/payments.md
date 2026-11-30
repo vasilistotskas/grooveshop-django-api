@@ -284,6 +284,13 @@ confirmation.
 
 `src/order/payments/payment_fees.py`. A Stripe fee is the `fee` of the charge's balance
 transaction, which dj-stripe syncs with the charge
+**An agent's delegated card (`confirm_agent_payment`)** settles through the
+same `settle_paid` and then calls `confirm`, which announces only a paid,
+uncanceled order. Its response says `COMPLETED` only when the result is one of
+`SETTLED_BY_PAYMENT` (the payment applied, or had already settled the order);
+for a mismatch, a payment after a cancel, a second payment or a stale one the
+money is booked and staff reconcile it, so the response says `PENDING`.
+
 (`Charge.sync_from_stripe_data`, `Charge.balance_transaction`).
 `handle_stripe_charge_fee` writes it onto the CHARGE row keyed on the
 PaymentIntent id; `charge.updated` is as much a fee event as

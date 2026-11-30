@@ -117,6 +117,13 @@ class SettleResult(StrEnum):
     MISMATCH = "mismatch"
 
 
+SETTLED_BY_PAYMENT: frozenset[SettleResult] = frozenset(
+    {SettleResult.APPLIED, SettleResult.ALREADY_SETTLED}
+)
+"""The results that leave the order paid by the payment reported: the
+others recorded the money without paying the order."""
+
+
 class PaymentSettlementService:
     @classmethod
     def _apply_polled_payment_status(

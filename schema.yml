@@ -11708,6 +11708,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '204':
+          description: No response body
   /api/v1/cart/agent-token:
     post:
       operationId: createCartAgentToken
@@ -12798,6 +12800,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '204':
+          description: No response body
   /api/v1/cart/list:
     get:
       operationId: listCart
@@ -23141,6 +23145,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '204':
+          description: No response body
   /api/v1/product/alert/confirm/{token}:
     post:
       operationId: confirmProductAlertByToken
@@ -33301,6 +33307,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeleteAccountResponse'
           description: ''
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteAccountResponse'
+          description: The erasure is queued
   /api/v1/user/account/{id}/favourite_products:
     get:
       operationId: getUserAccountFavouriteProducts
@@ -33926,6 +33938,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserDataExport'
           description: ''
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDataExport'
+          description: The export is queued, or the one already in flight
   /api/v1/user/address:
     get:
       operationId: listUserAddress

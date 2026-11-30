@@ -201,7 +201,6 @@ def build_order(language: str, *, items: bool = True, **fields) -> Order:
         "street_number": "12",
         "city": "Athens",
         "zipcode": "10563",
-        "place": "",
         "floor": "",
         "location_type": "",
         "phone": PhoneNumber.from_string("+302101234567"),

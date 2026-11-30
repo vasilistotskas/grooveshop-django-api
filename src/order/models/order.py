@@ -144,7 +144,6 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         "address_line_2",
         "city",
         "zipcode",
-        "place",
         "floor",
         "location_type",
     )
@@ -244,7 +243,6 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
     )
     city = models.CharField(_("City"), max_length=255)
     zipcode = models.CharField(_("Zipcode"), max_length=255)
-    place = models.CharField(_("Place"), max_length=255, blank=True, default="")
     # What the street line does not hold: a flat, a floor, a building
     # (UCP's ``extended_address``). Free text, separate from the notes; the
     # ACS voucher carries it in ``Delivery_Notes``, as ACS's
@@ -699,11 +697,6 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
                 name="order_address_street_ix",
                 fields=["street"],
                 opclasses=["gin_trgm_ops"],
-            ),
-            GinIndex(
-                name="order_address_location_ix",
-                fields=["city", "place"],
-                opclasses=["gin_trgm_ops"] * 2,
             ),
         ]
         constraints = [

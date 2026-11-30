@@ -59,9 +59,7 @@ address it cannot place (prod order #316: street "1", street number
   line the order pages print) has it after the street and its number
   ("Ερμού 12, 3ος όροφος, 10563 Αθήνα"). A saved address
   (`UserAddress.address_line_2`, `/user/address`) keeps one too, so
-  checkout prefills it. `Order.place` is a different field: a
-  district or area (Τοποθεσία), which nothing writes at checkout; the
-  receipt prints it, when set, with the city.
+  checkout prefills it.
 - **A pickup-point order is delivered to the point** (#642). For
   `shippingKind=pickup_point` the buyer's `street`, `streetNumber`, `city`
   and `zipcode` are not required and not kept: `OrderCreateFromCartSerializer.

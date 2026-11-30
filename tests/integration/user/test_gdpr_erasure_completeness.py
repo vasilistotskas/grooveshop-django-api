@@ -350,7 +350,6 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
         "address_line_2": "Διαμ. 3Α, 2ος όροφος",
         "city": "Χαλάνδρι",
         "zipcode": "15231",
-        "place": "Κάτω Χαλάνδρι",
         "customer_notes": note,
         # Billing of an order without an issued invoice: erased too.
         "billing_company_name": "Αρβανιτάκη Ζηνοβία Ατομική",

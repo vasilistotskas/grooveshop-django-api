@@ -3,6 +3,27 @@
 
 
 
+## v3.283.5 (2026-11-30)
+
+### Documentation
+
+* docs(schema): regenerate the OpenAPI schema without Order.place ([`a161037`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a161037529f1bdd6c6a4a675c51544f719a63343))
+
+### Refactoring
+
+* refactor(order): retire Order.place from the model state (#876) ([`a161037`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a161037529f1bdd6c6a4a675c51544f719a63343))
+
+* refactor(order): retire Order.place from the model state
+
+Order.place is a district no flow writes and no row holds. It leaves the
+responses, the staff write serializer, the order filter, the (city, place)
+index, the receipt snapshot and the anonymiser rule. The column stays until
+the next release drops it. ([`a161037`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a161037529f1bdd6c6a4a675c51544f719a63343))
+
+### Testing
+
+* test(user): drop Order.place from the erasure fixture ([`a161037`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a161037529f1bdd6c6a4a675c51544f719a63343))
+
 ## v3.283.4 (2026-11-30)
 
 ### Bug fixes

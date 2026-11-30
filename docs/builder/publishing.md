@@ -129,8 +129,8 @@ storefront needs no schema of its own for a refusal:
 `/api/v1/builder/` a path no operation fits, an answer whose status its
 operation does not declare (other than 401/403, answered before any view),
 or a JSON body that does not satisfy the declared schema fails the test
-that provoked it. A declared answer that is not JSON is not judged by its
-body. So a new operation or a new refusal that a test reaches cannot go
+that provoked it. A declared answer that is not JSON is judged for its media type, or for an
+empty body. So a new operation or a new refusal that a test reaches cannot go
 undeclared.
 
 ## AI apps

@@ -431,6 +431,13 @@ def create_schema_view_config(
             default_status=default_status,
         )
 
+        # A delete that names no body still answers its default status,
+        # empty: without this the operation declares only its errors.
+        if default_status == 204 and not any(
+            isinstance(code, int) and 200 <= code < 300 for code in responses
+        ):
+            responses[204] = None
+
         # Filter inappropriate error codes
         if action_name in _NO_400_ACTIONS:
             responses.pop(400, None)

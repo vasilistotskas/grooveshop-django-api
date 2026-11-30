@@ -144,7 +144,14 @@ serializers_config: SerializersConfig = {
         tags=["User Accounts"],
     ),
     "request_data_export": ActionConfig(
-        response=UserDataExportSerializer,
+        responses={
+            202: OpenApiResponse(
+                response=UserDataExportSerializer,
+                description=_(
+                    "The export is queued, or the one already in flight"
+                ),
+            ),
+        },
         operation_id="requestUserAccountDataExport",
         summary=_("Request GDPR data export"),
         description=_(
@@ -187,8 +194,11 @@ serializers_config: SerializersConfig = {
     ),
     "delete_account": ActionConfig(
         request=DeleteAccountRequestSerializer,
-        response=DeleteAccountResponseSerializer,
         responses={
+            202: OpenApiResponse(
+                response=DeleteAccountResponseSerializer,
+                description=_("The erasure is queued"),
+            ),
             403: OpenApiResponse(
                 response=ReauthenticationRequiredSerializer,
                 description=_(

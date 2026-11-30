@@ -15068,6 +15068,9 @@ msgstr "Η λήξη είναι πριν από την έναρξη."
 msgid "The endpoint already acknowledged the webhook (200), so the carrier will not retry. A parcel state transition may have been missed: inspect the parcel and the order and reconcile them manually."
 msgstr "Το endpoint επιβεβαίωσε ήδη το webhook (200), οπότε ο μεταφορέας δεν θα το ξαναστείλει. Μπορεί να χάθηκε μια αλλαγή κατάστασης δέματος: ελέγξτε το δέμα και την παραγγελία και τακτοποιήστε τα χειροκίνητα."
 
+msgid "The erasure is queued"
+msgstr "Η διαγραφή έχει μπει στην ουρά"
+
 msgid "The exact consent sentence shown to the subscriber."
 msgstr "Η ακριβής φράση συγκατάθεσης που είδε ο συνδρομητής."
 
@@ -15079,6 +15082,9 @@ msgstr "Η ακριβής διεύθυνση email του υπάρχοντος �
 
 msgid "The export has expired"
 msgstr "Η εξαγωγή έχει λήξει"
+
+msgid "The export is queued, or the one already in flight"
+msgstr "Η εξαγωγή έχει μπει στην ουρά ή είναι ήδη σε εξέλιξη"
 
 msgid "The failure's class and code; never the address."
 msgstr "Η κλάση και ο κωδικός του σφάλματος· ποτέ η διεύθυνση."

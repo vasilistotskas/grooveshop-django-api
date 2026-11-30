@@ -11708,6 +11708,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '204':
+          description: No response body
   /api/v1/cart/agent-token:
     post:
       operationId: createCartAgentToken
@@ -12798,6 +12800,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '204':
+          description: No response body
   /api/v1/cart/list:
     get:
       operationId: listCart
@@ -23141,6 +23145,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '204':
+          description: No response body
   /api/v1/product/alert/confirm/{token}:
     post:
       operationId: confirmProductAlertByToken
@@ -33295,12 +33301,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
-        '200':
+        '202':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteAccountResponse'
-          description: ''
+          description: Η διαγραφή έχει μπει στην ουρά
   /api/v1/user/account/{id}/favourite_products:
     get:
       operationId: getUserAccountFavouriteProducts
@@ -33920,12 +33926,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
-        '200':
+        '202':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserDataExport'
-          description: ''
+          description: Η εξαγωγή έχει μπει στην ουρά ή είναι ήδη σε εξέλιξη
   /api/v1/user/address:
     get:
       operationId: listUserAddress

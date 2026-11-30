@@ -15066,6 +15066,9 @@ msgstr "The end is before the start."
 msgid "The endpoint already acknowledged the webhook (200), so the carrier will not retry. A parcel state transition may have been missed: inspect the parcel and the order and reconcile them manually."
 msgstr "The endpoint already acknowledged the webhook (200), so the carrier will not retry. A parcel state transition may have been missed: inspect the parcel and the order and reconcile them manually."
 
+msgid "The erasure is queued"
+msgstr "The erasure is queued"
+
 msgid "The exact consent sentence shown to the subscriber."
 msgstr "The exact consent sentence shown to the subscriber."
 
@@ -15077,6 +15080,9 @@ msgstr "The exact email address of the person's existing platform account."
 
 msgid "The export has expired"
 msgstr "The export has expired"
+
+msgid "The export is queued, or the one already in flight"
+msgstr "The export is queued, or the one already in flight"
 
 msgid "The failure's class and code; never the address."
 msgstr "The failure's class and code; never the address."

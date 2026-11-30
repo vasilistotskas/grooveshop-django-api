@@ -115,6 +115,7 @@ payment_intent.succeeded → handle_stripe_payment_succeeded
                  │   ├── lock Cart before Order (order.payments.cart_clear, matching checkout)
                  │   ├── select_for_update on Order row
                  │   └── settle_paid, the one rule every provider's paid event goes through:
+                 │       ├── the charge's currency is not the order's: flag, book nothing, stop
                  │       ├── PaymentLedger.record_charge (CHARGE row, whatever state the order is in)
                  │       ├── already settled by this payment / charge on a CANCELED order /
                  │       │   second payment / refunded or canceled status / amount differs: stop
@@ -182,16 +183,24 @@ way, so a refund cannot book it later: staff refund it from the provider's
 dashboard. The provider's events about that refund, or a dispute of the
 payment, are answered with a log line and a note on the order, never an
 error and never a ledger row (`src/order/webhooks/unbooked_payment.py`): the
-flag stays.
+flag stays. The flag names only the latest payment; every unbooked payment's
+id stays in `unbooked_payment_ids`, which is what tells the refund or dispute
+of an earlier one from a payment the ledger has not seen yet. One refund or
+dispute leaves one note, however many events the provider sends for it.
 
-**The collected amount must be the order's total.** `settle_paid` compares what Stripe collected
-with `order.calculate_order_total_amount()` (currency, and amount within
-`PAYMENT_AMOUNT_TOLERANCE`) before `mark_as_paid`. A charge that does not
-match is booked on the ledger (the money moved) but does not pay the order:
+**The collected amount must be the order's total.** After the charge is
+booked, `settle_paid` compares what the provider collected with
+`order.calculate_order_total_amount()` (the amount within
+`PAYMENT_AMOUNT_TOLERANCE`; the currency was checked before booking) before
+`mark_as_paid`. A charge of another amount is booked on the ledger (the money
+moved) but does not pay the order:
 `PaymentSettlementService.flag_payment_mismatch` stamps `AMOUNT_MISMATCH_FLAG` (which
 also keeps `auto_cancel_stuck_pending_orders` away from it), notes the order
 and mails `ops.payment_mismatch`; Viva's amount mismatch goes the same way
-(booked, flagged), its currency refusal uses the same function, and it flags a payment once: the same payment met
+(booked, flagged), a charge in another currency and the transactions Viva
+cannot state (no currency, no readable positive amount) use the same
+function without booking, keeping the payment's id in the order's
+`unbooked_payment_ids` (`UNBOOKED_PAYMENTS_KEY`), and it flags a payment once: the same payment met
 again while the order waits for that review (a read-back's next run, a
 refund of it, a redelivery) changes nothing and emails no one. The flag is
 never cleared, so while the order is

@@ -574,9 +574,17 @@ class PaymentSettlementService:
         provider: str,
         observed: object,
         expected: object,
+        unbooked: bool = False,
     ) -> None:
         """Record a confirmed charge that does not match the order, and
         page staff. The order is NOT marked paid.
+
+        *unbooked* says the ledger was not given this payment (another
+        currency, an amount the provider would not state): its id is kept
+        in ``UNBOOKED_PAYMENTS_KEY``, so the provider's later refund or
+        dispute events about it are told from those of a payment the ledger
+        has simply not seen yet, even when a later payment's flag replaces
+        this one's.
 
         The money HAS left the customer (the provider confirmed it), so the
         flag also keeps ``auto_cancel_stuck_pending_orders`` from closing
@@ -592,8 +600,18 @@ class PaymentSettlementService:
         from emails.send import send_email
         from order.emails import PaymentMismatch
         from order.models.history import OrderHistory
-        from order.models.order import AMOUNT_MISMATCH_FLAG
+        from order.models.order import (
+            AMOUNT_MISMATCH_FLAG,
+            UNBOOKED_PAYMENTS_KEY,
+        )
         from order.payments import payment_hold
+
+        if unbooked:
+            if not order.metadata:
+                order.metadata = {}
+            ids = order.metadata.setdefault(UNBOOKED_PAYMENTS_KEY, [])
+            if str(payment_id).lower() not in {str(i).lower() for i in ids}:
+                ids.append(str(payment_id))
 
         flagged = (order.metadata or {}).get(AMOUNT_MISMATCH_FLAG)
         if (
@@ -772,7 +790,7 @@ class PaymentSettlementService:
         payment_id: str,
         captured: Money | None,
         cart: Cart | None,
-        history_details: Mapping[str, str],
+        history_details: Mapping[str, object],
         metadata: Mapping[str, Any],
         charge_reference: str | None = None,
         ids_ignore_case: bool = False,
@@ -832,6 +850,7 @@ class PaymentSettlementService:
                 provider=provider_code,
                 observed=captured,
                 expected=expected,
+                unbooked=True,
             )
             publish_payment_status(order)
             return SettleResult.MISMATCH

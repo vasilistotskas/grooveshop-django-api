@@ -22,6 +22,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from djmoney.money import Money
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -138,8 +139,12 @@ class TestChargedOrderIsNotAutoCancelled:
         flag = order.metadata[AMOUNT_MISMATCH_FLAG]
         assert flag["transaction_id"] == "txn-1"
         assert flag["provider"] == "viva_wallet"
-        assert flag["expected_amount"]
-        assert flag["verified_amount"]
+        assert flag["expected_amount"] == str(
+            order.calculate_order_total_amount()
+        )
+        assert flag["verified_amount"] == str(
+            Money(expected - Decimal(2), "EUR")
+        )
 
     def test_auto_cancel_leaves_a_charged_order_alone(self):
         from datetime import timedelta

@@ -23,6 +23,7 @@ from order.exceptions import CurrencyMismatchError, PaymentError
 from order.factories import OrderFactory
 from order.models import OrderHistory
 from order.models.order import AMOUNT_MISMATCH_FLAG
+from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.service import PaymentSettlementService
 from order.webhooks.stripe import (
@@ -197,17 +198,17 @@ class TestTheProvidersLaterEventsAboutIt:
 
     def test_viva_finds_no_charge_and_asks_viva_nothing(self):
         order = _flagged_order()
-        order.metadata[AMOUNT_MISMATCH_FLAG]["transaction_id"] = "viva-txn-1"
+        order.metadata["unbooked_payment_ids"] = ["viva-txn-1"]
         order.save(update_fields=["metadata"])
 
         with patch(
             "order.payments.payment_ledger.PaymentLedger.ensure_charge"
         ) as ensure:
-            charge = _viva_charge_for(order, "viva-txn-1")
+            charge = _viva_charge_for(order, "viva-txn-1", "viva-event-1")
 
         assert charge is None
         ensure.assert_not_called()
-        assert any("viva-txn-1" in note for note in _notes(order))
+        assert any("viva-event-1" in note for note in _notes(order))
 
 
 class TestStaffRefundingIt:
@@ -247,3 +248,73 @@ class TestStaffRefundingIt:
 
         assert "dashboard" in str(caught.value)
         assert not order.payment_transactions.exists()
+
+
+class TestOneNotePerEventAndEveryUnbookedPayment:
+    def test_one_dashboard_refund_leaves_one_note(self):
+        order = _flagged_order()
+
+        handle_stripe_refund_made(
+            sender=None, event=refund_event("re_one", PI, 5000)
+        )
+        handle_stripe_refund_made(
+            sender=None,
+            event=refund_event("re_one", PI, 5000, event_type="refund.updated"),
+        )
+        handle_stripe_refund_failed(
+            sender=None,
+            event=refund_event(
+                "re_one",
+                PI,
+                5000,
+                status="failed",
+                event_type="refund.failed",
+            ),
+        )
+
+        order.refresh_from_db()
+        assert sum("re_one" in note for note in _notes(order)) == 1
+
+    def test_two_events_for_two_refunds_leave_two_notes(self):
+        order = _flagged_order()
+
+        handle_stripe_refund_made(
+            sender=None, event=refund_event("re_a", PI, 1000)
+        )
+        handle_stripe_refund_made(
+            sender=None, event=refund_event("re_b", PI, 1000)
+        )
+
+        order.refresh_from_db()
+        assert sum("re_a" in note for note in _notes(order)) == 1
+        assert sum("re_b" in note for note in _notes(order)) == 1
+
+    def test_a_second_unbooked_payment_does_not_hide_the_first(self):
+        order = _flagged_order()
+        owed = order.calculate_order_total_amount()
+        # A second foreign payment of the same order replaces the flag.
+        with patch("emails.send.send_email"):
+            PaymentSettlementService.handle_payment_succeeded(
+                "pi_usd_2",
+                captured=Money(owed.amount, "USD"),
+                metadata=binding_metadata(PaymentPurpose.ORDER, order.uuid),
+            )
+        order.refresh_from_db()
+        assert order.metadata[AMOUNT_MISMATCH_FLAG]["transaction_id"] == (
+            "pi_usd_2"
+        )
+        assert order.metadata["unbooked_payment_ids"] == [PI, "pi_usd_2"]
+
+        # A refund of the FIRST must neither raise nor book.
+        handle_stripe_refund_made(
+            sender=None, event=refund_event("re_first", PI, 5000)
+        )
+        with patch(
+            "order.webhooks.stripe.send_dispute_notification_email.apply_async"
+        ):
+            handle_stripe_dispute_closed(sender=None, event=_dispute_event())
+
+        order.refresh_from_db()
+        assert not order.payment_transactions.exists()
+        assert any("re_first" in note for note in _notes(order))
+        assert any("dp_usd_1" in note for note in _notes(order))

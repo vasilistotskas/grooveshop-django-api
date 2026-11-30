@@ -1289,7 +1289,7 @@ def _handle_reversal_created(
     # ledger rows, the order's own ``payment_id``, or Viva saying the parent
     # was paid on one of the order's codes (:func:`_viva_charge_for`).
     parent_id = str(event_data.get("ParentId") or "")
-    charge = _viva_charge_for(order, parent_id, reported=parent)
+    charge = _viva_charge_for(order, parent_id, transaction_id, reported=parent)
     if charge is None:
         logger.error(
             "Viva reversal %s names parent %r, which is none of order %s's "
@@ -1342,9 +1342,9 @@ def _handle_reversal_created(
     # One still holding part is flagged for the store as a charge that
     # does not match the order.
     # An order waiting for the store's review is the store's to close: the
-    # refund is booked and the order stays on the worklist (a charge for the
-    # wrong amount is never booked, so the ledger cannot say what is still
-    # at Viva).
+    # refund is booked and the order stays on the worklist (a charge in
+    # another currency is never booked, and a mismatched one is booked but
+    # left unpaid, so the ledger may not say what is still at Viva).
     if (
         order.status != OrderStatus.PENDING
         or payment_hold.awaits_payment_review(order)
@@ -1374,7 +1374,9 @@ def _handle_reversal_created(
     return None
 
 
-def _viva_charge_for(order, payment_id: str, reported=None):
+def _viva_charge_for(
+    order, payment_id: str, event_reference: str, reported=None
+):
     """The ledger's CHARGE of *order* for Viva transaction *payment_id*, or
     ``None`` when it is none of the order's payments.
 
@@ -1388,7 +1390,9 @@ def _viva_charge_for(order, payment_id: str, reported=None):
     Transaction's answer for *payment_id*, read before the order was
     locked; nothing is read here. Raises ``RuntimeError`` (→ 500, Viva
     retries) when the order's own payment has no such answer, or Viva
-    reports it uncaptured: retry rather than guess.
+    reports it uncaptured: retry rather than guess. *event_reference* is
+    the id of the event asking (the refund's or the dispute's), which keys
+    the one note a payment the ledger never held gets.
     """
     from order.payments.payment import VivaWalletPaymentProvider
     from order.payments.payment_ledger import PaymentLedger
@@ -1400,7 +1404,7 @@ def _viva_charge_for(order, payment_id: str, reported=None):
         return charge
     if payment_left_unbooked(order, payment_id):
         note_event_for_unbooked_payment(
-            order, payment_id, "Viva reports a refund or dispute"
+            order, payment_id, "Viva refund or dispute", event_reference
         )
         return None
     owned = bool(order.payment_id) and (
@@ -1652,7 +1656,7 @@ def _process_dispute_event_in_tenant(
                 .first()
             )
             charge = (
-                _viva_charge_for(order, sale_id, reported=sale)
+                _viva_charge_for(order, sale_id, transaction_id, reported=sale)
                 if order
                 else None
             )

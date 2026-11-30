@@ -189,8 +189,9 @@ def transaction_belongs_to_codes(
 def flag_amount_mismatch(
     order, transaction_id, verified_amount, expected_amount
 ) -> None:
-    """Record a verified charge whose amount does not match the order, and
-    page staff (``PaymentSettlementService.flag_payment_mismatch``)."""
+    """Record a verified transaction that cannot be booked (no currency, no
+    readable positive amount), and page staff
+    (``PaymentSettlementService.flag_payment_mismatch``)."""
     from order.payments.payment import VivaWalletPaymentProvider
     from order.payments.service import PaymentSettlementService
 
@@ -200,6 +201,7 @@ def flag_amount_mismatch(
         provider=VivaWalletPaymentProvider.code,
         observed=verified_amount,
         expected=expected_amount,
+        unbooked=True,
     )
 
 

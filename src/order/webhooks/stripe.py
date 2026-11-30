@@ -540,7 +540,7 @@ def handle_stripe_refund_made(sender, **kwargs):
                 order, payment_intent_id
             ):
                 note_event_for_unbooked_payment(
-                    order, payment_intent_id, f"Stripe refund {refund_id}"
+                    order, payment_intent_id, "Stripe refund", refund_id
                 )
                 return
             if charge is None:
@@ -667,9 +667,7 @@ def handle_stripe_refund_failed(sender, **kwargs):
                     order, payment_intent_id
                 ):
                     note_event_for_unbooked_payment(
-                        order,
-                        payment_intent_id,
-                        f"Stripe reports refund {refund_id} failed",
+                        order, payment_intent_id, "Stripe refund", refund_id
                     )
                 return
 
@@ -918,9 +916,7 @@ def handle_stripe_dispute_closed(sender, **kwargs):
                 )
                 if payment_left_unbooked(order, payment_intent_id):
                     note_event_for_unbooked_payment(
-                        order,
-                        payment_intent_id,
-                        f"Stripe dispute {dispute_id} was lost",
+                        order, payment_intent_id, "Stripe dispute", dispute_id
                     )
                     return
                 charge = PaymentLedger.ensure_charge(

@@ -368,6 +368,24 @@ class TestOneNotePerEventAndEveryUnbookedPayment:
         ]
         assert order.metadata["unbooked_payment_ids"] == [PI, "pi_usd_2"]
 
+    def test_a_redelivery_after_staff_decided_the_order_alerts_no_one(self):
+        order = _flagged_order()
+        owed = order.calculate_order_total_amount()
+        # Staff accepted the money by hand: the order no longer awaits review.
+        type(order).objects.filter(pk=order.pk).update(
+            payment_status=PaymentStatus.COMPLETED
+        )
+
+        with patch("emails.send.send_email") as send:
+            PaymentSettlementService.handle_payment_succeeded(
+                PI, captured=Money(owed.amount, "USD")
+            )
+
+        send.assert_not_called()
+        order.refresh_from_db()
+        assert order.metadata["payment_mismatch_alerted_ids"] == [PI]
+        assert sum(PI in note for note in _notes(order)) == 1
+
     def test_a_second_unbooked_payment_does_not_hide_the_first(self):
         order = _flagged_order()
         owed = order.calculate_order_total_amount()

@@ -598,10 +598,10 @@ class PaymentSettlementService:
         the order with ``refund_payment=False``; a human reconciles it.
         Called with the order row locked by the payment handler.
 
-        Once per payment: a payment met again while the order still waits
-        for review (a read-back's next run, a refund of it, a redelivery,
-        even after another payment was flagged since) changes nothing and
-        emails no one. Another payment is
+        Once per payment, for good: a payment met again (a read-back's next
+        run, a refund of it, a redelivery, the same charge reported by a
+        second event, even after another payment was flagged or the order
+        was decided) changes nothing and emails no one. Another payment is
         news, and flags it again. Either way the order's ``metadata`` is
         saved, with what the caller wrote on it.
         """
@@ -613,7 +613,6 @@ class PaymentSettlementService:
             MISMATCH_ALERTED_PAYMENTS_KEY,
             UNBOOKED_PAYMENTS_KEY,
         )
-        from order.payments import payment_hold
 
         if unbooked:
             if not order.metadata:
@@ -626,11 +625,10 @@ class PaymentSettlementService:
             order.metadata = {}
         alerted = order.metadata.setdefault(MISMATCH_ALERTED_PAYMENTS_KEY, [])
         known = str(payment_id).lower() in {str(i).lower() for i in alerted}
-        if known and payment_hold.awaits_payment_review(order):
+        if known:
             order.save(update_fields=["metadata"])
             return
-        if not known:
-            alerted.append(str(payment_id))
+        alerted.append(str(payment_id))
 
         order.metadata[AMOUNT_MISMATCH_FLAG] = {
             "transaction_id": str(payment_id),

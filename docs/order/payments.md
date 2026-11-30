@@ -202,11 +202,12 @@ and mails `ops.payment_mismatch`; Viva's amount mismatch goes the same way
 (booked, flagged), a charge in another currency and the transactions Viva
 cannot state (no currency, no readable positive amount) use the same
 function without booking, keeping the payment's id in the order's
-`unbooked_payment_ids` (`UNBOOKED_PAYMENTS_KEY`), and it flags a payment once (every payment alerted is kept in
+`unbooked_payment_ids` (`UNBOOKED_PAYMENTS_KEY`), and it flags a payment once, for good (every payment alerted is kept in
 `payment_mismatch_alerted_ids`, `MISMATCH_ALERTED_PAYMENTS_KEY`, since the flag
-names only the latest): a payment met again while the order waits for that
-review (a read-back's next run, a refund of it, a redelivery, even after
-another payment was flagged) changes nothing and emails no one. The flag is
+names only the latest): a payment met again (a read-back's next run, a refund
+of it, a redelivery, the same charge reported by a second event, even after
+another payment was flagged or the order was decided) changes nothing and
+emails no one. The flag is
 never cleared, so while the order is
 still undecided (PENDING, and the charge not accepted: payment not
 `COMPLETED`, whatever else it says, a refund in full or in part included;

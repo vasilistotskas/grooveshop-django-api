@@ -37,7 +37,7 @@ from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowLocker
 from tests.integration.order.test_checkout_quote import _checkout
-from tests.utils.checkout import UNQUOTED, quoted_body
+from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.redis import private_cache, stopped_default_cache
 from tests.utils.shipping import enable_rate
 
@@ -182,6 +182,7 @@ class TestALockerOnBoxNowsLiveNetwork:
                 "shipping_provider_code": "boxnow",
                 "boxnow_locker_id": "4",
                 "expected_total": UNQUOTED,
+                "expected_cart_digest": UNQUOTED_DIGEST,
             },
             format="json",
             HTTP_X_CART_ID=str(locker_checkout.cart.uuid),
@@ -286,6 +287,7 @@ def _serializer(**body) -> OrderCreateFromCartSerializer:
             "terms_accepted": True,
             # The serializer checks the shape alone; no quote is compared.
             "expected_total": UNQUOTED,
+            "expected_cart_digest": UNQUOTED_DIGEST,
             **body,
         }
     )
@@ -613,6 +615,7 @@ class TestALockerTheCatalogueDoesNotHoldYet:
                 "shipping_provider_code": "boxnow",
                 "boxnow_locker_id": "9" * 65,
                 "expected_total": UNQUOTED,
+                "expected_cart_digest": UNQUOTED_DIGEST,
             },
             format="json",
             HTTP_X_CART_ID=str(locker_checkout.cart.uuid),

@@ -19,9 +19,10 @@ from djstripe.models import Event
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
+from order.models.order import AMOUNT_MISMATCH_FLAG
 from order.payments.service import PaymentSettlementService
 from order.payments.viva_settlement import handle_payment_created
-from order.signals.handlers import (
+from order.webhooks.stripe import (
     handle_stripe_checkout_completed,
     handle_stripe_payment_succeeded,
 )
@@ -250,7 +251,7 @@ class TestVivaPaymentCreated:
         [charge] = _charges(order)
         assert charge.provider == "viva_wallet"
         assert charge.provider_reference == "viva_txn_a"
-        assert charge.amount.amount == Decimal(str(amount))
+        assert charge.amount.amount == Decimal(str(round(amount, 2)))
 
     def test_a_second_payment_under_another_code_is_a_second_charge(self):
         order = self._order()
@@ -301,8 +302,11 @@ class TestVivaPaymentCreated:
 
         assert len(_charges(order)) == 1
 
-    def test_an_amount_that_does_not_match_the_order_is_not_a_charge(self):
-        """The payment is refused (and flagged for staff), not booked."""
+    def test_an_amount_that_does_not_match_the_order_is_booked_and_flagged(
+        self,
+    ):
+        """The money moved, so it is on the ledger; the order is not paid and
+        is flagged for staff."""
         order = self._order()
         amount = float(order.calculate_order_total_amount().amount) + 5
 
@@ -311,4 +315,8 @@ class TestVivaPaymentCreated:
                 order, {"StatusId": "F"}, "viva_txn_a", cart=locked_cart(order)
             )
 
-        assert _charges(order) == []
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.PENDING
+        [charge] = _charges(order)
+        assert charge.amount.amount == Decimal(str(round(amount, 2)))
+        assert AMOUNT_MISMATCH_FLAG in order.metadata

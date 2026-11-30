@@ -18,7 +18,7 @@ from django.core.exceptions import PermissionDenied
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
-from order.admin import OrderAdmin
+from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
 from order.models.invoice import Invoice, InvoiceCounter
@@ -282,7 +282,7 @@ class TestCancelACreditInMyData:
         ]
 
     def test_no_bulk_action_is_left_on_the_changelist(self, tenant):
-        from order.admin import RetailCreditAdmin
+        from order.admin.retail_credit import RetailCreditAdmin
         from order.models.retail_credit import RetailCredit
 
         user = store_staff(tenant, role=TenantMembershipRole.ADMIN)
@@ -295,7 +295,7 @@ class TestCancelACreditInMyData:
         assert "cancel_in_mydata" not in actions
 
     def test_staff_without_a_role_in_the_store_is_refused(self, tenant):
-        from order.admin import RetailCreditAdmin
+        from order.admin.retail_credit import RetailCreditAdmin
         from order.models.retail_credit import RetailCredit
 
         credit = self._credit()

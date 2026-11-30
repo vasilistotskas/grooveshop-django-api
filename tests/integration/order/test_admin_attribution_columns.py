@@ -18,7 +18,11 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
 
-from order.admin import OrderAdmin, OrderCartSourceFilter, OrderSourceFilter
+from order.admin.order import (
+    OrderAdmin,
+    OrderCartSourceFilter,
+    OrderSourceFilter,
+)
 from order.enum.attribution import OrderSourceType
 from order.factories import OrderAttributionFactory, OrderFactory
 from order.models.order import Order

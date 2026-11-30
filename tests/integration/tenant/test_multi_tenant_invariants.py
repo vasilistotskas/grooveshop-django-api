@@ -79,7 +79,7 @@ class TestVivaWebhookTenantResolution:
     ``metadata.viva_order_code``.
 
     No real tenant schemas exist in this lane. We patch
-    ``order.views.viva_webhook.schema_context`` with a no-op context
+    ``order.webhooks.viva.schema_context`` with a no-op context
     manager so the inner ``Order.objects.filter`` runs against the
     test public DB — the test then asserts the iteration behaviour
     (which tenants are visited, what determines a match) without
@@ -94,17 +94,17 @@ class TestVivaWebhookTenantResolution:
         def _noop(_schema):
             yield
 
-        return patch("order.views.viva_webhook.schema_context", _noop)
+        return patch("order.webhooks.viva.schema_context", _noop)
 
     def test_no_match_returns_no_candidate_for_unknown_order_code(self) -> None:
-        from order.views.viva_webhook import _resolve_tenant_candidates
+        from order.webhooks.viva import _resolve_tenant_candidates
 
         with self._noop_schema_context():
             result = _resolve_tenant_candidates("ORDER-NOT-IN-ANY-TENANT")
         assert result == []
 
     def test_empty_order_code_short_circuits(self) -> None:
-        from order.views.viva_webhook import _resolve_tenant_candidates
+        from order.webhooks.viva import _resolve_tenant_candidates
 
         assert _resolve_tenant_candidates("") == []
         assert _resolve_tenant_candidates(None) == []  # type: ignore[arg-type]
@@ -112,7 +112,7 @@ class TestVivaWebhookTenantResolution:
     def test_inactive_tenant_skipped(self) -> None:
         """``is_active=False`` tenants must not be iterated."""
         from order.factories.order import OrderFactory
-        from order.views.viva_webhook import _resolve_tenant_candidates
+        from order.webhooks.viva import _resolve_tenant_candidates
 
         OrderFactory(
             metadata={"viva_order_codes": ["INACTIVE-CODE"]},
@@ -132,7 +132,7 @@ class TestVivaWebhookTenantResolution:
         view acked 200, and Viva never retried (payment stranded).
         """
         from order.factories.order import OrderFactory
-        from order.views.viva_webhook import _resolve_tenant_candidates
+        from order.webhooks.viva import _resolve_tenant_candidates
 
         OrderFactory(
             metadata={

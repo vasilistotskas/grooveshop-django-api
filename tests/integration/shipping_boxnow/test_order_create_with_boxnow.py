@@ -30,7 +30,7 @@ from region.factories import RegionFactory
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowShipment
-from tests.utils.checkout import UNQUOTED, quoted_body
+from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -145,7 +145,11 @@ class TestOrderCreateWithBoxNow(APITestCase):
         if expected_total is None:
             payload = quoted_body(self.client, payload, **headers)
         else:
-            payload = {**payload, "expected_total": expected_total}
+            payload = {
+                **payload,
+                "expected_total": expected_total,
+                "expected_cart_digest": UNQUOTED_DIGEST,
+            }
         return self.client.post(
             self.create_url, payload, format="json", **headers
         )

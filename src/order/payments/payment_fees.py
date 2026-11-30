@@ -13,7 +13,7 @@ from two places, because Stripe orders its events freely:
 
 A fee that cannot be read yet, or is in another currency than the payment,
 is left unrecorded: "not reported", never zero and never converted. The
-Viva counterpart is ``order.views.viva_webhook`` (event 1799).
+Viva counterpart is ``order.webhooks.viva`` (event 1799).
 """
 
 from __future__ import annotations

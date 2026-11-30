@@ -51,7 +51,12 @@ from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from region.factories import RegionFactory
 from shipping.models import ShippingProvider
-from tests.utils.checkout import UNQUOTED, priced, quoted_body
+from tests.utils.checkout import (
+    UNQUOTED,
+    UNQUOTED_DIGEST,
+    priced,
+    quoted_body,
+)
 from tests.utils.concurrency import race
 from tests.utils.legal import checkout_acceptance
 from tests.utils.shipping import enable_rate
@@ -258,8 +263,8 @@ class TestThroughTheEndpoint:
             self.region = RegionFactory(country=self.checkout.country)
             self.viva = _viva()
             self.cod = _cod()
-            # The total the gateway showed for each checkout: it sends the
-            # same one with every repeat of that checkout's order.
+            # The total and cart the gateway showed for each checkout: it
+            # sends the same ones with every repeat of that checkout's order.
             self.shown: dict = {}
             yield
 
@@ -299,11 +304,20 @@ class TestThroughTheEndpoint:
         if expected_total is None:
             if checkout not in self.shown:
                 quoted = quoted_body(APIClient(), request, **headers)
-                self.shown[checkout] = quoted["expectedTotal"]
-            expected_total = self.shown[checkout]
+                self.shown[checkout] = (
+                    quoted["expectedTotal"],
+                    quoted["expectedCartDigest"],
+                )
+            expected_total, digest = self.shown[checkout]
+        else:
+            digest = UNQUOTED_DIGEST
         return APIClient().post(
             reverse("order-list"),
-            {**request, "expectedTotal": expected_total},
+            {
+                **request,
+                "expectedTotal": expected_total,
+                "expectedCartDigest": digest,
+            },
             format="json",
             **headers,
         )

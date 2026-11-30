@@ -77,6 +77,18 @@ class RevisionConflict(BuilderError):
     )
 
 
+class AssistantIsTheEditors(BuilderError):
+    """An AI app's save said it was kept from the editor's assistant. Its
+    writes are credited to the app already; the flag is a person's."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_code = "assistant_not_for_apps"
+    default_detail = _(
+        "An AI app's save is credited to the app; only a person keeps a "
+        "change from the editor's assistant."
+    )
+
+
 class AgentCannotPublish(BuilderError):
     """An AI app asked for what only a person may do: publish, schedule,
     roll back or delete a page. A 403, never a 401: the agent gateway reads

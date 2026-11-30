@@ -92,9 +92,15 @@ def record(documents: Iterable[str]) -> None:
         )
 
 
-def take() -> list[str]:
-    """The documents queued for a purge, taken."""
-    return sorted(cache.pop_set(KEY))
+def claim() -> list[str]:
+    """The documents queued for a purge, claimed, with any an earlier purge
+    left in flight; :func:`settle` drops the ones that were purged."""
+    return sorted(cache.claim_set(KEY, timeout=TTL_SECONDS))
+
+
+def settle(documents: list[str]) -> None:
+    """``documents`` were purged: drop them from the claim."""
+    cache.settle_claim(KEY, documents)
 
 
 def batches(documents: list[str]) -> list[list[str]]:

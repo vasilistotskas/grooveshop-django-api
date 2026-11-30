@@ -24,7 +24,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import RequestFactory
 from djmoney.money import Money
 
-from order.admin import OrderAdmin, RestockReturnedForm
+from order.admin.forms import RestockReturnedForm
+from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.factories.item import OrderItemFactory

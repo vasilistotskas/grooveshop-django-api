@@ -131,6 +131,34 @@ now 1 copy and 2 connections. A worker running with `--events` through a 161 s
 alarm opened 15 connections before (its heartbeats reconnecting in a loop) and
 3 now; in both runs an acks_late task running across the alarm ran once.
 
+### A worker that loses its connection (#862)
+
+A worker whose consuming connection drops used to let its `acks_late` tasks
+run on and then fail to ack them ("Couldn't ack ... connection already
+closed"), so the broker delivered them again and each ran twice. Production
+saw it once, when a rollout overlapped a beat burst. The worker now cancels
+those tasks when the connection drops
+(`CELERY_WORKER_CANCEL_LONG_RUNNING_TASKS_ON_CONNECTION_LOSS`), and the broker
+redelivers each once. The worker pods keep Kubernetes' 30 s grace period: a
+task still running after it is killed with the pod and redelivered the same
+way, which every task must tolerate (`task_acks_late`).
+
+Work a task takes from Redis stays recoverable until it is done. The batched
+cache purge, the offer reindex and the builder page purge hand their work
+over in a Redis set, and `CustomCache.claim_set` moves it into an in-flight
+set instead of deleting it. The task calls `settle_claim` once the work
+finished; a task cancelled, killed or failed in between leaves it, and the
+next claim (the redelivery, or the next run) takes over what an earlier one
+left. An edit arriving during the work lands in the pending set and is claimed
+by the next run.
+
+Work claimed by a database flag follows the same rule: the review-request and
+low-stock emails read, mail and then mark the order or products under an
+advisory lock (`core.db.locks.held_across_calls`), never mark first. The lock
+goes with a killed worker's session, so the next run mails what that one did
+not; a worker killed after the mail left and before the mark mails it again
+(at-least-once).
+
 ### A worker through a long alarm (#721)
 
 Two things still restarted or stopped a worker during an alarm, and RabbitMQ

@@ -179,6 +179,25 @@ def test_the_low_stock_email_alerts_low_and_sold_out_with_alerts_on(
     assert result["alerted"] == len(alerted)
 
 
+def test_a_low_stock_run_killed_during_the_send_alerts_on_the_next(products):
+    """The flag is set after the mail left: one set before it would lose the
+    alert with a worker cancelled or killed mid-send."""
+    mail.outbox.clear()
+    with patch(
+        "emails.recipients.store_operator_addresses",
+        return_value=["admin@example.com"],
+    ):
+        with patch(
+            "product.tasks.send_email",
+            side_effect=SystemExit("worker terminated"),
+        ):
+            with pytest.raises(SystemExit):
+                check_low_stock_products()
+        assert not Product.objects.filter(low_stock_alert_sent=True).exists()
+
+        assert check_low_stock_products()["alerted"] > 0
+
+
 def test_the_dashboard_counts_the_low_products_only():
     for stock in (0, 4, 15, 25):
         ProductFactory(active=True, stock=stock, low_stock_threshold=20)

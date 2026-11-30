@@ -29,7 +29,7 @@ from order.accounting.chargebacks import (
 )
 from order.accounting.credit_documents import create_pending_credits
 from order.accounting.invoicing import ReceiptNotIssuable, generate_invoice
-from order.admin import (
+from order.admin.order import (
     ChargebackDecisionFilter,
     OrderAdmin,
     PaymentTransactionInline,

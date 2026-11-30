@@ -1809,6 +1809,9 @@ msgstr "Μια εφαρμογή AI μπορεί μόνο να επεξεργάζ
 msgid "An AI app can only look at the media library. Ask a store admin or owner to add, change or delete images."
 msgstr "Μια εφαρμογή AI μπορεί μόνο να βλέπει τη βιβλιοθήκη πολυμέσων. Ζητήστε από έναν διαχειριστή ή τον ιδιοκτήτη του καταστήματος να προσθέσει, να αλλάξει ή να διαγράψει εικόνες."
 
+msgid "An AI app's save is credited to the app; only a person keeps a change from the editor's assistant."
+msgstr "Η αποθήκευση μιας εφαρμογής AI πιστώνεται στην εφαρμογή· μόνο ένα πρόσωπο κρατά μια αλλαγή από τον βοηθό του επεξεργαστή."
+
 msgid "An IP address is not a store domain; use a host name."
 msgstr "Μια διεύθυνση IP δεν είναι domain καταστήματος· χρησιμοποιήστε όνομα host."
 
@@ -8114,6 +8117,9 @@ msgstr "Ενημέρωση αντικειμένων"
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Είδη: %(items)d συνολικά, %(unique)d μοναδικά. Συνολική τιμή: %(price)s. Συνολική έκπτωση: %(disc)s. ΦΠΑ: %(vat)s. Τελευταία δραστηριότητα: %(last)s. Δημιουργήθηκε: %(created)s."
 
+msgid "Kept from the assistant"
+msgstr "Από τον βοηθό"
+
 msgid "Key"
 msgstr "Κλειδί"
 
@@ -10526,6 +10532,9 @@ msgstr "Συνεδρία δημιουργού σελίδων"
 
 msgid "Page deleted"
 msgstr "Η σελίδα διαγράφηκε"
+
+msgid "Page editor assistant"
+msgstr "Βοηθός του επεξεργαστή σελίδων"
 
 msgid "Page number (pageNumber pagination strategy)"
 msgstr "Αριθμός σελίδας (στρατηγική σελιδοποίησης pageNumber)"
@@ -14876,8 +14885,8 @@ msgstr "Ο ΦΠΑ του τιμολογίου, για τον λογιστή σα
 msgid "The Viva Wallet and Stripe credentials on each tenant are the merchant's own accounts for their shoppers' checkout — unrelated to what the merchant owes the platform. Stripe Connect Account ID is reserved for a future platform-billing rail and is dormant today."
 msgstr "Τα διαπιστευτήρια Viva Wallet και Stripe κάθε tenant είναι οι δικοί του λογαριασμοί εμπόρου για την ολοκλήρωση αγοράς των πελατών του — άσχετα με το τι οφείλει ο έμπορος στην πλατφόρμα. Το Stripe Connect Account ID είναι δεσμευμένο για μελλοντικό κανάλι χρέωσης της πλατφόρμας και παραμένει αδρανές σήμερα."
 
-msgid "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. When sent, the order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
-msgstr "Το ``cartDigest`` του ``POST /cart/quote`` που είδε ο αγοραστής. Όταν αποστέλλεται, η παραγγελία δημιουργείται μόνο αν περιέχει ακριβώς ό,τι κοστολόγησε εκείνη η κοστολόγηση (γραμμές, προωθητικές ενέργειες, αποστολή, σημείο παραλαβής)· διαφορετικά η απάντηση είναι 409 ``cart_changed`` με τη νέα κοστολόγηση και δεν δημιουργείται τίποτα."
+msgid "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
+msgstr "Το ``cartDigest`` του ``POST /cart/quote`` που είδε ο αγοραστής. Η παραγγελία δημιουργείται μόνο αν περιέχει ακριβώς ό,τι κοστολόγησε εκείνη η κοστολόγηση (γραμμές, προωθητικές ενέργειες, αποστολή, σημείο παραλαβής)· διαφορετικά η απάντηση είναι 409 ``cart_changed`` με τη νέα κοστολόγηση και δεν δημιουργείται τίποτα."
 
 msgid "The aade-user-id of the store's TAXISnet myDATA developer account. No platform fallback — empty disables myDATA."
 msgstr "Το aade-user-id του λογαριασμού προγραμματιστή myDATA του καταστήματος στο TAXISnet. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί το myDATA."
@@ -15319,6 +15328,9 @@ msgstr "Το αποτέλεσμα του παρόχου πληρωμών για 
 msgid "The payment this share is refunded against; none for gift cards and points."
 msgstr "Η πληρωμή από την οποία επιστρέφεται αυτό το μερίδιο· καμία για δωροκάρτες και πόντους."
 
+msgid "The person kept this change from the editor's AI assistant."
+msgstr "Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του επεξεργαστή."
+
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "Το σημείο παραλαβής δεν μπορεί να ελεγχθεί αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο."
 
@@ -15681,6 +15693,9 @@ msgstr "Δεν υπάρχει ακόμη αυτοματοποιημένο καν
 msgid "There is no pending refund of this order to retry."
 msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επιστροφή προς επανάληψη."
 
+msgid "There is no store here."
+msgstr "Δεν υπάρχει κατάστημα εδώ."
+
 msgid "There is no such document."
 msgstr "Δεν υπάρχει τέτοιο έγγραφο."
 
@@ -15895,6 +15910,10 @@ msgstr "Αυτή η σελίδα συνδέεται από: %(documents)s."
 
 msgid "This payment method is not available for this store."
 msgstr "Αυτή η μέθοδος πληρωμής δεν είναι διαθέσιμη για αυτό το κατάστημα."
+
+#, python-format
+msgid "This payment was made in %(paid)s but the order is in %(expected)s, so it is not on the order's ledger. Refund it from the payment provider's dashboard."
+msgstr "Αυτή η πληρωμή έγινε σε %(paid)s αλλά η παραγγελία είναι σε %(expected)s, επομένως δεν υπάρχει στο καθολικό της παραγγελίας. Επιστρέψτε την από τον πίνακα ελέγχου του παρόχου πληρωμών."
 
 msgid "This payout is already reconciled."
 msgstr "Αυτή η απόδοση έχει ήδη συμφωνηθεί."

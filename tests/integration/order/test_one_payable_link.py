@@ -584,7 +584,9 @@ class TestStripeAfterThisReview:
 
         from djstripe.models import Event
 
-        from order.signals.handlers import handle_stripe_checkout_expired
+        from order.webhooks.stripe import (
+            handle_stripe_checkout_expired,
+        )
 
         order, client = _order("stripe")
         expires = timezone.now() + timedelta(minutes=31)

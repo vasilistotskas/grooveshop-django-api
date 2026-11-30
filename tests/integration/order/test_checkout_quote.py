@@ -64,7 +64,12 @@ from shipping.interfaces import get_provider
 from shipping.models import ShippingProvider
 from shipping_acs import config as acs_config
 from shipping_acs.exceptions import AcsAPIError
-from tests.utils.checkout import UNQUOTED, priced, quoted_body
+from tests.utils.checkout import (
+    UNQUOTED,
+    UNQUOTED_DIGEST,
+    priced,
+    quoted_body,
+)
 from tests.utils.fake_stripe import fake_stripe
 from tests.utils.legal import checkout_acceptance
 from tests.utils.redis import private_cache
@@ -191,8 +196,12 @@ def _address(checkout) -> dict:
     }
 
 
-def _post_order(checkout, *, expected_total=None, **extra):
-    """Place the order, at ``expected_total`` or else at its own quote's."""
+def _post_order(
+    checkout, *, expected_total=None, expected_cart_digest=None, **extra
+):
+    """Place the order, at ``expected_total`` and ``expected_cart_digest``
+    or else at its own quote's. A total of its own is sent with the digest
+    given, or one no quote gave."""
     body = {
         **_address(checkout),
         "pay_way_id": checkout.pay_way.id,
@@ -204,9 +213,25 @@ def _post_order(checkout, *, expected_total=None, **extra):
         body = quoted_body(checkout.client, body, **headers)
     else:
         body["expected_total"] = expected_total
+        body["expected_cart_digest"] = expected_cart_digest or UNQUOTED_DIGEST
     return checkout.client.post(
         reverse("order-list"), body, format="json", **headers
     )
+
+
+def _guards(quote: dict | None) -> dict:
+    """What a client sends back of a quote: its total and its cart. The
+    pair of a shape only when the quote was refused, which no order is
+    placed at."""
+    if quote is None:
+        return {
+            "expected_total": UNQUOTED,
+            "expected_cart_digest": UNQUOTED_DIGEST,
+        }
+    return {
+        "expected_total": quote["expectedTotal"],
+        "expected_cart_digest": quote["cartDigest"],
+    }
 
 
 def _money(value) -> Decimal:
@@ -841,11 +866,7 @@ class TestPayWaysAreJudgedOnce:
             checkout,
             **delivery,
             pay_way_id=pay_way.id,
-            expected_total=(
-                quote.json()["expectedTotal"]
-                if quote.status_code == 200
-                else UNQUOTED
-            ),
+            **_guards(quote.json() if quote.status_code == 200 else None),
         )
 
         assert (pay_way.id in listed) is offered
@@ -893,11 +914,7 @@ class TestPayWaysAreJudgedOnce:
             reverse("order-list"),
             {
                 **body,
-                "expected_total": (
-                    quote.json()["expectedTotal"]
-                    if quote.status_code == 200
-                    else UNQUOTED
-                ),
+                **_guards(quote.json() if quote.status_code == 200 else None),
             },
             format="json",
             HTTP_X_CART_ID=str(checkout.cart.uuid),
@@ -1394,14 +1411,19 @@ class TestLivePrice:
             "user": checkout.user,
         }
 
-    def _order(self, checkout, *, expected_total=None):
-        """Create the order at ``expected_total``, or else at its quote's."""
-        creation = self._creation(checkout)
-        if expected_total is None:
-            creation = priced(**creation)
-        else:
-            creation["expected_total"] = expected_total
+    def _order(self, checkout, **guards):
+        """Create the order at ``guards`` (``expected_total`` and
+        ``expected_cart_digest``), or else at its quote's."""
+        creation = priced(**{**self._creation(checkout), **guards})
         return CheckoutService.create_order_from_cart(**creation)
+
+    def _shown(self, checkout) -> dict:
+        """What the buyer was shown: the quote's total and cart."""
+        shown = priced(**self._creation(checkout))
+        return {
+            "expected_total": shown["expected_total"],
+            "expected_cart_digest": shown["expected_cart_digest"],
+        }
 
     def test_a_polled_quote_asks_the_carrier_once(self):
         checkout = self._checkout()
@@ -1422,12 +1444,12 @@ class TestLivePrice:
         the promotions, the customer and the gift cards."""
         checkout = self._checkout()
         with _acs_prices_live(self.LIVE):
-            shown = priced(**self._creation(checkout))["expected_total"]
+            shown = self._shown(checkout)
 
         # A fresh cache: the price the order is created at is asked for
         # by order creation itself.
         with _acs_prices_live(self.LIVE) as calls:
-            order = self._order(checkout, expected_total=shown)
+            order = self._order(checkout, **shown)
 
         assert order.shipping_price.amount == Decimal("5.21")
         assert calls == [0]
@@ -1442,14 +1464,14 @@ class TestLivePrice:
         # The buyer was shown the live price; its cache entry is gone by
         # the time the order is placed (``_acs_prices_live`` clears it).
         with _acs_prices_live(self.LIVE):
-            shown = priced(**self._creation(checkout))["expected_total"]
+            shown = self._shown(checkout)
 
         with (
             _acs_prices_live(self.LIVE) as calls,
             patch.object(OrderQuoteService, "resolve_live_shipping"),
             pytest.raises(OrderTotalChangedError) as refused,
         ):
-            self._order(checkout, expected_total=shown)
+            self._order(checkout, **shown)
 
         assert refused.value.quote.charges().shipping.price.amount == Decimal(
             "5.21"
@@ -1461,7 +1483,9 @@ class TestLivePrice:
 
         with _acs_prices_live(self.LIVE) as calls:
             order = self._order(
-                checkout, expected_total=refused.value.quote.expected_total
+                checkout,
+                expected_total=refused.value.quote.expected_total,
+                expected_cart_digest=refused.value.quote.cart_digest,
             )
 
         assert order.shipping_price.amount == Decimal("5.21")
@@ -1478,7 +1502,9 @@ class TestLivePrice:
         with _acs_prices_live(down) as calls:
             quote = _quote(checkout, **acs)
             order = self._order(
-                checkout, expected_total=ExpectedTotal(**quote["expectedTotal"])
+                checkout,
+                expected_total=ExpectedTotal(**quote["expectedTotal"]),
+                expected_cart_digest=quote["cartDigest"],
             )
 
         assert _money(quote["shipping"]["price"]) == SHIPPING
@@ -1493,7 +1519,7 @@ class TestExpectedTotal:
         checkout = _checkout()
         quote = _quote(checkout, **_choices(checkout))
 
-        response = _post_order(checkout, expected_total=quote["expectedTotal"])
+        response = _post_order(checkout, **_guards(quote))
 
         assert response.status_code == 201, response.content
         order = Order.objects.get()
@@ -1545,9 +1571,12 @@ class TestExpectedTotal:
 
     def test_another_total_is_409_with_the_quote(self, documented):
         checkout = _checkout()
+        quote = _quote(checkout, **_choices(checkout))
 
         response = _post_order(
-            checkout, expected_total={"amount": 2499, "currency": "EUR"}
+            checkout,
+            expected_total={"amount": 2499, "currency": "EUR"},
+            expected_cart_digest=quote["cartDigest"],
         )
 
         assert response.status_code == 409, response.content
@@ -1573,22 +1602,28 @@ class TestExpectedTotal:
         checkout.product.price = Money(Decimal("21.00"), "EUR")
         checkout.product.save()
 
-        response = _post_order(checkout, expected_total=quote["expectedTotal"])
+        response = _post_order(checkout, **_guards(quote))
 
         assert response.status_code == 409, response.content
+        # A line's price is part of the cart's digest, which is named
+        # before the total.
+        assert response.json()["code"] == "cart_changed"
         fresh = response.json()["error"]["quote"]
         assert fresh["expectedTotal"] == {"amount": 2600, "currency": "EUR"}
         assert not Order.objects.exists()
 
-        again = _post_order(checkout, expected_total=fresh["expectedTotal"])
+        again = _post_order(checkout, **_guards(fresh))
 
         assert again.status_code == 201, again.content
 
     def test_another_currency_is_another_total(self):
         checkout = _checkout()
+        quote = _quote(checkout, **_choices(checkout))
 
         response = _post_order(
-            checkout, expected_total={"amount": 2500, "currency": "USD"}
+            checkout,
+            expected_total={"amount": 2500, "currency": "USD"},
+            expected_cart_digest=quote["cartDigest"],
         )
 
         assert response.status_code == 409, response.content
@@ -1617,6 +1652,11 @@ class TestExpectedTotal:
             free_threshold=Money(THRESHOLD, "EUR"),
         )
 
+        with fake_stripe():
+            digest = _quote(
+                checkout, **{**_choices(checkout), "pay_way_id": stripe.id}
+            )["cartDigest"]
+
         def create(expected_total):
             return CheckoutService.create_order_from_cart(
                 legal_acceptance=checkout_acceptance(),
@@ -1625,6 +1665,7 @@ class TestExpectedTotal:
                 pay_way=stripe,
                 user=checkout.user,
                 expected_total=expected_total,
+                expected_cart_digest=digest,
             )
 
         with pytest.raises(OrderTotalChangedError) as refused:
@@ -1682,13 +1723,17 @@ class TestDeductions:
             "gift_card_codes": [card.code],
         }
 
+        quote = _quote(checkout, **_choices(checkout), **deductions)
+
         response = _post_order(
             checkout,
             **deductions,
             expected_total={"amount": 2500, "currency": "EUR"},
+            expected_cart_digest=quote["cartDigest"],
         )
 
         assert response.status_code == 409, response.content
+        assert response.json()["code"] == "total_changed"
         fresh = response.json()["error"]["quote"]
         assert _money(fresh["loyaltyDiscount"]) == Decimal("5.00")
         assert _money(fresh["giftCardAmount"]) == Decimal("10.00")
@@ -1703,9 +1748,7 @@ class TestDeductions:
         assert checkout.product.stock == 10
         assert checkout.cart.items.count() == 1
 
-        again = _post_order(
-            checkout, **deductions, expected_total=fresh["expectedTotal"]
-        )
+        again = _post_order(checkout, **deductions, **_guards(fresh))
 
         assert again.status_code == 201, again.content
         order = Order.objects.get()
@@ -1746,7 +1789,7 @@ class TestDeductions:
         response = _post_order(
             checkout,
             loyalty_points_to_redeem=500,
-            expected_total=quote["expectedTotal"],
+            **_guards(quote),
         )
 
         assert response.status_code == 201, response.content
@@ -1766,7 +1809,7 @@ class TestDeductions:
             response = _post_order(
                 checkout,
                 loyalty_points_to_redeem=103,
-                expected_total=quote["expectedTotal"],
+                **_guards(quote),
             )
 
         assert _money(quote["loyaltyDiscount"]) == Decimal("0.52")

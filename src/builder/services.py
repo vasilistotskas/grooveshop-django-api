@@ -18,7 +18,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils.translation import gettext as _
 
 from builder import (
@@ -30,6 +30,7 @@ from builder import (
 )
 from builder.errors import (
     AgentCannotPublish,
+    AssistantIsTheEditors,
     DocumentInvalid,
     Issue,
     NotFoundError,
@@ -116,12 +117,12 @@ def _catalogue() -> storefront.Catalogue:
 def offered_catalogue() -> dict[str, Any]:
     """What this store's documents are validated against, for an AI app
     that writes them: the storefront's catalogue as it answered it, less
-    the blocks whose store feature is off or unknown here (a save would
-    refuse them, ``feature_disabled`` / ``unknown_feature``), and the
-    limits from settings that a document is held to, and its languages:
-    the one a draft's settings are written in (``base``) and those its
-    ``i18n`` overlay may hold (``overlays``), the platform's, whatever
-    the store's own default language. Refused like a save when the
+    the blocks whose store feature is off or unknown here (a save refuses
+    introducing one, ``feature_disabled`` / ``unknown_feature``; a stored
+    one is kept), and the limits from settings that a document is held to,
+    and its languages: the one a draft's settings are written in
+    (``base``) and those its ``i18n`` overlay may hold (``overlays``), the
+    platform's, whatever the store's own default language. Refused like a save when the
     storefront cannot answer."""
     catalogue = _catalogue()
 
@@ -160,7 +161,12 @@ def offered_catalogue() -> dict[str, Any]:
 
 
 def _issues(
-    key: str, data: Any, i18n: Any, catalogue: storefront.Catalogue
+    key: str,
+    data: Any,
+    i18n: Any,
+    catalogue: storefront.Catalogue,
+    *,
+    kept: Mapping[str, str],
 ) -> tuple[list[Issue], validation.Validated | None]:
     return validation.validate_document(
         key=key,
@@ -168,13 +174,19 @@ def _issues(
         i18n=i18n,
         catalogue=catalogue,
         feature_on=feature_on,
+        kept=kept,
     )
 
 
 def _validated(
-    key: str, data: Any, i18n: Any, catalogue: storefront.Catalogue
+    key: str,
+    data: Any,
+    i18n: Any,
+    catalogue: storefront.Catalogue,
+    *,
+    kept: Mapping[str, str],
 ) -> validation.Validated:
-    issues, validated = _issues(key, data, i18n, catalogue)
+    issues, validated = _issues(key, data, i18n, catalogue, kept=kept)
     if validated is None:
         raise DocumentInvalid(issues)
     return validated
@@ -209,9 +221,20 @@ def preview(
     sources: dict[str, published.Source] = {}
     if copies:
         catalogue = _catalogue()
+        stored = dict(
+            BuilderDocument.objects.filter(key__in=copies).values_list(
+                "key", "draft"
+            )
+        )
         problems: list[Issue] = []
         for key, (draft, i18n) in copies.items():
-            issues, validated = _issues(key, draft, i18n, catalogue)
+            issues, validated = _issues(
+                key,
+                draft,
+                i18n,
+                catalogue,
+                kept=validation.node_types(stored.get(key)),
+            )
             problems.extend(replace(issue, document=key) for issue in issues)
             if validated is not None:
                 sources[key] = published.Source(validated.data, validated.i18n)
@@ -365,6 +388,7 @@ def save_draft(
     draft: Any,
     i18n: Any,
     expected_revision: int,
+    assistant: bool = False,
 ) -> BuilderDocument:
     """Store the editor's working copy of document *key*.
 
@@ -377,21 +401,30 @@ def save_draft(
     Saving what is already stored changes nothing, so a repeated autosave
     does not move the revision.
 
-    An AI app's save is also recorded as a version credited to it, after
-    the person's draft it replaces (``_keep_before_agent``): the history
-    shows what the app changed, and each change can be undone.
+    An AI app's save, and a person's save of a change they kept from the
+    editor's assistant (*assistant*), is also recorded as a version
+    credited to the AI, after the draft it replaces (``_keep_before_ai``):
+    the history shows what the AI changed, and each change can be undone.
     """
     require_permission(user, CHANGE_PERMISSION)
     agent = agent_client(user) is not None
+    if assistant and agent:
+        raise AssistantIsTheEditors()
+    credited = agent or assistant
     kind = kind_of_key(key)
     catalogue = _catalogue()
-    validated = _validated(key, draft, i18n, catalogue)
-    assert kind is not None  # an invalid key is an issue above
 
     with transaction.atomic():
         existing = (
             BuilderDocument.objects.select_for_update().filter(key=key).first()
         )
+        kept = (
+            validation.node_types(existing.draft)
+            if existing is not None
+            else {}
+        )
+        validated = _validated(key, draft, i18n, catalogue, kept=kept)
+        assert kind is not None  # an invalid key is an issue above
         if existing is None:
             if expected_revision != NEW_DOCUMENT_REVISION:
                 raise NotFoundError(_("There is no such document."))
@@ -405,8 +438,8 @@ def save_draft(
                 document.draft, document.draft_i18n
             ) == validation.encode(validated.data, validated.i18n):
                 return document
-            if agent:
-                _keep_before_agent(document, catalogue)
+            if credited:
+                _keep_before_ai(document, catalogue)
         _apply_draft(
             user,
             document,
@@ -415,7 +448,7 @@ def save_draft(
             catalogue_hash=catalogue.hash,
         )
         document.save()
-        if agent:
+        if credited:
             _new_version(
                 user,
                 document,
@@ -423,6 +456,7 @@ def save_draft(
                 kind=VersionKind.CHECKPOINT,
                 note="",
                 catalogue_hash=catalogue.hash,
+                assistant=assistant,
             )
             prune_unreleased_checkpoints(document)
     return document
@@ -436,10 +470,12 @@ def _new_version(
     kind: VersionKind,
     note: str,
     catalogue_hash: str,
+    assistant: bool = False,
 ) -> BuilderVersion:
     """The version holding *validated*: the newest one when it already
     holds exactly this content, else a new one. The document row is
-    locked by the caller, so numbers cannot collide."""
+    locked by the caller, so numbers cannot collide. *assistant* credits
+    it to the editor's assistant, whose change the person kept."""
     latest = document.versions.order_by("-number").first()
     if latest is not None and latest.content_hash == validated.content_hash:
         return latest
@@ -456,16 +492,17 @@ def _new_version(
         size_bytes=validated.size_bytes,
         created_by_staff_id=staff_id(user),
         agent=agent_client(user) or "",
+        assistant=assistant,
         note=note,
     )
 
 
-def _keep_before_agent(
+def _keep_before_ai(
     document: BuilderDocument, catalogue: storefront.Catalogue
 ) -> None:
-    """Freeze the draft an AI app is about to replace, unless the newest
-    version already holds it, so the person can always go back to their own
-    work.
+    """Freeze the draft an AI change is about to replace (an AI app's write,
+    or a change kept from the editor's assistant), unless the newest version
+    already holds it, so the person can always go back to their own work.
 
     It is credited to whoever saved the draft last, as a person: every AI
     write leaves a version equal to the draft, so a draft no version holds
@@ -476,7 +513,11 @@ def _keep_before_agent(
         StaffRef(person) if person is not None else None,
         document,
         _validated(
-            document.key, document.draft, document.draft_i18n, catalogue
+            document.key,
+            document.draft,
+            document.draft_i18n,
+            catalogue,
+            kept=validation.node_types(document.draft),
         ),
         kind=VersionKind.CHECKPOINT,
         note="",
@@ -487,10 +528,10 @@ def _keep_before_agent(
 def prune_unreleased_checkpoints(document: BuilderDocument) -> int:
     """Delete the oldest named saves and restores no release points at,
     keeping ``BUILDER_UNRELEASED_CHECKPOINTS_KEPT`` of a person's and
-    ``BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT`` of an AI app's, counted
-    apart: an app's many small edits never push out a person's saves or
-    the draft of theirs frozen before the app wrote. Returns how many
-    went."""
+    ``BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT`` of the AI's (an app's, or
+    changes kept from the editor's assistant), counted apart: the AI's
+    many small edits never push out a person's saves or the draft of theirs
+    frozen before the AI wrote. Returns how many went."""
     released = {
         int(version_id)
         for versions in BuilderRelease.objects.values_list(
@@ -509,13 +550,14 @@ def prune_unreleased_checkpoints(document: BuilderDocument) -> int:
         document=document,
         kind__in=(VersionKind.CHECKPOINT, VersionKind.RESTORE),
     ).exclude(pk__in=released)
+    by_ai = Q(assistant=True) | ~Q(agent="")
     stale = [
-        *unreleased.filter(agent="")
+        *unreleased.exclude(by_ai)
         .order_by("-number")
         .values_list("pk", flat=True)[
             settings.BUILDER_UNRELEASED_CHECKPOINTS_KEPT :
         ],
-        *unreleased.exclude(agent="")
+        *unreleased.filter(by_ai)
         .order_by("-number")
         .values_list("pk", flat=True)[
             settings.BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT :
@@ -534,7 +576,11 @@ def create_checkpoint(user: Any, *, key: str, note: str = "") -> BuilderVersion:
     with transaction.atomic():
         document = _locked(key)
         validated = _validated(
-            key, document.draft, document.draft_i18n, catalogue
+            key,
+            document.draft,
+            document.draft_i18n,
+            catalogue,
+            kept=validation.node_types(document.draft),
         )
         version = _new_version(
             user,
@@ -558,7 +604,7 @@ def restore_version(
     unchanged content. It is not checked against the catalogue: the
     storefront may have moved on since, and the editor upgrades old blocks
     when it opens the draft; publishing validates. An AI app's restore keeps
-    the draft it replaces first (``_keep_before_agent``), which is checked
+    the draft it replaces first (``_keep_before_ai``), which is checked
     against the catalogue."""
     require_permission(user, CHANGE_PERMISSION)
     catalogue = _catalogue() if agent_client(user) is not None else None
@@ -571,7 +617,7 @@ def restore_version(
         if version is None:
             raise NotFoundError(_("There is no such version."))
         if catalogue is not None:
-            _keep_before_agent(document, catalogue)
+            _keep_before_ai(document, catalogue)
         _apply_draft(
             user,
             document,
@@ -619,7 +665,7 @@ def discard_draft(
 ) -> BuilderDocument:
     """Throw the draft away: it becomes what is published (empty for a
     document never published). An AI app's discard keeps the draft it
-    throws away first (``_keep_before_agent``) and records the draft it
+    throws away first (``_keep_before_ai``) and records the draft it
     leaves as its own version, the published one restored (or the empty
     document as a checkpoint), like every write of an app: the next app
     write then finds its draft held and freezes nothing in the person's
@@ -630,7 +676,7 @@ def discard_draft(
         document = _locked(key)
         _check_revision(document, expected_revision)
         if catalogue is not None:
-            _keep_before_agent(document, catalogue)
+            _keep_before_ai(document, catalogue)
         version_id = published_versions().get(key)
         version = BuilderVersion.objects.filter(pk=version_id).first()
         _apply_draft(
@@ -651,7 +697,7 @@ def discard_draft(
                 _new_version(
                     user,
                     document,
-                    _validated(key, empty_document(), {}, catalogue),
+                    _validated(key, empty_document(), {}, catalogue, kept={}),
                     kind=VersionKind.CHECKPOINT,
                     note="",
                     catalogue_hash=catalogue.hash,
@@ -728,7 +774,11 @@ def validated_drafts(
     checked: dict[str, validation.Validated] = {}
     for document in documents:
         issues, validated = _issues(
-            document.key, document.draft, document.draft_i18n, catalogue
+            document.key,
+            document.draft,
+            document.draft_i18n,
+            catalogue,
+            kept=validation.node_types(document.draft),
         )
         if validated is not None:
             issues = validation.check_before_release(
@@ -786,7 +836,11 @@ def check_publish(user: Any, *, keys: Iterable[str]) -> PublishCheck:
         documents = _publish_documents(wanted, lock=False)
         for document in documents:
             issues, validated = _issues(
-                document.key, document.draft, document.draft_i18n, catalogue
+                document.key,
+                document.draft,
+                document.draft_i18n,
+                catalogue,
+                kept=validation.node_types(document.draft),
             )
             if validated is not None:
                 issues = validation.check_before_release(

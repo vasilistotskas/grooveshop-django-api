@@ -16,10 +16,13 @@ from djstripe.models import Event
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models import OrderHistory
-from order.payments.service import PaymentEventOutcome
-from order.signals.handlers import (
+from order.models.order import Order
+from order.payments.service import (
+    PaymentEventOutcome,
+    PaymentSettlementService,
+)
+from order.webhooks.stripe import (
     handle_stripe_payment_failed,
-    handle_stripe_payment_succeeded,
 )
 from tests.utils.settlement import locked_cart
 from tests.utils.viva import verified_payment
@@ -54,23 +57,19 @@ def _payment_entry(order) -> OrderHistory:
 
 
 def test_payment_succeeded_history_uses_enum_values():
+    # 3-D Secure: the intent was PROCESSING, not PENDING, and the row must
+    # say so rather than assume where it came from.
     order = _pending_order("pi_hist_ok")
+    Order.objects.filter(pk=order.pk).update(
+        payment_status=PaymentStatus.PROCESSING
+    )
+    order.refresh_from_db()
 
-    with (
-        patch(
-            "order.signals.handlers.PaymentSettlementService.handle_payment_succeeded",
-            # 3-D Secure: the intent was PROCESSING, not PENDING, and the
-            # row must say so rather than assume where it came from.
-            return_value=PaymentEventOutcome(
-                order, PaymentStatus.PROCESSING, applied=True
-            ),
-        ),
-        patch(
-            "order.signals.handlers.send_order_confirmation_email.apply_async"
-        ),
+    with patch(
+        "shipping.services.ShippingService.dispatch_create_shipment_task"
     ):
-        handle_stripe_payment_succeeded(
-            sender=None, event=_event("evt_hist_ok", "pi_hist_ok")
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_hist_ok", captured=order.calculate_order_total_amount()
         )
 
     entry = _payment_entry(order)
@@ -87,7 +86,7 @@ def test_payment_failed_history_uses_enum_values():
     order = _pending_order("pi_hist_fail")
 
     with patch(
-        "order.signals.handlers.PaymentSettlementService.handle_payment_failed",
+        "order.webhooks.stripe.PaymentSettlementService.handle_payment_failed",
         return_value=PaymentEventOutcome(
             order, PaymentStatus.PENDING, applied=True
         ),
@@ -107,7 +106,7 @@ def test_payment_failed_history_uses_enum_values():
 
 
 class TestVivaWebhookHistory:
-    """``src/order/views/viva_webhook.py`` writes the same rows for Viva."""
+    """``src/order/webhooks/viva.py`` writes the same rows for Viva."""
 
     @staticmethod
     def _history(order):
@@ -144,7 +143,7 @@ class TestVivaWebhookHistory:
         )
 
     def test_payment_failed(self):
-        from order.views import viva_webhook
+        from order.webhooks import viva as viva_webhook
 
         order = _pending_order("viva_hist_failed")
         with (

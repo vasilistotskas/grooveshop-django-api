@@ -80,6 +80,13 @@ class CeleryConfigTestCase(TestCase):
             "rather than waited for",
         )
 
+    def test_connection_loss_cancels_running_acks_late_tasks(self):
+        conf = celery.celery_app.conf
+        self.assertTrue(conf["task_acks_late"])
+        self.assertIs(
+            conf["worker_cancel_long_running_tasks_on_connection_loss"], True
+        )
+
     def tearDown(self):
         celery.app = None
         celery.debug_task = None

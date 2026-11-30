@@ -22,7 +22,7 @@ import hashlib
 import json
 import re
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -86,12 +86,40 @@ def encode(data: Any, i18n: Any) -> bytes:
     ).encode()
 
 
+def node_types(data: Any) -> dict[str, str]:
+    """``{node id: block type name}`` for every node in a stored document,
+    at any depth (without ``@version``). Tolerant of malformed data: anything
+    that is not a node shape is skipped."""
+    found: dict[str, str] = {}
+
+    def collect(nodes: Any) -> None:
+        if not isinstance(nodes, dict):
+            return
+        for node_id, node in nodes.items():
+            if not isinstance(node_id, str) or not isinstance(node, dict):
+                continue
+            versioned = node.get("type")
+            match = (
+                VERSIONED_TYPE.match(versioned)
+                if isinstance(versioned, str)
+                else None
+            )
+            if match is not None:
+                found[node_id] = match.group(1)
+            collect(node.get("blocks"))
+
+    if isinstance(data, dict):
+        collect(data.get("sections"))
+    return found
+
+
 @dataclass(slots=True)
 class _Walk:
     catalogue: Catalogue
     kind: DocumentKind
     key: str
     feature_on: Callable[[str], bool]
+    kept: Mapping[str, str]
     issues: list[Issue] = field(default_factory=list)
     seen_ids: set[str] = field(default_factory=set)
     #: node id -> (definition, concrete path of its settings)
@@ -281,7 +309,14 @@ def _check_node(
     walk.block_types.add(definition.versioned_type)
     walk.per_type[definition.type].append(where)
 
-    _check_placement(walk, definition, where, depth, parent)
+    _check_placement(
+        walk,
+        node_id=node_id,
+        definition=definition,
+        where=where,
+        depth=depth,
+        parent=parent,
+    )
 
     settings_where = f"{where}/settings"
     if settings_ is not None:
@@ -351,6 +386,8 @@ def _definition_of(
 
 def _check_placement(
     walk: _Walk,
+    *,
+    node_id: str,
     definition: BlockDefinition,
     where: str,
     depth: int,
@@ -377,7 +414,10 @@ def _check_placement(
             _("%(type)s cannot go inside %(parent)s.")
             % {"type": definition.type, "parent": parent.type},
         )
-    if definition.feature is not None:
+    if (
+        definition.feature is not None
+        and walk.kept.get(node_id) != definition.type
+    ):
         enabled = _feature_enabled(walk, definition.feature)
         if enabled is None:
             walk.add(
@@ -657,12 +697,16 @@ def validate_document(
     i18n: Any,
     catalogue: Catalogue,
     feature_on: Callable[[str], bool],
+    kept: Mapping[str, str],
 ) -> tuple[list[Issue], Validated | None]:
     """Everything wrong with a document, or the document to store.
 
     References are collected here and checked by
     :func:`check_references` (at publish), so saving a draft whose product
-    was deleted meanwhile is still possible.
+    was deleted meanwhile is still possible. *kept* maps each node id the
+    stored document already holds to its block type name (without
+    ``@version``): a kept node is never refused for a disabled or unknown
+    store feature, while introducing one is.
     """
     kind = kind_of_key(key)
     walk = _Walk(
@@ -670,6 +714,7 @@ def validate_document(
         kind=kind or DocumentKind.PAGE,
         key=key,
         feature_on=feature_on,
+        kept=kept,
     )
     if kind is None:
         walk.add("", "invalid_key", _("Not a valid document key."))

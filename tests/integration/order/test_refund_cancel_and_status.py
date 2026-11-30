@@ -22,7 +22,8 @@ from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory
 from djmoney.money import Money
 
-from order.admin import OrderAdmin, OrderItemAdmin, OrderItemInline
+from order.admin.order import OrderAdmin, OrderItemInline
+from order.admin.order_item import OrderItemAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import RefundOutstandingError

@@ -28,7 +28,7 @@ from order.payments.payment import REFUND_ATTEMPT_METADATA_KEY
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
-from order.signals.handlers import (
+from order.webhooks.stripe import (
     handle_stripe_charge_refunded,
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
@@ -117,6 +117,8 @@ class TestRefundWebhook:
             payment_id=pi,
             status=OrderStatus.DELIVERED,
             payment_status=PaymentStatus.COMPLETED,
+            # The ledger holds the order's own currency.
+            amount_due=Money(Decimal(0), expected.currency),
         )
         PaymentTransactionFactory(
             order=order,
@@ -490,7 +492,7 @@ class TestAWebhookRefundIsKeyedLikeEveryOtherPath:
                 "payment_intent": "pi_keyed_2",
             }
         }
-        with patch("order.signals.handlers.send_email"):
+        with patch("order.webhooks.stripe.send_email"):
             handle_stripe_refund_failed(sender=None, event=failed)
 
         assert credit_allocation.reversed_of(refund) == Decimal("20.00")

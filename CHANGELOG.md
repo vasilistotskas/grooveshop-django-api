@@ -3,6 +3,76 @@
 
 
 
+## v3.283.3 (2026-11-30)
+
+### Bug fixes
+
+* fix(builder): a stored block whose store feature is off no longer blocks saving its document (#874) ([`1c82e30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c82e306ba466b031b8af1b0539e784f4a1f7a27))
+
+* fix(builder): a stored block whose store feature is off no longer blocks saving its document (#873) ([`1c82e30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c82e306ba466b031b8af1b0539e784f4a1f7a27))
+
+### Documentation
+
+* docs(builder): offered_catalogue says introducing a feature-off block is refused; kept={} is deliberate in the rewrite ([`1c82e30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c82e306ba466b031b8af1b0539e784f4a1f7a27))
+
+### Testing
+
+* test(builder): an AI app's restore over a draft holding feature-off blocks, with a control ([`1c82e30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c82e306ba466b031b8af1b0539e784f4a1f7a27))
+
+## v3.283.2 (2026-11-29)
+
+### Documentation
+
+* docs(order): name the order admin package where admins are described ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+### Refactoring
+
+* refactor(order): split admin.py into an admin package (#871) ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+* refactor(order): split admin.py into an admin package (#574) ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+* refactor(order): import the admin modules by name, as product's admin package does (#574) ([`849a88a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/849a88a30ce8e9a6cfb3993e3be95a0563933a14))
+
+## v3.283.1 (2026-11-29)
+
+### Refactoring
+
+* refactor(order): one webhook idempotency mark and one reported-refund announcement (#872) ([`808cf4d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/808cf4d0f99ed7efadc33992121b251df2247b25))
+
+## v3.283.0 (2026-11-29)
+
+### Bug fixes
+
+* fix(celery): cancel tasks that lose the broker, and keep claimed work recoverable until it is done (#868)
+
+Closes #862. ([`836b84c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/836b84cec87d0a4e4885fd37462d6d61e79e0c2c))
+
+### Features
+
+* feat(order): require expectedCartDigest on order creation (#870)
+
+Release 2 of #755. ([`8da87e5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8da87e55029533ec4e1fdf96ad16e1dc566b2e1c))
+
+## v3.282.1 (2026-11-29)
+
+### Refactoring
+
+* refactor(order): Stripe receivers and the Viva webhook into order/webhooks (#869)
+
+Closes #573. ([`0b22b40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0b22b401794574d3b4fb5d93942c25a9c5d1f364))
+
+## v3.282.0 (2026-11-29)
+
+### Chores
+
+* chore(api-contract): drop the overrides storefront v3.363.1 made unnecessary (#864) ([`e1f3933`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e1f39331533b66466061b5d56c54bf9a7fb1ee41))
+
+### Features
+
+* feat(builder): the editor assistant's Django side, and the gateway secret as a security scheme (#866)
+
+Closes #865, closes #867. ([`5e86e8b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5e86e8b6d3d4cbda4baca23cdd1143d43f113294))
+
 ## v3.281.2 (2026-11-29)
 
 ### Bug fixes

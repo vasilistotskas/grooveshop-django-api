@@ -26,7 +26,8 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 from djmoney.money import Money
 
-from order.admin import OrderAdmin, ReturnOrderForm
+from order.admin.forms import ReturnOrderForm
+from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory

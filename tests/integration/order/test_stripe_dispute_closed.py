@@ -21,7 +21,7 @@ from djmoney.money import Money
 from djstripe.models import Event
 
 from loyalty.signals import handle_order_refunded_loyalty
-from order.admin import ORDER_HISTORY_CHANGE_TYPE_VARIANT
+from order.admin.variants import ORDER_HISTORY_CHANGE_TYPE_VARIANT
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
@@ -29,7 +29,7 @@ from order.models import OrderHistory, RefundNotification
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from order.signals import order_charged_back
-from order.signals.handlers import (
+from order.webhooks.stripe import (
     handle_stripe_dispute_closed,
     handle_stripe_dispute_created,
     handle_stripe_refund_made,
@@ -93,7 +93,7 @@ def _chargebacks(order):
 
 def _close(event):
     with patch(
-        "order.signals.handlers.send_dispute_notification_email.apply_async"
+        "order.webhooks.stripe.send_dispute_notification_email.apply_async"
     ) as email:
         handle_stripe_dispute_closed(sender=None, event=event)
     return email
@@ -116,7 +116,7 @@ class TestDisputeOpened:
         order, _charge = _paid_order()
 
         with patch(
-            "order.signals.handlers.send_dispute_notification_email.apply_async"
+            "order.webhooks.stripe.send_dispute_notification_email.apply_async"
         ):
             handle_stripe_dispute_created(
                 sender=None,
@@ -240,7 +240,7 @@ class TestDisputeClosedOtherwise:
     def test_a_won_dispute_clears_the_flag_and_writes_no_row(self):
         order, _charge = _paid_order()
         with patch(
-            "order.signals.handlers.send_dispute_notification_email.apply_async"
+            "order.webhooks.stripe.send_dispute_notification_email.apply_async"
         ):
             handle_stripe_dispute_created(
                 sender=None,
@@ -487,7 +487,7 @@ class TestStaffEmail:
     def test_a_lost_dispute_says_so_and_names_the_chargeback(self, mailoutbox):
         order, _charge = _paid_order()
         with patch(
-            "order.signals.handlers.send_dispute_notification_email.apply_async"
+            "order.webhooks.stripe.send_dispute_notification_email.apply_async"
         ):
             handle_stripe_dispute_closed(
                 sender=None, event=_event("evt_mail_1")

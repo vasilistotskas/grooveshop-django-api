@@ -113,7 +113,8 @@ field), `TenantDomain`, `UserTenantMembership` (staff roles),
 Entry points: `src/tenant/urls.py` (`/api/v1/tenant/resolve`, the
 gateway's `/api/v1/tenant/ai-usage` and memberships, on every host),
 `src/tenant/ai_usage.py` (a store's AI token usage, the one record the
-gateway's monthly budget check reads), `src/tenant/urls_public.py`,
+gateway's monthly budget check reads, and `resets_at`, when the month's
+budget renews), `src/tenant/urls_public.py`,
 `src/tenant/middleware.py`, `src/tenant/auth_backends.py`
 (`PlatformStaffBackend`), `src/tenant/api_tokens.py` (`StaffBearer`
 tokens), `src/tenant/membership.py` (`is_store_staff`, `bound_tenant`),
@@ -241,8 +242,11 @@ shipping price and the pay-way fee),
 `src/order/payments/payment.py` (the payment providers),
 `src/order/payments/payment_ledger.py` (`PaymentLedger`),
 `src/order/signals/handlers.py` (the side effects of a change),
+`src/order/webhooks/` (the Stripe receivers and the Viva webhook),
 `src/order/tasks/`, `src/order/emails.py`, `src/order/communications/notifications.py`
-(live toasts), `src/order/accounting/mydata/` and `src/order/views/`.
+(live toasts), `src/order/accounting/mydata/` and `src/order/views/`. The
+admin is the package `src/order/admin/`, one module per model admin (its
+forms in `forms.py`).
 
 ### `cart/`
 
@@ -443,8 +447,9 @@ changed as a `PendingUrl` row, and `submit_pending_urls`
 ## Payments have no app
 
 Stripe is dj-stripe (`djstripe` in `TENANT_APPS`, its webhook under
-`stripe/` in `src/core/urls.py`). Viva Wallet is
-`src/order/views/viva_webhook.py` and `src/order/payments/payment_events.py`. Both
+`stripe/` in `src/core/urls.py`, its receivers in
+`src/order/webhooks/stripe.py`). Viva Wallet is
+`src/order/webhooks/viva.py` and `src/order/payments/payment_events.py`. Both
 read their credentials from the `Tenant` row through
 `src/tenant/credentials.py`. Read `docs/order/payments.md`, and
 `docs/order/payments-viva.md` for Viva.

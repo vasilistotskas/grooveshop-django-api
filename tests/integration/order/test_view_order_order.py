@@ -27,7 +27,7 @@ from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
 from tests.utils import TestURLFixerMixin
-from tests.utils.checkout import UNQUOTED, quoted_body
+from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -229,6 +229,7 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
             "phone",
             "first_name",
             "expected_total",
+            "expected_cart_digest",
         ):
             self.assertIn(field, response.data)
 
@@ -575,7 +576,11 @@ class OnlineOrderCreationTestCase(APITestCase):
         if expected_total is None:
             data = quoted_body(self.client, data, **headers)
         else:
-            data = {**data, "expected_total": expected_total}
+            data = {
+                **data,
+                "expected_total": expected_total,
+                "expected_cart_digest": UNQUOTED_DIGEST,
+            }
         return self.client.post(self.create_url, data, format="json", **headers)
 
     def test_creates_the_order_for_the_signed_in_shopper(self):

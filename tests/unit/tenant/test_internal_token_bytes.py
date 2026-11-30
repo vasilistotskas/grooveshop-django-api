@@ -16,8 +16,11 @@ from django.test import RequestFactory, override_settings
 
 from cart.models import Cart
 from core.api.throttling import _gateway_ident
-from tenant.internal import is_internal_caller
-from tenant.views import _is_gateway
+from tenant.internal import (
+    INTERNAL_CALLER,
+    InternalTokenAuthentication,
+    is_internal_caller,
+)
 
 HIGH_BYTE = "\xff"
 CART_ID = "521b14f2-da94-48eb-9426-9cfa922606f8"
@@ -36,15 +39,17 @@ def test_internal_caller_still_accepts_the_real_secret():
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET="s3cret")
 @pytest.mark.parametrize("token", [HIGH_BYTE, "wrong", ""])
-def test_is_gateway_refuses_without_raising(token):
+def test_the_authentication_refuses_without_raising(token):
     request = RequestFactory().get("/", HTTP_X_INTERNAL_TOKEN=token)
-    assert _is_gateway(request) is False
+    assert InternalTokenAuthentication().authenticate(request) is None
 
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET="s3cret")
-def test_is_gateway_accepts_the_real_secret():
+def test_the_authentication_accepts_the_real_secret():
     request = RequestFactory().get("/", HTTP_X_INTERNAL_TOKEN="s3cret")
-    assert _is_gateway(request) is True
+    user, auth = InternalTokenAuthentication().authenticate(request)
+    assert user.is_anonymous
+    assert auth == INTERNAL_CALLER
 
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET="s3cret")

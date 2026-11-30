@@ -63,7 +63,7 @@ class VivaWebhookMoneyPathTestCase(TestCase):
             yield
 
         for target in (
-            "order.views.viva_webhook.schema_context",
+            "order.webhooks.viva.schema_context",
             "django_tenants.utils.schema_context",
         ):
             patcher = patch(target, _noop)
@@ -76,7 +76,7 @@ class VivaWebhookMoneyPathTestCase(TestCase):
         # ``tenant.credentials`` no-fallback contract. Same no-op
         # treatment is needed here for the same reason.
         for target in (
-            "order.views.viva_webhook.tenant_context",
+            "order.webhooks.viva.tenant_context",
             "django_tenants.utils.tenant_context",
         ):
             patcher = patch(target, _noop_tenant)
@@ -220,16 +220,16 @@ class VivaWebhookCandidateSelectionTestCase(TestCase):
     def _run(self, candidates, process_side_effect):
         with (
             patch(
-                "order.views.viva_webhook._resolve_tenant_candidates",
+                "order.webhooks.viva._resolve_tenant_candidates",
                 return_value=candidates,
             ),
-            patch("order.views.viva_webhook.tenant_context", self._noop_tenant),
+            patch("order.webhooks.viva.tenant_context", self._noop_tenant),
             patch(
-                "order.views.viva_webhook._check_source_ip",
+                "order.webhooks.viva._check_source_ip",
                 return_value=(False, "1.2.3.4"),
             ),
             patch(
-                "order.views.viva_webhook._process_event_in_tenant",
+                "order.webhooks.viva._process_event_in_tenant",
                 side_effect=process_side_effect,
             ) as mock_proc,
         ):

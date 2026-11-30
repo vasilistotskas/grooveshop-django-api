@@ -1,6 +1,7 @@
 from django.urls import path
 
 from builder import media_api, session_api
+from builder.views.assistant import AssistantView
 from builder.views.catalogue import CatalogueView
 from builder.views.documents import (
     CheckpointView,
@@ -184,6 +185,11 @@ urlpatterns = [
         "builder/features",
         FeaturesView.as_view(),
         name="features",
+    ),
+    path(
+        "builder/assistant",
+        AssistantView.as_view(),
+        name="assistant",
     ),
     path(
         "builder/link-targets",

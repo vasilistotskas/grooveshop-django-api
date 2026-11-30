@@ -7,12 +7,13 @@ The catalogue is the storefront's, so these build one from the fake at
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import pytest
 
 from builder.storefront import parse_catalogue
-from builder.validation import validate_document
+from builder.validation import node_types, validate_document
 from core.storefront import StorefrontUnavailable
 from tests.utils.builder import (
     HASH,
@@ -41,6 +42,7 @@ def run(
     key: str = "template:home",
     i18n: Any = None,
     feature_on=lambda name: True,
+    kept: Mapping[str, str] | None = None,
 ):
     return validate_document(
         key=key,
@@ -48,6 +50,7 @@ def run(
         i18n={} if i18n is None else i18n,
         catalogue=CATALOGUE,
         feature_on=feature_on,
+        kept={} if kept is None else kept,
     )
 
 
@@ -360,6 +363,82 @@ def test_a_feature_gated_block_needs_its_feature_on():
         "/sections/n/type": "unknown_feature"
     }
 
+    # A node kept under the same id and type name is not refused when its
+    # feature is off or unknown; changing its type under that id is an
+    # introduction and is refused.
+    assert (
+        run(
+            newsletter,
+            feature_on=lambda name: False,
+            kept={"n": "newsletter"},
+        )[0]
+        == []
+    )
+    assert (
+        run(newsletter, feature_on=unknown, kept={"n": "newsletter"})[0] == []
+    )
+    assert codes(
+        run(
+            newsletter,
+            feature_on=lambda name: False,
+            kept={"n": "hero"},
+        )[0]
+    ) == {"/sections/n/type": "feature_disabled"}
+
+
+def test_node_types_walks_nested_blocks_and_skips_malformed_input():
+    nested = document(
+        (
+            "cols_1",
+            section(
+                "columns@1",
+                blocks={
+                    "col_1": section(
+                        "column@1",
+                        blocks={
+                            "item_1": section("item@2", {"label": "A"}),
+                            "item_2": section("item@1", {"label": "B"}),
+                        },
+                        blockOrder=["item_1", "item_2"],
+                    )
+                },
+                blockOrder=["col_1"],
+            ),
+        ),
+        ("hero_1", hero()),
+    )
+
+    assert node_types(nested) == {
+        "cols_1": "columns",
+        "col_1": "column",
+        "item_1": "item",
+        "item_2": "item",
+        "hero_1": "hero",
+    }
+
+    malformed = {
+        "sections": {
+            "bad_node": "not-a-dict",
+            "no_type": {"settings": {}},
+            "bad_type": {"type": "missing-version", "settings": {}},
+            "int_type": {"type": 123, "blocks": "not-a-dict"},
+            "good_parent": {
+                "type": "columns@1",
+                "blocks": {
+                    "bad_child": None,
+                    "good_child": {"type": "column@3"},
+                },
+            },
+        }
+    }
+    assert node_types(malformed) == {
+        "good_parent": "columns",
+        "good_child": "column",
+    }
+    assert node_types(None) == {}
+    assert node_types("not-a-dict") == {}
+    assert node_types({"sections": []}) == {}
+
 
 def test_references_must_have_the_shape_of_their_kind():
     issues, _ = run(
@@ -481,6 +560,7 @@ def test_an_older_version_is_outdated_even_when_accepts_names_only_the_current()
         i18n={},
         catalogue=catalogue,
         feature_on=lambda name: True,
+        kept={},
     )
 
     assert codes(issues) == {"/sections/a/type": "block_version_outdated"}
@@ -579,6 +659,7 @@ class TestDocumentRootSettings:
             i18n={"en": {"@document": {"/seoTitle": "x"}}},
             catalogue=catalogue,
             feature_on=lambda name: True,
+            kept={},
         )
 
         assert codes(issues) == {"/i18n/en/@document": "invalid_settings"}
@@ -602,6 +683,7 @@ class TestDocumentRootSettings:
             i18n={"en": {"@document": {"/seoTitle": "x"}}},
             catalogue=catalogue,
             feature_on=lambda name: True,
+            kept={},
         )
 
         assert codes(issues) == {"/i18n/en/@document": "unknown_node"}
@@ -638,6 +720,7 @@ class TestDocumentRootSettings:
             i18n={"en": {"@document": {"/seoKeywords": "y"}}},
             catalogue=catalogue,
             feature_on=lambda name: True,
+            kept={},
         )
 
         assert codes(issues) == {
@@ -791,6 +874,7 @@ class TestLinkReferences:
             i18n={},
             catalogue=catalogue,
             feature_on=lambda name: True,
+            kept={},
         )
 
         assert validated is None
@@ -865,6 +949,7 @@ class TestNestedTranslatablesBesideALink:
             i18n=i18n,
             catalogue=self.CATALOGUE,
             feature_on=lambda name: True,
+            kept={},
         )
 
     def test_the_text_leaves_take_an_overlay_at_their_nested_pointers(self):

@@ -27,7 +27,8 @@ from django.urls import reverse
 from djmoney.money import Money
 
 from order.accounting.invoicing import _render_items
-from order.admin import OrderAdmin, OrderItemAdmin, OrderItemInline
+from order.admin.order import OrderAdmin, OrderItemInline
+from order.admin.order_item import OrderItemAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.line_snapshot import backfill_line_snapshots

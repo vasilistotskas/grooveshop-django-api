@@ -585,6 +585,31 @@ class DisputeOpenError(PaymentError):
     """
 
 
+class CurrencyMismatchError(PaymentError):
+    """
+    Raised when a ledger row would be written in another currency than the
+    order's: the ledger holds one currency per order, and every sum over it
+    adds the amounts without converting. The payment stays at the provider,
+    which staff refund from its dashboard.
+
+    Attributes:
+        paid (str): The currency of the money that moved
+        expected (str): The order's currency
+    """
+
+    def __init__(self, *, paid, expected):
+        self.paid = str(paid)
+        self.expected = str(expected)
+        super().__init__(
+            _(
+                "This payment was made in %(paid)s but the order is in "
+                "%(expected)s, so it is not on the order's ledger. Refund it "
+                "from the payment provider's dashboard."
+            )
+            % {"paid": self.paid, "expected": self.expected}
+        )
+
+
 class RefundOutstandingError(OrderServiceError):
     """
     Raised when an order is marked REFUNDED while money paid for it is still

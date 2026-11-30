@@ -227,6 +227,14 @@ class BuilderVersion(_Immutable):
             "was called then; empty when the person made it."
         ),
     )
+    assistant = models.BooleanField(
+        _("Kept from the assistant"),
+        default=False,
+        db_default=False,
+        help_text=_(
+            "The person kept this change from the editor's AI assistant."
+        ),
+    )
     created_at = models.DateTimeField(_("Created At"), auto_now_add=True)
 
     class Meta(TypedModelMeta):

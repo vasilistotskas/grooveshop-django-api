@@ -1481,7 +1481,7 @@ class TestADeferredReceiptIsVisible:
     def test_the_admin_action_says_why_instead_of_scheduling(self):
         from django.contrib.admin.sites import AdminSite
 
-        from order.admin import OrderAdmin
+        from order.admin.order import OrderAdmin
         from tests.integration.order.test_admin_retail_documents import (
             _messages,
             _request,

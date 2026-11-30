@@ -1229,6 +1229,27 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
             items_total.amount + extras_total.amount, items_total.currency
         )
 
+    @property
+    def grand_total(self) -> Money:
+        """What the order totals to: line items and extras, less the
+        promotion and loyalty discounts, never below zero.
+
+        Gift cards are payment, not a discount, so they are not taken
+        here: ``calculate_order_total_amount`` takes them off this figure.
+        The pricing breakdown reads this property, so the figure shown
+        and the figure charged are computed once.
+        """
+        total = self.total_price
+        discounts = sum(
+            (
+                discount.amount
+                for discount in (self.discount_amount, self.loyalty_discount)
+                if discount and discount.amount > 0
+            ),
+            Decimal(0),
+        )
+        return Money(max(Decimal(0), total.amount - discounts), total.currency)
+
     def calculate_order_total_amount(self) -> Money:
         """What the customer actually owes: line items + extras, minus
         any loyalty redemption.
@@ -1248,22 +1269,16 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         Kept separate from ``total_price`` so the discounts stay
         visible lines rather than being folded into the subtotal.
         """
-        total = self.total_price
-        deductions = sum(
-            (
-                deduction.amount
-                for deduction in (
-                    self.discount_amount,
-                    self.loyalty_discount,
-                    self.gift_card_amount,
-                )
-                if deduction and deduction.amount > 0
-            ),
-            Decimal(0),
-        )
-        if deductions <= 0:
-            return total
-        return Money(max(0, total.amount - deductions), total.currency)
+        grand_total = self.grand_total
+        if self.gift_card_amount and self.gift_card_amount.amount > 0:
+            return Money(
+                max(
+                    Decimal(0),
+                    grand_total.amount - self.gift_card_amount.amount,
+                ),
+                grand_total.currency,
+            )
+        return grand_total
 
     def mark_as_paid(
         self,

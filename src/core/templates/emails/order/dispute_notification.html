@@ -30,7 +30,7 @@ in the {{ provider_name }} dashboard and decide whether to accept or contest it.
     <p><strong>Payment reference:</strong> <code>{{ order.payment_id }}</code></p>
     {% endif %}
     <p><strong>Order placed:</strong> {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
-    <p><strong>Order total:</strong> {{ order.total_price }}</p>
+    <p><strong>Order total:</strong> {{ order.calculate_order_total_amount }}</p>
 </div>
 
 {% if not lost %}

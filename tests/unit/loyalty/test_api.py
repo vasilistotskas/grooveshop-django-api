@@ -351,6 +351,49 @@ class TestRedeemEndpoint:
         assert Decimal(str(data["discount_amount"])) == Decimal("2.00")
         assert data["remaining_balance"] == 300
 
+    def test_redeem_refused_in_another_currency_than_the_orders(self):
+        """A discount is stamped in the order's currency, never the
+        client's: another one would be subtracted as the same number."""
+        user = UserAccountFactory(num_addresses=0)
+        PointsTransaction.objects.create(
+            user=user,
+            points=500,
+            transaction_type=TransactionType.EARN,
+            description="Test earn",
+        )
+        order = OrderFactory(
+            user=user, num_order_items=0, status=OrderStatus.PENDING
+        )
+        OrderItemFactory(
+            order=order,
+            price=Money(Decimal("100.00"), "EUR"),
+            quantity=1,
+        )
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        with patch(
+            "extra_settings.models.Setting.get",
+            side_effect=_mock_settings_enabled,
+        ):
+            response = client.post(
+                "/api/v1/loyalty/redeem",
+                {
+                    "points_amount": 200,
+                    "currency": "USD",
+                    "order_id": order.id,
+                },
+                format="json",
+            )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "currency_mismatch"
+        order.refresh_from_db()
+        assert order.loyalty_discount.amount == 0
+        assert not PointsTransaction.objects.filter(
+            user=user, transaction_type=TransactionType.REDEEM
+        ).exists()
+
     def test_redeem_rejected_on_non_pending_order(self):
         """Redemption is refused once the order has left the pending state."""
         user = UserAccountFactory(num_addresses=0)

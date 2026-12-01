@@ -3,6 +3,22 @@
 
 
 
+## v3.284.0 (2026-12-01)
+
+### Chores
+
+* chore(api-contract): drop the overrides storefront v3.365.2 made unneeded ([`b37f00f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b37f00f2ca3421382575da28b126c8b8a50e9813))
+
+### Documentation
+
+* docs(builder): a text is always written in the base language too ([`b37f00f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b37f00f2ca3421382575da28b126c8b8a50e9813))
+
+### Features
+
+* feat(builder): the catalogue names the languages the store serves (#881) ([`b37f00f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b37f00f2ca3421382575da28b126c8b8a50e9813))
+
+* feat(builder): the catalogue names the languages the store serves ([`b37f00f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b37f00f2ca3421382575da28b126c8b8a50e9813))
+
 ## v3.283.8 (2026-11-30)
 
 ### Bug fixes

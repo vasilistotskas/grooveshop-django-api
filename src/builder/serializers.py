@@ -338,6 +338,13 @@ class CatalogueLanguagesSerializer(serializers.Serializer):
         child=serializers.CharField(),
         help_text="The languages a draft's `i18n` overlay may hold.",
     )
+    served = serializers.ListField(
+        child=serializers.CharField(),
+        help_text=(
+            "The languages the store serves: a text needs writing only "
+            "in these."
+        ),
+    )
 
 
 class BuilderCatalogueSerializer(serializers.Serializer):

@@ -39,9 +39,11 @@ class CatalogueView(StaffView):
             "`BUILDER_MAX_BLOCKS_PER_NODE`, `BUILDER_MAX_DEPTH`, "
             "`BUILDER_MAX_DOCUMENT_BYTES`); a block's own `limits` can only "
             "tighten them. `languages`: `base`, the language a draft's "
-            "settings are written in, and `overlays`, those its `i18n` may "
+            "settings are written in, `overlays`, those its `i18n` may "
             "hold (the platform's, whatever the store's own default "
-            "language). 503 `storefront_unavailable` when the storefront "
+            "language), and `served`, those the store serves "
+            "(`available_locales`, or its default alone): a text needs "
+            "writing only in these. 503 `storefront_unavailable` when the storefront "
             "cannot answer."
         ),
     )

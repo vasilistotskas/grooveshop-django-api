@@ -53,6 +53,7 @@ from core.storefront import StorefrontUnavailable
 from core.utils.i18n import available_language_codes
 from tenant.auth_backends import TenantRolePermissionBackend
 from tenant.features import feature_on
+from tenant.membership import bound_tenant
 from tenant.staff_actors import StaffRef, agent_client, staff_id
 
 VIEW_PERMISSION = "builder.view_builderdocument"
@@ -121,9 +122,11 @@ def offered_catalogue() -> dict[str, Any]:
     introducing one, ``feature_disabled`` / ``unknown_feature``; a stored
     one is kept), and the limits from settings that a document is held to,
     and its languages: the one a draft's settings are written in
-    (``base``) and those its ``i18n`` overlay may hold (``overlays``), the
-    platform's, whatever the store's own default language. Refused like a save when the
-    storefront cannot answer."""
+    (``base``), those its ``i18n`` overlay may hold (``overlays``), the
+    platform's, whatever the store's own default language, and those the
+    store serves (``served``, ``Tenant.served_locales``): a text needs
+    writing only in those, the rest may stay empty. Refused like a save
+    when the storefront cannot answer."""
     catalogue = _catalogue()
 
     def offered(raw: dict[str, Any]) -> bool:
@@ -156,6 +159,7 @@ def offered_catalogue() -> dict[str, Any]:
                 available_language_codes()
                 - {settings.PARLER_DEFAULT_LANGUAGE_CODE}
             ),
+            "served": sorted(bound_tenant().served_locales),
         },
     }
 

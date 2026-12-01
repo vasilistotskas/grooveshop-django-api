@@ -379,11 +379,14 @@ refused (`feature_disabled`, `unknown_feature`). `limits` are
 `{maxSectionsPerDocument, maxBlocksPerNode, maxDepth, maxDocumentBytes}` from
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,
 `BUILDER_MAX_DEPTH` and `BUILDER_MAX_DOCUMENT_BYTES`; a block's own `limits`
-can only tighten them. `languages` is `{base, overlays}`: a draft's settings
-are written in `base` (`PARLER_DEFAULT_LANGUAGE_CODE`) and its `i18n` overlay
-holds only `overlays` (the other `available_language_codes()`), the
-platform's, whatever the store's own default language; a client that writes
-texts reads them here. No catalogue is `503 storefront_unavailable`, as on a
+can only tighten them. `languages` is `{base, overlays, served}`: a draft's
+settings are written in `base` (`PARLER_DEFAULT_LANGUAGE_CODE`) and its `i18n`
+overlay holds only `overlays` (the other `available_language_codes()`), the
+platform's, whatever the store's own default language; `served` is what the
+store serves (`Tenant.served_locales`: `available_locales`, or its default
+alone), the languages a text needs writing in. An overlay language the store
+does not serve may stay empty: the storefront never shows it. A client that
+writes texts reads them here. No catalogue is `503 storefront_unavailable`, as on a
 save. The schema declares `catalogue` an open object with `hash` and
 `blocks`: the block shapes are the storefront's.
 

@@ -42,6 +42,7 @@ from builder.models import (
 from core.utils.i18n import available_language_codes
 from tenant.auth_backends import AGENT_CLIENT_ATTR
 from tenant.enum import TenantMembershipRole
+from tenant.membership import bound_tenant
 from tenant.models import TenantDomain
 from tenant.staff_actors import agent_client
 from tests.integration.builder.conftest import api_as
@@ -740,10 +741,32 @@ class TestTheCatalogue:
                 available_language_codes()
                 - {settings.PARLER_DEFAULT_LANGUAGE_CODE}
             ),
+            "served": sorted(bound_tenant().served_locales),
         }
         assert_matches_response(
             openapi_schema, "/api/v1/builder/catalogue", body
         )
+
+    @pytest.mark.parametrize(
+        ("available", "served"),
+        [([], ["el"]), (["en", "el"], ["el", "en"])],
+        ids=["the default alone", "every language it lists"],
+    )
+    def test_the_languages_a_text_needs_are_the_ones_the_store_serves(
+        self, admin, catalogue, monkeypatch, available, served
+    ):
+        # A store that lists no languages serves its default alone: an
+        # app writing its page owes no other language, though the platform
+        # has more (`overlays`).
+        store = bound_tenant()
+        monkeypatch.setattr(store, "default_locale", "el")
+        monkeypatch.setattr(store, "available_locales", available)
+
+        languages = (
+            api_as(admin).get(reverse("builder:catalogue")).json()["languages"]
+        )
+
+        assert languages["served"] == served
 
     def test_a_block_whose_feature_is_off_is_left_out(
         self, admin, catalogue, features_on

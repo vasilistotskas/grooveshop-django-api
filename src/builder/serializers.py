@@ -341,8 +341,9 @@ class CatalogueLanguagesSerializer(serializers.Serializer):
     served = serializers.ListField(
         child=serializers.CharField(),
         help_text=(
-            "The languages the store serves: a text needs writing only "
-            "in these."
+            "The languages the store serves. A text is written in `base` "
+            "and in each overlay language listed here; an overlay "
+            "language the store does not serve may stay empty."
         ),
     )
 

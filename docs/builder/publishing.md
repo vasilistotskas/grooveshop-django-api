@@ -384,8 +384,10 @@ settings are written in `base` (`PARLER_DEFAULT_LANGUAGE_CODE`) and its `i18n`
 overlay holds only `overlays` (the other `available_language_codes()`), the
 platform's, whatever the store's own default language; `served` is what the
 store serves (`Tenant.served_locales`: `available_locales`, or its default
-alone), the languages a text needs writing in. An overlay language the store
-does not serve may stay empty: the storefront never shows it. A client that
+alone). A text is always written in `base`, where the draft's settings live and
+the save validates it, and in every overlay language in `served`; an overlay
+language the store does not serve may stay empty: the storefront never shows
+it. A client that
 writes texts reads them here. No catalogue is `503 storefront_unavailable`, as on a
 save. The schema declares `catalogue` an open object with `hash` and
 `blocks`: the block shapes are the storefront's.

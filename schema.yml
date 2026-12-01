@@ -9266,8 +9266,8 @@ paths:
         can only tighten them. `languages`: `base`, the language a draft''s settings
         are written in, `overlays`, those its `i18n` may hold (the platform''s, whatever
         the store''s own default language), and `served`, those the store serves (`available_locales`,
-        or its default alone): a text needs writing only in these. 503 `storefront_unavailable`
-        when the storefront cannot answer.'
+        or its default alone): a text is written in `base` and in each overlay language
+        listed there. 503 `storefront_unavailable` when the storefront cannot answer.'
       tags:
       - Builder
       security:
@@ -41377,8 +41377,9 @@ components:
           type: array
           items:
             type: string
-          description: 'The languages the store serves: a text needs writing only
-            in these.'
+          description: The languages the store serves. A text is written in `base`
+            and in each overlay language listed here; an overlay language the store
+            does not serve may stay empty.
       required:
       - base
       - overlays

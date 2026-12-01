@@ -42,8 +42,9 @@ class CatalogueView(StaffView):
             "settings are written in, `overlays`, those its `i18n` may "
             "hold (the platform's, whatever the store's own default "
             "language), and `served`, those the store serves "
-            "(`available_locales`, or its default alone): a text needs "
-            "writing only in these. 503 `storefront_unavailable` when the storefront "
+            "(`available_locales`, or its default alone): a text is "
+            "written in `base` and in each overlay language listed there. "
+            "503 `storefront_unavailable` when the storefront "
             "cannot answer."
         ),
     )

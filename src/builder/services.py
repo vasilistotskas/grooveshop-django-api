@@ -124,8 +124,9 @@ def offered_catalogue() -> dict[str, Any]:
     and its languages: the one a draft's settings are written in
     (``base``), those its ``i18n`` overlay may hold (``overlays``), the
     platform's, whatever the store's own default language, and those the
-    store serves (``served``, ``Tenant.served_locales``): a text needs
-    writing only in those, the rest may stay empty. Refused like a save
+    store serves (``served``, ``Tenant.served_locales``): a text is written
+    in ``base`` and in each served overlay, the other overlays may stay
+    empty. Refused like a save
     when the storefront cannot answer."""
     catalogue = _catalogue()
 

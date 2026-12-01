@@ -609,16 +609,34 @@ class TestDeletePage:
     ):
         save(admin, "page:about", draft=self.banner)
         save(admin, HOME, draft=document(("a", hero(pageSlug="about"))))
+        save(
+            admin,
+            "group:header",
+            draft=document(
+                (
+                    "n",
+                    section(
+                        "announcement@1", {"text": "x", "pageSlug": "about"}
+                    ),
+                )
+            ),
+        )
         services.publish(
             admin,
-            keys=[HOME, "page:about"],
-            reviewed=reviewed_now(HOME, "page:about"),
+            keys=[HOME, "page:about", "group:header"],
+            reviewed=reviewed_now(HOME, "page:about", "group:header"),
         )
 
         with pytest.raises(DocumentInvalid) as caught:
             services.delete_page(admin, key="page:about", expected_revision=1)
 
         assert issue_codes(caught.value) == {(None, "page_in_use")}
+        [issue] = caught.value.issues
+        # The keys travel in params, sorted, for the client to name; the
+        # sentence shows the merchant no internal key.
+        assert issue.params == {"documents": f"group:header,{HOME}"}
+        assert "group:header" not in issue.message
+        assert HOME not in issue.message
 
     def test_only_pages_are_deleted(self, admin, catalogue, features_on):
         save(admin, HOME)

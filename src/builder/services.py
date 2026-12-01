@@ -1098,19 +1098,21 @@ def delete_page(user: Any, *, key: str, expected_revision: int) -> None:
         document = _locked(key)
         _check_revision(document, expected_revision)
         slug = key.removeprefix(f"{DocumentKind.PAGE.value}:")
-        users = [
+        users = sorted(
             used
             for used in references.used_by(ReferenceKind.PAGE, slug)
             if used != key
-        ]
+        )
         if users:
+            # The message names no document: their keys are internal. The
+            # client names them in its own words from ``params``.
             raise DocumentInvalid(
                 [
                     Issue(
                         path="",
                         code="page_in_use",
-                        message=_("This page is linked from %(documents)s.")
-                        % {"documents": ", ".join(users)},
+                        message=_("Other pages or menus link to this page."),
+                        params={"documents": ",".join(users)},
                     )
                 ]
             )

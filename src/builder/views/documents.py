@@ -125,7 +125,8 @@ class DocumentView(StaffView):
         },
         description="Delete a page. A released page leaves the store with a "
         "new release; a page another released document links to is refused "
-        "(`page_in_use`).",
+        "(`page_in_use`, its `params.documents` the linking documents' keys, "
+        "comma-separated, for the client to name).",
     )
     def delete(self, request: Request, key: str) -> Response:
         services.delete_page(

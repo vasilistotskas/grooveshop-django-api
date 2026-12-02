@@ -17,13 +17,13 @@ dependencies = [
   "channels==4.3.2",
   "channels-redis==4.3.0",
   "django==6.1.3",
-  "django-allauth[idp-oidc]==65.22.1",
+  "django-allauth[idp-oidc]==65.23.0",
   "django-extra-settings==0.15.0",
   "django-celery-results==2.6.0",
   "django-cors-headers==4.9.0",
   "django-simple-history==3.13.0",
   "django-filter==26.2",
-  "django-unfold==0.110.1",
+  "django-unfold==0.111.0",
   "django-money==3.6.2",
   "django-mptt==0.22.0",
   "django-parler==2.4.0",
@@ -48,9 +48,9 @@ dependencies = [
   "python-dotenv==1.2.4",
   "qrcode==8.2",
   "urllib3==2.8.0",
-  "uvicorn==0.54.0",
+  "uvicorn==0.55.0",
   "celery[redis] >=5.7.0,<6.0.0",
-  "disposable-email-domains==0.0.298",
+  "disposable-email-domains==0.0.299",
   "django-stubs-ext==6.1.2",
   "dj-stripe==2.11.0",
   "defusedxml>=0.7.1",
@@ -63,8 +63,8 @@ dependencies = [
   "facebook-business==27.0.1",
   "uvicorn-worker>=0.4.0",
   "websockets>=17.4",
-  "pypdf>=7.1.1",
-  "cryptography==50.0.2",
+  "pypdf>=7.2.0",
+  "cryptography==51.0.0",
   "openpyxl>=3.1.5",
   "babel>=2.19.0",
   "standardwebhooks==1.3.0",
@@ -78,7 +78,7 @@ repository = "https://github.com/vasilistotskas/grooveshop-django-api"
 # ─────────────────────────────────────────────────────────
 [dependency-groups]
 dev = [
-    "coverage[toml]==7.17.5",
+    "coverage[toml]==7.18.0",
     "djangorestframework-stubs==3.18.2",
     "django-debug-toolbar==8.0.0",
     "django-stubs==6.1.2",
@@ -95,9 +95,9 @@ dev = [
     "ruff==0.17.6",
     "celery-stubs==0.1.3",
     "psutil==7.2.2",
-    "hypothesis==6.170.17",
+    "hypothesis==6.170.27",
     "import-linter==2.17",
-    "ty==0.0.109",
+    "ty==1.0.0",
     "pytest-split==0.11.0",
     # Uvicorn's `--reload` (local dev server) uses it, and only with it
     # do `.*` directories such as `.venv` stay out of the watch set.
@@ -289,7 +289,7 @@ markers = [
 # source in every image) until 2026-11-08.
 # ─────────────────────────────────────────────────────────
 [tool.uv]
-required-version = ">=0.13.7"
+required-version = ">=0.13.12"
 constraint-dependencies = [
     # CVE-2026-35536, CVE-2026-31958 (HIGH) — fixed in 6.5.5
     # CVE-2026-49855, CVE-2026-49853 (HIGH) — fixed in 6.5.6

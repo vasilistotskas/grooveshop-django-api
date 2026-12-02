@@ -3,6 +3,36 @@
 
 
 
+## v3.288.0 (2026-12-02)
+
+### Chores
+
+* chore(builder): sync the storefront's catalogues, seeds and upgrade cases for the see-all parts ([`472e610`](https://github.com/vasilistotskas/grooveshop-django-api/commit/472e610e237dddf1c19528530819a0d0e3308ec3))
+
+### Features
+
+* feat(builder): the bands' "see all" link becomes a button part (#895) ([`472e610`](https://github.com/vasilistotskas/grooveshop-django-api/commit/472e610e237dddf1c19528530819a0d0e3308ec3))
+
+* feat(builder): the bands' "see all" link becomes a button part
+
+Port the storefront's upgrade steps for the nine blocks that draw a
+"see all" link: featured_products, products_grid, products_slider,
+blog_posts_carousel, blog_posts_grid, blog_posts_list, blog_categories,
+offers_preview and product_categories. The eight that held ctaText and
+ctaLink share one PartsUpgrade (_SEE_ALL_BUTTON) that moves them into the
+seeAllButton part, their translations following; product_categories gets
+the part empty.
+
+The catalogue read now refuses a block whose preset makes more children
+than fit beside its static parts under the block's maxBlocks and the
+platform's BUILDER_MAX_BLOCKS_PER_NODE, as it already does for the parts
+alone (BlockDefinition.preset_children).
+
+The demo store's home page is upgraded to the new block versions with the
+upgrade itself.
+
+Refs vasilistotskas/grooveshop-storefront-ui-node-nuxt#569 ([`472e610`](https://github.com/vasilistotskas/grooveshop-django-api/commit/472e610e237dddf1c19528530819a0d0e3308ec3))
+
 ## v3.287.0 (2026-12-02)
 
 ### Bug fixes

@@ -28,7 +28,7 @@ from typing import Any
 from builder import pointers
 from builder.document_rewrite import DocumentRefused
 from builder.published import localised
-from builder.storefront import BlockDefinition, Catalogue
+from builder.storefront import BlockDefinition, Catalogue, static_child_id
 from builder.validation import VERSIONED_TYPE
 
 Settings = dict[str, Any]
@@ -52,6 +52,51 @@ LEGACY_PRODUCT_ORDERING = {
     "discounted": "discounted",
     "rating": "topRated",
 }
+
+
+@dataclass(frozen=True)
+class PartsUpgrade:
+    """An upgrade that gives a node its static parts (the catalogue's
+    ``static``): each part, by slot, is made under its derived id
+    (:func:`~builder.storefront.static_child_id`) from the node's settings it
+    names, which leave the node; a setting the node does not hold is left out
+    of the part. A language's translations follow them
+    (:func:`upgrade_translations`). The storefront's ``upgradeIntoParts``.
+
+    ``parts``: slot -> (the part's ``type@version`` when the step was written,
+    {the part's setting: the node's setting it takes}).
+    """
+
+    parts: dict[str, tuple[str, dict[str, str]]]
+
+    def run(self, node: dict[str, Any], node_id: str) -> dict[str, Any]:
+        settings = node["settings"]
+        moved = {
+            source
+            for _, mapping in self.parts.values()
+            for source in mapping.values()
+        }
+        made = {
+            static_child_id(node_id, slot): {
+                "type": versioned,
+                "settings": {
+                    to: copy.deepcopy(settings[source])
+                    for to, source in mapping.items()
+                    if source in settings
+                },
+            }
+            for slot, (versioned, mapping) in self.parts.items()
+        }
+        return {
+            **node,
+            "settings": {
+                name: value
+                for name, value in settings.items()
+                if name not in moved
+            },
+            "blocks": {**(node.get("blocks") or {}), **made},
+            "blockOrder": [*(node.get("blockOrder") or []), *made],
+        }
 
 
 class NoUpgradePath(DocumentRefused):
@@ -251,7 +296,7 @@ _RAIL = {"/surface": "default", "/products/stock": "any"}
 
 #: ``{block type: {version: the upgrade to the next one}}``, with the arguments
 #: of each block's ``upgrade`` in the storefront's ``app/blocks/*.block.ts``.
-UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade]] = {
+UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     "featured_products": {
         1: _product_rail("featured", 8, 24),
         2: _title_into_heading,
@@ -294,6 +339,20 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade]] = {
         3: _leave_out_defaults({"/surface": "ink"}),
     },
     "hero_slide": {1: _hero_slide},
+    "hero_showcase": {
+        1: PartsUpgrade(
+            {
+                "primaryButton": (
+                    "button@1",
+                    {"label": "ctaText", "to": "ctaLink"},
+                ),
+                "secondaryButton": (
+                    "button@1",
+                    {"label": "secondaryCtaText", "to": "secondaryCtaLink"},
+                ),
+            }
+        )
+    },
     "contact_panel": {1: _title_into_heading},
     "cta_banner": {
         1: _title_into_heading,
@@ -347,11 +406,12 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade]] = {
 
 
 def upgrade_node(
-    node: dict[str, Any], definition: BlockDefinition
+    node: dict[str, Any], definition: BlockDefinition, node_id: str
 ) -> dict[str, Any]:
-    """*node* at the current version of its block, *definition*; its children
-    are left to :func:`upgrade_document`, as the storefront's ``upgradeNode``
-    leaves them to the walk over the document."""
+    """*node*, whose id is *node_id*, at the current version of its block,
+    *definition*. A step that makes static parts derives their ids from
+    *node_id*. Its older children are left to :func:`upgrade_document`, as the
+    storefront's ``upgradeNode`` leaves them to the walk over the document."""
     current = definition.version
     match = VERSIONED_TYPE.match(node["type"])
     if match is None:
@@ -359,51 +419,97 @@ def upgrade_node(
     name, written = match.group(1), int(match.group(2))
     if written >= current:
         return node
-    settings = node["settings"]
+    body = copy.deepcopy(node)
     for version in range(written, current):
         step = UPGRADES.get(name, {}).get(version)
         if step is None:
             raise NoUpgradePath(f"no upgrade from {name}@{version}")
-        settings = (
-            step.run(settings, definition)
-            if isinstance(step, SchemaUpgrade)
-            else step(settings)
-        )
-    return {**node, "type": f"{name}@{current}", "settings": settings}
+        if isinstance(step, PartsUpgrade):
+            body = step.run(body, node_id)
+        elif isinstance(step, SchemaUpgrade):
+            body = {**body, "settings": step.run(body["settings"], definition)}
+        else:
+            body = {**body, "settings": step(body["settings"])}
+    return {**body, "type": f"{name}@{current}"}
+
+
+def _moved(
+    translatable: tuple[str, ...],
+    read: dict[str, Any],
+    draft: dict[str, Any],
+    kept: dict[str, Any],
+) -> dict[str, Any]:
+    """What a language reads (*read*, the settings upgraded from its own
+    text) against the draft's upgraded settings (*draft*): an entry where the
+    language reads something else, or where it already translated that
+    setting (*kept*); never an empty one."""
+    moved: dict[str, Any] = {}
+    for declared in translatable:
+        pattern = pointers.parse(declared)
+        drafted = dict(pointers.walk(draft, pattern))
+        for path, value in pointers.walk(read, pattern):
+            pointer = pointers.format_path(path)
+            if value not in ("", []) and (
+                pointer in kept or value != drafted.get(path)
+            ):
+                moved[pointer] = value
+    return moved
 
 
 def upgrade_translations(
     node: dict[str, Any],
+    node_id: str,
     definition: BlockDefinition,
     translations: dict[str, Any],
-) -> dict[str, Any]:
-    """One language's *translations* of *node*, once it is at its block's
-    current version. What a language reads is the upgrade of its own settings,
-    so a translation follows whatever an upgrade does to its setting (a rename,
-    a merge, the setting taken out) and no upgrade has to state it. An entry is
-    kept where the language reads something other than the draft's upgraded
-    text, or where it already translated that setting; a new entry that only
-    repeats the draft's text is left out, since the setting falls back to that
-    text anyway. The storefront's ``upgradeNodeTranslations``, held to the same
-    cases."""
-    upgraded = upgrade_node(node, definition)
+    catalogue: Catalogue,
+) -> dict[str, dict[str, Any]]:
+    """One language's *translations* of *node* (id *node_id*), once it is at
+    its block's current version, by node id: the node's own, and those of the
+    static parts an upgrade made (a setting moved into a part takes its
+    translations along). What a language reads is the upgrade of its own
+    settings, so a translation follows whatever an upgrade does to its setting
+    (a rename, a merge, a move into a part, the setting taken out) and no
+    upgrade has to state it. An entry is kept where the language reads
+    something other than the draft's upgraded text, or where the node already
+    translated that setting; a new entry that only repeats the draft's text is
+    left out, since the setting falls back to that text anyway. A node left
+    with no entry is left out. The storefront's ``upgradeNodeTranslations``,
+    held to the same cases."""
+    upgraded = upgrade_node(node, definition, node_id)
     if upgraded is node:
-        return translations
+        return {node_id: translations}
     translated = upgrade_node(
         {**node, "settings": localised(node["settings"], translations)},
         definition,
+        node_id,
     )
-    moved: dict[str, Any] = {}
-    for declared in definition.translatable:
-        pattern = pointers.parse(declared)
-        draft = dict(pointers.walk(upgraded["settings"], pattern))
-        for path, value in pointers.walk(translated["settings"], pattern):
-            pointer = pointers.format_path(path)
-            if value not in ("", []) and (
-                pointer in translations or value != draft.get(path)
-            ):
-                moved[pointer] = value
-    return moved
+    entries = {
+        node_id: _moved(
+            definition.translatable,
+            translated["settings"],
+            upgraded["settings"],
+            translations,
+        )
+    }
+    before = node.get("blocks") or {}
+    for child_id, child in (translated.get("blocks") or {}).items():
+        if child_id in before:
+            continue
+        match = VERSIONED_TYPE.match(child["type"])
+        child_definition = catalogue.get(match.group(1)) if match else None
+        if child_definition is None:
+            continue
+        # A part is made at the version its step was written for; its
+        # block's translatable settings are read at the block's current one.
+        entries[child_id] = _moved(
+            child_definition.translatable,
+            upgrade_node(child, child_definition, child_id)["settings"],
+            upgrade_node(
+                upgraded["blocks"][child_id], child_definition, child_id
+            )["settings"],
+            {},
+        )
+    return {key: value for key, value in entries.items() if value}
 
 
 def nodes_of(holder: dict[str, Any], key: str) -> Iterator[tuple[dict, str]]:
@@ -419,45 +525,66 @@ def upgrade_document(
 ) -> tuple[dict[str, Any], dict[str, Any], Counter[str]]:
     """Copies of document *data* with every node at its block's current version
     and of its overlay *i18n* moved with them, and how many nodes of each older
-    ``type@version`` moved. A node of a block the catalogue does not list stays
-    as it is: that is for the validation to refuse, not for an upgrade to guess
-    at."""
+    ``type@version`` moved. A node is upgraded before its children, which are
+    then read from the upgraded node, so the static parts an upgrade makes are
+    brought to their own block's current version too. A node of a block the
+    catalogue does not list stays as it is: that is for the validation to
+    refuse, not for an upgrade to guess at."""
     upgraded = copy.deepcopy(data)
     before: dict[str, tuple[dict[str, Any], BlockDefinition]] = {}
     moved: Counter[str] = Counter()
-    for parent, node_id in list(nodes_of(upgraded, "sections")):
-        node = parent[node_id]
-        versioned = node.get("type") if isinstance(node, dict) else None
-        if not isinstance(versioned, str):
+    sections = upgraded.get("sections") or {}
+    pending: list[tuple[dict[str, Any], str]] = [
+        (sections, node_id) for node_id in sections
+    ]
+    while pending:
+        holder, node_id = pending.pop(0)
+        node = holder[node_id]
+        if not isinstance(node, dict):
             continue
-        match = VERSIONED_TYPE.match(versioned)
+        versioned = node.get("type")
+        match = (
+            VERSIONED_TYPE.match(versioned)
+            if isinstance(versioned, str)
+            else None
+        )
         definition = catalogue.get(match.group(1)) if match else None
-        if definition is None or int(match.group(2)) >= definition.version:
-            continue
-        before[node_id] = (node, definition)
-        parent[node_id] = upgrade_node(node, definition)
-        moved[versioned] += 1
-    return upgraded, _upgraded_overlay(i18n, before), moved
+        if (
+            match is not None
+            and definition is not None
+            and int(match.group(2)) < definition.version
+        ):
+            before[node_id] = (node, definition)
+            node = holder[node_id] = upgrade_node(node, definition, node_id)
+            moved[versioned] += 1
+        blocks = node.get("blocks")
+        if isinstance(blocks, dict):
+            pending.extend((blocks, child_id) for child_id in blocks)
+    return upgraded, _upgraded_overlay(i18n, before, catalogue), moved
 
 
 def _upgraded_overlay(
     i18n: dict[str, Any],
     before: dict[str, tuple[dict[str, Any], BlockDefinition]],
+    catalogue: Catalogue,
 ) -> dict[str, Any]:
-    """A copy of overlay *i18n* with the nodes in *before* moved; a node or a
+    """A copy of overlay *i18n* with the nodes in *before* moved, the
+    translations of the static parts their upgrades made included; a node or a
     language left with no translation goes. What is not a moved node (a node
     already current, the document's own settings) stays as it is."""
     upgraded: dict[str, Any] = {}
     for locale, per_node in i18n.items():
         kept: dict[str, Any] = {}
         for node_id, translations in per_node.items():
-            entries = (
-                upgrade_translations(*before[node_id], translations)
-                if node_id in before
-                else copy.deepcopy(translations)
-            )
-            if entries:
-                kept[node_id] = entries
+            if node_id in before:
+                node, definition = before[node_id]
+                kept.update(
+                    upgrade_translations(
+                        node, node_id, definition, translations, catalogue
+                    )
+                )
+            elif translations:
+                kept[node_id] = copy.deepcopy(translations)
         if kept:
             upgraded[locale] = kept
     return upgraded

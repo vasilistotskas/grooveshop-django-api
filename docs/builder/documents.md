@@ -97,9 +97,14 @@ catalogue to this: each `linkRefs` is exactly the settings its schema marks
 
 `static` names a block's fixed parts by slot, `{"primaryButton": "button"}`
 (`BlockDefinition.static_children`): each slot holds one node of its block,
-whose id is derived from its parent's, `<parentId>-<slot>`
-(`storefront.static_child_id`), so an upgrade that makes the part, the editor
-and this validation reach the same id and its translations stay keyed to it.
+whose id is derived from its parent's (`storefront.static_child_id`):
+`<parentId>-<slot>` while that fits a node id's 64 characters, else a 64-bit
+FNV-1a hash of the parent id as 16 hex digits, `<hash>_<slot>` (a parent id may
+be up to 64 characters; the storefront's `staticChildId` holds the same rule
+and vector). A plain id always holds a `-` and a hashed one never does, so a
+parent whose id happens to be some hash's 16 digits cannot name another
+parent's part. An upgrade that makes the part, the editor and this validation so
+reach the same id, and its translations stay keyed to it.
 A part may be hidden (`disabled`), never removed, and needs no place in
 `children.allowed`, which lists what a merchant may add. A slot is a short
 camelCase name (`STATIC_SLOT`, so a UUID parent's part stays within a node
@@ -194,7 +199,13 @@ adds its step there too, or the command stops at it with `no upgrade from`.
 The overlay moves with the node: each language's settings are upgraded too, and
 what differs from the draft's upgraded text stays as that language's translation
 (`upgrade_translations`), so an upgrade can rename, merge or drop a translated
-setting and every language reads what it read.
+setting and every language reads what it read. A step is given the node's id:
+`PartsUpgrade` moves settings into the node's static parts (`hero_showcase`
+1 to 2 moves its two buttons' texts and links into `primaryButton` and
+`secondaryButton`), and each language's text follows into the part, keyed by
+the part's id. The walk upgrades a node before its children and reads them
+from the upgraded node, so a part an upgrade makes is brought to its own
+block's current version too.
 
 Limits come from settings, never from code paths:
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,

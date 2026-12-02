@@ -19,6 +19,7 @@ import pytest
 from builder.block_upgrades import (
     UPGRADES,
     NoUpgradePath,
+    PartsUpgrade,
     SchemaUpgrade,
     _leave_out_defaults,
     upgrade_document,
@@ -26,9 +27,15 @@ from builder.block_upgrades import (
     upgrade_translations,
 )
 from builder.published import localised
-from builder.storefront import parse_catalogue
+from builder.storefront import (
+    NODE_ID_MAX_LENGTH,
+    parse_catalogue,
+    static_child_id,
+)
+from builder.validation import NODE_ID, validate_document
 from tests.utils.builder import default_icons
-from tests.utils.real_catalogues import block
+from tests.utils.real_catalogues import DESIGNS, block
+from tests.utils.real_catalogues import catalogue as real_catalogue
 
 CASES: list[dict[str, Any]] = json.loads(
     (
@@ -65,9 +72,27 @@ def block_of(case: dict[str, Any]):
     return block(case["before"]["type"].partition("@")[0])
 
 
+def catalogue_of(case: dict[str, Any]):
+    """The catalogue of a design that draws the case's block: where the
+    blocks of the parts its upgrade makes are read."""
+    name = case["before"]["type"].partition("@")[0]
+    return next(
+        real_catalogue(design)
+        for design in DESIGNS
+        if real_catalogue(design).get(name) is not None
+    )
+
+
+def id_of(case: dict[str, Any]) -> str:
+    """The node's id, which its static parts' ids derive from."""
+    return case.get("id", "node")
+
+
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
 def test_a_node_upgrades_as_the_storefront_upgrades_it(case):
-    assert upgrade_node(case["before"], block_of(case)) == case["after"]
+    upgraded = upgrade_node(case["before"], block_of(case), id_of(case))
+
+    assert upgraded == case["after"]
 
 
 TRANSLATED = [case for case in CASES if "translations" in case]
@@ -76,29 +101,63 @@ TRANSLATED = [case for case in CASES if "translations" in case]
 @pytest.mark.parametrize("case", TRANSLATED, ids=lambda case: case["name"])
 def test_translations_move_as_the_storefront_moves_them(case):
     moved = upgrade_translations(
-        case["before"], block_of(case), case["translations"]
+        case["before"],
+        id_of(case),
+        block_of(case),
+        case["translations"],
+        catalogue_of(case),
     )
+    expected = {
+        node_id: entries
+        for node_id, entries in {
+            id_of(case): case["translationsAfter"],
+            **case.get("partTranslationsAfter", {}),
+        }.items()
+        if entries
+    }
 
-    assert moved == case["translationsAfter"]
+    assert moved == expected
 
 
 @pytest.mark.parametrize("case", TRANSLATED, ids=lambda case: case["name"])
 def test_a_language_reads_what_it_read_across_an_upgrade(case):
     """Before: the overlay merged, then upgraded at render. After: the stored
-    node upgraded, then the moved overlay merged."""
-    definition = block_of(case)
+    node upgraded, then the moved overlay merged: in the node and in every
+    part its upgrade made."""
+    definition, node_id = block_of(case), id_of(case)
     node, translations = case["before"], case["translations"]
-    moved = upgrade_translations(node, definition, translations)
-
-    read_before = upgrade_node(
+    moved = upgrade_translations(
+        node, node_id, definition, translations, catalogue_of(case)
+    )
+    read = upgrade_node(
         {**node, "settings": localised(node["settings"], translations)},
         definition,
-    )["settings"]
-    read_after = localised(upgrade_node(node, definition)["settings"], moved)
+        node_id,
+    )
+    upgraded = upgrade_node(node, definition, node_id)
+    made = [
+        child_id
+        for child_id in upgraded.get("blocks") or {}
+        if child_id not in (node.get("blocks") or {})
+    ]
+    pairs = [(node_id, upgraded, read, definition)] + [
+        (
+            child_id,
+            upgraded["blocks"][child_id],
+            read["blocks"][child_id],
+            block(upgraded["blocks"][child_id]["type"].partition("@")[0]),
+        )
+        for child_id in made
+    ]
 
-    for pointer in definition.translatable:
-        name = pointer.removeprefix("/")
-        assert read_after.get(name) == read_before.get(name), pointer
+    for current_id, current, before, current_definition in pairs:
+        after = localised(current["settings"], moved.get(current_id, {}))
+        for pointer in current_definition.translatable:
+            name = pointer.removeprefix("/")
+            assert after.get(name) == before["settings"].get(name), (
+                current_id,
+                pointer,
+            )
 
 
 def test_an_empty_translation_goes_as_the_editor_takes_it_out():
@@ -108,7 +167,11 @@ def test_an_empty_translation_goes_as_the_editor_takes_it_out():
     }
     definition = block("offers_preview")
 
-    assert upgrade_translations(node, definition, {"/eyebrow": ""}) == {}
+    moved = upgrade_translations(
+        node, "n", definition, {"/eyebrow": ""}, real_catalogue("default")
+    )
+
+    assert moved == {}
 
 
 def test_the_translations_of_a_node_already_current_stay_as_they_are():
@@ -116,7 +179,11 @@ def test_the_translations_of_a_node_already_current_stay_as_they_are():
     definition = block("testimonials")
     translations = {"/heading": "They say", "/stale": "kept"}
 
-    assert upgrade_translations(node, definition, translations) is translations
+    moved = upgrade_translations(
+        node, "n", definition, translations, real_catalogue("default")
+    )
+
+    assert moved["n"] is translations
 
 
 def test_every_upgrade_here_has_a_case():
@@ -129,7 +196,9 @@ def test_a_node_at_its_current_version_is_left_alone():
     node = {"type": "offers_preview@2", "settings": {"offers": {"limit": 1}}}
 
     assert (
-        upgrade_node(node, catalogue(offers_preview=2).get("offers_preview"))
+        upgrade_node(
+            node, catalogue(offers_preview=2).get("offers_preview"), "n"
+        )
         is node
     )
 
@@ -139,6 +208,7 @@ def test_a_version_nothing_reaches_is_refused_rather_than_guessed_at():
         upgrade_node(
             {"type": "about_content@1", "settings": {}},
             catalogue(about_content=2).get("about_content"),
+            "n",
         )
 
 
@@ -337,7 +407,7 @@ class TestIconOntoTheList:
     def test_a_saved_icon_is_written_as_its_entry(self, saved, entry):
         block = icon_block("i-lucide-shield", "i-fa6-solid-shield")
 
-        upgraded = upgrade_node(self.node(icon=saved), block)
+        upgraded = upgrade_node(self.node(icon=saved), block, "n")
 
         assert upgraded == {
             "type": "nav_link@2",
@@ -346,13 +416,13 @@ class TestIconOntoTheList:
 
     def test_an_icon_the_list_does_not_hold_is_left_out(self):
         upgraded = upgrade_node(
-            self.node(icon="i-lucide-star"), icon_block("i-lucide-shield")
+            self.node(icon="i-lucide-star"), icon_block("i-lucide-shield"), "n"
         )
 
         assert upgraded["settings"] == {"label": "Βοήθεια"}
 
     def test_a_node_without_an_icon_is_only_renumbered(self):
-        upgraded = upgrade_node(self.node(), icon_block("i-lucide-shield"))
+        upgraded = upgrade_node(self.node(), icon_block("i-lucide-shield"), "n")
 
         assert upgraded == {
             "type": "nav_link@2",
@@ -362,7 +432,7 @@ class TestIconOntoTheList:
     def test_an_icon_added_to_the_list_later_is_kept(self):
         block = icon_block("i-lucide-shield", "i-lucide-star")
 
-        upgraded = upgrade_node(self.node(icon="i-lucide-star"), block)
+        upgraded = upgrade_node(self.node(icon="i-lucide-star"), block, "n")
 
         assert upgraded["settings"]["icon"] == "i-lucide-star"
 
@@ -372,7 +442,7 @@ class TestIconOntoTheList:
         block = catalogue(nav_link=2).get("nav_link")
 
         with pytest.raises(NoUpgradePath, match="lists no icons"):
-            upgrade_node(self.node(icon="i-lucide-shield"), block)
+            upgrade_node(self.node(icon="i-lucide-shield"), block, "n")
 
     @pytest.mark.parametrize(
         "name",
@@ -427,6 +497,7 @@ class TestTrustBadgeKeepsAMark:
         upgraded = upgrade_node(
             {"type": "trust_badge@1", "settings": {"icon": "i-lucide-star"}},
             block,
+            "n",
         )
 
         assert upgraded["settings"] == {"icon": "i-lucide-shield"}
@@ -441,11 +512,12 @@ class TestTrustBadgeKeepsAMark:
                     "settings": {"icon": "i-lucide-star"},
                 },
                 block,
+                "n",
             )
 
     def upgraded(self, **settings):
         return upgrade_node(
-            {"type": "trust_badge@1", "settings": settings}, self.block()
+            {"type": "trust_badge@1", "settings": settings}, self.block(), "n"
         )["settings"]
 
     def test_a_badge_whose_only_mark_was_an_icon_off_the_list_takes_its_preset(
@@ -526,3 +598,259 @@ class TestLeavingOutDefaults:
         assert upgrade({"layout": "tiles"}) == {}
         assert upgrade({"layout": "grid"}) == {}
         assert upgrade({"layout": "slider"}) == {"layout": "slider"}
+
+
+class TestStaticParts:
+    """An upgrade that moves settings into a node's static parts
+    (``PartsUpgrade``), across a stored document and its overlay."""
+
+    @staticmethod
+    def parts_catalogue(
+        *, button_version: int = 1, button_translatable: str = "/label"
+    ):
+        return parse_catalogue(
+            {
+                "hash": "h",
+                "icons": default_icons(),
+                "blocks": [
+                    {
+                        "type": "showcase",
+                        "version": 2,
+                        "schema": {"type": "object"},
+                        "translatable": ["/heading"],
+                        "linkRefs": [],
+                        "kinds": ["section"],
+                        "static": {"primaryButton": "button"},
+                    },
+                    {
+                        "type": "button",
+                        "version": button_version,
+                        "schema": {"type": "object"},
+                        "translatable": [button_translatable],
+                        "linkRefs": [],
+                        "kinds": ["block"],
+                    },
+                ],
+            }
+        )
+
+    @pytest.fixture(autouse=True)
+    def _steps(self, monkeypatch):
+        monkeypatch.setitem(
+            UPGRADES,
+            "showcase",
+            {
+                1: PartsUpgrade(
+                    {"primaryButton": ("button@1", {"label": "ctaText"})}
+                )
+            },
+        )
+        monkeypatch.setitem(
+            UPGRADES, "button", {1: lambda settings: {**settings, "v": 2}}
+        )
+
+    def stored(self, section_id: str = "s"):
+        data = {
+            "sections": {
+                section_id: {
+                    "type": "showcase@1",
+                    "settings": {"heading": "Νέα", "ctaText": "Αγορά"},
+                }
+            },
+            "order": [section_id],
+        }
+        i18n = {"en": {section_id: {"/heading": "New", "/ctaText": "Shop"}}}
+        return data, i18n
+
+    def test_the_settings_and_their_translations_move_into_the_part(self):
+        data, i18n = self.stored()
+
+        upgraded, overlay, moved = upgrade_document(
+            data, i18n, self.parts_catalogue()
+        )
+
+        assert upgraded["sections"]["s"] == {
+            "type": "showcase@2",
+            "settings": {"heading": "Νέα"},
+            "blocks": {
+                "s-primaryButton": {
+                    "type": "button@1",
+                    "settings": {"label": "Αγορά"},
+                }
+            },
+            "blockOrder": ["s-primaryButton"],
+        }
+        assert overlay == {
+            "en": {
+                "s": {"/heading": "New"},
+                "s-primaryButton": {"/label": "Shop"},
+            }
+        }
+        assert moved == {"showcase@1": 1}
+
+    def test_a_part_an_upgrade_makes_is_brought_to_its_own_version(self):
+        data, i18n = self.stored()
+
+        upgraded, _, moved = upgrade_document(
+            data, i18n, self.parts_catalogue(button_version=2)
+        )
+
+        part = upgraded["sections"]["s"]["blocks"]["s-primaryButton"]
+        assert part == {
+            "type": "button@2",
+            "settings": {"label": "Αγορά", "v": 2},
+        }
+        assert moved == {"showcase@1": 1, "button@1": 1}
+
+    def test_a_translation_follows_the_part_s_own_upgrade(self, monkeypatch):
+        # button@2 renames the setting the part was made with: the language's
+        # text moves with it, read at the part's current version.
+        monkeypatch.setitem(
+            UPGRADES,
+            "button",
+            {1: lambda settings: {"text": settings["label"]}},
+        )
+        data, i18n = self.stored()
+
+        upgraded, overlay, _ = upgrade_document(
+            data,
+            i18n,
+            self.parts_catalogue(button_version=2, button_translatable="/text"),
+        )
+
+        part = upgraded["sections"]["s"]["blocks"]["s-primaryButton"]
+        assert part["settings"] == {"text": "Αγορά"}
+        assert overlay["en"]["s-primaryButton"] == {"/text": "Shop"}
+
+        # A text that only repeats the draft's stays out: the draft's part
+        # is read at /text too.
+        _, repeated, _ = upgrade_document(
+            data,
+            {"en": {"s": {"/ctaText": "Αγορά"}}},
+            self.parts_catalogue(button_version=2, button_translatable="/text"),
+        )
+        assert repeated == {}
+
+    def test_a_section_id_too_long_for_its_slot_names_the_part_by_its_hash(
+        self,
+    ):
+        # The storefront's staticParts.spec.ts holds the same vector.
+        section_id = "hero_showcase_" + "x" * 46
+        data, i18n = self.stored(section_id)
+
+        upgraded, overlay, _ = upgrade_document(
+            data, i18n, self.parts_catalogue()
+        )
+
+        assert list(upgraded["sections"][section_id]["blocks"]) == [
+            "da37972c3984141c_primaryButton"
+        ]
+        assert static_child_id(section_id, "secondaryButton") == (
+            "da37972c3984141c_secondaryButton"
+        )
+        assert overlay["en"][static_child_id(section_id, "primaryButton")] == {
+            "/label": "Shop"
+        }
+
+
+def test_a_parent_named_like_a_hash_never_shares_a_part_with_the_long_id():
+    # A 16-hex-digit id is a valid node id; as a parent it must not reach
+    # the hashed id the long parent's part takes.
+    long_id = "hero_showcase_" + "x" * 46
+    named_like_its_hash = "da37972c3984141c"
+
+    assert static_child_id(long_id, "primaryButton") != static_child_id(
+        named_like_its_hash, "primaryButton"
+    )
+
+
+class TestStaticChildIdBound:
+    """A static child's id keeps its parent's id while ``<parent>-<slot>``
+    fits a node id, and takes the parent's hash from one character past."""
+
+    @pytest.mark.parametrize("slot", ["primaryButton", "a", "b" * 27])
+    def test_the_plain_id_holds_up_to_the_limit_and_the_hash_past_it(
+        self, slot
+    ):
+        fits = "p" * (NODE_ID_MAX_LENGTH - 1 - len(slot))
+        over = fits + "p"
+
+        assert static_child_id(fits, slot) == f"{fits}-{slot}"
+        assert len(static_child_id(fits, slot)) == NODE_ID_MAX_LENGTH
+        hashed = static_child_id(over, slot)
+        assert hashed.endswith(f"_{slot}")
+        assert "-" not in hashed
+        assert hashed != f"{over}-{slot}"
+        assert NODE_ID.match(hashed)
+
+    def test_the_longest_parent_and_slot_still_give_a_valid_id(self):
+        child = static_child_id("p" * NODE_ID_MAX_LENGTH, "b" * 27)
+
+        assert NODE_ID.match(child)
+
+
+#: A UUID, the longest id, the storefront's shared vector, and the two
+#: lengths where one slot's id stays plain and the other's is hashed.
+HERO_IDS = [
+    "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "h" * NODE_ID_MAX_LENGTH,
+    "hero_showcase_" + "x" * 46,
+    "a" * 49,
+    "a" * 50,
+]
+
+
+@pytest.mark.parametrize("section_id", HERO_IDS)
+@pytest.mark.parametrize(
+    "design",
+    [d for d in DESIGNS if real_catalogue(d).get("hero_showcase") is not None],
+)
+def test_a_stored_hero_upgrades_into_a_document_its_catalogue_accepts(
+    design, section_id
+):
+    catalogue = real_catalogue(design)
+    data = {
+        "sections": {
+            section_id: {
+                "type": "hero_showcase@1",
+                "settings": {
+                    "heading": "Γεια",
+                    "ctaText": "Αγορά",
+                    "ctaLink": {"route": "/products"},
+                    "secondaryCtaText": "Προσφορές",
+                    "secondaryCtaLink": {"href": "https://example.com"},
+                },
+            }
+        },
+        "order": [section_id],
+    }
+    i18n = {
+        "en": {
+            section_id: {
+                "/heading": "Hi",
+                "/ctaText": "Shop",
+                "/secondaryCtaText": "Offers",
+            }
+        }
+    }
+
+    upgraded, overlay, _ = upgrade_document(data, i18n, catalogue)
+    issues, _ = validate_document(
+        key="template:home",
+        data=upgraded,
+        i18n=overlay,
+        catalogue=catalogue,
+        feature_on=lambda name: True,
+        kept={},
+    )
+
+    assert issues == []
+    primary = static_child_id(section_id, "primaryButton")
+    secondary = static_child_id(section_id, "secondaryButton")
+    assert overlay == {
+        "en": {
+            section_id: {"/heading": "Hi"},
+            primary: {"/label": "Shop"},
+            secondary: {"/label": "Offers"},
+        }
+    }

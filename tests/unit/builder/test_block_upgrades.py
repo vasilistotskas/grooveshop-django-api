@@ -722,6 +722,15 @@ class TestStaticParts:
         assert part["settings"] == {"text": "Αγορά"}
         assert overlay["en"]["s-primaryButton"] == {"/text": "Shop"}
 
+        # A text that only repeats the draft's stays out: the draft's part
+        # is read at /text too.
+        _, repeated, _ = upgrade_document(
+            data,
+            {"en": {"s": {"/ctaText": "Αγορά"}}},
+            self.parts_catalogue(button_version=2, button_translatable="/text"),
+        )
+        assert repeated == {}
+
     def test_a_section_id_too_long_for_its_slot_names_the_part_by_its_hash(
         self,
     ):
@@ -734,14 +743,25 @@ class TestStaticParts:
         )
 
         assert list(upgraded["sections"][section_id]["blocks"]) == [
-            "da37972c3984141c-primaryButton"
+            "da37972c3984141c_primaryButton"
         ]
         assert static_child_id(section_id, "secondaryButton") == (
-            "da37972c3984141c-secondaryButton"
+            "da37972c3984141c_secondaryButton"
         )
         assert overlay["en"][static_child_id(section_id, "primaryButton")] == {
             "/label": "Shop"
         }
+
+
+def test_a_parent_named_like_a_hash_never_shares_a_part_with_the_long_id():
+    # A 16-hex-digit id is a valid node id; as a parent it must not reach
+    # the hashed id the long parent's part takes.
+    long_id = "hero_showcase_" + "x" * 46
+    named_like_its_hash = "da37972c3984141c"
+
+    assert static_child_id(long_id, "primaryButton") != static_child_id(
+        named_like_its_hash, "primaryButton"
+    )
 
 
 class TestStaticChildIdBound:
@@ -758,7 +778,8 @@ class TestStaticChildIdBound:
         assert static_child_id(fits, slot) == f"{fits}-{slot}"
         assert len(static_child_id(fits, slot)) == NODE_ID_MAX_LENGTH
         hashed = static_child_id(over, slot)
-        assert hashed.endswith(f"-{slot}")
+        assert hashed.endswith(f"_{slot}")
+        assert "-" not in hashed
         assert hashed != f"{over}-{slot}"
         assert NODE_ID.match(hashed)
 

@@ -99,9 +99,11 @@ catalogue to this: each `linkRefs` is exactly the settings its schema marks
 (`BlockDefinition.static_children`): each slot holds one node of its block,
 whose id is derived from its parent's (`storefront.static_child_id`):
 `<parentId>-<slot>` while that fits a node id's 64 characters, else a 64-bit
-FNV-1a hash of the parent id as 16 hex digits, `<hash>-<slot>` (a parent id may
+FNV-1a hash of the parent id as 16 hex digits, `<hash>_<slot>` (a parent id may
 be up to 64 characters; the storefront's `staticChildId` holds the same rule
-and vector). An upgrade that makes the part, the editor and this validation so
+and vector). A plain id always holds a `-` and a hashed one never does, so a
+parent whose id happens to be some hash's 16 digits cannot name another
+parent's part. An upgrade that makes the part, the editor and this validation so
 reach the same id, and its translations stay keyed to it.
 A part may be hidden (`disabled`), never removed, and needs no place in
 `children.allowed`, which lists what a merchant may add. A slot is a short

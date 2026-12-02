@@ -1,7 +1,7 @@
 {
   "commits": {
-    "vasilistotskas/grooveshop-media-stream": "b0eb758552c1acb02b2f0f580c83b817e56a0e92",
-    "vasilistotskas/grooveshop-storefront-ui-node-nuxt": "47a53cd436750a9e2f54b291ad84b41f5b70c7df"
+    "vasilistotskas/grooveshop-media-stream": "d3c0ae29bc5f2c1bed8011206c563a4ffaa68fca",
+    "vasilistotskas/grooveshop-storefront-ui-node-nuxt": "f754f9a9b48ecb23343c97cafe50f93530059442"
   },
   "sources": {
     "catalogues": {
@@ -38,7 +38,7 @@
       "repository": "vasilistotskas/grooveshop-storefront-ui-node-nuxt",
       "path": "test/fixtures/builder/upgrade-cases.json",
       "kind": "blob",
-      "sha": "88f24d791a41d34ad7d6a98187eb74f16ff8ecdf"
+      "sha": "822ff0755517bc83e8d37bcf69b002efafd0a165"
     },
     "contrast-cases": {
       "repository": "vasilistotskas/grooveshop-storefront-ui-node-nuxt",

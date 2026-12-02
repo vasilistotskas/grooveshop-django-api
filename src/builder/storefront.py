@@ -73,12 +73,15 @@ def static_child_id(parent_id: str, slot: str) -> str:
 
     ``<parentId>-<slot>`` while that fits a node id; a parent id too long for
     it (any id up to 64 characters is valid) gives a 64-bit hash of itself in
-    its place, ``<16 hex digits>-<slot>``, which always fits. The storefront's
+    its place, ``<16 hex digits>_<slot>``, which always fits. The two forms
+    never meet: a plain id holds a ``-`` and a hashed one none (neither the
+    hex digits nor a slot, ``STATIC_SLOT``, holds one), so a parent whose id
+    is a hash's 16 digits cannot name another parent's part. The storefront's
     ``staticChildId``, held to the same vector."""
     plain = f"{parent_id}-{slot}"
     if len(plain) <= NODE_ID_MAX_LENGTH:
         return plain
-    return f"{_fnv1a64(parent_id)}-{slot}"
+    return f"{_fnv1a64(parent_id)}_{slot}"
 
 
 @dataclass(frozen=True, slots=True)

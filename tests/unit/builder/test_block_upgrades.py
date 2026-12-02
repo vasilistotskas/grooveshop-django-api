@@ -27,7 +27,12 @@ from builder.block_upgrades import (
     upgrade_translations,
 )
 from builder.published import localised
-from builder.storefront import parse_catalogue, static_child_id
+from builder.storefront import (
+    NODE_ID_MAX_LENGTH,
+    parse_catalogue,
+    static_child_id,
+)
+from builder.validation import NODE_ID, validate_document
 from tests.utils.builder import default_icons
 from tests.utils.real_catalogues import DESIGNS, block
 from tests.utils.real_catalogues import catalogue as real_catalogue
@@ -737,3 +742,94 @@ class TestStaticParts:
         assert overlay["en"][static_child_id(section_id, "primaryButton")] == {
             "/label": "Shop"
         }
+
+
+class TestStaticChildIdBound:
+    """A static child's id keeps its parent's id while ``<parent>-<slot>``
+    fits a node id, and takes the parent's hash from one character past."""
+
+    @pytest.mark.parametrize("slot", ["primaryButton", "a", "b" * 27])
+    def test_the_plain_id_holds_up_to_the_limit_and_the_hash_past_it(
+        self, slot
+    ):
+        fits = "p" * (NODE_ID_MAX_LENGTH - 1 - len(slot))
+        over = fits + "p"
+
+        assert static_child_id(fits, slot) == f"{fits}-{slot}"
+        assert len(static_child_id(fits, slot)) == NODE_ID_MAX_LENGTH
+        hashed = static_child_id(over, slot)
+        assert hashed.endswith(f"-{slot}")
+        assert hashed != f"{over}-{slot}"
+        assert NODE_ID.match(hashed)
+
+    def test_the_longest_parent_and_slot_still_give_a_valid_id(self):
+        child = static_child_id("p" * NODE_ID_MAX_LENGTH, "b" * 27)
+
+        assert NODE_ID.match(child)
+
+
+#: A UUID, the longest id, the storefront's shared vector, and the two
+#: lengths where one slot's id stays plain and the other's is hashed.
+HERO_IDS = [
+    "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "h" * NODE_ID_MAX_LENGTH,
+    "hero_showcase_" + "x" * 46,
+    "a" * 49,
+    "a" * 50,
+]
+
+
+@pytest.mark.parametrize("section_id", HERO_IDS)
+@pytest.mark.parametrize(
+    "design",
+    [d for d in DESIGNS if real_catalogue(d).get("hero_showcase") is not None],
+)
+def test_a_stored_hero_upgrades_into_a_document_its_catalogue_accepts(
+    design, section_id
+):
+    catalogue = real_catalogue(design)
+    data = {
+        "sections": {
+            section_id: {
+                "type": "hero_showcase@1",
+                "settings": {
+                    "heading": "Γεια",
+                    "ctaText": "Αγορά",
+                    "ctaLink": {"route": "/products"},
+                    "secondaryCtaText": "Προσφορές",
+                    "secondaryCtaLink": {"href": "https://example.com"},
+                },
+            }
+        },
+        "order": [section_id],
+    }
+    i18n = {
+        "en": {
+            section_id: {
+                "/heading": "Hi",
+                "/ctaText": "Shop",
+                "/secondaryCtaText": "Offers",
+            }
+        }
+    }
+
+    upgraded, overlay, _ = upgrade_document(data, i18n, catalogue)
+    issues, _ = validate_document(
+        key="template:home",
+        data=upgraded,
+        i18n=overlay,
+        catalogue=catalogue,
+        feature_on=lambda name: True,
+        kept={},
+    )
+
+    assert issues == []
+    primary = static_child_id(section_id, "primaryButton")
+    secondary = static_child_id(section_id, "secondaryButton")
+    assert overlay == {
+        "en": {
+            section_id: {"/heading": "Hi"},
+            primary: {"/label": "Shop"},
+            secondary: {"/label": "Offers"},
+        }
+    }

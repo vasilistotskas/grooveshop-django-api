@@ -41,6 +41,7 @@ from builder.models import DocumentKind, kind_of_key
 from builder.storefront import (
     KIND_BLOCK,
     KIND_SECTION,
+    NODE_ID_MAX_LENGTH,
     BlockDefinition,
     Catalogue,
     Spec,
@@ -51,7 +52,7 @@ from core.utils.i18n import available_language_codes
 from core.utils.rich_text_images import record_natural_sizes
 from core.utils.sanitize import sanitize_html
 
-NODE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+NODE_ID = re.compile(rf"^[A-Za-z0-9_-]{{1,{NODE_ID_MAX_LENGTH}}}$")
 VERSIONED_TYPE = re.compile(r"^([^@\s]+)@(\d+)$")
 NODE_KEYS = frozenset({"type", "disabled", "settings", "blocks", "blockOrder"})
 DOCUMENT_KEYS = frozenset({"settings", "sections", "order"})

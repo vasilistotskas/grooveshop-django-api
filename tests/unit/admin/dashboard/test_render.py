@@ -35,9 +35,12 @@ pytestmark = pytest.mark.django_db
 # buckets; 81 cold on 2026-11-10: the ACS voucher requests to check and
 # the ACS vouchers matching no order are a count each; 82 cold the same
 # day: the ACS voucher hold is one more count; 83 cold on 2026-11-22: the
-# payments to review are one more count); re-measure before raising.
+# payments to review are one more count; 84 cold on 2026-12-02: allauth 65.23
+# tracks a session with an UPDATE first, one query more on the request that
+# creates the tracked session and one fewer on every later one); re-measure
+# before raising.
 WARM_BUDGET = 39
-COLD_BUDGET = 83
+COLD_BUDGET = 84
 
 
 @pytest.fixture

@@ -3,6 +3,22 @@
 
 
 
+## v3.286.0 (2026-12-02)
+
+### Bug fixes
+
+* fix(builder): refuse static parts no document can hold
+
+A part whose block has parts of its own could nest without end, and its id outgrows a node id; a block whose maxBlocks or the store's cap leaves no room for its parts could never be saved. Both are catalogue bugs, refused when the catalogue is read. The docs say parts count toward the limits. ([`15fdc8e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/15fdc8e306008076eeb37632c81ad6270915d7b8))
+
+### Features
+
+* feat(builder): validate a section's static parts (#888) ([`15fdc8e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/15fdc8e306008076eeb37632c81ad6270915d7b8))
+
+* feat(builder): validate a section's static parts
+
+A block of the catalogue may name fixed parts by slot (static: {primaryButton: button}). Each slot holds one node of its block under the id derived from its parent's, <parentId>-<slot>, so an upgrade, the editor and the validation reach the same id and translations stay keyed to it. A part can be hidden (disabled) but a document without it, or with another block in its slot, is refused (static_child_missing, static_child_type). A slot no id can be derived from, or one naming no block, is refused when the catalogue is read. ([`15fdc8e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/15fdc8e306008076eeb37632c81ad6270915d7b8))
+
 ## v3.285.0 (2026-12-02)
 
 ### Features

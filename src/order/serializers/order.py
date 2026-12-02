@@ -1113,7 +1113,7 @@ class OrderTrackingSerializer(OrderDetailSerializer):
         read_only_fields = fields
 
 
-class OrderLookupRequestSerializer(serializers.Serializer):
+class OrderLookupSerializer(serializers.Serializer):
     order_id = serializers.IntegerField(
         min_value=1,
         help_text=_("The order number the shopper was given."),

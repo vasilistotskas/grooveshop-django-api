@@ -133,7 +133,7 @@ from order.serializers.order import (
     OrderCreateErrorSerializer,
     OrderCreateFromCartSerializer,
     OrderDetailSerializer,
-    OrderLookupRequestSerializer,
+    OrderLookupSerializer,
     OrderSerializer,
     OrderTrackingSerializer,
     OrderWriteSerializer,
@@ -256,7 +256,7 @@ serializers_config: SerializersConfig = {
         tags=["Orders"],
     ),
     "lookup": ActionConfig(
-        request=OrderLookupRequestSerializer,
+        request=OrderLookupSerializer,
         response=OrderTrackingSerializer,
         responses={
             401: ErrorResponseSerializer,

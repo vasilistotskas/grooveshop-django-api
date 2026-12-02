@@ -19919,13 +19919,13 @@ paths:
         content:
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/OrderLookupRequestRequest'
+              $ref: '#/components/schemas/OrderLookupRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/OrderLookupRequestRequest'
+              $ref: '#/components/schemas/OrderLookupRequest'
           application/json:
             schema:
-              $ref: '#/components/schemas/OrderLookupRequestRequest'
+              $ref: '#/components/schemas/OrderLookupRequest'
         required: true
       security:
       - tokenAuth: []
@@ -45817,7 +45817,7 @@ components:
       required:
       - detail
       - item
-    OrderLookupRequestRequest:
+    OrderLookupRequest:
       type: object
       properties:
         orderId:

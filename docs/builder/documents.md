@@ -111,8 +111,11 @@ camelCase name (`STATIC_SLOT`, so a UUID parent's part stays within a node
 id's 64 characters) naming a block of kind `block` that has no parts of its
 own. Parts count toward the parent's `maxBlocks`, the store's
 `BUILDER_MAX_BLOCKS_PER_NODE` and their block's `maxPerTemplate`, and a block
-whose limits leave no room for its parts is refused too. Any of these is a
-catalogue bug, refused when the catalogue is read.
+whose limits leave no room for its parts is refused too, and so is a block
+whose preset makes more children (`presets[].blocks`,
+`BlockDefinition.preset_children`) than fit beside its parts under the same
+cap: a node made from a preset holds both. Any of these is a catalogue bug,
+refused when the catalogue is read.
 
 `icons` (required) is every icon the builder offers, `[{name, labels}]`: the
 name as a store saves it (`i-fa6-solid-robot`) and the editor's label for it in
@@ -205,7 +208,11 @@ setting and every language reads what it read. A step is given the node's id:
 `secondaryButton`), and each language's text follows into the part, keyed by
 the part's id. The walk upgrades a node before its children and reads them
 from the upgraded node, so a part an upgrade makes is brought to its own
-block's current version too.
+block's current version too. The eight bands that draw a "see all" link
+(`featured_products`, `products_grid`, `products_slider`, `blog_posts_*`,
+`blog_categories`, `offers_preview`) share one step, `_SEE_ALL_BUTTON`, that
+moves `ctaText` and `ctaLink` into their `seeAllButton` part;
+`product_categories` gets the same part empty.
 
 Limits come from settings, never from code paths:
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,

@@ -160,23 +160,29 @@
       },
       "5abce05f-5e36-4aee-b2cb-fe2ac3b2fc02": {
         "settings": {
-          "ctaLink": {
-            "route": "/offers"
-          },
           "eyebrow": "Τρέχουσες προσφορές",
           "offers": {
             "limit": 3
           },
           "heading": "Κωδικοί που όντως ισχύουν."
         },
-        "type": "offers_preview@4"
+        "type": "offers_preview@5",
+        "blocks": {
+          "5abce05f-5e36-4aee-b2cb-fe2ac3b2fc02-seeAllButton": {
+            "type": "button@1",
+            "settings": {
+              "to": {
+                "route": "/offers"
+              }
+            }
+          }
+        },
+        "blockOrder": [
+          "5abce05f-5e36-4aee-b2cb-fe2ac3b2fc02-seeAllButton"
+        ]
       },
       "6286bb96-460d-4e8b-b3f5-81a883da837d": {
         "settings": {
-          "ctaLink": {
-            "route": "/blog"
-          },
-          "ctaText": "Όλα τα άρθρα",
           "heading": "Από το blog",
           "subheading": "Οδηγοί και συμβουλές, χωρίς μάρκετινγκ.",
           "posts": {
@@ -185,14 +191,24 @@
             "limit": 3
           }
         },
-        "type": "blog_posts_grid@4"
+        "type": "blog_posts_grid@5",
+        "blocks": {
+          "6286bb96-460d-4e8b-b3f5-81a883da837d-seeAllButton": {
+            "type": "button@1",
+            "settings": {
+              "label": "Όλα τα άρθρα",
+              "to": {
+                "route": "/blog"
+              }
+            }
+          }
+        },
+        "blockOrder": [
+          "6286bb96-460d-4e8b-b3f5-81a883da837d-seeAllButton"
+        ]
       },
       "7ea1f9de-48d6-47da-bcd2-e39c6d901898": {
         "settings": {
-          "ctaLink": {
-            "route": "/products"
-          },
-          "ctaText": "Δες όλα",
           "showAddToCart": true,
           "subheading": "Ό,τι μπήκε τελευταίο στο κατάστημα.",
           "products": {
@@ -202,7 +218,21 @@
           },
           "heading": "Νέες αφίξεις"
         },
-        "type": "products_grid@4"
+        "type": "products_grid@5",
+        "blocks": {
+          "7ea1f9de-48d6-47da-bcd2-e39c6d901898-seeAllButton": {
+            "type": "button@1",
+            "settings": {
+              "label": "Δες όλα",
+              "to": {
+                "route": "/products"
+              }
+            }
+          }
+        },
+        "blockOrder": [
+          "7ea1f9de-48d6-47da-bcd2-e39c6d901898-seeAllButton"
+        ]
       },
       "a340a1bb-e05d-4a0c-980f-4508534b8d62": {
         "blockOrder": [
@@ -249,10 +279,6 @@
       },
       "a6cd13d8-606e-4319-bc99-6fe6988ebee3": {
         "settings": {
-          "ctaLink": {
-            "route": "/products"
-          },
-          "ctaText": "Δες όλα",
           "showAddToCart": true,
           "subheading": "Αυτά βάζουν όλοι στο καλάθι τους αυτόν τον μήνα.",
           "surface": "muted",
@@ -263,7 +289,21 @@
           },
           "heading": "Δημοφιλή προϊόντα"
         },
-        "type": "featured_products@4"
+        "type": "featured_products@5",
+        "blocks": {
+          "a6cd13d8-606e-4319-bc99-6fe6988ebee3-seeAllButton": {
+            "type": "button@1",
+            "settings": {
+              "label": "Δες όλα",
+              "to": {
+                "route": "/products"
+              }
+            }
+          }
+        },
+        "blockOrder": [
+          "a6cd13d8-606e-4319-bc99-6fe6988ebee3-seeAllButton"
+        ]
       },
       "b24a6d27-62ce-4515-ac96-abd610be79b7": {
         "settings": {
@@ -280,7 +320,16 @@
             "limit": 6
           }
         },
-        "type": "product_categories@3"
+        "type": "product_categories@4",
+        "blocks": {
+          "cbfdd54f-93e0-4aaf-9257-bbbd09663721-seeAllButton": {
+            "type": "button@1",
+            "settings": {}
+          }
+        },
+        "blockOrder": [
+          "cbfdd54f-93e0-4aaf-9257-bbbd09663721-seeAllButton"
+        ]
       },
       "dec52c57-5926-4c89-ab72-c131b6657dad": {
         "blockOrder": [
@@ -404,14 +453,18 @@
         "/heading": "Codes that actually work."
       },
       "6286bb96-460d-4e8b-b3f5-81a883da837d": {
-        "/ctaText": "All posts",
         "/heading": "From the blog",
         "/subheading": "Guides and tips, without the marketing."
       },
+      "6286bb96-460d-4e8b-b3f5-81a883da837d-seeAllButton": {
+        "/label": "All posts"
+      },
       "7ea1f9de-48d6-47da-bcd2-e39c6d901898": {
         "/heading": "New arrivals",
-        "/subheading": "The latest things to land in the shop.",
-        "/ctaText": "See all"
+        "/subheading": "The latest things to land in the shop."
+      },
+      "7ea1f9de-48d6-47da-bcd2-e39c6d901898-seeAllButton": {
+        "/label": "See all"
       },
       "@document": {
         "/seoDescription": "Cases, screen protectors, USB-C cables, GaN chargers and power banks for your phone. Delivered in 1-3 days, free over €50, with a two-year warranty.",
@@ -438,8 +491,10 @@
       },
       "a6cd13d8-606e-4319-bc99-6fe6988ebee3": {
         "/heading": "Most popular",
-        "/subheading": "What everyone is adding to their cart this month.",
-        "/ctaText": "See all"
+        "/subheading": "What everyone is adding to their cart this month."
+      },
+      "a6cd13d8-606e-4319-bc99-6fe6988ebee3-seeAllButton": {
+        "/label": "See all"
       },
       "b24a6d27-62ce-4515-ac96-abd610be79b7": {
         "/title": "Your rewards"

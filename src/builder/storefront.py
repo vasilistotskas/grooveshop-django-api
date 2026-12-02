@@ -118,6 +118,8 @@ class BlockDefinition:
     #: ``presets``: id -> the settings that preset starts a new block with
     #: (``default`` is the one the editor inserts).
     presets: dict[str, dict[str, Any]]
+    #: ``presets``: id -> how many children that preset makes with the node.
+    preset_children: dict[str, int]
     validator: Validator = field(compare=False, repr=False)
 
     @property
@@ -245,6 +247,10 @@ def _parse_block(raw: dict[str, Any]) -> BlockDefinition:
         deprecated=bool(raw.get("deprecated", False)),
         presets={
             str(preset["id"]): dict(preset.get("settings") or {})
+            for preset in raw.get("presets") or ()
+        },
+        preset_children={
+            str(preset["id"]): len(preset.get("blocks") or ())
             for preset in raw.get("presets") or ()
         },
         validator=Draft202012Validator(
@@ -392,8 +398,10 @@ def _check_static_types(blocks: tuple[BlockDefinition, ...]) -> None:
     that is placed inside another (``kinds`` holds ``block``) and has no
     parts of its own (a part of a part could nest without end, and its id
     would outgrow ``NODE_ID``), and the block's ``maxBlocks`` and the
-    store's cap leave room for all its parts. A catalogue no document could
-    satisfy is a catalogue bug, refused when it is read."""
+    store's cap leave room for all its parts and for the children each of
+    its presets makes with them (a node made from a preset holds both). A
+    catalogue no document could satisfy is a catalogue bug, refused when it
+    is read."""
     by_type = {block.type: block for block in blocks}
     if bad := sorted(
         f"{block.type}.{slot}"
@@ -411,6 +419,16 @@ def _check_static_types(blocks: tuple[BlockDefinition, ...]) -> None:
         if len(block.static_children) > min(block.max_blocks or cap, cap)
     ):
         raise ValueError(f"more static parts than blocks fit: {crowded}")
+    if crowded := sorted(
+        f"{block.type}.{preset}"
+        for block in blocks
+        for preset, children in block.preset_children.items()
+        if children + len(block.static_children)
+        > min(block.max_blocks or cap, cap)
+    ):
+        raise ValueError(
+            f"presets that make more children than blocks fit: {crowded}"
+        )
 
 
 @dataclass(slots=True)

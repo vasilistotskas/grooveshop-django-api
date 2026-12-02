@@ -201,6 +201,22 @@ class AgentAPITestCase(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.json()["scope"], "profile orders:read")
 
+    def test_a_store_client_cannot_register_for_a_staff_scope(self) -> None:
+        # A staff scope on a store's token would open nothing (staff tokens
+        # live in the public schema), and the store's issuer refuses it at
+        # registration besides.
+        response = self.client.post(
+            "/identity/o/api/clients",
+            {
+                "client_name": "Overreach",
+                "redirect_uris": ["http://127.0.0.1:1/callback"],
+                "token_endpoint_auth_method": "none",
+                "scope": "openid admin:orders:read",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_server_metadata_names_the_linking_scopes(self) -> None:
         response = self.client.get("/.well-known/oauth-authorization-server")
         self.assertEqual(response.status_code, status.HTTP_200_OK)

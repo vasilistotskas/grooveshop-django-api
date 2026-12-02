@@ -74,17 +74,22 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
     """
 
     def get_scope_choices(self) -> list[tuple[str, str | Promise]]:
-        """Every scope either issuer supports, with its consent-screen label.
+        """The scopes the issuer serving the request supports, with their
+        consent-screen labels: a store's offers its customers' scopes, the
+        platform's its staff scopes, each beside OpenID's own.
 
-        allauth validates a client's scopes against this list, so a scope
-        missing here is refused at registration and at authorization.
+        allauth validates a client's scopes against this list at
+        registration and at authorization, so a scope of the other issuer
+        is refused there too, not only by the schema a token lives in
+        (a store's token never opens a staff route, ``agent.staff_auth``).
         """
+        if on_platform_issuer():
+            return [*super().get_scope_choices(), *STAFF_SCOPE_DISPLAY.items()]
         return [
             *super().get_scope_choices(),
             (SCOPE_ORDERS_READ, _("View your orders and their status")),
             (SCOPE_LOYALTY_READ, _("View your loyalty points and tier")),
             (SCOPE_FAVOURITES_READ, _("View your favourite products")),
-            *STAFF_SCOPE_DISPLAY.items(),
         ]
 
     def get_dcr_default_scopes(
@@ -93,10 +98,11 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
         """What a client that names no scopes is registered for.
 
         Registration may omit ``scope`` (RFC 7591), and allauth then
-        registers every scope in ``get_scope_choices``: the staff scopes on
-        a store's issuer, the commerce scopes on the platform's. Each
-        issuer offers only its own. What the token finally holds is still
-        what the person grants on the consent screen.
+        registers its ``IDP_OIDC_DCR_DEFAULT_SCOPES`` (OpenID's own alone),
+        so a client could never ask for what it came for. Each issuer
+        registers its own: linking on a store's, the staff scopes on the
+        platform's. What the token finally holds is still what the person
+        grants on the consent screen.
         """
         if on_platform_issuer():
             return list(STAFF_CLIENT_SCOPES)

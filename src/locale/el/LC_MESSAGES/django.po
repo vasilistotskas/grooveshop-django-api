@@ -7148,6 +7148,9 @@ msgstr "Δώστε από 1 έως %(max)d ID προϊόντων, το καθέ�
 msgid "Give the bank's transaction reference for the transfer."
 msgstr "Δώστε τον αριθμό συναλλαγής της τράπεζας για τη μεταφορά."
 
+msgid "Give the email the order was placed with."
+msgstr "Δώστε το email με το οποίο έγινε η παραγγελία."
+
 msgid "Goes well with"
 msgstr "Ταιριάζει με"
 
@@ -8576,6 +8579,9 @@ msgstr "Αναζητήστε στην πύλη της ACS τα voucher της π
 msgid "Look the payment up in the %(provider)s dashboard. Refund the customer, or find their order and attach the payment to it."
 msgstr "Αναζητήστε την πληρωμή στον πίνακα ελέγχου του %(provider)s. Επιστρέψτε τα χρήματα στον πελάτη ή βρείτε την παραγγελία του και συνδέστε την πληρωμή με αυτήν."
 
+msgid "Look up an order by its number"
+msgstr "Αναζήτηση παραγγελίας με τον αριθμό της"
+
 msgid "Look up an order from Viva Wallet's post-payment redirect params"
 msgstr "Αναζήτηση παραγγελίας από τις παραμέτρους ανακατεύθυνσης μετά την πληρωμή του Viva Wallet"
 
@@ -9447,6 +9453,9 @@ msgstr "Χωρίς παραγγελία"
 #, python-brace-format
 msgid "No order found for transaction id {t}"
 msgstr "Δεν βρέθηκε παραγγελία για το αναγνωριστικό συναλλαγής {t}"
+
+msgid "No order with that number opens with these details."
+msgstr "Καμία παραγγελία με αυτόν τον αριθμό δεν ανοίγει με αυτά τα στοιχεία."
 
 msgid "No orders in this period"
 msgstr "Καμία παραγγελία σε αυτή την περίοδο"
@@ -15059,6 +15068,9 @@ msgstr "Το έγγραφο είναι μεγαλύτερο από %(limit)s KB.
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "Η αναθεώρηση του πρόχειρου που περιέχει η τρέχουσα δημοσίευση, κενή όταν δεν είναι γνωστή (μετά από επαναφορά, πριν από την πρώτη δημοσίευση). Ένα πρόχειρο με άλλη αναθεώρηση έχει αλλαγές που δεν έχουν δημοσιευτεί."
 
+msgid "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
+msgstr "Το email με το οποίο έγινε η παραγγελία. Απαιτείται, εκτός αν το αίτημα φέρει το X-Cart-Token του συνδεδεμένου αγοραστή."
+
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "Τα email που στέλνει η ίδια η πλατφόρμα: ειδοποιήσεις χρέωσης προς τους ιδιοκτήτες των καταστημάτων, επαναφορά κωδικού του προσωπικού και ειδοποιήσεις προς τους διαχειριστές της πλατφόρμας. Όλα είναι υποχρεωτικά, οπότε κανένα δεν μπορεί να απενεργοποιηθεί."
 
@@ -15261,6 +15273,9 @@ msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστ�
 
 msgid "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 msgstr "Η γραμμή παραγγελίας της οποίας τα επιστρεφόμενα τεμάχια επανέφερε αυτή η επαναφορά αποθέματος (κενό σε κάθε άλλη κίνηση αποθέματος). Η αναφορά κέρδους επιστρέφει το κόστος μιας γραμμής με βάση αυτό."
+
+msgid "The order number the shopper was given."
+msgstr "Ο αριθμός παραγγελίας που δόθηκε στον αγοραστή."
 
 msgid "The order total has changed. Review the new total and place the order again."
 msgstr "Το σύνολο της παραγγελίας άλλαξε. Ελέγξτε το νέο σύνολο και υποβάλετε ξανά την παραγγελία."
@@ -17501,6 +17516,9 @@ msgstr "Όταν είναι true, μόνο προϊόντα με απόθεμα 
 
 msgid "When true, the facets answer a filter sidebar in this one request. The category and brand counts leave out their own selection (the attribute_values counts always do), so picking one does not hide its alternatives. The effective_price stats are those of the whole catalogue, or of scopeCategory's subtree, and the likes_count and view_count stats those of the whole catalogue: none follows the query or the other filters, so a slider's range does not move as filters change."
 msgstr "Όταν είναι true, τα facets απαντούν σε ένα πλαϊνό φίλτρων μέσα στο ίδιο αίτημα. Τα πλήθη κατηγορίας και μάρκας αφήνουν έξω τη δική τους επιλογή (τα πλήθη attribute_values το κάνουν πάντα), ώστε η επιλογή ενός να μην κρύβει τα υπόλοιπα. Τα στατιστικά effective_price αφορούν όλο τον κατάλογο ή τις υποκατηγορίες του scopeCategory, και τα στατιστικά likes_count και view_count όλο τον κατάλογο: κανένα δεν ακολουθεί το ερώτημα ή τα άλλα φίλτρα, ώστε το εύρος ενός slider να μην μετακινείται όταν αλλάζουν τα φίλτρα."
+
+msgid "Where an order stands, opened by its number and the email it was placed with, for an order served as a guest's and for as long as a guest's link opens it. A signed-in shopper's X-Cart-Token opens their own orders without the email. Every number and email that open nothing answer the same 404."
+msgstr "Η κατάσταση μιας παραγγελίας, που ανοίγει με τον αριθμό της και το email με το οποίο έγινε, για παραγγελία που εξυπηρετείται ως επισκέπτη και για όσο καιρό την ανοίγει ο σύνδεσμος του επισκέπτη. Το X-Cart-Token ενός συνδεδεμένου αγοραστή ανοίγει τις δικές του παραγγελίες χωρίς το email. Κάθε αριθμός και email που δεν ανοίγουν τίποτα απαντούν με το ίδιο 404."
 
 msgid "Where orders come from"
 msgstr "Από πού έρχονται οι παραγγελίες"

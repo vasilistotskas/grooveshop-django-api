@@ -1094,6 +1094,27 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         canonical = canonical_uuid(request_uuid)
         if canonical is None or str(self.uuid) != str(canonical):
             return False
+        return self._within_guest_window()
+
+    def opens_by_email(self, email: object) -> bool:
+        """Whether *email* opens this order for a shopper tracking it by
+        its number (``POST /order/lookup``).
+
+        The number is no secret, so the email it was placed with is the
+        key, and only for an order served as a guest's
+        (:attr:`served_as_guest`): an account holder's order on a store
+        with accounts is read signed in. It works for the window a guest's
+        uuid does (:meth:`opens_for_guest`), compared without regard to
+        case, as mailboxes are.
+        """
+        if not self.served_as_guest or not isinstance(email, str):
+            return False
+        given = email.strip()
+        if not given or given.casefold() != self.email.casefold():
+            return False
+        return self._within_guest_window()
+
+    def _within_guest_window(self) -> bool:
         return timezone.now() < self.created_at + timedelta(
             days=settings.GUEST_ORDER_ACCESS_DAYS
         )

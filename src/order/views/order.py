@@ -34,6 +34,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from cart.agent_token import (
+    CART_TOKEN_PARAMETER,
+    cart_token_from_request,
+    resolve_cart_token,
+)
 from core.api.action_config import (
     ActionConfig,
     SerializersConfig,
@@ -128,7 +133,9 @@ from order.serializers.order import (
     OrderCreateErrorSerializer,
     OrderCreateFromCartSerializer,
     OrderDetailSerializer,
+    OrderLookupSerializer,
     OrderSerializer,
+    OrderTrackingSerializer,
     OrderWriteSerializer,
     PaymentProviderErrorSerializer,
     PaymentStatusResponseSerializer,
@@ -141,6 +148,7 @@ from order.serializers.quote import CheckoutQuoteSerializer
 from order.throttles import (
     OrderCreateAnonThrottle,
     OrderCreateThrottle,
+    OrderLookupThrottle,
     OrderSpecimenThrottle,
     PaymentAttemptAnonThrottle,
     PaymentAttemptThrottle,
@@ -246,6 +254,25 @@ serializers_config: SerializersConfig = {
             "Get detailed information about a specific order using its UUID"
         ),
         tags=["Orders"],
+    ),
+    "lookup": ActionConfig(
+        request=OrderLookupSerializer,
+        response=OrderTrackingSerializer,
+        responses={
+            401: ErrorResponseSerializer,
+            404: ErrorResponseSerializer,
+        },
+        operation_id="lookupOrder",
+        summary=_("Look up an order by its number"),
+        description=_(
+            "Where an order stands, opened by its number and the email it "
+            "was placed with, for an order served as a guest's and for as "
+            "long as a guest's link opens it. A signed-in shopper's "
+            "X-Cart-Token opens their own orders without the email. Every "
+            "number and email that open nothing answer the same 404."
+        ),
+        tags=["Orders"],
+        parameters=[CART_TOKEN_PARAMETER],
     ),
     "cancel": ActionConfig(
         request=CancelOrderRequestSerializer,
@@ -547,7 +574,9 @@ class OrderViewSet(BaseModelViewSet):
         # — anonymous by design (lookup keys ``t`` and ``eventId`` are
         # both unguessable UUIDs, and the response is intentionally
         # minimal: id/uuid/status/paymentStatus, no PII).
-        public_actions = {"create", "viva_return"}
+        # ``lookup`` authorizes in the action itself: the email the order
+        # was placed with, or the cart token of its owner.
+        public_actions = {"create", "viva_return", "lookup"}
 
         if self.action in owner_or_admin_actions:
             self.permission_classes = [IsOwnerOrAdmin]
@@ -883,6 +912,10 @@ class OrderViewSet(BaseModelViewSet):
                 OrderCreateAnonThrottle(),
                 *super().get_throttles(),
             ]
+        if self.action == "lookup":
+            # A number and an email that open an order say that this
+            # person ordered here: an existence oracle, budgeted tightly.
+            return [OrderLookupThrottle(), *super().get_throttles()]
         return super().get_throttles()
 
     def create(self, request, *args, **kwargs):
@@ -1916,6 +1949,36 @@ class OrderViewSet(BaseModelViewSet):
         response_serializer_class = self.get_response_serializer()
         serializer = response_serializer_class(order)
         return Response(serializer.data)
+
+    @action(detail=False, methods=["POST"])
+    def lookup(self, request, *args, **kwargs):
+        """An order opened by its number, for a shopper tracking it.
+
+        The email it was placed with opens an order served as a guest's
+        (``Order.opens_by_email``); a cart token opens its owner's orders
+        (``cart.agent_token``: an unknown, expired or revoked one is a
+        401, so the storefront mints another). Anything else, a number
+        that names no order included, is the same 404.
+        """
+        token = cart_token_from_request(request)
+        owner_id = resolve_cart_token(token).user_id if token else None
+        request_serializer = self.get_request_serializer()(
+            data=request.data, context={"has_owner": owner_id is not None}
+        )
+        request_serializer.is_valid(raise_exception=True)
+        order_id = request_serializer.validated_data["order_id"]
+        email = request_serializer.validated_data.get("email")
+
+        order = Order.objects.for_tracking().filter(pk=order_id).first()
+        if order is None or not (
+            (owner_id is not None and order.user_id == owner_id)
+            or (email is not None and order.opens_by_email(email))
+        ):
+            raise NotFound(
+                _("No order with that number opens with these details."),
+                code="order_not_found",
+            )
+        return Response(self.get_response_serializer()(order).data)
 
     @action(detail=True, methods=["POST"])
     def cancel(self, request, *args, **kwargs):

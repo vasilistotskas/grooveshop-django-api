@@ -303,6 +303,22 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
             )
         )
 
+    def for_tracking(self) -> Self:
+        """Queryset for an order lookup (``OrderTrackingSerializer``).
+
+        The lookup reads the order's own columns and its lines' snapshot
+        (name, SKU, price, quantity), never a line's product, the
+        customer, the history, the invoice or a carrier's shipment, so it
+        prefetches the bare lines. ``with_total_amounts()`` keeps
+        ``total_price_items`` off the aggregate the pricing breakdown
+        would otherwise run for each read.
+        """
+        return (
+            self.exclude_deleted()
+            .with_total_amounts()
+            .prefetch_related("items")
+        )
+
     # Status filter methods
     def pending(self) -> Self:
         return self.filter(status=OrderStatus.PENDING)
@@ -349,3 +365,7 @@ class OrderManager(SoftDeleteManagerMixin, OptimizedManager):
     def for_detail(self) -> OrderQuerySet:
         """Return optimized queryset for detail views."""
         return OrderQuerySet(self.model, using=self._db).for_detail()
+
+    def for_tracking(self) -> OrderQuerySet:
+        """Return the queryset an order lookup reads."""
+        return OrderQuerySet(self.model, using=self._db).for_tracking()

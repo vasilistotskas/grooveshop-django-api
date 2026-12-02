@@ -14,7 +14,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 
 | § | File | Read it before changing |
 |---|---|---|
-| 1 | [`overview.md`](overview.md) | anything here: the three axes of an order (status, payment status, settlement), the two "payment method" columns, the carrier adapter |
+| 1 | [`overview.md`](overview.md) | anything here: the three axes of an order (status, payment status, settlement), the two "payment method" columns, the carrier adapter, opening an order by its number |
 | 2 | [`state-machines.md`](state-machines.md) | an order status or payment status transition, who may make it, the follow-up flag |
 | 3, 3.0 to 3.2 | [`creation.md`](creation.md) | checkout: the checkout quote (the one total) and the expected total, the one creation path (every pay way order first), repeats and agent checkouts, locks and stock holds |
 | 3.3 | [`creation-address.md`](creation-address.md) | delivery-address rules: the country's postcode and street rules, regions, pickup-point orders delivered to the point's address |
@@ -40,7 +40,9 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-11-29 (`expectedCartDigest` is required on order
+Last refresh: 2026-12-02 (a shopper opens an order by its number and the
+email it was placed with, or a signed-in shopper's cart token,
+[§1](overview.md)). Before that, 2026-11-29 (`expectedCartDigest` is required on order
 creation, [§3.0](creation.md)). Before that, 2026-11-28 (settlement helpers take the locked cart as a
 required argument, and a login merge moves a guest's orders awaiting payment
 to the merged cart, [§3.2](creation.md)). Before that, 2026-11-24 (shipping zones: a rate belongs to a zone, a

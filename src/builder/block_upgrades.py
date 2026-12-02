@@ -290,6 +290,12 @@ def _leave_out_defaults(defaults: dict[str, str | tuple[str, ...]]) -> Upgrade:
     return upgrade
 
 
+#: A band's "see all" link (``ctaText``, ``ctaLink``) became its ``button``
+#: part, which the band draws as it drew the link.
+_SEE_ALL_BUTTON = PartsUpgrade(
+    {"seeAllButton": ("button@1", {"label": "ctaText", "to": "ctaLink"})}
+)
+
 _SURFACE = {"/surface": "default"}
 _RAIL = {"/surface": "default", "/products/stock": "any"}
 
@@ -301,42 +307,51 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
         1: _product_rail("featured", 8, 24),
         2: _title_into_heading,
         3: _leave_out_defaults(_RAIL),
+        4: _SEE_ALL_BUTTON,
     },
     "products_grid": {
         1: _product_rail("featured", 8, 24),
         2: _title_into_heading,
         3: _leave_out_defaults(_RAIL),
+        4: _SEE_ALL_BUTTON,
     },
     "products_slider": {
         1: _product_rail("newest", 8, 24),
         2: _title_into_heading,
         3: _leave_out_defaults(_RAIL),
+        4: _SEE_ALL_BUTTON,
     },
     "blog_posts_grid": {
         1: _blog_rail(3, 24),
         2: _ICON_ONTO_LIST,
         3: _leave_out_defaults(_SURFACE),
+        4: _SEE_ALL_BUTTON,
     },
     "blog_posts_list": {
         1: _blog_rail(3, 24),
         2: _leave_out_defaults(_SURFACE),
+        3: _SEE_ALL_BUTTON,
     },
     "blog_posts_carousel": {
         1: _blog_rail(6, 12),
         2: _leave_out_defaults(_SURFACE),
+        3: _SEE_ALL_BUTTON,
     },
     "blog_categories": {
         1: _blog_categories(10),
         2: _leave_out_defaults({"/layout": "slider"}),
+        3: _SEE_ALL_BUTTON,
     },
     "product_categories": {
         1: _product_categories(8),
         2: _leave_out_defaults({**_SURFACE, "/layout": ("tiles", "grid")}),
+        3: PartsUpgrade({"seeAllButton": ("button@1", {})}),
     },
     "offers_preview": {
         1: _offers(3),
         2: _title_into_heading,
         3: _leave_out_defaults({"/surface": "ink"}),
+        4: _SEE_ALL_BUTTON,
     },
     "hero_slide": {1: _hero_slide},
     "hero_showcase": {

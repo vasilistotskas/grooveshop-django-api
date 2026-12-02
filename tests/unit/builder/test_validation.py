@@ -1247,6 +1247,58 @@ class TestStaticChildren:
                 self.BUTTON,
             )
 
+    @pytest.mark.parametrize(
+        ("cap", "limits", "children"),
+        [
+            (50, {"maxBlocks": 3}, 2),
+            (50, {"maxBlocks": 2}, 1),
+            (3, {"maxBlocks": 50}, 2),
+            (3, {}, 2),
+        ],
+        ids=["block's limit", "no room for one", "platform cap", "no limit"],
+    )
+    def test_the_catalogue_refuses_a_preset_that_makes_more_than_fit(
+        self, settings, cap, limits, children
+    ):
+        # A node made from a preset holds the preset's children and the
+        # block's parts: the same cap holds them together.
+        settings.BUILDER_MAX_BLOCKS_PER_NODE = cap
+        showcase = {
+            **self.SHOWCASE,
+            "limits": limits,
+            "presets": [
+                {"id": "default", "blocks": [{"type": "button"}] * children}
+            ],
+        }
+
+        with pytest.raises(StorefrontUnavailable):
+            self.catalogue(showcase, self.BUTTON)
+
+    @pytest.mark.parametrize(
+        ("cap", "limits"),
+        [(50, {"maxBlocks": 3}), (3, {"maxBlocks": 50}), (3, {})],
+        ids=["block's limit", "platform cap", "no limit"],
+    )
+    def test_the_catalogue_takes_a_preset_that_just_fits(
+        self, settings, cap, limits
+    ):
+        settings.BUILDER_MAX_BLOCKS_PER_NODE = cap
+        showcase = {
+            **self.SHOWCASE,
+            "limits": limits,
+            "presets": [
+                {"id": "default", "blocks": [{"type": "button"}]},
+                {"id": "bare"},
+            ],
+        }
+
+        catalogue = self.catalogue(showcase, self.BUTTON)
+
+        assert catalogue.get("showcase").preset_children == {
+            "default": 1,
+            "bare": 0,
+        }
+
     def test_the_catalogue_reads_the_slots(self):
         catalogue = self.catalogue(self.SHOWCASE, self.BUTTON)
 

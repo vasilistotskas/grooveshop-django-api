@@ -1216,6 +1216,37 @@ class TestStaticChildren:
         with pytest.raises(StorefrontUnavailable):
             self.catalogue({**self.SHOWCASE, "static": static}, self.BUTTON)
 
+    def test_the_catalogue_refuses_a_part_with_parts_of_its_own(self):
+        # Its own parts' ids would grow past a node id's 64 characters,
+        # and a block that is its own part would nest without end.
+        panel = {
+            **self.BUTTON,
+            "type": "panel",
+            "static": {"inner": "button"},
+        }
+        looped = {**self.BUTTON, "static": {"inner": "button"}}
+
+        with pytest.raises(StorefrontUnavailable):
+            self.catalogue(
+                {**self.SHOWCASE, "static": {"panel": "panel"}},
+                panel,
+                self.BUTTON,
+            )
+        with pytest.raises(StorefrontUnavailable):
+            self.catalogue(self.SHOWCASE, looped)
+
+    @pytest.mark.parametrize("max_blocks", [1, 51])
+    def test_the_catalogue_refuses_more_parts_than_fit(
+        self, settings, max_blocks
+    ):
+        settings.BUILDER_MAX_BLOCKS_PER_NODE = 1
+
+        with pytest.raises(StorefrontUnavailable):
+            self.catalogue(
+                {**self.SHOWCASE, "limits": {"maxBlocks": max_blocks}},
+                self.BUTTON,
+            )
+
     def test_the_catalogue_reads_the_slots(self):
         catalogue = self.catalogue(self.SHOWCASE, self.BUTTON)
 

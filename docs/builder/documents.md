@@ -103,8 +103,11 @@ and this validation reach the same id and its translations stay keyed to it.
 A part may be hidden (`disabled`), never removed, and needs no place in
 `children.allowed`, which lists what a merchant may add. A slot is a short
 camelCase name (`STATIC_SLOT`, so a UUID parent's part stays within a node
-id's 64 characters) naming a block of kind `block`; any other is a catalogue
-bug, refused when the catalogue is read.
+id's 64 characters) naming a block of kind `block` that has no parts of its
+own. Parts count toward the parent's `maxBlocks`, the store's
+`BUILDER_MAX_BLOCKS_PER_NODE` and their block's `maxPerTemplate`, and a block
+whose limits leave no room for its parts is refused too. Any of these is a
+catalogue bug, refused when the catalogue is read.
 
 `icons` (required) is every icon the builder offers, `[{name, labels}]`: the
 name as a store saves it (`i-fa6-solid-robot`) and the editor's label for it in

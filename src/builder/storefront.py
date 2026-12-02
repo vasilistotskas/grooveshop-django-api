@@ -361,16 +361,29 @@ def parse_catalogue(payload: Any) -> Catalogue:
 
 
 def _check_static_types(blocks: tuple[BlockDefinition, ...]) -> None:
-    """Every static slot names a block of the catalogue that is placed
-    inside another (``kinds`` holds ``block``)."""
-    kinds = {block.type: block.kinds for block in blocks}
+    """Every static slot can be filled: it names a block of the catalogue
+    that is placed inside another (``kinds`` holds ``block``) and has no
+    parts of its own (a part of a part could nest without end, and its id
+    would outgrow ``NODE_ID``), and the block's ``maxBlocks`` and the
+    store's cap leave room for all its parts. A catalogue no document could
+    satisfy is a catalogue bug, refused when it is read."""
+    by_type = {block.type: block for block in blocks}
     if bad := sorted(
         f"{block.type}.{slot}"
         for block in blocks
         for slot, kind in block.static_children.items()
-        if KIND_BLOCK not in kinds.get(kind, ())
+        if kind not in by_type
+        or KIND_BLOCK not in by_type[kind].kinds
+        or by_type[kind].static_children
     ):
-        raise ValueError(f"static slots must name a block: {bad}")
+        raise ValueError(f"static slots must name a block without parts: {bad}")
+    cap = settings.BUILDER_MAX_BLOCKS_PER_NODE
+    if crowded := sorted(
+        block.type
+        for block in blocks
+        if len(block.static_children) > min(block.max_blocks or cap, cap)
+    ):
+        raise ValueError(f"more static parts than blocks fit: {crowded}")
 
 
 @dataclass(slots=True)

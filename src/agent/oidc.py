@@ -4,6 +4,7 @@ from allauth.idp.oidc.adapter import DefaultOIDCAdapter
 from allauth.idp.oidc.internal.resources import is_resources_subset
 from allauth.idp.oidc.models import Client
 from django.core.exceptions import ValidationError
+from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
 from agent.staff import (
@@ -72,13 +73,34 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
     hook answers for the issuer serving the request.
     """
 
-    scope_display = {
-        **DefaultOIDCAdapter.scope_display,
-        SCOPE_ORDERS_READ: _("View your orders and their status"),
-        SCOPE_LOYALTY_READ: _("View your loyalty points and tier"),
-        SCOPE_FAVOURITES_READ: _("View your favourite products"),
-        **STAFF_SCOPE_DISPLAY,
-    }
+    def get_scope_choices(self) -> list[tuple[str, str | Promise]]:
+        """Every scope either issuer supports, with its consent-screen label.
+
+        allauth validates a client's scopes against this list, so a scope
+        missing here is refused at registration and at authorization.
+        """
+        return [
+            *super().get_scope_choices(),
+            (SCOPE_ORDERS_READ, _("View your orders and their status")),
+            (SCOPE_LOYALTY_READ, _("View your loyalty points and tier")),
+            (SCOPE_FAVOURITES_READ, _("View your favourite products")),
+            *STAFF_SCOPE_DISPLAY.items(),
+        ]
+
+    def get_dcr_default_scopes(
+        self, *, client: Client, **kwargs: Any
+    ) -> list[str]:
+        """What a client that names no scopes is registered for.
+
+        Registration may omit ``scope`` (RFC 7591), and allauth then
+        registers every scope in ``get_scope_choices``: the staff scopes on
+        a store's issuer, the commerce scopes on the platform's. Each
+        issuer offers only its own. What the token finally holds is still
+        what the person grants on the consent screen.
+        """
+        if on_platform_issuer():
+            return list(STAFF_CLIENT_SCOPES)
+        return list(LINKING_SCOPES)
 
     def populate_server_metadata(
         self, data: dict[str, str | list[str]]
@@ -96,16 +118,10 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
     def validate_client_registration(
         self, *, client: Client, client_metadata: dict[str, Any], **kwargs: Any
     ) -> None:
-        """Register a client for the grants and scopes this issuer offers.
+        """Register a client for the grants this issuer offers.
 
-        Only ``CLIENT_GRANT_TYPES``, whatever the client asks for. A client
-        that names no scopes gets what linking offers.
-
-        Registration may omit ``scope`` (RFC 7591), and allauth then stores
-        ``openid`` alone, so the client's later request for the commerce
-        scopes fails with ``invalid_scope`` and the shopper can never link.
-        What the token finally holds is still what the shopper grants on the
-        consent screen. This is allauth's only hook before the client is saved.
+        Only ``CLIENT_GRANT_TYPES``, whatever the client asks for; a staff
+        client also holds every staff scope.
         """
         super().validate_client_registration(
             client=client, client_metadata=client_metadata, **kwargs
@@ -117,9 +133,6 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
             )
         if on_platform_issuer():
             self._register_staff_client(client)
-            return
-        if not client_metadata.get("scope"):
-            client.set_scopes(list(LINKING_SCOPES))
 
     @staticmethod
     def _register_staff_client(client: Client) -> None:

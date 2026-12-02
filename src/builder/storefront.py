@@ -45,16 +45,40 @@ KIND_BLOCK = "block"
 REFERENCE_KINDS = frozenset(ReferenceKind.values)
 
 #: A static child's slot: camelCase and short enough that its id,
-#: :func:`static_child_id`, keeps a UUID parent within a node id's 64
-#: characters (``validation.NODE_ID``).
+#: :func:`static_child_id`, keeps a UUID parent, or the hash a longer parent
+#: id gives, within a node id's 64 characters (``validation.NODE_ID``).
 STATIC_SLOT = re.compile(r"^[a-z][A-Za-z0-9]{0,26}$")
+
+
+#: The longest a node id may be (``validation.NODE_ID``).
+NODE_ID_MAX_LENGTH = 64
+
+_FNV64_OFFSET = 0xCBF29CE484222325
+_FNV64_PRIME = 0x100000001B3
+
+
+def _fnv1a64(text: str) -> str:
+    """FNV-1a, 64 bits, over the id's characters (an id is ASCII), as 16 hex
+    digits: the storefront's ``fnv1a64`` in ``shared/builder/staticParts.ts``."""
+    value = _FNV64_OFFSET
+    for char in text:
+        value = ((value ^ ord(char)) * _FNV64_PRIME) & 0xFFFFFFFFFFFFFFFF
+    return f"{value:016x}"
 
 
 def static_child_id(parent_id: str, slot: str) -> str:
     """The id of *parent_id*'s static child in *slot*. Derived, never chosen:
     an upgrade that makes the child, the editor and this validation all reach
-    the same id, so its translations stay keyed to it."""
-    return f"{parent_id}-{slot}"
+    the same id, so its translations stay keyed to it.
+
+    ``<parentId>-<slot>`` while that fits a node id; a parent id too long for
+    it (any id up to 64 characters is valid) gives a 64-bit hash of itself in
+    its place, ``<16 hex digits>-<slot>``, which always fits. The storefront's
+    ``staticChildId``, held to the same vector."""
+    plain = f"{parent_id}-{slot}"
+    if len(plain) <= NODE_ID_MAX_LENGTH:
+        return plain
+    return f"{_fnv1a64(parent_id)}-{slot}"
 
 
 @dataclass(frozen=True, slots=True)

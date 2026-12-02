@@ -497,10 +497,16 @@ def upgrade_translations(
             continue
         match = VERSIONED_TYPE.match(child["type"])
         child_definition = catalogue.get(match.group(1)) if match else None
+        if child_definition is None:
+            continue
+        # A part is made at the version its step was written for; its
+        # block's translatable settings are read at the block's current one.
         entries[child_id] = _moved(
-            child_definition.translatable if child_definition else (),
-            child["settings"],
-            upgraded["blocks"][child_id]["settings"],
+            child_definition.translatable,
+            upgrade_node(child, child_definition, child_id)["settings"],
+            upgrade_node(
+                upgraded["blocks"][child_id], child_definition, child_id
+            )["settings"],
             {},
         )
     return {key: value for key, value in entries.items() if value}

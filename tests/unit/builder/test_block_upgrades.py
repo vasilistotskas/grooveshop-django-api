@@ -600,7 +600,9 @@ class TestStaticParts:
     (``PartsUpgrade``), across a stored document and its overlay."""
 
     @staticmethod
-    def parts_catalogue(*, button_version: int = 1):
+    def parts_catalogue(
+        *, button_version: int = 1, button_translatable: str = "/label"
+    ):
         return parse_catalogue(
             {
                 "hash": "h",
@@ -619,7 +621,7 @@ class TestStaticParts:
                         "type": "button",
                         "version": button_version,
                         "schema": {"type": "object"},
-                        "translatable": ["/label"],
+                        "translatable": [button_translatable],
                         "linkRefs": [],
                         "kinds": ["block"],
                     },
@@ -694,6 +696,26 @@ class TestStaticParts:
             "settings": {"label": "Αγορά", "v": 2},
         }
         assert moved == {"showcase@1": 1, "button@1": 1}
+
+    def test_a_translation_follows_the_part_s_own_upgrade(self, monkeypatch):
+        # button@2 renames the setting the part was made with: the language's
+        # text moves with it, read at the part's current version.
+        monkeypatch.setitem(
+            UPGRADES,
+            "button",
+            {1: lambda settings: {"text": settings["label"]}},
+        )
+        data, i18n = self.stored()
+
+        upgraded, overlay, _ = upgrade_document(
+            data,
+            i18n,
+            self.parts_catalogue(button_version=2, button_translatable="/text"),
+        )
+
+        part = upgraded["sections"]["s"]["blocks"]["s-primaryButton"]
+        assert part["settings"] == {"text": "Αγορά"}
+        assert overlay["en"]["s-primaryButton"] == {"/text": "Shop"}
 
     def test_a_section_id_too_long_for_its_slot_names_the_part_by_its_hash(
         self,

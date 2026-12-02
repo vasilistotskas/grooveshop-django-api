@@ -1969,7 +1969,7 @@ class OrderViewSet(BaseModelViewSet):
         order_id = request_serializer.validated_data["order_id"]
         email = request_serializer.validated_data.get("email")
 
-        order = Order.objects.for_detail().filter(pk=order_id).first()
+        order = Order.objects.for_tracking().filter(pk=order_id).first()
         if order is None or not (
             (owner_id is not None and order.user_id == owner_id)
             or (email is not None and order.opens_by_email(email))

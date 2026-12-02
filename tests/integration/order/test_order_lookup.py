@@ -189,6 +189,29 @@ class TestByCartToken:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
+class TestQueries:
+    def test_it_reads_the_order_and_its_lines_and_nothing_else(
+        self, django_assert_num_queries
+    ):
+        # The lines' snapshot is all a lookup reads of them: their
+        # products, the customer, the history, the invoice and a carrier's
+        # shipments stay unread, however many lines the order has.
+        order = OrderFactory(
+            user=None,
+            email="guest@example.com",
+            status=OrderStatus.SHIPPED,
+            num_order_items=3,
+        )
+
+        with django_assert_num_queries(2):
+            response = _lookup(
+                {"orderId": order.pk, "email": "guest@example.com"}
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert len(response.data["items"]) == 3
+
+
 class TestBudget:
     def test_it_has_its_own_fail_closed_budget(self):
         view = OrderViewSet()

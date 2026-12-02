@@ -7,6 +7,7 @@ key that lasts for ever outlives every place it has been seen.
 from __future__ import annotations
 
 from datetime import timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -17,6 +18,7 @@ from rest_framework.test import APIRequestFactory
 from core.api.permissions import IsOwnerOrAdminOrGuest
 from order.models.order import Order
 from order.views.order import OrderViewSet
+from tests.utils.store_settings import switch_store_settings
 
 
 @pytest.fixture(autouse=True)
@@ -60,6 +62,47 @@ class TestOpensForGuest:
     def test_it_accepts_the_uuid_object_a_url_converter_gives(self):
         order = _order()
         assert order.opens_for_guest(order.uuid) is True
+
+
+class TestOpensByEmail:
+    """A number is no secret, so the email the order was placed with is
+    the key (``POST /order/lookup``), in the window its uuid has."""
+
+    def _order(self, age_days: float = 0, **fields) -> Order:
+        order = _order(age_days)
+        order.email = "guest@example.com"
+        for name, value in fields.items():
+            setattr(order, name, value)
+        return order
+
+    def test_the_email_opens_a_recent_guest_order(self):
+        assert self._order(13).opens_by_email("guest@example.com") is True
+
+    def test_it_is_compared_as_a_mailbox_is(self):
+        order = self._order()
+        assert order.opens_by_email(" Guest@Example.COM ") is True
+
+    def test_an_older_order_does_not_open(self):
+        assert self._order(15).opens_by_email("guest@example.com") is False
+
+    @pytest.mark.parametrize("wrong", [None, "", "  ", "x@example.com", 5])
+    def test_another_email_does_not(self, wrong):
+        assert self._order().opens_by_email(wrong) is False
+
+    def test_an_account_holders_order_does_not(self):
+        order = self._order(user_id=1)
+        assert order.opens_by_email("guest@example.com") is False
+
+    @pytest.mark.django_db
+    def test_without_accounts_an_account_holders_order_does(
+        self, bind_tenant_and_schema
+    ):
+        """Every order of a store that signs no shopper in is served as a
+        guest's (``Order.served_as_guest``)."""
+        switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
+        bind_tenant_and_schema(SimpleNamespace(schema_name="a_store"))
+        order = self._order(user_id=1)
+        assert order.opens_by_email("guest@example.com") is True
 
 
 class TestTheTwoPlacesThatCheckIt:

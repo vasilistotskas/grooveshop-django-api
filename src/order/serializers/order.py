@@ -32,6 +32,7 @@ from order.payments.payment_hold import (
 from order.serializers.item import (
     OrderItemCreateSerializer,
     OrderItemDetailSerializer,
+    OrderTrackingItemSerializer,
 )
 from order.serializers.quote import (
     CheckoutQuoteSerializer,
@@ -1084,6 +1085,55 @@ class OrderDetailSerializer(OrderSerializer):
             "payment_awaits_review",
             "agent_checkout",
         )
+
+
+class OrderTrackingSerializer(OrderDetailSerializer):
+    """An order as ``POST /order/lookup`` answers it: where the order
+    stands, what it holds and its tracking.
+
+    Nothing that reads or acts on the customer: no address, phone or
+    name, and no uuid, which opens the guest's pay and cancel routes.
+    """
+
+    items = OrderTrackingItemSerializer(many=True, read_only=True)
+
+    class Meta(OrderDetailSerializer.Meta):
+        fields = (
+            "id",
+            "status",
+            "status_display",
+            "payment_status",
+            "payment_status_display",
+            "is_paid",
+            "created_at",
+            "items",
+            "pricing_breakdown",
+            "tracking_details",
+        )
+        read_only_fields = fields
+
+
+class OrderLookupRequestSerializer(serializers.Serializer):
+    order_id = serializers.IntegerField(
+        min_value=1,
+        help_text=_("The order number the shopper was given."),
+    )
+    email = serializers.EmailField(
+        required=False,
+        max_length=255,
+        help_text=_(
+            "The email the order was placed with. Required unless the "
+            "request carries the signed-in shopper's X-Cart-Token."
+        ),
+    )
+
+    def validate(self, attrs):
+        if "email" not in attrs and not self.context.get("has_owner"):
+            raise serializers.ValidationError(
+                {"email": _("Give the email the order was placed with.")},
+                code="required",
+            )
+        return attrs
 
 
 class OrderCreateFromCartSerializer(PickupPointSerializer):

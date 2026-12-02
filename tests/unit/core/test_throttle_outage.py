@@ -53,6 +53,7 @@ FAIL_CLOSED = {
     "AcsAddressValidationThrottle",
     "BoxNowNearestThrottle",
     "OrderSpecimenThrottle",
+    "OrderLookupThrottle",
     "StaffLoginThrottle",
     "CartAgentTokenThrottle",
 }

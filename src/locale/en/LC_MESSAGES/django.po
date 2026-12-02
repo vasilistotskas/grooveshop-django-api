@@ -7142,6 +7142,9 @@ msgstr "Give from 1 to %(max)d product IDs, each a positive integer."
 msgid "Give the bank's transaction reference for the transfer."
 msgstr "Give the bank's transaction reference for the transfer."
 
+msgid "Give the email the order was placed with."
+msgstr "Give the email the order was placed with."
+
 msgid "Goes well with"
 msgstr "Goes well with"
 
@@ -8568,6 +8571,9 @@ msgstr "Look in the ACS portal for the vouchers of order #%(order_id)s (their re
 msgid "Look the payment up in the %(provider)s dashboard. Refund the customer, or find their order and attach the payment to it."
 msgstr "Look the payment up in the %(provider)s dashboard. Refund the customer, or find their order and attach the payment to it."
 
+msgid "Look up an order by its number"
+msgstr "Look up an order by its number"
+
 msgid "Look up an order from Viva Wallet's post-payment redirect params"
 msgstr "Look up an order from Viva Wallet's post-payment redirect params"
 
@@ -9440,6 +9446,9 @@ msgstr "No order"
 #, python-brace-format
 msgid "No order found for transaction id {t}"
 msgstr "No order found for transaction id {t}"
+
+msgid "No order with that number opens with these details."
+msgstr "No order with that number opens with these details."
 
 msgid "No orders in this period"
 msgstr "No orders in this period"
@@ -15057,6 +15066,9 @@ msgstr "The document is larger than %(limit)s KB."
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 
+msgid "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
+msgstr "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
+
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 
@@ -15259,6 +15271,9 @@ msgstr "The order costs {due}; confirm exactly that amount."
 
 msgid "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 msgstr "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
+
+msgid "The order number the shopper was given."
+msgstr "The order number the shopper was given."
 
 msgid "The order total has changed. Review the new total and place the order again."
 msgstr "The order total has changed. Review the new total and place the order again."
@@ -17499,6 +17514,9 @@ msgstr "When true, only products with stock above zero"
 
 msgid "When true, the facets answer a filter sidebar in this one request. The category and brand counts leave out their own selection (the attribute_values counts always do), so picking one does not hide its alternatives. The effective_price stats are those of the whole catalogue, or of scopeCategory's subtree, and the likes_count and view_count stats those of the whole catalogue: none follows the query or the other filters, so a slider's range does not move as filters change."
 msgstr "When true, the facets answer a filter sidebar in this one request. The category and brand counts leave out their own selection (the attribute_values counts always do), so picking one does not hide its alternatives. The effective_price stats are those of the whole catalogue, or of scopeCategory's subtree, and the likes_count and view_count stats those of the whole catalogue: none follows the query or the other filters, so a slider's range does not move as filters change."
+
+msgid "Where an order stands, opened by its number and the email it was placed with, for an order served as a guest's and for as long as a guest's link opens it. A signed-in shopper's X-Cart-Token opens their own orders without the email. Every number and email that open nothing answer the same 404."
+msgstr "Where an order stands, opened by its number and the email it was placed with, for an order served as a guest's and for as long as a guest's link opens it. A signed-in shopper's X-Cart-Token opens their own orders without the email. Every number and email that open nothing answer the same 404."
 
 msgid "Where orders come from"
 msgstr "Where orders come from"

@@ -62,3 +62,17 @@ class OrderSpecimenThrottle(UserOrIpRateThrottle):
 
     scope = "order_specimen"
     fail_closed = True
+
+
+class OrderLookupThrottle(UserOrIpRateThrottle):
+    """Per-caller budget for ``POST /order/lookup``: a number and an email
+    that open an order tell that this person ordered here.
+
+    Keyed on the visitor, never on the order a gateway call names: a
+    budget per order would let one caller try a known email against every
+    order number. An AI platform's buyers share its address and so its
+    budget; the chat's shopper is relayed as the proven visitor.
+    """
+
+    scope = "order_lookup"
+    fail_closed = True

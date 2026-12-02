@@ -67,6 +67,15 @@ class OrderItemDetailSerializer(OrderItemSerializer):
         )
 
 
+class OrderTrackingItemSerializer(OrderItemSerializer):
+    """An order line as an order lookup shows it: what was sold, under the
+    name and SKU it was sold under, and its total."""
+
+    class Meta(OrderItemSerializer.Meta):
+        fields = ("product_name", "sku", "quantity", "total_price")
+        read_only_fields = fields
+
+
 class OrderItemCreateSerializer(serializers.ModelSerializer[OrderItem]):
     class Meta:
         model = OrderItem

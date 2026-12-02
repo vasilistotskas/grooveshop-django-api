@@ -53,3 +53,29 @@ merchant delivery) is a `ShippingCarrierInterface` adapter
 looked up via `get_provider(code)` by
 `src/shipping/services.py::ShippingService`. The adapter pattern lets
 new couriers plug in without touching the order code.
+
+### Opening an order by its number
+
+A guest opens their order with its uuid (`GET /order/uuid/{uuid}`), the key
+the order's emails link to. A shopper asking the store's assistant knows the
+order's number instead, so `POST /order/lookup` (`OrderViewSet.lookup`) takes
+`orderId` with one of two proofs:
+
+- **`email`**, the one the order was placed with (`Order.opens_by_email`):
+  compared without regard to case, only for an order served as a guest's
+  (`Order.served_as_guest`) and only within `GUEST_ORDER_ACCESS_DAYS`, the
+  window a guest's uuid has. An account holder's order on a store with
+  accounts is read signed in.
+- **`X-Cart-Token`**, the signed-in shopper's cart pass
+  ([`cart-agent-token.md`](../cart-agent-token.md)): opens the token owner's
+  own orders without the email. An unknown, expired or revoked token is a
+  401, never an anonymous lookup.
+
+Every number and proof that open nothing answer the same
+`404 order_not_found`, so the answer never tells which part was wrong. The
+answer (`OrderTrackingSerializer`) is status, payment, lines, totals and
+tracking only: no name, address, phone or email, and no uuid, which opens
+the guest's pay and cancel routes. The number is no secret and the email
+may be known to others, so the endpoint is an existence oracle with its own
+budget, `order_lookup` (`OrderLookupThrottle`, per visitor, failing closed).
+The agent gateway's `track_order` is its caller.

@@ -24,6 +24,11 @@ urlpatterns = [
         name="order-detail",
     ),
     path(
+        "order/lookup",
+        OrderViewSet.as_view({"post": "lookup"}),
+        name="order-lookup",
+    ),
+    path(
         "order/uuid/<uuid:uuid>",
         OrderViewSet.as_view({"get": "retrieve_by_uuid"}),
         name="order-retrieve-by-uuid",

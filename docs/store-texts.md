@@ -100,3 +100,9 @@ chips, a character count, validation while typing (`validate/`, debounced),
 a link to the storefront page, reset to the original, a change history with
 before/after and one-click restore, and locked texts listed but disabled.
 htmx fragments; Unfold components only.
+
+The htmx is Unfold's own, 4.x: an attribute reaches the elements below only
+when written `hx-headers:inherited` (the editor's CSRF header on the row), a
+`from:` selector with a space is quoted (`from:'find select'`), and every
+response status but 204 and 304 is swapped, so an endpoint that must not
+replace its target answers 200 with `HX-Retarget` (`_unavailable_response`).

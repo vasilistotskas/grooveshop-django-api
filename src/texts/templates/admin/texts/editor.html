@@ -40,7 +40,7 @@
                   hx-target="#results"
                   hx-push-url="true"
                   hx-sync="this:replace"
-                  hx-trigger="input delay:300ms from:find input[type=search], change from:find select, change from:find input[type=checkbox], submit">
+                  hx-trigger="input delay:300ms from:'find input[type=search]', change from:'find select', change from:'find input[type=checkbox]', submit">
                 {% component "unfold/components/card.html" with size="md" %}
                     <div class="gap-4 grid items-end lg:grid-cols-4 md:grid-cols-2">
                         <div class="lg:col-span-2 *:mb-0">

@@ -1,5 +1,5 @@
 {% load i18n unfold %}
-<article id="{{ row.dom_id }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<article id="{{ row.dom_id }}" hx-headers:inherited='{"X-CSRFToken": "{{ csrf_token }}"}'>
     {% component "unfold/components/card.html" with size="md" %}
         <header class="flex flex-wrap gap-2 items-start justify-between mb-3">
             <div class="flex flex-col flex-1 min-w-[12rem]" title="{{ row.entry.namespace }} &middot; {{ row.entry.key }}">

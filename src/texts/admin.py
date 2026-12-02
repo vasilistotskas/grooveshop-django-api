@@ -350,8 +350,8 @@ class TextOverrideAdmin(BaseModelAdmin):
     @staticmethod
     def _unavailable_response(request: HttpRequest) -> HttpResponse:
         """The storefront could not answer: say so in the page's alert
-        region (htmx does not swap error statuses, so this is a 200
-        retargeted by header)."""
+        region (a 200 retargeted by header: an error status would swap its
+        page into the row instead)."""
         response = TemplateResponse(
             request, "admin/texts/_unavailable.html", {}
         )

@@ -14853,6 +14853,14 @@ msgid "The %(site_name)s Team"
 msgstr "The %(site_name)s Team"
 
 #, python-format
+msgid "The %(slot)s part of %(parent)s must be a %(type)s."
+msgstr "The %(slot)s part of %(parent)s must be a %(type)s."
+
+#, python-format
+msgid "The %(slot)s part of %(type)s is missing: a part can be hidden, not removed."
+msgstr "The %(slot)s part of %(type)s is missing: a part can be hidden, not removed."
+
+#, python-format
 msgid "The '%(field)s' field is required for the default language (%(lang)s)."
 msgstr "The '%(field)s' field is required for the default language (%(lang)s)."
 

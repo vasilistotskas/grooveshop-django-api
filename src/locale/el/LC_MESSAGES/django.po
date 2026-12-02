@@ -14855,6 +14855,14 @@ msgid "The %(site_name)s Team"
 msgstr "Η ομάδα του %(site_name)s"
 
 #, python-format
+msgid "The %(slot)s part of %(parent)s must be a %(type)s."
+msgstr "Το τμήμα %(slot)s του %(parent)s πρέπει να είναι %(type)s."
+
+#, python-format
+msgid "The %(slot)s part of %(type)s is missing: a part can be hidden, not removed."
+msgstr "Λείπει το τμήμα %(slot)s του %(type)s: ένα τμήμα μπορεί να κρυφτεί, όχι να αφαιρεθεί."
+
+#, python-format
 msgid "The '%(field)s' field is required for the default language (%(lang)s)."
 msgstr "Το πεδίο '%(field)s' είναι υποχρεωτικό για την προεπιλεγμένη γλώσσα (%(lang)s)."
 

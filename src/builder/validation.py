@@ -44,6 +44,7 @@ from builder.storefront import (
     BlockDefinition,
     Catalogue,
     Spec,
+    static_child_id,
 )
 from core.fields.rich_text import validate_rich_text
 from core.utils.i18n import available_language_codes
@@ -278,6 +279,7 @@ def _check_node(
     path: pointers.Path,
     depth: int,
     parent: BlockDefinition | None,
+    parent_id: str | None,
     levels_allowed: int,
 ) -> None:
     where = pointers.format_path(path)
@@ -316,6 +318,7 @@ def _check_node(
         where=where,
         depth=depth,
         parent=parent,
+        parent_id=parent_id,
     )
 
     settings_where = f"{where}/settings"
@@ -338,6 +341,7 @@ def _check_node(
     _check_children(
         walk,
         node=node,
+        node_id=node_id,
         definition=definition,
         path=path,
         depth=depth,
@@ -392,6 +396,7 @@ def _check_placement(
     where: str,
     depth: int,
     parent: BlockDefinition | None,
+    parent_id: str | None,
 ) -> None:
     kind = KIND_SECTION if depth == 1 else KIND_BLOCK
     if kind not in definition.kinds:
@@ -407,13 +412,32 @@ def _check_placement(
             _("%(type)s cannot be used in this document.")
             % {"type": definition.type},
         )
-    if parent is not None and definition.type not in parent.children_allowed:
-        walk.add(
-            f"{where}/type",
-            "child_not_allowed",
-            _("%(type)s cannot go inside %(parent)s.")
-            % {"type": definition.type, "parent": parent.type},
+    if parent is not None:
+        slot = (
+            _static_slot(parent, parent_id, node_id)
+            if parent_id is not None
+            else None
         )
+        if slot is None and definition.type not in parent.children_allowed:
+            walk.add(
+                f"{where}/type",
+                "child_not_allowed",
+                _("%(type)s cannot go inside %(parent)s.")
+                % {"type": definition.type, "parent": parent.type},
+            )
+        elif (
+            slot is not None and definition.type != parent.static_children[slot]
+        ):
+            walk.add(
+                f"{where}/type",
+                "static_child_type",
+                _("The %(slot)s part of %(parent)s must be a %(type)s.")
+                % {
+                    "slot": slot,
+                    "parent": parent.type,
+                    "type": parent.static_children[slot],
+                },
+            )
     if (
         definition.feature is not None
         and walk.kept.get(node_id) != definition.type
@@ -435,10 +459,25 @@ def _check_placement(
             )
 
 
+def _static_slot(
+    parent: BlockDefinition, parent_id: str, node_id: str
+) -> str | None:
+    """The slot of *parent* whose static child *node_id* is, if any."""
+    return next(
+        (
+            slot
+            for slot in parent.static_children
+            if static_child_id(parent_id, slot) == node_id
+        ),
+        None,
+    )
+
+
 def _check_children(
     walk: _Walk,
     *,
     node: dict[str, Any],
+    node_id: str,
     definition: BlockDefinition,
     path: pointers.Path,
     depth: int,
@@ -453,12 +492,26 @@ def _check_children(
             _("blocks and blockOrder go together."),
         )
         return
-    if not has_blocks:
-        return
-    blocks, order = node["blocks"], node["blockOrder"]
+    blocks = node["blocks"] if has_blocks else {}
     if not isinstance(blocks, dict):
         walk.add(f"{where}/blocks", "invalid_document", _("Must be an object."))
         return
+    # A fixed part is hidden with ``disabled``; a document without it is
+    # one the section cannot draw as designed.
+    for slot in definition.static_children:
+        if static_child_id(node_id, slot) not in blocks:
+            walk.add(
+                f"{where}/blocks",
+                "static_child_missing",
+                _(
+                    "The %(slot)s part of %(type)s is missing: a part can be "
+                    "hidden, not removed."
+                )
+                % {"slot": slot, "type": definition.type},
+            )
+    if not has_blocks:
+        return
+    order = node["blockOrder"]
     if not _is_permutation(order, blocks):
         walk.add(
             f"{where}/blockOrder",
@@ -493,6 +546,7 @@ def _check_children(
             path=(*path, "blocks", child_id),
             depth=depth + 1,
             parent=definition,
+            parent_id=node_id,
             levels_allowed=min(
                 levels_allowed - 1, below - 1 if below else levels_allowed
             ),
@@ -755,6 +809,7 @@ def validate_document(
             path=("sections", section_id),
             depth=1,
             parent=None,
+            parent_id=None,
             levels_allowed=_section_levels(walk, section, definition_levels),
         )
     _check_per_type_limits(walk)

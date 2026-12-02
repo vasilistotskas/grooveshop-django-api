@@ -19,6 +19,7 @@ refuses, a copy held or not. The rule of ``texts.storefront``.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from collections.abc import Iterator
@@ -43,6 +44,18 @@ KIND_BLOCK = "block"
 
 REFERENCE_KINDS = frozenset(ReferenceKind.values)
 
+#: A static child's slot: camelCase and short enough that its id,
+#: :func:`static_child_id`, keeps a UUID parent within a node id's 64
+#: characters (``validation.NODE_ID``).
+STATIC_SLOT = re.compile(r"^[a-z][A-Za-z0-9]{0,26}$")
+
+
+def static_child_id(parent_id: str, slot: str) -> str:
+    """The id of *parent_id*'s static child in *slot*. Derived, never chosen:
+    an upgrade that makes the child, the editor and this validation all reach
+    the same id, so its translations stay keyed to it."""
+    return f"{parent_id}-{slot}"
+
 
 @dataclass(frozen=True, slots=True)
 class BlockDefinition:
@@ -66,6 +79,10 @@ class BlockDefinition:
     max_per_template: int | None
     children_allowed: frozenset[str]
     children_max_depth: int | None
+    #: ``static``: slot -> the block type of the fixed child in it (a
+    #: section's buttons). Every slot is filled, under
+    #: :func:`static_child_id`; the merchant may hide one, never remove it.
+    static_children: dict[str, str]
     kinds: frozenset[str]
     groups: frozenset[str] | None
     templates: frozenset[str] | None
@@ -193,6 +210,7 @@ def _parse_block(raw: dict[str, Any]) -> BlockDefinition:
             str(t) for t in children.get("allowed") or ()
         ),
         children_max_depth=children.get("maxDepth"),
+        static_children=_parse_static(raw.get("static")),
         kinds=frozenset(raw["kinds"]),
         groups=_optional_set(raw.get("groups")),
         templates=_optional_set(raw.get("templates")),
@@ -206,6 +224,15 @@ def _parse_block(raw: dict[str, Any]) -> BlockDefinition:
             schema, format_checker=Draft202012Validator.FORMAT_CHECKER
         ),
     )
+
+
+def _parse_static(raw: Any) -> dict[str, str]:
+    """A block's static children by slot. A slot no id can be derived from
+    is a catalogue bug, refused when the catalogue is read."""
+    static = {str(slot): str(kind) for slot, kind in (raw or {}).items()}
+    if bad := sorted(slot for slot in static if not STATIC_SLOT.match(slot)):
+        raise ValueError(f"static slots must be short camelCase names: {bad}")
+    return static
 
 
 def _overlaps(first: str, second: str) -> bool:
@@ -314,6 +341,7 @@ def parse_catalogue(payload: Any) -> Catalogue:
         raw_limits = payload.get("dataLimits")
         if declares_data and raw_limits is None:
             raise ValueError("data is declared without dataLimits")
+        _check_static_types(blocks)
         return Catalogue(
             hash=str(payload["hash"]),
             blocks=blocks,
@@ -330,6 +358,32 @@ def parse_catalogue(payload: Any) -> Catalogue:
         )
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise StorefrontUnavailable("unexpected catalogue shape") from exc
+
+
+def _check_static_types(blocks: tuple[BlockDefinition, ...]) -> None:
+    """Every static slot can be filled: it names a block of the catalogue
+    that is placed inside another (``kinds`` holds ``block``) and has no
+    parts of its own (a part of a part could nest without end, and its id
+    would outgrow ``NODE_ID``), and the block's ``maxBlocks`` and the
+    store's cap leave room for all its parts. A catalogue no document could
+    satisfy is a catalogue bug, refused when it is read."""
+    by_type = {block.type: block for block in blocks}
+    if bad := sorted(
+        f"{block.type}.{slot}"
+        for block in blocks
+        for slot, kind in block.static_children.items()
+        if kind not in by_type
+        or KIND_BLOCK not in by_type[kind].kinds
+        or by_type[kind].static_children
+    ):
+        raise ValueError(f"static slots must name a block without parts: {bad}")
+    cap = settings.BUILDER_MAX_BLOCKS_PER_NODE
+    if crowded := sorted(
+        block.type
+        for block in blocks
+        if len(block.static_children) > min(block.max_blocks or cap, cap)
+    ):
+        raise ValueError(f"more static parts than blocks fit: {crowded}")
 
 
 @dataclass(slots=True)

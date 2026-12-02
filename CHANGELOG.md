@@ -3,6 +3,42 @@
 
 
 
+## v3.285.0 (2026-12-02)
+
+### Features
+
+* feat(order): look up an order by its number and email (#886) ([`6d1f141`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d1f141f883ab01b49f88c9b071e0d1646c5b5f4))
+
+* feat(order): look up an order by its number and email
+
+POST /api/v1/order/lookup opens an order by `orderId` with the email it
+was placed with (an order served as a guest's, within
+GUEST_ORDER_ACCESS_DAYS, compared without regard to case) or with the
+signed-in shopper's X-Cart-Token (their own orders, no email). Every
+miss is the same 404 order_not_found.
+
+The answer (OrderTrackingSerializer) is status, payment, lines, totals
+and tracking only: no customer details and no uuid, which opens the
+guest's pay and cancel routes. Its own fail-closed budget,
+order_lookup, keyed on the visitor.
+
+For the assistant's track_order: shoppers know their order number,
+not the uuid. Part of vasilistotskas/grooveshop-agent-gateway#242. ([`6d1f141`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d1f141f883ab01b49f88c9b071e0d1646c5b5f4))
+
+### Performance improvements
+
+* perf(order): read only the order and its lines in an order lookup
+
+The lookup used for_detail(), which prefetches the lines' products, the history, the invoice and the carriers' shipments; the tracking answer reads none of them. for_tracking() reads the order with its totals annotation and the bare lines: two queries whatever the number of lines. ([`6d1f141`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d1f141f883ab01b49f88c9b071e0d1646c5b5f4))
+
+### Refactoring
+
+* refactor(order): name the lookup request OrderLookupRequest in the schema ([`6d1f141`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d1f141f883ab01b49f88c9b071e0d1646c5b5f4))
+
+### Testing
+
+* test(builder): sync the storefront's catalogues (theme actionShades) (#882) ([`2d56c45`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2d56c45da173da3000f318d04483e7b7f7cbbeef))
+
 ## v3.284.0 (2026-12-01)
 
 ### Chores

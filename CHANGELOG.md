@@ -3,6 +3,129 @@
 
 
 
+## v3.287.0 (2026-12-02)
+
+### Bug fixes
+
+* fix(builder): read a made part's translations at its block's current version
+
+upgrade_translations matched the part block's current translatable
+settings against the part as its step wrote it, so a later upgrade of
+the part that renames a translatable setting dropped the translation.
+Both readings of the part are now upgraded first, as upgrade_document
+upgrades the part itself. ([`64afc80`](https://github.com/vasilistotskas/grooveshop-django-api/commit/64afc80c3b2ec561687dc11fe665792786d579c2))
+
+* fix(builder): take a node id's length from one constant; test the static id bound and a real hero's upgrade
+
+validation.NODE_ID repeated storefront.NODE_ID_MAX_LENGTH as its own
+literal, so a change to one would let static_child_id's bound and the
+validation drift apart. NODE_ID is now built from the constant.
+
+New tests: the plain/hash boundary of static_child_id for short, one-letter
+and the longest slots; and a stored hero_showcase@1 with both buttons,
+links and an English overlay, upgraded and then validated against every
+real design's catalogue for UUID, 64-character, 49- and 50-character ids. ([`64afc80`](https://github.com/vasilistotskas/grooveshop-django-api/commit/64afc80c3b2ec561687dc11fe665792786d579c2))
+
+* fix(builder): give a hashed static part id a form no plain id can take
+
+A parent id of exactly 16 hex digits is a valid node id, and as a parent
+it named its part <digits>-<slot>: the id a long parent's part takes when
+its id hashes to those digits. Two sections then shared a part id, which
+validation refuses, so the page could not be upgraded. A hashed id is now
+<digits>_<slot>; a plain id always holds a "-" and a hashed one never
+does. The shared upgrade cases are re-synced from the storefront, which
+made the same change (storefront #563).
+
+Tests: the two-parent clash, and a part's text that only repeats the
+draft's staying out under a renamed setting. ([`64afc80`](https://github.com/vasilistotskas/grooveshop-django-api/commit/64afc80c3b2ec561687dc11fe665792786d579c2))
+
+* fix(deps): bump uv to 0.13.12 and the outdated dependencies; each OIDC issuer supports only its own scopes (#893) ([`ee2edfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ee2edfd1d23bf2234df1713a714541005b6f9ca5))
+
+* fix(agent): list the OIDC scopes through get_scope_choices
+
+allauth 65.23 reads the scopes it supports from get_scope_choices (the
+IDP_OIDC_SCOPE_CHOICES setting) and deprecates overriding scope_display, so
+the commerce and staff scopes were refused at client registration. The
+adapter now names them in get_scope_choices, and a client that registers
+without a scope gets its issuer's scopes from get_dcr_default_scopes, the hook
+allauth added for it, instead of from validate_client_registration. ([`ee2edfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ee2edfd1d23bf2234df1713a714541005b6f9ca5))
+
+* fix(admin): move the htmx admin pages to htmx 4
+
+Unfold 0.111 ships htmx 4, where attributes no longer inherit, so the CSRF
+header on the text rows and the email pages reached none of their requests
+(403 swapped into the page). hx-headers is now hx-headers:inherited, and the
+text editor's from: selectors with a space are quoted. ([`ee2edfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ee2edfd1d23bf2234df1713a714541005b6f9ca5))
+
+* fix(agent): each OIDC issuer supports only its own scopes
+
+get_scope_choices answers for the issuer serving the request: a store's offers its customers' scopes, the platform's its staff scopes, each beside OpenID's own. allauth 65.23 validates registration and authorization against this list, so a store's issuer now refuses a staff scope itself, besides the schema a token lives in (from the security review of this PR). ([`ee2edfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ee2edfd1d23bf2234df1713a714541005b6f9ca5))
+
+* fix(agent): let a store's linking client hold offline_access; fire every text-editor filter
+
+allauth 65.23 holds a registration to the issuer's supported scopes, and a
+store's issuer did not list offline_access, which hosted AI apps ask for
+on every authorization: such a client could neither register with it nor
+be authorized for it. A store client now may hold it, as a staff client
+already does (LINKING_CLIENT_SCOPES); it opens nothing, since allauth
+issues refresh tokens whatever the scope.
+
+The text editor's filters listened with find, which matches the first
+element only, so ticking the second checkbox sent no request; they now
+listen with findAll. The two docstrings and the staff registration test
+say what reaches each hook under 65.23. ([`ee2edfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ee2edfd1d23bf2234df1713a714541005b6f9ca5))
+
+### Chores
+
+* chore(deps): bump uv to 0.13.12 and the outdated Python dependencies
+
+uv 0.13.7 -> 0.13.12 (Dockerfile, dev.Dockerfile, CI, required-version).
+cryptography 50.0.2 -> 51.0.0, django-allauth 65.22.1 -> 65.23.0,
+django-unfold 0.110.1 -> 0.111.0, ty 0.0.109 -> 1.0.0, pypdf 7.1.1 -> 7.2.0,
+uvicorn 0.54.0 -> 0.55.0, disposable-email-domains 0.0.298 -> 0.0.299,
+coverage 7.17.5 -> 7.18.0, hypothesis 6.170.17 -> 6.170.27. ([`ee2edfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ee2edfd1d23bf2234df1713a714541005b6f9ca5))
+
+* chore(i18n): translate Unfold 0.111's new strings and re-measure the dashboard budget
+
+Greek for the four strings Unfold added (invalid filter, forgotten login
+credentials, three delete confirmations). The dashboard's cold budget is 84:
+allauth 65.23 tracks a session with an UPDATE first, one query more on the
+request that creates the tracked session. ([`ee2edfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ee2edfd1d23bf2234df1713a714541005b6f9ca5))
+
+### Continuous integration
+
+* ci(issues): read the newest close or reopen event, so an earlier close is never taken for this one (#894)
+
+The close event reaches the timeline a moment after the issue closes. For
+an issue closed once before, the newest close event in that gap is the
+earlier one, whose closer can be null, and the issue was reopened as closed
+by hand although its merged pull request closed it. A reopen as the newest
+close-or-reopen event now means this close's event has not arrived: pending. ([`e730367`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e730367017bf251d3ededd8da5beee492dbb37a6))
+
+* ci(issues): reopen an issue closed as completed without the pull request that ships it (#889) ([`145d9ac`](https://github.com/vasilistotskas/grooveshop-django-api/commit/145d9ac647d56ea22619da916e3f98514af5de0a))
+
+* ci(issues): reopen an issue closed as completed without the pull request that ships it ([`145d9ac`](https://github.com/vasilistotskas/grooveshop-django-api/commit/145d9ac647d56ea22619da916e3f98514af5de0a))
+
+* ci(issues): read the issue's state when the job runs, not when it was queued
+
+An issue reopened, or closed again as not planned or duplicate, after the completed close is left as it is. ([`145d9ac`](https://github.com/vasilistotskas/grooveshop-django-api/commit/145d9ac647d56ea22619da916e3f98514af5de0a))
+
+* ci(issues): wait for a close missing from the timeline, name how the issue was closed
+
+A close event not yet in the issue's timeline is read again, never taken for a close by hand; a deleted issue is left alone; the comment names how the issue was closed; runs for one issue are serialised. ([`145d9ac`](https://github.com/vasilistotskas/grooveshop-django-api/commit/145d9ac647d56ea22619da916e3f98514af5de0a))
+
+### Features
+
+* feat(builder): upgrade a section's settings into its static parts (#890) ([`64afc80`](https://github.com/vasilistotskas/grooveshop-django-api/commit/64afc80c3b2ec561687dc11fe665792786d579c2))
+
+* feat(builder): upgrade a section's settings into its static parts
+
+An upgrade step is given the node's id: PartsUpgrade moves settings into the node's static parts (hero_showcase 1 to 2 moves its buttons' texts and links into primaryButton and secondaryButton), and upgrade_translations moves each language's text into the part, by node id. upgrade_document upgrades a node before its children and reads them from the upgraded node, so a part an upgrade makes reaches its own block's version too. static_child_id hashes a parent id too long for <parentId>-<slot> (FNV-1a 64-bit), as the storefront does. ([`64afc80`](https://github.com/vasilistotskas/grooveshop-django-api/commit/64afc80c3b2ec561687dc11fe665792786d579c2))
+
+### Testing
+
+* test(builder): sync the storefront's catalogues and upgrade cases (hero_showcase@2, button) ([`64afc80`](https://github.com/vasilistotskas/grooveshop-django-api/commit/64afc80c3b2ec561687dc11fe665792786d579c2))
+
 ## v3.286.0 (2026-12-02)
 
 ### Bug fixes

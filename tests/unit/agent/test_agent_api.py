@@ -20,7 +20,7 @@ from django.utils.dateparse import parse_datetime
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from agent.oidc import LINKING_SCOPES, AgentOIDCAdapter
+from agent.oidc import LINKING_CLIENT_SCOPES, AgentOIDCAdapter
 from order.factories.order import OrderFactory
 from product.factories.favourite import ProductFavouriteFactory
 from product.factories.product import ProductFactory
@@ -185,7 +185,9 @@ class AgentAPITestCase(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.json()["scope"], " ".join(LINKING_SCOPES))
+        self.assertEqual(
+            response.json()["scope"], " ".join(LINKING_CLIENT_SCOPES)
+        )
 
     def test_a_client_naming_its_scopes_keeps_them(self) -> None:
         response = self.client.post(
@@ -200,6 +202,24 @@ class AgentAPITestCase(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.json()["scope"], "profile orders:read")
+
+    def test_a_client_naming_offline_access_registers(self) -> None:
+        # Hosted AI apps ask for offline_access on every authorization; a
+        # client registered without it would be refused there.
+        response = self.client.post(
+            "/identity/o/api/clients",
+            {
+                "client_name": "Hosted app",
+                "redirect_uris": ["http://127.0.0.1:1/callback"],
+                "token_endpoint_auth_method": "none",
+                "scope": "openid orders:read offline_access",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            response.json()["scope"], "openid orders:read offline_access"
+        )
 
     def test_a_store_client_cannot_register_for_a_staff_scope(self) -> None:
         # A staff scope on a store's token would open nothing (staff tokens
@@ -221,7 +241,7 @@ class AgentAPITestCase(APITestCase):
         response = self.client.get("/.well-known/oauth-authorization-server")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            response.json()["scopes_supported"], list(LINKING_SCOPES)
+            response.json()["scopes_supported"], list(LINKING_CLIENT_SCOPES)
         )
 
     def test_only_the_stores_mcp_server_is_issued_a_token(self) -> None:

@@ -8,6 +8,7 @@ from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 
 from agent.staff import (
+    SCOPE_OFFLINE_ACCESS,
     STAFF_CLIENT_SCOPES,
     STAFF_SCOPE_DISPLAY,
     on_platform_issuer,
@@ -32,6 +33,12 @@ LINKING_SCOPES = (
     SCOPE_LOYALTY_READ,
     SCOPE_FAVOURITES_READ,
 )
+
+# What a client registered on a store's issuer may ask for: the linking
+# scopes and ``offline_access``, which hosted AI apps ask for on every
+# authorization (allauth issues refresh tokens whatever the scope, so it
+# opens nothing). The staff issuer's twin is ``STAFF_CLIENT_SCOPES``.
+LINKING_CLIENT_SCOPES = (*LINKING_SCOPES, SCOPE_OFFLINE_ACCESS)
 
 # Grant types a client of either issuer may register: identity linking
 # is a person consenting (authorization code + PKCE) and the refresh of
@@ -78,10 +85,12 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
         consent-screen labels: a store's offers its customers' scopes, the
         platform's its staff scopes, each beside OpenID's own.
 
-        allauth validates a client's scopes against this list at
-        registration and at authorization, so a scope of the other issuer
-        is refused there too, not only by the schema a token lives in
-        (a store's token never opens a staff route, ``agent.staff_auth``).
+        allauth refuses a registration that asks for a scope outside this
+        list, so a client cannot register for the other issuer's scopes; at
+        authorization it checks a request against the scopes the client
+        registered. Beside that, the schema a token lives in keeps the two
+        apart (a store's token never opens a staff route,
+        ``agent.staff_auth``).
         """
         if on_platform_issuer():
             return [*super().get_scope_choices(), *STAFF_SCOPE_DISPLAY.items()]
@@ -90,6 +99,7 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
             (SCOPE_ORDERS_READ, _("View your orders and their status")),
             (SCOPE_LOYALTY_READ, _("View your loyalty points and tier")),
             (SCOPE_FAVOURITES_READ, _("View your favourite products")),
+            (SCOPE_OFFLINE_ACCESS, STAFF_SCOPE_DISPLAY[SCOPE_OFFLINE_ACCESS]),
         ]
 
     def get_dcr_default_scopes(
@@ -106,7 +116,7 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
         """
         if on_platform_issuer():
             return list(STAFF_CLIENT_SCOPES)
-        return list(LINKING_SCOPES)
+        return list(LINKING_CLIENT_SCOPES)
 
     def populate_server_metadata(
         self, data: dict[str, str | list[str]]
@@ -119,7 +129,7 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
             # The device flow's routes are not served on this issuer.
             data.pop("device_authorization_endpoint", None)
             return
-        data["scopes_supported"] = list(LINKING_SCOPES)
+        data["scopes_supported"] = list(LINKING_CLIENT_SCOPES)
 
     def validate_client_registration(
         self, *, client: Client, client_metadata: dict[str, Any], **kwargs: Any
@@ -144,9 +154,11 @@ class AgentOIDCAdapter(DefaultOIDCAdapter):
     def _register_staff_client(client: Client) -> None:
         """Hold a staff client to the staff scopes.
 
-        A client may ask for none of the scopes (registration may omit
-        ``scope``) or for others: it gets every staff scope, since the
-        consent page and the person's role decide what a token holds.
+        A client that names some of them, or none (registration may omit
+        ``scope``), gets every staff scope, since the consent page and the
+        person's role decide what a token holds. A store's scopes never
+        reach here: allauth refuses them at registration
+        (``get_scope_choices``).
         """
         client.set_scopes(list(STAFF_CLIENT_SCOPES))
 

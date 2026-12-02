@@ -505,7 +505,7 @@ class StaffIssuerAdapterTestCase(APITestCase):
         self,
     ) -> None:
         client = Client(name="Registering agent")
-        client.set_scopes(["openid", "orders:read"])
+        client.set_scopes(["openid", "admin:orders:read"])
         AgentOIDCAdapter().validate_client_registration(
             client=client, client_metadata={}, token=None, bearer_token=None
         )

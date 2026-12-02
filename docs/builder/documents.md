@@ -84,8 +84,8 @@ Each block carries `type`, `version`, `accepts`, `schema` (a closed JSON
 Schema, draft 2020-12, of its `settings`), `translatable` and `refs`
 (pointers within `settings`; `*` stands for every element of a list),
 `limits` (`maxBlocks`, `maxPerTemplate`), `children` (`allowed`,
-`maxDepth`), `kinds` (`section`, `block`), optional `groups`, `templates`,
-`feature` and `deprecated`. A setting whose schema says
+`maxDepth`), `kinds` (`section`, `block`), optional `static`, `groups`,
+`templates`, `feature` and `deprecated`. A setting whose schema says
 `contentMediaType: "text/html"` is rich text. `linkRefs` (same pointer
 syntax, required on every block and every `documentKinds` root, `[]` for
 none) names the link settings, see "References, not copies"; a catalogue
@@ -94,6 +94,17 @@ pointer cannot equal, lie under or hold a `translatable` pointer (`*`
 counts). `tests/unit/builder/test_real_catalogue.py` holds the pinned real
 catalogue to this: each `linkRefs` is exactly the settings its schema marks
 `x-builder-link`.
+
+`static` names a block's fixed parts by slot, `{"primaryButton": "button"}`
+(`BlockDefinition.static_children`): each slot holds one node of its block,
+whose id is derived from its parent's, `<parentId>-<slot>`
+(`storefront.static_child_id`), so an upgrade that makes the part, the editor
+and this validation reach the same id and its translations stay keyed to it.
+A part may be hidden (`disabled`), never removed, and needs no place in
+`children.allowed`, which lists what a merchant may add. A slot is a short
+camelCase name (`STATIC_SLOT`, so a UUID parent's part stays within a node
+id's 64 characters) naming a block of kind `block`; any other is a catalogue
+bug, refused when the catalogue is read.
 
 `icons` (required) is every icon the builder offers, `[{name, labels}]`: the
 name as a store saves it (`i-fa6-solid-robot`) and the editor's label for it in
@@ -131,6 +142,8 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
 - the catalogue: `invalid_block_type`, `unknown_block_type`,
   `unknown_block_version`, `block_version_outdated`, `not_a_section`,
   `not_a_block`, `child_not_allowed`, `block_not_allowed_here`,
+  `static_child_missing` (a `static` slot with no node under its id),
+  `static_child_type` (a part of another block than its slot's),
   `block_limit_exceeded`, `invalid_settings` (the schema, at the setting's
   own pointer);
 - this store: `feature_disabled` / `unknown_feature` (`block.feature` is a

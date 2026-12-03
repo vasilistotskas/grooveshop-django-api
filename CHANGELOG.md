@@ -3,6 +3,25 @@
 
 
 
+## v3.288.2 (2026-12-03)
+
+### Bug fixes
+
+* fix(core): delete the RETRY row of a task that succeeds on a later attempt (#900) ([`f53e370`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f53e370d6592618745b6aae82ddfcec00fdbb75c))
+
+* fix(core): delete the RETRY row of a task that succeeds on a later attempt
+
+A retry keeps the task id and stores the row as RETRY. A final failure
+overwrites it as FAILURE, but a final success of an ignored result stores
+nothing, so the RETRY row of every task that recovered stayed for the 30
+days of CELERY_RESULT_EXPIRES and read as a task stuck mid-retry.
+TenantDatabaseBackend.mark_as_done now forgets the row when a task that
+retried succeeds without storing its result.
+
+Closes #898 ([`f53e370`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f53e370d6592618745b6aae82ddfcec00fdbb75c))
+
+* fix(core): keep a task's success when its RETRY row cannot be deleted ([`f53e370`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f53e370d6592618745b6aae82ddfcec00fdbb75c))
+
 ## v3.288.1 (2026-12-03)
 
 ### Bug fixes

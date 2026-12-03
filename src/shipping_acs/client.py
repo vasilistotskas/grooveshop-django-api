@@ -198,7 +198,8 @@ class AcsClient:
     ) -> dict[str, Any]:
         """Perform an ACS RPC call and record what happened.
 
-        ``background`` marks the tracking polls, which may not take the
+        ``background`` marks the calls no shopper waits for (the tracking
+        polls, the nightly stations download), which may not take the
         slots reserved for interactive calls (``acs_request_slot``).
         ``request_id`` is given for a voucher request only: its identity
         for the store's voucher hold (``_admit_voucher_request``).
@@ -620,7 +621,7 @@ class AcsClient:
         }
         if shop_kind is not None:
             params["ACS_SHOP_KIND"] = shop_kind
-        envelope = self._call("Acs_Stations", params)
+        envelope = self._call("Acs_Stations", params, background=True)
         return self._table_output(envelope)
 
     def address_validation(

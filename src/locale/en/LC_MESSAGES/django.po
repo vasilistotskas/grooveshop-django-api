@@ -9335,6 +9335,9 @@ msgstr "Next Number"
 msgid "Next attempt at"
 msgstr "Next attempt at"
 
+msgid "Next poll at"
+msgstr "Next poll at"
+
 msgid "Nine"
 msgstr "Nine"
 
@@ -16288,6 +16291,9 @@ msgstr "Tracking Number"
 msgid "Tracking poll dispatched."
 msgstr "Tracking poll dispatched."
 
+msgid "Tracking unknown since"
+msgstr "Tracking unknown since"
+
 msgid "Traffic medium"
 msgstr "Traffic medium"
 
@@ -16756,9 +16762,6 @@ msgstr "Use the original"
 
 msgid "Used Tags"
 msgstr "Used Tags"
-
-msgid "Used by poll_acs_tracking_batch to spread load and skip shipments polled within the last 15 minutes."
-msgstr "Used by poll_acs_tracking_batch to spread load and skip shipments polled within the last 15 minutes."
 
 msgid "User"
 msgstr "User"
@@ -17411,6 +17414,15 @@ msgstr "What's Next?"
 
 msgid "When"
 msgstr "When"
+
+msgid "When ACS first answered that it does not know the voucher; empty once it does. ACS knows a voucher from the parcel's first scan."
+msgstr "When ACS first answered that it does not know the voucher; empty once it does. ACS knows a voucher from the parcel's first scan."
+
+msgid "When ACS is asked about this shipment again: every run once ACS knows the voucher, less and less often while it does not."
+msgstr "When ACS is asked about this shipment again: every run once ACS knows the voucher, less and less often while it does not."
+
+msgid "When ACS was last asked about this shipment."
+msgstr "When ACS was last asked about this shipment."
 
 msgid "When ACS_Print_Voucher was last run for this voucher. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, and that state lives on ACS's side — this column is the local mirror so unprinted vouchers are visible BEFORE the 16:30 manifest run rejects them. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
 msgstr "When ACS_Print_Voucher was last run for this voucher. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, and that state lives on ACS's side — this column is the local mirror so unprinted vouchers are visible BEFORE the 16:30 manifest run rejects them. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
@@ -19600,6 +19612,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Upload a valid image. The file you uploaded was either not an image or a corrupted image."
 #~ msgstr "Upload a valid image. The file you uploaded was either not an image or a corrupted image."
+
+#~ msgid "Used by poll_acs_tracking_batch to spread load and skip shipments polled within the last 15 minutes."
+#~ msgstr "Used by poll_acs_tracking_batch to spread load and skip shipments polled within the last 15 minutes."
 
 #~ msgid "User Management"
 #~ msgstr "User Management"

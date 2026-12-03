@@ -38,7 +38,7 @@ from shipping.exceptions import (
 )
 from shipping.locks import lock_with_order
 from shipping.services import DELIVERY_NOTES_MAX_LEN, CourierNotes
-from shipping_acs import voucher_hold
+from shipping_acs import poll_schedule, voucher_hold
 from shipping_acs.client import TRACKING_SUMMARY_ALIAS, AcsClient
 from shipping_acs.emails import UnrecognisedVouchers, VoucherRequestUnknown
 from shipping_acs.enum.shipment_state import AcsShipmentState
@@ -3149,7 +3149,11 @@ class AcsService:
 
         Calls ``ACS_Trackingsummary`` for the snapshot and
         ``ACS_TrackingDetails`` for the history; idempotent via
-        ``event_fingerprint``.  Always updates ``last_polled_at``.
+        ``event_fingerprint``. Always updates ``last_polled_at`` and
+        schedules the next poll (``next_poll_at``,
+        ``shipping_acs.poll_schedule``): next run once ACS knows the
+        voucher, backing off while it answers that it does not
+        (``tracking_unknown_since``).
 
         ``shipment_state`` follows ACS, which reports the parcel's
         CURRENT leg rather than a monotonic sequence — only the terminal
@@ -3239,8 +3243,20 @@ class AcsService:
             if delivery_date and delivery_date.tzinfo is None:
                 delivery_date = timezone.make_aware(delivery_date)
 
-            update_fields = ["last_polled_at"]
-            shipment.last_polled_at = timezone.now()
+            now = timezone.now()
+            if summary or details:
+                shipment.tracking_unknown_since = None
+            elif shipment.tracking_unknown_since is None:
+                shipment.tracking_unknown_since = now
+            shipment.last_polled_at = now
+            shipment.next_poll_at = poll_schedule.next_poll_at(
+                now=now, unknown_since=shipment.tracking_unknown_since
+            )
+            update_fields = [
+                "last_polled_at",
+                "next_poll_at",
+                "tracking_unknown_since",
+            ]
             if latest_event_at and latest_event_at != shipment.last_event_at:
                 shipment.last_event_at = latest_event_at
                 update_fields.append("last_event_at")
@@ -3314,7 +3330,8 @@ class AcsService:
             # via ``shop_kinds_by_country`` without losing the data.
             kinds = tuple(sorted({1, *country_kinds}))
 
-        client = AcsClient()
+        # A large answer no shopper waits for: its own read timeout.
+        client = AcsClient(timeout=settings.ACS_STATIONS_HTTP_TIMEOUT)
         seen_pks: set[int] = set()
         # Track which kinds returned data so deactivation only fires
         # against those kinds. Otherwise a kind whose API call returned

@@ -223,6 +223,22 @@ and says which file holds each § number used here.
   it left), so it locks the order first
   (`shipping.locks.lock_with_order`, [§5](shipping.md)): locking the
   shipment first could deadlock with a staff cancel.
+- **Poll schedule** (`src/shipping_acs/poll_schedule.py`). Each poll sets
+  `next_poll_at`, and `poll-acs-tracking` (every
+  `ACS_TRACKING_POLL_EVERY_MINUTES`, 15) polls the non-terminal shipments
+  due before its next run, never polled first. A voucher ACS knows is
+  polled every run. ACS knows a voucher only from the parcel's first scan
+  and answers "no such shipment" until then (an empty summary and
+  history): production, every shipment to 2026-12-03, the first event
+  came a median 6.4 h after the voucher, 28 h at the 90th percentile, 106 h
+  at most. So from its first such answer (`tracking_unknown_since`) a
+  voucher is polled again after 1/`ACS_UNKNOWN_VOUCHER_BACKOFF_DIVISOR`
+  (12) of the time ACS has not known it: every run for its first 3 hours,
+  hourly at half a day, every 2 hours at a day, and at least every
+  `ACS_UNKNOWN_VOUCHER_MAX_POLL_INTERVAL_MINUTES` (6 h). Its first scan
+  shows within a twelfth of the time it took (6 h at most). Before this, every unknown
+  voucher was polled every 15 minutes: most of the tracking calls, and
+  most of the polls that queued for a slot (django #897).
 - Cancel: `AcsService.cancel_voucher` is three-phase too (claim under the
   shipment's lock, `ACS_Delete_Voucher` with no transaction, save) and
   locks the shipment alone. An order cancel calls it after its own
@@ -284,21 +300,24 @@ and says which file holds each § number used here.
     `address_validation` could wait the full `ACS_SLOT_WAIT_SECONDS`
     behind it and then fall back or 503 (`carrier_unavailable`). The last
     `ACS_INTERACTIVE_RESERVED_SLOTS` (default 1) slots are for interactive
-    calls only: the tracking polls (`tracking_summary` /
-    `tracking_details`, `background=True` in `AcsClient._call`) may take
+    calls only: the calls no shopper waits for (the tracking polls'
+    `tracking_summary` / `tracking_details` and the nightly
+    `stations` download, `background=True` in `AcsClient._call`) may take
     the other `ACS_MAX_CONCURRENT_REQUESTS - reserved` slots, every other
     alias may take any slot and tries the reserve first. One pool with a
     priority split, not a second pool. At 2 slots the polls run one at a
     time, the measured 0.9% level, and one slot stays free for shoppers.
     A setting that leaves the polls no slot refuses to start.
-  - **Dispatch spacing.** Mean poll task duration was about 2 s
-    (`ACS_POLL_AVERAGE_TASK_SECONDS`), so one poll slot serves one poll
-    every 2 s. `ACS_POLL_DISPATCH_SPACING_SECONDS` is derived as
-    duration / poll slots (2 s), so the 200-shipment cap finishes about
-    400 s after the tick: inside the 15-minute cutoff (a shipment polled
-    in the last 15 minutes is not a candidate) and the 13-minute batch
-    lock (which is held only while the batch enqueues the polls, so it
-    never competes with them). Polls do not queue past
+  - **Dispatch spacing.** A poll took about 3.5 s (two calls of a mean
+    1.5 to 1.8 s, production 2026-11-19 to 12-03;
+    `ACS_POLL_AVERAGE_TASK_SECONDS`), so one poll slot serves one poll
+    every 3.5 s. `ACS_POLL_DISPATCH_SPACING_SECONDS` is derived as
+    duration / poll slots (3.5 s), and a run dispatches no more polls than
+    fit before the next run (`poll_schedule.batch_capacity`, 257); more
+    due is logged and waits. Each poll expires at the next run, so one not
+    started by then is dispatched again by that run instead of beside it.
+    The 13-minute batch lock is held only while the batch enqueues the
+    polls, so it never competes with them. Polls do not queue past
     `ACS_SLOT_WAIT_SECONDS`.
   - **Slots.** redis-py `Lock` keys (`CustomCache.lock`, tenant-keyed),
     non-blocking, with a per-holder token: release deletes the key only
@@ -309,13 +328,19 @@ and says which file holds each § number used here.
     one read: 78 s at the 15 s default), derived, not configured. A
     killed worker frees its slot when the lease ends.
   - **Full cap.** A call waits up to `ACS_SLOT_WAIT_SECONDS`, then raises
-    `AcsRetryableError` for Celery to retry. With Redis unreachable the
+    `AcsRetryableError`: a tracking poll then waits for the next run, any
+    other call is retried by its task. With Redis unreachable the
     cap is skipped and logged: a rejected call was never processed, and
     `src/core/cache_backend.py` sets the policy that an unreachable Redis costs
     speed, not requests.
-  - **Retries.** `poll_acs_tracking_one` retries at 10, 20, 40, 80, 160 s
-    with no jitter (Celery's jitter draws from zero, which re-entered the
-    congestion at once).
+  - **No poll retries.** `poll_acs_tracking_one` is never retried through
+    Celery: a poll refused a slot or cut off from ACS keeps its
+    `next_poll_at` and the next run polls it. Retries of rejected polls
+    only queued for the same slots beside the next run's polls.
+  - **Stations download.** `sync_acs_stations` reads with its own timeout,
+    `ACS_STATIONS_HTTP_TIMEOUT` (45 s): a large answer that took 5 to 22 s
+    and hit the 15 s `ACS_HTTP_TIMEOUT` on the first call of 5 nights of
+    8 (2026-11-26 to 12-03). Its slot lease follows that timeout.
 - A refused or uncollected COD parcel: ACS records `attempted` (order →
   SHIPPED), texts the customer and holds the parcel about ten days, then
   reports `returned_flag=1` → shipment RETURNED → order RETURNED, and the

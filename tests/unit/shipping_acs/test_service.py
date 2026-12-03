@@ -382,6 +382,57 @@ class TestPollShipmentTracking:
 
         assert AcsTrackingEvent.objects.filter(shipment=shipment).count() == 1
 
+    def test_a_known_voucher_is_polled_again_next_run(self, acs_client_mock):
+        shipment = AcsShipmentFactory(
+            with_voucher=True,
+            tracking_unknown_since=timezone.now() - timedelta(hours=30),
+        )
+
+        result = AcsService.poll_shipment_tracking(shipment)
+
+        result.refresh_from_db()
+        assert result.tracking_unknown_since is None
+        assert result.next_poll_at == result.last_polled_at + timedelta(
+            minutes=15
+        )
+
+    def test_an_unknown_voucher_backs_off_from_its_first_unknown_answer(
+        self, monkeypatch
+    ):
+        from shipping_acs import services
+
+        class _UnknownVoucherClient:
+            def tracking_summary(self, voucher_no):
+                return {}
+
+            def tracking_details(self, voucher_no):
+                return []
+
+        monkeypatch.setattr(services, "AcsClient", _UnknownVoucherClient)
+        shipment = AcsShipmentFactory(
+            with_voucher=True, shipment_state=AcsShipmentState.NEW
+        )
+
+        first = AcsService.poll_shipment_tracking(shipment)
+        first.refresh_from_db()
+        assert first.tracking_unknown_since == first.last_polled_at
+        assert first.next_poll_at == first.last_polled_at + timedelta(
+            minutes=15
+        )
+        assert first.shipment_state == AcsShipmentState.NEW
+
+        since = timezone.now() - timedelta(hours=24)
+        AcsShipment.objects.filter(pk=shipment.pk).update(
+            tracking_unknown_since=since
+        )
+        later = AcsService.poll_shipment_tracking(shipment)
+        later.refresh_from_db()
+        assert later.tracking_unknown_since == since
+        assert (
+            later.next_poll_at
+            == later.last_polled_at + (later.last_polled_at - since) / 12
+        )
+
 
 @pytest.fixture
 def acs_client_mock_delivered(monkeypatch):

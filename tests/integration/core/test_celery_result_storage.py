@@ -42,6 +42,7 @@ from celery.app.trace import build_tracer
 from celery.contrib.testing.mocks import TaskMessage
 from celery.exceptions import Retry
 from celery.worker.request import Request
+from django.db import OperationalError
 
 from core.celery import celery_app
 from core.result_backend import TenantDatabaseBackend
@@ -322,11 +323,11 @@ def _kept_retries_once_then_succeeds(self):
     return {"status": "ok"}
 
 
-def _attempt(task, task_id: str, retries: int) -> None:
+def _attempt(task, task_id: str, retries: int):
     tracer = build_tracer(
         task.name, task, eager=False, propagate=False, app=celery_app
     )
-    tracer(
+    return tracer(
         task_id,
         (),
         {},
@@ -377,3 +378,23 @@ def test_a_kept_result_is_not_deleted_after_a_retry(task_results):
     _attempt(_kept_retries_once_then_succeeds, task_id, retries=1)
 
     assert task_results.get(task_id=task_id).status == "SUCCESS"
+
+
+def test_a_row_that_cannot_be_deleted_leaves_the_success_standing(
+    task_results, monkeypatch, caplog
+):
+    """The task's work is done: a database error while deleting its RETRY
+    row is logged, not raised into Celery's internal-error path, which
+    would skip the task's success handlers."""
+    task_id = str(uuid_module.uuid4())
+    _attempt(_retries_once_then_succeeds, task_id, retries=0)
+
+    def _database_down(self, task_id):
+        raise OperationalError("connection lost")
+
+    monkeypatch.setattr(TenantDatabaseBackend, "forget", _database_down)
+    outcome = _attempt(_retries_once_then_succeeds, task_id, retries=1)
+
+    assert outcome.retval == {"status": "ok"}
+    assert task_results.get(task_id=task_id).status == "RETRY"
+    assert "Could not delete the RETRY row" in caplog.text

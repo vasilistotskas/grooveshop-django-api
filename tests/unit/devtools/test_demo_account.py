@@ -1414,7 +1414,7 @@ class TestDemoShipmentsAreNeverSwept:
             with_voucher=True,
             order=OrderFactory(status=OrderStatus.PROCESSING),
         )
-        AcsShipment.objects.update(last_polled_at=None)
+        AcsShipment.objects.update(next_poll_at=None)
 
         with (
             mock.patch("shipping_acs.config.is_configured", return_value=True),

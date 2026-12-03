@@ -246,9 +246,25 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
         _("Last polled at"),
         null=True,
         blank=True,
+        help_text=_("When ACS was last asked about this shipment."),
+    )
+    next_poll_at = models.DateTimeField(
+        _("Next poll at"),
+        null=True,
+        blank=True,
         help_text=_(
-            "Used by poll_acs_tracking_batch to spread load and skip "
-            "shipments polled within the last 15 minutes."
+            "When ACS is asked about this shipment again: every run once "
+            "ACS knows the voucher, less and less often while it does not."
+        ),
+    )
+    tracking_unknown_since = models.DateTimeField(
+        _("Tracking unknown since"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When ACS first answered that it does not know the voucher; "
+            "empty once it does. ACS knows a voucher from the parcel's "
+            "first scan."
         ),
     )
     last_event_at = models.DateTimeField(
@@ -346,6 +362,8 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
         excluded_fields=[
             "metadata",
             "last_polled_at",
+            "next_poll_at",
+            "tracking_unknown_since",
             "voucher_request_retried_at",
             "updated_at",
             "stale_alert_sent",
@@ -369,11 +387,7 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
             BTreeIndex(fields=["shipment_state"], name="acs_shipment_state_ix"),
             BTreeIndex(fields=["pickup_list"], name="acs_shipment_pickup_ix"),
             BTreeIndex(
-                fields=["last_polled_at"], name="acs_shipment_polled_ix"
-            ),
-            BTreeIndex(
-                fields=["shipment_state", "last_polled_at"],
-                name="acs_shipment_state_polled_ix",
+                fields=["next_poll_at"], name="acs_shipment_next_poll_ix"
             ),
         ]
 

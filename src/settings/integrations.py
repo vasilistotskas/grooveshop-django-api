@@ -208,7 +208,9 @@ ACS_HTTP_TIMEOUT = int(getenv("ACS_HTTP_TIMEOUT", "15"))
 # the reserve below the polls run one at a time and still finish inside
 # their tick, see the spacing.
 ACS_MAX_CONCURRENT_REQUESTS = int(getenv("ACS_MAX_CONCURRENT_REQUESTS", "2"))
-# How long a call waits for a free slot before it is retried through Celery.
+# How long a call waits for a free slot before it raises AcsRetryableError:
+# a tracking poll then waits for the next run, any other call is retried
+# through Celery.
 ACS_SLOT_WAIT_SECONDS = int(getenv("ACS_SLOT_WAIT_SECONDS", "10"))
 # Slots the background tracking polls may NOT take, so a shopper's call
 # (checkout price quote, address validation) always finds one free instead
@@ -224,18 +226,39 @@ if not 0 <= ACS_INTERACTIVE_RESERVED_SLOTS < ACS_MAX_CONCURRENT_REQUESTS:
         "of ACS_MAX_CONCURRENT_REQUESTS slots."
     )
 ACS_POLL_SLOTS = ACS_MAX_CONCURRENT_REQUESTS - ACS_INTERACTIVE_RESERVED_SLOTS
-# Measured mean duration of one ``poll_acs_tracking_one`` (two ACS calls),
-# same logs. The poll slots serve ``poll slots / duration`` polls a second,
-# so the batch dispatches one every ``duration / poll slots`` seconds (2 s
-# at the defaults, about 400 s for the 200-shipment cap, inside the 15
-# minute tick) and the polls never queue for a slot longer than
-# ``ACS_SLOT_WAIT_SECONDS``.
+# Measured mean duration of one ``poll_acs_tracking_one`` (two ACS calls).
+# Production, 2026-11-19 to 12-03, 3,584 tracking calls: a mean of 1.5 to
+# 1.8 s a call (it was about 1 s in October, when this was 2.0), so 3.5 s a
+# poll. The poll slots serve ``poll slots / duration`` polls a second, so
+# the batch dispatches one every ``duration / poll slots`` seconds (3.5 s at
+# the defaults) and no more than fit before the next run
+# (``shipping_acs.poll_schedule.batch_capacity``). Re-measure from
+# ``AcsApiCall.duration_ms`` when polls start waiting out their slot.
 ACS_POLL_AVERAGE_TASK_SECONDS = float(
-    getenv("ACS_POLL_AVERAGE_TASK_SECONDS", "2.0")
+    getenv("ACS_POLL_AVERAGE_TASK_SECONDS", "3.5")
 )
 ACS_POLL_DISPATCH_SPACING_SECONDS = (
     ACS_POLL_AVERAGE_TASK_SECONDS / ACS_POLL_SLOTS
 )
+# ACS knows a voucher only from the parcel's first scan, and answers "no
+# such shipment" until then. Production, every shipment to 2026-12-03: the
+# first event came a median 6.4 h after the voucher, 28 h at the 90th
+# percentile, 106 h at most. A voucher ACS does not know is asked again
+# after this fraction (1 / divisor) of the time it has not known it: every
+# 15 minutes for its first 3 hours, hourly at half a day, every 2 hours at
+# a day, never less often than the maximum below.
+ACS_UNKNOWN_VOUCHER_BACKOFF_DIVISOR = int(
+    getenv("ACS_UNKNOWN_VOUCHER_BACKOFF_DIVISOR", "12")
+)
+ACS_UNKNOWN_VOUCHER_MAX_POLL_INTERVAL_MINUTES = int(
+    getenv("ACS_UNKNOWN_VOUCHER_MAX_POLL_INTERVAL_MINUTES", "360")
+)
+# Read timeout of the nightly ``Acs_Stations`` download, a large answer no
+# shopper waits for. Production, 2026-11-26 to 12-03: the calls that
+# answered took 5 to 22 s, and the first one of 5 nights of 8 hit the 15 s
+# ``ACS_HTTP_TIMEOUT``. The slot lease follows it
+# (``client.worst_case_request_seconds``).
+ACS_STATIONS_HTTP_TIMEOUT = int(getenv("ACS_STATIONS_HTTP_TIMEOUT", "45"))
 # Days without a tracking event before a non-terminal shipment is
 # reported by check_stale_acs_shipments to the store's operators
 # (platform ADMINS only as a fallback).

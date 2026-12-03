@@ -39,7 +39,7 @@ from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
 )
-from shipping_acs import voucher_hold
+from shipping_acs import poll_schedule, voucher_hold
 from shipping_acs.attention import voucher_requests_held
 from shipping_acs.client import TRACKING_ALIASES
 from shipping_acs.emails import StaleShipments, UnremittedCod
@@ -307,7 +307,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
 
 
 @shared_task(base=TenantTask)
-def issue_held_acs_vouchers(*, max_per_run: int = 100) -> dict[str, Any]:
+def issue_held_acs_vouchers(*, max_per_run: int = 80) -> dict[str, Any]:
     """Send the voucher requests that waited while ACS was failing.
 
     The only retry of a held request: ``create_acs_voucher_for_order``
@@ -323,7 +323,7 @@ def issue_held_acs_vouchers(*, max_per_run: int = 100) -> dict[str, Any]:
       it again and doubles the wait.
     * **no hold**: dispatch every held request, at most ``max_per_run`` a
       run and spaced like the tracking polls
-      (``ACS_POLL_DISPATCH_SPACING_SECONDS``: 100 take 200 s at the
+      (``ACS_POLL_DISPATCH_SPACING_SECONDS``: 80 take 280 s at the
       defaults, inside the 5-minute tick), so they do not queue for a
       request slot and exhaust their retries on it.
 
@@ -634,14 +634,21 @@ _POLL_BATCH_LOCK_TTL = 13 * 60  # 13 minutes
     retry_backoff_max=300,
     max_retries=3,
 )
-def poll_acs_tracking_batch(self, *, max_per_run: int = 200) -> dict[str, int]:
-    """Dispatch per-shipment poll tasks for non-terminal shipments.
+def poll_acs_tracking_batch(self) -> dict[str, int]:
+    """Dispatch per-shipment poll tasks for the non-terminal shipments due.
+
+    A shipment is due when its ``next_poll_at`` falls before the next
+    run (``shipping_acs.poll_schedule``); never polled is due first.
 
     The number of calls in flight is bounded where they are made, by the
     per-account slots in ``shipping_acs.concurrency``, not here. The
     dispatch spacing (``ACS_POLL_DISPATCH_SPACING_SECONDS``) only paces
     the fan-out to what those slots can serve, so the polls do not all
-    queue for a slot at once and exhaust their wait.
+    queue for a slot at once and exhaust their wait, and a run dispatches
+    no more than fit before the next run (``batch_capacity``). Each poll
+    expires at the next run: one not started by then is dispatched again
+    by that run instead of beside it. A shipment left over waits for the
+    next run, logged.
 
     Concurrency-safe via a Redis-backed ``cache.add`` mutex: with
     ``celery-beat`` enqueuing into a shared RabbitMQ queue and the
@@ -670,7 +677,9 @@ def poll_acs_tracking_batch(self, *, max_per_run: int = 200) -> dict[str, int]:
         return {"dispatched": 0, "skipped": True}
 
     try:
-        cutoff = timezone.now() - timedelta(minutes=15)
+        interval = poll_schedule.poll_interval()
+        capacity = poll_schedule.batch_capacity()
+        due_before = timezone.now() + interval
         candidates = list(
             AcsShipment.objects.real()
             .filter(voucher_no__isnull=False)
@@ -689,44 +698,42 @@ def poll_acs_tracking_batch(self, *, max_per_run: int = 200) -> dict[str, int]:
                 # polled forever (prod order 56, COMPLETED since May).
                 | Q(order__status__in=TERMINAL_ORDER_STATUSES)
             )
-            .filter(models_or_null(cutoff))
-            .order_by("last_polled_at")
-            .values_list("id", flat=True)[:max_per_run]
+            .filter(
+                Q(next_poll_at__isnull=True) | Q(next_poll_at__lt=due_before)
+            )
+            .order_by(F("next_poll_at").asc(nulls_first=True), "pk")
+            .values_list("id", flat=True)[: capacity + 1]
         )
+        if len(candidates) > capacity:
+            logger.warning(
+                "poll_acs_tracking_batch: more shipments due than the %s "
+                "one run can poll; the rest wait for the next run.",
+                capacity,
+            )
+            candidates = candidates[:capacity]
 
         spacing = settings.ACS_POLL_DISPATCH_SPACING_SECONDS
+        expires = interval.total_seconds()
         for index, shipment_id in enumerate(candidates):
             poll_acs_tracking_one.apply_async(
                 args=[shipment_id],
                 countdown=index * spacing,
+                expires=expires,
             )
         return {"dispatched": len(candidates)}
     finally:
         cache.delete(_POLL_BATCH_LOCK_KEY)
 
 
-def models_or_null(cutoff):
-    """Return Q(last_polled_at__lt=cutoff) | Q(last_polled_at__isnull=True)."""
-    from django.db.models import Q
+@shared_task(base=TenantTask)
+def poll_acs_tracking_one(shipment_id: int) -> dict[str, Any]:
+    """Poll a single AcsShipment's tracking details.
 
-    return Q(last_polled_at__lt=cutoff) | Q(last_polled_at__isnull=True)
-
-
-@shared_task(
-    bind=True,
-    base=TenantTask,
-    autoretry_for=(AcsRetryableError, ConnectionError),
-    # A fixed 10 s factor (10, 20, 40, 80, 160 s) and no jitter: Celery's
-    # jitter draws between zero and the backoff, so the first retry of a
-    # rejected poll could re-enter the same congestion at once. The slots
-    # in ``shipping_acs.concurrency`` spread the retries that follow.
-    retry_backoff=10,
-    retry_backoff_max=600,
-    retry_jitter=False,
-    max_retries=5,
-)
-def poll_acs_tracking_one(self, shipment_id: int) -> dict[str, Any]:
-    """Poll a single AcsShipment's tracking details."""
+    Never retried: a poll that finds no free slot or cannot reach ACS
+    leaves ``next_poll_at`` as it was, so the next run polls the
+    shipment again. A Celery retry would only add to the next run's
+    polls and queue for the same slots.
+    """
     from shipping_acs.models import AcsShipment
     from shipping_acs.services import AcsService
 
@@ -739,11 +746,14 @@ def poll_acs_tracking_one(self, shipment_id: int) -> dict[str, Any]:
 
     try:
         shipment = AcsService.poll_shipment_tracking(shipment)
-    except AcsRetryableError:
-        # Transient — re-raise so autoretry_for retries. AcsRetryableError
-        # subclasses AcsAPIError, so the handler below would otherwise treat a
-        # retryable 5xx/406 as a permanent poll failure.
-        raise
+    except (AcsRetryableError, ConnectionError) as exc:
+        # Before AcsAPIError, which AcsRetryableError subclasses.
+        logger.warning(
+            "ACS tracking poll deferred to the next run for shipment=%s: %s",
+            shipment_id,
+            exc,
+        )
+        return {"status": "deferred", "shipment_id": shipment_id}
     except AcsAPIError as exc:
         logger.warning(
             "ACS tracking poll failed for shipment=%s: %s",

@@ -3,6 +3,57 @@
 
 
 
+## v3.288.2 (2026-12-03)
+
+### Bug fixes
+
+* fix(core): delete the RETRY row of a task that succeeds on a later attempt (#900) ([`f53e370`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f53e370d6592618745b6aae82ddfcec00fdbb75c))
+
+* fix(core): delete the RETRY row of a task that succeeds on a later attempt
+
+A retry keeps the task id and stores the row as RETRY. A final failure
+overwrites it as FAILURE, but a final success of an ignored result stores
+nothing, so the RETRY row of every task that recovered stayed for the 30
+days of CELERY_RESULT_EXPIRES and read as a task stuck mid-retry.
+TenantDatabaseBackend.mark_as_done now forgets the row when a task that
+retried succeeds without storing its result.
+
+Closes #898 ([`f53e370`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f53e370d6592618745b6aae82ddfcec00fdbb75c))
+
+* fix(core): keep a task's success when its RETRY row cannot be deleted ([`f53e370`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f53e370d6592618745b6aae82ddfcec00fdbb75c))
+
+## v3.288.1 (2026-12-03)
+
+### Bug fixes
+
+* fix(shipping_acs): poll each shipment when it is due and never retry a poll (#899) ([`c0c4aaa`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0c4aaa651b1c0754a57e880a6868432484ac96f))
+
+* fix(shipping_acs): poll each shipment when it is due and never retry a poll
+
+Each poll now sets AcsShipment.next_poll_at. A voucher ACS knows is polled
+every run. A voucher ACS does not know yet (no first scan) backs off from
+its first unknown answer (tracking_unknown_since) by 1/12 of the time
+unknown, capped at 6 h, instead of being polled every 15 minutes for days.
+
+The batch polls what falls due before the next run, never polled first,
+and dispatches no more than the poll slot serves before that run. Each
+poll expires at the next run. A poll refused a slot or cut off from ACS
+is no longer retried through Celery: it keeps next_poll_at and the next
+run polls it.
+
+Re-measured ACS_POLL_AVERAGE_TASK_SECONDS (3.5 s). The nightly stations
+download reads with its own timeout (ACS_STATIONS_HTTP_TIMEOUT, 45 s) and
+no longer takes the slot reserved for shoppers. The held-voucher sweep
+dispatches 80 a run to stay inside its 5-minute tick at the new spacing.
+
+Closes #897 ([`c0c4aaa`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0c4aaa651b1c0754a57e880a6868432484ac96f))
+
+* fix(shipping_acs): build the poll index in a migration of its own and leave room for the slot wait ([`c0c4aaa`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0c4aaa651b1c0754a57e880a6868432484ac96f))
+
+### Testing
+
+* test(shipping_acs): give the purge test's stations client the timeout the sync now passes ([`c0c4aaa`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0c4aaa651b1c0754a57e880a6868432484ac96f))
+
 ## v3.288.0 (2026-12-02)
 
 ### Chores

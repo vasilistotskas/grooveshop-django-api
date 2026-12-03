@@ -14,9 +14,11 @@ never exercised. We patch ``cache.add`` directly to simulate the
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.utils import timezone
 
 from shipping_acs.tasks import poll_acs_tracking_batch
 
@@ -44,7 +46,7 @@ def test_batch_skips_when_lock_held(acs_configured_tenant):
 
 def test_batch_releases_lock_after_success(acs_configured_tenant):
     """When the task completes successfully it deletes the cache key
-    so the next 15-min tick can acquire afresh."""
+    so the next run can acquire afresh."""
     with (
         patch("django.core.cache.cache.add", return_value=True),
         patch("django.core.cache.cache.delete") as mock_delete,
@@ -60,7 +62,7 @@ def test_batch_releases_lock_after_success(acs_configured_tenant):
     assert result.get("skipped") is not True
 
 
-def _dispatched_ids():
+def _dispatched_in_order():
     with (
         patch("django.core.cache.cache.add", return_value=True),
         patch("django.core.cache.cache.delete"),
@@ -70,7 +72,34 @@ def _dispatched_ids():
         ) as mock_dispatch,
     ):
         poll_acs_tracking_batch.run()
-    return {call.kwargs["args"][0] for call in mock_dispatch.call_args_list}
+    return [call.kwargs["args"][0] for call in mock_dispatch.call_args_list]
+
+
+def _dispatched_ids():
+    return set(_dispatched_in_order())
+
+
+def test_batch_polls_what_falls_due_before_the_next_run(acs_configured_tenant):
+    """Never polled first, then what is due before the next run; a voucher
+    ACS does not know yet waits out its backoff (django #897)."""
+    from order.enum.status import OrderStatus
+    from order.factories.order import OrderFactory
+    from shipping_acs.factories import AcsShipmentFactory
+
+    def open_shipment(**kwargs):
+        return AcsShipmentFactory(
+            with_voucher=True,
+            order=OrderFactory(status=OrderStatus.PROCESSING),
+            **kwargs,
+        )
+
+    now = timezone.now()
+    due = open_shipment(next_poll_at=now + timedelta(minutes=10))
+    overdue = open_shipment(next_poll_at=now - timedelta(minutes=5))
+    never_polled = open_shipment()
+    open_shipment(next_poll_at=now + timedelta(hours=2))
+
+    assert _dispatched_in_order() == [never_polled.id, overdue.id, due.id]
 
 
 def test_batch_skips_never_progressed_shipment_of_finished_order(

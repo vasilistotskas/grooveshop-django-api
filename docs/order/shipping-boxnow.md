@@ -401,7 +401,7 @@ and says which file holds each § number used here.
   (`sync_boxnow_lockers`, `apply_boxnow_locker_catalogue`) retry with
   backoff instead of dropping the run until its next schedule. The one
   exception is the catalogue a sync applies at its end: the sync's
-  absences are committed by then, so a retry would count them twice, and
+  absences are committed by then (the task runs outside any transaction), so a retry would count them twice, and
   the sync logs the wait and leaves the new lockers to the hourly run.
 - **A locker is withdrawn after N daily syncs without it**, not at the
   first absence: the partner list churns by a few percent a day.

@@ -146,15 +146,33 @@ def test_two_writers_crossing_the_same_rows_take_turns():
     first = BoxNowLockerFactory(external_id="1", title="first")
     second = BoxNowLockerFactory(external_id="2", title="second")
     schema = connection.schema_name
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_backend_pid()")
+        (this_writer,) = cursor.fetchone()
     holding_first = threading.Event()
+    saw_it_wait = threading.Event()
     errors: list[BaseException] = []
+
+    def waits_for_the_lock(pid: int) -> bool:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = %s "
+                "AND locktype = 'advisory' AND NOT granted)",
+                [pid],
+            )
+            return cursor.fetchone()[0]
 
     def writes_first_then_second() -> None:
         try:
             with schema_context(schema), writing_lockers():
                 BoxNowLocker.objects.filter(pk=first.pk).update(title="a1")
                 holding_first.set()
-                time.sleep(0.5)
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline:
+                    if waits_for_the_lock(this_writer):
+                        saw_it_wait.set()
+                        break
+                    time.sleep(0.02)
                 BoxNowLocker.objects.filter(pk=second.pk).update(title="a2")
         except BaseException as error:
             errors.append(error)
@@ -165,15 +183,13 @@ def test_two_writers_crossing_the_same_rows_take_turns():
     other.start()
     assert holding_first.wait(20)
 
-    started = time.monotonic()
     with writing_lockers():
         BoxNowLocker.objects.filter(pk=second.pk).update(title="b2")
         BoxNowLocker.objects.filter(pk=first.pk).update(title="b1")
-    waited = time.monotonic() - started
     other.join()
 
     assert errors == []
-    assert waited >= 0.3, "the second writer did not wait for the first"
+    assert saw_it_wait.is_set(), "the second writer did not wait for the first"
     assert set(BoxNowLocker.objects.values_list("title", flat=True)) == {
         "b1",
         "b2",

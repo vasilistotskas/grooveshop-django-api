@@ -20,6 +20,7 @@ from admin.mixins import IsSuperuserOnlyModelAdmin
 from admin.responses import hx_redirect
 from order.models.order import Order
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
+from shipping_boxnow.locks import writing_lockers
 from shipping_boxnow.models import (
     BoxNowLocker,
     BoxNowParcelEvent,
@@ -854,6 +855,13 @@ class BoxNowLockerAdmin(BaseModelAdmin):
                 f"{self.admin_site.name}:shipping_boxnow_boxnowlocker_changelist"
             )
         )
+
+    def delete_queryset(self, request: HttpRequest, queryset) -> None:
+        """A bulk delete writes many lockers in one transaction, like the
+        sync and the catalogue, so it takes its turn with them
+        (``shipping_boxnow.locks``)."""
+        with writing_lockers():
+            super().delete_queryset(request, queryset)
 
 
 # ── BoxNowParcelEvent admin ─────────────────────────────────────────────────

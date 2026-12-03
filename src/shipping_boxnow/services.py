@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from core.cache.invalidation import mark_model_stale
+from core.db.locks import LockWaitRanOut
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
@@ -3055,7 +3056,19 @@ class BoxNowService:
         # the order a resync runs for is not refused until the next run.
         from shipping_boxnow.catalogue import apply_remembered_catalogues
 
-        apply_remembered_catalogues()
+        try:
+            apply_remembered_catalogues()
+        except LockWaitRanOut:
+            # The absences above are committed: a task retry would run
+            # the sync again and count them twice. The hourly catalogue
+            # run sizes the new lockers instead.
+            logger.warning(
+                "sync_lockers: partner=%s — another locker writer held the "
+                "lock past the timeout; the next catalogue run sizes the "
+                "new lockers",
+                client.partner_id,
+                extra={"boxnow_partner_id": client.partner_id},
+            )
 
         logger.info(
             "sync_lockers: partner=%s created=%d updated=%d deactivated=%d "

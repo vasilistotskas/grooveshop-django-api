@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from core.db.locks import LockWaitRanOut
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowLocker
 from shipping_boxnow.services import BoxNowService
@@ -70,6 +71,25 @@ def test_the_nth_consecutive_absence_deactivates_and_the_one_before_does_not(
 
     assert _state("0") == (False, 3)
     assert stats["deactivated"] == 1
+
+
+def test_a_sync_whose_closing_catalogue_waits_too_long_counts_once(
+    lockers, caplog
+):
+    """The absences are committed before the sync applies the remembered
+    catalogue: that apply losing the lock must not fail the sync, whose
+    task retry would count every absence again."""
+    with (
+        patch(
+            "shipping_boxnow.catalogue.apply_remembered_catalogues",
+            side_effect=LockWaitRanOut("shipping_boxnow.boxnowlocker"),
+        ),
+        caplog.at_level(logging.WARNING, logger="shipping_boxnow.services"),
+    ):
+        _sync(IDS[1:])
+
+    assert _state("0") == (True, 1)
+    assert "the next catalogue run sizes the new lockers" in caplog.text
 
 
 def test_a_deactivated_locker_the_partner_returns_again_is_reactivated(

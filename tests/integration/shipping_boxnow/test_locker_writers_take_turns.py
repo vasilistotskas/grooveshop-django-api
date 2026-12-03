@@ -79,6 +79,40 @@ def test_the_catalogue_waits_for_another_writer(writer_elsewhere):
     assert locker.compartment_sizes == []
 
 
+def test_a_catalogue_that_changes_nothing_takes_no_turn(writer_elsewhere):
+    BoxNowLockerFactory(
+        external_id="1",
+        country_code="GR",
+        compartment_sizes=[1, 2],
+        availability_probability=1.0,
+    )
+    writer_elsewhere()
+
+    with (
+        patch("shipping_boxnow.catalogue.sizes_exist", return_value=True),
+        transaction.atomic(),
+    ):
+        _lock_timeout_300ms()
+        result = apply_catalogues({"GR": {"1": [[1, 2], 1.0]}})
+
+    assert result == {"updated": 1, "unknown": 0}
+
+
+def test_the_admin_bulk_delete_waits_for_another_writer(writer_elsewhere):
+    from django.contrib.admin.sites import site
+
+    locker = BoxNowLockerFactory(external_id="1")
+    writer_elsewhere()
+
+    with pytest.raises(LockWaitRanOut), transaction.atomic():
+        _lock_timeout_300ms()
+        site._registry[BoxNowLocker].delete_queryset(
+            MagicMock(), BoxNowLocker.objects.filter(pk=locker.pk)
+        )
+
+    assert BoxNowLocker.objects.filter(pk=locker.pk).exists()
+
+
 def test_the_partner_sync_waits_for_another_writer(writer_elsewhere):
     client = MagicMock()
     client.return_value.partner_id = "1"

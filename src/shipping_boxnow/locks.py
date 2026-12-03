@@ -28,8 +28,10 @@ def writing_lockers() -> Generator[None]:
     The lock is the transaction's (``held_across_calls`` inside an atomic
     block) and keyed by the schema, as advisory locks are per database.
     A waiter gives up at the connection's ``lock_timeout`` or
-    ``statement_timeout`` (``LockWaitRanOut``); each holder writes one
-    batch, so the wait is short.
+    ``statement_timeout`` (``LockWaitRanOut``). A sync holds it for one
+    batch, the catalogue for one country's changed lockers (the whole
+    network the first time a store applies it), an admin bulk delete for
+    its selection.
     """
     with (
         transaction.atomic(),

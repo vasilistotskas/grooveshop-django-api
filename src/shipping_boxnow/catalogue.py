@@ -221,12 +221,15 @@ def apply_catalogues(
                 locker.compartment_sizes = sizes
                 locker.availability_probability = probability
                 changed.append(locker)
-        with writing_lockers():
-            BoxNowLocker.objects.bulk_update(
-                changed,
-                ["compartment_sizes", "availability_probability"],
-                batch_size=BATCH_SIZE,
-            )
+        if changed:
+            # Every changed locker of the country in one transaction;
+            # nothing changed takes no lock.
+            with writing_lockers():
+                BoxNowLocker.objects.bulk_update(
+                    changed,
+                    ["compartment_sizes", "availability_probability"],
+                    batch_size=BATCH_SIZE,
+                )
         changed_any = changed_any or bool(changed)
         updated += len(lockers) - len(missing)
         unknown += len(missing)

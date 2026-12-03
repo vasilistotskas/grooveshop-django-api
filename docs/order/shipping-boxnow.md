@@ -393,10 +393,16 @@ and says which file holds each § number used here.
   killed the catalogue as a deadlock five nights of seven (django #896).
   Every such transaction first takes the store's advisory lock
   (`core.db.locks.held_across_calls`, keyed by the schema), so the second
-  writer waits for the first one's commit, one batch at most. A wait that
+  writer waits for the first one's commit: one sync batch, or one
+  country's changed lockers for the catalogue (the whole network the
+  first time a store applies it). The locker admin's bulk delete takes
+  the lock too, and a catalogue with nothing to change takes none. A wait that
   outlasts the statement timeout raises `LockWaitRanOut`, which both tasks
   (`sync_boxnow_lockers`, `apply_boxnow_locker_catalogue`) retry with
-  backoff instead of dropping the run until its next schedule.
+  backoff instead of dropping the run until its next schedule. The one
+  exception is the catalogue a sync applies at its end: the sync's
+  absences are committed by then, so a retry would count them twice, and
+  the sync logs the wait and leaves the new lockers to the hourly run.
 - **A locker is withdrawn after N daily syncs without it**, not at the
   first absence: the partner list churns by a few percent a day.
   `BoxNowLocker.consecutive_absent_syncs` counts the absences, a locker the

@@ -385,6 +385,15 @@ and says which file holds each § number used here.
   table lacks runs) applies it again at once
   (`apply_remembered_catalogues`), so a locker BOX NOW added is sized
   before the next hourly run when the catalogue already lists it.
+- **The locker writers take turns** (`src/shipping_boxnow/locks.py`,
+  `writing_lockers`). The partner sync's batches and its absence update,
+  the catalogue's `bulk_update` and the stage-store reset each write many
+  `BoxNowLocker` rows in one transaction, in an order of their own, and
+  the daily sync and the hourly catalogue both run at 02:00: PostgreSQL
+  killed the catalogue as a deadlock five nights of seven (django #896).
+  Every such transaction first takes the store's advisory lock
+  (`core.db.locks.held_across_calls`, keyed by the schema), so the second
+  writer waits for the first one's commit, one batch at most.
 - **A locker is withdrawn after N daily syncs without it**, not at the
   first absence: the partner list churns by a few percent a day.
   `BoxNowLocker.consecutive_absent_syncs` counts the absences, a locker the

@@ -19,12 +19,12 @@ from dataclasses import dataclass
 
 import jsonschema
 from django.conf import settings
-from django.db import transaction
 from django.utils import timezone
 
 from core.cache.invalidation import mark_model_stale
 from core.net.safe_fetch import FetchError, safe_fetch
 from shipping_boxnow.enum.compartment_size import BoxNowCompartmentSize
+from shipping_boxnow.locks import writing_lockers
 from shipping_boxnow.models import BoxNowLocker
 from tenant.credentials import box_now_credentials
 
@@ -221,7 +221,7 @@ def apply_catalogues(
                 locker.compartment_sizes = sizes
                 locker.availability_probability = probability
                 changed.append(locker)
-        with transaction.atomic():
+        with writing_lockers():
             BoxNowLocker.objects.bulk_update(
                 changed,
                 ["compartment_sizes", "availability_probability"],
@@ -258,7 +258,10 @@ def _forget_stage_sizes() -> dict[str, int]:
     stale = BoxNowLocker.objects.filter(is_active=True).exclude(
         compartment_sizes=[], availability_probability=None
     )
-    reset = stale.update(compartment_sizes=[], availability_probability=None)
+    with writing_lockers():
+        reset = stale.update(
+            compartment_sizes=[], availability_probability=None
+        )
     if reset:
         mark_model_stale(BoxNowLocker)
         logger.warning(

@@ -21,3 +21,12 @@ need results — means setting `ignore_result=False` on that task, not
 flipping the global; and "did the nightly task run?" is answered by
 `scheduler.PeriodicTask.last_run_at` or `MonitoredTask`'s log line, never by that
 table. The reasoning is spelled out where the settings are defined.
+
+**A `RETRY` row means a task retrying now.** A retry keeps the task id and
+stores the row as `RETRY`; a final failure overwrites it as `FAILURE`. A
+final success of an ignored result stores nothing, so
+`TenantDatabaseBackend.mark_as_done` deletes the row of a task that succeeded
+after a retry (`forget`). Without that, every task that recovered kept a
+`RETRY` row for the 30 days of `CELERY_RESULT_EXPIRES`: 219 of 235 rows in
+production in the 30 days to 2026-12-03. A task that keeps its result
+(`ignore_result=False`) stores its success over the row instead.

@@ -3,6 +3,32 @@
 
 
 
+## v3.288.3 (2026-12-03)
+
+### Bug fixes
+
+* fix(shipping_boxnow): serialise the locker writers instead of deadlocking (#901) ([`c0db301`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0db30193e42349c92a3d985a0b0e0aed23a8284))
+
+* fix(shipping_boxnow): serialise the locker writers instead of deadlocking
+
+The 02:00 partner sync and the hourly catalogue both write many
+BoxNowLocker rows per transaction in orders of their own, so PostgreSQL
+killed the catalogue as a deadlock five nights of seven. Every write
+transaction on a store's lockers (the sync's batches and its absence
+update, the catalogue's bulk_update, the stage-store reset) now takes the
+store's advisory lock first (shipping_boxnow.locks.writing_lockers), so the
+second writer waits for the first one's commit.
+
+Closes #896 ([`c0db301`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0db30193e42349c92a3d985a0b0e0aed23a8284))
+
+* fix(shipping_boxnow): retry a locker writer whose lock wait ran out ([`c0db301`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0db30193e42349c92a3d985a0b0e0aed23a8284))
+
+* fix(shipping_boxnow): count a sync's absences once and put every bulk locker writer through the lock ([`c0db301`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0db30193e42349c92a3d985a0b0e0aed23a8284))
+
+### Testing
+
+* test(shipping_boxnow): wait for the second writer to be seen waiting, not for a fixed time ([`c0db301`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0db30193e42349c92a3d985a0b0e0aed23a8284))
+
 ## v3.288.2 (2026-12-03)
 
 ### Bug fixes

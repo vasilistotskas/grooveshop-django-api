@@ -421,6 +421,8 @@ class AcsShipmentAdmin(BaseModelAdmin):
         "shipment_state",
         "label_printed_at",
         "last_polled_at",
+        "next_poll_at",
+        "tracking_unknown_since",
         "last_event_at",
         "stale_alert_sent",
         "delivery_date",
@@ -488,6 +490,8 @@ class AcsShipmentAdmin(BaseModelAdmin):
                 "classes": ("tab",),
                 "fields": (
                     "last_polled_at",
+                    "next_poll_at",
+                    "tracking_unknown_since",
                     "last_event_at",
                     "stale_alert_sent",
                     "delivery_date",

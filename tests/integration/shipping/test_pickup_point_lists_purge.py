@@ -121,6 +121,9 @@ class TestTheStationSync:
         }
 
         class _Client:
+            def __init__(self, **_kw):
+                pass
+
             def stations(self, **_kw):
                 return [row]
 

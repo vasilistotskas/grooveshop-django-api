@@ -9,14 +9,14 @@ from __future__ import annotations
 
 import time
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from celery.exceptions import Retry
-from celery.utils.time import get_exponential_backoff_interval
 from django.core.cache import cache
 from django.test import override_settings
+from django.utils import timezone
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.lock import Lock
 
@@ -375,60 +375,74 @@ class TestSettingsBasis:
         # The fixture above zeroes the reserve; read the module's own.
         assert settings_module.ACS_INTERACTIVE_RESERVED_SLOTS == 1
         assert settings_module.ACS_POLL_SLOTS == 1
-        assert settings_module.ACS_POLL_DISPATCH_SPACING_SECONDS == 2.0
+        assert settings_module.ACS_POLL_DISPATCH_SPACING_SECONDS == 3.5
+
+
+def _open_shipment():
+    from order.enum.status import OrderStatus
+    from order.factories.order import OrderFactory
+    from shipping_acs.factories import AcsShipmentFactory
+
+    return AcsShipmentFactory(
+        with_voucher=True, order=OrderFactory(status=OrderStatus.PROCESSING)
+    )
 
 
 class TestPollTasks:
-    def test_rejected_poll_retries_after_a_real_delay(
-        self, acs_configured_tenant
-    ):
-        task = poll_acs_tracking_one
-        shipment = MagicMock(id=1)
-        with (
-            patch("shipping_acs.models.AcsShipment.objects") as objects,
-            patch(
-                "shipping_acs.services.AcsService.poll_shipment_tracking",
-                side_effect=AcsAuthError(alias="ACS_Trackingsummary"),
-            ),
-            patch.object(task, "retry", side_effect=Retry()) as retry,
-        ):
-            objects.select_related.return_value.get.return_value = shipment
-            with pytest.raises(Retry):
-                task.run(1)
-        assert retry.call_args.kwargs["countdown"] == 10
+    def test_a_poll_is_never_retried_through_celery(self):
+        # A Celery retry of a rejected poll only queues for the same slots
+        # beside the next run's polls (production, 2026-11: retried polls
+        # were most of the failures in the task results).
+        assert not getattr(poll_acs_tracking_one, "autoretry_for", ())
 
-    def test_backoff_never_starts_near_zero_and_doubles(self):
-        task = poll_acs_tracking_one
-        delays = [
-            get_exponential_backoff_interval(
-                task.retry_backoff,
-                retries,
-                task.retry_backoff_max,
-                task.retry_jitter,
-            )
-            for retries in range(task.max_retries)
-        ]
-        assert delays == [10, 20, 40, 80, 160]
+    @pytest.mark.parametrize(
+        "error",
+        [AcsAuthError(alias="ACS_Trackingsummary"), ConnectionError("reset")],
+    )
+    def test_a_rejected_poll_waits_for_the_next_run(
+        self, acs_configured_tenant, error
+    ):
+        from shipping_acs.factories import AcsShipmentFactory
+
+        due = timezone.now() - timedelta(minutes=5)
+        shipment = AcsShipmentFactory(with_voucher=True, next_poll_at=due)
+        with patch(
+            "shipping_acs.services.AcsService.poll_shipment_tracking",
+            side_effect=error,
+        ):
+            result = poll_acs_tracking_one.run(shipment.id)
+
+        assert result == {"status": "deferred", "shipment_id": shipment.id}
+        shipment.refresh_from_db()
+        # Still due, so the next run polls it.
+        assert shipment.next_poll_at == due
 
     @override_settings(ACS_POLL_DISPATCH_SPACING_SECONDS=0.5)
     def test_batch_spaces_dispatch_by_the_setting(self, acs_configured_tenant):
-        with (
-            patch("shipping_acs.models.AcsShipment.objects") as objects,
-            patch(
-                "shipping_acs.tasks.poll_acs_tracking_one.apply_async"
-            ) as dispatch,
-        ):
-            chain = objects.real.return_value.filter.return_value
-            chain = chain.exclude.return_value.filter.return_value
-            chain.order_by.return_value.values_list.return_value.__getitem__.return_value = [
-                11,
-                12,
-                13,
-            ]
+        for _ in range(3):
+            _open_shipment()
+        with patch(
+            "shipping_acs.tasks.poll_acs_tracking_one.apply_async"
+        ) as dispatch:
             result = poll_acs_tracking_batch.run()
+
         assert result == {"dispatched": 3}
         assert [c.kwargs["countdown"] for c in dispatch.call_args_list] == [
             0.0,
             0.5,
             1.0,
         ]
+        # A poll not started by the next run is dispatched again by it.
+        assert {c.kwargs["expires"] for c in dispatch.call_args_list} == {900.0}
+
+    @override_settings(ACS_POLL_DISPATCH_SPACING_SECONDS=300)
+    def test_batch_dispatches_no_more_than_fit_before_the_next_run(
+        self, acs_configured_tenant, caplog
+    ):
+        for _ in range(3):
+            _open_shipment()
+        with patch("shipping_acs.tasks.poll_acs_tracking_one.apply_async"):
+            result = poll_acs_tracking_batch.run()
+
+        assert result == {"dispatched": 2}
+        assert "the rest wait for the next run" in caplog.text

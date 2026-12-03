@@ -50,11 +50,16 @@ def stations_client(monkeypatch):
 
     class _StationsClient:
         responses: dict[int, list[dict]] = {}
+        timeouts: list[int | None] = []
+
+        def __init__(self, *, timeout=None):
+            _StationsClient.timeouts.append(timeout)
 
         def stations(self, *, country="GR", shop_kind=None, language="GR"):
             return list(_StationsClient.responses.get(shop_kind, []))
 
     _StationsClient.responses = {}
+    _StationsClient.timeouts = []
     monkeypatch.setattr(services, "AcsClient", _StationsClient)
     return _StationsClient
 
@@ -120,6 +125,18 @@ class TestPairUpsert:
         assert AcsStation.objects.get(
             external_id="ATH", branch_code="521"
         ).is_active
+
+
+def test_download_reads_with_its_own_timeout(stations_client, settings):
+    """The stations answer is large: it took 5 to 22 s in production and
+    the first call of 5 nights of 8 hit the 15 s ACS_HTTP_TIMEOUT
+    (2026-11-26 to 12-03, django #897)."""
+    settings.ACS_STATIONS_HTTP_TIMEOUT = 45
+    stations_client.responses = {8: [_locker_row("ATH", 521)]}
+
+    AcsService.sync_stations(country="GR", kinds=(8,))
+
+    assert stations_client.timeouts == [45]
 
 
 class TestZeroRowsLogging:

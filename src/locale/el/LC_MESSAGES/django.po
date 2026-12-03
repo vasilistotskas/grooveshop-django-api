@@ -9343,6 +9343,9 @@ msgstr "Επόμενος αριθμός"
 msgid "Next attempt at"
 msgstr "Επόμενη προσπάθεια"
 
+msgid "Next poll at"
+msgstr "Επόμενη ανάκτηση"
+
 msgid "Nine"
 msgstr "Εννέα"
 
@@ -16290,6 +16293,9 @@ msgstr "Αριθμός Παρακολούθησης"
 msgid "Tracking poll dispatched."
 msgstr "Polling παρακολούθησης ξεκίνησε."
 
+msgid "Tracking unknown since"
+msgstr "Άγνωστη στην ACS από"
+
 msgid "Traffic medium"
 msgstr "Μέσο επισκεψιμότητας"
 
@@ -16758,9 +16764,6 @@ msgstr "Χρήση του αρχικού"
 
 msgid "Used Tags"
 msgstr "Χρησιμοποιημένες ετικέτες"
-
-msgid "Used by poll_acs_tracking_batch to spread load and skip shipments polled within the last 15 minutes."
-msgstr "Χρησιμοποιείται από το poll_acs_tracking_batch για κατανομή φορτίου και παράλειψη αποστολών που ελέγχθηκαν τα τελευταία 15 λεπτά."
 
 msgid "User"
 msgstr "Χρήστης"
@@ -17413,6 +17416,15 @@ msgstr "Τι Ακολουθεί;"
 
 msgid "When"
 msgstr "Όταν"
+
+msgid "When ACS first answered that it does not know the voucher; empty once it does. ACS knows a voucher from the parcel's first scan."
+msgstr "Πότε η ACS απάντησε πρώτη φορά ότι δεν γνωρίζει το voucher· κενό μόλις το γνωρίσει. Η ACS γνωρίζει ένα voucher από το πρώτο σκανάρισμα του δέματος."
+
+msgid "When ACS is asked about this shipment again: every run once ACS knows the voucher, less and less often while it does not."
+msgstr "Πότε θα ρωτηθεί ξανά η ACS για αυτή την αποστολή: σε κάθε εκτέλεση μόλις η ACS γνωρίζει το voucher, όλο και σπανιότερα όσο δεν το γνωρίζει."
+
+msgid "When ACS was last asked about this shipment."
+msgstr "Πότε ρωτήθηκε τελευταία φορά η ACS για αυτή την αποστολή."
 
 msgid "When ACS_Print_Voucher was last run for this voucher. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, and that state lives on ACS's side — this column is the local mirror so unprinted vouchers are visible BEFORE the 16:30 manifest run rejects them. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
 msgstr "Πότε εκτελέστηκε τελευταία φορά το ACS_Print_Voucher για αυτό το voucher. Η ACS αρνείται να εκδώσει την ημερήσια λίστα παραλαβής όσο κάποιο voucher σε αυτήν δεν έχει εκτυπωθεί, και αυτή η κατάσταση τηρείται στην πλευρά της ACS — αυτή η στήλη είναι το τοπικό αντίγραφο, ώστε τα μη εκτυπωμένα vouchers να είναι ορατά ΠΡΙΝ τα απορρίψει η εκτέλεση του manifest στις 16:30. Μόνο ενημερωτικό: μια ετικέτα που εκτυπώνεται από την πύλη της ίδιας της ACS δεν φτάνει ποτέ σε αυτόν τον κώδικα, οπότε τίποτα δεν εξαρτάται από αυτό."
@@ -20341,6 +20353,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Usage Analytics"
 #~ msgstr "Αναλυτικά χρήσης"
+
+#~ msgid "Used by poll_acs_tracking_batch to spread load and skip shipments polled within the last 15 minutes."
+#~ msgstr "Χρησιμοποιείται από το poll_acs_tracking_batch για κατανομή φορτίου και παράλειψη αποστολών που ελέγχθηκαν τα τελευταία 15 λεπτά."
 
 #~ msgid "User Management"
 #~ msgstr "Διαχείριση χρηστών"

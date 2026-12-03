@@ -8,6 +8,7 @@ from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
 
+from core.db.locks import LockWaitRanOut
 from core.retention import delete_in_batches
 from core.retry import MAIL_TRANSIENT_ERRORS
 from order.storefront_links import account_order_path
@@ -287,7 +288,9 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
 @shared_task(
     bind=True,
     base=BoxNowTask,
-    autoretry_for=(BoxNowRetryableError,),
+    # LockWaitRanOut: another locker writer held the store's locker lock
+    # past the statement timeout (``shipping_boxnow.locks``).
+    autoretry_for=(BoxNowRetryableError, LockWaitRanOut),
     retry_backoff=True,
     retry_backoff_max=3600,
     max_retries=3,
@@ -341,7 +344,16 @@ def sync_boxnow_locker_catalogue() -> list[dict[str, str]]:
     )
 
 
-@shared_task(base=BoxNowTask)
+@shared_task(
+    base=BoxNowTask,
+    # Another locker writer held the store's locker lock past the
+    # statement timeout (``shipping_boxnow.locks``); the next hourly run
+    # would apply a newer catalogue, so a few quick tries are enough.
+    autoretry_for=(LockWaitRanOut,),
+    retry_backoff=True,
+    retry_backoff_max=300,
+    max_retries=3,
+)
 def apply_boxnow_locker_catalogue(
     catalogue: dict[str, dict[str, list]],
 ) -> dict[str, int]:

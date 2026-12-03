@@ -11,8 +11,8 @@ straight to the ORM, timed by :func:`event_times`.
 Nothing here talks to a carrier. The rows are what the carrier clients
 WOULD have written after a successful voucher and a few polls, so the
 admin and the storefront render them like any other, and the polling
-tasks never pick them up: ``last_polled_at`` is set and every state a
-fixture ends in is either terminal or fresh enough to be skipped.
+tasks never pick them up: each poll batch selects ``real()`` shipments
+only.
 Voucher numbers carry a ``DEMO`` prefix so they can never be mistaken
 for (or collide with) a real one.
 

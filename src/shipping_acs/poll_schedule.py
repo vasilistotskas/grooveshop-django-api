@@ -38,12 +38,13 @@ def next_poll_at(*, now: datetime, unknown_since: datetime | None) -> datetime:
 
 
 def batch_capacity() -> int:
-    """Polls one run can dispatch and see finish before the next run.
+    """Polls one run can dispatch and see start before the next run.
 
     The run spaces its polls ``ACS_POLL_DISPATCH_SPACING_SECONDS`` apart,
-    what the poll slots serve, so this many fit in the interval.
+    what the poll slots serve, and the last one may still wait
+    ``ACS_SLOT_WAIT_SECONDS`` for a slot, so this many fit in the interval
+    with that wait to spare: the next run never selects a poll of this one
+    that is still queued.
     """
-    return int(
-        poll_interval().total_seconds()
-        // settings.ACS_POLL_DISPATCH_SPACING_SECONDS
-    )
+    usable = poll_interval().total_seconds() - settings.ACS_SLOT_WAIT_SECONDS
+    return max(int(usable // settings.ACS_POLL_DISPATCH_SPACING_SECONDS), 0)

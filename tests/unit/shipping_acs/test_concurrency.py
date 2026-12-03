@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import time
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.core.cache import cache
 from django.test import override_settings
+from django.utils import timezone
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.lock import Lock
 
@@ -402,7 +404,8 @@ class TestPollTasks:
     ):
         from shipping_acs.factories import AcsShipmentFactory
 
-        shipment = AcsShipmentFactory(with_voucher=True)
+        due = timezone.now() - timedelta(minutes=5)
+        shipment = AcsShipmentFactory(with_voucher=True, next_poll_at=due)
         with patch(
             "shipping_acs.services.AcsService.poll_shipment_tracking",
             side_effect=error,
@@ -412,7 +415,7 @@ class TestPollTasks:
         assert result == {"status": "deferred", "shipment_id": shipment.id}
         shipment.refresh_from_db()
         # Still due, so the next run polls it.
-        assert shipment.next_poll_at is None
+        assert shipment.next_poll_at == due
 
     @override_settings(ACS_POLL_DISPATCH_SPACING_SECONDS=0.5)
     def test_batch_spaces_dispatch_by_the_setting(self, acs_configured_tenant):
@@ -432,7 +435,7 @@ class TestPollTasks:
         # A poll not started by the next run is dispatched again by it.
         assert {c.kwargs["expires"] for c in dispatch.call_args_list} == {900.0}
 
-    @override_settings(ACS_POLL_DISPATCH_SPACING_SECONDS=450)
+    @override_settings(ACS_POLL_DISPATCH_SPACING_SECONDS=300)
     def test_batch_dispatches_no_more_than_fit_before_the_next_run(
         self, acs_configured_tenant, caplog
     ):

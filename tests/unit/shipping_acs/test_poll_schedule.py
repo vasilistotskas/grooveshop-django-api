@@ -60,7 +60,11 @@ def test_the_backoff_follows_its_settings(settings):
 def test_a_run_dispatches_what_the_poll_slots_serve_before_the_next(
     settings,
 ):
-    # 15 minutes at the measured 3.5 s a poll on the one poll slot.
-    assert batch_capacity() == 257
-    settings.ACS_POLL_DISPATCH_SPACING_SECONDS = 450
+    # 15 minutes, less the 10 s the last poll may wait for a slot, at the
+    # measured 3.5 s a poll on the one poll slot.
+    assert batch_capacity() == 254
+    settings.ACS_POLL_DISPATCH_SPACING_SECONDS = 300
     assert batch_capacity() == 2
+    # 600 s of polls and a 300 s slot wait do not fit in 900 s.
+    settings.ACS_SLOT_WAIT_SECONDS = 301
+    assert batch_capacity() == 1

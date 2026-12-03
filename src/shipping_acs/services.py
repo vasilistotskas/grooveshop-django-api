@@ -3168,7 +3168,7 @@ class AcsService:
         and no row lock held** — under
         ``idle_in_transaction_session_timeout=10000ms`` a slow ACS
         response would otherwise abort the txn and lose the
-        ``last_polled_at`` update, causing the shipment to be
+        ``next_poll_at`` update, causing the shipment to be
         re-selected on the next batch and waste API budget.
         """
         # --- Phase 1: short read, no lock ---

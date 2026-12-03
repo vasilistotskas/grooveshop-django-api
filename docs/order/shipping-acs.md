@@ -313,9 +313,10 @@ and says which file holds each § number used here.
     `ACS_POLL_AVERAGE_TASK_SECONDS`), so one poll slot serves one poll
     every 3.5 s. `ACS_POLL_DISPATCH_SPACING_SECONDS` is derived as
     duration / poll slots (3.5 s), and a run dispatches no more polls than
-    fit before the next run (`poll_schedule.batch_capacity`, 257); more
-    due is logged and waits. Each poll expires at the next run, so one not
-    started by then is dispatched again by that run instead of beside it.
+    fit before the next run with the last one's `ACS_SLOT_WAIT_SECONDS` to
+    spare (`poll_schedule.batch_capacity`, 254); more due is logged and
+    waits. Each poll expires at the next run, so one not started by then
+    is dispatched again by that run instead of beside it.
     The 13-minute batch lock is held only while the batch enqueues the
     polls, so it never competes with them. Polls do not queue past
     `ACS_SLOT_WAIT_SECONDS`.

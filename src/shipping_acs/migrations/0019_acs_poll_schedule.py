@@ -6,21 +6,16 @@ the voucher. Both nullable: a shipment never polled under the schedule is
 due at once, and the release still serving does not write them.
 
 The batch selects and orders by ``next_poll_at`` now, so the two
-``last_polled_at`` indexes nobody reads go. The new index is built
-through ``AddIndexAdaptively`` (CONCURRENTLY outside a transaction, the
-PreSync job; plainly inside one, tenant provisioning), hence
-``atomic = False``.
+``last_polled_at`` indexes nobody reads go. The index on ``next_poll_at``
+is built in ``0020_acs_shipment_next_poll_index``, a migration of its own
+(``docs/migrations.md``): this one stays atomic, so a build that fails
+there never leaves these columns applied with the migration unrecorded.
 """
 
-import django.contrib.postgres.indexes
-from core.db.migration_operations import AddIndexAdaptively
 from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    # CREATE INDEX CONCURRENTLY cannot run inside a transaction.
-    atomic = False
-
     dependencies = [
         ('shipping_acs', '0018_acs_voucher_hold'),
     ]
@@ -48,9 +43,5 @@ class Migration(migrations.Migration):
             model_name='acsshipment',
             name='last_polled_at',
             field=models.DateTimeField(blank=True, help_text='When ACS was last asked about this shipment.', null=True, verbose_name='Last polled at'),
-        ),
-        AddIndexAdaptively(
-            model_name='acsshipment',
-            index=django.contrib.postgres.indexes.BTreeIndex(fields=['next_poll_at'], name='acs_shipment_next_poll_ix'),
         ),
     ]

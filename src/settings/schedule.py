@@ -523,13 +523,15 @@ def get_celery_beat_schedule():
             "schedule": crontab(minute="*/15"),
             "options": {"queue": "celery", "expires": 300},
         },
-        # ACS — daily station sync at 03:00 Athens (Phase 2 only fires
+        # ACS — daily station sync at 03:07 Athens (Phase 2 only fires
         # when the AcsStation cache is in use; harmless to schedule now
-        # since the task no-ops when ACS provider is inactive).
+        # since the task no-ops when ACS provider is inactive). Off the
+        # 15-minute grid of poll-acs-tracking: the download takes the
+        # same background slot as the polls, and a run's polls go first.
         "sync-acs-stations": {
             # Fanout: AcsStation is per-tenant; beat fires in public.
             "task": "tenant.tasks.fanout_sync_acs_stations",
-            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_3am"]),
+            "schedule": hourly_under_debug(crontab(hour="3", minute="7")),
             "options": {"queue": "celery"},
         },
         # Issue the daily ACS pickup list Mon-Fri at 16:30 Athens, the

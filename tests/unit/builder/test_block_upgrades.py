@@ -641,7 +641,7 @@ class TestStaticParts:
             "showcase",
             {
                 1: PartsUpgrade(
-                    {"primaryButton": ("button@1", {"label": "ctaText"})}
+                    {"primaryButton": ("button@1", {"label": "/ctaText"})}
                 )
             },
         )

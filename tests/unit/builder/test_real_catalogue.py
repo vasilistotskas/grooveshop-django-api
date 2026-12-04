@@ -82,10 +82,9 @@ def test_the_blocks_that_carry_a_link_say_so():
     """The run sheet used to check this by hand after a storefront deploy:
     a hero's link is a link."""
     assert block("hero_carousel").link_refs == ("/link",)
-    assert set(block("features_grid").link_refs) == {
-        "/ctaLink",
-        "/prompt/ctaLink",
-    }
+    assert block("button").link_refs == ("/to",)
+    # The band's two links moved into its button parts.
+    assert block("features_grid").link_refs == ()
 
 
 def test_a_list_of_images_takes_an_asset_id_and_nothing_else():

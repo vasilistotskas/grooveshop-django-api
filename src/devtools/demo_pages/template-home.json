@@ -309,7 +309,21 @@
         "settings": {
           "title": "Οι πόντοι σου"
         },
-        "type": "loyalty_hero@1"
+        "type": "loyalty_hero@2",
+        "blocks": {
+          "b24a6d27-62ce-4515-ac96-abd610be79b7-primaryButton": {
+            "type": "button@1",
+            "settings": {}
+          },
+          "b24a6d27-62ce-4515-ac96-abd610be79b7-secondaryButton": {
+            "type": "button@1",
+            "settings": {}
+          }
+        },
+        "blockOrder": [
+          "b24a6d27-62ce-4515-ac96-abd610be79b7-primaryButton",
+          "b24a6d27-62ce-4515-ac96-abd610be79b7-secondaryButton"
+        ]
       },
       "cbfdd54f-93e0-4aaf-9257-bbbd09663721": {
         "settings": {

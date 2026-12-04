@@ -64,39 +64,54 @@ class PartsUpgrade:
     (:func:`upgrade_translations`). The storefront's ``upgradeIntoParts``.
 
     ``parts``: slot -> (the part's ``type@version`` when the step was written,
-    {the part's setting: the node's setting it takes}).
+    {the part's setting: the node's setting it takes, by pointer:
+    ``/ctaText``, or ``/prompt/ctaText`` inside an object setting, which keeps
+    its other keys}).
     """
 
     parts: dict[str, tuple[str, dict[str, str]]]
 
     def run(self, node: dict[str, Any], node_id: str) -> dict[str, Any]:
         settings = node["settings"]
-        moved = {
-            source
+        sources = [
+            pointers.parse(source)
             for _, mapping in self.parts.values()
             for source in mapping.values()
-        }
+        ]
         made = {
             static_child_id(node_id, slot): {
                 "type": versioned,
                 "settings": {
-                    to: copy.deepcopy(settings[source])
+                    to: copy.deepcopy(value)
                     for to, source in mapping.items()
-                    if source in settings
+                    for value in _held(settings, pointers.parse(source))
                 },
             }
             for slot, (versioned, mapping) in self.parts.items()
         }
+        kept = copy.deepcopy(settings)
+        for *path, key in sources:
+            holder = _held(kept, tuple(path))
+            if holder and isinstance(holder[0], dict):
+                holder[0].pop(key, None)
         return {
             **node,
-            "settings": {
-                name: value
-                for name, value in settings.items()
-                if name not in moved
-            },
+            "settings": kept,
             "blocks": {**(node.get("blocks") or {}), **made},
             "blockOrder": [*(node.get("blockOrder") or []), *made],
         }
+
+
+def _held(settings: Settings, path: tuple[str, ...]) -> list[Any]:
+    """The value at ``path`` as a list of one, or an empty list where the
+    settings hold none, so a setting the node does not hold is left out of
+    the part."""
+    held: Any = settings
+    for part in path:
+        if not isinstance(held, dict) or part not in held:
+            return []
+        held = held[part]
+    return [held]
 
 
 class NoUpgradePath(DocumentRefused):
@@ -293,7 +308,19 @@ def _leave_out_defaults(defaults: dict[str, str | tuple[str, ...]]) -> Upgrade:
 #: A band's "see all" link (``ctaText``, ``ctaLink``) became its ``button``
 #: part, which the band draws as it drew the link.
 _SEE_ALL_BUTTON = PartsUpgrade(
-    {"seeAllButton": ("button@1", {"label": "ctaText", "to": "ctaLink"})}
+    {"seeAllButton": ("button@1", {"label": "/ctaText", "to": "/ctaLink"})}
+)
+
+#: A section's two buttons (``ctaText``/``ctaLink`` and the second's) became
+#: its ``primaryButton`` and ``secondaryButton`` parts.
+_TWO_BUTTONS = PartsUpgrade(
+    {
+        "primaryButton": ("button@1", {"label": "/ctaText", "to": "/ctaLink"}),
+        "secondaryButton": (
+            "button@1",
+            {"label": "/secondaryCtaText", "to": "/secondaryCtaLink"},
+        ),
+    }
 )
 
 _SURFACE = {"/surface": "default"}
@@ -354,24 +381,20 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
         4: _SEE_ALL_BUTTON,
     },
     "hero_slide": {1: _hero_slide},
-    "hero_showcase": {
-        1: PartsUpgrade(
-            {
-                "primaryButton": (
-                    "button@1",
-                    {"label": "ctaText", "to": "ctaLink"},
-                ),
-                "secondaryButton": (
-                    "button@1",
-                    {"label": "secondaryCtaText", "to": "secondaryCtaLink"},
-                ),
-            }
-        )
-    },
+    "hero_showcase": {1: _TWO_BUTTONS},
+    "loyalty_hero": {1: _TWO_BUTTONS},
     "contact_panel": {1: _title_into_heading},
     "cta_banner": {
         1: _title_into_heading,
         2: _leave_out_defaults(_SURFACE),
+        3: PartsUpgrade(
+            {
+                "primaryButton": (
+                    "button@1",
+                    {"label": "/buttonText", "to": "/buttonLink"},
+                )
+            }
+        ),
     },
     "hero_banner": {
         1: _title_into_heading,
@@ -405,7 +428,21 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     "business_hours": {1: _leave_out_defaults(_SURFACE)},
     "divider": {1: _leave_out_defaults({"/variant": "line"})},
     "faq": {1: _leave_out_defaults(_SURFACE)},
-    "features_grid": {1: _leave_out_defaults({**_SURFACE, "/decor": "none"})},
+    "features_grid": {
+        1: _leave_out_defaults({**_SURFACE, "/decor": "none"}),
+        2: PartsUpgrade(
+            {
+                "seeAllButton": (
+                    "button@1",
+                    {"label": "/ctaText", "to": "/ctaLink"},
+                ),
+                "promptButton": (
+                    "button@1",
+                    {"label": "/prompt/ctaText", "to": "/prompt/ctaLink"},
+                ),
+            }
+        ),
+    },
     "hero_carousel": {1: _leave_out_defaults({"/aspect": "wide"})},
     "image_gallery": {1: _leave_out_defaults(_SURFACE)},
     "location_map": {1: _leave_out_defaults(_SURFACE)},

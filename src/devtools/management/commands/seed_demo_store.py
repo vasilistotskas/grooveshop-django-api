@@ -4,7 +4,7 @@
 
 Why this is code and not admin clicks: ``scripts/staging-refresh.sh``
 DROPS the staging database and restores production over it, so anything
-entered by hand is gone at the next refresh. This command is step 7 of
+entered by hand is gone at the next refresh. This command is step 9 of
 that script.
 
 What it does NOT do, deliberately:
@@ -22,7 +22,15 @@ What it does NOT do, deliberately:
   buys nothing. ``viva_wallet_live_mode`` must stay false anywhere
   that is not production.
 * **Does not touch prod-cloned rows** beyond assigning a brand to
-  brand-less products.
+  brand-less products and, when the ``"settings"`` step runs, minting
+  the ACP token (below).
+
+One credential it does create: when the ``"settings"`` step runs,
+``demo_store.ensure_acp_token`` mints the demo tenant's own ACP bearer
+token. It is a first-party credential, not a third-party one, written
+on the ``Tenant`` row in the ``public`` schema (outside the tenant
+schema) and never rotated if one already exists. On a staging refresh
+this token is minted here, not supplied by ``staging-tenant-credentials``.
 
 The tenant guard is deliberately conservative: a schema whose domains
 all look like staging/local hosts, or an explicit ``--force``. Demo

@@ -9393,7 +9393,8 @@ paths:
     delete:
       operationId: api_v1_builder_documents_destroy
       description: Delete a page. A released page leaves the store with a new release;
-        a page another released document links to is refused (`page_in_use`).
+        a page another released document links to is refused (`page_in_use`, its `params.documents`
+        the linking documents' keys, comma-separated, for the client to name).
       parameters:
       - in: header
         name: If-Match

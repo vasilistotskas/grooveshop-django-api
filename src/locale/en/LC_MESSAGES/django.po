@@ -10474,6 +10474,9 @@ msgstr "Other Change"
 msgid "Other expenses"
 msgstr "Other expenses"
 
+msgid "Other pages or menus link to this page."
+msgstr "Other pages or menus link to this page."
+
 msgid "Our own unused voucher that ACS would not delete"
 msgstr "Our own unused voucher that ACS would not delete"
 
@@ -15934,10 +15937,6 @@ msgstr "This order link is not valid or has expired."
 msgid "This order was not paid through a payment provider, so there is nothing to refund here."
 msgstr "This order was not paid through a payment provider, so there is nothing to refund here."
 
-#, python-format
-msgid "This page is linked from %(documents)s."
-msgstr "This page is linked from %(documents)s."
-
 msgid "This payment method is not available for this store."
 msgstr "This payment method is not available for this store."
 
@@ -19557,6 +19556,10 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "This order's payment status does not allow a retry."
 #~ msgstr "This order's payment status does not allow a retry."
+
+#, python-format
+#~ msgid "This page is linked from %(documents)s."
+#~ msgstr "This page is linked from %(documents)s."
 
 #~ msgid "This store already has page builder data."
 #~ msgstr "This store already has page builder data."

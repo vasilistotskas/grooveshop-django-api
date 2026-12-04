@@ -10481,6 +10481,9 @@ msgstr "Άλλη αλλαγή"
 msgid "Other expenses"
 msgstr "Λοιπά έξοδα"
 
+msgid "Other pages or menus link to this page."
+msgstr "Άλλες σελίδες ή μενού έχουν σύνδεσμο προς αυτή τη σελίδα."
+
 msgid "Our own unused voucher that ACS would not delete"
 msgstr "Δικό μας αχρησιμοποίητο voucher που η ACS δεν διέγραψε"
 
@@ -15936,10 +15939,6 @@ msgstr "Αυτός ο σύνδεσμος παραγγελίας δεν είνα�
 msgid "This order was not paid through a payment provider, so there is nothing to refund here."
 msgstr "Αυτή η παραγγελία δεν πληρώθηκε μέσω παρόχου πληρωμών, επομένως δεν υπάρχει κάτι να επιστραφεί από εδώ."
 
-#, python-format
-msgid "This page is linked from %(documents)s."
-msgstr "Αυτή η σελίδα συνδέεται από: %(documents)s."
-
 msgid "This payment method is not available for this store."
 msgstr "Αυτή η μέθοδος πληρωμής δεν είναι διαθέσιμη για αυτό το κατάστημα."
 
@@ -20267,6 +20266,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "This order's payment status does not allow a retry."
 #~ msgstr "Η κατάσταση πληρωμής αυτής της παραγγελίας δεν επιτρέπει επανάληψη."
+
+#, python-format
+#~ msgid "This page is linked from %(documents)s."
+#~ msgstr "Αυτή η σελίδα συνδέεται από: %(documents)s."
 
 #~ msgid "This store already has page builder data."
 #~ msgstr "Αυτό το κατάστημα έχει ήδη δεδομένα του δημιουργού σελίδων."

@@ -14,7 +14,7 @@ catalogue, then the write):
 | `publish` | Checks the revisions its person reviewed (below), then validates every named draft (references included), reports every problem with its `document`, creates the versions, one release, one transaction, per-store advisory lock for the release number; `nothing_to_publish` when nothing changed |
 | `rollback` | A new release with an older release's map |
 | `publish_version` | A new release that repoints ONE key at one of its stored versions and leaves every other document and the draft alone; its references must exist (`reference_not_found`), `nothing_to_publish` when it is already the published one; the document counts as published only if its draft is exactly that version |
-| `delete_page` | The delete permission (`builder.delete_builderdocument`); a released page leaves the store with a new release; a page another released document links to is `page_in_use` |
+| `delete_page` | The delete permission (`builder.delete_builderdocument`); a released page leaves the store with a new release; a page another released document links to is `page_in_use`, its `params.documents` the linking documents' keys (sorted, comma-separated) for the client to name, its message naming none |
 
 **What the person reviewed is what goes out** (#856). `publish`,
 `schedule_publish` and `preview_links.create` take `revisions`, each named

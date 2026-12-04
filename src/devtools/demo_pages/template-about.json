@@ -123,7 +123,9 @@
         "blockOrder": [
           "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009-1",
           "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009-2",
-          "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009-3"
+          "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009-3",
+          "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009-seeAllButton",
+          "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009-promptButton"
         ],
         "blocks": {
           "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009-1": {
@@ -149,6 +151,14 @@
               "title": "Δωρεάν επιστροφή"
             },
             "type": "feature_item@2"
+          },
+          "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009-seeAllButton": {
+            "type": "button@1",
+            "settings": {}
+          },
+          "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009-promptButton": {
+            "type": "button@1",
+            "settings": {}
           }
         },
         "settings": {
@@ -156,7 +166,7 @@
           "decor": "gradient_tiles",
           "heading": "Γιατί να μας επιλέξεις"
         },
-        "type": "features_grid@2"
+        "type": "features_grid@3"
       },
       "f2126905-b5cb-4701-a4b1-fc3cc622207f": {
         "blockOrder": [

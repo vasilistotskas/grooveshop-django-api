@@ -212,7 +212,14 @@ block's current version too. The eight bands that draw a "see all" link
 (`featured_products`, `products_grid`, `products_slider`, `blog_posts_*`,
 `blog_categories`, `offers_preview`) share one step, `_SEE_ALL_BUTTON`, that
 moves `ctaText` and `ctaLink` into their `seeAllButton` part;
-`product_categories` gets the same part empty.
+`product_categories` gets the same part empty. The content bands' buttons
+followed: `cta_banner` 3 to 4 moves `buttonText` and `buttonLink` into
+`primaryButton`; `loyalty_hero` 1 to 2 shares `hero_showcase`'s step,
+`_TWO_BUTTONS`; `features_grid` 2 to 3 makes `seeAllButton` from the band's
+link and `promptButton` from the one inside its `prompt` setting. A
+`PartsUpgrade` names each setting it moves by JSON pointer (`/ctaText`,
+`/prompt/ctaText`), so it can take a key out of an object setting and keep the
+object's other keys.
 
 Limits come from settings, never from code paths:
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,

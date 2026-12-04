@@ -36,6 +36,11 @@ SCHEDULE_PRESETS = {
 # because staff are told how long a cancel left pending waits at most
 # (``order.lifecycle.service.shipment_cancel_wait_minutes``). It must divide 60.
 ORDER_SHIPMENT_CANCEL_SWEEP_EVERY_MINUTES = 15
+# Minutes between two runs of ``poll-acs-tracking``, which is also how
+# often ACS is asked about a parcel it knows: a run polls the shipments
+# due before the next one (``AcsShipment.next_poll_at``,
+# ``shipping_acs.poll_schedule``). It must divide 60.
+ACS_TRACKING_POLL_EVERY_MINUTES = 15
 
 # The nightly pg_dump (and the pruning of its output) is production's
 # disaster-recovery copy. An environment that is itself a refreshable,
@@ -518,13 +523,15 @@ def get_celery_beat_schedule():
             "schedule": crontab(minute="*/15"),
             "options": {"queue": "celery", "expires": 300},
         },
-        # ACS — daily station sync at 03:00 Athens (Phase 2 only fires
+        # ACS — daily station sync at 03:07 Athens (Phase 2 only fires
         # when the AcsStation cache is in use; harmless to schedule now
-        # since the task no-ops when ACS provider is inactive).
+        # since the task no-ops when ACS provider is inactive). Off the
+        # 15-minute grid of poll-acs-tracking: the download takes the
+        # same background slot as the polls, and a run's polls go first.
         "sync-acs-stations": {
             # Fanout: AcsStation is per-tenant; beat fires in public.
             "task": "tenant.tasks.fanout_sync_acs_stations",
-            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_3am"]),
+            "schedule": hourly_under_debug(crontab(hour="3", minute="7")),
             "options": {"queue": "celery"},
         },
         # Issue the daily ACS pickup list Mon-Fri at 16:30 Athens, the
@@ -541,12 +548,12 @@ def get_celery_beat_schedule():
             "schedule": crontab(hour="16", minute="30", day_of_week="mon-fri"),
             "options": {"queue": "celery"},
         },
-        # Poll ACS_Trackingsummary every 15 min for non-terminal
-        # shipments. Sub-tasks fan out internally spaced by
-        # ACS_POLL_DISPATCH_SPACING_SECONDS; the calls in flight are
-        # capped by shipping_acs.concurrency. Distributed mutex inside
-        # the task body prevents two workers from each running the full
-        # fan-out concurrently.
+        # Poll ACS for the non-terminal shipments that are due
+        # (AcsShipment.next_poll_at). Sub-tasks fan out spaced by
+        # ACS_POLL_DISPATCH_SPACING_SECONDS, no more than fit before the
+        # next run; the calls in flight are capped by
+        # shipping_acs.concurrency. A distributed mutex inside the task
+        # body keeps two workers from each running the full fan-out.
         "poll-acs-tracking": {
             # Beat fires in the public schema. Without the fanout wrapper
             # the worker would query `AcsShipment` in public — where no
@@ -554,7 +561,7 @@ def get_celery_beat_schedule():
             # parcels per tick. The fanout iterates active tenants and
             # dispatches per-schema.
             "task": "tenant.tasks.fanout_poll_acs_tracking_batch",
-            "schedule": crontab(minute="*/15"),
+            "schedule": crontab(minute=f"*/{ACS_TRACKING_POLL_EVERY_MINUTES}"),
             "options": {"queue": "celery", "expires": 300},
         },
         # Send the voucher requests that waited while ACS was failing

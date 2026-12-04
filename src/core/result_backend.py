@@ -19,18 +19,27 @@ retried, hit its soft limit or its hard limit.
 (A lost worker is not stored at all: ``CELERY_TASK_ACKS_LATE`` with
 ``CELERY_TASK_REJECT_ON_WORKER_LOST`` requeues the message instead, and the
 rerun is stored, or not, by the worker that picks it up.)
+
+A retry keeps the task id, and each retry stores the row as ``RETRY``. A
+final failure overwrites it as ``FAILURE``, but a final success of an
+ignored result stores nothing, so the backend deletes the row then: a
+``RETRY`` row means a task retrying now, never one that recovered.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
-from celery import current_task
+from celery import current_task, states
+from django.db import DatabaseError
 from django.db.models import Q
 from django_celery_results.backends.database import DatabaseBackend
 from django_celery_results.models import TaskResult
 from django_tenants.utils import get_public_schema_name
+
+logger = logging.getLogger(__name__)
 
 #: The key under which the store's schema is kept in ``TaskResult.meta``.
 SCHEMA_META_KEY = "schema_name"
@@ -69,3 +78,34 @@ class TenantDatabaseBackend(DatabaseBackend):
         if not schema_name:
             return meta
         return {**meta, SCHEMA_META_KEY: schema_name}
+
+    def mark_as_done(
+        self,
+        task_id: str,
+        result: Any,
+        request: Any = None,
+        store_result: bool = True,
+        state: str = states.SUCCESS,
+    ) -> None:
+        super().mark_as_done(
+            task_id,
+            result,
+            request=request,
+            store_result=store_result,
+            state=state,
+        )
+        if request is None or not request.retries:
+            return
+        if store_result and not request.ignore_result:
+            # The success overwrote the RETRY row.
+            return
+        try:
+            self.forget(task_id)
+        except DatabaseError:
+            # The task succeeded; a row left behind must not turn that
+            # into an internal error that skips its success handlers.
+            logger.warning(
+                "Could not delete the RETRY row of task %s after it succeeded",
+                task_id,
+                exc_info=True,
+            )

@@ -42,6 +42,7 @@ from celery.app.trace import build_tracer
 from celery.contrib.testing.mocks import TaskMessage
 from celery.exceptions import Retry
 from celery.worker.request import Request
+from django.db import OperationalError
 
 from core.celery import celery_app
 from core.result_backend import TenantDatabaseBackend
@@ -282,3 +283,118 @@ def test_a_lost_worker_is_requeued_not_stored(task_results):
         request.on_failure(ExceptionInfo(), send_failed_event=False)
 
     assert not task_results.filter(task_id=request.id).exists()
+
+
+# ── a retry that recovers leaves no row ──────────────────────────────────
+#
+# A retry keeps the task id and stores the row as RETRY. A final failure
+# overwrites it as FAILURE; a final success of an ignored result stores
+# nothing, so the backend deletes the row (django #898). Production, the
+# 30 days to 2026-12-03: 219 of 235 rows were RETRY rows of tasks that had
+# succeeded on a later attempt.
+
+
+@celery_app.task(
+    bind=True, base=TenantTask, name="tests.celery_result_storage.flaky"
+)
+def _retries_once_then_succeeds(self):
+    if not self.request.retries:
+        raise Retry("later", exc=RuntimeError("transient"))
+    return {"status": "ok"}
+
+
+@celery_app.task(
+    bind=True, base=TenantTask, name="tests.celery_result_storage.gives_up"
+)
+def _retries_once_then_fails(self):
+    if not self.request.retries:
+        raise Retry("later", exc=RuntimeError("transient"))
+    raise RuntimeError("gave up")
+
+
+@celery_app.task(
+    bind=True,
+    ignore_result=False,
+    name="tests.celery_result_storage.kept_flaky",
+)
+def _kept_retries_once_then_succeeds(self):
+    if not self.request.retries:
+        raise Retry("later", exc=RuntimeError("transient"))
+    return {"status": "ok"}
+
+
+def _attempt(task, task_id: str, retries: int):
+    tracer = build_tracer(
+        task.name, task, eager=False, propagate=False, app=celery_app
+    )
+    return tracer(
+        task_id,
+        (),
+        {},
+        {
+            "id": task_id,
+            "task": task.name,
+            "retries": retries,
+            "ignore_result": task.ignore_result,
+            "argsrepr": "()",
+            "kwargsrepr": "{}",
+            "hostname": "celery@test",
+            "delivery_info": {},
+            "_schema_name": "public",
+        },
+    )
+
+
+def test_a_task_that_succeeds_after_a_retry_leaves_no_row(task_results):
+    task_id = str(uuid_module.uuid4())
+
+    _attempt(_retries_once_then_succeeds, task_id, retries=0)
+    assert task_results.get(task_id=task_id).status == "RETRY"
+
+    _attempt(_retries_once_then_succeeds, task_id, retries=1)
+    assert not task_results.filter(task_id=task_id).exists(), (
+        "the RETRY row of a task that recovered stays for 30 days and "
+        "reads as a task stuck mid-retry"
+    )
+
+
+def test_a_task_that_fails_after_a_retry_keeps_its_failure(task_results):
+    task_id = str(uuid_module.uuid4())
+
+    _attempt(_retries_once_then_fails, task_id, retries=0)
+    _attempt(_retries_once_then_fails, task_id, retries=1)
+
+    row = task_results.get(task_id=task_id)
+    assert row.status == "FAILURE"
+    assert "gave up" in (row.traceback or "")
+
+
+def test_a_kept_result_is_not_deleted_after_a_retry(task_results):
+    """A task that keeps its result (a chord or group member) stores its
+    success over the RETRY row; that row is the result, not residue."""
+    task_id = str(uuid_module.uuid4())
+
+    _attempt(_kept_retries_once_then_succeeds, task_id, retries=0)
+    _attempt(_kept_retries_once_then_succeeds, task_id, retries=1)
+
+    assert task_results.get(task_id=task_id).status == "SUCCESS"
+
+
+def test_a_row_that_cannot_be_deleted_leaves_the_success_standing(
+    task_results, monkeypatch, caplog
+):
+    """The task's work is done: a database error while deleting its RETRY
+    row is logged, not raised into Celery's internal-error path, which
+    would skip the task's success handlers."""
+    task_id = str(uuid_module.uuid4())
+    _attempt(_retries_once_then_succeeds, task_id, retries=0)
+
+    def _database_down(self, task_id):
+        raise OperationalError("connection lost")
+
+    monkeypatch.setattr(TenantDatabaseBackend, "forget", _database_down)
+    outcome = _attempt(_retries_once_then_succeeds, task_id, retries=1)
+
+    assert outcome.retval == {"status": "ok"}
+    assert task_results.get(task_id=task_id).status == "RETRY"
+    assert "Could not delete the RETRY row" in caplog.text

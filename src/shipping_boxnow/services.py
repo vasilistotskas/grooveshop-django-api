@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from core.cache.invalidation import mark_model_stale
+from core.db.locks import LockWaitRanOut
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
@@ -33,6 +34,7 @@ from shipping_boxnow.exceptions import (
     BoxNowError,
     BoxNowRetryableError,
 )
+from shipping_boxnow.locks import writing_lockers
 from shipping_boxnow.models import (
     BoxNowLocker,
     BoxNowParcelEvent,
@@ -2915,7 +2917,7 @@ class BoxNowService:
 
         for batch_start in range(0, len(destinations), batch_size):
             batch = destinations[batch_start : batch_start + batch_size]
-            with transaction.atomic():
+            with writing_lockers():
                 for dest in batch:
                     external_id: str = str(dest.get("id", ""))
                     if not external_id:
@@ -3011,18 +3013,19 @@ class BoxNowService:
                 },
             )
         else:
-            absent = BoxNowLocker.objects.filter(is_active=True).exclude(
-                external_id__in=seen_external_ids
-            )
-            absent_count = absent.update(
-                consecutive_absent_syncs=F("consecutive_absent_syncs") + 1
-            )
-            deactivated_count = BoxNowLocker.objects.filter(
-                is_active=True,
-                consecutive_absent_syncs__gte=(
-                    settings.BOXNOW_LOCKER_ABSENT_SYNCS_BEFORE_DEACTIVATION
-                ),
-            ).update(is_active=False)
+            with writing_lockers():
+                absent = BoxNowLocker.objects.filter(is_active=True).exclude(
+                    external_id__in=seen_external_ids
+                )
+                absent_count = absent.update(
+                    consecutive_absent_syncs=F("consecutive_absent_syncs") + 1
+                )
+                deactivated_count = BoxNowLocker.objects.filter(
+                    is_active=True,
+                    consecutive_absent_syncs__gte=(
+                        settings.BOXNOW_LOCKER_ABSENT_SYNCS_BEFORE_DEACTIVATION
+                    ),
+                ).update(is_active=False)
             if deactivated_count:
                 # ``update`` sends no ``post_save``: the cached locker
                 # list would keep serving the withdrawn lockers.
@@ -3053,7 +3056,19 @@ class BoxNowService:
         # the order a resync runs for is not refused until the next run.
         from shipping_boxnow.catalogue import apply_remembered_catalogues
 
-        apply_remembered_catalogues()
+        try:
+            apply_remembered_catalogues()
+        except LockWaitRanOut:
+            # The absences above are committed: a task retry would run
+            # the sync again and count them twice. The hourly catalogue
+            # run sizes the new lockers instead.
+            logger.warning(
+                "sync_lockers: partner=%s — another locker writer held the "
+                "lock past the timeout; the next catalogue run sizes the "
+                "new lockers",
+                client.partner_id,
+                extra={"boxnow_partner_id": client.partner_id},
+            )
 
         logger.info(
             "sync_lockers: partner=%s created=%d updated=%d deactivated=%d "

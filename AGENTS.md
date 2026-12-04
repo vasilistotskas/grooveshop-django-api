@@ -149,7 +149,7 @@ Tasks are split by domain:
 `scheduled-database-backup` and `cleanup-old-backups` in the beat schedule;
 staging sets it `False`. See `docs/staging-anonymise.md`.
 
-**Only task FAILURES are stored** (`CELERY_TASK_IGNORE_RESULT`), in the public schema's `django_celery_results`, tagged with the store by `core.result_backend.TenantDatabaseBackend`. A `chord()`/`group()` needs `ignore_result=False` on that task; "did it run?" is `PeriodicTask.last_run_at`, never that table. Detail: [`docs/celery-results.md`](docs/celery-results.md).
+**Only task FAILURES are stored** (`CELERY_TASK_IGNORE_RESULT`), in the public schema's `django_celery_results`, tagged with the store by `core.result_backend.TenantDatabaseBackend`, which also deletes a task's `RETRY` row once it succeeds on a later attempt. A `chord()`/`group()` needs `ignore_result=False` on that task; "did it run?" is `PeriodicTask.last_run_at`, never that table. Detail: [`docs/celery-results.md`](docs/celery-results.md).
 
 ### Factory / Test Data Pattern
 

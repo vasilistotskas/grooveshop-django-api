@@ -1,10 +1,10 @@
 """Rewrite every stored draft and version of a store, in place.
 
-``BuilderVersion`` is otherwise immutable, and only the management commands
-that move stored documents to a new shape come through here
-(``persist_block_upgrades``, ``migrate_builder_media``). Every document is
-rewritten, a deleted page's too: its versions are still stored. A version
-keeps its number, since what it renders is meant to stay the same.
+``BuilderVersion`` is otherwise immutable, and only the management command
+that moves stored documents to a new shape, ``persist_block_upgrades``, comes
+through here. Every document is rewritten, a deleted page's too: its versions
+are still stored. A version keeps its number, since what it renders is meant
+to stay the same.
 
 A draft moves to a new revision, because its content changed under whoever
 has it open: an editor that loaded the old revision is answered the usual

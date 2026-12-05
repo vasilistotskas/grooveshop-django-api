@@ -12,12 +12,9 @@ is COPIED here:
   per design and ``default.json`` for every store whose schema no design
   names: what a new store's seeds are read against, without a storefront,
   and what the builder tests hold every store's design to;
-* ``legacy-image-fields``: ``test/fixtures/builder/legacy-image-fields.json``
-  -> ``src/builder/legacy_image_fields.json``, each block's old image settings,
-  for ``manage.py migrate_builder_media``. Application data, like the seeds;
 * ``seeds``: ``test/fixtures/builder/seeds/`` -> ``builder/seeds/``, the
   default documents a new store starts with (``builder.seeding``). Unlike the
-  rest this and the one above are application data, not test inputs.
+  rest this is application data, not test inputs.
 * ``data-cases``: ``test/fixtures/builder/data-cases.json`` -> ``tests/
   fixtures/builder/data-cases.json``, the cases both repositories run for the
   typed data props (``builder.data_sources``): a declaration, a value, whether
@@ -106,13 +103,6 @@ SOURCES: tuple[Source, ...] = (
         "test/fixtures/builder/catalogue",
         "src/builder/catalogues",
         "tree",
-    ),
-    Source(
-        "legacy-image-fields",
-        STOREFRONT,
-        "test/fixtures/builder/legacy-image-fields.json",
-        "src/builder/legacy_image_fields.json",
-        "blob",
     ),
     Source(
         "seeds",

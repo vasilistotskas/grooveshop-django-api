@@ -17,7 +17,6 @@ from typing import Any
 
 import pytest
 
-from builder.media_migration import legacy_fields
 from tests.utils.real_catalogues import DESIGNS, block, catalogue, payload
 
 #: The keyword the storefront puts on a link setting's JSON Schema.
@@ -85,25 +84,3 @@ def test_the_blocks_that_carry_a_link_say_so():
     assert block("button").link_refs == ("/to",)
     # The band's two links moved into its button parts.
     assert block("features_grid").link_refs == ()
-
-
-def test_a_list_of_images_takes_an_asset_id_and_nothing_else():
-    """Why ``media_migration._place_lists`` cannot keep an empty entry of an
-    old list in its place: the list it becomes has no value for "no image".
-    If this fails, the storefront has given such a list an empty slot, and the
-    migration can keep one instead of stopping the store."""
-    schemas = {raw["type"]: raw["schema"] for _, raw in BLOCKS}
-    lists = [
-        (type_name, legacy.target)
-        for type_name, fields in legacy_fields().items()
-        for legacy in fields
-        if legacy.is_list
-    ]
-
-    assert lists == [
-        ("hero_carousel", "artworks"),
-        ("hero_carousel", "mobileArtworks"),
-    ]
-    for type_name, target in lists:
-        items = schemas[type_name]["properties"][target]["items"]
-        assert (items["type"], items["minimum"]) == ("integer", 1)

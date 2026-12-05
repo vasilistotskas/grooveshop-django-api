@@ -106,8 +106,6 @@ INCLUDE_SUSPENDED_STORES = {
     # A retention sweep, like its beat fan-out.
     "expire_notifications": True,
     "heal_discount_allocation": True,
-    "import_builder_media": True,
-    "migrate_builder_media": True,
     "normalise_rich_text": True,
     "persist_block_upgrades": True,
     # Meilisearch is a service called per store.

@@ -340,33 +340,9 @@ def import_url(
     the original) or one the storefront serves (``/img/...``). Both go
     through the checks of an upload. Nothing outside the store is fetched."""
     _require_writer(user, ADD_PERMISSION)
-    return store_import(
-        url, user=user, focal_x=focal_x, focal_y=focal_y, alt=alt
-    )
-
-
-def store_import(
-    url: str,
-    *,
-    user: Any = None,
-    focal_x: float | None = None,
-    focal_y: float | None = None,
-    alt: Mapping[str, Any] | None = None,
-) -> Stored:
-    """:func:`import_url` without the permission check, for the management
-    command that moves a store's documents to the library (``user`` is the
-    staff member it is recorded for, none for a command)."""
     return _store(
         user, read_import(url), focal_x=focal_x, focal_y=focal_y, alt=alt
     )
-
-
-def fill_alt(asset: MediaAsset, alt: Mapping[str, Any]) -> None:
-    """Write the alt text of some languages onto *asset*, for the command that
-    moves it there from the documents, with the checks of an edit and no
-    permission check. Saved in the caller's transaction."""
-    _set_alt(asset, _checked_alt(alt))
-    asset.save()
 
 
 def _reaches_the_storefront(asset: MediaAsset) -> None:

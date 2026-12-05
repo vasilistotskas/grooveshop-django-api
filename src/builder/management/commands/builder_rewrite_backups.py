@@ -5,11 +5,10 @@
     uv run python manage.py builder_rewrite_backups --tenant webside --restore <run>
     uv run python manage.py builder_rewrite_backups --tenant webside --delete <run> --yes
 
-``persist_block_upgrades`` and ``migrate_builder_media`` print the id of their
-run, and keep under it what every draft and version held before
-(``BuilderRewriteRun``, ``BuilderRewriteBackup``). With no action this lists
-the runs a store holds: when, which command, how many backups, and what was
-decided.
+``persist_block_upgrades`` prints the id of its run, and keeps under it what
+every draft and version held before (``BuilderRewriteRun``,
+``BuilderRewriteBackup``). With no action this lists the runs a store holds:
+when, which command, how many backups, and what was decided.
 
 ``--restore`` puts one run back in one store, whole or not at all. Each draft
 and version gets its content as it was, and its backup is deleted. A draft
@@ -20,9 +19,7 @@ rest all the same and leaves those rows as they are, their backups kept; it
 still exits 1, because the store then holds both shapes. A restored draft
 moves to a new revision, like a rewritten one. A restore ends with a new
 release of the same versions, because the public read is cached per release.
-The command that made the run can then be run again. Alt text that
-``migrate_builder_media`` wrote onto an image stays: an image's alt is edited
-in the library.
+The command that made the run can then be run again.
 
 ``--delete`` removes a run and its backups, and with them the way back.
 Nothing else does: no schedule deletes a backup. It says what it would delete

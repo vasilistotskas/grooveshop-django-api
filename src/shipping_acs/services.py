@@ -943,10 +943,12 @@ class AcsService:
         voucher_no: str,
         pickup_date: date,
     ) -> AcsShipment:
-        """Phase 4 of a mint whose answer no shipment uses: delete that
-        voucher at ACS, with no lock held and no transaction open.
+        """Delete at ACS a voucher of ours that no shipment uses, with no
+        lock held and no transaction open: phase 4 of a mint whose answer
+        no shipment uses, or the voucher a portal voucher replaced
+        (:meth:`replace_voucher`).
 
-        Phase 3 has already recorded the number in
+        The caller has already recorded the number in
         ``metadata["orphan_vouchers"]`` and committed. Deleted: the number
         comes off that list under a short lock, and an open row ACS named
         for it is resolved as deleted. Not deleted, whatever the reason
@@ -1014,8 +1016,7 @@ class AcsService:
         cls._settle_unrecognised_vouchers(
             [voucher_no],
             AcsUnrecognisedVoucherResolution.DELETED,
-            note="Deleted at ACS by the voucher mint: an answer no shipment "
-            "uses.",
+            note="Deleted at ACS: a voucher of ours that no shipment uses.",
         )
         return fresh
 

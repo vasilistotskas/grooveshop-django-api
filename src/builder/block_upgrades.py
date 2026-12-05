@@ -22,7 +22,7 @@ from __future__ import annotations
 import copy
 from collections import Counter
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from builder import pointers
@@ -63,7 +63,7 @@ class UpgradePart:
     the part was shown."""
 
     type: str
-    settings: dict[str, str] = field(default_factory=dict)
+    settings: dict[str, str]
     shown_by: str | None = None
 
 
@@ -458,7 +458,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     "product_categories": {
         1: _product_categories(8),
         2: _leave_out_defaults({**_SURFACE, "/layout": ("tiles", "grid")}),
-        3: PartsUpgrade({"seeAllButton": UpgradePart("button@1")}),
+        3: PartsUpgrade({"seeAllButton": UpgradePart("button@1", {})}),
     },
     "offers_preview": {
         1: _offers(3),

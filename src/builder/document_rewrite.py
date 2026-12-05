@@ -62,9 +62,32 @@ from tenant.features import STORE_FEATURES
 Transform = Callable[[Any, Any, str], tuple[Any, Any, Counter[str]]]
 
 
+#: Management command name for persisting block upgrades (shared with the
+#: command so recording and restore-time checks cannot drift).
+PERSIST_BLOCK_UPGRADES = "persist_block_upgrades"
+
+#: Commands of this release whose rewrite runs can still be put back.
+#: A run of a command that is gone stored a shape no block of this release
+#: accepts, so restoring it would put unreadable content back in the store.
+RESTORABLE_COMMANDS: frozenset[str] = frozenset({PERSIST_BLOCK_UPGRADES})
+
+
 class DocumentRefused(Exception):
     """A transform cannot bring this document to the new shape. Each argument
     is one reason, reported on a line of its own."""
+
+
+class RunNotRestorable(Exception):
+    """A rewrite run belongs to a command this release no longer has, so its
+    backups hold a shape no block of this release can read."""
+
+    def __init__(self, run: UUID, command: str) -> None:
+        self.run = run
+        self.command = command
+        super().__init__(
+            f"run {run} was made by {command}, which this release no longer "
+            "has; its backups hold a shape this release cannot read"
+        )
 
 
 #: How a report marks what belongs to a deleted page.
@@ -444,6 +467,10 @@ def restore_run(run: UUID, *, leave_changed: bool) -> Restored:
     backups it used. Call it in a transaction: the release sequence and then
     the documents are locked.
 
+    Only a run of a command in :data:`RESTORABLE_COMMANDS` can be put back:
+    a run of a removed command raises :exc:`RunNotRestorable` before writing
+    anything.
+
     Only a row that still holds what the run stored can be put back: a draft
     saved since is someone's work, and a version rewritten since belongs to
     that later run, which is the one to restore first. One such row and
@@ -461,6 +488,8 @@ def restore_run(run: UUID, *, leave_changed: bool) -> Restored:
     record = BuilderRewriteRun.objects.filter(run=run).first()
     if record is None:
         return result
+    if record.command not in RESTORABLE_COMMANDS:
+        raise RunNotRestorable(record.run, record.command)
     backups = list(
         BuilderRewriteBackup.objects.select_for_update().filter(run=record)
     )

@@ -135,7 +135,9 @@ no store the command reaches holds, given to `--restore` or `--delete`, exits
   those rows as they are, their backups kept. The store then holds both
   shapes, which the storefront reads, and the command still exits 1.
 - A restore ends with a new release of the same versions, like the rewrite
-  did. The command that made the run can then be run again.
+  did. The command that made the run can then be run again. A run of a command
+  this release no longer has is refused (exits 1, writes nothing), because its
+  backups hold a shape this release cannot read; `--delete` removes it.
 - `--delete <run>` removes a run and its backups, and with them the way back.
   Nothing else does: there is no sweep. It prints what it would delete (the
   run's time, command and number of backups, per store) and deletes only with

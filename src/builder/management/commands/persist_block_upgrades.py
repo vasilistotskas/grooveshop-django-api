@@ -36,7 +36,12 @@ from django.db import connection, transaction
 
 from builder import references, storefront
 from builder.block_upgrades import upgrade_document
-from builder.document_rewrite import Leave, Run, rewrite_store
+from builder.document_rewrite import (
+    PERSIST_BLOCK_UPGRADES,
+    Leave,
+    Run,
+    rewrite_store,
+)
 from builder.services import published_versions
 from core.management.tenant_mixin import TenantCommandMixin
 
@@ -79,7 +84,7 @@ class Command(TenantCommandMixin, BaseCommand):
                     data, i18n, catalogue
                 ),
                 catalogue=catalogue,
-                run=Run(run, "persist_block_upgrades"),
+                run=Run(run, PERSIST_BLOCK_UPGRADES),
                 leave=Leave(),
             )
             if result.problems:

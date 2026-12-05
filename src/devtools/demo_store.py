@@ -51,6 +51,7 @@ from devtools.demo_catalogue import (
     view_count,
 )
 from devtools.demo_media import (
+    asset_bytes,
     ensure_asset,
     ensure_assets,
     media_path,
@@ -1338,7 +1339,7 @@ def seed_b2b() -> dict[str, int]:
     return report
 
 
-_ASSET_RE = re.compile(r"\{\{asset:([a-z0-9-]+)\}\}")
+_IMAGE_RE = re.compile(r"^\{\{image:([a-z0-9-]+)\}\}$")
 _PRODUCT_RE = re.compile(r"^\{\{product:([a-z0-9-]+)\}\}$")
 
 #: The demo store's pages: builder documents (``{key, document, i18n}``,
@@ -1346,46 +1347,111 @@ _PRODUCT_RE = re.compile(r"^\{\{product:([a-z0-9-]+)\}\}$")
 DEMO_PAGES = Path(__file__).resolve().parent / "demo_pages"
 DEMO_PAGES_NOTE = "Demo content"
 
+#: The alt text of each demo photograph the pages show, per language. In the
+#: builder an image's alt belongs to the image in the media library, not to
+#: the page that shows it, so it describes the photograph.
+PAGE_IMAGE_ALT: dict[str, dict[str, str]] = {
+    "hero-charging": {
+        "el": "Χέρι κρατά κινητό συνδεδεμένο σε μαύρο power bank, πάνω σε "
+        "γραφείο με γυαλιά",
+        "en": "A hand holding a phone plugged into a black power bank on a "
+        "desk beside a pair of glasses",
+    },
+    "hero-audio": {
+        "el": "Λευκά ασύρματα ακουστικά στην ανοιχτή θήκη τους, πάνω σε "
+        "ξύλινο δίσκο",
+        "en": "White wireless earbuds in their open case on a wooden tray",
+    },
+    "hero-protection": {
+        "el": "Θήκες κινητού σε ροζ, μέντα, ανοιχτό ροζ και γκρι πάνω σε "
+        "λευκή επιφάνεια, δίπλα σε ένα ηλιοτρόπιο",
+        "en": "Phone cases in pink, mint, pale pink and grey on a white "
+        "surface beside a sunflower",
+    },
+    "organiser-cable": {
+        "el": "Λευκό καλώδιο τυλιγμένο σε μαύρη θήκη οργάνωσης κάτω από "
+        "γραφείο",
+        "en": "A white cable coiled in a black organiser under a desk",
+    },
+    "blog-screen-protector": {
+        "el": "Δύο χέρια κρατούν κινητό με κενή οθόνη",
+        "en": "Two hands holding a phone with a blank screen",
+    },
+    "charger-travel": {
+        "el": "Βρετανικό και ευρωπαϊκό βύσμα πρίζας, το ένα απέναντι στο άλλο",
+        "en": "A British and a European plug facing each other",
+    },
+    "category-accessories": {
+        "el": "Στοίβα από τυλιγμένα λευκά καλώδια USB-C, USB-A και Lightning",
+        "en": "A stack of coiled white USB-C, USB-A and Lightning cables",
+    },
+}
 
-def _resolve_placeholders(value, product_ids: dict[str, int]):
+
+def _resolve_placeholders(
+    value, product_ids: dict[str, int], image_ids: dict[str, int]
+):
     """Swap the placeholders of a demo page for this store's values.
 
-    ``{{asset:<key>}}`` becomes this tenant's media path for the asset: the
-    file is copied into THIS store's media first, and the path that
-    replaces it is ``media/<schema>/uploads/...``, which media-stream routes
-    and ``ImgWithFallback`` absolutises. A setting that is exactly
-    ``{{product:<slug>}}`` becomes that product's id here. Both differ per
-    schema, and a full URL or a literal id would bake one store's into
-    another's data.
+    A setting that is exactly ``{{image:<key>}}`` becomes the id of that
+    demo photograph in this store's media library, and one that is exactly
+    ``{{product:<slug>}}`` that product's id here. Both differ per schema,
+    and a literal id would bake one store's into another's data.
     """
     if isinstance(value, str):
         if match := _PRODUCT_RE.match(value):
             return product_ids[match.group(1)]
-        return _ASSET_RE.sub(
-            lambda match: (
-                ensure_asset(match.group(1)) and media_path(match.group(1))
-            ),
-            value,
-        )
+        if match := _IMAGE_RE.match(value):
+            return image_ids[match.group(1)]
+        return value
     if isinstance(value, list):
-        return [_resolve_placeholders(item, product_ids) for item in value]
+        return [
+            _resolve_placeholders(item, product_ids, image_ids)
+            for item in value
+        ]
     if isinstance(value, dict):
         return {
-            key: _resolve_placeholders(item, product_ids)
+            key: _resolve_placeholders(item, product_ids, image_ids)
             for key, item in value.items()
         }
     return value
 
 
-def _product_slugs(value) -> set[str]:
+def _placeholders(value, pattern: re.Pattern[str]) -> set[str]:
+    """The names of every setting of *value* that is exactly one
+    placeholder of *pattern*."""
     if isinstance(value, str):
-        match = _PRODUCT_RE.match(value)
+        match = pattern.match(value)
         return {match.group(1)} if match else set()
     if isinstance(value, list):
-        return set().union(*(_product_slugs(item) for item in value))
+        return set().union(*(_placeholders(item, pattern) for item in value))
     if isinstance(value, dict):
-        return set().union(*(_product_slugs(item) for item in value.values()))
+        return set().union(
+            *(_placeholders(item, pattern) for item in value.values())
+        )
     return set()
+
+
+def _product_slugs(value) -> set[str]:
+    return _placeholders(value, _PRODUCT_RE)
+
+
+def _image_keys(value) -> set[str]:
+    return _placeholders(value, _IMAGE_RE)
+
+
+def _library_image(key: str) -> int:
+    """The id of demo photograph *key* in this store's media library, put
+    there with its alt text (``PAGE_IMAGE_ALT``) the first time: the
+    library knows a file it holds by its content."""
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from builder import media_services
+
+    upload = SimpleUploadedFile(
+        f"{key}.avif", asset_bytes(key), content_type="image/avif"
+    )
+    return media_services.store_file(upload, alt=PAGE_IMAGE_ALT[key]).asset.pk
 
 
 def seed_pages() -> dict[str, int]:
@@ -1395,13 +1461,16 @@ def seed_pages() -> dict[str, int]:
     every document validated against the store's catalogue with its
     references, and NOTHING written on a store an editor has touched, so a
     re-run, or a run on a store restored from production, leaves its pages
-    alone. The products a page names must exist (products seed first), and
-    a missing one raises naming its slug.
+    alone; such a store gets no library image either. The products a page
+    names must exist (products seed first), and a missing one raises naming
+    its slug.
     """
     from builder import seeding
     from product.models import Product
 
     seeds = seeding.load_seeds(DEMO_PAGES)
+    if not seeding.accepts_content():
+        return {"pages_left_alone": len(seeds)}
     slugs = set().union(
         *(
             _product_slugs(seed.data) | _product_slugs(seed.i18n)
@@ -1413,11 +1482,15 @@ def seed_pages() -> dict[str, int]:
     )
     if missing := slugs - product_ids.keys():
         raise KeyError(f"Demo pages name missing products: {sorted(missing)}")
+    image_ids = {
+        key: _library_image(key)
+        for key in sorted(set().union(*(_image_keys(s.data) for s in seeds)))
+    }
     resolved = [
         seeding.Seed(
             key=seed.key,
-            data=_resolve_placeholders(seed.data, product_ids),
-            i18n=_resolve_placeholders(seed.i18n, product_ids),
+            data=_resolve_placeholders(seed.data, product_ids, image_ids),
+            i18n=_resolve_placeholders(seed.i18n, product_ids, image_ids),
         )
         for seed in seeds
     ]

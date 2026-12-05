@@ -95,11 +95,8 @@ def _prune_other_versions(key: str, name: str) -> None:
             default_storage.delete(f"{folder}/{filename}")
 
 
-def ensure_asset(key: str) -> str:
-    """Copy the committed asset into tenant storage; return its name.
-
-    Call inside the tenant's ``schema_context``.
-    """
+def _source(key: str) -> Path:
+    """The committed file of ``key``."""
     entry = _lock().get(key)
     if entry is None:
         raise AssetMissing(f"Unknown demo asset {key!r}")
@@ -109,7 +106,21 @@ def ensure_asset(key: str) -> str:
         raise AssetMissing(
             f"{source} is missing — run `manage.py build_demo_assets`"
         )
+    return source
 
+
+def asset_bytes(key: str) -> bytes:
+    """The committed file of ``key``, for a copy that is not a media
+    path (the builder's media library)."""
+    return _source(key).read_bytes()
+
+
+def ensure_asset(key: str) -> str:
+    """Copy the committed asset into tenant storage; return its name.
+
+    Call inside the tenant's ``schema_context``.
+    """
+    source = _source(key)
     name = storage_name(key)
     if default_storage.exists(name):
         return name

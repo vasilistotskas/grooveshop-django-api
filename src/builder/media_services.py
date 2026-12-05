@@ -198,6 +198,15 @@ def _store(
     return Stored(asset, created=True)
 
 
+def store_file(
+    upload: UploadedFile, *, alt: Mapping[str, Any] | None = None
+) -> Stored:
+    """Put *upload* in the library with no permission check and no staff
+    member: for code that fills a store itself (the demo store's pages,
+    ``devtools.demo_store``), never for a request."""
+    return _store(None, upload, focal_x=None, focal_y=None, alt=alt)
+
+
 def create_asset(
     user: Any,
     *,

@@ -187,6 +187,15 @@ def _untouched_defaults() -> dict[str, int] | None:
     return dict(releases[-1].versions)
 
 
+def accepts_content() -> bool:
+    """Whether :func:`seed_with_content` would write: the store has no
+    builder data, or only the untouched defaults. Read without its lock, so
+    a caller does not prepare what the seeds need (the demo store's library
+    images) for a store an editor has touched; ``seed_with_content`` asks
+    again under the lock."""
+    return _untouched_defaults() is not None
+
+
 def seed_with_content(seeds: list[Seed], *, note: str) -> BuilderRelease | None:
     """Release *seeds* as a store's content in ONE release, validated like a
     publish; ``None``, writing nothing, unless the store has no builder data

@@ -520,6 +520,17 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
             {**_SURFACE, "/imagePosition": "left", "/decor": "none"}
         ),
         3: _leave_out("/imageUrl"),
+        4: PartsUpgrade(
+            {
+                "image": UpgradePart(
+                    "image@1",
+                    {"image": "/image", "decorative": "/imageDecorative"},
+                ),
+                "primaryButton": UpgradePart(
+                    "button@1", {"label": "/ctaText", "to": "/ctaLink"}
+                ),
+            }
+        ),
     },
     "newsletter_signup": {
         1: _title_into_heading,

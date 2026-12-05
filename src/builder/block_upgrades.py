@@ -256,20 +256,27 @@ def _preset_icon(definition: BlockDefinition) -> str:
     return icon
 
 
-def _icon_keeping_a_mark(
-    settings: Settings, definition: BlockDefinition
-) -> Settings:
-    """``_icon_onto_list`` for a block that needs a mark, an image, an image
-    URL or an icon (``trust_badge``): when the icon it leaves out was the only
-    one, the icon of the block's default preset takes its place, so the node
-    still passes its block's rule. The storefront's
-    ``upgradeIconSettingKeepingAMark``."""
-    upgraded = _icon_onto_list(settings, definition)
-    dropped = isinstance(settings.get("icon"), str) and "icon" not in upgraded
-    marked = "image" in upgraded or bool(upgraded.get("imageUrl"))
-    if dropped and not marked:
-        return {**upgraded, "icon": _preset_icon(definition)}
-    return upgraded
+def _keeping_a_mark(step: Upgrade | SchemaUpgrade) -> SchemaUpgrade:
+    """Run *step* for a block that needs a mark, an image or an icon
+    (``trust_badge``): when a setting *step* left out (an icon off the list,
+    the old picture address) leaves the node with neither, the icon of the
+    block's default preset (:func:`_preset_icon`) takes its place, so the node
+    still passes its block's rule. A node that had no mark before the step is
+    left as it is. The storefront's ``keepingAMark``."""
+
+    def upgrade(settings: Settings, definition: BlockDefinition) -> Settings:
+        upgraded = (
+            step.run(settings, definition)
+            if isinstance(step, SchemaUpgrade)
+            else step(settings)
+        )
+        left_out = any(key not in upgraded for key in settings)
+        marked = "image" in upgraded or bool(upgraded.get("icon"))
+        if left_out and not marked:
+            return {**upgraded, "icon": _preset_icon(definition)}
+        return upgraded
+
+    return SchemaUpgrade(upgrade)
 
 
 def _title_into_heading(settings: Settings) -> Settings:
@@ -280,6 +287,34 @@ def _title_into_heading(settings: Settings) -> Settings:
     heading = kept.pop("heading", None)
     text = heading or title
     return {**kept, "heading": text} if text else kept
+
+
+def _drop_at(
+    settings: Settings, pointer: str, values: tuple[str, ...] | None = None
+) -> None:
+    """Drop the key at *pointer* from *settings* (in place) when it is present
+    and, if *values* is given, holds one of them."""
+    *path, key = pointers.parse(pointer)
+    holder = _held(settings, tuple(path))
+    if not holder or not isinstance(holder[0], dict) or key not in holder[0]:
+        return
+    if values is None or holder[0][key] in values:
+        del holder[0][key]
+
+
+def _leave_out(*drop: str) -> Upgrade:
+    """A setting taken out of a block leaves stored documents through its next
+    version: each pointer in *drop* is removed whatever value it holds, and any
+    translation of it leaves the overlay with the version step
+    (:func:`upgrade_translations`). The storefront's ``upgradeLeavingOut``."""
+
+    def upgrade(settings: Settings) -> Settings:
+        kept = copy.deepcopy(settings)
+        for pointer in drop:
+            _drop_at(kept, pointer)
+        return kept
+
+    return upgrade
 
 
 def _leave_out_defaults(defaults: dict[str, str | tuple[str, ...]]) -> Upgrade:
@@ -294,12 +329,7 @@ def _leave_out_defaults(defaults: dict[str, str | tuple[str, ...]]) -> Upgrade:
         kept = copy.deepcopy(settings)
         for pointer, drawn in defaults.items():
             values = (drawn,) if isinstance(drawn, str) else drawn
-            *path, key = pointer[1:].split("/")
-            holder: Any = kept
-            for part in path:
-                holder = holder.get(part) if isinstance(holder, dict) else None
-            if isinstance(holder, dict) and holder.get(key) in values:
-                del holder[key]
+            _drop_at(kept, pointer, values)
         return kept
 
     return upgrade
@@ -380,7 +410,10 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
         3: _leave_out_defaults({"/surface": "ink"}),
         4: _SEE_ALL_BUTTON,
     },
-    "hero_slide": {1: _hero_slide},
+    "hero_slide": {
+        1: _hero_slide,
+        2: _leave_out("/imageUrl", "/mobileImageUrl", "/alt"),
+    },
     "hero_showcase": {1: _TWO_BUTTONS},
     "loyalty_hero": {1: _TWO_BUTTONS},
     "contact_panel": {1: _title_into_heading},
@@ -401,12 +434,14 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
         2: _leave_out_defaults(
             {"/decor": "none", "/align": "center", "/theme": "auto"}
         ),
+        3: _leave_out("/imageUrl", "/mobileImageUrl", "/imageAlt"),
     },
     "media_text": {
         1: _title_into_heading,
         2: _leave_out_defaults(
             {**_SURFACE, "/imagePosition": "left", "/decor": "none"}
         ),
+        3: _leave_out("/imageUrl"),
     },
     "newsletter_signup": {
         1: _title_into_heading,
@@ -443,7 +478,11 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
             }
         ),
     },
-    "hero_carousel": {1: _leave_out_defaults({"/aspect": "wide"})},
+    "gallery_image": {1: _leave_out("/src", "/alt")},
+    "hero_carousel": {
+        1: _leave_out_defaults({"/aspect": "wide"}),
+        2: _leave_out("/images", "/mobileImages"),
+    },
     "image_gallery": {1: _leave_out_defaults(_SURFACE)},
     "location_map": {1: _leave_out_defaults(_SURFACE)},
     "spacer": {1: _leave_out_defaults({"/height": "md"})},
@@ -452,8 +491,12 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     "feature_item": {1: _ICON_ONTO_LIST},
     "footer_column": {1: _ICON_ONTO_LIST},
     "nav_link": {1: _ICON_ONTO_LIST},
+    "testimonial": {1: _leave_out("/avatar")},
     "timeline_entry": {1: _ICON_ONTO_LIST},
-    "trust_badge": {1: SchemaUpgrade(_icon_keeping_a_mark)},
+    "trust_badge": {
+        1: _keeping_a_mark(_ICON_ONTO_LIST),
+        2: _keeping_a_mark(_leave_out("/imageUrl")),
+    },
 }
 
 

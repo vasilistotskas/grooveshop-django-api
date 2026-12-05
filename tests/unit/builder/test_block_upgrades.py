@@ -21,6 +21,7 @@ from builder.block_upgrades import (
     NoUpgradePath,
     PartsUpgrade,
     SchemaUpgrade,
+    _leave_out,
     _leave_out_defaults,
     upgrade_document,
     upgrade_node,
@@ -462,8 +463,8 @@ class TestIconOntoTheList:
 
 
 class TestTrustBadgeKeepsAMark:
-    """A trust badge needs a mark (an image, an image URL or an icon): when the
-    icon left out was its only one, its preset icon takes its place."""
+    """A trust badge needs a mark (an image or an icon): when an upgrade
+    leaves it with neither, its preset icon takes its place."""
 
     block = staticmethod(
         lambda: icon_block(
@@ -535,12 +536,18 @@ class TestTrustBadgeKeepsAMark:
         assert self.upgraded(
             kind="payment",
             label="Visa",
-            imageUrl="https://example.test/visa.svg",
+            image=7,
             icon="i-lucide-star",
         ) == {
             "kind": "payment",
             "label": "Visa",
-            "imageUrl": "https://example.test/visa.svg",
+            "image": 7,
+        }
+
+    def test_a_badge_with_no_mark_before_the_step_is_left_alone(self):
+        assert self.upgraded(kind="custom", label="Εγγύηση") == {
+            "kind": "custom",
+            "label": "Εγγύηση",
         }
 
     def test_a_listed_icon_stays(self):
@@ -550,6 +557,50 @@ class TestTrustBadgeKeepsAMark:
             "kind": "shipping",
             "label": "ACS",
             "icon": "i-heroicons-truck",
+        }
+
+
+class TestLeavingOut:
+    """A setting taken out of a block leaves stored documents through its next
+    version; shapes no real block's case reaches, as the storefront's
+    ``defaultUpgrades.spec.ts`` runs them."""
+
+    upgrade = staticmethod(
+        _leave_out("/imageUrl", "/images", "/alt", "/nested/key")
+    )
+
+    def test_every_named_setting_goes_whatever_its_value_and_the_rest_stays(
+        self,
+    ):
+        settings = {
+            "imageUrl": "https://example.com/a.jpg",
+            "images": ["https://example.com/1.jpg"],
+            "alt": "",
+            "nested": {"key": "gone", "kept": 1},
+            "image": 7,
+            "heading": "Νέα",
+        }
+
+        assert self.upgrade(settings) == {
+            "nested": {"kept": 1},
+            "image": 7,
+            "heading": "Νέα",
+        }
+
+    def test_a_missing_setting_or_a_parent_that_is_no_object_passes(self):
+        assert self.upgrade({"image": 7}) == {"image": 7}
+        assert self.upgrade({"nested": ["key"]}) == {"nested": ["key"]}
+
+    def test_the_settings_it_was_given_are_not_touched(self):
+        settings = {
+            "imageUrl": "https://example.com/a.jpg",
+            "nested": {"key": "gone", "kept": 1},
+        }
+
+        assert self.upgrade(settings) == {"nested": {"kept": 1}}
+        assert settings == {
+            "imageUrl": "https://example.com/a.jpg",
+            "nested": {"key": "gone", "kept": 1},
         }
 
 

@@ -3,6 +3,22 @@
 
 
 
+## v3.289.2 (2026-12-05)
+
+### Bug fixes
+
+* fix(builder): a trust badge's picture counts as its mark whenever the setting is there ([`7c01a0d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c01a0d3d01481f46a5888ce2801f215a5bc1d00))
+
+### Chores
+
+* chore(builder): sync the storefront's catalogues, seeds and upgrade cases at its new block versions ([`7c01a0d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c01a0d3d01481f46a5888ce2801f215a5bc1d00))
+
+* chore(builder): port the storefront's new block upgrade steps and move the demo pages to their versions ([`7c01a0d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c01a0d3d01481f46a5888ce2801f215a5bc1d00))
+
+### Refactoring
+
+* refactor(builder): sync the storefront's new block versions and port their upgrade steps (#908) ([`7c01a0d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c01a0d3d01481f46a5888ce2801f215a5bc1d00))
+
 ## v3.289.1 (2026-12-05)
 
 ### Bug fixes

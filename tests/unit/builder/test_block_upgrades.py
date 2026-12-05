@@ -21,6 +21,7 @@ from builder.block_upgrades import (
     NoUpgradePath,
     PartsUpgrade,
     SchemaUpgrade,
+    UpgradePart,
     _leave_out,
     _leave_out_defaults,
     upgrade_document,
@@ -692,7 +693,11 @@ class TestStaticParts:
             "showcase",
             {
                 1: PartsUpgrade(
-                    {"primaryButton": ("button@1", {"label": "/ctaText"})}
+                    {
+                        "primaryButton": UpgradePart(
+                            "button@1", {"label": "/ctaText"}
+                        )
+                    }
                 )
             },
         )
@@ -801,6 +806,96 @@ class TestStaticParts:
         )
         assert overlay["en"][static_child_id(section_id, "primaryButton")] == {
             "/label": "Shop"
+        }
+
+
+class TestPartsShownBy:
+    """A static part with ``shown_by`` is created disabled unless the node's
+    setting at that pointer held ``True`` (never truthiness), and that setting
+    leaves the node."""
+
+    step = PartsUpgrade(
+        {
+            "search": UpgradePart(
+                "search@1",
+                {"placeholder": "/searchPlaceholder"},
+                shown_by="/showSearch",
+            )
+        }
+    )
+
+    def _run(self, **settings: Any) -> dict[str, Any]:
+        return self.step.run(
+            {"type": "hero_showcase@2", "settings": settings}, "hero"
+        )
+
+    def test_true_keeps_the_part_enabled_and_drops_the_setting(self):
+        upgraded = self._run(
+            heading="Γεια",
+            showSearch=True,
+            searchPlaceholder="Αναζήτηση",
+        )
+
+        assert upgraded == {
+            "type": "hero_showcase@2",
+            "settings": {"heading": "Γεια"},
+            "blocks": {
+                "hero-search": {
+                    "type": "search@1",
+                    "settings": {"placeholder": "Αναζήτηση"},
+                }
+            },
+            "blockOrder": ["hero-search"],
+        }
+
+    @pytest.mark.parametrize(
+        "extra",
+        [{"showSearch": False}, {}],
+        ids=["false", "absent"],
+    )
+    def test_false_and_absent_disable_the_part_and_drop_the_setting(
+        self, extra
+    ):
+        upgraded = self._run(
+            heading="Γεια",
+            searchPlaceholder="Αναζήτηση",
+            **extra,
+        )
+
+        assert upgraded == {
+            "type": "hero_showcase@2",
+            "settings": {"heading": "Γεια"},
+            "blocks": {
+                "hero-search": {
+                    "type": "search@1",
+                    "settings": {"placeholder": "Αναζήτηση"},
+                    "disabled": True,
+                }
+            },
+            "blockOrder": ["hero-search"],
+        }
+
+    @pytest.mark.parametrize("value", ["yes", 1], ids=["string", "int-one"])
+    def test_non_boolean_truthy_value_disables_the_part_and_drops_the_setting(
+        self, value
+    ):
+        upgraded = self._run(
+            heading="Γεια",
+            showSearch=value,
+            searchPlaceholder="Αναζήτηση",
+        )
+
+        assert upgraded == {
+            "type": "hero_showcase@2",
+            "settings": {"heading": "Γεια"},
+            "blocks": {
+                "hero-search": {
+                    "type": "search@1",
+                    "settings": {"placeholder": "Αναζήτηση"},
+                    "disabled": True,
+                }
+            },
+            "blockOrder": ["hero-search"],
         }
 
 

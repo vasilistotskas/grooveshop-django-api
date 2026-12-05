@@ -219,7 +219,9 @@ followed: `cta_banner` 3 to 4 moves `buttonText` and `buttonLink` into
 link and `promptButton` from the one inside its `prompt` setting. A
 `PartsUpgrade` names each setting it moves by JSON pointer (`/ctaText`,
 `/prompt/ctaText`), so it can take a key out of an object setting and keep the
-object's other keys.
+object's other keys. A part (`UpgradePart`) may also name `shown_by` (the
+storefront's `shownBy`), a boolean pointer whose setting leaves the node and
+makes the part `disabled: true` unless it held `True`.
 
 Limits come from settings, never from code paths:
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,

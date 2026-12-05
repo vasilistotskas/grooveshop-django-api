@@ -271,7 +271,7 @@ def _keeping_a_mark(step: Upgrade | SchemaUpgrade) -> SchemaUpgrade:
             else step(settings)
         )
         left_out = any(key not in upgraded for key in settings)
-        marked = upgraded.get("image") is not None or bool(upgraded.get("icon"))
+        marked = "image" in upgraded or bool(upgraded.get("icon"))
         if left_out and not marked:
             return {**upgraded, "icon": _preset_icon(definition)}
         return upgraded

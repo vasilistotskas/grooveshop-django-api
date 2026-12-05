@@ -27,6 +27,52 @@ def _about() -> seeding.Seed:
 
 
 @pytest.mark.django_db
+class TestAcceptsContent:
+    def test_an_empty_store_accepts_content(self):
+        assert seeding.accepts_content() is True
+
+    def test_untouched_defaults_accept_content(self):
+        assert seeding.seed_store() is not None
+
+        assert seeding.accepts_content() is True
+
+    def test_a_saved_draft_refuses_content(
+        self, tenant, catalogue, features_on, admin
+    ):
+        seeding.seed_store()
+        services.save_draft(
+            admin,
+            key=HOME,
+            draft=document(("a", hero(title="Mine"))),
+            i18n={},
+            expected_revision=1,
+        )
+
+        assert seeding.accepts_content() is False
+
+    def test_a_store_with_only_a_draft_refuses_content(
+        self, tenant, catalogue, features_on, admin
+    ):
+        services.save_draft(
+            admin,
+            key=HOME,
+            draft=document(("a", hero())),
+            i18n={},
+            expected_revision=0,
+        )
+
+        assert seeding.accepts_content() is False
+
+    def test_a_named_checkpoint_refuses_content(
+        self, tenant, catalogue, features_on, admin
+    ):
+        seeding.seed_store()
+        services.create_checkpoint(admin, key=HOME, note="Mine")
+
+        assert seeding.accepts_content() is False
+
+
+@pytest.mark.django_db
 class TestSeedWithContent:
     def test_an_empty_store_gets_one_release_of_the_content(
         self, tenant, catalogue, features_on

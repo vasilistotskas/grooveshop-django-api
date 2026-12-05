@@ -1440,7 +1440,12 @@ def _image_keys(value) -> set[str]:
     return _placeholders(value, _IMAGE_RE)
 
 
-def _library_image(key: str) -> int:
+def _library_image(
+    key: str,
+    *,
+    data: bytes | None = None,
+    alt: dict[str, str] | None = None,
+) -> int:
     """The id of demo photograph *key* in this store's media library, put
     there with its alt text (``PAGE_IMAGE_ALT``) the first time: the
     library knows a file it holds by its content."""
@@ -1449,9 +1454,13 @@ def _library_image(key: str) -> int:
     from builder import media_services
 
     upload = SimpleUploadedFile(
-        f"{key}.avif", asset_bytes(key), content_type="image/avif"
+        f"{key}.avif",
+        asset_bytes(key) if data is None else data,
+        content_type="image/avif",
     )
-    return media_services.store_file(upload, alt=PAGE_IMAGE_ALT[key]).asset.pk
+    return media_services.store_file(
+        upload, alt=PAGE_IMAGE_ALT[key] if alt is None else alt
+    ).asset.pk
 
 
 def seed_pages() -> dict[str, int]:
@@ -1463,7 +1472,8 @@ def seed_pages() -> dict[str, int]:
     re-run, or a run on a store restored from production, leaves its pages
     alone; such a store gets no library image either. The products a page
     names must exist (products seed first), and a missing one raises naming
-    its slug.
+    its slug. Every needed photograph and its alt text are read before any
+    image is stored, so a missing asset or alt entry writes nothing.
     """
     from builder import seeding
     from product.models import Product
@@ -1482,9 +1492,13 @@ def seed_pages() -> dict[str, int]:
     )
     if missing := slugs - product_ids.keys():
         raise KeyError(f"Demo pages name missing products: {sorted(missing)}")
+    image_keys = sorted(set().union(*(_image_keys(s.data) for s in seeds)))
+    uploads = [
+        (key, asset_bytes(key), PAGE_IMAGE_ALT[key]) for key in image_keys
+    ]
     image_ids = {
-        key: _library_image(key)
-        for key in sorted(set().union(*(_image_keys(s.data) for s in seeds)))
+        key: _library_image(key, data=data, alt=alt)
+        for key, data, alt in uploads
     }
     resolved = [
         seeding.Seed(

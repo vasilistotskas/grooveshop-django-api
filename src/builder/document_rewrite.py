@@ -23,13 +23,9 @@ run does.
 **Lock order.** Every writer of a release takes the store's release sequence
 (``services._lock_release_sequence``) and then its documents: ``publish``,
 ``rollback``, ``delete_page``, a scheduled publish. A rewrite and a restore
-end with a release, so they take the release sequence first as well, before
-any document (:func:`lock_store`). Locking documents first would deadlock
-with a publish that arrives in between. Library assets come last, in the
-order of their ids (``media_services.lock_assets``): whoever edits or
-deletes an asset holds its row and takes no other lock after it, so nothing
-waits in the other direction. In full: release sequence, documents by key,
-assets by id.
+take the release sequence first as well, before any document
+(:func:`lock_store`): locking documents first would deadlock with a publish
+that arrives in between. Neither command locks library assets.
 
 What a rewrite writes has to be planned from rows it holds. A command that
 reads the store to decide what to write does so after :func:`lock_store`,
@@ -69,10 +65,6 @@ Transform = Callable[[Any, Any, str], tuple[Any, Any, Counter[str]]]
 class DocumentRefused(Exception):
     """A transform cannot bring this document to the new shape. Each argument
     is one reason, reported on a line of its own."""
-
-    #: Whether a person can settle the reasons for the command (a decisions
-    #: file), without the document being edited.
-    decidable = False
 
 
 #: How a report marks what belongs to a deleted page.
@@ -205,21 +197,14 @@ def _rewritten(
       that is brought back starts with an empty draft
       (``services._create_document``). It is left as it is and said, and
       stops nothing.
-
-    A reason a person can settle for the command (``DocumentRefused
-    .decidable``) stops the store in every case, until it is settled.
     """
 
-    def refuse(reasons: list[str], *, decidable: bool) -> None:
-        if dead and not decidable:
+    def refuse(reasons: list[str]) -> None:
+        if dead:
             result.left.extend(
                 f"{label}: left as it is ({reason})" for reason in reasons
             )
-        elif (
-            leave is not None
-            and not decidable
-            and not _validates(key, data, i18n, catalogue)
-        ):
+        elif leave is not None and not _validates(key, data, i18n, catalogue):
             if label in leave.decided:
                 why = "; ".join(reasons)
                 leave.used[label] = (
@@ -232,14 +217,13 @@ def _rewritten(
         else:
             held = f"; {bound}, so it has to be moved" if bound else ""
             result.problems.extend(
-                f"{label}: {reason}{'' if decidable else held}"
-                for reason in reasons
+                f"{label}: {reason}{held}" for reason in reasons
             )
 
     try:
         new_data, new_i18n, moved = transform(data, i18n, label)
     except DocumentRefused as exc:
-        refuse([str(reason) for reason in exc.args], decidable=exc.decidable)
+        refuse([str(reason) for reason in exc.args])
         return None
     if not moved:
         return None
@@ -259,7 +243,6 @@ def _rewritten(
                 f"{issue.code} at {issue.path}{_block_at(new_data, issue.path)}"
                 for issue in issues
             ],
-            decidable=False,
         )
         return None
     result.moved.update(moved)

@@ -107,11 +107,9 @@ which nothing else may edit, and neither model keeps history.
   the new revision of the draft it froze.
 - **Lock order.** The store's release sequence first, then the documents by
   key: the order of `publish`, `rollback`, `delete_page` and a scheduled
-  publish. A rewrite and a restore end with a release, and documents locked
-  first would deadlock with a publish arriving in between. Library images
-  come last, by id (`media_services.lock_assets`): an edit or a delete of an
-  image holds its row and takes no other lock after it, so nothing waits the
-  other way round. A command reads the store to plan what it writes only
+  publish. Locking documents first would deadlock with a publish arriving in
+  between. Neither `persist_block_upgrades` nor `builder_rewrite_backups`
+  locks library images. A command reads the store to plan what it writes only
   after `document_rewrite.lock_store`.
 - **What is replaced is kept.** Before a row is rewritten, the columns about
   to be replaced are copied into a `BuilderRewriteBackup`, one per draft and

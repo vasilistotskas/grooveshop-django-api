@@ -19,9 +19,9 @@ import pytest
 from django.test import TestCase
 
 from builder import seeding
-from builder.models import MediaAsset, kind_of_key
+from builder.models import BuilderDocument, MediaAsset, kind_of_key
 from builder.validation import validate_document
-from devtools import demo_store
+from devtools import demo_media, demo_store
 from devtools.demo_catalogue import PRODUCTS
 from product.factories.product import ProductFactory
 from tests.utils.real_catalogues import catalogue
@@ -161,7 +161,7 @@ class TestSeedPages:
             mock.patch.object(
                 demo_store,
                 "_library_image",
-                side_effect=lambda key: IMAGE_IDS[key],
+                side_effect=lambda key, **_kwargs: IMAGE_IDS[key],
             ) as library,
         ):
             captured["library"] = library
@@ -191,8 +191,12 @@ class TestSeedPages:
         assert report == {"pages_left_alone": len(SEEDS)}
 
     def test_a_touched_store_gets_no_library_image(self, written):
-        with mock.patch.object(seeding, "accepts_content", return_value=False):
-            report = demo_store.seed_pages()
+        seeding.seed_store()
+        BuilderDocument.objects.filter(key="template:home").update(
+            draft_revision=2
+        )
+
+        report = demo_store.seed_pages()
 
         assert report == {"pages_left_alone": len(SEEDS)}
         written["library"].assert_not_called()
@@ -203,7 +207,9 @@ class TestSeedPages:
         second = demo_store._library_image("hero-audio")
 
         assert first == second
+        assert MediaAsset.objects.count() == 1
         asset = MediaAsset.objects.get(pk=first)
+        assert asset.uploaded_by_staff_id is None
         for code, text in demo_store.PAGE_IMAGE_ALT["hero-audio"].items():
             assert asset.safe_translation_getter("alt", language_code=code) == (
                 text
@@ -212,3 +218,16 @@ class TestSeedPages:
     def test_a_missing_product_is_named(self, written):
         with pytest.raises(KeyError, match="demo-powerbank-20k"):
             demo_store.seed_pages()
+
+        written["library"].assert_not_called()
+
+    def test_a_missing_asset_writes_no_library_image(self, monkeypatch):
+        ProductFactory(slug="demo-powerbank-20k")
+        missing = max(demo_store.PAGE_IMAGE_ALT)
+        without_last = {k: v for k, v in LOCK.items() if k != missing}
+        monkeypatch.setattr(demo_media, "_lock_cache", without_last)
+
+        with pytest.raises(demo_media.AssetMissing, match=missing):
+            demo_store.seed_pages()
+
+        assert MediaAsset.objects.count() == 0

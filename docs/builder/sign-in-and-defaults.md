@@ -94,18 +94,26 @@ references) equal what validation derives.
 `src/devtools/demo_pages/*.json` are the demo store's pages and menus (home,
 about, contact, feedback, the footer and the mobile menu) in the same
 `{key, document, i18n}` shape, exported from production's demo store. What
-differs per store is a placeholder: `{{asset:<key>}}` for an image (the
-committed demo asset, copied into the store's media) and
-`{{product:<slug>}}` for a product id. `manage.py seed_demo_store` (step
-`pages`, after products and content pages) resolves them and calls
-`seeding.seed_with_content`, which releases them in ONE release (note "Demo
-content") only on a store whose builder data is nothing or exactly the
-untouched defaults: a store where anyone saved a draft, named a save,
-scheduled, deleted a page or published is left alone and the step reports
-`pages_left_alone`. A staging refresh restores production first, so there
-it never overwrites the demo pages the editor keeps. Unlike the defaults,
-this content names the store's records, so every document is validated
-against the store's catalogue, references included, like a publish, and
-nothing is written when the storefront does not answer.
+differs per store is a placeholder: `{{image:<key>}}` names a committed demo
+asset (`src/devtools/demo_assets/manifest.lock.json`), and
+`{{product:<slug>}}` a product id. `manage.py seed_demo_store` (step `pages`,
+after products and content pages, calling `devtools.demo_store.seed_pages`)
+checks `seeding.accepts_content()` first: a store whose builder data someone
+changed (a draft saved, a named save, a schedule, a deleted page or a person's
+release) gets no library image and no page, and the step reports
+`pages_left_alone`. On a store with no builder data or only the untouched
+defaults, `seed_pages` checks every named product and reads every needed
+photograph and its `el`/`en` alt text (`PAGE_IMAGE_ALT`) before writing
+anything; it then stores each photograph in the store's media library with its
+alt text, writes the asset's id into the placeholders, and calls
+`seeding.seed_with_content`, which releases all documents in ONE release (note
+"Demo content"). A staging refresh restores production first, so there it
+never overwrites the demo pages the editor keeps. Unlike the defaults, this
+content names the store's records, so every document is validated against the
+store's catalogue, references included, like a publish. The library images are
+stored BEFORE the release, and stored assets are found again by content hash,
+so a run that fails afterwards (the storefront not answering, a document
+refused, an editor saving in between) leaves at most those photographs in the
+library, never a page, and the next run reuses them instead of storing copies.
 `tests/unit/devtools/test_demo_pages.py` holds the files to the pinned real
 catalogue.

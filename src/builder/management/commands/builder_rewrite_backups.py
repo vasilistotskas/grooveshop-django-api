@@ -5,11 +5,10 @@
     uv run python manage.py builder_rewrite_backups --tenant webside --restore <run>
     uv run python manage.py builder_rewrite_backups --tenant webside --delete <run> --yes
 
-``persist_block_upgrades`` and ``migrate_builder_media`` print the id of their
-run, and keep under it what every draft and version held before
-(``BuilderRewriteRun``, ``BuilderRewriteBackup``). With no action this lists
-the runs a store holds: when, which command, how many backups, and what was
-decided.
+``persist_block_upgrades`` prints the id of its run, and keeps under it what
+every draft and version held before (``BuilderRewriteRun``,
+``BuilderRewriteBackup``). With no action this lists the runs a store holds:
+when, which command, how many backups, and any decisions recorded on the run.
 
 ``--restore`` puts one run back in one store, whole or not at all. Each draft
 and version gets its content as it was, and its backup is deleted. A draft
@@ -20,9 +19,9 @@ rest all the same and leaves those rows as they are, their backups kept; it
 still exits 1, because the store then holds both shapes. A restored draft
 moves to a new revision, like a rewritten one. A restore ends with a new
 release of the same versions, because the public read is cached per release.
-The command that made the run can then be run again. Alt text that
-``migrate_builder_media`` wrote onto an image stays: an image's alt is edited
-in the library.
+The command that made the run can then be run again. A run of a command this
+release no longer has is refused (exits 1, writes nothing), because its backups
+hold a shape this release cannot read; ``--delete`` removes it.
 
 ``--delete`` removes a run and its backups, and with them the way back.
 Nothing else does: no schedule deletes a backup. It says what it would delete
@@ -42,7 +41,7 @@ from django.db import connection, transaction
 from django.db.models import Count
 
 from builder import services
-from builder.document_rewrite import restore_run
+from builder.document_rewrite import RunNotRestorable, restore_run
 from builder.models import BuilderRewriteBackup, BuilderRewriteRun
 from core.management.tenant_mixin import TenantCommandMixin
 from core.retention import delete_in_batches
@@ -176,12 +175,15 @@ class Command(TenantCommandMixin, BaseCommand):
             self.stdout.write(f"no backup of run {run}")
             return []
         self._held = True
-        with transaction.atomic():
-            result = restore_run(run, leave_changed=leave_changed)
-            if result.changed:
-                services.release_again(RELEASE_NOTE)
-            if dry_run:
-                transaction.set_rollback(True)
+        try:
+            with transaction.atomic():
+                result = restore_run(run, leave_changed=leave_changed)
+                if result.changed:
+                    services.release_again(RELEASE_NOTE)
+                if dry_run:
+                    transaction.set_rollback(True)
+        except RunNotRestorable as exc:
+            return [f"{exc}; --delete {run} removes it"]
         self.stdout.write(
             f"{'would restore' if dry_run else 'restored'} {result.drafts} "
             f"draft(s), {result.versions} version(s)"

@@ -16,6 +16,7 @@ from builder.models import (
     BuilderDocument,
     BuilderReference,
     BuilderRewriteBackup,
+    BuilderRewriteRun,
     BuilderVersion,
 )
 from builder.storefront import clear_catalogue_cache
@@ -176,6 +177,42 @@ def test_a_run_is_kept_and_can_be_put_back(published, run):
     assert after.catalogue_hash == version.catalogue_hash
     assert not BuilderRewriteBackup.objects.exists()
     assert "upgraded 1 draft(s), 1 version(s)" in run()
+
+
+@pytest.mark.parametrize("extra_args", [(), ("--dry-run",)])
+def test_a_run_of_a_removed_command_is_refused_on_restore(
+    tenant, published, run, extra_args
+):
+    run_id = run().rsplit("backup run ", 1)[1].split()[0]
+    BuilderRewriteRun.objects.filter(run=run_id).update(
+        command="migrate_builder_media"
+    )
+    published.refresh_from_db()
+    draft_before = published.draft
+    revision_before = published.draft_revision
+    version_before = published.versions.get()
+
+    with pytest.raises(CommandError) as exc_info:
+        run(
+            "--restore",
+            run_id,
+            *extra_args,
+            command="builder_rewrite_backups",
+        )
+
+    assert str(exc_info.value) == (
+        f"{tenant.schema_name}: run {run_id} was made by "
+        "migrate_builder_media, which this release no longer has; its backups "
+        f"hold a shape this release cannot read; --delete {run_id} removes it"
+    )
+    published.refresh_from_db()
+    assert published.draft == draft_before
+    assert published.draft_revision == revision_before
+    assert (
+        BuilderVersion.objects.get(pk=version_before.pk).content_hash
+        == version_before.content_hash
+    )
+    assert BuilderRewriteBackup.objects.filter(run__run=run_id).count() == 2
 
 
 def test_a_dry_run_keeps_nothing(published, run):

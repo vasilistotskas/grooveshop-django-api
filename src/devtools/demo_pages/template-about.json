@@ -177,25 +177,22 @@
         "blocks": {
           "f2126905-b5cb-4701-a4b1-fc3cc622207f-1": {
             "settings": {
-              "alt": "Η αποθήκη μας",
-              "caption": "Η αποθήκη στη Θεσσαλονίκη",
-              "src": "/img/main-banner.png"
+              "caption": "Τακτοποιημένα καλώδια, τακτοποιημένο γραφείο",
+              "image": "{{image:organiser-cable}}"
             },
             "type": "gallery_image@1"
           },
           "f2126905-b5cb-4701-a4b1-fc3cc622207f-2": {
             "settings": {
-              "alt": "Συσκευασία παραγγελίας",
-              "caption": "Κάθε παραγγελία με το χέρι",
-              "src": "/img/main-banner-mobile.png"
+              "caption": "Προστασία από την πρώτη μέρα",
+              "image": "{{image:blog-screen-protector}}"
             },
             "type": "gallery_image@1"
           },
           "f2126905-b5cb-4701-a4b1-fc3cc622207f-3": {
             "settings": {
-              "alt": "Έλεγχος ποιότητας",
-              "caption": "Δοκιμάζουμε ό,τι πουλάμε",
-              "src": "/img/main-banner.png"
+              "caption": "Φόρτιση σε κάθε ταξίδι",
+              "image": "{{image:charger-travel}}"
             },
             "type": "gallery_image@1"
           }
@@ -213,7 +210,7 @@
           },
           "ctaText": "Δες τη γκάμα",
           "decor": "orbs",
-          "imageUrl": "/img/main-banner.png",
+          "image": "{{image:category-accessories}}",
           "heading": "Ξεκινήσαμε από ένα συρτάρι με καλώδια"
         },
         "type": "media_text@3"
@@ -291,16 +288,13 @@
         "/title": "Free returns"
       },
       "f2126905-b5cb-4701-a4b1-fc3cc622207f-1": {
-        "/alt": "Our warehouse",
-        "/caption": "The warehouse in Thessaloniki"
+        "/caption": "Tidy cables, a tidy desk"
       },
       "f2126905-b5cb-4701-a4b1-fc3cc622207f-2": {
-        "/alt": "An order being packed",
-        "/caption": "Every order packed by hand"
+        "/caption": "Protected from day one"
       },
       "f2126905-b5cb-4701-a4b1-fc3cc622207f-3": {
-        "/alt": "Quality control",
-        "/caption": "We test what we sell"
+        "/caption": "Charging wherever you travel"
       },
       "f21b42d9-8e2d-4a32-8b46-d58e8c5f9cb9": {
         "/heading": "It started with a drawer full of cables",

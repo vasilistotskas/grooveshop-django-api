@@ -1,10 +1,10 @@
 """Rewrite every stored draft and version of a store, in place.
 
-``BuilderVersion`` is otherwise immutable, and only the management commands
-that move stored documents to a new shape come through here
-(``persist_block_upgrades``, ``migrate_builder_media``). Every document is
-rewritten, a deleted page's too: its versions are still stored. A version
-keeps its number, since what it renders is meant to stay the same.
+``BuilderVersion`` is otherwise immutable, and only the management command
+that moves stored documents to a new shape, ``persist_block_upgrades``, comes
+through here. Every document is rewritten, a deleted page's too: its versions
+are still stored. A version keeps its number, since what it renders is meant
+to stay the same.
 
 A draft moves to a new revision, because its content changed under whoever
 has it open: an editor that loaded the old revision is answered the usual
@@ -23,13 +23,9 @@ run does.
 **Lock order.** Every writer of a release takes the store's release sequence
 (``services._lock_release_sequence``) and then its documents: ``publish``,
 ``rollback``, ``delete_page``, a scheduled publish. A rewrite and a restore
-end with a release, so they take the release sequence first as well, before
-any document (:func:`lock_store`). Locking documents first would deadlock
-with a publish that arrives in between. Library assets come last, in the
-order of their ids (``media_services.lock_assets``): whoever edits or
-deletes an asset holds its row and takes no other lock after it, so nothing
-waits in the other direction. In full: release sequence, documents by key,
-assets by id.
+take the release sequence first as well, before any document
+(:func:`lock_store`): locking documents first would deadlock with a publish
+that arrives in between. Neither command locks library assets.
 
 What a rewrite writes has to be planned from rows it holds. A command that
 reads the store to decide what to write does so after :func:`lock_store`,
@@ -44,7 +40,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -66,13 +62,33 @@ from tenant.features import STORE_FEATURES
 Transform = Callable[[Any, Any, str], tuple[Any, Any, Counter[str]]]
 
 
+#: Management command name for persisting block upgrades (shared with the
+#: command so recording and restore-time checks cannot drift).
+PERSIST_BLOCK_UPGRADES = "persist_block_upgrades"
+
+#: Rewrite commands of this release: checked when a :class:`Run` is built and
+#: when a run is restored. A run of a command that is gone stored a shape no
+#: block of this release accepts, so restoring it would put unreadable content
+#: back in the store.
+REWRITE_COMMANDS: frozenset[str] = frozenset({PERSIST_BLOCK_UPGRADES})
+
+
 class DocumentRefused(Exception):
     """A transform cannot bring this document to the new shape. Each argument
     is one reason, reported on a line of its own."""
 
-    #: Whether a person can settle the reasons for the command (a decisions
-    #: file), without the document being edited.
-    decidable = False
+
+class RunNotRestorable(Exception):
+    """A rewrite run belongs to a command this release no longer has, so its
+    backups hold a shape no block of this release can read."""
+
+    def __init__(self, run: UUID, command: str) -> None:
+        self.run = run
+        self.command = command
+        super().__init__(
+            f"run {run} was made by {command}, which this release no longer "
+            "has; its backups hold a shape this release cannot read"
+        )
 
 
 #: How a report marks what belongs to a deleted page.
@@ -99,12 +115,18 @@ def known_feature_on(name: str) -> bool:
 @dataclass(frozen=True, slots=True)
 class Run:
     """What a rewrite is recorded under: the id of the invocation, which is
-    the same in every store it reaches, the command, and what a person
-    decided for this store."""
+    the same in every store it reaches, and the command."""
 
     id: UUID
     command: str
-    decisions: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.command not in REWRITE_COMMANDS:
+            known = ", ".join(sorted(REWRITE_COMMANDS))
+            raise ValueError(
+                f"unknown rewrite command {self.command!r}; "
+                f"register it in REWRITE_COMMANDS ({known})"
+            )
 
 
 @dataclass(slots=True)
@@ -123,18 +145,8 @@ class Rewritten:
         return bool(self.drafts or self.versions)
 
 
-@dataclass(slots=True)
-class Leave:
-    """The old versions a person said to leave as they are (by the name a
-    report gives them, ``template:home version 3``), and which of them a run
-    did leave."""
-
-    decided: Collection[str] = frozenset()
-    #: ``{version: what was said of it}``, to print.
-    used: dict[str, str] = field(default_factory=dict)
-
-
-#: Marks, in a report, a version that can only be left as it is.
+#: Marks, in a report, an unreleased version that was already invalid before
+#: the run.
 LEAVABLE = "it is in no release, and did not validate before this run either"
 
 
@@ -178,7 +190,7 @@ def _rewritten(
     catalogue: storefront.Catalogue,
     result: Rewritten,
     dead: bool = False,
-    leave: Leave | None = None,
+    unreleased_version: bool = False,
     bound: str = "",
 ) -> validation.Validated | None:
     """The document to store, or ``None`` with nothing to do or with the reason
@@ -189,57 +201,42 @@ def _rewritten(
     from. A version was valid when it was made and nothing validates it
     again (``services.publish_version``, ``services.rollback``), so one can
     fail today for a reason this run did not cause: a block the storefront
-    has since dropped or changed. Nobody can edit a version, and no decision
-    can make it valid. What happens then depends on who reads it:
+    has since dropped or changed. Nobody can edit a version. What happens
+    then depends on who reads it:
 
     * *bound* says a release holds the version, or a publish is waiting to
       release it. Visitors read it, so it has to be moved, and it stops the
       store.
-    * *leave* is given for a version in no release, read again only if
-      someone rolls back to it. Where it did not validate before the run
-      either, it can only be left as it is, which a person has to say
-      (``Leave.decided``): until then it stops the store. One that
-      validated before the run and does not after it is this run's doing,
-      and always stops the store.
+    * *unreleased_version* marks a version in no release and no pending
+      scheduled publish, read again only if someone rolls back to it. It
+      still stops the store; where it did not validate before the run either,
+      the problem is marked with :data:`LEAVABLE` to distinguish a
+      pre-existing invalidity from one this run caused.
     * *dead* is the draft of a deleted page. Nothing reads it again: a page
       that is brought back starts with an empty draft
       (``services._create_document``). It is left as it is and said, and
       stops nothing.
-
-    A reason a person can settle for the command (``DocumentRefused
-    .decidable``) stops the store in every case, until it is settled.
     """
 
-    def refuse(reasons: list[str], *, decidable: bool) -> None:
-        if dead and not decidable:
+    def refuse(reasons: list[str]) -> None:
+        if dead:
             result.left.extend(
                 f"{label}: left as it is ({reason})" for reason in reasons
             )
-        elif (
-            leave is not None
-            and not decidable
-            and not _validates(key, data, i18n, catalogue)
-        ):
-            if label in leave.decided:
-                why = "; ".join(reasons)
-                leave.used[label] = (
-                    f"decision: {label} is left as it is ({why})"
-                )
-            else:
-                result.problems.extend(
-                    f"{label}: {reason}; {LEAVABLE}" for reason in reasons
-                )
+        elif unreleased_version and not _validates(key, data, i18n, catalogue):
+            result.problems.extend(
+                f"{label}: {reason}; {LEAVABLE}" for reason in reasons
+            )
         else:
             held = f"; {bound}, so it has to be moved" if bound else ""
             result.problems.extend(
-                f"{label}: {reason}{'' if decidable else held}"
-                for reason in reasons
+                f"{label}: {reason}{held}" for reason in reasons
             )
 
     try:
         new_data, new_i18n, moved = transform(data, i18n, label)
     except DocumentRefused as exc:
-        refuse([str(reason) for reason in exc.args], decidable=exc.decidable)
+        refuse([str(reason) for reason in exc.args])
         return None
     if not moved:
         return None
@@ -259,7 +256,6 @@ def _rewritten(
                 f"{issue.code} at {issue.path}{_block_at(new_data, issue.path)}"
                 for issue in issues
             ],
-            decidable=False,
         )
         return None
     result.moved.update(moved)
@@ -286,7 +282,7 @@ def record_run(run: Run) -> BuilderRewriteRun:
     """The row of *run* in this store, made if it is not there yet."""
     record, _made = BuilderRewriteRun.objects.get_or_create(
         run=run.id,
-        defaults={"command": run.command, "decisions": dict(run.decisions)},
+        defaults={"command": run.command},
     )
     return record
 
@@ -340,13 +336,11 @@ def rewrite_store(
     *,
     catalogue: storefront.Catalogue,
     run: Run,
-    leave: Leave,
 ) -> Rewritten:
     """Every draft and version of the current store through *transform*, what
     each held before kept as a backup of *run*. Call it in a transaction: the
     release sequence and then the documents are locked, and the caller rolls
-    back on ``problems`` and for a dry run. *leave* names the old versions to
-    leave as they are where they cannot be rewritten (:func:`_rewritten`)."""
+    back on ``problems`` and for a dry run."""
     lock_store()
     result = Rewritten()
     released = set(published_versions().values())
@@ -404,7 +398,7 @@ def rewrite_store(
             transform=transform,
             catalogue=catalogue,
             result=result,
-            leave=None if version.pk in released | waiting else leave,
+            unreleased_version=version.pk not in released | waiting,
             bound=(
                 "it is published"
                 if version.pk in released
@@ -461,6 +455,10 @@ def restore_run(run: UUID, *, leave_changed: bool) -> Restored:
     backups it used. Call it in a transaction: the release sequence and then
     the documents are locked.
 
+    Only a run of a command in :data:`REWRITE_COMMANDS` can be put back:
+    a run of a removed command raises :exc:`RunNotRestorable` before writing
+    anything.
+
     Only a row that still holds what the run stored can be put back: a draft
     saved since is someone's work, and a version rewritten since belongs to
     that later run, which is the one to restore first. One such row and
@@ -478,6 +476,8 @@ def restore_run(run: UUID, *, leave_changed: bool) -> Restored:
     record = BuilderRewriteRun.objects.filter(run=run).first()
     if record is None:
         return result
+    if record.command not in REWRITE_COMMANDS:
+        raise RunNotRestorable(record.run, record.command)
     backups = list(
         BuilderRewriteBackup.objects.select_for_update().filter(run=record)
     )

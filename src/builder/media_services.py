@@ -146,7 +146,7 @@ def _digest(upload: UploadedFile) -> str:
 
 
 @dataclass(frozen=True, slots=True)
-class Prepared:
+class _Prepared:
     """An upload that passed every check, as it would be stored."""
 
     upload: UploadedFile
@@ -156,11 +156,11 @@ class Prepared:
     digest: str
 
 
-def prepare(upload: UploadedFile) -> Prepared:
+def _prepare(upload: UploadedFile) -> _Prepared:
     """Check *upload* and shrink it if it must be, without storing anything.
     ``MediaInvalid`` when it is refused."""
     upload, mime, (width, height) = _inspect(upload)
-    return Prepared(upload, mime, width, height, _digest(upload))
+    return _Prepared(upload, mime, width, height, _digest(upload))
 
 
 def _store(
@@ -171,7 +171,7 @@ def _store(
     focal_y: float | None,
     alt: Mapping[str, Any] | None,
 ) -> Stored:
-    prepared = prepare(upload)
+    prepared = _prepare(upload)
     upload, digest = prepared.upload, prepared.digest
     known = MediaAsset.objects.filter(content_hash=digest).first()
     if known is not None:
@@ -196,6 +196,15 @@ def _store(
             asset.file.storage.delete(asset.file.name)
         raise
     return Stored(asset, created=True)
+
+
+def store_file(
+    upload: UploadedFile, *, alt: Mapping[str, Any] | None = None
+) -> Stored:
+    """Put *upload* in the library with no permission check and no staff
+    member: for code that fills a store itself (the demo store's pages,
+    ``devtools.demo_store``), never for a request."""
+    return _store(None, upload, focal_x=None, focal_y=None, alt=alt)
 
 
 def create_asset(
@@ -314,7 +323,7 @@ def _fetch_storefront_static(path: str) -> bytes:
     return bytes(body)
 
 
-def read_import(url: str) -> SimpleUploadedFile:
+def _read_import(url: str) -> SimpleUploadedFile:
     """The file *url* names, read from where this store owns it: its own
     uploads (``/media/<store>/uploads/...``) or the storefront
     (``/img/...``). Nothing outside the store is fetched."""
@@ -340,33 +349,9 @@ def import_url(
     the original) or one the storefront serves (``/img/...``). Both go
     through the checks of an upload. Nothing outside the store is fetched."""
     _require_writer(user, ADD_PERMISSION)
-    return store_import(
-        url, user=user, focal_x=focal_x, focal_y=focal_y, alt=alt
-    )
-
-
-def store_import(
-    url: str,
-    *,
-    user: Any = None,
-    focal_x: float | None = None,
-    focal_y: float | None = None,
-    alt: Mapping[str, Any] | None = None,
-) -> Stored:
-    """:func:`import_url` without the permission check, for the management
-    command that moves a store's documents to the library (``user`` is the
-    staff member it is recorded for, none for a command)."""
     return _store(
-        user, read_import(url), focal_x=focal_x, focal_y=focal_y, alt=alt
+        user, _read_import(url), focal_x=focal_x, focal_y=focal_y, alt=alt
     )
-
-
-def fill_alt(asset: MediaAsset, alt: Mapping[str, Any]) -> None:
-    """Write the alt text of some languages onto *asset*, for the command that
-    moves it there from the documents, with the checks of an edit and no
-    permission check. Saved in the caller's transaction."""
-    _set_alt(asset, _checked_alt(alt))
-    asset.save()
 
 
 def _reaches_the_storefront(asset: MediaAsset) -> None:
@@ -412,9 +397,7 @@ def lock_assets(ids: Iterable[int]) -> set[int]:
     included: an edit saves the row before its translations
     (``update_asset``) and a delete locks it before anything else
     (``delete_asset``), so both wait for whoever holds it. Neither takes
-    another lock afterwards, so a caller that holds documents may take
-    assets, and never the other way round
-    (``builder.document_rewrite`` states the whole order).
+    another lock afterwards.
     """
     return set(
         MediaAsset.objects.select_for_update()
@@ -426,9 +409,8 @@ def lock_assets(ids: Iterable[int]) -> set[int]:
 
 def delete_asset(user: Any, asset: MediaAsset) -> None:
     """Delete an asset no document of the current release uses. Its row is
-    locked before the uses are read: a delete that meets a command which is
-    about to release documents naming the asset (it holds the row,
-    :func:`lock_assets`) waits for it, and then reads the release it made."""
+    locked (:func:`lock_assets`) before the uses are read so concurrent edits
+    or deletes on the same asset serialize."""
     _require_writer(user, DELETE_PERMISSION)
     with transaction.atomic():
         lock_assets([asset.pk])

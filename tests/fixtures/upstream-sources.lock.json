@@ -10,12 +10,6 @@
       "kind": "tree",
       "sha": "afaa3b05cdb95247408333b0512c1bc7e400ac9a"
     },
-    "legacy-image-fields": {
-      "repository": "vasilistotskas/grooveshop-storefront-ui-node-nuxt",
-      "path": "test/fixtures/builder/legacy-image-fields.json",
-      "kind": "blob",
-      "sha": "581d1acec93d43bdf713932dfd4e6756facaba1a"
-    },
     "seeds": {
       "repository": "vasilistotskas/grooveshop-storefront-ui-node-nuxt",
       "path": "test/fixtures/builder/seeds",

@@ -354,14 +354,13 @@
         "blocks": {
           "dec52c57-5926-4c89-ab72-c131b6657dad-1": {
             "settings": {
-              "alt": "Φορτιστής, καλώδιο και power bank σε γραφείο",
               "ctaLink": {
                 "route": "/products"
               },
               "ctaText": "Δες τη φόρτιση",
               "eyebrow": "Φόρτιση",
               "heading": "Φόρτισε γρήγορα, μία φορά την ημέρα",
-              "imageUrl": "{{asset:hero-charging}}",
+              "image": "{{image:hero-charging}}",
               "secondaryCtaLink": {
                 "route": "/blog"
               },
@@ -373,28 +372,26 @@
           },
           "dec52c57-5926-4c89-ab72-c131b6657dad-2": {
             "settings": {
-              "alt": "Ασύρματα ακουστικά με τη θήκη τους",
               "ctaLink": {
                 "route": "/products"
               },
               "ctaText": "Δες τον ήχο",
               "eyebrow": "Ήχος",
               "heading": "Ακουστικά που κάθονται σωστά",
-              "imageUrl": "{{asset:hero-audio}}",
+              "image": "{{image:hero-audio}}",
               "subheading": "Ακύρωση θορύβου, αυτονομία και εφαρμογή — με αυτή τη σειρά."
             },
             "type": "hero_slide@2"
           },
           "dec52c57-5926-4c89-ab72-c131b6657dad-3": {
             "settings": {
-              "alt": "Χρωματιστές θήκες κινητού",
               "ctaLink": {
                 "route": "/products"
               },
               "ctaText": "Δες την προστασία",
               "eyebrow": "Προστασία",
               "heading": "Κράτα το καινούργιο, καινούργιο",
-              "imageUrl": "{{asset:hero-protection}}",
+              "image": "{{image:hero-protection}}",
               "subheading": "Θήκες και tempered glass για κάθε μοντέλο."
             },
             "type": "hero_slide@2"
@@ -517,7 +514,6 @@
         "/heading": "Shop by category"
       },
       "dec52c57-5926-4c89-ab72-c131b6657dad-1": {
-        "/alt": "A charger, cable and power bank on a desk",
         "/ctaText": "Shop charging",
         "/eyebrow": "Charging",
         "/heading": "Charge fast, once a day",
@@ -525,14 +521,12 @@
         "/subheading": "Power banks, GaN chargers and cables that last."
       },
       "dec52c57-5926-4c89-ab72-c131b6657dad-2": {
-        "/alt": "Wireless earbuds beside their case",
         "/ctaText": "Shop audio",
         "/eyebrow": "Audio",
         "/heading": "Earbuds that actually fit",
         "/subheading": "Noise cancelling, battery and fit — in that order."
       },
       "dec52c57-5926-4c89-ab72-c131b6657dad-3": {
-        "/alt": "Coloured phone cases",
         "/ctaText": "Shop protection",
         "/eyebrow": "Protection",
         "/heading": "Keep it looking new",

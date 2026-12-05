@@ -111,7 +111,7 @@ class TestGitHashes:
 class FakeGitHub:
     """The GitHub API reads the script makes, over two in-memory
     repositories: the storefront's, holding its files
-    (``legacy-image-fields``, the cases) and two directories (``catalogues``,
+    (the cases) and two directories (``catalogues``,
     ``seeds``), and the media service's,
     holding the ``image-limits`` file, all at the sources' upstream paths."""
 
@@ -120,7 +120,6 @@ class FakeGitHub:
         *,
         seeds: dict[str, bytes],
         catalogues: dict[str, bytes] | None = None,
-        legacy_image_fields: bytes = b"{}\n",
         placement: bytes = b"[]\n",
         data_cases: bytes = b"[]\n",
         upgrade_cases: bytes = b"[]\n",
@@ -131,7 +130,6 @@ class FakeGitHub:
             "seeds": seeds,
             "catalogue": catalogues or {"default.json": b'{"hash": "h"}\n'},
         }
-        self.legacy_image_fields = legacy_image_fields
         self.placement = placement
         self.data_cases = data_cases
         self.upgrade_cases = upgrade_cases
@@ -171,11 +169,6 @@ class FakeGitHub:
                     "path": "catalogue",
                     "type": "tree",
                     "sha": self._directory(self.directories["catalogue"]),
-                },
-                {
-                    "path": "legacy-image-fields.json",
-                    "type": "blob",
-                    "sha": self._blob(self.legacy_image_fields),
                 },
                 {
                     "path": "placement-cases.json",

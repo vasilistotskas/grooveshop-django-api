@@ -1917,6 +1917,11 @@ class AcsService:
             | Q(metadata__previous_vouchers__contains=[voucher_no])
             | Q(metadata__orphan_vouchers__contains=[voucher_no])
             | Q(metadata__replaced_voucher__voucher_no=voucher_no)
+            | Q(
+                metadata__replaced_voucher__multipart_vouchers__contains=[
+                    voucher_no
+                ]
+            )
         )
         return AcsShipment.objects.filter(held).exclude(pk=other_than).exists()
 
@@ -2334,13 +2339,19 @@ class AcsService:
                 if our_number not in orphans:
                     orphans.append(our_number)
                 metadata["orphan_vouchers"] = orphans
-                metadata["multipart_vouchers"] = children
                 metadata["replaced_voucher"] = {
                     "voucher_no": our_number,
+                    # Deleting the main voucher at ACS deletes its children
+                    # too (ACS manual, ACS_Delete_Voucher), but until it does
+                    # they are ours and this order's.
+                    "multipart_vouchers": list(
+                        metadata.get("multipart_vouchers") or []
+                    ),
                     "replaced_at": timezone.now().isoformat(),
                     "replaced_by_id": staff_id(user),
                     "confirmed_by": confirmed_by,
                 }
+                metadata["multipart_vouchers"] = children
                 fresh.voucher_no = voucher_no
                 fresh.shipment_state = AcsShipmentState.NEW
                 fresh.metadata = metadata

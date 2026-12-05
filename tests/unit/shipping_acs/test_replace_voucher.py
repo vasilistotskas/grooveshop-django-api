@@ -181,6 +181,42 @@ class TestReplaceWithPortalVoucher:
         assert OURS in notes[0]
         assert PORTAL in notes[0]
 
+    def test_replaced_multipart_children_stay_tied_to_the_order(self, acs):
+        # Deleting our main voucher at ACS deletes its children too, but
+        # until it does (or when ACS refuses) they are ours and this
+        # order's: the order's voucher lookups must still find them.
+        from shipping_acs.carrier import _order_vouchers, _orders_of_vouchers
+
+        old_child = "7401573102"
+        shipment = _minted_shipment(
+            item_quantity=2,
+            metadata={
+                "create_request": {"Pickup_Date": "2026-12-04"},
+                "multipart_vouchers": [old_child],
+            },
+        )
+        acs.summaries[PORTAL] = {
+            "voucher_no": PORTAL,
+            "recipient": _as_acs_prints_it(shipment.order),
+        }
+        acs.multipart[PORTAL] = [CHILD]
+        acs.delete_error = AcsAPIError(
+            alias="ACS_Delete_Voucher", error_message="refused"
+        )
+
+        AcsService.replace_voucher(shipment, PORTAL, user=None)
+
+        shipment.refresh_from_db()
+        assert shipment.metadata["multipart_vouchers"] == [CHILD]
+        assert shipment.metadata["replaced_voucher"]["multipart_vouchers"] == [
+            old_child
+        ]
+        assert (
+            old_child in _order_vouchers([shipment.order_id])[shipment.order_id]
+        )
+        assert _orders_of_vouchers({old_child}) == {shipment.order_id}
+        assert AcsService._voucher_held_by_a_shipment(old_child)
+
     def test_replace_with_hand_confirmation_records_staff_note(self, acs):
         shipment = _minted_shipment()
         acs.summaries[PORTAL] = {"voucher_no": PORTAL, "recipient": "ΠΑΠ*****"}

@@ -268,8 +268,8 @@ and says which file holds each § number used here.
     2. Under `lock_with_order`, repeat every check, switch `voucher_no`
        (and `multipart_vouchers`) to the portal number with state `NEW`,
        append our replaced number to `metadata["orphan_vouchers"]`, record
-       `metadata["replaced_voucher"]` (`voucher_no`, `replaced_at`,
-       `replaced_by_id`, `confirmed_by`), settle open unrecognised rows
+       `metadata["replaced_voucher"]` (`voucher_no`, its `multipart_vouchers`,
+       `replaced_at`, `replaced_by_id`, `confirmed_by`), settle open unrecognised rows
        for the portal number and its children as `ADOPTED`, and commit
        (catching `IntegrityError` as the same refusal).
     3. After the commit, ask ACS to delete our replaced voucher through

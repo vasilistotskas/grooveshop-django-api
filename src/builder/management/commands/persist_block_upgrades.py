@@ -38,7 +38,6 @@ from builder import references, storefront
 from builder.block_upgrades import upgrade_document
 from builder.document_rewrite import (
     PERSIST_BLOCK_UPGRADES,
-    Leave,
     Run,
     rewrite_store,
 )
@@ -85,7 +84,6 @@ class Command(TenantCommandMixin, BaseCommand):
                 ),
                 catalogue=catalogue,
                 run=Run(run, PERSIST_BLOCK_UPGRADES),
-                leave=Leave(),
             )
             if result.problems:
                 rolled_back = True

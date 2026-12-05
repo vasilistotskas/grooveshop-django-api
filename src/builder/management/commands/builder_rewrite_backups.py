@@ -8,7 +8,7 @@
 ``persist_block_upgrades`` prints the id of its run, and keeps under it what
 every draft and version held before (``BuilderRewriteRun``,
 ``BuilderRewriteBackup``). With no action this lists the runs a store holds:
-when, which command, how many backups, and what was decided.
+when, which command, how many backups, and any decisions recorded on the run.
 
 ``--restore`` puts one run back in one store, whole or not at all. Each draft
 and version gets its content as it was, and its backup is deleted. A draft

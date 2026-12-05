@@ -114,13 +114,14 @@ which nothing else may edit, and neither model keeps history.
 - **What is replaced is kept.** Before a row is rewritten, the columns about
   to be replaced are copied into a `BuilderRewriteBackup`, one per draft and
   per version, in the same transaction, under the run (`BuilderRewriteRun`:
-  its id, the command, the time, what was decided). The command prints
+  its id, the command, the time). The command prints
   `backup run <id>` for a store it wrote. A draft's old content is not kept as
   a version instead: a version is the store's own history (its numbers, its
   restore list), and one in the old shape would be the next thing to rewrite.
 
 `manage.py builder_rewrite_backups --tenant <schema>` lists the runs a store
-holds: id, time, command, number of backups, and the decisions. A run id that
+holds: id, time, command, number of backups, and any decisions recorded by an
+older run. A run id that
 no store the command reaches holds, given to `--restore` or `--delete`, exits
 1: it is a mistyped id.
 

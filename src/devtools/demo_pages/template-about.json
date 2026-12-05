@@ -177,21 +177,21 @@
         "blocks": {
           "f2126905-b5cb-4701-a4b1-fc3cc622207f-1": {
             "settings": {
-              "caption": "Η αποθήκη στη Θεσσαλονίκη",
+              "caption": "Τακτοποιημένα καλώδια, τακτοποιημένο γραφείο",
               "image": "{{image:organiser-cable}}"
             },
             "type": "gallery_image@1"
           },
           "f2126905-b5cb-4701-a4b1-fc3cc622207f-2": {
             "settings": {
-              "caption": "Κάθε παραγγελία με το χέρι",
+              "caption": "Προστασία από την πρώτη μέρα",
               "image": "{{image:blog-screen-protector}}"
             },
             "type": "gallery_image@1"
           },
           "f2126905-b5cb-4701-a4b1-fc3cc622207f-3": {
             "settings": {
-              "caption": "Δοκιμάζουμε ό,τι πουλάμε",
+              "caption": "Φόρτιση σε κάθε ταξίδι",
               "image": "{{image:charger-travel}}"
             },
             "type": "gallery_image@1"
@@ -288,13 +288,13 @@
         "/title": "Free returns"
       },
       "f2126905-b5cb-4701-a4b1-fc3cc622207f-1": {
-        "/caption": "The warehouse in Thessaloniki"
+        "/caption": "Tidy cables, a tidy desk"
       },
       "f2126905-b5cb-4701-a4b1-fc3cc622207f-2": {
-        "/caption": "Every order packed by hand"
+        "/caption": "Protected from day one"
       },
       "f2126905-b5cb-4701-a4b1-fc3cc622207f-3": {
-        "/caption": "We test what we sell"
+        "/caption": "Charging wherever you travel"
       },
       "f21b42d9-8e2d-4a32-8b46-d58e8c5f9cb9": {
         "/heading": "It started with a drawer full of cables",

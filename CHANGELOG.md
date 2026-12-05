@@ -3,6 +3,14 @@
 
 
 
+## v3.290.0 (2026-12-05)
+
+### Features
+
+* feat(builder): media_text's picture and button move into their parts (#910)
+
+Refs vasilistotskas/grooveshop-storefront-ui-node-nuxt#572 ([`8d76375`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8d76375cba7731d4151613258f3fc75e3ecdef45))
+
 ## v3.289.3 (2026-12-05)
 
 ### Chores

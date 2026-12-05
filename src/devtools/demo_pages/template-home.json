@@ -29,7 +29,7 @@
               "role": "Επαληθευμένη αγορά",
               "text": "Ο φορτιστής των 65W αντικατέστησε τρία τροφοδοτικά στην τσάντα μου. Ήρθε το επόμενο πρωί στη Θεσσαλονίκη."
             },
-            "type": "testimonial@1"
+            "type": "testimonial@2"
           },
           "1c4cdfc9-9d7f-4b5c-ab70-527edcd08e72-2": {
             "settings": {
@@ -38,7 +38,7 @@
               "role": "Επαληθευμένη αγορά",
               "text": "Η διάφανη θήκη είναι ακόμα διάφανη μετά από τέσσερις μήνες. Την άλλαξα χωρίς κόπο όταν πήρα λάθος μέγεθος."
             },
-            "type": "testimonial@1"
+            "type": "testimonial@2"
           },
           "1c4cdfc9-9d7f-4b5c-ab70-527edcd08e72-3": {
             "settings": {
@@ -47,7 +47,7 @@
               "role": "Πελάτης χονδρικής",
               "text": "Παίρνουμε καλώδια για όλο το γραφείο με τιμές χονδρικής. Τα τιμολόγια πάνε αυτόματα στο myDATA."
             },
-            "type": "testimonial@1"
+            "type": "testimonial@2"
           }
         },
         "settings": {
@@ -71,7 +71,7 @@
               "kind": "shipping",
               "label": "Δωρεάν αποστολή από 50€"
             },
-            "type": "trust_badge@2"
+            "type": "trust_badge@3"
           },
           "26c15d55-ac34-4aba-83bd-e9452bbf76df-2": {
             "settings": {
@@ -79,7 +79,7 @@
               "kind": "custom",
               "label": "Επιστροφές 30 ημερών"
             },
-            "type": "trust_badge@2"
+            "type": "trust_badge@3"
           },
           "26c15d55-ac34-4aba-83bd-e9452bbf76df-3": {
             "settings": {
@@ -87,7 +87,7 @@
               "kind": "custom",
               "label": "Εγγύηση 2 ετών"
             },
-            "type": "trust_badge@2"
+            "type": "trust_badge@3"
           },
           "26c15d55-ac34-4aba-83bd-e9452bbf76df-4": {
             "settings": {
@@ -95,7 +95,7 @@
               "kind": "payment",
               "label": "Ασφαλείς πληρωμές"
             },
-            "type": "trust_badge@2"
+            "type": "trust_badge@3"
           },
           "26c15d55-ac34-4aba-83bd-e9452bbf76df-5": {
             "settings": {
@@ -109,7 +109,7 @@
               "kind": "ai",
               "label": "Έτοιμο για AI agents"
             },
-            "type": "trust_badge@2"
+            "type": "trust_badge@3"
           }
         },
         "settings": {
@@ -368,7 +368,7 @@
               "subheading": "Power banks, φορτιστές GaN και καλώδια που αντέχουν.",
               "product": "{{product:demo-powerbank-20k}}"
             },
-            "type": "hero_slide@2"
+            "type": "hero_slide@3"
           },
           "dec52c57-5926-4c89-ab72-c131b6657dad-2": {
             "settings": {
@@ -381,7 +381,7 @@
               "image": "{{image:hero-audio}}",
               "subheading": "Ακύρωση θορύβου, αυτονομία και εφαρμογή — με αυτή τη σειρά."
             },
-            "type": "hero_slide@2"
+            "type": "hero_slide@3"
           },
           "dec52c57-5926-4c89-ab72-c131b6657dad-3": {
             "settings": {
@@ -394,13 +394,13 @@
               "image": "{{image:hero-protection}}",
               "subheading": "Θήκες και tempered glass για κάθε μοντέλο."
             },
-            "type": "hero_slide@2"
+            "type": "hero_slide@3"
           }
         },
         "settings": {
           "autoplayMs": 6000
         },
-        "type": "hero_carousel@2"
+        "type": "hero_carousel@3"
       }
     },
     "settings": {

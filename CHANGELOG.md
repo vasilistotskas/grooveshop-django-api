@@ -3,6 +3,53 @@
 
 
 
+## v3.289.0 (2026-12-05)
+
+### Bug fixes
+
+* fix(builder): page_in_use names the linking documents in params, not internal keys in its message (#883) ([`7a5ccc2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7a5ccc266044b7e3585c13dee3217f4714d5e84d))
+
+### Continuous integration
+
+* ci(issues): take a merged pull request that links the issue as its close (#903)
+
+GitHub may record a squash merge's close as done by the squash commit,
+whose message carries "Closes #N", instead of by the pull request. The
+workflow read that Commit closer as "pushed without a pull request" and
+reopened issues that had shipped (django #898, media-stream #83,
+storefront #569). A merged pull request in the issue's closing
+references now settles the close as shipped before the timeline is
+read, the same rule the progress page measures by. ([`a0bac24`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0bac24ffbf571375c6e70547a7c2b0c4355b97e))
+
+### Documentation
+
+* docs(devtools): fix seed_demo_store docstring step number and ACP token note (#904) ([`24985d2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/24985d28182dd29153dbbcd79de214c570d92536))
+
+### Features
+
+* feat(builder): the content bands' buttons as button parts (#905) ([`140ec74`](https://github.com/vasilistotskas/grooveshop-django-api/commit/140ec742f383bab04a680d98ad9e463090af4070))
+
+* feat(builder): the content bands' buttons become button parts
+
+Port the storefront's upgrade steps for cta_banner (3 -> 4, its button
+into primaryButton), loyalty_hero (1 -> 2, its two calls to action into
+primaryButton and secondaryButton, sharing hero_showcase's step as
+_TWO_BUTTONS) and features_grid (2 -> 3, its link into seeAllButton and
+the closing card's into promptButton).
+
+PartsUpgrade names each setting it moves by JSON pointer, so it can take
+a key out of an object setting (features_grid's prompt) and keep the
+object's other keys; translations follow as before.
+
+The demo store's about and home pages are upgraded with the upgrade
+itself.
+
+Refs vasilistotskas/grooveshop-storefront-ui-node-nuxt#570 ([`140ec74`](https://github.com/vasilistotskas/grooveshop-django-api/commit/140ec742f383bab04a680d98ad9e463090af4070))
+
+### Testing
+
+* test(builder): pin the storefront sources the content bands' buttons came from ([`140ec74`](https://github.com/vasilistotskas/grooveshop-django-api/commit/140ec742f383bab04a680d98ad9e463090af4070))
+
 ## v3.288.3 (2026-12-03)
 
 ### Bug fixes

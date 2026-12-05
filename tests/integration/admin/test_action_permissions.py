@@ -434,7 +434,7 @@ class TestStoreStaffStillWorkTheirShipments:
         )
         replaced = AcsShipmentFactory.build(
             voucher_no="7000000011",
-            metadata={"replaced_voucher": {"voucher_no": "7000000010"}},
+            metadata={"replaced_vouchers": [{"voucher_no": "7000000010"}]},
         )
 
         with patch(

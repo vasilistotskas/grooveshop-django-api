@@ -938,9 +938,10 @@ class AcsShipmentAdmin(BaseModelAdmin):
             description=_(
                 "Use when staff shipped the parcel under a voucher made in "
                 "the ACS portal instead of the voucher this shipment holds. "
-                "The shipment switches to the portal voucher and our unused "
-                "voucher is deleted at ACS. Allowed only while our voucher "
-                "is on no pickup list."
+                "The shipment switches to the portal voucher and asks ACS to "
+                "delete our unused voucher; if ACS does not, it is listed "
+                "among the vouchers matching no order. Allowed only while our "
+                "voucher is on no pickup list."
             ),
             form_class=AdoptVoucherForm,
         ),
@@ -962,9 +963,15 @@ class AcsShipmentAdmin(BaseModelAdmin):
         except AcsError as exc:
             self.message_user(request, str(exc), messages.ERROR)
         else:
-            old_voucher = (replaced.metadata or {}).get(
-                "replaced_voucher", {}
-            ).get("voucher_no") or ""
+            replaced_history = (replaced.metadata or {}).get(
+                "replaced_vouchers"
+            ) or []
+            last_replaced = (
+                replaced_history[-1]
+                if replaced_history and isinstance(replaced_history[-1], dict)
+                else {}
+            )
+            old_voucher = last_replaced.get("voucher_no") or ""
             self.message_user(
                 request,
                 _("Voucher %(old)s replaced with %(new)s.")

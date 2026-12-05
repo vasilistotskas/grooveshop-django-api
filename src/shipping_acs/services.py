@@ -73,6 +73,8 @@ from tenant.credentials import tenant_site_name
 from tenant.staff_actors import staff_id
 
 if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
     from order.models.order import Order
     from shipping_acs.models import AcsCodPayout
 
@@ -1916,10 +1918,14 @@ class AcsService:
             | Q(metadata__multipart_vouchers__contains=[voucher_no])
             | Q(metadata__previous_vouchers__contains=[voucher_no])
             | Q(metadata__orphan_vouchers__contains=[voucher_no])
-            | Q(metadata__replaced_voucher__voucher_no=voucher_no)
             | Q(
-                metadata__replaced_voucher__multipart_vouchers__contains=[
-                    voucher_no
+                metadata__replaced_vouchers__contains=[
+                    {"voucher_no": voucher_no}
+                ]
+            )
+            | Q(
+                metadata__replaced_vouchers__contains=[
+                    {"multipart_vouchers": [voucher_no]}
                 ]
             )
         )
@@ -1999,6 +2005,7 @@ class AcsService:
         voucher_no: str,
         *,
         confirmed_by_hand: str,
+        same_recipient_candidates: QuerySet[AcsShipment],
     ) -> str:
         """Which answer confirms that the voucher is this order's.
 
@@ -2013,19 +2020,18 @@ class AcsService:
         Then it must be this order's, and the only automatic yes is the
         summary's ``recipient`` equal to the ``Recipient_Name`` the lost
         request sent (:meth:`_recipient_sent`), without accents, case or
-        extra spaces, when no other waiting shipment of the store sent the
-        same name (two orders for one person: the name cannot tell them
-        apart). The manual documents no format for ``recipient``: its
-        example response is "ενδεικτικό" and every personal value in it is
-        masked (``"recipient": "XXXXXXXXXX"``, like the request's own
+        extra spaces, when no other shipment in
+        ``same_recipient_candidates`` sent the same name (two orders for
+        one person: the name cannot tell them apart). The manual
+        documents no format for ``recipient``: its example response is
+        "ενδεικτικό" and every personal value in it is masked
+        (``"recipient": "XXXXXXXXXX"``, like the request's own
         credentials). Everything else (a different or masked name, a
         summary without a recipient, a voucher known only from a refused
         pickup list, which says nothing of WHICH order, or a name another
-        waiting order shares) needs a staff member's written confirmation
-        (``confirmed_by_hand``), recorded on the order.
+        candidate order shares) needs a staff member's written
+        confirmation (``confirmed_by_hand``), recorded on the order.
         """
-        from shipping_acs.attention import voucher_requests_waiting
-
         try:
             summary = client.tracking_summary(voucher_no)
         except AcsRetryableError:
@@ -2098,15 +2104,15 @@ class AcsService:
             )
         twins = sorted(
             other.order_id
-            for other in voucher_requests_waiting()
-            .exclude(pk=shipment.pk)
-            .select_related("order")
+            for other in same_recipient_candidates.exclude(
+                pk=shipment.pk
+            ).select_related("order")
             if _comparable(cls._recipient_sent(other)) == sent
         )
         if twins:
             raise AcsVoucherResolutionError(
                 gettext(
-                    "Order %(orders)s also waits for a voucher for the same "
+                    "Order %(orders)s also has a shipment for the same "
                     "recipient, so the name cannot tell which order voucher "
                     "%(voucher)s is for. If you checked in the ACS portal "
                     "that it is this order's parcel, try again and write how "
@@ -2137,6 +2143,9 @@ class AcsService:
         a concurrent adopt of the same number is answered with the same
         refusal, never an ``IntegrityError``.
         """
+        from order.models.history import OrderHistory
+        from shipping_acs.attention import voucher_requests_waiting
+
         voucher_no = voucher_no.strip()
         current = AcsShipment.objects.select_related("order").get(
             pk=shipment.pk
@@ -2148,7 +2157,11 @@ class AcsService:
 
         client = AcsClient()
         confirmed_by = cls._confirm_voucher_at_acs(
-            client, current, voucher_no, confirmed_by_hand=confirmed_by_hand
+            client,
+            current,
+            voucher_no,
+            confirmed_by_hand=confirmed_by_hand,
+            same_recipient_candidates=voucher_requests_waiting(),
         )
 
         children = cls._fetch_multipart_vouchers(
@@ -2195,27 +2208,26 @@ class AcsService:
                     shipment=fresh,
                     user=user,
                 )
+                order = fresh.order
+                OrderHistory.log_note(
+                    order=order,
+                    note=(
+                        f"ACS voucher {voucher_no} adopted by staff for the "
+                        "voucher request of unknown outcome; no new voucher "
+                        "was requested."
+                        + (
+                            f" Confirmed by hand: {confirmed_by_hand.strip()}"
+                            if confirmed_by == "staff"
+                            else ""
+                        )
+                    ),
+                )
+                order.add_tracking_info(voucher_no, "acs")
         except IntegrityError as exc:
             # Another shipment saved the number after the check above
             # (``voucher_no`` is unique).
             raise cls._duplicate_voucher_error(voucher_no) from exc
 
-        from order.models.history import OrderHistory
-
-        order = fresh.order
-        OrderHistory.log_note(
-            order=order,
-            note=(
-                f"ACS voucher {voucher_no} adopted by staff for the voucher "
-                "request of unknown outcome; no new voucher was requested."
-                + (
-                    f" Confirmed by hand: {confirmed_by_hand.strip()}"
-                    if confirmed_by == "staff"
-                    else ""
-                )
-            ),
-        )
-        order.add_tracking_info(voucher_no, "acs")
         cls._advance_pending_order_to_processing(order)
         return fresh
 
@@ -2285,6 +2297,26 @@ class AcsService:
                 )
                 % {"voucher": voucher_no}
             )
+        metadata = shipment.metadata or {}
+        retired: set[str] = {
+            str(n) for n in (metadata.get("orphan_vouchers") or []) if n
+        }
+        for record in metadata.get("replaced_vouchers") or []:
+            if not isinstance(record, dict):
+                continue
+            if record.get("voucher_no"):
+                retired.add(str(record["voucher_no"]))
+            for child in record.get("multipart_vouchers") or []:
+                if child:
+                    retired.add(str(child))
+        if voucher_no in retired:
+            raise AcsVoucherResolutionError(
+                gettext(
+                    "Voucher %(voucher)s was already retired from this "
+                    "shipment and cannot be used again."
+                )
+                % {"voucher": voucher_no}
+            )
         cls._refuse_a_voucher_held_elsewhere(voucher_no, shipment.pk)
 
     @classmethod
@@ -2303,11 +2335,19 @@ class AcsService:
         pickup list, not canceled, order still needs a voucher, no mint or
         cancel claim in flight). Every check runs before any ACS call and
         again under :func:`lock_with_order`. The swap commits first with our
-        replaced number recorded on ``metadata["orphan_vouchers"]``; only
-        after the commit is ACS asked to delete our old voucher through
+        replaced number recorded on ``metadata["orphan_vouchers"]`` and
+        appended to ``metadata["replaced_vouchers"]``, updating the order's
+        tracking number and note in the same transaction; only after the
+        commit is ACS asked to delete our old voucher through
         :meth:`_delete_unused_voucher`, so a refused delete never fails the
         replace and records the old number as ``REFUSED_DELETE`` for staff.
         """
+        from order.models.history import OrderHistory
+        from shipping_acs.attention import (
+            needs_no_voucher_q,
+            voucher_request_unknown_q,
+        )
+
         voucher_no = voucher_no.strip()
         current = AcsShipment.objects.select_related("order").get(
             pk=shipment.pk
@@ -2315,8 +2355,25 @@ class AcsService:
         cls._require_replaceable_voucher(current, voucher_no)
 
         client = AcsClient()
+        same_recipient_candidates = (
+            AcsShipment.objects.real()
+            .filter(
+                voucher_request_unknown_q()
+                | Q(
+                    shipment_state__in=[
+                        AcsShipmentState.NEW,
+                        AcsShipmentState.PENDING_CREATION,
+                    ]
+                )
+            )
+            .exclude(needs_no_voucher_q())
+        )
         confirmed_by = cls._confirm_voucher_at_acs(
-            client, current, voucher_no, confirmed_by_hand=confirmed_by_hand
+            client,
+            current,
+            voucher_no,
+            confirmed_by_hand=confirmed_by_hand,
+            same_recipient_candidates=same_recipient_candidates,
         )
         children = cls._fetch_multipart_vouchers(
             client, voucher_no, item_quantity=current.item_quantity
@@ -2339,18 +2396,24 @@ class AcsService:
                 if our_number not in orphans:
                     orphans.append(our_number)
                 metadata["orphan_vouchers"] = orphans
-                metadata["replaced_voucher"] = {
-                    "voucher_no": our_number,
-                    # Deleting the main voucher at ACS deletes its children
-                    # too (ACS manual, ACS_Delete_Voucher), but until it does
-                    # they are ours and this order's.
-                    "multipart_vouchers": list(
-                        metadata.get("multipart_vouchers") or []
-                    ),
-                    "replaced_at": timezone.now().isoformat(),
-                    "replaced_by_id": staff_id(user),
-                    "confirmed_by": confirmed_by,
-                }
+                replaced_vouchers = list(
+                    metadata.get("replaced_vouchers") or []
+                )
+                replaced_vouchers.append(
+                    {
+                        "voucher_no": our_number,
+                        # Deleting the main voucher at ACS deletes its children
+                        # too (ACS manual, ACS_Delete_Voucher), but until it does
+                        # they are ours and this order's.
+                        "multipart_vouchers": list(
+                            metadata.get("multipart_vouchers") or []
+                        ),
+                        "replaced_at": timezone.now().isoformat(),
+                        "replaced_by_id": staff_id(user),
+                        "confirmed_by": confirmed_by,
+                    }
+                )
+                metadata["replaced_vouchers"] = replaced_vouchers
                 metadata["multipart_vouchers"] = children
                 fresh.voucher_no = voucher_no
                 fresh.shipment_state = AcsShipmentState.NEW
@@ -2373,30 +2436,25 @@ class AcsService:
                     shipment=fresh,
                     user=user,
                 )
+                OrderHistory.log_note(
+                    order=fresh.order,
+                    note=(
+                        f"ACS voucher {our_number} replaced by staff with "
+                        f"portal voucher {voucher_no}."
+                        + (
+                            f" Confirmed by hand: {confirmed_by_hand.strip()}"
+                            if confirmed_by == "staff"
+                            else ""
+                        )
+                    ),
+                )
+                fresh.order.add_tracking_info(voucher_no, "acs")
         except IntegrityError as exc:
             raise cls._duplicate_voucher_error(voucher_no) from exc
 
-        order = fresh.order
-        fresh = cls._delete_unused_voucher(
+        return cls._delete_unused_voucher(
             client, fresh, our_number, pickup_date
         )
-
-        from order.models.history import OrderHistory
-
-        OrderHistory.log_note(
-            order=order,
-            note=(
-                f"ACS voucher {our_number} replaced by staff with portal "
-                f"voucher {voucher_no}."
-                + (
-                    f" Confirmed by hand: {confirmed_by_hand.strip()}"
-                    if confirmed_by == "staff"
-                    else ""
-                )
-            ),
-        )
-        order.add_tracking_info(voucher_no, "acs")
-        return fresh
 
     @staticmethod
     def _settle_unrecognised_vouchers(
@@ -2637,9 +2695,10 @@ class AcsService:
         row staff had marked CHECKED is reopened then: they judged it
         without knowing it is ours and that ACS will not delete it, so it
         may be a live, billed voucher nobody is acting on. A row resolved
+        as ADOPTED is reopened too: a later replace retired it and ACS
+        refused to delete it, so no shipment uses it now. A row resolved
         as DELETED (dead at ACS, which is why our delete is refused now)
-        or ADOPTED (a shipment uses it) keeps its resolution and gains the
-        link only.
+        keeps its resolution and gains the link only.
         """
         now = timezone.now()
         first_time: list[str] = []
@@ -2660,13 +2719,14 @@ class AcsService:
                 elif source == AcsUnrecognisedVoucherSource.REFUSED_DELETE:
                     row.source = source
                     row.duplicate_of = duplicate_of
-                    if (
-                        row.resolution
-                        == AcsUnrecognisedVoucherResolution.CHECKED
+                    if row.resolution in (
+                        AcsUnrecognisedVoucherResolution.CHECKED,
+                        AcsUnrecognisedVoucherResolution.ADOPTED,
                     ):
                         row.resolved_at = None
                         row.resolution = ""
                         row.resolved_by_id = None
+                        row.shipment = None
                     row.save(
                         update_fields=[
                             "source",
@@ -2674,6 +2734,7 @@ class AcsService:
                             "resolved_at",
                             "resolution",
                             "resolved_by_id",
+                            "shipment",
                             "updated_at",
                         ]
                     )
@@ -3385,16 +3446,27 @@ class AcsService:
             shipment.refresh_from_db()
             return shipment
 
+        polled_voucher = shipment.voucher_no
+
         # --- Phase 2: ACS API calls, outside any transaction ---
         client = AcsClient()
-        summary = client.tracking_summary(shipment.voucher_no)
-        details = client.tracking_details(shipment.voucher_no)
+        summary = client.tracking_summary(polled_voucher)
+        details = client.tracking_details(polled_voucher)
 
         # --- Phase 3: persist atomically ---
         with transaction.atomic():
             shipment = lock_with_order(
                 AcsShipment.objects.filter(pk=shipment.pk)
             )
+            if shipment.voucher_no != polled_voucher:
+                logger.info(
+                    "poll_shipment_tracking: shipment=%s voucher changed "
+                    "from %s to %s during poll — skipping stale answer.",
+                    shipment.pk,
+                    polled_voucher,
+                    shipment.voucher_no,
+                )
+                return shipment
 
             old_state = AcsShipmentState(shipment.shipment_state)
             new_state = AcsShipmentState.from_tracking_summary(

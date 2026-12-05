@@ -10255,8 +10255,8 @@ msgid "Order %(order_id)s: unexpected error (%(error)s) — check logs"
 msgstr "Order %(order_id)s: unexpected error (%(error)s) — check logs"
 
 #, python-format
-msgid "Order %(orders)s also waits for a voucher for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
-msgstr "Order %(orders)s also waits for a voucher for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
+msgid "Order %(orders)s also has a shipment for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
+msgstr "Order %(orders)s also has a shipment for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
 
 msgid "Order & Locker"
 msgstr "Order & Locker"
@@ -16778,8 +16778,8 @@ msgstr "Use the code at checkout before it expires — any unused balance is los
 msgid "Use the original"
 msgstr "Use the original"
 
-msgid "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and our unused voucher is deleted at ACS. Allowed only while our voucher is on no pickup list."
-msgstr "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and our unused voucher is deleted at ACS. Allowed only while our voucher is on no pickup list."
+msgid "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and asks ACS to delete our unused voucher; if ACS does not, it is listed among the vouchers matching no order. Allowed only while our voucher is on no pickup list."
+msgstr "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and asks ACS to delete our unused voucher; if ACS does not, it is listed among the vouchers matching no order. Allowed only while our voucher is on no pickup list."
 
 msgid "Used Tags"
 msgstr "Used Tags"
@@ -17227,6 +17227,10 @@ msgstr "Voucher %(voucher)s may be the lost voucher of order %(orders)s, whose v
 #, python-format
 msgid "Voucher %(voucher)s now belongs to a shipment: cancel it from that shipment instead."
 msgstr "Voucher %(voucher)s now belongs to a shipment: cancel it from that shipment instead."
+
+#, python-format
+msgid "Voucher %(voucher)s was already retired from this shipment and cannot be used again."
+msgstr "Voucher %(voucher)s was already retired from this shipment and cannot be used again."
 
 #, python-format
 msgid "Voucher %(voucher)s was deleted at ACS."

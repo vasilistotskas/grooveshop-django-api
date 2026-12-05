@@ -218,7 +218,10 @@ and says which file holds each § number used here.
 - Polling: `poll_shipment_tracking` runs in two phases (read,
   no lock; API call, no transaction; persist under the order's and the
   shipment's row locks) — survives slow ACS responses without
-  losing `last_polled_at`. The persist writes the order (a status
+  losing `last_polled_at`. If `voucher_no` changed while the ACS calls
+  were in flight (a replace, a re-mint), the persist skips the write and
+  returns the fresh row so an old voucher's answer never lands on the new
+  one. The persist writes the order (a status
   change, or the cancel of an order whose shipment was canceled before
   it left), so it locks the order first
   (`shipping.locks.lock_with_order`, [§5](shipping.md)): locking the
@@ -257,20 +260,26 @@ and says which file holds each § number used here.
     a voucher (`needs_no_voucher` is false); no mint claim
     (`mint_started_at`) or cancel claim (`cancel_started_at`) is in flight
     (reusing `_MINT_CLAIM_TTL_SECONDS`); the portal number differs from
-    the shipment's own and belongs to no other shipment
-    (`_refuse_a_voucher_held_elsewhere`); and `_confirm_voucher_at_acs`
-    confirms it as this order's (by ACS tracking summary recipient match,
-    or by staff's written hand confirmation).
+    the shipment's own, was not already retired by this shipment
+    (`metadata["orphan_vouchers"]` or `metadata["replaced_vouchers"]`), and
+    belongs to no other shipment (`_refuse_a_voucher_held_elsewhere`); and
+    `_confirm_voucher_at_acs` confirms it as this order's (by ACS tracking
+    summary recipient match with no other waiting or unpicked `NEW` /
+    `PENDING_CREATION` shipment sharing that recipient, or by staff's
+    written hand confirmation).
   - **Order of steps and why (swap first, then delete)**:
     1. Run the checks, then outside any transaction call
        `_confirm_voucher_at_acs` and fetch multipart children when
        `item_quantity > 1`.
     2. Under `lock_with_order`, repeat every check, switch `voucher_no`
        (and `multipart_vouchers`) to the portal number with state `NEW`,
-       append our replaced number to `metadata["orphan_vouchers"]`, record
-       `metadata["replaced_voucher"]` (`voucher_no`, its `multipart_vouchers`,
-       `replaced_at`, `replaced_by_id`, `confirmed_by`), settle open unrecognised rows
-       for the portal number and its children as `ADOPTED`, and commit
+       append our replaced number to `metadata["orphan_vouchers"]`, append
+       a record to `metadata["replaced_vouchers"]` (`voucher_no`, its
+       `multipart_vouchers`, `replaced_at`, `replaced_by_id`,
+       `confirmed_by`), settle open unrecognised rows for the portal number
+       and its children as `ADOPTED`, write an `OrderHistory` note naming
+       both numbers (and any hand confirmation), call
+       `Order.add_tracking_info(portal_number, "acs")`, and commit
        (catching `IntegrityError` as the same refusal).
     3. After the commit, ask ACS to delete our replaced voucher through
        `_delete_unused_voucher` (passing the replaced voucher's
@@ -278,14 +287,13 @@ and says which file holds each § number used here.
        Swapping first keeps every ACS call outside a database transaction
        and ensures the shipment records the parcel's real voucher even if
        ACS refuses the delete.
-    4. Write an `OrderHistory` note naming both numbers (and any hand
-       confirmation) and call `Order.add_tracking_info(portal_number, "acs")`.
   - **When ACS refuses the delete**: the replacement still stands, our
     replaced number stays on `metadata["orphan_vouchers"]`, and
     `_delete_unused_voucher` records it as an open `AcsUnrecognisedVoucher`
-    with source `REFUSED_DELETE` tied to the shipment for staff to clear.
+    with source `REFUSED_DELETE` tied to the shipment for staff to clear
+    (reopening a row previously resolved as `CHECKED` or `ADOPTED`).
     When ACS deletes it, our number comes off `orphan_vouchers` and stays
-    recorded in `metadata["replaced_voucher"]`.
+    recorded in `metadata["replaced_vouchers"]`.
 - COD: `reconcile_cod_payouts` runs daily, upserts `AcsCodPayout`
   rows from the ACS COD beneficiary endpoint, and flips
   `Order.payment_status` for matched vouchers. **Wire schema**: the

@@ -353,48 +353,112 @@
         ],
         "blocks": {
           "dec52c57-5926-4c89-ab72-c131b6657dad-1": {
-            "settings": {
-              "ctaLink": {
-                "route": "/products"
+            "blockOrder": [
+              "dec52c57-5926-4c89-ab72-c131b6657dad-1-primaryButton",
+              "dec52c57-5926-4c89-ab72-c131b6657dad-1-secondaryButton",
+              "dec52c57-5926-4c89-ab72-c131b6657dad-1-image"
+            ],
+            "blocks": {
+              "dec52c57-5926-4c89-ab72-c131b6657dad-1-image": {
+                "settings": {
+                  "image": "{{image:hero-charging}}"
+                },
+                "type": "image@1"
               },
-              "ctaText": "Δες τη φόρτιση",
+              "dec52c57-5926-4c89-ab72-c131b6657dad-1-primaryButton": {
+                "settings": {
+                  "label": "Δες τη φόρτιση",
+                  "to": {
+                    "route": "/products"
+                  }
+                },
+                "type": "button@1"
+              },
+              "dec52c57-5926-4c89-ab72-c131b6657dad-1-secondaryButton": {
+                "settings": {
+                  "label": "Οδηγοί αγοράς",
+                  "to": {
+                    "route": "/blog"
+                  }
+                },
+                "type": "button@1"
+              }
+            },
+            "settings": {
               "eyebrow": "Φόρτιση",
               "heading": "Φόρτισε γρήγορα, μία φορά την ημέρα",
-              "image": "{{image:hero-charging}}",
-              "secondaryCtaLink": {
-                "route": "/blog"
-              },
-              "secondaryCtaText": "Οδηγοί αγοράς",
-              "subheading": "Power banks, φορτιστές GaN και καλώδια που αντέχουν.",
-              "product": "{{product:demo-powerbank-20k}}"
+              "product": "{{product:demo-powerbank-20k}}",
+              "subheading": "Power banks, φορτιστές GaN και καλώδια που αντέχουν."
             },
-            "type": "hero_slide@3"
+            "type": "hero_slide@4"
           },
           "dec52c57-5926-4c89-ab72-c131b6657dad-2": {
-            "settings": {
-              "ctaLink": {
-                "route": "/products"
+            "blockOrder": [
+              "dec52c57-5926-4c89-ab72-c131b6657dad-2-primaryButton",
+              "dec52c57-5926-4c89-ab72-c131b6657dad-2-secondaryButton",
+              "dec52c57-5926-4c89-ab72-c131b6657dad-2-image"
+            ],
+            "blocks": {
+              "dec52c57-5926-4c89-ab72-c131b6657dad-2-image": {
+                "settings": {
+                  "image": "{{image:hero-audio}}"
+                },
+                "type": "image@1"
               },
-              "ctaText": "Δες τον ήχο",
+              "dec52c57-5926-4c89-ab72-c131b6657dad-2-primaryButton": {
+                "settings": {
+                  "label": "Δες τον ήχο",
+                  "to": {
+                    "route": "/products"
+                  }
+                },
+                "type": "button@1"
+              },
+              "dec52c57-5926-4c89-ab72-c131b6657dad-2-secondaryButton": {
+                "settings": {},
+                "type": "button@1"
+              }
+            },
+            "settings": {
               "eyebrow": "Ήχος",
               "heading": "Ακουστικά που κάθονται σωστά",
-              "image": "{{image:hero-audio}}",
               "subheading": "Ακύρωση θορύβου, αυτονομία και εφαρμογή — με αυτή τη σειρά."
             },
-            "type": "hero_slide@3"
+            "type": "hero_slide@4"
           },
           "dec52c57-5926-4c89-ab72-c131b6657dad-3": {
-            "settings": {
-              "ctaLink": {
-                "route": "/products"
+            "blockOrder": [
+              "dec52c57-5926-4c89-ab72-c131b6657dad-3-primaryButton",
+              "dec52c57-5926-4c89-ab72-c131b6657dad-3-secondaryButton",
+              "dec52c57-5926-4c89-ab72-c131b6657dad-3-image"
+            ],
+            "blocks": {
+              "dec52c57-5926-4c89-ab72-c131b6657dad-3-image": {
+                "settings": {
+                  "image": "{{image:hero-protection}}"
+                },
+                "type": "image@1"
               },
-              "ctaText": "Δες την προστασία",
+              "dec52c57-5926-4c89-ab72-c131b6657dad-3-primaryButton": {
+                "settings": {
+                  "label": "Δες την προστασία",
+                  "to": {
+                    "route": "/products"
+                  }
+                },
+                "type": "button@1"
+              },
+              "dec52c57-5926-4c89-ab72-c131b6657dad-3-secondaryButton": {
+                "settings": {},
+                "type": "button@1"
+              }
+            },
+            "settings": {
               "eyebrow": "Προστασία",
               "heading": "Κράτα το καινούργιο, καινούργιο",
-              "image": "{{image:hero-protection}}",
               "subheading": "Θήκες και tempered glass για κάθε μοντέλο."
             },
-            "type": "hero_slide@3"
+            "type": "hero_slide@4"
           }
         },
         "settings": {
@@ -514,23 +578,31 @@
         "/heading": "Shop by category"
       },
       "dec52c57-5926-4c89-ab72-c131b6657dad-1": {
-        "/ctaText": "Shop charging",
         "/eyebrow": "Charging",
         "/heading": "Charge fast, once a day",
-        "/secondaryCtaText": "Buying guides",
         "/subheading": "Power banks, GaN chargers and cables that last."
       },
+      "dec52c57-5926-4c89-ab72-c131b6657dad-1-primaryButton": {
+        "/label": "Shop charging"
+      },
+      "dec52c57-5926-4c89-ab72-c131b6657dad-1-secondaryButton": {
+        "/label": "Buying guides"
+      },
       "dec52c57-5926-4c89-ab72-c131b6657dad-2": {
-        "/ctaText": "Shop audio",
         "/eyebrow": "Audio",
         "/heading": "Earbuds that actually fit",
         "/subheading": "Noise cancelling, battery and fit — in that order."
       },
+      "dec52c57-5926-4c89-ab72-c131b6657dad-2-primaryButton": {
+        "/label": "Shop audio"
+      },
       "dec52c57-5926-4c89-ab72-c131b6657dad-3": {
-        "/ctaText": "Shop protection",
         "/eyebrow": "Protection",
         "/heading": "Keep it looking new",
         "/subheading": "Cases and tempered glass for every model."
+      },
+      "dec52c57-5926-4c89-ab72-c131b6657dad-3-primaryButton": {
+        "/label": "Shop protection"
       }
     }
   }

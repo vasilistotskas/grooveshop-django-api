@@ -54,40 +54,52 @@ LEGACY_PRODUCT_ORDERING = {
 }
 
 
+@dataclass(frozen=True, slots=True)
+class UpgradePart:
+    """One static part a :class:`PartsUpgrade` makes: its block at the
+    version current when the step was written, which of the node's settings
+    each of its own settings takes (by pointer), and an optional pointer
+    (``shown_by``) to a boolean setting of the node that controlled whether
+    the part was shown."""
+
+    type: str
+    settings: dict[str, str]
+    shown_by: str | None = None
+
+
 @dataclass(frozen=True)
 class PartsUpgrade:
     """An upgrade that gives a node its static parts (the catalogue's
     ``static``): each part, by slot, is made under its derived id
     (:func:`~builder.storefront.static_child_id`) from the node's settings it
     names, which leave the node; a setting the node does not hold is left out
-    of the part. A language's translations follow them
-    (:func:`upgrade_translations`). The storefront's ``upgradeIntoParts``.
+    of the part. When a part names ``shown_by``, it is made with
+    ``"disabled": True`` unless the node's setting at that pointer held
+    ``True``, and that setting leaves the node like the moved ones. A
+    language's translations follow them (:func:`upgrade_translations`). The
+    storefront's ``upgradeIntoParts``.
 
-    ``parts``: slot -> (the part's ``type@version`` when the step was written,
-    {the part's setting: the node's setting it takes, by pointer:
+    ``parts``: slot -> :class:`UpgradePart` (``type`` as ``<type>@<version>``,
+    ``settings`` mapping each part setting to the node's setting by pointer:
     ``/ctaText``, or ``/prompt/ctaText`` inside an object setting, which keeps
-    its other keys}).
+    its other keys, and optional ``shown_by`` pointer).
     """
 
-    parts: dict[str, tuple[str, dict[str, str]]]
+    parts: dict[str, UpgradePart]
 
     def run(self, node: dict[str, Any], node_id: str) -> dict[str, Any]:
         settings = node["settings"]
         sources = [
             pointers.parse(source)
-            for _, mapping in self.parts.values()
-            for source in mapping.values()
+            for part in self.parts.values()
+            for source in (
+                *part.settings.values(),
+                *((part.shown_by,) if part.shown_by is not None else ()),
+            )
         ]
         made = {
-            static_child_id(node_id, slot): {
-                "type": versioned,
-                "settings": {
-                    to: copy.deepcopy(value)
-                    for to, source in mapping.items()
-                    for value in _held(settings, pointers.parse(source))
-                },
-            }
-            for slot, (versioned, mapping) in self.parts.items()
+            static_child_id(node_id, slot): self._part_node(settings, part)
+            for slot, part in self.parts.items()
         }
         kept = copy.deepcopy(settings)
         for *path, key in sources:
@@ -100,6 +112,22 @@ class PartsUpgrade:
             "blocks": {**(node.get("blocks") or {}), **made},
             "blockOrder": [*(node.get("blockOrder") or []), *made],
         }
+
+    @staticmethod
+    def _part_node(settings: Settings, part: UpgradePart) -> dict[str, Any]:
+        made: dict[str, Any] = {
+            "type": part.type,
+            "settings": {
+                to: copy.deepcopy(value)
+                for to, source in part.settings.items()
+                for value in _held(settings, pointers.parse(source))
+            },
+        }
+        if part.shown_by is not None:
+            held = _held(settings, pointers.parse(part.shown_by))
+            if not (held and held[0] is True):
+                made["disabled"] = True
+        return made
 
 
 def _held(settings: Settings, path: tuple[str, ...]) -> list[Any]:
@@ -338,17 +366,45 @@ def _leave_out_defaults(defaults: dict[str, str | tuple[str, ...]]) -> Upgrade:
 #: A band's "see all" link (``ctaText``, ``ctaLink``) became its ``button``
 #: part, which the band draws as it drew the link.
 _SEE_ALL_BUTTON = PartsUpgrade(
-    {"seeAllButton": ("button@1", {"label": "/ctaText", "to": "/ctaLink"})}
+    {
+        "seeAllButton": UpgradePart(
+            "button@1", {"label": "/ctaText", "to": "/ctaLink"}
+        )
+    }
 )
 
 #: A section's two buttons (``ctaText``/``ctaLink`` and the second's) became
 #: its ``primaryButton`` and ``secondaryButton`` parts.
 _TWO_BUTTONS = PartsUpgrade(
     {
-        "primaryButton": ("button@1", {"label": "/ctaText", "to": "/ctaLink"}),
-        "secondaryButton": (
+        "primaryButton": UpgradePart(
+            "button@1", {"label": "/ctaText", "to": "/ctaLink"}
+        ),
+        "secondaryButton": UpgradePart(
             "button@1",
             {"label": "/secondaryCtaText", "to": "/secondaryCtaLink"},
+        ),
+    }
+)
+
+#: A hero's two buttons and picture became its ``primaryButton``,
+#: ``secondaryButton`` and ``image`` parts.
+_HERO_PARTS = PartsUpgrade(
+    {
+        "primaryButton": UpgradePart(
+            "button@1", {"label": "/ctaText", "to": "/ctaLink"}
+        ),
+        "secondaryButton": UpgradePart(
+            "button@1",
+            {"label": "/secondaryCtaText", "to": "/secondaryCtaLink"},
+        ),
+        "image": UpgradePart(
+            "image@1",
+            {
+                "image": "/image",
+                "mobileImage": "/mobileImage",
+                "decorative": "/imageDecorative",
+            },
         ),
     }
 )
@@ -402,7 +458,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     "product_categories": {
         1: _product_categories(8),
         2: _leave_out_defaults({**_SURFACE, "/layout": ("tiles", "grid")}),
-        3: PartsUpgrade({"seeAllButton": ("button@1", {})}),
+        3: PartsUpgrade({"seeAllButton": UpgradePart("button@1", {})}),
     },
     "offers_preview": {
         1: _offers(3),
@@ -413,8 +469,29 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     "hero_slide": {
         1: _hero_slide,
         2: _leave_out("/imageUrl", "/mobileImageUrl", "/alt"),
+        3: _HERO_PARTS,
     },
-    "hero_showcase": {1: _TWO_BUTTONS},
+    "hero_showcase": {
+        1: _TWO_BUTTONS,
+        2: PartsUpgrade(
+            {
+                "image": UpgradePart(
+                    "image@1",
+                    {
+                        "image": "/image",
+                        "mobileImage": "/mobileImage",
+                        "decorative": "/imageDecorative",
+                        "link": "/imageLink",
+                    },
+                ),
+                "search": UpgradePart(
+                    "search@1",
+                    {"placeholder": "/searchPlaceholder"},
+                    shown_by="/showSearch",
+                ),
+            }
+        ),
+    },
     "loyalty_hero": {1: _TWO_BUTTONS},
     "contact_panel": {1: _title_into_heading},
     "cta_banner": {
@@ -422,7 +499,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
         2: _leave_out_defaults(_SURFACE),
         3: PartsUpgrade(
             {
-                "primaryButton": (
+                "primaryButton": UpgradePart(
                     "button@1",
                     {"label": "/buttonText", "to": "/buttonLink"},
                 )
@@ -435,6 +512,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
             {"/decor": "none", "/align": "center", "/theme": "auto"}
         ),
         3: _leave_out("/imageUrl", "/mobileImageUrl", "/imageAlt"),
+        4: _HERO_PARTS,
     },
     "media_text": {
         1: _title_into_heading,
@@ -467,11 +545,11 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
         1: _leave_out_defaults({**_SURFACE, "/decor": "none"}),
         2: PartsUpgrade(
             {
-                "seeAllButton": (
+                "seeAllButton": UpgradePart(
                     "button@1",
                     {"label": "/ctaText", "to": "/ctaLink"},
                 ),
-                "promptButton": (
+                "promptButton": UpgradePart(
                     "button@1",
                     {"label": "/prompt/ctaText", "to": "/prompt/ctaLink"},
                 ),

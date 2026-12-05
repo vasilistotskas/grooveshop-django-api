@@ -205,15 +205,31 @@
       "f21b42d9-8e2d-4a32-8b46-d58e8c5f9cb9": {
         "settings": {
           "body": "Το 2019 ψάχναμε ένα καλώδιο που να αντέχει. Δεν το βρήκαμε, οπότε αρχίσαμε να διαλέγουμε μόνοι μας τι αξίζει να μπει στο συρτάρι.",
-          "ctaLink": {
-            "route": "/products"
-          },
-          "ctaText": "Δες τη γκάμα",
           "decor": "orbs",
-          "image": "{{image:category-accessories}}",
           "heading": "Ξεκινήσαμε από ένα συρτάρι με καλώδια"
         },
-        "type": "media_text@4"
+        "type": "media_text@5",
+        "blocks": {
+          "f21b42d9-8e2d-4a32-8b46-d58e8c5f9cb9-image": {
+            "type": "image@1",
+            "settings": {
+              "image": "{{image:category-accessories}}"
+            }
+          },
+          "f21b42d9-8e2d-4a32-8b46-d58e8c5f9cb9-primaryButton": {
+            "type": "button@1",
+            "settings": {
+              "label": "Δες τη γκάμα",
+              "to": {
+                "route": "/products"
+              }
+            }
+          }
+        },
+        "blockOrder": [
+          "f21b42d9-8e2d-4a32-8b46-d58e8c5f9cb9-image",
+          "f21b42d9-8e2d-4a32-8b46-d58e8c5f9cb9-primaryButton"
+        ]
       },
       "ff8b5710-dfe2-4a69-b935-374dbc4067b6": {
         "settings": {
@@ -298,11 +314,13 @@
       },
       "f21b42d9-8e2d-4a32-8b46-d58e8c5f9cb9": {
         "/heading": "It started with a drawer full of cables",
-        "/body": "In 2019 we went looking for a cable that would last. We could not find one, so we started picking for ourselves what deserved a place in the drawer.",
-        "/ctaText": "See the range"
+        "/body": "In 2019 we went looking for a cable that would last. We could not find one, so we started picking for ourselves what deserved a place in the drawer."
       },
       "ff8b5710-dfe2-4a69-b935-374dbc4067b6": {
         "/content": "<h2>Get in touch</h2><p>Send us a message through the contact form for anything you need.</p>"
+      },
+      "f21b42d9-8e2d-4a32-8b46-d58e8c5f9cb9-primaryButton": {
+        "/label": "See the range"
       }
     }
   }

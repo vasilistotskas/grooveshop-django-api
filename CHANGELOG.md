@@ -3,6 +3,51 @@
 
 
 
+## v3.289.1 (2026-12-05)
+
+### Bug fixes
+
+* fix(devtools): store no demo photograph when an asset is missing; docs and tests
+
+seed_pages reads every photograph before storing any, so a missing asset writes nothing. The demo pages doc names {{image:key}} and the write order; accepts_content is tested on a real store; media_services keeps its migration-only helpers private and the lock-order text names what still takes the locks. ([`b9619ef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9619ef8a055c45b156ae74bf770cb62f501eebf))
+
+* fix(builder): refuse to restore a rewrite run of a command this release no longer has
+
+A run of migrate_builder_media holds the URL image settings no block reads any more; restoring it would put that content back with no validation. builder_rewrite_backups --restore now refuses such a run, names its command and points at --delete. ([`b9619ef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9619ef8a055c45b156ae74bf770cb62f501eebf))
+
+### Refactoring
+
+* refactor(builder): remove the image move commands and their vendored fields (#906) ([`b9619ef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9619ef8a055c45b156ae74bf770cb62f501eebf))
+
+* refactor(builder): remove the image move commands and their vendored fields
+
+migrate_builder_media and import_builder_media moved every stored image URL
+of every store into the media library; that move is done on staging and
+production, and a second dry run finds nothing. Remove both commands,
+builder.media_migration, the vendored legacy_image_fields.json with its
+upstream source and lock entry, and their tests. import_url now stores
+directly (store_import and fill_alt served only the commands). The docs
+drop the section on images named by URL. ([`b9619ef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9619ef8a055c45b156ae74bf770cb62f501eebf))
+
+* refactor(devtools): seed the demo pages' photographs as library images
+
+The demo pages named their photographs by path, which the storefront's
+image blocks no longer accept once their URL settings go. Each page now
+names a committed asset as {{image:key}}; seed_pages puts it in the
+store's media library with its alt text (media_services.store_file) and
+writes the asset's id. A store whose pages someone changed gets no
+library image (seeding.accepts_content). ([`b9619ef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9619ef8a055c45b156ae74bf770cb62f501eebf))
+
+* refactor(builder): drop the rewrite decisions only the removed command used
+
+Leave.decided, Leave.used and Run.decisions were filled only by the media move's decisions file. REWRITE_COMMANDS is now the registry Run checks at construction as well as on restore. The demo About page's gallery captions fit their photographs. ([`b9619ef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9619ef8a055c45b156ae74bf770cb62f501eebf))
+
+### Testing
+
+* test(devtools): pass each demo photograph to _library_image; drop a test that could not hold
+
+_library_image takes the bytes and alt text seed_pages read first, with no second path that reads them itself. The named-checkpoint case of accepts_content validated the seeded home against the fixture catalogue, which has none of its blocks. ([`b9619ef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9619ef8a055c45b156ae74bf770cb62f501eebf))
+
 ## v3.289.0 (2026-12-05)
 
 ### Bug fixes

@@ -1440,27 +1440,16 @@ def _image_keys(value) -> set[str]:
     return _placeholders(value, _IMAGE_RE)
 
 
-def _library_image(
-    key: str,
-    *,
-    data: bytes | None = None,
-    alt: dict[str, str] | None = None,
-) -> int:
-    """The id of demo photograph *key* in this store's media library, put
-    there with its alt text (``PAGE_IMAGE_ALT``) the first time: the
+def _library_image(key: str, data: bytes, alt: dict[str, str]) -> int:
+    """The id of demo photograph *key* (its bytes *data*) in this store's
+    media library, put there with its alt text *alt* the first time: the
     library knows a file it holds by its content."""
     from django.core.files.uploadedfile import SimpleUploadedFile
 
     from builder import media_services
 
-    upload = SimpleUploadedFile(
-        f"{key}.avif",
-        asset_bytes(key) if data is None else data,
-        content_type="image/avif",
-    )
-    return media_services.store_file(
-        upload, alt=PAGE_IMAGE_ALT[key] if alt is None else alt
-    ).asset.pk
+    upload = SimpleUploadedFile(f"{key}.avif", data, content_type="image/avif")
+    return media_services.store_file(upload, alt=alt).asset.pk
 
 
 def seed_pages() -> dict[str, int]:
@@ -1497,8 +1486,7 @@ def seed_pages() -> dict[str, int]:
         (key, asset_bytes(key), PAGE_IMAGE_ALT[key]) for key in image_keys
     ]
     image_ids = {
-        key: _library_image(key, data=data, alt=alt)
-        for key, data, alt in uploads
+        key: _library_image(key, data, alt) for key, data, alt in uploads
     }
     resolved = [
         seeding.Seed(

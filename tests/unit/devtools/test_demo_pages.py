@@ -161,7 +161,7 @@ class TestSeedPages:
             mock.patch.object(
                 demo_store,
                 "_library_image",
-                side_effect=lambda key, **_kwargs: IMAGE_IDS[key],
+                side_effect=lambda key, _data, _alt: IMAGE_IDS[key],
             ) as library,
         ):
             captured["library"] = library
@@ -203,8 +203,13 @@ class TestSeedPages:
         assert "seeds" not in written
 
     def test_a_photograph_is_one_library_image_with_its_alt_text(self):
-        first = demo_store._library_image("hero-audio")
-        second = demo_store._library_image("hero-audio")
+        photograph = (
+            "hero-audio",
+            demo_media.asset_bytes("hero-audio"),
+            demo_store.PAGE_IMAGE_ALT["hero-audio"],
+        )
+        first = demo_store._library_image(*photograph)
+        second = demo_store._library_image(*photograph)
 
         assert first == second
         assert MediaAsset.objects.count() == 1

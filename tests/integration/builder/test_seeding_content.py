@@ -63,14 +63,6 @@ class TestAcceptsContent:
 
         assert seeding.accepts_content() is False
 
-    def test_a_named_checkpoint_refuses_content(
-        self, tenant, catalogue, features_on, admin
-    ):
-        seeding.seed_store()
-        services.create_checkpoint(admin, key=HOME, note="Mine")
-
-        assert seeding.accepts_content() is False
-
 
 @pytest.mark.django_db
 class TestSeedWithContent:

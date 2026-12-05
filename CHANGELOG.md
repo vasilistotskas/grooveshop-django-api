@@ -3,6 +3,45 @@
 
 
 
+## v3.289.3 (2026-12-05)
+
+### Chores
+
+* chore(builder): copy the storefront's catalogues and upgrade cases at its new hero versions ([`32ceace`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ceacedf9945c1e2bd811b8da420b7c4ac5e27f))
+
+* chore(builder): pin the synced storefront sources at its merged hero parts ([`32ceace`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ceacedf9945c1e2bd811b8da420b7c4ac5e27f))
+
+### Continuous integration
+
+* ci(deps): bump astral-sh/setup-uv (#885)
+
+Bumps the actions-minor-patch group with 1 update: [astral-sh/setup-uv](https://github.com/astral-sh/setup-uv).
+
+
+Updates `astral-sh/setup-uv` from 10.3.3 to 10.4.0
+- [Release notes](https://github.com/astral-sh/setup-uv/releases)
+- [Commits](https://github.com/astral-sh/setup-uv/compare/68559e99cc807c1eb7e9238fd43a15bba460eec2...1db35dd8eee11c5894872e0b383ae6c406cf738d)
+
+---
+updated-dependencies:
+- dependency-name: astral-sh/setup-uv
+  dependency-version: 10.4.0
+  dependency-type: direct:production
+  update-type: version-update:semver-minor
+  dependency-group: actions-minor-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>
+Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com> ([`db51af4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db51af4688fe36b77905a03ad068784a070762e7))
+
+### Refactoring
+
+* refactor(builder): sync the storefront's hero parts and port their upgrade steps (#909) ([`32ceace`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ceacedf9945c1e2bd811b8da420b7c4ac5e27f))
+
+* refactor(builder): port the storefront's hero part upgrades, shownBy included ([`32ceace`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ceacedf9945c1e2bd811b8da420b7c4ac5e27f))
+
+* refactor(builder): an upgrade part always names its settings ([`32ceace`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ceacedf9945c1e2bd811b8da420b7c4ac5e27f))
+
 ## v3.289.2 (2026-12-05)
 
 ### Bug fixes

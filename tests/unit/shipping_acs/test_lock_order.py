@@ -150,6 +150,23 @@ def test_adopting_a_voucher():
     assert locks[:2] == ORDER_THEN_SHIPMENT
 
 
+def test_replacing_a_voucher():
+    shipment = AcsShipmentFactory(
+        order=_order(),
+        voucher_no="7227890001",
+        shipment_state=AcsShipmentState.NEW,
+    )
+
+    with patch.object(
+        AcsService, "_confirm_voucher_at_acs", return_value="acs"
+    ):
+        locks = _locks(
+            lambda: AcsService.replace_voucher(shipment, VOUCHER, user=None)
+        )
+
+    assert locks[:2] == ORDER_THEN_SHIPMENT
+
+
 def test_requesting_a_voucher_again():
     shipment = _unknown()
 

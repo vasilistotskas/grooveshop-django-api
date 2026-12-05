@@ -1073,6 +1073,9 @@ msgstr "A voucher request for order #%(order_id)s sent before its check was reso
 msgid "A voucher request is in progress and voucher %(voucher)s may be its answer. Try again in a few minutes."
 msgstr "A voucher request is in progress and voucher %(voucher)s may be its answer. Try again in a few minutes."
 
+msgid "A voucher request or cancellation for this shipment is already in progress. Try again in a few minutes."
+msgstr "A voucher request or cancellation for this shipment is already in progress. Try again in a few minutes."
+
 msgid "A zone with no regions covers the whole country. A zone with regions covers only those, and its rates replace the whole-country zone's there: give the islands their own price, or no home-delivery rate to stop delivering there. Pickup-point rates belong to the whole-country zone: a pickup point has no region."
 msgstr "A zone with no regions covers the whole country. A zone with regions covers only those, and its rates replace the whole-country zone's there: give the islands their own price, or no home-delivery rate to stop delivering there. Pickup-point rates belong to the whole-country zone: a pickup point has no region."
 
@@ -1216,8 +1219,8 @@ msgid "ACS failure"
 msgstr "ACS failure"
 
 #, python-format
-msgid "ACS gives no recipient for voucher %(voucher)s, so nothing ties it to this order. If you checked in the ACS portal that it is this order's parcel, adopt it again and write how you confirmed it."
-msgstr "ACS gives no recipient for voucher %(voucher)s, so nothing ties it to this order. If you checked in the ACS portal that it is this order's parcel, adopt it again and write how you confirmed it."
+msgid "ACS gives no recipient for voucher %(voucher)s, so nothing ties it to this order. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
+msgstr "ACS gives no recipient for voucher %(voucher)s, so nothing ties it to this order. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
 
 msgid "ACS is asked again after"
 msgstr "ACS is asked again after"
@@ -1256,8 +1259,8 @@ msgid "ACS refused"
 msgstr "ACS refused"
 
 #, python-format
-msgid "ACS reports voucher %(voucher)s for “%(recipient)s”, which does not match the recipient the voucher request sent. If you checked in the ACS portal that it is this order's parcel, adopt it again and write how you confirmed it."
-msgstr "ACS reports voucher %(voucher)s for “%(recipient)s”, which does not match the recipient the voucher request sent. If you checked in the ACS portal that it is this order's parcel, adopt it again and write how you confirmed it."
+msgid "ACS reports voucher %(voucher)s for “%(recipient)s”, which does not match the recipient the voucher request sent. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
+msgstr "ACS reports voucher %(voucher)s for “%(recipient)s”, which does not match the recipient the voucher request sent. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
 
 msgid "ACS shipment"
 msgstr "ACS shipment"
@@ -5003,6 +5006,9 @@ msgstr "Enter the host name without a trailing dot."
 
 msgid "Enter the model ID exactly as the provider names it, without spaces or a URL."
 msgstr "Enter the model ID exactly as the provider names it, without spaces or a URL."
+
+msgid "Enter the portal voucher number."
+msgstr "Enter the portal voucher number."
 
 msgid "Enter the provider's reference of the refund, or, for cash paid back, how it was paid back."
 msgstr "Enter the provider's reference of the refund, or, for cash paid back, how it was paid back."
@@ -10067,6 +10073,10 @@ msgid "Order #%(order)s is canceled or its payment was refunded in full — a vo
 msgstr "Order #%(order)s is canceled or its payment was refunded in full — a voucher would ship an order nobody pays for."
 
 #, python-format
+msgid "Order #%(order)s no longer needs a voucher (the order is canceled or refunded). Cancel the existing voucher instead."
+msgstr "Order #%(order)s no longer needs a voucher (the order is canceled or refunded). Cancel the existing voucher instead."
+
+#, python-format
 msgid "Order #%(order)s no longer needs a voucher (the order or its shipment is canceled). Use “No voucher needed: close”; if ACS holds the lost voucher, delete it there."
 msgstr "Order #%(order)s no longer needs a voucher (the order or its shipment is canceled). Use “No voucher needed: close”; if ACS holds the lost voucher, delete it there."
 
@@ -10245,8 +10255,8 @@ msgid "Order %(order_id)s: unexpected error (%(error)s) — check logs"
 msgstr "Order %(order_id)s: unexpected error (%(error)s) — check logs"
 
 #, python-format
-msgid "Order %(orders)s also waits for a voucher for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, adopt it again and write how you confirmed it."
-msgstr "Order %(orders)s also waits for a voucher for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, adopt it again and write how you confirmed it."
+msgid "Order %(orders)s also waits for a voucher for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
+msgstr "Order %(orders)s also waits for a voucher for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
 
 msgid "Order & Locker"
 msgstr "Order & Locker"
@@ -12486,6 +12496,9 @@ msgstr "Reorder categories"
 
 msgid "Reorder the items from a past order"
 msgstr "Reorder the items from a past order"
+
+msgid "Replace with a portal voucher"
+msgstr "Replace with a portal voucher"
 
 msgid "Replacement for"
 msgstr "Replacement for"
@@ -15984,11 +15997,17 @@ msgstr "This setting is the same in every language."
 msgid "This shipment already has a BoxNow parcel."
 msgstr "This shipment already has a BoxNow parcel."
 
+msgid "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
+msgstr "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
+
 msgid "This shipment is already being worked on. Try again in a few minutes."
 msgstr "This shipment is already being worked on. Try again in a few minutes."
 
 msgid "This shipment is already recorded as received outside ACS."
 msgstr "This shipment is already recorded as received outside ACS."
+
+msgid "This shipment is canceled, so its voucher cannot be replaced. Use “Issue ACS voucher now” if the order still needs a voucher."
+msgstr "This shipment is canceled, so its voucher cannot be replaced. Use “Issue ACS voucher now” if the order still needs a voucher."
 
 msgid "This shipping method does not deliver to the selected region."
 msgstr "This shipping method does not deliver to the selected region."
@@ -16759,6 +16778,9 @@ msgstr "Use the code at checkout before it expires — any unused balance is los
 msgid "Use the original"
 msgstr "Use the original"
 
+msgid "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and our unused voucher is deleted at ACS. Allowed only while our voucher is on no pickup list."
+msgstr "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and our unused voucher is deleted at ACS. Allowed only while our voucher is on no pickup list."
+
 msgid "Used Tags"
 msgstr "Used Tags"
 
@@ -17167,6 +17189,10 @@ msgid "Voucher"
 msgstr "Voucher"
 
 #, python-format
+msgid "Voucher %(old)s replaced with %(new)s."
+msgstr "Voucher %(old)s replaced with %(new)s."
+
+#, python-format
 msgid "Voucher %(voucher)s adopted."
 msgstr "Voucher %(voucher)s adopted."
 
@@ -17175,12 +17201,20 @@ msgid "Voucher %(voucher)s already belongs to another shipment."
 msgstr "Voucher %(voucher)s already belongs to another shipment."
 
 #, python-format
+msgid "Voucher %(voucher)s is already on a pickup list, so ACS can no longer delete it. Contact ACS support if the parcel left under another voucher."
+msgstr "Voucher %(voucher)s is already on a pickup list, so ACS can no longer delete it. Contact ACS support if the parcel left under another voucher."
+
+#, python-format
+msgid "Voucher %(voucher)s is already on this shipment. Enter the portal voucher number instead."
+msgstr "Voucher %(voucher)s is already on this shipment. Enter the portal voucher number instead."
+
+#, python-format
 msgid "Voucher %(voucher)s is already resolved."
 msgstr "Voucher %(voucher)s is already resolved."
 
 #, python-format
-msgid "Voucher %(voucher)s is our own unused voucher for this order that ACS would not delete, and ACS's tracking has nothing to compare. If the ACS portal shows it for this order, adopt it again and write how you confirmed it."
-msgstr "Voucher %(voucher)s is our own unused voucher for this order that ACS would not delete, and ACS's tracking has nothing to compare. If the ACS portal shows it for this order, adopt it again and write how you confirmed it."
+msgid "Voucher %(voucher)s is our own unused voucher for this order that ACS would not delete, and ACS's tracking has nothing to compare. If the ACS portal shows it for this order, try again and write how you confirmed it."
+msgstr "Voucher %(voucher)s is our own unused voucher for this order that ACS would not delete, and ACS's tracking has nothing to compare. If the ACS portal shows it for this order, try again and write how you confirmed it."
 
 #, python-format
 msgid "Voucher %(voucher)s marked as checked."

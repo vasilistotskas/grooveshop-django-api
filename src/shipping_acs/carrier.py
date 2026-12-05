@@ -1207,8 +1207,9 @@ def _order_vouchers(order_ids: list[int]) -> dict[int, set[str]]:
     """Every ACS voucher number each order ever had: the live one, its
     multipart children, those replaced by a re-mint
     (``previous_vouchers``), the unused ones of a lost answer
-    (``orphan_vouchers``) and one staff adopted (``adopted_voucher``). A
-    shipment not yet minted has none."""
+    (``orphan_vouchers``), one staff adopted (``adopted_voucher``) and one
+    replaced with a portal voucher (``replaced_voucher``). A shipment not
+    yet minted has none."""
     from shipping_acs.models import AcsShipment
 
     vouchers: dict[int, set[str]] = {}
@@ -1225,9 +1226,10 @@ def _order_vouchers(order_ids: list[int]) -> dict[int, set[str]]:
             listed = metadata.get(key)
             if isinstance(listed, list):
                 numbers.extend(listed)
-        adopted = metadata.get("adopted_voucher")
-        if isinstance(adopted, dict):
-            numbers.append(adopted.get("voucher_no"))
+        for key in ("adopted_voucher", "replaced_voucher"):
+            entry = metadata.get(key)
+            if isinstance(entry, dict):
+                numbers.append(entry.get("voucher_no"))
         vouchers.setdefault(order_id, set()).update(
             str(number) for number in numbers if number
         )
@@ -1263,6 +1265,7 @@ def _orders_of_vouchers(vouchers: set[str]) -> set[int]:
                 | Q(metadata__previous_vouchers__has_any_keys=rest)
                 | Q(metadata__orphan_vouchers__has_any_keys=rest)
                 | Q(metadata__adopted_voucher__voucher_no__in=rest)
+                | Q(metadata__replaced_voucher__voucher_no__in=rest)
             )
             .values_list("order_id", flat=True)
             .distinct()

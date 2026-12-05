@@ -1173,6 +1173,17 @@ class AcsService:
             )
 
     @classmethod
+    def _claim_in_flight(
+        cls, metadata: dict[str, Any] | None, key: str
+    ) -> float | None:
+        """Age in seconds of a live claim under ``key`` (inside its TTL),
+        or ``None`` when no live claim is held."""
+        age = _claim_age((metadata or {}).get(key))
+        if age is not None and age < cls._MINT_CLAIM_TTL_SECONDS:
+            return age
+        return None
+
+    @classmethod
     def _expired_claim_age(
         cls, order: Order, metadata: dict[str, Any]
     ) -> float | None:
@@ -1647,23 +1658,15 @@ class AcsService:
             # Stamp cancel_started_at so a concurrent caller can detect an
             # in-progress cancel (same TTL as mint_started_at).
             metadata = shipment.metadata or {}
-            started_raw = metadata.get("cancel_started_at")
-            if started_raw:
-                from django.utils.dateparse import parse_datetime
-
-                started = parse_datetime(str(started_raw))
-                if started is not None:
-                    if started.tzinfo is None:
-                        started = timezone.make_aware(started)
-                    age = (timezone.now() - started).total_seconds()
-                    if age < cls._MINT_CLAIM_TTL_SECONDS:
-                        raise AcsBusyError(
-                            alias="ACS_Delete_Voucher",
-                            error_message=(
-                                f"Voucher cancel already in progress for "
-                                f"shipment={shipment.pk} (started {age:.1f}s ago)."
-                            ),
-                        )
+            age = cls._claim_in_flight(metadata, "cancel_started_at")
+            if age is not None:
+                raise AcsBusyError(
+                    alias="ACS_Delete_Voucher",
+                    error_message=(
+                        f"Voucher cancel already in progress for "
+                        f"shipment={shipment.pk} (started {age:.1f}s ago)."
+                    ),
+                )
 
             metadata["cancel_started_at"] = timezone.now().isoformat()
             shipment.metadata = metadata
@@ -1903,28 +1906,52 @@ class AcsService:
         voucher_no: str, *, other_than: int | None = None
     ) -> bool:
         """Whether a shipment carries the number: as its voucher, a child
-        of it, a voucher it had before a re-mint, or a duplicate its own
-        mint made (``metadata`` keys of ``create_voucher_for_order`` and
-        ``reset_shipment_for_remint``)."""
+        of it, a voucher it had before a re-mint or portal replace, or a
+        duplicate its own mint made (``metadata`` keys of
+        ``create_voucher_for_order``, ``reset_shipment_for_remint`` and
+        ``replace_voucher``)."""
         held = (
             Q(voucher_no=voucher_no)
             | Q(metadata__multipart_vouchers__contains=[voucher_no])
             | Q(metadata__previous_vouchers__contains=[voucher_no])
             | Q(metadata__orphan_vouchers__contains=[voucher_no])
+            | Q(metadata__replaced_voucher__voucher_no=voucher_no)
         )
         return AcsShipment.objects.filter(held).exclude(pk=other_than).exists()
+
+    @staticmethod
+    def _duplicate_voucher_error(voucher_no: str) -> AcsVoucherResolutionError:
+        return AcsVoucherResolutionError(
+            gettext("Voucher %(voucher)s already belongs to another shipment.")
+            % {"voucher": voucher_no}
+        )
 
     @classmethod
     def _refuse_a_voucher_held_elsewhere(
         cls, voucher_no: str, shipment_pk: int
     ) -> None:
         if cls._voucher_held_by_a_shipment(voucher_no, other_than=shipment_pk):
-            raise AcsVoucherResolutionError(
-                gettext(
-                    "Voucher %(voucher)s already belongs to another shipment."
-                )
-                % {"voucher": voucher_no}
+            raise cls._duplicate_voucher_error(voucher_no)
+
+    @staticmethod
+    def _fetch_multipart_vouchers(
+        client: AcsClient,
+        voucher_no: str,
+        *,
+        item_quantity: int,
+    ) -> list[str]:
+        """Fetch multipart child vouchers when ``item_quantity > 1``."""
+        if item_quantity <= 1:
+            return []
+        try:
+            return client.get_multipart_vouchers(voucher_no)
+        except AcsAPIError as exc:
+            logger.warning(
+                "ACS_Get_Multipart_Vouchers failed for voucher %s: %s",
+                voucher_no,
+                exc,
             )
+            return []
 
     @staticmethod
     def _recipient_sent(shipment: AcsShipment) -> str:
@@ -2025,8 +2052,7 @@ class AcsService:
                     "Voucher %(voucher)s is our own unused voucher for this "
                     "order that ACS would not delete, and ACS's tracking "
                     "has nothing to compare. If the ACS portal shows it for "
-                    "this order, adopt it again and write how you confirmed "
-                    "it."
+                    "this order, try again and write how you confirmed it."
                 )
                 % {"voucher": voucher_no}
             )
@@ -2048,8 +2074,8 @@ class AcsService:
                 gettext(
                     "ACS gives no recipient for voucher %(voucher)s, so "
                     "nothing ties it to this order. If you checked in the "
-                    "ACS portal that it is this order's parcel, adopt it "
-                    "again and write how you confirmed it."
+                    "ACS portal that it is this order's parcel, try again "
+                    "and write how you confirmed it."
                 )
                 % {"voucher": voucher_no}
             )
@@ -2059,8 +2085,8 @@ class AcsService:
                     "ACS reports voucher %(voucher)s for “%(recipient)s”, "
                     "which does not match the recipient the voucher request "
                     "sent. If you checked in the ACS portal that it is this "
-                    "order's parcel, adopt it again and write how you "
-                    "confirmed it."
+                    "order's parcel, try again and write how you confirmed "
+                    "it."
                 )
                 % {"voucher": voucher_no, "recipient": reported}
             )
@@ -2077,8 +2103,8 @@ class AcsService:
                     "Order %(orders)s also waits for a voucher for the same "
                     "recipient, so the name cannot tell which order voucher "
                     "%(voucher)s is for. If you checked in the ACS portal "
-                    "that it is this order's parcel, adopt it again and "
-                    "write how you confirmed it."
+                    "that it is this order's parcel, try again and write how "
+                    "you confirmed it."
                 )
                 % {
                     "voucher": voucher_no,
@@ -2119,17 +2145,9 @@ class AcsService:
             client, current, voucher_no, confirmed_by_hand=confirmed_by_hand
         )
 
-        children: list[str] = []
-        if current.item_quantity > 1:
-            try:
-                children = client.get_multipart_vouchers(voucher_no)
-            except AcsAPIError as exc:
-                logger.warning(
-                    "ACS_Get_Multipart_Vouchers failed for adopted voucher "
-                    "%s: %s",
-                    voucher_no,
-                    exc,
-                )
+        children = cls._fetch_multipart_vouchers(
+            client, voucher_no, item_quantity=current.item_quantity
+        )
 
         try:
             with transaction.atomic():
@@ -2174,12 +2192,7 @@ class AcsService:
         except IntegrityError as exc:
             # Another shipment saved the number after the check above
             # (``voucher_no`` is unique).
-            raise AcsVoucherResolutionError(
-                gettext(
-                    "Voucher %(voucher)s already belongs to another shipment."
-                )
-                % {"voucher": voucher_no}
-            ) from exc
+            raise cls._duplicate_voucher_error(voucher_no) from exc
 
         from order.models.history import OrderHistory
 
@@ -2198,6 +2211,179 @@ class AcsService:
         )
         order.add_tracking_info(voucher_no, "acs")
         cls._advance_pending_order_to_processing(order)
+        return fresh
+
+    @classmethod
+    def _require_replaceable_voucher(
+        cls, shipment: AcsShipment, voucher_no: str
+    ) -> None:
+        """Refuse unless ``shipment`` holds a replaceable voucher and
+        ``voucher_no`` can replace it."""
+        from shipping_acs.attention import needs_no_voucher
+
+        if not voucher_no:
+            raise AcsVoucherResolutionError(
+                gettext("Enter the portal voucher number.")
+            )
+        if not shipment.voucher_no:
+            raise AcsVoucherResolutionError(
+                gettext(
+                    "This shipment has no voucher to replace yet. Wait for "
+                    "the voucher to be issued, or use “Adopt ACS voucher” if "
+                    "its voucher request has an unknown outcome."
+                )
+            )
+        if shipment.shipment_state == AcsShipmentState.CANCELED:
+            raise AcsVoucherResolutionError(
+                gettext(
+                    "This shipment is canceled, so its voucher cannot be "
+                    "replaced. Use “Issue ACS voucher now” if the order still "
+                    "needs a voucher."
+                )
+            )
+        if not cls.can_cancel_voucher(shipment):
+            raise AcsVoucherResolutionError(
+                gettext(
+                    "Voucher %(voucher)s is already on a pickup list, so ACS "
+                    "can no longer delete it. Contact ACS support if the "
+                    "parcel left under another voucher."
+                )
+                % {"voucher": shipment.voucher_no}
+            )
+        if needs_no_voucher(shipment):
+            raise AcsVoucherResolutionError(
+                gettext(
+                    "Order #%(order)s no longer needs a voucher (the order "
+                    "is canceled or refunded). Cancel the existing voucher "
+                    "instead."
+                )
+                % {"order": shipment.order_id}
+            )
+        if (
+            cls._claim_in_flight(shipment.metadata, "mint_started_at")
+            is not None
+            or cls._claim_in_flight(shipment.metadata, "cancel_started_at")
+            is not None
+        ):
+            raise AcsVoucherResolutionError(
+                gettext(
+                    "A voucher request or cancellation for this shipment is "
+                    "already in progress. Try again in a few minutes."
+                )
+            )
+        if voucher_no == shipment.voucher_no:
+            raise AcsVoucherResolutionError(
+                gettext(
+                    "Voucher %(voucher)s is already on this shipment. Enter "
+                    "the portal voucher number instead."
+                )
+                % {"voucher": voucher_no}
+            )
+        cls._refuse_a_voucher_held_elsewhere(voucher_no, shipment.pk)
+
+    @classmethod
+    def replace_voucher(
+        cls,
+        shipment: AcsShipment,
+        voucher_no: str,
+        *,
+        user: Any,
+        confirmed_by_hand: str = "",
+    ) -> AcsShipment:
+        """Replace a shipment's unused voucher with one staff made in the ACS
+        portal.
+
+        Allowed only while ACS can still delete our own voucher (not on a
+        pickup list, not canceled, order still needs a voucher, no mint or
+        cancel claim in flight). Every check runs before any ACS call and
+        again under :func:`lock_with_order`. The swap commits first with our
+        replaced number recorded on ``metadata["orphan_vouchers"]``; only
+        after the commit is ACS asked to delete our old voucher through
+        :meth:`_delete_unused_voucher`, so a refused delete never fails the
+        replace and records the old number as ``REFUSED_DELETE`` for staff.
+        """
+        voucher_no = voucher_no.strip()
+        current = AcsShipment.objects.select_related("order").get(
+            pk=shipment.pk
+        )
+        cls._require_replaceable_voucher(current, voucher_no)
+
+        client = AcsClient()
+        confirmed_by = cls._confirm_voucher_at_acs(
+            client, current, voucher_no, confirmed_by_hand=confirmed_by_hand
+        )
+        children = cls._fetch_multipart_vouchers(
+            client, voucher_no, item_quantity=current.item_quantity
+        )
+
+        try:
+            with transaction.atomic():
+                fresh = lock_with_order(
+                    AcsShipment.objects.filter(pk=shipment.pk)
+                )
+                cls._require_replaceable_voucher(fresh, voucher_no)
+                our_number = fresh.voucher_no
+                assert our_number is not None
+                metadata = fresh.metadata or {}
+                pickup_date = _voucher_pickup_date(
+                    metadata.get("create_request") or {}
+                )
+                metadata.pop("last_error", None)
+                orphans = list(metadata.get("orphan_vouchers") or [])
+                if our_number not in orphans:
+                    orphans.append(our_number)
+                metadata["orphan_vouchers"] = orphans
+                metadata["multipart_vouchers"] = children
+                metadata["replaced_voucher"] = {
+                    "voucher_no": our_number,
+                    "replaced_at": timezone.now().isoformat(),
+                    "replaced_by_id": staff_id(user),
+                    "confirmed_by": confirmed_by,
+                }
+                fresh.voucher_no = voucher_no
+                fresh.shipment_state = AcsShipmentState.NEW
+                fresh.metadata = metadata
+                fresh._change_reason = (
+                    f"Replaced voucher {our_number} with portal voucher "
+                    f"{voucher_no}"
+                )
+                fresh.save(
+                    update_fields=[
+                        "voucher_no",
+                        "shipment_state",
+                        "metadata",
+                        "updated_at",
+                    ]
+                )
+                cls._settle_unrecognised_vouchers(
+                    [voucher_no, *children],
+                    AcsUnrecognisedVoucherResolution.ADOPTED,
+                    shipment=fresh,
+                    user=user,
+                )
+        except IntegrityError as exc:
+            raise cls._duplicate_voucher_error(voucher_no) from exc
+
+        order = fresh.order
+        fresh = cls._delete_unused_voucher(
+            client, fresh, our_number, pickup_date
+        )
+
+        from order.models.history import OrderHistory
+
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"ACS voucher {our_number} replaced by staff with portal "
+                f"voucher {voucher_no}."
+                + (
+                    f" Confirmed by hand: {confirmed_by_hand.strip()}"
+                    if confirmed_by == "staff"
+                    else ""
+                )
+            ),
+        )
+        order.add_tracking_info(voucher_no, "acs")
         return fresh
 
     @staticmethod

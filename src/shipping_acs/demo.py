@@ -4,22 +4,17 @@ is ``shipping.demo``)."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from hashlib import sha1
-from typing import TYPE_CHECKING
 
 from django.db.models import F
+from djmoney.money import Money
 
+from order.models.order import Order
 from shipping.demo import FINAL_STATES, HUB, ORIGIN, ShipmentRow, event_times
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.cod_payment_way import AcsCodPaymentWay
 from shipping_acs.models import AcsShipment, AcsTrackingEvent
-
-if TYPE_CHECKING:
-    from datetime import datetime
-
-    from djmoney.money import Money
-
-    from order.models.order import Order
 
 # ACS: each stage is (checkpoint text, where). ``DESTINATION`` stands for
 # the row's own destination.

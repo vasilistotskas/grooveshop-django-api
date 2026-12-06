@@ -29,6 +29,7 @@ from rest_framework.views import APIView
 
 from shipping.api_errors import CarrierUnavailable
 from shipping.exceptions import CarrierUnavailableError
+from shipping_acs import client as acs_client
 from shipping_acs.exceptions import AcsAPIError, AcsConfigError
 from shipping_acs.throttles import AcsAddressValidationThrottle
 
@@ -126,8 +127,6 @@ class AcsAddressValidationView(APIView):
         tags=["ACS shipments"],
     )
     def post(self, request: Request) -> Response:
-        from shipping_acs.client import AcsClient
-
         serializer = AcsAddressValidationRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         address = serializer.validated_data["address"].strip()
@@ -144,7 +143,7 @@ class AcsAddressValidationView(APIView):
             return Response(_normalise_response(cached))
 
         try:
-            client = AcsClient()
+            client = acs_client.AcsClient()
             raw = client.address_validation(
                 address=address,
                 address_id=address_id,

@@ -14,12 +14,14 @@ file is one print job on the thermal roll.
 
 from __future__ import annotations
 
+from io import BytesIO
 from unittest.mock import patch
 
 import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory
+from pypdf import PdfReader, PdfWriter
 
 from shipping_acs.admin import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
@@ -38,10 +40,6 @@ def _one_page_pdf(text: str = "label") -> bytes:
     merge is the thing under test, so a stub that PdfReader cannot open
     would make these tests pass or fail for the wrong reason.
     """
-    from io import BytesIO
-
-    from pypdf import PdfWriter
-
     writer = PdfWriter()
     writer.add_blank_page(width=288, height=432)  # ACS thermal, 4x6in
     buffer = BytesIO()
@@ -76,10 +74,6 @@ class TestMergeService:
             pdf, failures = AcsService.fetch_labels_pdf([first, second])
 
         assert failures == []
-        from io import BytesIO
-
-        from pypdf import PdfReader
-
         assert len(PdfReader(BytesIO(pdf)).pages) == 2, (
             "two vouchers must produce a two-page file — one print job, "
             "not one per order"

@@ -36,6 +36,7 @@ from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.mixins import IsSuperuserOnlyModelAdmin
 from admin.responses import hx_redirect
 from order.models.order import Order
+from shipping_acs import tasks as acs_tasks
 from shipping_acs import voucher_hold
 from shipping_acs.attention import (
     needs_no_voucher,
@@ -51,7 +52,12 @@ from shipping_acs.attention import (
 )
 from shipping_acs.diagnostics import shipment_timeline
 from shipping_acs.enum.shipment_state import TERMINAL_STATES, AcsShipmentState
-from shipping_acs.exceptions import AcsVoucherRequestUnknownError
+from shipping_acs.exceptions import (
+    AcsCodSettlementError,
+    AcsError,
+    AcsPayoutReconciliationError,
+    AcsVoucherRequestUnknownError,
+)
 from shipping_acs.models import (
     AcsApiCall,
     AcsCodPayout,
@@ -63,7 +69,7 @@ from shipping_acs.models import (
     AcsUnrecognisedVoucher,
     AcsVoucherHold,
 )
-from shipping_acs.tasks import issue_held_acs_vouchers
+from shipping_acs.services import AcsService
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -562,8 +568,6 @@ class AcsShipmentAdmin(BaseModelAdmin):
         ``fetch_label_bytes`` choke point as the per-order button, so
         the pre-flight warning and the manifest see the same truth.
         """
-        from shipping_acs.services import AcsService
-
         shipments = list(queryset.order_by("order_id"))
         pdf_bytes, failures = AcsService.fetch_labels_pdf(shipments)
 
@@ -623,11 +627,9 @@ class AcsShipmentAdmin(BaseModelAdmin):
         shipment instead of making the admin block on N HTTP calls.
         """
 
-        from shipping_acs.tasks import poll_acs_tracking_one
-
         count = 0
         for shipment_id in queryset.values_list("id", flat=True):
-            poll_acs_tracking_one.delay(int(shipment_id))
+            acs_tasks.poll_acs_tracking_one.delay(int(shipment_id))
             count += 1
         self.message_user(
             request,
@@ -719,9 +721,6 @@ class AcsShipmentAdmin(BaseModelAdmin):
         the missing label clears it in seconds — this is the button that
         turns that into a same-day fix instead of a wait until tomorrow.
         """
-        from shipping_acs.exceptions import AcsError
-        from shipping_acs.services import AcsService
-
         changelist = _back_to_changelist(self)
         try:
             pickup_list = AcsService.issue_daily_pickup_list(
@@ -772,9 +771,9 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def repoll_tracking(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.tasks import poll_acs_tracking_one
-
-        poll_acs_tracking_one.delay(AcsShipment.objects.get(pk=object_id).pk)
+        acs_tasks.poll_acs_tracking_one.delay(
+            AcsShipment.objects.get(pk=object_id).pk
+        )
         messages.info(request, _("Tracking poll dispatched."))
         return _back_to_changelist(self)
 
@@ -797,9 +796,6 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def record_cod_received_outside_acs(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.exceptions import AcsCodSettlementError
-        from shipping_acs.services import AcsService
-
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
             AcsService.record_cod_received_outside_acs(
@@ -845,9 +841,6 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def cancel_voucher_only(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.exceptions import AcsError
-        from shipping_acs.services import AcsService
-
         shipment = AcsShipment.objects.get(pk=object_id)
         if shipment.shipment_state == AcsShipmentState.CANCELED:
             self.message_user(
@@ -907,9 +900,6 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def adopt_voucher(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.exceptions import AcsError
-        from shipping_acs.services import AcsService
-
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
             AcsService.adopt_voucher(
@@ -950,9 +940,6 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def replace_voucher(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.exceptions import AcsError
-        from shipping_acs.services import AcsService
-
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
             replaced = AcsService.replace_voucher(
@@ -1003,9 +990,6 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def request_voucher_again(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.exceptions import AcsError
-        from shipping_acs.services import AcsService
-
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
             AcsService.request_voucher_again(
@@ -1038,9 +1022,6 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def close_voucher_request(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.exceptions import AcsError
-        from shipping_acs.services import AcsService
-
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
             AcsService.close_voucher_request(
@@ -1069,13 +1050,9 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def issue_voucher_now(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.models import AcsShipment as _Shipment
-        from shipping_acs.services import AcsService
-        from shipping_acs.tasks import create_acs_voucher_for_order
-
         try:
-            shipment = _Shipment.objects.get(pk=object_id)
-        except _Shipment.DoesNotExist:
+            shipment = AcsShipment.objects.get(pk=object_id)
+        except AcsShipment.DoesNotExist:
             messages.error(request, _("Shipment not found."))
             return _back_to_changelist(self)
 
@@ -1148,7 +1125,9 @@ class AcsShipmentAdmin(BaseModelAdmin):
         # the task reaches its slot; either way the request is sent by
         # itself, now or once ACS answers again.
         hold = voucher_hold.holding()
-        dispatch_on_commit(create_acs_voucher_for_order, [shipment.order_id])
+        dispatch_on_commit(
+            acs_tasks.create_acs_voucher_for_order, [shipment.order_id]
+        )
         if hold is not None:
             messages.warning(
                 request,
@@ -1366,9 +1345,6 @@ class AcsUnrecognisedVoucherAdmin(BaseModelAdmin):
     def delete_at_acs(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.exceptions import AcsError
-        from shipping_acs.services import AcsService
-
         row = AcsUnrecognisedVoucher.objects.get(pk=object_id)
         try:
             AcsService.delete_unrecognised_voucher(
@@ -1402,9 +1378,6 @@ class AcsUnrecognisedVoucherAdmin(BaseModelAdmin):
     def mark_checked(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.exceptions import AcsError
-        from shipping_acs.services import AcsService
-
         row = AcsUnrecognisedVoucher.objects.get(pk=object_id)
         try:
             AcsService.mark_unrecognised_voucher_checked(
@@ -1544,7 +1517,7 @@ class AcsVoucherHoldAdmin(BaseModelAdmin):
                 hold,
                 "Said ACS answers again: one voucher request sent first",
             )
-            dispatch_on_commit(issue_held_acs_vouchers)
+            dispatch_on_commit(acs_tasks.issue_held_acs_vouchers)
             self.message_user(
                 request,
                 _(
@@ -1692,9 +1665,6 @@ class AcsCodPayoutAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
     def mark_reconciled(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.exceptions import AcsPayoutReconciliationError
-        from shipping_acs.services import AcsService
-
         payout = AcsCodPayout.objects.get(pk=object_id)
         try:
             AcsService.reconcile_cod_payout(
@@ -1731,9 +1701,7 @@ class AcsCodPayoutAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
     def run_reconciliation(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        from shipping_acs.tasks import reconcile_acs_cod_payouts
-
-        reconcile_acs_cod_payouts.delay()
+        acs_tasks.reconcile_acs_cod_payouts.delay()
         messages.info(request, _("COD reconciliation task dispatched."))
         return _back_to_changelist(self)
 

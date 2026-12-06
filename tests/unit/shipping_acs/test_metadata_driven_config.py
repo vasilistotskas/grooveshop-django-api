@@ -9,14 +9,18 @@ that the seed migration was meant to eliminate. The migration is
 
 from __future__ import annotations
 
+import importlib
 from decimal import Decimal
+from unittest.mock import MagicMock, patch
 
 import pytest
+from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from shipping.models import ShippingProvider
 from shipping_acs import config as acs_config
-from shipping_acs.factories import AcsStationFactory
+from shipping_acs.factories import AcsShipmentFactory, AcsStationFactory
+from shipping_acs.services import AcsService, _kg_from_grams
 
 
 @pytest.fixture
@@ -103,8 +107,6 @@ class TestNearestLimit:
 @pytest.mark.django_db
 class TestWeightBounds:
     def test_min_kg_clamps_kg_from_grams(self, acs_provider):
-        from shipping_acs.services import _kg_from_grams
-
         acs_provider.metadata = {
             **acs_provider.metadata,
             "min_weight_kg": "1.5",
@@ -116,8 +118,6 @@ class TestWeightBounds:
         assert _kg_from_grams(100) == "1,5"
 
     def test_max_kg_clamps_kg_from_grams(self, acs_provider):
-        from shipping_acs.services import _kg_from_grams
-
         acs_provider.metadata = {
             **acs_provider.metadata,
             "max_weight_kg": "10",
@@ -174,13 +174,6 @@ class TestPrintType:
         # metadata invalidates only the layout that changed —
         # otherwise admins flipping thermal→laser would still get
         # the cached thermal PDF for an hour.
-        from unittest.mock import MagicMock, patch
-
-        from django.core.cache import cache
-
-        from shipping_acs.factories import AcsShipmentFactory
-        from shipping_acs.services import AcsService
-
         shipment = AcsShipmentFactory(voucher_no="TEST_9999999999")
         cache.delete("acs:label:TEST_9999999999:pt1")
         cache.delete("acs:label:TEST_9999999999:pt2")
@@ -231,8 +224,6 @@ class TestSeedAndFallbackAgree:
 
     @staticmethod
     def _seeded() -> dict:
-        import importlib
-
         migration = importlib.import_module(
             "shipping.migrations.0004_seed_provider_metadata"
         )

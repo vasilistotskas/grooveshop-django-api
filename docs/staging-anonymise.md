@@ -53,7 +53,8 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
 - **Phone numbers in free text and JSON** are found by libphonenumber
   (`core.utils.redaction.phone_spans`), written with or without a country
   code, in any region listed in `PHONENUMBER_SERVED_REGIONS` (env, comma
-  separated, default `GR,CY`: a Cypriot `99123456` is a number as much as a
+  separated, default `GR,CY`; an empty list or a code libphonenumber does not
+  know stops the application at startup: a Cypriot `99123456` is a number as much as a
   Greek `6941234567`). A JSON number of 8 to 15 digits is read as its digits
   and, when it is a phone, replaced by the fake string, as under a phone key.
   About one in seven eight-digit references is also a valid Cypriot number and

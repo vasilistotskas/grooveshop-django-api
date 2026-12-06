@@ -2,6 +2,8 @@
 
 from os import getenv, path
 
+import phonenumbers
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
 from settings.application import SITE_ID
@@ -94,6 +96,16 @@ PHONENUMBER_SERVED_REGIONS = tuple(
     for region in getenv("PHONENUMBER_SERVED_REGIONS", "GR,CY").split(",")
     if region.strip()
 )
+if not PHONENUMBER_SERVED_REGIONS or not set(PHONENUMBER_SERVED_REGIONS) <= (
+    phonenumbers.SUPPORTED_REGIONS
+):
+    # An empty list, or a code libphonenumber has no metadata for, makes the
+    # phone matcher find nothing: the staging anonymiser would then pass
+    # every written phone number and its scan would not notice.
+    raise ImproperlyConfigured(
+        "PHONENUMBER_SERVED_REGIONS must list ISO 3166-1 alpha-2 codes "
+        "libphonenumber supports, separated by commas (default GR,CY)."
+    )
 
 # Rosetta Translation Management
 ROSETTA_MESSAGES_PER_PAGE = 25

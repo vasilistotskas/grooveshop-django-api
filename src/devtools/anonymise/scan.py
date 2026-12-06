@@ -29,11 +29,10 @@ import phonenumbers
 from django.conf import settings
 from django.db import connection
 
-from core.utils.redaction import PHONE_SEPARATORS
+from core.utils.redaction import phone_spans
 from devtools.anonymise.redaction import EMAIL_RE
 
 _IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
-_DIGIT_RUN_RE = re.compile(rf"\+?\d(?:[\d{PHONE_SEPARATORS}]{{6,}}\d)")
 _WORD_RE = re.compile(r"\w+")
 _SCANNED_TYPES = (
     "character varying",
@@ -131,6 +130,10 @@ class Canaries:
         for value in values:
             self.phones -= national_numbers(value)
 
+    def is_phone(self, candidate: str, _first_group: str) -> bool:
+        """Whether a window of digit groups is one of the phones replaced."""
+        return bool(national_numbers(candidate) & self.phones)
+
     def __bool__(self) -> bool:
         return bool(
             self.emails or self.phones or self.ips or self.names or self.tokens
@@ -145,9 +148,8 @@ def _hits(text: str, canaries: Canaries) -> Counter[str]:
     for match in _IPV4_RE.findall(text):
         if match in canaries.ips:
             found["ip"] += 1
-    for match in _DIGIT_RUN_RE.findall(text):
-        if national_numbers(match) & canaries.phones:
-            found["phone"] += 1
+    if canaries.phones and (spans := phone_spans(text, canaries.is_phone)):
+        found["phone"] += len(spans)
     if canaries.tokens:
         for match in _TOKEN_RE.findall(text):
             if match.casefold() in canaries.tokens:

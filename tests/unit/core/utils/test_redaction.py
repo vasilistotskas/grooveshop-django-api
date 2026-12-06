@@ -72,7 +72,7 @@ def test_redact_without_phones_leaves_numbers_as_before():
 
 def test_devtools_uses_the_core_phone_matcher():
     assert not hasattr(devtools_redaction, "_phone_spans")
-    assert devtools_scan.PHONE_SEPARATORS is core_redaction.PHONE_SEPARATORS
+    assert devtools_scan.phone_spans is core_redaction.phone_spans
 
 
 @pytest.mark.parametrize(

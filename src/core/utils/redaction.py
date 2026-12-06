@@ -6,6 +6,7 @@ the carriers' ``erase_recipient_data``).
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 import phonenumbers
@@ -90,8 +91,14 @@ def _close_bracket(text: str, start: int, end: int) -> int:
     return end
 
 
-def phone_spans(text: str) -> list[tuple[int, int]]:
+def phone_spans(
+    text: str, is_match: Callable[[str, str], bool] = _is_phone
+) -> list[tuple[int, int]]:
     """``(start, end)`` of every phone number written in ``text``.
+
+    ``is_match(candidate, first_group)`` decides whether a window of digit
+    groups is the number sought; by default, any valid phone number. The
+    staging scan passes its own, to find the numbers it replaced.
 
     libphonenumber decides what a phone number is (``is_valid_number`` in
     any region the platform serves, or any country's international form);
@@ -121,7 +128,7 @@ def phone_spans(text: str) -> list[tuple[int, int]]:
         while index < len(groups):
             for stop in range(min(len(groups), index + _MAX_GROUPS), index, -1):
                 start, end = groups[index][0], groups[stop - 1][1]
-                if _is_phone(text[start:end], text[slice(*groups[index])]):
+                if is_match(text[start:end], text[slice(*groups[index])]):
                     spans.append((start, _close_bracket(text, start, end)))
                     index = stop
                     break

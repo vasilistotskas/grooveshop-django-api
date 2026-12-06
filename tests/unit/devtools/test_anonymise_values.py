@@ -251,6 +251,24 @@ def test_the_scan_compares_national_numbers_not_the_last_ten_digits(
     assert scan._hits(f"tel {written}", canaries) == {"phone": 1}
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ermou 10 6912345678",
+        "12/05/2026 6912345678",
+        "qty 2 6912345678",
+        "2101234567 / 6912345678",
+        "Ermou 10 99123456",
+    ],
+)
+def test_the_scan_finds_a_phone_that_follows_another_digit_group(text: str):
+    canaries = scan.Canaries()
+    canaries.add_phone("+30 691 234 5678")
+    canaries.add_phone("+357 99 123456")
+
+    assert scan._hits(text, canaries) == {"phone": 1}
+
+
 def test_the_scan_does_not_match_a_different_number_ending_the_same_way():
     canaries = scan.Canaries()
     canaries.add_phone("+357 99 123456")

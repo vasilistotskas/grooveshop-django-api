@@ -129,7 +129,10 @@ comment runs through `core.utils.redaction.redact(..., emails=True,
 phones=True)` with the reviewer's full name, first name, last name, username,
 email, email local part and phone (plus `.lower()`, `.upper()` and `.title()`
 copies). Phone detection uses the shared libphonenumber matcher moved from
-`devtools` to `core.utils.redaction.phone_spans`.
+`devtools` to `core.utils.redaction.phone_spans`, which reads a number written
+in local form in every region of `PHONENUMBER_SERVED_REGIONS` (default `GR,CY`),
+so a Cypriot `99123456` is a phone too (in an excerpt it is redacted, in the
+`q` search it is refused).
 
 **Known limit**: `MIN_REDACTED_LENGTH = 6` in `core.utils.redaction`, so a
 name part shorter than 6 characters is not matched on its own (the full name

@@ -51,17 +51,26 @@ _MAX_GROUPS = 6
 
 
 def _is_phone(candidate: str, first_group: str) -> bool:
-    """Whether ``candidate`` is one valid phone number.
+    """Whether ``candidate`` is one valid phone number of a served region.
+
+    It is written in local form in one of ``PHONENUMBER_SERVED_REGIONS``
+    (Greek ``6941234567``, Cypriot ``99123456``), or with its country
+    code, which any country's number may carry.
 
     A country code written without ``+`` or ``00`` counts only inside the
     number's first group (``306941234567``): standing apart (``30`` in
     ``Ερμού 30 6941234567``) it is a street number or the end of a time,
     and the phone is the window that starts at the next group.
     """
+    return any(
+        _is_phone_in(candidate, first_group, region)
+        for region in settings.PHONENUMBER_SERVED_REGIONS
+    )
+
+
+def _is_phone_in(candidate: str, first_group: str, region: str) -> bool:
     try:
-        number = phonenumbers.parse(
-            candidate, settings.PHONENUMBER_DEFAULT_REGION, keep_raw_input=True
-        )
+        number = phonenumbers.parse(candidate, region, keep_raw_input=True)
     except phonenumbers.NumberParseException:
         return False
     if (
@@ -85,7 +94,7 @@ def phone_spans(text: str) -> list[tuple[int, int]]:
     """``(start, end)`` of every phone number written in ``text``.
 
     libphonenumber decides what a phone number is (``is_valid_number`` in
-    the store's default region, or any country's international form);
+    any region the platform serves, or any country's international form);
     finding the spans is done here. Its ``PhoneNumberMatcher`` drops a
     whole candidate that looks like a date (``2101234567 12/05/2026``) and
     does not split two numbers joined by a hyphen
@@ -93,10 +102,13 @@ def phone_spans(text: str) -> list[tuple[int, int]]:
     So dates are masked first, and in each run of digit groups the longest
     window of groups that is a valid number is taken, left to right.
 
-    It errs towards privacy: any digits that form a valid number of the
-    region are replaced, a Greek personal number (``70…``) included. Dates,
-    prices, order numbers, SKUs and ACS vouchers (``72…`` to ``79…``) are not
-    valid numbers, so they are left as they are.
+    It errs towards privacy: any digits that form a valid number of a
+    served region are replaced, a Greek personal number (``70…``) included.
+    Dates, prices, order numbers, SKUs and ACS vouchers (``72…`` to ``79…``)
+    that are not valid numbers are left as they are. Cyprus numbers have
+    eight digits, and about one in seven eight-digit strings is a valid one
+    (``22…`` to ``26…``, ``77…``, ``8x…``, ``9x…``): such a reference is
+    replaced too, the price of finding a local Cypriot number at all.
     """
     masked = _DATE_RE.sub(lambda match: "\0" * len(match.group()), text)
     spans: list[tuple[int, int]] = []

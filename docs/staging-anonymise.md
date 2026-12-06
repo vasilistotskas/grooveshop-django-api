@@ -50,6 +50,14 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
   IP addresses, user agents, free text a customer typed, and the personal keys
   inside carrier and audit JSON. Passwords become unusable. Avatars and birth
   dates are cleared.
+- **Phone numbers in free text and JSON** are found by libphonenumber
+  (`core.utils.redaction.phone_spans`), written with or without a country
+  code, in any region listed in `PHONENUMBER_SERVED_REGIONS` (env, comma
+  separated, default `GR,CY`: a Cypriot `99123456` is a number as much as a
+  Greek `6941234567`). A JSON number of 8 to 15 digits is read as its digits
+  and, when it is a phone, replaced by the fake string, as under a phone key.
+  About one in seven eight-digit references is also a valid Cypriot number and
+  is replaced too: the price of finding a number written without `+357`.
 - **Bearer credentials that work on production** are replaced by a staging
   twin that cannot equal a production value: every gift-card code and every
   personal (user-assigned) promotion code becomes `STG-` plus a digest, and
@@ -128,7 +136,8 @@ Three layers, each failing differently.
    cannot drift.
 3. **The residual scan** (`src/devtools/anonymise/scan.py`) runs at the end of every
    refresh. It collects every original e-mail, phone, IP and full name the run
-   replaced, then reads every text, JSON and inet column of every table in
+   replaced (a phone as its national numbers in each served region, so `+357 99
+   123456`, `99123456` and `35799123456` are one number), then reads every text, JSON and inet column of every table in
    every schema, including tables no rule mentions, and fails the run (rolling
    it back) if one survived. It reports `schema.table.column` and a count,
    never the value. It cannot search for addresses or VAT numbers (too common a

@@ -25,6 +25,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from itertools import pairwise
 
+import phonenumbers
+from django.conf import settings
 from django.db import connection
 
 from core.utils.redaction import PHONE_SEPARATORS
@@ -43,8 +45,7 @@ _SCANNED_TYPES = (
     "uuid",
 )
 _TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{5,}")
-# A phone is compared by its last digits, so +30 69… and 69… are one number.
-_PHONE_TAIL = 10
+# A shorter national number is too common a string to fail a refresh over.
 _MIN_PHONE_DIGITS = 8
 _MIN_NAME_LENGTH = 7
 _MIN_NAME_PART = 3
@@ -57,11 +58,20 @@ def normalise(text: str) -> str:
     return "".join(c for c in folded if unicodedata.category(c) != "Mn")
 
 
-def phone_tail(text: str) -> str | None:
-    digits = re.sub(r"\D", "", text)
-    if len(digits) < _MIN_PHONE_DIGITS:
-        return None
-    return digits[-_PHONE_TAIL:]
+def national_numbers(text: str) -> set[str]:
+    """The national numbers ``text`` can be read as, parsed in each served
+    region, so ``+30 69…`` and ``69…`` are one number and so are
+    ``+357 99 123456``, ``99123456`` and ``35799123456``."""
+    found: set[str] = set()
+    for region in settings.PHONENUMBER_SERVED_REGIONS:
+        try:
+            number = phonenumbers.parse(text, region)
+        except phonenumbers.NumberParseException:
+            continue
+        national = str(number.national_number)
+        if len(national) >= _MIN_PHONE_DIGITS:
+            found.add(national)
+    return found
 
 
 @dataclass
@@ -79,8 +89,7 @@ class Canaries:
         self.emails.add(value.strip().casefold())
 
     def add_phone(self, value: str) -> None:
-        if tail := phone_tail(value):
-            self.phones.add(tail)
+        self.phones |= national_numbers(value)
 
     def add_token(self, value: str) -> None:
         self.tokens.add(value.strip().casefold())
@@ -119,7 +128,8 @@ class Canaries:
         self.ips -= values
         self.tokens -= {v.casefold() for v in values}
         self.names -= folded | {" ".join(reversed(v.split())) for v in folded}
-        self.phones -= {t for v in values if (t := phone_tail(v))}
+        for value in values:
+            self.phones -= national_numbers(value)
 
     def __bool__(self) -> bool:
         return bool(
@@ -136,7 +146,7 @@ def _hits(text: str, canaries: Canaries) -> Counter[str]:
         if match in canaries.ips:
             found["ip"] += 1
     for match in _DIGIT_RUN_RE.findall(text):
-        if (tail := phone_tail(match)) and tail in canaries.phones:
+        if national_numbers(match) & canaries.phones:
             found["phone"] += 1
     if canaries.tokens:
         for match in _TOKEN_RE.findall(text):

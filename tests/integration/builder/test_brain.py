@@ -732,6 +732,8 @@ def test_review_locale_narrows_totals_and_excerpts_without_q(
         "6944-123-456",
         "+30 694 123 4567",
         "0030 694 123 4567",
+        "99123456",
+        "22 123456",
         "alice@example.com",
         "contact alice.smith@store.gr",
     ],

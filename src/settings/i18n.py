@@ -81,6 +81,19 @@ PARLER_LANGUAGES = {
 PARLER_ENABLE_CACHING = False
 
 PHONENUMBER_DEFAULT_REGION = "GR"
+# The ISO 3166-1 alpha-2 regions whose numbers a person writes in local
+# form (no country code) in free text: a phone matcher parses a candidate
+# in each, so a Cypriot ``99123456`` is found as well as a Greek
+# ``6941234567`` (``core.utils.redaction``, the staging anonymiser and
+# the builder brain). Which countries a store ships to is a per-store
+# ``ShippingZone`` row, which a text matcher cannot read, so the platform
+# lists them here. Comma-separated; a number written with ``+`` or ``00``
+# is found in any country whatever this says.
+PHONENUMBER_SERVED_REGIONS = tuple(
+    region.strip().upper()
+    for region in getenv("PHONENUMBER_SERVED_REGIONS", "GR,CY").split(",")
+    if region.strip()
+)
 
 # Rosetta Translation Management
 ROSETTA_MESSAGES_PER_PAGE = 25

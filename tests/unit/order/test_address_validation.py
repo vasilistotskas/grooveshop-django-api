@@ -2,6 +2,10 @@ import pytest
 from django.core.exceptions import ValidationError
 
 from order.checkout.service import CheckoutService
+from order.exceptions import (
+    InvalidOrderDataError,
+    ShippingAddressRefusedError,
+)
 
 pytestmark = pytest.mark.assert_english
 
@@ -553,3 +557,25 @@ class TestAddressValidation:
         assert "email" in error_dict
         assert isinstance(error_dict["email"], list)
         assert len(error_dict["email"]) > 0
+
+
+class TestShippingAddressRefusedError:
+    def test_from_validation_error_with_message_dict(self):
+        error = ShippingAddressRefusedError.from_validation_error(
+            ValidationError({"zipcode": ["carrier gone"]})
+        )
+
+        assert isinstance(error, InvalidOrderDataError)
+        assert error.code == "invalid_shipping_address"
+        assert error.field_errors == {"zipcode": ["carrier gone"]}
+
+    def test_from_validation_error_without_message_dict(self):
+        error = ShippingAddressRefusedError.from_validation_error(
+            ValidationError(["carrier gone", "rate inactive"])
+        )
+
+        assert isinstance(error, InvalidOrderDataError)
+        assert error.code == "invalid_shipping_address"
+        assert error.field_errors == {
+            "non_field_errors": ["carrier gone", "rate inactive"]
+        }

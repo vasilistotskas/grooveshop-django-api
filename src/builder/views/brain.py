@@ -34,6 +34,7 @@ from builder.serializers import (
 from builder.views.base import StaffView
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
+from core.utils.redaction import contains_contact_details
 from tenant.features import feature_gates
 
 
@@ -181,7 +182,8 @@ class BrainReviewsView(StaffView):
                 type=str,
                 description=(
                     "Optional text the review comment contains "
-                    "(2 to 200 characters)."
+                    "(2 to 200 characters). Phone numbers and email "
+                    "addresses are refused."
                 ),
             ),
             OpenApiParameter(
@@ -190,8 +192,8 @@ class BrainReviewsView(StaffView):
                 required=False,
                 type=str,
                 description=(
-                    "Optional language code to filter review comments. "
-                    "Omitted means every language."
+                    "Optional language code to filter review totals and "
+                    "excerpts. Omitted means every language."
                 ),
             ),
         ],
@@ -203,7 +205,8 @@ class BrainReviewsView(StaffView):
         description=(
             "Count, average five-star rating, star distribution and up to "
             "`BUILDER_BRAIN_REVIEW_EXCERPTS` redacted excerpts from approved, "
-            "published product reviews. Carries no reviewer identity."
+            "published reviews of visible products. Carries no reviewer "
+            "identity."
         ),
     )
     def get(self, request: Request) -> Response:
@@ -250,6 +253,11 @@ class BrainReviewsView(StaffView):
                     "min": settings.BUILDER_BRAIN_SEARCH_MIN_CHARS,
                     "max": brain.MAX_QUERY_CHARS,
                 },
+                param="q",
+            )
+        if contains_contact_details(q):
+            raise InvalidReviewSummary(
+                _("q cannot contain an email address or phone number."),
                 param="q",
             )
         return q

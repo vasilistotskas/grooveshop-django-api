@@ -18687,6 +18687,9 @@ msgstr "payment provider"
 msgid "product must be a positive id."
 msgstr "product must be a positive id."
 
+msgid "q cannot contain an email address or phone number."
+msgstr "q cannot contain an email address or phone number."
+
 msgid "q is required."
 msgstr "q is required."
 

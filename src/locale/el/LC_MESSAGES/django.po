@@ -18689,6 +18689,9 @@ msgstr "πάροχος πληρωμών"
 msgid "product must be a positive id."
 msgstr "Το product πρέπει να είναι θετικό ID."
 
+msgid "q cannot contain an email address or phone number."
+msgstr "Το q δεν μπορεί να περιέχει διεύθυνση email ή αριθμό τηλεφώνου."
+
 msgid "q is required."
 msgstr "Το q είναι υποχρεωτικό."
 

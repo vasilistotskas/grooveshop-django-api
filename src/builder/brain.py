@@ -299,21 +299,24 @@ def review_summary(
     locale: str | None = None,
 ) -> dict[str, Any]:
     """Aggregate approved, published reviews and return redacted excerpts."""
+    visible_products = references.VISIBLE[ReferenceKind.PRODUCT]()
     if product_id is not None and not (
-        references.VISIBLE[ReferenceKind.PRODUCT]()
-        .filter(pk=product_id)
-        .exists()
+        visible_products.filter(pk=product_id).exists()
     ):
         raise NotFoundError()
 
     translation_model = ProductReview._parler_meta.root_model
     base = ProductReview.objects.filter(
-        status=ReviewStatus.TRUE, is_published=True
+        status=ReviewStatus.TRUE,
+        is_published=True,
+        product__in=visible_products,
     )
     if product_id is not None:
         base = base.filter(product_id=product_id)
-    if q is not None:
-        match_q = Q(master=OuterRef("pk"), comment__icontains=q)
+    if q is not None or locale is not None:
+        match_q = Q(master=OuterRef("pk"))
+        if q is not None:
+            match_q &= Q(comment__icontains=q)
         if locale is not None:
             match_q &= Q(language_code=locale)
         base = base.filter(Exists(translation_model.objects.filter(match_q)))

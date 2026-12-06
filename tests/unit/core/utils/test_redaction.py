@@ -5,7 +5,12 @@ from __future__ import annotations
 import pytest
 
 from core.utils import redaction as core_redaction
-from core.utils.redaction import REDACTED, phone_spans, redact
+from core.utils.redaction import (
+    REDACTED,
+    contains_contact_details,
+    phone_spans,
+    redact,
+)
 from devtools.anonymise import redaction as devtools_redaction
 from devtools.anonymise import scan as devtools_scan
 
@@ -57,3 +62,30 @@ def test_redact_without_phones_leaves_numbers_as_before():
 def test_devtools_uses_the_core_phone_matcher():
     assert not hasattr(devtools_redaction, "_phone_spans")
     assert devtools_scan.PHONE_SEPARATORS is core_redaction.PHONE_SEPARATORS
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "694 123 4567",
+        "6944-123-456",
+        "+30 6941234567",
+        "0030 694 123 4567",
+        "alice@example.com",
+        "reach me at alice.smith+tag@sub.example.gr",
+    ],
+)
+def test_contains_contact_details_detects_phones_and_emails(text: str):
+    assert contains_contact_details(text) is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "espresso",
+        "Order #2026-00142 placed 12/05/2026 for 49.90 EUR",
+        "fast delivery",
+    ],
+)
+def test_contains_contact_details_allows_ordinary_text(text: str):
+    assert contains_contact_details(text) is False

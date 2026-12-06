@@ -9256,15 +9256,15 @@ paths:
     get:
       operationId: api_v1_builder_brain_reviews_retrieve
       description: Count, average five-star rating, star distribution and up to `BUILDER_BRAIN_REVIEW_EXCERPTS`
-        redacted excerpts from approved, published product reviews. Carries no reviewer
-        identity.
+        redacted excerpts from approved, published reviews of visible products. Carries
+        no reviewer identity.
       parameters:
       - in: query
         name: locale
         schema:
           type: string
-        description: Optional language code to filter review comments. Omitted means
-          every language.
+        description: Optional language code to filter review totals and excerpts.
+          Omitted means every language.
       - in: query
         name: product
         schema:
@@ -9278,6 +9278,7 @@ paths:
         schema:
           type: string
         description: Optional text the review comment contains (2 to 200 characters).
+          Phone numbers and email addresses are refused.
       tags:
       - Builder
       security:

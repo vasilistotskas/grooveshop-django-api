@@ -111,6 +111,11 @@ def phone_spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
+def contains_contact_details(text: str) -> bool:
+    """Whether ``text`` contains an email address or a phone number."""
+    return bool(_EMAIL_ADDRESS.search(text) or phone_spans(text))
+
+
 def _replace_phones(text: str, replacement: str) -> str:
     parts: list[str] = []
     cursor = 0

@@ -106,15 +106,16 @@ rule.
 ## `GET /api/v1/builder/brain/reviews`
 
 Aggregates approved, published `ProductReview` rows (`status=TRUE`,
-`is_published=True`) and returns up to `BUILDER_BRAIN_REVIEW_EXCERPTS` (8)
-redacted excerpts. Behind `feature_gates("product_reviews")`: answers `404`
-when product reviews are switched off.
+`is_published=True`) for visible products (`references.VISIBLE[PRODUCT]`) and
+returns up to `BUILDER_BRAIN_REVIEW_EXCERPTS` (8) redacted excerpts. Behind
+`feature_gates("product_reviews")`: answers `404` when product reviews are
+switched off.
 
 | Parameter | Rules |
 |---|---|
 | `product` | Optional positive product id (`400 invalid_review_summary`, `param: "product"`). A product outside `references.VISIBLE[PRODUCT]` answers `404`. |
-| `q` | Optional case-insensitive substring of the comment, 2–200 characters (`400 invalid_review_summary`, `param: "q"`). |
-| `locale` | Optional language code (`resolve_locale`) filtering comments. Omitted means every language. |
+| `q` | Optional case-insensitive substring of the comment, 2–200 characters (`400 invalid_review_summary`, `param: "q"`). Queries containing a phone number or email address (`core.utils.redaction.contains_contact_details`) are refused with `400 invalid_review_summary`, `param: "q"`. |
+| `locale` | Optional language code (`resolve_locale`) filtering both totals and excerpts. Omitted means every language. |
 
 Response: `{count, average, distribution: {"1": n, ..., "5": n}, excerpts: [{rating, text, locale, month, product: {kind: "product", id}}]}`.
 `average` is on the five-star scale (`Avg("rate") / 2`, rounded to 1 decimal,

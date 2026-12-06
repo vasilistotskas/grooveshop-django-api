@@ -20,14 +20,21 @@ from agent.staff import STAFF_CLIENT_SCOPES
 from blog.factories.post import BlogPostFactory
 from builder import services, storefront
 from builder.models import ReferenceKind
-from page_config.models import ContentPage
+from page_config.models import ContentPage, ContentPageTranslation
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
+from product.models.product import ProductTranslation
 from product.models.review import ProductReview
 from tenant.enum import TenantMembershipRole
 from tenant.models import TenantDomain
+from tests.conftest import requires_meilisearch
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import FakeCatalogue
+from tests.utils.meilisearch import (
+    LiveSearchIndex,
+    private_index,
+    unique_marker,
+)
 from tests.utils.staff import store_staff
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -655,3 +662,171 @@ def test_review_query_count_is_fixed(staff, store_schema):
 
     assert len(ctx1) == len(ctx8)
     assert len(ctx1) <= 6
+
+
+def test_reviews_of_inactive_products_are_excluded_from_totals_and_excerpts(
+    staff, store_schema
+):
+    switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
+    visible = ProductFactory(active=True, num_images=0, num_reviews=0)
+    hidden = ProductFactory(active=False, num_images=0, num_reviews=0)
+
+    _make_review(
+        visible, UserAccountFactory(), rate=10, comment="Visible product review"
+    )
+    _make_review(
+        hidden, UserAccountFactory(), rate=2, comment="Hidden product review"
+    )
+
+    response = api_as(staff).get(_reviews_url())
+
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert body["count"] == 1
+    assert body["average"] == 5.0
+    assert body["distribution"] == {"1": 0, "2": 0, "3": 0, "4": 0, "5": 1}
+    assert [e["text"] for e in body["excerpts"]] == ["Visible product review"]
+    assert [e["product"]["id"] for e in body["excerpts"]] == [visible.pk]
+
+    hidden_resp = api_as(staff).get(_reviews_url(), {"product": hidden.pk})
+    assert hidden_resp.status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_review_locale_narrows_totals_and_excerpts_without_q(
+    staff, store_schema
+):
+    switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
+    product = ProductFactory(active=True, num_images=0, num_reviews=0)
+
+    _make_review(
+        product,
+        UserAccountFactory(),
+        rate=4,
+        comment="Εξαιρετικό προϊόν",
+        locale="el",
+    )
+    _make_review(
+        product,
+        UserAccountFactory(),
+        rate=10,
+        comment="Great product in English",
+        locale="en",
+    )
+
+    response = api_as(staff).get(_reviews_url(), {"locale": "en"})
+
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert body["count"] == 1
+    assert body["average"] == 5.0
+    assert body["distribution"] == {"1": 0, "2": 0, "3": 0, "4": 0, "5": 1}
+    assert [e["text"] for e in body["excerpts"]] == ["Great product in English"]
+    assert [e["locale"] for e in body["excerpts"]] == ["en"]
+
+
+@pytest.mark.parametrize(
+    "bad_q",
+    [
+        "6941234567",
+        "694 123 4567",
+        "6944-123-456",
+        "+30 694 123 4567",
+        "0030 694 123 4567",
+        "alice@example.com",
+        "contact alice.smith@store.gr",
+    ],
+)
+def test_review_search_refuses_personal_contact_details(
+    staff, store_schema, bad_q: str
+):
+    switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
+    response = api_as(staff).get(_reviews_url(), {"q": bad_q})
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    body = response.json()
+    assert body["code"] == "invalid_review_summary"
+    assert body["param"] == "q"
+
+
+def test_review_search_accepts_ordinary_word(staff, store_schema):
+    switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
+    product = ProductFactory(active=True, num_images=0, num_reviews=0)
+    _make_review(
+        product,
+        UserAccountFactory(),
+        rate=8,
+        comment="Very durable ceramic mug",
+        locale="en",
+    )
+
+    response = api_as(staff).get(_reviews_url(), {"q": "durable"})
+
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert body["count"] == 1
+    assert [e["text"] for e in body["excerpts"]] == ["Very durable ceramic mug"]
+
+
+@requires_meilisearch
+def test_federated_search_returns_indexed_hits_from_live_engine(
+    staff, store_schema
+):
+    marker = unique_marker()
+    with (
+        private_index(ProductTranslation),
+        private_index(ContentPageTranslation),
+        LiveSearchIndex() as index,
+    ):
+        product = ProductFactory(active=True, num_images=0, num_reviews=0)
+        product.set_current_language("el")
+        product.name = f"Espresso {marker}"
+        product.description = f"Rich {marker} blend"
+        product.save()
+
+        content = ContentPage.objects.create(
+            slug=f"guide-{marker}", is_published=True
+        )
+        content.set_current_language("el")
+        content.title = f"Brewing {marker}"
+        content.body = f"<p>How to brew {marker}.</p>"
+        content.save()
+
+        product_tr = ProductTranslation.objects.get(
+            master=product, language_code="el"
+        )
+        content_tr = ContentPageTranslation.objects.get(
+            master=content, language_code="el"
+        )
+        index.add(product_tr, content_tr)
+
+        with _brain_features({"catalogue"}):
+            response = api_as(staff).get(
+                _search_url(),
+                {
+                    "q": marker,
+                    "kinds": "product,contentPage",
+                    "locale": "el",
+                },
+            )
+
+    assert response.status_code == status.HTTP_200_OK
+    body = response.json()
+    assert body["kinds"] == [
+        ReferenceKind.PRODUCT.value,
+        ReferenceKind.CONTENT_PAGE.value,
+    ]
+    assert {
+        (hit["kind"], hit["ref"]["kind"], hit["ref"]["id"])
+        for hit in body["results"]
+    } == {
+        (
+            ReferenceKind.PRODUCT.value,
+            ReferenceKind.PRODUCT.value,
+            product.pk,
+        ),
+        (
+            ReferenceKind.CONTENT_PAGE.value,
+            ReferenceKind.CONTENT_PAGE.value,
+            content.slug,
+        ),
+    }

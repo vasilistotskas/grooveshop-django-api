@@ -22,7 +22,9 @@ import importlib
 from decimal import Decimal
 
 import pytest
+from extra_settings.models import Setting
 
+from country.models import Country
 from tests.utils.migrations import migrate_to
 
 MIGRATION = "shipping.migrations.0011_convert_legacy_pricing_to_rates"
@@ -70,8 +72,6 @@ def unconvert(apps):
 
 
 def _set_decimal_setting(name: str, value: str) -> None:
-    from extra_settings.models import Setting
-
     Setting.objects.update_or_create(
         name=name,
         defaults={"value_type": Setting.TYPE_DECIMAL, "value_decimal": value},
@@ -84,8 +84,6 @@ class TestFrozenHistoricalDefaults:
     at the exact numbers the platform has always defaulted to."""
 
     def test_flat_rate_gr_home_delivery(self, convert, Rate):
-        from extra_settings.models import Setting
-
         Setting.objects.filter(
             name__in=["CHECKOUT_SHIPPING_PRICE", "FREE_SHIPPING_THRESHOLD"]
         ).delete()
@@ -100,8 +98,6 @@ class TestFrozenHistoricalDefaults:
         assert rate.is_active is True
 
     def test_boxnow_gr_pickup_point(self, convert, Rate):
-        from extra_settings.models import Setting
-
         Setting.objects.filter(
             name__in=[
                 "BOXNOW_SHIPPING_PRICE",
@@ -118,8 +114,6 @@ class TestFrozenHistoricalDefaults:
         assert rate.free_shipping_threshold.amount == Decimal("30.00")
 
     def test_acs_gr_both_kinds(self, convert, Rate):
-        from extra_settings.models import Setting
-
         Setting.objects.filter(
             name__in=["ACS_SHIPPING_PRICE", "ACS_FREE_SHIPPING_THRESHOLD"]
         ).delete()
@@ -173,8 +167,6 @@ class TestCountryScope:
     def test_uses_metadata_supported_countries_when_present(
         self, convert, Rate, Provider
     ):
-        from country.models import Country
-
         Country.objects.get_or_create(
             alpha_2="CY",
             defaults={"alpha_3": "CYP", "phone_code": 357, "sort_order": 1},

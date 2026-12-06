@@ -2,6 +2,12 @@ import logging
 
 from django.db.models import Q, QuerySet
 
+from order.payments.payment import get_payment_provider_class
+from pay_way.models import PayWayShippingExclusion
+from shipping.enum import ShippingKind
+from shipping.interfaces import get_provider, is_registered
+from shipping.models import ShippingProvider
+
 logger = logging.getLogger(__name__)
 
 
@@ -29,7 +35,6 @@ class PayWayService:
         by the hosted-checkout capability gate rather than being
         silently hidden from the shopper here.
         """
-        from order.payments.payment import get_payment_provider_class
 
         provider_class = get_payment_provider_class(provider_code)
         if provider_class is None:
@@ -73,7 +78,6 @@ class PayWayService:
         Rows with no country apply everywhere; a row with a country
         applies only when it matches ``country_code``.
         """
-        from pay_way.models import PayWayShippingExclusion
 
         scope = Q(country__isnull=True)
         if country_code:
@@ -125,9 +129,6 @@ class PayWayService:
         """
         if not provider_code or not shipping_kind:
             return queryset
-
-        from shipping.enum import ShippingKind
-        from shipping.interfaces import get_provider, is_registered
 
         if not is_registered(provider_code):
             return queryset
@@ -187,10 +188,6 @@ class PayWayService:
         """
         if not shipping_kind:
             return queryset
-
-        from shipping.enum import ShippingKind
-        from shipping.interfaces import get_provider, is_registered
-        from shipping.models import ShippingProvider
 
         try:
             kind_enum = ShippingKind(shipping_kind)

@@ -14,9 +14,11 @@ from decimal import Decimal
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from djmoney.money import Money
 
 from country.factories import CountryFactory
+from country.models import Country
 from shipping.enum import ShippingKind
 from shipping.factories import (
     ShippingProviderFactory,
@@ -171,10 +173,6 @@ def test_history_records_a_price_change():
 
 
 def test_country_is_protected_from_deletion_while_referenced():
-    from django.db.models.deletion import ProtectedError
-
-    from country.models import Country
-
     provider = ShippingProviderFactory(code="rate_protect_test")
     country = CountryFactory()
     ShippingRateFactory(provider=provider, country=country)

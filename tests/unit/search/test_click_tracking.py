@@ -12,10 +12,14 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+import search.tasks as tasks_module
+from blog.factories.post import BlogPostFactory
+from product.factories.product import ProductFactory
 from search.models import SearchClick, SearchQuery
 from search.tasks import (
     _SearchQueryNotSavedYet,
     save_search_click,
+    save_search_query,
     update_click_scores,
 )
 
@@ -152,9 +156,6 @@ class TestUpdateClickScores:
                 )
 
     def test_scores_reflect_recent_clicks_only(self):
-        from blog.factories.post import BlogPostFactory
-        from product.factories.product import ProductFactory
-
         product_hot = ProductFactory()
         product_cold = ProductFactory()
         post_hot = BlogPostFactory()
@@ -178,8 +179,6 @@ class TestUpdateClickScores:
         assert post_hot.click_score == 3
 
     def test_items_out_of_window_are_reset(self):
-        from product.factories.product import ProductFactory
-
         product = ProductFactory()
         product.click_score = 9
         product.save(update_fields=["click_score"])
@@ -190,9 +189,6 @@ class TestUpdateClickScores:
         assert product.click_score == 0
 
     def test_top_list_is_capped(self, monkeypatch):
-        import search.tasks as tasks_module
-        from product.factories.product import ProductFactory
-
         monkeypatch.setattr(tasks_module, "CLICK_SCORE_MAX_ITEMS", 2)
         search_query = _make_query()
         products = [ProductFactory() for _ in range(3)]
@@ -218,7 +214,6 @@ class TestSaveSearchQueryTask:
         """A pasted >500-char query must not kill the task at the DB
         layer (CharField max_length is only enforced by Postgres on
         .create()) — the row is stored truncated instead."""
-        from search.tasks import save_search_query
 
         save_search_query.run(
             query="x" * 600,
@@ -240,7 +235,6 @@ class TestSaveSearchQueryTask:
         """The task retries on a lost connection, which can come after
         the row was committed: the second attempt finds it by the
         query's uuid instead of inserting another."""
-        from search.tasks import save_search_query
 
         kwargs = {
             "query": "ηχεία",

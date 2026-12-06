@@ -18,9 +18,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from order.factories.order import OrderFactory
+from shipping.models import ShippingProvider
+from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
     AcsAPIError,
     AcsAuthError,
@@ -28,6 +32,7 @@ from shipping_acs.exceptions import (
     AcsRetryableError,
 )
 from shipping_acs.factories import AcsShipmentFactory
+from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.exceptions import (
     BoxNowAPIError,
     BoxNowAuthError,
@@ -215,10 +220,6 @@ class TestARequestAlreadyInProgress:
     courier cannot be reached"."""
 
     def test_an_acs_cancel_in_progress_is_a_409(self, staff_client):
-        from django.utils import timezone
-
-        from shipping_acs.enum.shipment_state import AcsShipmentState
-
         shipment = AcsShipmentFactory(
             voucher_no="9001999001",
             shipment_state=AcsShipmentState.NEW,
@@ -240,9 +241,6 @@ class TestARequestAlreadyInProgress:
 
 
 def _order_with(provider: str):
-    from order.factories.order import OrderFactory
-    from shipping.models import ShippingProvider
-
     order = OrderFactory(num_order_items=0)
     order.shipping_provider = ShippingProvider.objects.get(code=provider)
     order.shipping_kind = (
@@ -287,10 +285,6 @@ class TestOrderScopedStaffCancels:
     def test_a_boxnow_creation_in_flight_is_a_409_with_its_text(
         self, staff_client
     ):
-        from django.utils import timezone
-
-        from shipping_boxnow.enum.parcel_state import BoxNowParcelState
-
         order = _order_with("boxnow")
         BoxNowShipmentFactory(
             order=order,
@@ -312,10 +306,6 @@ class TestOrderScopedStaffCancels:
     def test_an_acs_cancel_in_progress_is_a_409_with_its_text(
         self, staff_client
     ):
-        from django.utils import timezone
-
-        from shipping_acs.enum.shipment_state import AcsShipmentState
-
         order = _order_with("acs")
         AcsShipmentFactory(
             order=order,

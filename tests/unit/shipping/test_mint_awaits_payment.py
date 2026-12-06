@@ -26,16 +26,32 @@ from django.core import mail
 from django.test import RequestFactory
 from django.utils import timezone
 
+from order.accounting.invoicing import receipt_issuable
+from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
+from order.managers.order import awaiting_online_payment_q, ships_nothing_q
+from order.models.order import Order
 from pay_way.factories import PayWayFactory
-from shipping.exceptions import ShipmentAwaitingPaymentError
+from shipping.exceptions import (
+    ShipmentAwaitingPaymentError,
+    ShipmentNotNeededError,
+)
+from shipping_acs.admin import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
+from shipping_acs.services import AcsService
+from shipping_acs.tasks import (
+    check_stale_acs_shipments,
+    create_acs_voucher_for_order,
+)
+from shipping_boxnow.admin import BoxNowShipmentAdmin
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment
+from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 from tests.utils.dispatch import assert_published_once
 
 pytestmark = pytest.mark.django_db
@@ -73,8 +89,6 @@ class TestAcsMint:
             patch("shipping_acs.services.AcsClient", client),
             pytest.raises(ShipmentAwaitingPaymentError),
         ):
-            from shipping_acs.services import AcsService
-
             AcsService.create_voucher_for_order(order)
 
         client.return_value.create_voucher.assert_not_called()
@@ -87,8 +101,6 @@ class TestAcsMint:
         assert order.status == OrderStatus.PENDING
 
     def test_mints_once_the_card_order_is_paid(self):
-        from shipping_acs.services import AcsService
-
         order = _paid_card_order()
         AcsShipmentFactory(order=order)
         client = MagicMock()
@@ -105,8 +117,6 @@ class TestAcsMint:
     def test_task_reports_awaiting_payment_without_an_alert(
         self, acs_configured_tenant
     ):
-        from shipping_acs.tasks import create_acs_voucher_for_order
-
         order = _unpaid_card_order()
         AcsShipmentFactory(order=order)
 
@@ -124,8 +134,6 @@ class TestAcsMint:
 
 class TestBoxNowMint:
     def test_refuses_an_unpaid_card_order_without_calling_boxnow(self):
-        from shipping_boxnow.services import BoxNowService
-
         order = _unpaid_card_order()
         shipment = BoxNowShipmentFactory(
             order=order,
@@ -148,8 +156,6 @@ class TestBoxNowMint:
     def test_task_reports_awaiting_payment_without_an_alert(
         self, boxnow_configured_tenant
     ):
-        from shipping_boxnow.tasks import create_boxnow_shipment_for_order
-
         order = _unpaid_card_order()
         BoxNowShipmentFactory(
             order=order,
@@ -172,8 +178,6 @@ class TestBoxNowMint:
 @pytest.mark.assert_english
 class TestAdminButtons:
     def test_issue_acs_voucher_now_refuses_and_says_why(self):
-        from shipping_acs.admin import AcsShipmentAdmin
-
         admin = AcsShipmentAdmin(AcsShipment, AdminSite())
         shipment = AcsShipmentFactory(order=_unpaid_card_order())
 
@@ -192,8 +196,6 @@ class TestAdminButtons:
         assert "not been paid" in message
 
     def test_create_boxnow_parcel_now_refuses_and_says_why(self):
-        from shipping_boxnow.admin import BoxNowShipmentAdmin
-
         admin = BoxNowShipmentAdmin(BoxNowShipment, AdminSite())
         shipment = BoxNowShipmentFactory(
             order=_unpaid_card_order(),
@@ -215,8 +217,6 @@ class TestAdminButtons:
         assert "not been paid" in str(error.call_args.args[1])
 
     def test_create_boxnow_parcel_now_dispatches_for_a_payable_order(self):
-        from shipping_boxnow.admin import BoxNowShipmentAdmin
-
         admin = BoxNowShipmentAdmin(BoxNowShipment, AdminSite())
         shipment = BoxNowShipmentFactory(
             order=_paid_card_order(),
@@ -242,8 +242,6 @@ class TestStaleDigest:
     def test_an_unpaid_card_order_is_not_a_stranded_mint(
         self, acs_configured_tenant
     ):
-        from shipping_acs.tasks import check_stale_acs_shipments
-
         unpaid = AcsShipmentFactory(order=_unpaid_card_order())
         cod = AcsShipmentFactory(
             order=OrderFactory(
@@ -276,7 +274,6 @@ class TestStaleDigest:
     ):
         """Only an UNSETTLED online order is excused. A refunded one is
         not waiting for money, so its stranded mint is still reported."""
-        from shipping_acs.tasks import check_stale_acs_shipments
 
         refunded = AcsShipmentFactory(
             order=OrderFactory(
@@ -316,9 +313,6 @@ class TestSettledPaymentGetsItsVoucher:
 
     @pytest.mark.parametrize("status", list(PaymentStatus))
     def test_the_property_is_the_queryset_rule_for_every_status(self, status):
-        from order.managers.order import awaiting_online_payment_q
-        from order.models.order import Order
-
         order = OrderFactory(
             payment_status=status,
             pay_way=PayWayFactory.create_online_payment(),
@@ -331,8 +325,6 @@ class TestSettledPaymentGetsItsVoucher:
         )
 
     def test_acs_mints_for_a_partially_refunded_card_order(self):
-        from shipping_acs.services import AcsService
-
         order = _partially_refunded_card_order()
         AcsShipmentFactory(order=order)
         client = MagicMock()
@@ -349,8 +341,6 @@ class TestSettledPaymentGetsItsVoucher:
     def test_boxnow_mints_for_a_partially_refunded_card_order(
         self, boxnow_configured_tenant
     ):
-        from shipping_boxnow.services import BoxNowService
-
         order = _partially_refunded_card_order()
         BoxNowShipmentFactory(
             order=order,
@@ -390,9 +380,6 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
         [OrderStatus.PENDING, OrderStatus.PROCESSING, OrderStatus.CANCELED],
     )
     def test_the_property_is_the_queryset_rule(self, status, payment_status):
-        from order.managers.order import ships_nothing_q
-        from order.models.order import Order
-
         order = _card_order(status, payment_status)
 
         assert order.ships_nothing is (
@@ -411,9 +398,6 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
         ],
     )
     def test_acs_refuses_without_calling_acs(self, status, payment_status):
-        from shipping.exceptions import ShipmentNotNeededError
-        from shipping_acs.services import AcsService
-
         order = _card_order(status, payment_status)
         AcsShipmentFactory(order=order)
         client = MagicMock()
@@ -429,8 +413,6 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
     def test_acs_refuses_before_it_needs_the_stores_credentials(self):
         """No ACS credentials are bound here: an order that ships nothing
         is refused as such, not as a store missing its configuration."""
-        from shipping.exceptions import ShipmentNotNeededError
-        from shipping_acs.services import AcsService
 
         order = _card_order(OrderStatus.CANCELED, PaymentStatus.REFUNDED)
         AcsShipmentFactory(order=order)
@@ -442,8 +424,6 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
         """A voucher held for an order refunded in full is not to leave, so
         it issues no receipt with movement indication (CodeRabbit on
         #798)."""
-        from order.accounting.invoicing import receipt_issuable
-        from order.enum.document_type import OrderDocumentTypeEnum
 
         order = _card_order(OrderStatus.PROCESSING, PaymentStatus.REFUNDED)
         order.document_type = OrderDocumentTypeEnum.RECEIPT.value
@@ -467,7 +447,6 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
     ):
         """The cancel retired the shipment and refunded the payment while
         the task waited to retry."""
-        from shipping_acs.tasks import create_acs_voucher_for_order
 
         order = _card_order(OrderStatus.CANCELED, PaymentStatus.REFUNDED)
         AcsShipmentFactory(
@@ -490,9 +469,6 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
     def test_boxnow_refuses_an_order_paid_back_in_full(
         self, boxnow_configured_tenant
     ):
-        from shipping.exceptions import ShipmentNotNeededError
-        from shipping_boxnow.services import BoxNowService
-
         order = _card_order(OrderStatus.PROCESSING, PaymentStatus.REFUNDED)
         BoxNowShipmentFactory(
             order=order,
@@ -513,8 +489,6 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
 @pytest.mark.assert_english
 class TestAdminButtonsForAnOrderThatShipsNothing:
     def test_issue_acs_voucher_now_refuses_a_canceled_order(self):
-        from shipping_acs.admin import AcsShipmentAdmin
-
         admin = AcsShipmentAdmin(AcsShipment, AdminSite())
         shipment = AcsShipmentFactory(
             order=_card_order(OrderStatus.CANCELED, PaymentStatus.CANCELED),
@@ -537,8 +511,6 @@ class TestAdminButtonsForAnOrderThatShipsNothing:
     def test_create_boxnow_parcel_now_refuses_a_first_parcel_of_a_canceled_order(
         self,
     ):
-        from shipping_boxnow.admin import BoxNowShipmentAdmin
-
         admin = BoxNowShipmentAdmin(BoxNowShipment, AdminSite())
         shipment = BoxNowShipmentFactory(
             order=_card_order(OrderStatus.CANCELED, PaymentStatus.CANCELED),

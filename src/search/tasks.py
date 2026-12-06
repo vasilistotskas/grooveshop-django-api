@@ -1,8 +1,18 @@
 import logging
+from datetime import timedelta
 
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db.models import Count
+from django.utils import timezone
+
+from blog.models.post import BlogPost, BlogPostTranslation
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_DB_ERRORS
+from meili._client import client as meili_client
+from product.models.product import Product, ProductTranslation
+from search.models import SearchClick, SearchQuery
 
 logger = logging.getLogger(__name__)
 
@@ -47,12 +57,9 @@ def save_search_query(
     broker outlives the rollout, and an explicit None beats the model's
     default. So the task is null-proof regardless of who produced it.
     """
-    from search.models import SearchQuery
 
     user = None
     if user_id is not None:
-        from django.contrib.auth import get_user_model
-
         User = get_user_model()
         try:
             user = User.objects.get(pk=user_id)
@@ -108,7 +115,6 @@ def save_search_click(
     position: int,
 ) -> None:
     """Persist a SearchClick attributed to a SearchQuery by its uuid."""
-    from search.models import SearchClick, SearchQuery
 
     try:
         search_query = SearchQuery.objects.get(uuid=query_uuid)
@@ -135,14 +141,6 @@ def update_click_scores() -> dict[str, int]:
     them without a full resync. Results that fell out of the window are
     reset to zero. Safe no-op while no clicks exist yet.
     """
-    from datetime import timedelta
-
-    from django.db.models import Count
-    from django.utils import timezone
-
-    from blog.models.post import BlogPost, BlogPostTranslation
-    from product.models.product import Product, ProductTranslation
-    from search.models import SearchClick
 
     cutoff = timezone.now() - timedelta(days=CLICK_SCORE_WINDOW_DAYS)
     counted: dict[str, dict[int, int]] = {"product": {}, "blog_post": {}}
@@ -227,12 +225,9 @@ def _push_click_scores_to_meili(
     One document exists per translation, so every translation of a
     changed master is updated. Skipped entirely in OFFLINE mode (tests).
     """
-    from django.conf import settings
 
     if settings.MEILISEARCH.get("OFFLINE", False):
         return
-
-    from meili._client import client as meili_client
 
     score_by_master = dict(
         model.objects.filter(pk__in=master_ids).values_list("pk", "click_score")
@@ -261,11 +256,6 @@ def anonymize_old_search_queries(days: int = 90) -> int:
     keeping the aggregate analytics value (query text, counts, timing).
     Registered as a periodic beat task.
     """
-    from datetime import timedelta
-
-    from django.utils import timezone
-
-    from search.models import SearchQuery
 
     cutoff = timezone.now() - timedelta(days=days)
     scrubbed = (

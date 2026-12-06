@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 from unfold.contrib.filters.admin import RangeNumericFilter
 
 from pay_way.admin import (
+    PAYMENT_TYPE_VARIANT,
     PaymentTypeFilter,
     PayWayAdmin,
 )
@@ -264,7 +265,6 @@ class PayWayAdminTestCase(TestCase):
     def test_every_settlement_has_a_display_variant(self):
         # A missing key renders an unstyled chip rather than
         # failing, so a new settlement would slip through silently.
-        from pay_way.admin import PAYMENT_TYPE_VARIANT
 
         for settlement in PaySettlement:
             self.assertIn(settlement.value, PAYMENT_TYPE_VARIANT)

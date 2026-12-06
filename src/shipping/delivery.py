@@ -20,6 +20,9 @@ from typing import TYPE_CHECKING
 
 from django.utils import timezone
 
+from core.store_settings import store_setting
+from tenant.validators import validate_dispatch_cutoff_setting
+
 if TYPE_CHECKING:
     from shipping.models import ShippingRate
 
@@ -81,7 +84,6 @@ def add_business_days(day: date, days: int) -> date:
 
 def parse_cutoff(raw: object) -> time | None:
     """``DISPATCH_CUTOFF`` (``HH:MM``) as a time; empty means no cutoff."""
-    from tenant.validators import validate_dispatch_cutoff_setting
 
     if not raw:
         return None
@@ -123,7 +125,6 @@ def configured_cutoff() -> time | None:
     an unreadable value means (``None`` here would wrongly read as "no
     cutoff, ships today").
     """
-    from core.store_settings import store_setting
 
     raw = store_setting("DISPATCH_CUTOFF")
     try:

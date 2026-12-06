@@ -7,6 +7,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 
 from core.fields.image import ImageAndSvgField
 from core.models import TimeStampMixinModel
+from core.utils.image_paths import image_to_media_path
 
 
 class ShippingProvider(TimeStampMixinModel):
@@ -151,7 +152,6 @@ class ShippingProvider(TimeStampMixinModel):
         ``media/uploads/shipping/…`` literal drops the schema segment and
         404s the media-stream on any non-public tenant.
         """
-        from core.utils.image_paths import image_to_media_path
 
         return image_to_media_path(field)
 

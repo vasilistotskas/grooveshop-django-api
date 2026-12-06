@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import operator
+import threading
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
@@ -18,10 +19,19 @@ from functools import reduce
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
+from django.core.cache import cache
+from django.db import connection, transaction
 from django.db.models import Q, QuerySet
+from django_tenants.utils import schema_context
 from djmoney.money import Money
 
 from core.cache_backend import REDIS_UNAVAILABLE
+from country.models import Country
+from order.checkout.quote import OrderQuoteService
+from pay_way.models import PayWay
+from pay_way.services import PayWayService
+from promotion.engine.benefits import gift_pairs
+from promotion.engine.evaluation import PromotionEngine
 from shipping.enum import FreeShippingSource, ShippingKind
 from shipping.exceptions import (
     PickupPointCheckUnavailableError,
@@ -39,6 +49,7 @@ from shipping.interfaces import (
     registered_providers,
 )
 from shipping.models import ShippingProvider, ShippingRate
+from shipping.utils import compute_total_weight_grams
 from shipping.zones import (
     carrier_offers,
     chargeable,
@@ -208,7 +219,6 @@ class ShippingService:
         ``PickupPointCheckUnavailableError`` when the guard's cache is down
         (no resync, nothing judged); never answers with any other address.
         """
-        from django.core.cache import cache
 
         carrier = get_provider(provider_code)
         try:
@@ -282,10 +292,6 @@ class ShippingService:
         so the next order finds the point. A failure is logged and
         refused alike.
         """
-        import threading
-
-        from django.db import connection
-        from django_tenants.utils import schema_context
 
         schema = connection.schema_name
         failure: list[BaseException] = []
@@ -420,7 +426,6 @@ class ShippingService:
         the admin "issue voucher now" action and other already-
         committed call sites still dispatch immediately.
         """
-        from django.db import connection, transaction
 
         adapter = cls.adapter_for_order(order)
         if adapter is None:
@@ -724,10 +729,6 @@ class ShippingService:
         ``None`` when the store ships nowhere, or no delivery it offers
         to that country can take the product.
         """
-        from order.checkout.quote import OrderQuoteService
-        from promotion.engine.benefits import gift_pairs
-        from promotion.engine.evaluation import PromotionEngine
-        from shipping.utils import compute_total_weight_grams
 
         country_code = cls.initial_country_code()
         if country_code is None:
@@ -916,8 +917,6 @@ class ShippingService:
         card; if it raises, the shopper still gets every shipping
         option and the payment step still filters correctly.
         """
-        from pay_way.models import PayWay
-        from pay_way.services import PayWayService
 
         try:
             queryset = PayWayService.filter_by_carrier(
@@ -1128,7 +1127,6 @@ class ShippingService:
         which one is "first" — the rule ``free_shipping_info`` and the
         storefront's initial-country pick both rely on.
         """
-        from country.models import Country
 
         rated_codes = {
             rate.zone.country_id for rate in offered(ShippingRate.objects.all())

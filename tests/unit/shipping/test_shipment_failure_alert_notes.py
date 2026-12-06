@@ -18,9 +18,11 @@ from order.models.history import OrderHistory
 from pay_way.factories import PayWayFactory
 from shipping.alerts import alert_admins_shipment_creation_failed
 from shipping_acs.factories import AcsShipmentFactory
+from shipping_acs.tasks import create_acs_voucher_for_order
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.factories import BoxNowShipmentFactory
+from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 
 pytestmark = pytest.mark.django_db
 
@@ -80,8 +82,6 @@ def test_a_note_failure_never_blocks_the_email():
 def test_acs_business_error_tells_staff_to_fix_the_address(
     acs_configured_tenant,
 ):
-    from shipping_acs.tasks import create_acs_voucher_for_order
-
     order = _cod_order()
     AcsShipmentFactory(order=order)
     client = MagicMock()
@@ -106,8 +106,6 @@ def test_acs_business_error_tells_staff_to_fix_the_address(
 def test_boxnow_business_error_points_at_the_parcel_button(
     boxnow_configured_tenant,
 ):
-    from shipping_boxnow.tasks import create_boxnow_shipment_for_order
-
     order = _cod_order()
     BoxNowShipmentFactory(
         order=order,

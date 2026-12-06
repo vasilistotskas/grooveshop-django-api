@@ -6,15 +6,19 @@ from drf_spectacular.openapi import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from b2b.services import B2BPricingService, B2BService
 from cart.models import Cart
 from cart.serializers.item import CartItemSerializer
 from cart.services import CartService
 from core.validators import address as address_rules
+from order.checkout.quote import OrderQuoteService
 from order.serializers.quote import (
     APPLIED_COUPONS_SCHEMA,
     AppliedCouponSerializer,
     PickupPointSerializer,
 )
+from product.models.product import Product
+from promotion.engine.evaluation import PromotionEngine
 from promotion.enum import BenefitType
 from promotion.serializers import (
     REWARD_PREVIEW_LIMIT,
@@ -152,7 +156,6 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         context = getattr(obj, "_b2b_pricing", None)
         if context is None:
             return None
-        from b2b.services import B2BPricingService, B2BService
 
         return {
             "applied": True,
@@ -179,8 +182,6 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         # promotion fields all read from it.
         cache = self.context.setdefault("_promotion_results", {})
         if obj.pk not in cache:
-            from promotion.engine.evaluation import PromotionEngine
-
             cache[obj.pk] = PromotionEngine.evaluate(obj, user=obj.user)
         return cache[obj.pk]
 
@@ -189,8 +190,6 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         # With promotions off no code applies and the cart lists none, so
         # nothing dead is shown that the shopper could not remove; the
         # codes wait on the cart until the store turns promotions back on.
-        from promotion.engine.evaluation import PromotionEngine
-
         return PromotionEngine.is_enabled()
 
     @extend_schema_field(OpenApiTypes.DECIMAL)
@@ -204,8 +203,6 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
 
     @extend_schema_field(OpenApiTypes.DECIMAL)
     def get_free_threshold_value(self, obj: Cart):
-        from order.checkout.quote import OrderQuoteService
-
         return OrderQuoteService.threshold_value(
             obj.total_price, self._promotion_result(obj).discount_total
         ).amount
@@ -288,8 +285,6 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         }
     )
     def get_free_shipping_progress(self, obj: Cart) -> dict | None:
-        from order.checkout.quote import OrderQuoteService
-
         progress = OrderQuoteService.free_shipping_progress(
             obj, self._promotion_result(obj)
         )
@@ -514,7 +509,6 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         }
         if not ids:
             return {}
-        from product.models.product import Product
 
         return {
             product.pk: product

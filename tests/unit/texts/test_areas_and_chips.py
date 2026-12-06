@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import pytest
+from django.utils import translation
 
 from texts.areas import (
     ALL_AREAS,
     COMMON,
     area_by_code,
     area_of,
+    component_name,
     normalise_namespace,
 )
 from texts.editor import Filters, chips_for, row_id
@@ -131,9 +133,5 @@ def test_a_row_id_is_stable_and_distinguishes_texts():
     ],
 )
 def test_a_component_is_named_in_words(namespace, name):
-    from django.utils import translation
-
-    from texts.areas import component_name
-
     with translation.override("en"):
         assert component_name(namespace) == name

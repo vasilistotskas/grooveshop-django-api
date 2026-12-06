@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 from django.utils import timezone
 from djmoney.money import Money
+from extra_settings.models import Setting
 
 from cart.admin import (
     ActivityStatusFilter,
@@ -244,8 +245,6 @@ class TestCartAdmin:
         assert self._filtered_abandoned(cart_admin) == []
 
     def test_the_setting_moves_both_together(self, cart_admin):
-        from extra_settings.models import Setting
-
         Setting.objects.update_or_create(
             name="CART_ABANDONED_HOURS",
             defaults={"value_type": "int", "value_int": 6},
@@ -276,8 +275,6 @@ class TestCartAdmin:
     def test_the_column_and_the_filter_share_one_line(self, cart_admin):
         """What the Activity column calls active is exactly what the
         "Active" filter lists, for any ``CART_ABANDONED_HOURS``."""
-        from extra_settings.models import Setting
-
         Setting.objects.update_or_create(
             name="CART_ABANDONED_HOURS",
             defaults={"value_type": "int", "value_int": 6},
@@ -315,8 +312,6 @@ class TestCartAdmin:
         assert self._active_filter(cart_admin, "old") == {carts["old"]}
 
     def test_the_filter_names_the_window_it_uses(self, cart_admin):
-        from extra_settings.models import Setting
-
         Setting.objects.update_or_create(
             name="CART_ABANDONED_HOURS",
             defaults={"value_type": "int", "value_int": 6},
@@ -333,8 +328,6 @@ class TestCartAdmin:
 
     @staticmethod
     def _filtered_abandoned(cart_admin):
-        from cart.admin import CartTypeFilter
-
         request = RequestFactory().get("/admin/cart/cart/")
         flt = CartTypeFilter(
             request, {"cart_type": ["abandoned"]}, Cart, cart_admin

@@ -25,25 +25,22 @@ from __future__ import annotations
 import hashlib
 import secrets
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.core.cache import cache
+from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.openapi import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter
 from rest_framework import status
 from rest_framework.exceptions import APIException
+from rest_framework.request import Request
 
+from cart.models import Cart
 from core.api.tokens import is_auth_token_live
 from core.canonical_uuid import canonical_uuid
 from core.cart_id import cart_uuid_from_request
-
-if TYPE_CHECKING:
-    from django.http import HttpRequest
-    from rest_framework.request import Request
-
-    from cart.models import Cart
+from order.models import Order
 
 CART_TOKEN_CACHE_PREFIX = "cart:agent-token:"
 
@@ -129,8 +126,6 @@ def resolve_cart_token(token: str) -> Cart:
     Re-checked on every use: the minting login is still live, its owner
     is active, and the cart still belongs to that owner.
     """
-    from cart.models import Cart
-
     stored = cache.get(_cache_key(token))
     if not stored:
         raise CartTokenInvalid
@@ -176,8 +171,6 @@ def existing_gateway_subject(
     purchase), or a ``?uuid=`` that is not that order's (another order's
     charges nothing to it), is the address's.
     """
-    from cart.models import Cart
-    from order.models import Order
 
     if order:
         # The view authorizes the order its URL names, then checks

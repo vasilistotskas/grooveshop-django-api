@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 from contextlib import contextmanager
+from datetime import timedelta
 from unittest import mock
 
 import pytest
@@ -12,11 +13,12 @@ import requests
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from builder import media_services
-from builder.models import MediaAsset
+from builder.models import BuilderPreviewLink, MediaAsset
 from tests.integration.builder.conftest import api_as
 from tests.integration.builder.test_media import (
     image_bytes,
@@ -455,12 +457,6 @@ class TestSharedPreviewMedia:
         assert response.json()["code"] == "preview_link_expired"
 
     def test_an_expired_link_resolves_nothing(self, shared):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from builder.models import BuilderPreviewLink
-
         token, used, _unused = shared
         BuilderPreviewLink.objects.update(
             expires_at=timezone.now() - timedelta(seconds=1)

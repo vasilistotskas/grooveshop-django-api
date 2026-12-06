@@ -1,3 +1,5 @@
+import uuid as _uuid
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, TestCase
@@ -8,6 +10,8 @@ from cart.models import Cart, CartItem
 from cart.services import (
     CartService,
 )
+from order.inventory.stock import StockManager
+from order.models.stock_reservation import StockReservation
 from product.factories.product import ProductFactory
 from user.factories.account import UserAccountFactory
 
@@ -78,8 +82,6 @@ class CartServiceTest(TestCase):
         self.assertEqual(cart, self.cart)
 
     def test_get_cart_by_id_invalid(self):
-        import uuid as _uuid
-
         cart_service = CartService(request=self.request)
         # An unrelated UUID — never minted as a real cart row.
         cart = cart_service.get_cart_by_id(_uuid.uuid4())
@@ -159,8 +161,6 @@ class CartServiceTest(TestCase):
         clear them either: it matches on `reserved_by` (null for a
         guest) or the CURRENT cart's uuid, and neither still applies.
         """
-        from order.inventory.stock import StockManager
-        from order.models.stock_reservation import StockReservation
 
         product = ProductFactory(num_images=0, num_reviews=0, stock=3)
         guest_cart = CartFactory(user=None, num_cart_items=0)

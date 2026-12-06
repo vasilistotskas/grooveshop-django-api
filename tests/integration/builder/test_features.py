@@ -19,6 +19,7 @@ from tests.utils.store_settings import (
     switch_every_feature_on,
     switch_store_settings,
 )
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -125,8 +126,6 @@ class TestOtherRoles:
         assert loyalty == {"on": False, "turnOnUrl": None}
 
     def test_a_shopper_and_a_visitor_may_not(self, tenant):
-        from user.factories.account import UserAccountFactory
-
         for who in (api_as(UserAccountFactory()), APIClient()):
             response = who.get(reverse("builder:features"))
 

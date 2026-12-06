@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from unittest import mock
 
 import pytest
 from django.conf import settings
+from django.core import mail
 from django.core.exceptions import PermissionDenied
 from django.db import connection
+from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from rest_framework import status
 
+from admin.dashboard.store import widgets
 from builder import scheduling, services
 from builder.errors import BuilderError, DocumentInvalid, NotFoundError
 from builder.factories import BuilderScheduledPublishFactory
@@ -24,6 +29,7 @@ from builder.models import (
     ScheduleStatus,
 )
 from builder.tasks import run_due_publishes
+from emails.registry import registry
 from product.factories.product import ProductFactory
 from tenant.models import Tenant
 from tests.integration.builder.conftest import api_as
@@ -537,10 +543,6 @@ class TestApi:
 def test_two_sweeps_at_once_make_one_release(admin):
     """Real commits on real connections: the second sweep waits on the row
     lock and then finds the schedule spent."""
-    from concurrent.futures import ThreadPoolExecutor
-
-    from django.db import connection
-
     save(admin)
     schedule = scheduling.schedule_publish(
         admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
@@ -573,8 +575,6 @@ class TestFailureReachesAPerson:
         return schedule
 
     def test_a_failure_is_mailed_to_the_stores_staff(self, failing, tenant):
-        from django.core import mail
-
         mail.outbox.clear()
 
         scheduling.run_due()
@@ -589,8 +589,6 @@ class TestFailureReachesAPerson:
         assert "does not exist" in body or "δεν υπάρχει" in body
 
     def test_a_publish_that_worked_says_nothing(self, admin):
-        from django.core import mail
-
         save(admin)
         due(
             scheduling.schedule_publish(
@@ -604,8 +602,6 @@ class TestFailureReachesAPerson:
         assert mail.outbox == []
 
     def test_a_mail_that_cannot_go_out_does_not_undo_the_failure(self, failing):
-        from unittest import mock
-
         with mock.patch(
             "builder.scheduling.send_email", side_effect=RuntimeError("smtp")
         ):
@@ -616,8 +612,6 @@ class TestFailureReachesAPerson:
         assert scheduling.run_due() == {"due": 0, "published": 0}
 
     def test_the_mail_is_an_email_type_the_store_can_switch(self):
-        from emails.registry import registry
-
         email_type = registry.get("ops.builder_schedule_failed")
 
         assert email_type.area == "ops"
@@ -669,11 +663,6 @@ class TestAcknowledging:
     def test_the_dashboard_shows_it_until_it_is_acknowledged(
         self, admin, staff, failed
     ):
-        from django.test import RequestFactory
-        from django.utils import translation
-
-        from admin.dashboard.store import widgets
-
         def titles(user) -> list[str]:
             request = RequestFactory().get("/admin/")
             request.user = user
@@ -691,9 +680,6 @@ class TestAcknowledging:
         assert "A scheduled publish failed" not in titles(admin)
 
     def test_the_admin_list_acknowledges_in_bulk(self, admin, failed, tenant):
-        from django.test import Client
-        from django.utils import translation
-
         client = Client()
         client.force_login(
             admin, backend="tenant.auth_backends.PlatformStaffBackend"

@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db import models
 from django.utils import timezone
 
+from cart.models.item import CartItem
 from core.managers import OptimizedManager, OptimizedQuerySet
 from core.store_settings import store_setting
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 def abandoned_hours() -> int:
@@ -74,8 +72,6 @@ class CartQuerySet(OptimizedQuerySet):
         embedded product carries the counts / main image / attributes the
         serializer renders — otherwise serializing the cart N+1s per line
         (G0081)."""
-        from cart.models.item import CartItem
-
         return self.prefetch_related(
             models.Prefetch("items", queryset=CartItem.objects.for_list())
         )

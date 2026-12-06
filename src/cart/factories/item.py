@@ -4,6 +4,7 @@ import factory
 from django.apps import apps
 from faker import Faker
 
+from cart.factories.cart import CartFactory
 from cart.models import CartItem
 
 fake = Faker()
@@ -23,8 +24,6 @@ def get_or_create_product():
 
 
 def get_or_create_cart(is_guest=False):
-    from cart.factories.cart import CartFactory
-
     if apps.get_model("cart", "Cart").objects.exists():
         if is_guest:
             cart = (

@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 
 from builder import data_sources
+from builder.storefront import StorefrontUnavailable, parse_catalogue
+from tests.utils.builder import FakeCatalogue, default_icons
 
 #: What the storefront's catalogue states (``dataLimits``): the
 #: shared cases are written against these.
@@ -65,9 +67,6 @@ def test_a_value_that_is_not_valid_names_nothing():
 
 class TestTheCataloguesLimits:
     def test_a_catalogue_that_declares_data_must_state_its_limits(self):
-        from builder.storefront import StorefrontUnavailable, parse_catalogue
-        from tests.utils.builder import FakeCatalogue, default_icons
-
         fake = FakeCatalogue()
         hero = next(b for b in fake.blocks if b["type"] == "hero")
         hero["data"] = {

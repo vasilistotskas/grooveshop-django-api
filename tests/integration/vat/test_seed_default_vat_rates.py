@@ -19,7 +19,9 @@ import importlib
 from decimal import Decimal
 
 import pytest
+from django.apps import apps
 
+from order.accounting.mydata.builder import _vat_category
 from vat.models import Vat
 
 MIGRATION = "vat.migrations.0007_seed_default_vat_rates"
@@ -34,8 +36,6 @@ def seed():
             alias = "default"
 
     def _run():
-        from django.apps import apps
-
         module.seed_vat_rates(apps, _SchemaEditor)
 
     return _run
@@ -63,8 +63,6 @@ class TestFreshTenantSeeding:
         does not know would plant a failure that only surfaces once a
         merchant enables myDATA.
         """
-        from order.accounting.mydata.builder import _vat_category
-
         Vat.objects.all().delete()
         seed()
 

@@ -15,6 +15,7 @@ rejected the entire cart response rather than one field.
 """
 
 import pytest
+from measurement.measures import Weight
 
 from cart.factories.item import CartItemFactory
 from cart.serializers.item import CartItemSerializer
@@ -25,8 +26,6 @@ from product.factories import ProductFactory
 class TestWeightInfoIsAlwaysAnObject:
     def test_zero_weight_product_still_serialises_an_object(self):
         """The regression itself: default weight is falsy, not absent."""
-        from measurement.measures import Weight
-
         product = ProductFactory(weight=Weight(kg=0))
         assert not product.weight, (
             "sanity: a zero weight must be FALSY - that is what made the "
@@ -49,8 +48,6 @@ class TestWeightInfoIsAlwaysAnObject:
 
     def test_non_zero_weight_still_multiplies_by_quantity(self):
         """The fix must not flatten real weights to zero."""
-        from measurement.measures import Weight
-
         product = ProductFactory(weight=Weight(kg=2))
         item = CartItemFactory(product=product, quantity=4)
 

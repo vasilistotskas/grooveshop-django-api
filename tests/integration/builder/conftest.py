@@ -6,6 +6,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from builder.storefront import clear_catalogue_cache
+from core import uploads
 from tenant.enum import TenantMembershipRole
 from tests.utils.builder import FakeCatalogue
 from tests.utils.staff import (
@@ -62,8 +63,6 @@ def api_as(user) -> APIClient:
 def limits(monkeypatch):
     """Replace the media service's image limits for one test: call it with
     the byte caps (a contract format name to bytes) and/or the pixel limit."""
-    from core import uploads
-
     real = uploads.image_limits()
 
     def use(*, max_file_bytes=None, source_pixel_limit=None):

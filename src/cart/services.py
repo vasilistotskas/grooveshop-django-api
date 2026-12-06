@@ -3,11 +3,14 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from django.db import transaction
+from django.db.models import Q
+from django.http import HttpRequest
 from django.utils import timezone
+from rest_framework.request import Request
 
+from b2b.services import B2BPricingService
 from cart.agent_token import (
     CartTokenNotPermitted,
     cart_token_from_request,
@@ -16,17 +19,14 @@ from cart.agent_token import (
 from cart.models import Cart, CartAttribution, CartItem
 from core.cart_id import cart_uuid_from_request
 from order.checkout.attribution import ClassifiedAttribution
+from order.models.order import Order
 from order.models.stock_reservation import StockReservation
 from order.payments.cart_clear import ordered_cart_quantities
+from product.models.product import Product
+from promotion.engine.benefits import gift_pairs
+from promotion.engine.evaluation import PromotionEngine
 
 logger = logging.getLogger(__name__)
-
-if TYPE_CHECKING:
-    from django.http import HttpRequest
-    from rest_framework.request import Request
-
-    from order.models.order import Order
-    from product.models.product import Product
 
 
 class CartServiceInitException(Exception):
@@ -47,8 +47,6 @@ def cart_item_pairs(
     ``X-Cart-Token`` is accepted (the signed-in shopper's chat): it wins
     over ``X-Cart-Id`` and an invalid one is a 401, never a guest cart.
     """
-    from promotion.engine.benefits import gift_pairs
-    from promotion.engine.evaluation import PromotionEngine
 
     service = CartService(request, accepts_cart_token=True)
     cart = service.cart
@@ -217,8 +215,6 @@ class CartService:
         non-approved users and disabled tenants.
         """
         if cart is not None:
-            from b2b.services import B2BPricingService
-
             B2BPricingService.bind_cart(cart, self.owner)
         return cart
 
@@ -280,8 +276,6 @@ class CartService:
     def _repoint_awaiting_orders(
         *, source_uuid: uuid.UUID, target_cart: Cart
     ) -> list[Order]:
-        from order.models.order import Order
-
         orders = (
             Order.objects.awaiting_online_payment()
             .filter(
@@ -303,10 +297,6 @@ class CartService:
         """The orders awaiting an online payment whose lines are in *cart*:
         its owner's (settlement finds a signed-in order's cart by its user)
         and the guest orders an earlier sign-in moved to it."""
-        from django.db.models import Q
-
-        from order.models.order import Order
-
         named = Q(
             metadata__contains={"cart_snapshot": {"cart_uuid": str(cart.uuid)}}
         )

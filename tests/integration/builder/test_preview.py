@@ -3,6 +3,8 @@ resolved by the same code the public read uses, and stored nowhere."""
 
 from __future__ import annotations
 
+from unittest import mock
+
 import pytest
 from django.core.cache import cache
 from django.urls import reverse
@@ -10,8 +12,10 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from builder.models import BuilderDocument, BuilderRelease, BuilderVersion
+from core.storefront import StorefrontUnavailable
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero, reviewed_now, section
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -355,10 +359,6 @@ class TestRefusing:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
     def test_the_catalogue_must_answer_for_a_copy(self, released):
-        from unittest import mock
-
-        from core.storefront import StorefrontUnavailable
-
         with mock.patch(
             "builder.services.storefront.fetch_catalogue",
             side_effect=StorefrontUnavailable(),
@@ -368,10 +368,6 @@ class TestRefusing:
         assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
 
     def test_no_copies_need_no_catalogue(self, released):
-        from unittest import mock
-
-        from core.storefront import StorefrontUnavailable
-
         with mock.patch(
             "builder.services.storefront.fetch_catalogue",
             side_effect=StorefrontUnavailable(),
@@ -390,8 +386,6 @@ class TestWho:
         assert response.status_code == status.HTTP_200_OK
 
     def test_a_shopper_and_a_visitor_may_not(self, released):
-        from user.factories.account import UserAccountFactory
-
         for who in (api_as(UserAccountFactory()), APIClient()):
             response = preview(who)
 

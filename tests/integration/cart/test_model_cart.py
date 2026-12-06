@@ -1,21 +1,21 @@
+import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db.models import signals
 from django.test import TestCase
 from django.utils import timezone
+from measurement.measures import Mass
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from cart.models import Cart, CartItem
 from order.accounting.taxation import split_gross
 from product.factories.product import ProductFactory
+from product.models.product import Product
 from user.factories.account import UserAccountFactory
 from vat.factories import VatFactory
-
-if TYPE_CHECKING:
-    from product.models.product import Product
 
 User = get_user_model()
 
@@ -122,8 +122,6 @@ class CartModelTestCase(TestCase):
         checkout matches what the voucher mint will charge — same
         helper, single source of truth.
         """
-        from measurement.measures import Mass
-
         self.cart_item_1.product.weight = Mass(g=250)
         self.cart_item_1.product.save(update_fields=["weight"])
         self.cart_item_2.product.weight = Mass(kg=1.2)
@@ -135,8 +133,6 @@ class CartModelTestCase(TestCase):
     def test_total_weight_grams_zero_when_weights_are_zero(self):
         """Products with zero weight contribute 0; the property never
         raises so a missing/zero weight can't block checkout."""
-        from measurement.measures import Mass
-
         self.cart_item_1.product.weight = Mass(g=0)
         self.cart_item_1.product.save(update_fields=["weight"])
         self.cart_item_2.product.weight = Mass(g=0)
@@ -148,8 +144,6 @@ class CartModelTestCase(TestCase):
         # Verify the DB row gets written and the in-memory value is updated.
         # Compare UTC timestamps — auto_now=True fields are stored in UTC
         # but our in-memory now() may carry a local ZoneInfo offset.
-        import datetime
-
         self.cart.refresh_last_activity()
         in_memory_utc = self.cart.last_activity.utctimetuple()
         self.cart.refresh_from_db(fields=["last_activity"])
@@ -166,8 +160,6 @@ class CartModelTestCase(TestCase):
     def test_refresh_last_activity_does_not_fire_save_signals(self):
         """refresh_last_activity must use UPDATE, not .save(), so that
         pre_save / post_save signals are NOT triggered."""
-        from django.db.models import signals
-
         pre_save_fired = []
         post_save_fired = []
 

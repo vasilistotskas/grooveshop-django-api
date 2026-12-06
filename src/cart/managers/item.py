@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db import models
 from django.utils import timezone
 
 from core.managers import OptimizedManager, OptimizedQuerySet
 from core.store_settings import store_setting
-
-if TYPE_CHECKING:
-    from typing import Self
+from product.models.product import Product
 
 
 class CartItemQuerySet(OptimizedQuerySet):
@@ -36,8 +34,6 @@ class CartItemQuerySet(OptimizedQuerySet):
         products only: a cart may legitimately hold a product that was later
         deactivated, and dropping it from the prefetch would blank the line.
         """
-        from product.models.product import Product
-
         product_qs = (
             Product.objects.with_translations()
             .with_category()

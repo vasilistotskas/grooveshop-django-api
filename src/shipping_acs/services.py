@@ -3940,9 +3940,6 @@ class AcsService:
         store's operators because unmatched payout money must be
         investigated.
         """
-        # Lazy import — keeps service-module import cheap when COD is
-        # not used and avoids forcing the full Money/decimal stack on
-        # callers that only need shipment-related helpers.
         client = AcsClient()
         rows = client.cod_beneficiary_info(
             cod_payment_date=(

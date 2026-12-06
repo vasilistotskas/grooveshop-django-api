@@ -123,18 +123,15 @@ class AcsCarrier(ShippingCarrierInterface):
         return AcsService.create_voucher_for_order(order)
 
     def cancel_shipment(self, shipment: Any, *, reason: str = "") -> None:
-
         AcsService.cancel_voucher(shipment, reason=reason)
 
     def can_cancel_shipment(self, shipment: Any) -> bool:
-
         return AcsService.can_cancel_voucher(shipment)
 
     def has_label(self, shipment: Any) -> bool:
         return bool(shipment.voucher_no)
 
     def fetch_label_bytes(self, shipment: Any) -> bytes:
-
         return AcsService.fetch_label_bytes(shipment)
 
     def fetch_tracking_events(self, shipment: Any) -> list[dict[str, Any]]:
@@ -160,7 +157,6 @@ class AcsCarrier(ShippingCarrierInterface):
         catalogue at checkout), whose address the receipt must not name; a
         booking without a branch names only the row without one, never the
         first station of its area."""
-
         if shipment.delivery_kind != ShippingKind.PICKUP_POINT:
             return None
         return self.address_of_pickup_point(
@@ -175,7 +171,6 @@ class AcsCarrier(ShippingCarrierInterface):
     def refresh_pickup_points(self, *, country_code: str) -> None:
         """``sync_acs_stations`` for the order's country, now: ACS lists
         its stations per country and kind, with no lookup of one by id."""
-
         AcsService.sync_stations(country=country_code)
 
     def address_of_pickup_point(
@@ -205,7 +200,6 @@ class AcsCarrier(ShippingCarrierInterface):
 
     @staticmethod
     def _station(location: Mapping[str, str]):
-
         return AcsStation.objects.filter(
             external_id=location.get("acs_station_external_id") or "",
             branch_code=location.get("acs_station_branch") or "",
@@ -779,7 +773,6 @@ class AcsCarrier(ShippingCarrierInterface):
     @staticmethod
     def _voucher_held_since() -> datetime | None:
         """Since when the store's ACS voucher requests are held, or None."""
-
         return (
             attention.voucher_holds_holding_requests()
             .values_list("started_at", flat=True)

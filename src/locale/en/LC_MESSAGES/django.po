@@ -16643,6 +16643,10 @@ msgstr "Unknown carrier"
 msgid "Unknown field."
 msgstr "Unknown field."
 
+#, python-format
+msgid "Unknown field: %(name)s."
+msgstr "Unknown field: %(name)s."
+
 msgid "Unknown gift card code."
 msgstr "Unknown gift card code."
 

@@ -26,6 +26,7 @@ from builder.models import (
 )
 from builder.services import release_documents, staff_summary
 from core.api.url_field import WebURLField
+from tenant.staff_actors import UnknownActor
 
 
 class StaffSerializer(serializers.Serializer):
@@ -726,7 +727,15 @@ class BrandGuideWriteSerializer(serializers.Serializer):
     never_translate = serializers.ListField(
         child=serializers.CharField(), required=False, default=list
     )
-    languages = serializers.DictField(child=BrandGuideLanguageSerializer())
+    languages = serializers.DictField(
+        child=BrandGuideLanguageSerializer(),
+        help_text=(
+            "Guidance by language code. Every language in "
+            "`servedLanguages` needs a non-blank `tone` (400 "
+            "`tone_required`); for any other supported language it is "
+            "optional."
+        ),
+    )
 
 
 class BrandGuideHistoryEntrySerializer(serializers.Serializer):
@@ -742,7 +751,7 @@ class BrandGuideHistoryEntrySerializer(serializers.Serializer):
             uid = obj.history_user_id
             if uid is None:
                 return None
-            return staff_summary(staff_by_id.get(uid))
+            return staff_summary(staff_by_id.get(uid) or UnknownActor(uid))
         return staff_summary(obj.history_user)
 
 

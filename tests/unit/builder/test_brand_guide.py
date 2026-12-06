@@ -171,13 +171,39 @@ class TestValidation:
         top_unknown = _valid_payload(extra="nope")
         with pytest.raises(ValidationError) as caught:
             validate_guide(top_unknown, served_locales=["el", "en"])
-        assert _codes(caught.value) == {"unknown_field"}
+        assert caught.value.get_codes() == {
+            "non_field_errors": ["unknown_field"]
+        }
+
+        # A sent key named like the error envelope's own stays out of it.
+        envelope_key = _valid_payload(fields=True)
+        with pytest.raises(ValidationError) as caught:
+            validate_guide(envelope_key, served_locales=["el", "en"])
+        assert caught.value.get_codes() == {
+            "non_field_errors": ["unknown_field"]
+        }
 
         nested_unknown = _valid_payload()
         nested_unknown["languages"]["el"]["slogan"] = "nope"
         with pytest.raises(ValidationError) as caught:
             validate_guide(nested_unknown, served_locales=["el", "en"])
         assert _codes(caught.value) == {"unknown_field"}
+
+    def test_a_nul_byte_is_refused_where_postgres_cannot_store_it(self):
+        payload = _valid_payload(never_translate=["Groove\x00Shop"])
+        payload["languages"]["el"]["tone"] = "Φιλικό\x00"
+        payload["languages"]["en"]["examples"] = ["Wel\x00come."]
+
+        with pytest.raises(ValidationError) as caught:
+            validate_guide(payload, served_locales=["el", "en"])
+
+        assert caught.value.get_codes() == {
+            "never_translate": ["invalid_term"],
+            "languages": {
+                "el": {"tone": ["invalid_text"]},
+                "en": {"examples": ["invalid_example"]},
+            },
+        }
 
     def test_unsupported_language_is_refused(self):
         payload = _valid_payload()
@@ -195,13 +221,17 @@ class TestValidation:
         del missing_en["languages"]["en"]
         with pytest.raises(ValidationError) as caught:
             validate_guide(missing_en, served_locales=["el", "en"])
-        assert _codes(caught.value) == {"tone_required"}
+        assert caught.value.get_codes() == {
+            "languages": {"en": {"tone": ["tone_required"]}}
+        }
 
         blank_en = _valid_payload()
         blank_en["languages"]["en"]["tone"] = "   \r\n  "
         with pytest.raises(ValidationError) as caught:
             validate_guide(blank_en, served_locales=["el", "en"])
-        assert _codes(caught.value) == {"tone_required"}
+        assert caught.value.get_codes() == {
+            "languages": {"en": {"tone": ["tone_required"]}}
+        }
 
         # When the store only serves Greek, English is optional.
         cleaned = validate_guide(missing_en, served_locales=["el"])

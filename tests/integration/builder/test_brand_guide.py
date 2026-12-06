@@ -18,6 +18,8 @@ from rest_framework.test import APIClient
 from agent.staff import STAFF_CLIENT_SCOPES
 from builder import brand_guide
 from builder.models import BrandGuide, FormOfAddress
+from builder.views import brand_guide as brand_guide_views
+from builder.views.brand_guide import RestoreGuidePermissions
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import TenantDomain
@@ -206,6 +208,23 @@ class TestBrandGuideAPI:
         snapshot = api_as(staff).get(_history_detail_url(history_id))
         assert snapshot.status_code == status.HTTP_200_OK
         assert snapshot.json()["revision"] == 1
+
+    def test_history_names_a_deleted_staff_member_by_id_as_the_detail_does(
+        self, admin, monkeypatch
+    ):
+        _put(api_as(admin), _payload(), revision="0")
+        monkeypatch.setattr(brand_guide_views, "resolve_staff", lambda ids: {})
+
+        listed = api_as(admin).get(_history_url()).json()["results"][0]
+        detail = api_as(admin).get(_history_detail_url(listed["id"])).json()
+
+        assert listed["updatedBy"] == {"id": admin.pk, "name": ""}
+        assert detail["updatedBy"]["id"] == admin.pk
+
+    def test_restore_needs_the_change_permission_not_add(self):
+        assert RestoreGuidePermissions().get_required_permissions(
+            "POST", BrandGuide
+        ) == ["builder.change_brandguide"]
 
     def test_restore_of_an_unknown_version_is_not_found(self, admin):
         _put(api_as(admin), _payload(), revision="0")
@@ -414,13 +433,12 @@ class TestBrandGuideAPI:
             assert client.get(_url()).status_code == status.HTTP_200_OK
 
         # Adding more terms keeps the query count fixed at 4.
-        _put(
-            client,
-            _payload(never_translate=[f"Term{i}" for i in range(20)]),
-            revision="1",
-        )
+        terms = [f"Term{i}" for i in range(20)]
+        larger = _put(client, _payload(never_translate=terms), revision="1")
+        assert larger.status_code == status.HTTP_200_OK
+        assert larger.json()["neverTranslate"] == terms
         with django_assert_num_queries(4):
-            assert client.get(_url()).status_code == status.HTTP_200_OK
+            assert client.get(_url()).json()["neverTranslate"] == terms
 
     def test_admin_is_view_only(self, admin):
         _put(api_as(admin), _payload(), revision="0")

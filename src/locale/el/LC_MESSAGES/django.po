@@ -16645,6 +16645,10 @@ msgstr "Άγνωστος μεταφορέας"
 msgid "Unknown field."
 msgstr "Άγνωστο πεδίο."
 
+#, python-format
+msgid "Unknown field: %(name)s."
+msgstr "Άγνωστο πεδίο: %(name)s."
+
 msgid "Unknown gift card code."
 msgstr "Άγνωστος κωδικός δωροκάρτας."
 

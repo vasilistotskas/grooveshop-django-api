@@ -21,6 +21,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import ErrorDetail, ValidationError
+from rest_framework.settings import api_settings
 
 from builder.errors import NotFoundError, RevisionConflict
 from builder.models import BrandGuide, FormOfAddress
@@ -67,6 +68,11 @@ def _normalise(value: str) -> str:
     return value.replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
+def _storable(text: str) -> bool:
+    """Whether PostgreSQL's ``jsonb`` can hold ``text``: it refuses NUL."""
+    return "\x00" not in text
+
+
 def _error(message: str, code: str) -> ErrorDetail:
     return ErrorDetail(message, code=code)
 
@@ -94,6 +100,14 @@ def _validate_never_translate(raw: Any, errors: dict[str, Any]) -> list[str]:
             )
             continue
         term = _normalise(item)
+        if not _storable(term):
+            term_errors.append(
+                _error(
+                    _("Each never-translate term must be text."),
+                    "invalid_term",
+                )
+            )
+            continue
         if not term:
             term_errors.append(
                 _error(
@@ -166,6 +180,11 @@ def _validate_language_entry(
             ]
             return ""
         text = _normalise(val)
+        if not _storable(text):
+            entry_errors[name] = [
+                _error(_("This field must be text."), "invalid_text")
+            ]
+            return ""
         if len(text) > max_len:
             entry_errors[name] = [
                 _error(
@@ -206,6 +225,11 @@ def _validate_language_entry(
                 )
                 continue
             text = _normalise(item)
+            if not _storable(text):
+                example_errors.append(
+                    _error(_("Each example must be text."), "invalid_example")
+                )
+                continue
             if not text:
                 continue
             if len(text) > MAX_EXAMPLE_LENGTH:
@@ -254,8 +278,16 @@ def validate_guide(
 
     errors: dict[str, Any] = {}
     unknown = sorted(set(data) - _TOP_LEVEL_KEYS)
-    for key in unknown:
-        errors[key] = [_error(_("Unknown field."), "unknown_field")]
+    if unknown:
+        # Under the non-field key, never the sent key: a key such as
+        # ``fields`` would otherwise take the error envelope's own place.
+        errors[api_settings.NON_FIELD_ERRORS_KEY] = [
+            _error(
+                _("Unknown field: %(name)s.") % {"name": name},
+                "unknown_field",
+            )
+            for name in unknown
+        ]
 
     form_of_address = data.get("form_of_address")
     if (

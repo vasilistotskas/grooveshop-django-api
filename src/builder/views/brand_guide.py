@@ -9,6 +9,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from agent.staff_auth import AgentBuilderAccess
 from builder import brand_guide
 from builder.errors import NotFoundError
 from builder.models import BrandGuide
@@ -30,6 +31,7 @@ from builder.views.base import (
     etagged,
     expected_revision,
 )
+from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from tenant.staff_actors import resolve_staff
 
@@ -137,8 +139,19 @@ class BrandGuideHistoryDetailView(StaffView):
         return Response(BrandGuideSerializer(payload).data)
 
 
+class RestoreGuidePermissions(StoreStaffModelPermissions):
+    """A restore writes a new revision of the guide: it needs ``change``,
+    as ``brand_guide.restore_guide`` does, not DRF's ``add`` for a POST."""
+
+    perms_map = {
+        **StoreStaffModelPermissions.perms_map,
+        "POST": ["%(app_label)s.change_%(model_name)s"],
+    }
+
+
 class BrandGuideRestoreView(StaffView):
     queryset = BrandGuide.objects.none()
+    permission_classes = [AgentBuilderAccess, RestoreGuidePermissions]
 
     @extend_schema(
         tags=TAGS,

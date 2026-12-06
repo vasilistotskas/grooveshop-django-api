@@ -36,7 +36,10 @@ from django_tenants.utils import get_public_schema_name
 
 from tests.db_lifecycle import django_db_keepdb  # noqa: F401
 from tests.utils.emails import catalogue, probe_templates  # noqa: F401
-from tests.utils.mock_leaks import pytest_runtest_teardown  # noqa: F401
+from tests.utils.mock_leaks import (  # noqa: F401
+    pytest_runtest_setup,
+    pytest_runtest_teardown,
+)
 
 # ── its own test DATABASE, not just its own settings ────────────────
 # Both lanes defaulted to ``test_<DB_NAME>``, and they build INCOMPATIBLE

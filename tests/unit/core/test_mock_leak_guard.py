@@ -140,7 +140,10 @@ def test_an_object_whose_class_attribute_has_effects_is_not_asked(
 
 
 _INNER_CONFTEST = """\
-from tests.utils.mock_leaks import pytest_runtest_teardown  # noqa: F401
+from tests.utils.mock_leaks import (  # noqa: F401
+    pytest_runtest_setup,
+    pytest_runtest_teardown,
+)
 """
 
 _INNER_TESTS = """\
@@ -183,6 +186,47 @@ def test_that_leaves_a_mock():
 
 def test_after_the_leak():
     pass
+
+
+@pytest.fixture(scope="module")
+def patch_held_by_a_module_fixture():
+    with mock.patch.object(module, "held", mock.MagicMock(), create=True):
+        yield
+
+
+def test_a_module_fixture_holds_its_patch(patch_held_by_a_module_fixture):
+    assert isinstance(module.held, mock.MagicMock)
+
+
+def test_the_module_fixture_still_holds_it(patch_held_by_a_module_fixture):
+    assert isinstance(module.held, mock.MagicMock)
+
+
+class TestAPatcherOfTheClass:
+    @classmethod
+    def setup_class(cls):
+        cls.patcher = mock.patch.object(
+            module, "of_class", mock.MagicMock(), create=True
+        )
+        cls.patcher.start()
+
+    @classmethod
+    def teardown_class(cls):
+        cls.patcher.stop()
+
+    def test_holds_it(self):
+        assert isinstance(module.of_class, mock.MagicMock)
+
+
+@pytest.fixture(scope="module")
+def another_module_fixture():
+    yield
+
+
+def test_that_leaves_a_mock_beside_a_new_module_fixture(
+    another_module_fixture,
+):
+    module.leaked_late = mock.MagicMock()
 """
 
 
@@ -225,9 +269,17 @@ def test_the_hook_fails_the_test_that_leaves_a_mock_and_only_that_one(
     shown = f"{result.stdout}\n{result.stderr}"
 
     assert result.returncode == 1, shown
-    assert "5 passed, 1 error" in result.stdout, shown
-    assert "ERROR test_inner.py::test_that_leaves_a_mock" in result.stdout, (
+    assert "9 passed, 2 errors" in result.stdout, shown
+    assert "ERROR test_inner.py::test_that_leaves_a_mock " in result.stdout, (
         shown
     )
-    assert "core._mock_leak_inner.leaked" in result.stdout, shown
-    assert "core._mock_leak_inner.value" not in result.stdout, shown
+    assert "core._mock_leak_inner.leaked (left by" in result.stdout, shown
+    # A leak in a test that set up a wider-scoped fixture is reported once
+    # that fixture is torn down (here the last test of the module), still
+    # named after the test that left it.
+    assert (
+        "core._mock_leak_inner.leaked_late (left by test_inner.py::"
+        "test_that_leaves_a_mock_beside_a_new_module_fixture)"
+    ) in result.stdout, shown
+    for held in ("value", "held", "of_class"):
+        assert f"core._mock_leak_inner.{held} " not in result.stdout, shown

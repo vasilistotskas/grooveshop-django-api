@@ -144,6 +144,12 @@ def test_text_redaction_rewrites_phones_but_not_dates():
         "0030 6941234567",
         "+30 694 123 4567",
         "+357 99 123456",
+        "99123456",
+        "99 123456",
+        "22123456",
+        "22-123456",
+        "35799123456",
+        "00357 99 123456",
         "(210) 123-4567",
         "69.41.23.45.67",
         "2310-23-45-67",
@@ -180,6 +186,13 @@ def test_text_redaction_rewrites_phone_formats(raw_phone: str):
         "voucher 7401573174",
         "IBAN GR16 0110 1250 0000 0001 2300 695",
         "AFM 123456789",
+        "order 10024512",
+        "ref 12345678",
+        "20261017",
+        "on 20261017 at 1530",
+        "total 40012345 cents",
+        "sku 31415926",
+        "Ermou 30, 10563",
     ],
 )
 def test_text_redaction_leaves_non_phone_numbers_unchanged(text: str):
@@ -214,6 +227,72 @@ def test_the_scan_finds_a_surviving_original_in_any_shape():
 
     assert set(scan._hits(text, canaries)) == {"email", "phone", "ip", "name"}
     assert not scan._hits("nothing personal here", canaries)
+
+
+@pytest.mark.parametrize(
+    ("original", "written"),
+    [
+        ("+30 691 234 5678", "6912345678"),
+        ("+30 691 234 5678", "306912345678"),
+        ("+357 99 123456", "99123456"),
+        ("+357 99 123456", "99 123456"),
+        ("+357 99 123456", "35799123456"),
+        ("+357 99 123456", "+357-99-123456"),
+        ("99123456", "+35799123456"),
+        ("22123456", "+357 22 123456"),
+    ],
+)
+def test_the_scan_compares_national_numbers_not_the_last_ten_digits(
+    original: str, written: str
+):
+    canaries = scan.Canaries()
+    canaries.add_phone(original)
+
+    assert scan._hits(f"tel {written}", canaries) == {"phone": 1}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ermou 10 6912345678",
+        "12/05/2026 6912345678",
+        "qty 2 6912345678",
+        "2101234567 / 6912345678",
+        "Ermou 10 99123456",
+    ],
+)
+def test_the_scan_finds_a_phone_that_follows_another_digit_group(text: str):
+    canaries = scan.Canaries()
+    canaries.add_phone("+30 691 234 5678")
+    canaries.add_phone("+357 99 123456")
+
+    assert scan._hits(text, canaries) == {"phone": 1}
+
+
+def test_the_scan_does_not_match_a_different_number_ending_the_same_way():
+    canaries = scan.Canaries()
+    canaries.add_phone("+357 99 123456")
+
+    assert not scan._hits("tel 6999123456 and 22123456", canaries)
+
+
+def test_the_scan_reads_a_phone_stored_as_a_json_number():
+    canaries = scan.Canaries()
+    canaries.add_phone("+30 691 234 5678")
+    canaries.add_phone("+357 99 123456")
+
+    assert scan._hits('{"a": 6912345678, "b": [99123456]}', canaries) == {
+        "phone": 2
+    }
+
+
+def test_a_discarded_phone_is_not_a_leak_in_any_written_form():
+    canaries = scan.Canaries()
+    canaries.add_phone("+357 99 123456")
+
+    canaries.discard({"99123456"})
+
+    assert not canaries
 
 
 @pytest.mark.parametrize("written", ["691/234/5678", "691–234–5678"])
@@ -332,6 +411,48 @@ def test_the_text_before_a_phone_is_kept(before: str):
     out = redaction.redact_text(f"{before} 6941234567", subject)
 
     assert out == f"{before} {subject.person.phone}"
+
+
+@pytest.mark.parametrize(
+    "number", [6941234567, 306941234567, 99123456, 22123456, 35799123456]
+)
+def test_a_phone_stored_as_a_json_number_is_rewritten(number: int):
+    subject = _subject()
+
+    out = redaction.redact_json(
+        {"contact": number, "nested": {"list": [number]}}, subject
+    )
+
+    assert out == {
+        "contact": subject.person.phone,
+        "nested": {"list": [subject.person.phone]},
+    }
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        True,
+        False,
+        0,
+        2310,
+        1234567,
+        12345678,
+        10024512,
+        20261017,
+        7401573174,
+        1765000000,
+        1765000000000,
+        6941234567.0,
+    ],
+)
+def test_a_json_number_that_is_not_a_phone_is_kept(number: object):
+    subject = _subject()
+
+    out = redaction.redact_json({"ref": number, "items": [number]}, subject)
+
+    assert out == {"ref": number, "items": [number]}
+    assert type(out["ref"]) is type(number)
 
 
 def test_two_phones_joined_by_a_hyphen_are_both_rewritten():

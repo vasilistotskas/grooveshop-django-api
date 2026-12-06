@@ -34,7 +34,7 @@ from django.db.models.signals import post_delete, post_save, pre_save
 
 from builder.data_sources import ANY
 from builder.models import BuilderReference, ReferenceKind
-from core.cache.invalidation import mark_surface_stale
+from core.cache import invalidation
 from core.publication import went_live
 from product.availability import availability_flipped, stored_category_id
 from product.models.category import ProductCategory
@@ -83,8 +83,7 @@ def record(documents: Iterable[str]) -> None:
         return
     try:
         cache.add_to_set(KEY, ordered, timeout=TTL_SECONDS)
-
-        mark_surface_stale(SURFACE)
+        invalidation.mark_surface_stale(SURFACE)
     except Exception:
         logger.exception(
             "Builder documents %s could not be queued for a purge; their "

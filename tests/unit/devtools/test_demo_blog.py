@@ -9,12 +9,22 @@ than an error.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
+from unittest import mock
 from urllib.parse import urlsplit
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
+from blog.models.author import BlogAuthor
+from blog.models.category import BlogCategory
+from blog.models.comment import BlogComment
+from blog.models.post import BlogPost
+from blog.models.tag import BlogTag
+from core.utils.sanitize import lost_content, removed_markup, sanitize_html
 from devtools import demo_blog, demo_reviews, demo_store
+from notification.models import Notification, NotificationUser
 
 LOCK = json.loads(
     (
@@ -127,16 +137,12 @@ class TestBlogDataset(TestCase):
         """``RichTextField`` REFUSES a save that would lose content, and
         normalises residue away. A body the policy would trim is a seed
         that fails on the tenant, not in review."""
-        from core.utils.sanitize import lost_content, removed_markup
-
         for row in demo_blog.POSTS:
             for body in (row.body_el, row.body_en):
                 assert lost_content(body) == [], row.slug
                 assert removed_markup(body) == [], row.slug
 
     def test_links_stay_on_the_store(self):
-        import re
-
         for row in demo_blog.POSTS:
             for body in (row.body_el, row.body_en):
                 for href in re.findall(r'href="([^"]*)"', body):
@@ -151,8 +157,6 @@ class TestBlogDataset(TestCase):
 
     def test_both_locales_say_the_same_structure(self):
         """The English body has the same blocks as the Greek one."""
-        import re
-
         for row in demo_blog.POSTS:
             greek = re.findall(
                 r"<(h2|h3|ol|ul|table|blockquote|details)", row.body_el
@@ -231,9 +235,6 @@ class TestBlogSeed(TestCase):
         )
 
     def test_every_post_is_published_with_its_body_intact(self):
-        from blog.models.post import BlogPost
-        from core.utils.sanitize import sanitize_html
-
         assert BlogPost.objects.count() == len(demo_blog.POSTS)
         for row in demo_blog.POSTS:
             post = BlogPost.objects.get(slug=row.slug)
@@ -248,20 +249,13 @@ class TestBlogSeed(TestCase):
             )
 
     def test_categories_and_tags_are_all_there(self):
-        from blog.models.category import BlogCategory
-        from blog.models.tag import BlogTag
-
         assert BlogCategory.objects.count() == len(demo_blog.CATEGORIES)
         assert BlogTag.objects.count() >= len(demo_blog.TAGS)
         for row in demo_blog.POSTS:
-            from blog.models.post import BlogPost
-
             post = BlogPost.objects.get(slug=row.slug)
             assert post.tags.count() == len(row.tags), row.slug
 
     def test_posts_have_likes_that_follow_their_popularity(self):
-        from blog.models.post import BlogPost
-
         counts = {
             row.slug: BlogPost.objects.get(slug=row.slug).likes.count()
             for row in demo_blog.POSTS
@@ -272,8 +266,6 @@ class TestBlogSeed(TestCase):
         assert counts[busiest.slug] > counts[quietest.slug]
 
     def test_comments_are_threaded_approved_and_dated_after_their_post(self):
-        from blog.models.comment import BlogComment
-
         total = sum(
             1
             for thread in demo_blog.COMMENTS.values()
@@ -291,8 +283,6 @@ class TestBlogSeed(TestCase):
                 assert comment.created_at >= comment.parent.created_at
 
     def test_the_author_answers_under_their_own_name(self):
-        from blog.models.comment import BlogComment
-
         for comment in BlogComment.objects.filter(
             parent__isnull=False
         ).select_related("post__author__user", "user"):
@@ -300,22 +290,15 @@ class TestBlogSeed(TestCase):
                 assert comment.user_id == comment.post.author.user_id
 
     def test_comments_carry_likes(self):
-        from blog.models.comment import BlogComment
-
         liked = [c for c in BlogComment.objects.all() if c.likes.count()]
         assert len(liked) >= 10
 
     def test_authors_wear_an_avatar(self):
-        from blog.models.author import BlogAuthor
-
         for row in demo_blog.AUTHORS:
             author = BlogAuthor.objects.get(user__email=row.email)
             assert author.image.name.endswith(f"{row.avatar}.avif")
 
     def test_a_second_run_changes_nothing(self):
-        from blog.models.comment import BlogComment
-        from blog.models.post import BlogPost
-
         before = (
             BlogPost.objects.count(),
             BlogComment.objects.count(),
@@ -339,11 +322,6 @@ class TestBlogSeed(TestCase):
     def test_a_real_readers_comment_stays_and_an_unapproved_seeded_one_is_repaired(
         self,
     ):
-        from django.contrib.auth import get_user_model
-
-        from blog.models.comment import BlogComment
-        from blog.models.post import BlogPost
-
         post = BlogPost.objects.get(slug=demo_blog.POSTS[0].slug)
         outsider = get_user_model().objects.create(email="real@example.com")
         theirs = BlogComment.objects.create(
@@ -364,10 +342,6 @@ class TestBlogSeed(TestCase):
     def test_seeding_is_silent(self):
         """No notification, no dispatched task: a like written by the
         seeder must not queue ``notify_comment_liked_task``."""
-        from unittest import mock
-
-        from notification.models import Notification, NotificationUser
-
         with mock.patch("celery.app.task.Task.apply_async") as dispatched:
             self._seed()
 

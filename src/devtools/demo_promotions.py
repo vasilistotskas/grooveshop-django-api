@@ -30,7 +30,14 @@ from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
+from django.utils import timezone
+from djmoney.money import Money
+
+from product.models.category import ProductCategory
+from product.models.product import Product
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
+from promotion.models.code import PromotionCode
+from promotion.models.promotion import Promotion
 
 
 @dataclass(frozen=True)
@@ -331,14 +338,6 @@ def seed_promotions(translate, tenant_is_demo: bool = False) -> dict[str, int]:
     ``CartPromotionCode`` both PROTECT the rows they point at, and a
     store's discount history is not the seeder's to throw away.
     """
-    from django.utils import timezone
-    from djmoney.money import Money
-
-    from product.models.category import ProductCategory
-    from product.models.product import Product
-    from promotion.models.code import PromotionCode
-    from promotion.models.promotion import Promotion
-
     report: dict[str, int] = {}
 
     def products_for(slugs: tuple[str, ...], where: str) -> list[Product]:

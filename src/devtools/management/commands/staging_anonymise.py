@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from django.core.management.base import BaseCommand, CommandError
 
-from devtools.anonymise import engine
+from devtools.anonymise import engine, guard
 
 
 class Command(BaseCommand):
@@ -37,7 +37,7 @@ class Command(BaseCommand):
         try:
             report = engine.anonymise_database()
         except (
-            engine.NotStaging,
+            guard.NotStaging,
             engine.ResidueFound,
             engine.UnknownSchema,
         ) as error:

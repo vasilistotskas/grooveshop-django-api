@@ -27,18 +27,21 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import Model, ProtectedError, Q
 from django_tenants.utils import get_public_schema_name, schema_context
+from extra_settings.models import Setting
 
-from devtools.anonymise import fakes, redaction, rules, scan
+from devtools.anonymise import credentials, fakes, redaction, rules, scan
+from devtools.anonymise.guard import require_staging
 from devtools.anonymise.rules import F, Kind
+from order.models import Order
 from tenant.app_labels import shared_only_app_labels, tenant_only_app_labels
+from tenant.models import Tenant, UserTenantMembership
+from user.models import UserAccount
 
 logger = logging.getLogger(__name__)
 
-STAGING_ENV = "staging"
 _BATCH = 1000
 # Schemas Postgres or the operator own; not store data.
 _SYSTEM_SCHEMAS = frozenset(
@@ -49,10 +52,6 @@ _DEMO_SETTINGS = (
     "DEMO_ACCOUNT_EMAIL",
     "DEMO_ACCOUNT_B2B_EMAIL",
 )
-
-
-class NotStaging(RuntimeError):
-    """The anonymiser was asked to run outside staging."""
 
 
 class ResidueFound(RuntimeError):
@@ -112,14 +111,6 @@ class _Schema:
     order_users: dict[int, int | None]
 
 
-def _require_staging() -> None:
-    if settings.SYSTEM_ENV != STAGING_ENV:
-        raise NotStaging(
-            f"SYSTEM_ENV is {settings.SYSTEM_ENV!r}: refusing to anonymise "
-            f"a database outside {STAGING_ENV!r}"
-        )
-
-
 def _present(value: Any) -> bool:
     """Is there anything to replace? ``None`` and empty containers: no."""
     if value is None:
@@ -142,8 +133,6 @@ def _demo_emails() -> set[str]:
     Not through ``Setting.get``: that reads a cache keyed by schema, which
     on staging holds the previous database's values.
     """
-    from extra_settings.models import Setting
-
     values = {
         s.name: s.value
         for s in Setting._base_manager.filter(name__in=_DEMO_SETTINGS)
@@ -166,12 +155,8 @@ def _kept_user_ids(schema: str, public: str) -> frozenset[int]:
     schema every account is a customer, bar the shared demo logins the
     storefront prints a sign-in button for.
     """
-    from user.models import UserAccount
-
     users = UserAccount._base_manager
     if schema == public:
-        from tenant.models import UserTenantMembership
-
         members = UserTenantMembership.objects.values("user_id")
         query = Q(is_staff=True) | Q(is_superuser=True) | Q(pk__in=members)
         return frozenset(users.filter(query).values_list("pk", flat=True))
@@ -186,12 +171,8 @@ def _kept_user_ids(schema: str, public: str) -> frozenset[int]:
 
 
 def _read_schema(name: str, public: str) -> _Schema:
-    from user.models import UserAccount
-
     order_users: dict[int, int | None] = {}
     if name != public:
-        from order.models import Order
-
         order_users = dict(Order._base_manager.values_list("pk", "user_id"))
     return _Schema(
         name=name,
@@ -452,8 +433,6 @@ def _assert_credentials_blank(
     an ``EncryptedCharField`` and no ``clear`` fails the run here, however
     the rules were written.
     """
-    from devtools.anonymise import credentials
-
     left = []
     for model in models_here:
         for column in credentials.encrypted_fields(model):
@@ -505,8 +484,6 @@ def _switch_off_settings(
     the previous database's values. Only a row that is on is touched, so
     a second run changes nothing.
     """
-    from extra_settings.models import Setting
-
     if not _in_schema(Setting, schema.name, public):
         return
     switched = Setting._base_manager.filter(
@@ -519,8 +496,6 @@ def _switch_off_settings(
 
 
 def _tenant_schemas() -> list[str]:
-    from tenant.models import Tenant
-
     public = get_public_schema_name()
     with schema_context(public):
         return list(
@@ -552,8 +527,6 @@ def _assert_no_unknown_schema(known: list[str]) -> None:
 
 def _kept_values(schema: _Schema, context: _Context) -> None:
     """Values that must never count as leaks: kept accounts' addresses."""
-    from user.models import UserAccount
-
     emails = UserAccount._base_manager.filter(pk__in=schema.kept).values_list(
         "email", flat=True
     )
@@ -563,7 +536,7 @@ def _kept_values(schema: _Schema, context: _Context) -> None:
 def anonymise_database() -> Report:
     """Anonymise the whole database; staging only. Raises, rolling back,
     on any leftover."""
-    _require_staging()
+    require_staging()
     public = get_public_schema_name()
     context = _Context()
     tenants = _tenant_schemas()

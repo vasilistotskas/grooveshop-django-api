@@ -27,6 +27,8 @@ from enum import StrEnum
 from django.apps import apps
 from django.db.models import Q
 
+from devtools.anonymise import credentials
+
 
 class Kind(StrEnum):
     """What a field holds, i.e. which fake replaces it."""
@@ -129,8 +131,6 @@ class Delete:
 
 def _credentials(label: str) -> Mapping[str, object]:
     """The credential columns of ``label``, derived from its fields."""
-    from devtools.anonymise import credentials
-
     return credentials.cleared_fields(apps.get_model(label))
 
 

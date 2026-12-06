@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero, reviewed_now, section
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -327,8 +328,6 @@ class TestWhoMay:
     def test_a_shopper_and_a_visitor_may_do_nothing(
         self, catalogue, features_on
     ):
-        from user.factories.account import UserAccountFactory
-
         shopper = api_as(UserAccountFactory())
         visitor = APIClient()
 

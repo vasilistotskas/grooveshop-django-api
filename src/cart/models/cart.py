@@ -14,6 +14,7 @@ from djmoney.money import Money
 from cart.managers.cart import CartManager
 from core.models import TimeStampMixinModel, UUIDModel
 from order.accounting.taxation import split_gross
+from shipping.utils import compute_total_weight_grams
 
 
 class Cart(TimeStampMixinModel, UUIDModel):
@@ -176,8 +177,6 @@ class Cart(TimeStampMixinModel, UUIDModel):
         canonical ``shipping.utils.compute_total_weight_grams`` so a
         carrier registry change propagates here automatically.
         """
-        from shipping.utils import compute_total_weight_grams
-
         items = (
             self.items.all()
             if "items" in getattr(self, "_prefetched_objects_cache", {})

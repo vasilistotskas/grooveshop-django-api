@@ -22,13 +22,19 @@ from typing import Any
 from django.db import transaction
 from django.db.models import QuerySet
 
+from blog.models.category import BlogCategory
+from blog.models.post import BlogPost
 from builder.models import (
     BuilderDocument,
     BuilderReference,
     BuilderVersion,
     DocumentKind,
+    MediaAsset,
     ReferenceKind,
 )
+from page_config.models import ContentPage
+from product.models.category import ProductCategory
+from product.models.product import Product
 
 #: ``{kind: {target id: [node pointers]}}``, what a version records.
 Refs = dict[str, dict[str, list[str]]]
@@ -60,35 +66,25 @@ def accepts_value(kind: str, value: Any) -> bool:
 
 
 def _products() -> QuerySet[Any]:
-    from product.models.product import Product
-
     return Product.objects.active()
 
 
 def _categories() -> QuerySet[Any]:
-    from product.models.category import ProductCategory
-
     return ProductCategory.objects.filter(active=True)
 
 
 def _blog_categories() -> QuerySet[Any]:
-    from blog.models.category import BlogCategory
-
     return BlogCategory.objects.all()
 
 
 def _blog_posts() -> QuerySet[Any]:
     """A post the public blog shows: published, not scheduled for later."""
-    from blog.models.post import BlogPost
-
     return BlogPost.objects.published()
 
 
 def _content_pages() -> QuerySet[Any]:
     """A content page (a policy, an info page), in any state: a menu may
     link a page before the store publishes it."""
-    from page_config.models import ContentPage
-
     return ContentPage.objects.all()
 
 
@@ -145,8 +141,6 @@ def _existing_pages(targets: set[str]) -> set[str]:
 
 
 def _existing_media(targets: set[str]) -> set[str]:
-    from builder.models import MediaAsset
-
     return {
         str(pk)
         for pk in MediaAsset.objects.filter(

@@ -14,6 +14,7 @@ from tenant.enum import AIFeature, AIProvider, TenantMembershipRole
 from tests.integration.builder.conftest import api_as
 from tests.utils.openapi import assert_matches_response
 from tests.utils.staff import store_staff
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -54,8 +55,6 @@ class TestWhetherItRuns:
         assert "sk-or-v1" not in ask(admin).content.decode()
 
     def test_a_shopper_and_a_visitor_may_not(self, ai_profile):
-        from user.factories.account import UserAccountFactory
-
         shopper = api_as(UserAccountFactory()).get(reverse(URL))
         visitor = APIClient().get(reverse(URL))
 

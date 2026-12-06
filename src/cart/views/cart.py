@@ -68,6 +68,8 @@ from order.inventory.stock import StockManager
 from order.models import StockReservation
 from order.serializers.quote import CartQuoteSerializer
 from pay_way.models import PayWay
+from promotion.coupon_picker import CouponPickerService
+from promotion.coupons import CouponError, CouponService
 from promotion.serializers import CartCouponSerializer
 from tenant.membership import is_store_staff
 from tenant.permissions import (
@@ -493,8 +495,6 @@ class CartViewSet(BaseModelViewSet):
     @action(detail=False, methods=["post"], url_path="coupon")
     def apply_coupon(self, request, *args, **kwargs):
         """Attach a coupon code to the cart and return the updated cart."""
-        from promotion.coupons import CouponError, CouponService
-
         cart = self.cart_service.get_or_create_cart()
         if not cart:
             return Response(
@@ -526,8 +526,6 @@ class CartViewSet(BaseModelViewSet):
     @action(detail=False, methods=["delete"], url_path="coupon")
     def remove_coupon(self, request, *args, **kwargs):
         """Detach the applied coupon code from the cart."""
-        from promotion.coupons import CouponService
-
         cart = self.cart_service.get_or_create_cart()
         if not cart:
             return Response(
@@ -555,8 +553,6 @@ class CartViewSet(BaseModelViewSet):
         A read, so it neither creates a cart nor 404s without one: a
         shopper with no cart yet simply has no coupons to judge.
         """
-        from promotion.coupon_picker import CouponPickerService
-
         cart = self.cart_service.get_existing_cart()
         owner = self.cart_service.owner
         options = (

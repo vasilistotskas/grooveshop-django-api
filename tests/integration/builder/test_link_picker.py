@@ -16,6 +16,7 @@ from page_config.models import ContentPage
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from tests.integration.builder.conftest import api_as
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -231,8 +232,6 @@ class TestWho:
         assert labels(staff, product="1").status_code == status.HTTP_200_OK
 
     def test_a_shopper_and_a_visitor_may_not(self, tenant):
-        from user.factories.account import UserAccountFactory
-
         for who in (api_as(UserAccountFactory()), APIClient()):
             for name in ("builder:link-search", "builder:link-labels"):
                 assert who.get(reverse(name)).status_code in (

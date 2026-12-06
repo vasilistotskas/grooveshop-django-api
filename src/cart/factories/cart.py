@@ -7,6 +7,7 @@ from django.utils import timezone
 from faker import Faker
 
 from cart.models import Cart
+lazy from cart.factories.item import CartItemFactory
 
 User = get_user_model()
 
@@ -49,6 +50,4 @@ class CartFactory(factory.django.DjangoModelFactory):
             return
 
         if extracted:
-            from cart.factories.item import CartItemFactory
-
             CartItemFactory.create_batch(extracted, cart=self)

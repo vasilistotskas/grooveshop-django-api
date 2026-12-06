@@ -14,11 +14,17 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from blog.factories.category import BlogCategoryFactory
+from blog.factories.post import BlogPostFactory
+from blog.models.post import BlogPost
 from builder import data_purge
 from builder.models import BuilderReference, ReferenceKind
+from core.publication import went_live
+from page_config.models import ContentPage
 from product import availability
 from product.factories.category import ProductCategoryFactory
 from product.models.product import Product
+from promotion.factories.promotion import PromotionFactory
 from vat.factories import VatFactory
 
 pytestmark = pytest.mark.django_db
@@ -237,8 +243,6 @@ class TestAPromotion:
     def test_a_promotion_reaches_the_offers_and_every_page_showing_a_price(
         self, queued, pages
     ):
-        from promotion.factories.promotion import PromotionFactory
-
         index(ReferenceKind.PRODUCT, 1, "template:home")
         queued.reset_mock()
 
@@ -257,9 +261,6 @@ class TestABlogPost:
     def test_a_post_reaches_its_page_and_the_lists_of_its_category(
         self, queued
     ):
-        from blog.factories.category import BlogCategoryFactory
-        from blog.factories.post import BlogPostFactory
-
         category = BlogCategoryFactory()
         index(ReferenceKind.QUERY_BLOG_POST, "*", "page:all-posts")
         index(
@@ -285,10 +286,6 @@ class TestABlogPost:
     def test_a_post_going_live_reaches_the_lists_of_its_category(self, queued):
         """A post dated in the future reaches its date with no save; the
         publication sweep's ``went_live`` stands in for it."""
-        from blog.factories.category import BlogCategoryFactory
-        from blog.factories.post import BlogPostFactory
-        from blog.models.post import BlogPost
-        from core.publication import went_live
 
         category = BlogCategoryFactory()
         index(
@@ -304,10 +301,6 @@ class TestABlogPost:
         assert last(queued) == {"page:in-category"}
 
     def test_another_model_going_live_queues_nothing(self, queued):
-        from blog.factories.post import BlogPostFactory
-        from core.publication import went_live
-        from page_config.models import ContentPage
-
         post = BlogPostFactory()
         queued.reset_mock()
 
@@ -316,8 +309,6 @@ class TestABlogPost:
         assert queued.call_count == 0
 
     def test_a_blog_category_reaches_the_lists_of_its_posts(self, queued):
-        from blog.factories.category import BlogCategoryFactory
-
         category = BlogCategoryFactory()
         index(ReferenceKind.BLOG_CATEGORY, category.pk, "page:names-it")
         index(ReferenceKind.QUERY_BLOG_CATEGORY, "*", "page:lists-them")

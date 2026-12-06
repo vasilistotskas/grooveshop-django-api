@@ -12,11 +12,15 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.contrib.admin.sites import AdminSite
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.db import IntegrityError, connection, transaction
+from django.test import RequestFactory
 
 from product.factories import ProductFactory
 from product.models.product import Product
+from user.factories.account import UserAccountFactory
+from vat.admin import VatAdmin
 from vat.models import Vat
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -85,12 +89,6 @@ class TestTheAdminFormRefusesARepeatedRate:
 
     @staticmethod
     def _form(data, instance=None):
-        from django.contrib.admin.sites import AdminSite
-        from django.test import RequestFactory
-
-        from user.factories.account import UserAccountFactory
-        from vat.admin import VatAdmin
-
         request = RequestFactory().get("/")
         request.user = UserAccountFactory(
             num_addresses=0, is_superuser=True, is_staff=True

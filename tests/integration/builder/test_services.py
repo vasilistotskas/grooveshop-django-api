@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 from django.core.exceptions import PermissionDenied
 
+from blog.factories.category import BlogCategoryFactory
+from blog.factories.post import BlogPostFactory
 from builder import services
 from builder.errors import (
     DocumentInvalid,
@@ -19,6 +21,8 @@ from builder.models import (
     BuilderVersion,
     VersionKind,
 )
+from page_config.models import ContentPage
+from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from tenant.models import Tenant
 from tests.utils.builder import document, hero, reviewed_now, section
@@ -649,8 +653,6 @@ class TestDeletePage:
 
 class TestBlogCategoryReference:
     def test_it_must_exist_to_be_published(self, admin, catalogue, features_on):
-        from blog.factories.category import BlogCategoryFactory
-
         category = BlogCategoryFactory()
         save(
             admin, HOME, draft=document(("a", hero(blogCategoryId=category.pk)))
@@ -679,11 +681,6 @@ class TestLinkReferences:
 
     @pytest.fixture
     def targets(self, db):
-        from blog.factories.category import BlogCategoryFactory
-        from blog.factories.post import BlogPostFactory
-        from page_config.models import ContentPage
-        from product.factories.category import ProductCategoryFactory
-
         ContentPage.objects.create(slug="privacy-policy", is_published=False)
         return {
             "product": ProductFactory(active=True).pk,
@@ -802,8 +799,6 @@ class TestPageReferences:
     def test_a_content_page_exists_in_any_state(
         self, admin, catalogue, features_on
     ):
-        from page_config.models import ContentPage
-
         ContentPage.objects.create(slug="privacy-policy", is_published=False)
         save(
             admin,

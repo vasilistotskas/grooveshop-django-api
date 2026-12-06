@@ -464,8 +464,6 @@ ignore = [
 "{src,tests/unit,tests/integration}/admin/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/b2b/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/blog/**" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/builder/**" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/cart/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/contact/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/core/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/devtools/**" = ["PLC0415"]
@@ -485,9 +483,7 @@ ignore = [
 "{src,tests/unit,tests/integration}/shipping_acs/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/shipping_boxnow/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/tenant/**" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/texts/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/user/**" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/vat/**" = ["PLC0415"]
 # Shared files no app owns: the final django#595 PR converts them and
 # deletes these lines (`manage.py` keeps Django's stock import guard until
 # then).

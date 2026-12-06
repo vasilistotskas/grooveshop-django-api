@@ -1,3 +1,4 @@
+from django.db.models import F
 from django.utils.translation import gettext_lazy as _
 from djmoney.contrib.django_rest_framework import MoneyField
 from drf_spectacular.utils import extend_schema_field
@@ -176,8 +177,6 @@ class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
         return attrs
 
     def create(self, validated_data: dict) -> CartItem:
-        from django.db.models import F
-
         cart = self.context.get("cart") or validated_data.get("cart")
         product = validated_data.get("product")
         quantity = validated_data.get("quantity")

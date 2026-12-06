@@ -3,16 +3,16 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from cart.factories import CartItemFactory
 from cart.models import Cart
 from cart.tasks import cleanup_abandoned_carts, cleanup_old_guest_carts
+from product.factories.product import ProductFactory
 from user.factories.account import UserAccountFactory
 
 
 @pytest.mark.django_db
 class TestCleanupAbandonedCartsTask:
     def test_cleanup_abandoned_carts_removes_old_empty_carts(self):
-        from cart.factories import CartItemFactory
-
         user = UserAccountFactory()
         user_cart = Cart.objects.create(user=user)
 
@@ -90,9 +90,6 @@ class TestCleanupOldGuestCartsTask:
         # was never cleaned by anything (both jobs filtered
         # items__isnull=True), so it lingered forever. The 30-day job now
         # sweeps non-empty guest carts too.
-        from cart.factories import CartItemFactory
-        from product.factories.product import ProductFactory
-
         old_cart = Cart.objects.create(user=None)
         CartItemFactory(
             cart=old_cart,

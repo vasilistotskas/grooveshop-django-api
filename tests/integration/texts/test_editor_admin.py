@@ -18,6 +18,8 @@ from tests.utils.texts import COOKIES, FOOTER, HEADER, entry
 from texts import services
 from texts.factories import TextOverrideFactory
 from texts.models import TextOverride
+from texts.storefront import clear_catalogue_cache
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -337,8 +339,6 @@ class TestValidatingWhileTyping:
         assert "could not be reached" in html
 
     def test_it_needs_the_permission(self, stub, tenant):
-        from user.factories.account import UserAccountFactory
-
         nobody = Client()
         user = UserAccountFactory(is_staff=True)
         nobody.force_login(
@@ -400,7 +400,6 @@ class TestSaving:
     ):
         client.get(url())
         stub.down = True
-        from texts.storefront import clear_catalogue_cache
 
         clear_catalogue_cache()
 
@@ -429,8 +428,6 @@ class TestSaving:
         assert "No changes to save" in html
 
     def test_it_needs_the_permission(self, stub, tenant):
-        from user.factories.account import UserAccountFactory
-
         client = Client()
         client.force_login(
             UserAccountFactory(is_staff=True),

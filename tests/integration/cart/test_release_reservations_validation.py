@@ -9,10 +9,16 @@ endpoint any anonymous visitor can reach.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from cart.factories import CartFactory
 from cart.serializers.cart import MAX_RELEASE_RESERVATION_IDS
+from order.models import StockReservation
+from product.factories.product import ProductFactory
 from tests.utils import TestURLFixerMixin
 from user.factories.account import UserAccountFactory
 
@@ -105,9 +111,6 @@ class ReleaseAlreadyConsumedTest(TestURLFixerMixin, APITestCase):
     """
 
     def setUp(self):
-        from cart.factories import CartFactory
-        from product.factories.product import ProductFactory
-
         self.user = UserAccountFactory(num_addresses=0)
         self.client.force_authenticate(user=self.user)
         self.url = reverse("cart-release-reservations")
@@ -115,12 +118,6 @@ class ReleaseAlreadyConsumedTest(TestURLFixerMixin, APITestCase):
         self.product = ProductFactory(num_images=0)
 
     def _reservation(self, *, consumed: bool):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from order.models import StockReservation
-
         return StockReservation.objects.create(
             product=self.product,
             quantity=1,
@@ -152,8 +149,6 @@ class ReleaseAlreadyConsumedTest(TestURLFixerMixin, APITestCase):
 
     def test_an_active_reservation_is_still_actually_released(self):
         """The no-op path must not swallow real work."""
-        from order.models import StockReservation
-
         reservation = self._reservation(consumed=False)
 
         response = self.client.post(
@@ -168,11 +163,6 @@ class ReleaseAlreadyConsumedTest(TestURLFixerMixin, APITestCase):
     def test_an_unowned_reservation_is_still_refused(self):
         """The idempotent path must not become an IDOR."""
         other = UserAccountFactory(num_addresses=0)
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from order.models import StockReservation
 
         foreign = StockReservation.objects.create(
             product=self.product,

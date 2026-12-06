@@ -153,8 +153,6 @@ def test_a_refused_publish_moves_nothing(
 def test_the_data_loaders_are_purged_with_the_records_they_read():
     """The storefront's ``builderData*`` functions (60 s) read products,
     categories, posts and offers; each surface purges the ones it feeds."""
-    from core.cache.registry import get_surface
-
     expected = {
         "products": {"builderDataProduct", "builderDataSlug"},
         "categories": {"builderDataCategory", "builderDataSlug"},

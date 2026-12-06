@@ -18,9 +18,9 @@ from __future__ import annotations
 
 import pytest
 
+from vat.models import Vat
+
 
 @pytest.fixture(autouse=True)
 def _clear_seeded_vat_rates(db):
-    from vat.models import Vat
-
     Vat.objects.all().delete()

@@ -2,14 +2,18 @@ import re
 
 import pytest
 from django.conf import settings
+from django.contrib.admin.sites import site
 from django.contrib.staticfiles import finders
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.forms.models import model_to_dict
+from django.test import RequestFactory
 from django.urls import reverse
 from rest_framework.test import APIClient
 from tinymce.widgets import AdminTinyMCE
 
 from blog.factories.post import BlogPostFactory
+from blog.models.post import BlogPost
 from core.fields.rich_text import validate_rich_text
 from core.utils.sanitize import sanitize_html
 from user.factories.account import UserAccountFactory
@@ -332,12 +336,6 @@ def test_api_write_refuses_unsupported_markup():
 
 def _admin_form(post, body):
     """BlogPostAdmin's own change form, bound to the post's current data."""
-    from django.contrib.admin.sites import site
-    from django.forms.models import model_to_dict
-    from django.test import RequestFactory
-
-    from blog.models.post import BlogPost
-
     model_admin = site._registry[BlogPost]
     request = RequestFactory().post("/")
     request.user = UserAccountFactory(

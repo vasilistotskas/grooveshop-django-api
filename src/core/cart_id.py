@@ -9,11 +9,9 @@ header would hand one cart a fresh one per spelling.
 from __future__ import annotations
 
 import uuid
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from django.http import HttpRequest
-    from rest_framework.request import Request
+lazy from django.http import HttpRequest
+lazy from rest_framework.request import Request
 
 
 def cart_uuid_from_request(request: Request | HttpRequest) -> uuid.UUID | None:

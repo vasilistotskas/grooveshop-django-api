@@ -6,8 +6,11 @@ QuerySet methods to the Manager, enabling automatic method forwarding
 without explicit wrapper methods.
 """
 
+import inspect
+
 import pytest
 from django.db import models
+from django.db.models import Count
 
 from core.managers import (
     OptimizedManager,
@@ -187,8 +190,6 @@ class TestTranslatableOptimizedManagerDelegation:
 
     def test_getattr_method_signature(self):
         """__getattr__ should accept name parameter and return Any."""
-        import inspect
-
         sig = inspect.signature(TranslatableOptimizedManager.__getattr__)
         params = list(sig.parameters.keys())
 
@@ -241,7 +242,6 @@ class TestManagerDelegationIntegration:
 
     def test_annotate_delegation(self):
         """Manager should delegate annotate() to QuerySet."""
-        from django.db.models import Count
 
         class TestManager(OptimizedManager):
             pass

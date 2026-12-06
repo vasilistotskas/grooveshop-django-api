@@ -11,6 +11,8 @@ log nobody reads. Nine ``webside`` users were in exactly that state on
 import pytest
 from django.core.files.base import ContentFile
 from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import models
 
 from core.management.commands.media_reference_audit import (
     scan_current_schema,
@@ -45,8 +47,6 @@ class TestFieldDiscovery:
             assert not model._meta.proxy
 
     def test_every_reported_field_is_a_file_field(self):
-        from django.db import models
-
         for _model, fields in tenant_file_fields():
             assert fields
             for field in fields:
@@ -145,7 +145,5 @@ class TestScan:
 @pytest.mark.django_db
 class TestCommand:
     def test_unknown_schema_is_rejected(self):
-        from django.core.management.base import CommandError
-
         with pytest.raises(CommandError, match="Unknown schema"):
             call_command("media_reference_audit", "--schema", "nope-xyz")

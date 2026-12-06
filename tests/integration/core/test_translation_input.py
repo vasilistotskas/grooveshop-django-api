@@ -15,6 +15,7 @@ looked at the KEYS. Three outcomes, all verified against
 from __future__ import annotations
 
 import pytest
+from django.conf import settings as django_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -88,12 +89,9 @@ def test_a_supported_language_still_writes(customer_client, visible_post):
 
 
 def test_the_supported_set_comes_from_parler_not_a_literal():
-    from django.conf import settings
-
-    from core.utils.i18n import available_language_codes
-
     assert available_language_codes() == frozenset(
-        entry["code"] for entry in settings.PARLER_LANGUAGES[settings.SITE_ID]
+        entry["code"]
+        for entry in django_settings.PARLER_LANGUAGES[django_settings.SITE_ID]
     )
 
 

@@ -17,6 +17,7 @@ Exception Hierarchy:
     │   ├── CartHasUnpaidOrderError
     │   ├── AgentCheckoutOrderedError
     │   ├── LoyaltyRedemptionError
+    │   ├── ShippingAddressRefusedError
     │   ├── ShippingRefusedError
     │   └── ShippingPriceUnresolvedError
     ├── PayWayNotFoundError
@@ -42,6 +43,7 @@ Exception Hierarchy:
 
 from uuid import UUID
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext as _
 
 from order.enum.payment_start import PaymentRefusal
@@ -316,6 +318,45 @@ class LoyaltyRedemptionError(InvalidOrderDataError):
                 reason=reason
             ),
             field_errors={"loyalty_points_to_redeem": [reason]},
+        )
+
+
+class ShippingAddressRefusedError(InvalidOrderDataError):
+    """Raised when ``CheckoutService.validate_shipping_address`` refuses
+    the delivery address or shipping availability.
+
+    A subclass of ``InvalidOrderDataError`` so callers that treat a
+    failed address as invalid order data keep working, while
+    ``OrderViewSet.create`` maps both the view's pre-check and the
+    locked re-check inside ``create_order_from_cart`` to the same 400
+    ``invalid_shipping_address`` validation response.
+
+    Attributes:
+        field_errors (dict[str, list[str]]): Field-keyed validation
+            messages from Django's ``ValidationError``.
+        code (str): Stable API error code (``invalid_shipping_address``).
+    """
+
+    CODE = "invalid_shipping_address"
+
+    def __init__(self, field_errors: dict[str, list[str]]) -> None:
+        self.code = self.CODE
+        super().__init__(
+            f"Invalid shipping address: {', '.join(sorted(field_errors))}",
+            field_errors=field_errors,
+        )
+
+    @classmethod
+    def from_validation_error(
+        cls, error: DjangoValidationError
+    ) -> ShippingAddressRefusedError:
+        """Build from the field-keyed ``ValidationError`` that
+        ``validate_shipping_address`` raises."""
+        return cls(
+            {
+                field: [str(msg) for msg in messages]
+                for field, messages in error.message_dict.items()
+            }
         )
 
 

@@ -222,6 +222,23 @@ class TestOrderItemRefund:
         assert order_item.refunded_quantity == 5
         assert order_item.is_refunded is True
 
+    def test_refund_appends_notes_on_locked_row_for_stale_instances(
+        self, order_item
+    ):
+        OrderItem.objects.filter(pk=order_item.pk).update(notes="")
+        first = OrderItem.objects.get(pk=order_item.pk)
+        second = OrderItem.objects.get(pk=order_item.pk)
+
+        first.refund(1, reason="first")
+        second.refund(1, reason="second")
+
+        assert first.notes == "Restock reason: first"
+        assert second.notes == "Restock reason: first\nRestock reason: second"
+        order_item.refresh_from_db()
+        assert (
+            order_item.notes == "Restock reason: first\nRestock reason: second"
+        )
+
 
 class TestOrderItemQuerySet:
     @pytest.fixture

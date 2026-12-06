@@ -1,5 +1,6 @@
 import uuid
 from os import getenv
+from unittest.mock import patch as mock_patch
 
 from django.test import TestCase
 
@@ -263,8 +264,6 @@ class TenantScopedPatternTestCase(TestCase):
     """
 
     def setUp(self):
-        from unittest.mock import patch as mock_patch
-
         REDIS_HOST = getenv("REDIS_HOST", "localhost")
         REDIS_PORT = getenv("REDIS_PORT", "6379")
         worker_id = getenv("PYTEST_XDIST_WORKER", "gw0")

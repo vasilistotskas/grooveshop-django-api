@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import pytest
 from django.apps import apps
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 
 # Indexes a model drops ON PURPOSE, with the reason. Distinct from
@@ -158,8 +159,6 @@ def test_order_still_has_the_index_the_viva_webhook_needs():
     this the exemption would also hide the loss of ``order_meta_ix``
     itself — the thing the whole exercise was about.
     """
-    from django.contrib.postgres.indexes import GinIndex
-
     order = apps.get_model("order.Order")
     metadata_indexes = [
         i

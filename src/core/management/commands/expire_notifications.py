@@ -2,6 +2,7 @@ import importlib
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
+from django.db import transaction
 from django.utils import timezone
 
 from core.management.tenant_mixin import TenantCommandMixin
@@ -35,8 +36,6 @@ class Command(TenantCommandMixin, BaseCommand):
                 self._handle_for_schema(*args, **options)
 
     def _handle_for_schema(self, *args, **options):
-        from django.db import transaction
-
         notification = importlib.import_module(
             "notification.models.notification"
         ).Notification

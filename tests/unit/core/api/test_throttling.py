@@ -24,6 +24,7 @@ from rest_framework.test import APIRequestFactory
 
 from cart.agent_token import CartTokenGrant, hash_cart_token
 from cart.agent_token import _cache_key as _token_cache_key
+from cart.factories.cart import CartFactory
 from cart.models import Cart
 from cart.throttles import (
     CartMutationAnonThrottle,
@@ -141,8 +142,6 @@ class _GatewayCartKeyTests:
     def test_a_signed_in_shoppers_cart_is_not_a_guest_cart(self) -> None:
         """The cart lookup only finds guest carts by id for a caller who is
         not signed in, so another cart's id names nothing."""
-        from cart.factories.cart import CartFactory
-
         owned = str(CartFactory().uuid)
         key = self._key(**{"X-Internal-Gateway": SECRET, "X-Cart-Id": owned})
         self.assertNotIn("gw:", key)

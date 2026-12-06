@@ -23,6 +23,13 @@ import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from blog.factories.author import BlogAuthorFactory
+from blog.factories.comment import BlogCommentFactory
+from blog.factories.post import BlogPostFactory
+from product.factories.product import ProductFactory
+from product.factories.review import ProductReviewFactory
+from user.factories.account import UserAccountFactory
+
 pytestmark = pytest.mark.django_db
 
 # Rendered on a public byline: identity, not contact details. The avatar's
@@ -75,10 +82,6 @@ def _assert_clean(author: dict, where: str):
 
 
 def test_product_reviews_do_not_publish_the_reviewer_s_contact_record():
-    from product.factories.product import ProductFactory
-    from product.factories.review import ProductReviewFactory
-    from user.factories.account import UserAccountFactory
-
     reviewer = UserAccountFactory(
         email="reviewer@example.com",
         city="Athens",
@@ -97,10 +100,6 @@ def test_product_reviews_do_not_publish_the_reviewer_s_contact_record():
 
 
 def test_blog_comments_do_not_publish_the_commenter_s_contact_record():
-    from blog.factories.comment import BlogCommentFactory
-    from blog.factories.post import BlogPostFactory
-    from user.factories.account import UserAccountFactory
-
     commenter = UserAccountFactory(
         email="commenter@example.com", num_addresses=0
     )
@@ -115,9 +114,6 @@ def test_blog_comments_do_not_publish_the_commenter_s_contact_record():
 
 
 def test_blog_authors_do_not_publish_store_personnel_contact_details():
-    from blog.factories.author import BlogAuthorFactory
-    from user.factories.account import UserAccountFactory
-
     staff = UserAccountFactory(
         email="editor@example.com",
         address="9 Staff Road",

@@ -24,6 +24,7 @@ import pytest
 from django.apps import apps as global_apps
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.state import ProjectState
+from django.db.models import UniqueConstraint
 from django.test import override_settings
 
 from core.db.migration_operations import AddUniqueConstraintAdaptively
@@ -165,8 +166,6 @@ class TestInsideATransaction:
     def test_a_constraint_without_a_condition_is_refused(self):
         """Django builds that one as ``ALTER TABLE ... ADD CONSTRAINT``,
         so there is no index statement to make concurrent."""
-        from django.db.models import UniqueConstraint
-
         operation = AddUniqueConstraintAdaptively(
             "order", UniqueConstraint(fields=["uuid"], name="probe_unique")
         )

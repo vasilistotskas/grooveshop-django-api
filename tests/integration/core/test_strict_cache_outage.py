@@ -16,10 +16,13 @@ from unittest import mock
 import pytest
 from django.conf import settings
 from django.test import Client, override_settings
+from knox.models import AuthToken
 from rest_framework.test import APIClient
 
 from core.cache_backend import STRICT_CACHE_UNAVAILABLE_MESSAGE
+from core.middleware import strict_cache
 from tests.utils.redis import stopped_default_cache
+from tests.utils.viva import CREDENTIALS
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -86,8 +89,6 @@ def test_an_accounts_page_answers_an_html_page(redis_down, user):
 
 
 def test_a_drf_route_answers_the_error_contract(redis_down, user):
-    from knox.models import AuthToken
-
     # The ticket is minted for a caller with a live session.
     AuthToken.objects.create(user)
     client = APIClient()
@@ -107,8 +108,6 @@ def test_the_refusal_is_logged_with_the_failure_s_traceback(
 ):
     """The middleware answers any Redis outage a view raises, strict keys
     or not: the logged line carries the traceback that names the caller."""
-    from core.middleware import strict_cache
-
     monkeypatch.setattr(strict_cache._refused, "_last_logged", float("-inf"))
 
     with caplog.at_level("ERROR", logger="core.middleware.strict_cache"):
@@ -128,8 +127,6 @@ class TestVivaHandshake:
     credentials, so the budget fails closed."""
 
     def _get(self, monkeypatch, verification_key):
-        from tests.utils.viva import CREDENTIALS
-
         fetch = mock.Mock(return_value="fetched-key")
         monkeypatch.setattr(
             "tenant.credentials.viva_wallet_credentials",

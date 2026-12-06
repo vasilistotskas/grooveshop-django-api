@@ -47,8 +47,16 @@ from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
 
+from core.db.encrypted_fields import (
+    DecryptionError,
+    decrypt_value,
+    encrypt_value,
+)
+from core.utils.tenant_urls import resolve_tenant_assets_domain
 from tenant.celery import dispatch_on_commit
 from tenant.membership import bound_tenant
+lazy from core import tasks as core_tasks
+lazy from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -178,9 +186,6 @@ def tenant_media_purges(tenant) -> list[MediaPurge]:
     it is a platform hostname and to the tenant's own zone otherwise. Read
     from the tenant row, so it must run while the row still exists.
     """
-    from core.db.encrypted_fields import encrypt_value
-    from core.utils.tenant_urls import resolve_tenant_assets_domain
-
     schema_name = tenant.schema_name
     platform_prefixes: set[str] = set()
     own_prefixes: set[str] = set()
@@ -222,9 +227,6 @@ def _media_zone(schema_name: str, purge: MediaPurge) -> Zone | None:
     after the plan was made still works; the planned ciphertext once a
     destroy has removed the row.
     """
-    from core.db.encrypted_fields import DecryptionError, decrypt_value
-    from tenant.models import Tenant
-
     platform = platform_zone()
     if platform and platform.zone_id == purge["zone_id"]:
         return platform
@@ -300,8 +302,6 @@ def purge_all_storefronts() -> int:
     One request per zone: the platform zone, and each store's own. Returns
     the number of zones purged.
     """
-    from tenant.models import Tenant
-
     zones: dict[str, Zone] = {}
     platform = platform_zone()
     if platform:
@@ -339,9 +339,9 @@ def schedule_purge() -> bool:
         _pending_key(schema_name), True, timeout=PURGE_DELAY_SECONDS * 4
     ):
         return False
-    from core.tasks import purge_edge_cache_task
-
-    dispatch_on_commit(purge_edge_cache_task, countdown=PURGE_DELAY_SECONDS)
+    dispatch_on_commit(
+        core_tasks.purge_edge_cache_task, countdown=PURGE_DELAY_SECONDS
+    )
     return True
 
 

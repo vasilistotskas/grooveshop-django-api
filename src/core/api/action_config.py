@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, NotRequired, TypedDict
 
+from django.conf import settings
 from django.db import models
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
@@ -161,7 +162,6 @@ def _build_language_parameter(include_language_param):
     """Build language OpenAPI parameter if enabled."""
     if not include_language_param:
         return None
-    from django.conf import settings
 
     try:
         available_languages = [

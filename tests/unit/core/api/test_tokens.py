@@ -9,12 +9,14 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 from django.utils import timezone
 from knox.models import get_token_model
+from rest_framework.exceptions import AuthenticationFailed
 
 from core.api.tokens import (
     KNOX_ABSOLUTE_MAX_AGE,
     AuthToken,
     BoundedTokenAuthentication,
     SessionTokenStrategy,
+    knox_settings,
 )
 
 User = get_user_model()
@@ -33,8 +35,6 @@ class TestSessionTokenStrategy:
         ``settings.REST_KNOX``).  The pruning logic itself has no specific
         coverage here — these tests focus on the create-and-return path.
         """
-        from core.api.tokens import knox_settings
-
         monkeypatch.setattr(knox_settings, "TOKEN_LIMIT_PER_USER", None)
 
     def setup_method(self):
@@ -163,8 +163,6 @@ class TestBoundedTokenAuthentication:
     def test_token_older_than_absolute_max_age_is_rejected(self):
         """A token whose created timestamp is older than KNOX_ABSOLUTE_MAX_AGE
         must be rejected with 401 and deleted from the database."""
-        from rest_framework.exceptions import AuthenticationFailed
-
         user = User.objects.create_user(
             username="oldtokenuser",
             email="oldtokenuser@example.com",
@@ -188,8 +186,6 @@ class TestBoundedTokenAuthentication:
     def test_token_exactly_at_max_age_boundary_is_rejected(self):
         """A token created exactly KNOX_ABSOLUTE_MAX_AGE ago is rejected
         (boundary is exclusive — age must be strictly less than max)."""
-        from rest_framework.exceptions import AuthenticationFailed
-
         user = User.objects.create_user(
             username="boundaryuser",
             email="boundaryuser@example.com",

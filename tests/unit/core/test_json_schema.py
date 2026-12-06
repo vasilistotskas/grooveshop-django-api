@@ -11,6 +11,7 @@ from unfold.fields import UnfoldAdminJSONSchemaField
 
 from core.json_schema import JSONSchemaValidator, schema_validator
 from tenant.models import Tenant
+from user.factories.account import UserAccountFactory
 
 
 def test_errors_name_the_offending_entry():
@@ -51,8 +52,6 @@ def test_the_field_finds_its_validator():
 
 @pytest.mark.django_db
 def test_the_admin_edits_it_with_the_schema_form():
-    from user.factories.account import UserAccountFactory
-
     request = RequestFactory().get("/")
     request.user = UserAccountFactory(admin=True)
     tenant_admin = admin.site._registry[Tenant]

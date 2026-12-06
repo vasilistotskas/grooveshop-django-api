@@ -20,17 +20,15 @@ from __future__ import annotations
 import re
 import unicodedata
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ErrorDetail
+lazy from django_stubs_ext import StrOrPromise
 
-if TYPE_CHECKING:
-    from django_stubs_ext import StrOrPromise
-
-    from country.models import Country
-    from region.models import Region
+lazy from country.models import Country
+lazy from region.models import Region
 
 _WHITESPACE_RUN = re.compile(r"\s+")
 
@@ -348,8 +346,6 @@ def region_errors(
     no error. The request-side check the order and the quote share, so an
     unknown region is a field error, never a foreign key the database
     refuses."""
-    from region.models import Region
-
     if not region_code:
         return {}
     region = Region.objects.filter(alpha=region_code).first()

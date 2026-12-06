@@ -31,14 +31,11 @@ Example:
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any, Self
 
 from mptt.managers import TreeManager
 from mptt.querysets import TreeQuerySet
 from parler.managers import TranslatableManager, TranslatableQuerySet
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 class TreeTranslatableQuerySet(TranslatableQuerySet, TreeQuerySet):

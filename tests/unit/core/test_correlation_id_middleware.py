@@ -1,5 +1,6 @@
 """C17 — CorrelationIdMiddleware must sanitise control characters."""
 
+from django.http import HttpResponse
 from django.test import RequestFactory, TestCase
 
 from core.middleware.correlation_id import (
@@ -11,7 +12,6 @@ from core.middleware.correlation_id import (
 
 def _make_middleware(response_value=None):
     """Return a middleware instance wrapping a trivial get_response."""
-    from django.http import HttpResponse
 
     def get_response(request):
         return response_value or HttpResponse("ok")

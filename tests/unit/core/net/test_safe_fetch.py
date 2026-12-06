@@ -13,11 +13,16 @@ import socket
 import ssl
 import threading
 import time
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 
 import pytest
 import urllib3
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from core.net import safe_fetch as module
 from core.net.safe_fetch import (
@@ -581,13 +586,6 @@ CERT_NAMES = ["good.example", _ascii(LATIN_IDN), _ascii(GREEK_IDN)]
 @pytest.fixture(scope="module")
 def tls_material(tmp_path_factory):
     """A CA and a server certificate for ``CERT_NAMES``, as files."""
-    from datetime import UTC, datetime, timedelta
-
-    from cryptography import x509
-    from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import ec
-    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
-
     folder = tmp_path_factory.mktemp("tls")
     now = datetime.now(UTC)
 

@@ -17,6 +17,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from core.models import TimeStampMixinModel, UUIDModel
 from tag.managers import TaggedItemManager
 from tag.models.tag import Tag
+lazy from core.api.serializers import CONTENT_OBJECT_SERIALIZERS
 
 logger = logging.getLogger(__name__)
 
@@ -30,11 +31,9 @@ def servable_content_types() -> Q:
     A row of any other model would make every read of it a 500. Matched
     on app label and model name, never ``get_for_model``: contenttypes
     lives in every schema, and the manager's process-wide cache can hand
-    back another schema's id. Imported when called, since the registry
+    back another schema's id. Imported lazily, since the registry
     imports the product models, which import this module.
     """
-    from core.api.serializers import CONTENT_OBJECT_SERIALIZERS
-
     return reduce(
         or_,
         (

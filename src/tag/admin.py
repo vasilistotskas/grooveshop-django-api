@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.contrib import admin, messages
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.contenttypes.prefetch import GenericPrefetch
 from django.db import models
 from django.db.models import Count
 from django.utils import timezone
@@ -20,6 +21,7 @@ from admin.base import BaseModelAdmin, BaseTranslatableAdmin
 from admin.bulk import update_each
 from admin.displays import format_dt
 from admin.filters import RelatedDropdownFilter
+from product.models.product import Product
 from tag.models.tag import Tag
 from tag.models.tagged_item import TaggedItem
 
@@ -250,10 +252,6 @@ class TaggedItemAdmin(BaseModelAdmin):
     )
 
     def get_queryset(self, request):
-        from django.contrib.contenttypes.prefetch import GenericPrefetch
-
-        from product.models.product import Product
-
         # Products are the taggable model (``TaggedModel``); their names
         # are translations, prefetched with the tagged row itself.
         return (

@@ -1,3 +1,4 @@
+from django.db import connection
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
@@ -5,6 +6,8 @@ from django_filters import rest_framework as filters
 from core.filters.camel_case_filters import CamelCaseTimeStampFilterSet
 from core.filters.core import SortableFilterMixin, UUIDFilterMixin
 from country.models import Country
+from shipping.services import ShippingService
+from shipping.zones import HomeCoverage
 
 
 class CountryFilter(
@@ -272,15 +275,11 @@ class CountryFilter(
         ``ShippingRate`` rows, so ``true`` there always yields
         ``none()`` rather than leaking one tenant's coverage onto it.
         """
-        from django.db import connection
-
         if value is None:
             return queryset
 
         if connection.schema_name == "public":
             return queryset.none() if value else queryset
-
-        from shipping.services import ShippingService
 
         shippable_codes = ShippingService.shippable_country_codes()
         if value:
@@ -292,14 +291,10 @@ class CountryFilter(
         reaches (``shipping.zones.HomeCoverage``): the ones a saved
         address may be in, which ``/user/address`` refuses with
         ``country_not_served`` otherwise. ``false`` is the complement."""
-        from django.db import connection
-
         if value is None:
             return queryset
         if connection.schema_name == "public":
             return queryset.none() if value else queryset
-
-        from shipping.zones import HomeCoverage
 
         reached = HomeCoverage.load().reached
         if value:

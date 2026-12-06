@@ -280,9 +280,15 @@ class FactoryDiscovery:
             module = importlib.import_module(module_name)
             factories = []
 
+            # A factory imported from another app's module (country's
+            # factories create regions) belongs to that app: counting it
+            # here would seed it for an app the operator did not select.
             for attr_name in dir(module):
                 attr = getattr(module, attr_name)
-                if self._is_valid_factory(attr):
+                if (
+                    self._is_valid_factory(attr)
+                    and attr.__module__ == module_name
+                ):
                     factories.append(attr)
 
             return factories

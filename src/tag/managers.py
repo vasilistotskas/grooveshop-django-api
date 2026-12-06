@@ -11,6 +11,7 @@ from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
+lazy from tag.models.tagged_item import TaggedItem
 
 if TYPE_CHECKING:
     from typing import Self
@@ -31,8 +32,6 @@ class TagQuerySet(TranslatableOptimizedQuerySet):
     def with_usage(self) -> Self:
         """Annotate ``usage_count``: the objects the tag is attached to,
         which the filters and ``?ordering=`` read."""
-        from tag.models.tagged_item import TaggedItem
-
         return self.annotate(
             usage_count=subquery_count(
                 TaggedItem.objects.filter(tag=OuterRef("pk")), "tag"

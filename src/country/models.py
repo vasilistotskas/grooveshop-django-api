@@ -7,6 +7,7 @@ from parler.models import TranslatableModel, TranslatedFields
 
 from core.fields.image import ImageAndSvgField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.utils.image_paths import image_to_media_path
 from core.validators.address import validate_postal_code_pattern
 from country.managers import CountryManager
 
@@ -124,6 +125,4 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
 
     @property
     def main_image_path(self) -> str:
-        from core.utils.image_paths import image_to_media_path
-
         return image_to_media_path(self.image_flag)

@@ -2,7 +2,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from core.api.serializers import ContentObjectRelatedField
-from tag.models import TaggedItem
+from tag.models import Tag, TaggedItem
 from tag.models.tagged_item import (
     CONTENT_OBJECT_NOT_FOUND,
     CONTENT_OBJECT_NOT_FOUND_MESSAGE,
@@ -54,8 +54,6 @@ class TaggedItemWriteSerializer(serializers.ModelSerializer[TaggedItem]):
     )
 
     def validate_tag_id(self, value: int) -> int:
-        from tag.models import Tag
-
         if not Tag.objects.filter(id=value, active=True).exists():
             raise serializers.ValidationError(
                 _("Tag with this ID does not exist or is not active."),
@@ -81,8 +79,6 @@ class TaggedItemWriteSerializer(serializers.ModelSerializer[TaggedItem]):
         return attrs
 
     def create(self, validated_data):
-        from tag.models import Tag
-
         tag_id = validated_data.pop("tag_id")
         tag = Tag.objects.get(id=tag_id)
         validated_data["tag"] = tag

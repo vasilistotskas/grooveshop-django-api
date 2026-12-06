@@ -12,6 +12,7 @@ from __future__ import annotations
 from contextlib import ExitStack
 
 import pytest
+from django.db import DEFAULT_DB_ALIAS, connections
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -46,8 +47,6 @@ def test_it_answers_every_country_past_the_list_page():
 
 
 def test_it_filters_as_the_list_does(monkeypatch):
-    from django.db import DEFAULT_DB_ALIAS, connections
-
     # On a store's own host, where ``shippable`` reads its rates.
     monkeypatch.setattr(
         connections[DEFAULT_DB_ALIAS], "schema_name", "webside", raising=False

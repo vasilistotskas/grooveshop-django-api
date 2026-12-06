@@ -5,6 +5,7 @@ from django.apps import apps
 from django.conf import settings
 from faker import Faker
 
+from country.models import Country
 from devtools.factories import (
     CustomDjangoModelFactory,
     SeedingResult,
@@ -64,8 +65,6 @@ class RegionFactory(CustomDjangoModelFactory):
     def custom_seed(cls, **kwargs) -> SeedingResult:
         result = SeedingResult(created_count=0)
         verbose = kwargs.get("verbose", True)
-
-        from country.models import Country
 
         for country_code, regions_data in COUNTRY_REGIONS_MAPPING.items():
             try:

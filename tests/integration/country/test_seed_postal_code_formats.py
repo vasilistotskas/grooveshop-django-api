@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib
 
 import pytest
+from django.apps import apps
 
 from country.factories import CountryFactory
 from country.models import Country
@@ -26,8 +27,6 @@ def seed():
             alias = "default"
 
     def _run():
-        from django.apps import apps
-
         module.seed_postal_code_formats(apps, _SchemaEditor)
 
     return _run

@@ -11,6 +11,7 @@ from __future__ import annotations
 import importlib
 
 import pytest
+from django.apps import apps
 
 from country.models import Country
 from region.models import Region
@@ -46,8 +47,6 @@ def seed():
     region_module = importlib.import_module(REGION_MIGRATION)
 
     def _run():
-        from django.apps import apps
-
         country_module.seed_default_country(apps, _SchemaEditor)
         region_module.seed_default_regions(apps, _SchemaEditor)
 
@@ -60,8 +59,6 @@ def seed_regions_only():
     region_module = importlib.import_module(REGION_MIGRATION)
 
     def _run():
-        from django.apps import apps
-
         region_module.seed_default_regions(apps, _SchemaEditor)
 
     return _run

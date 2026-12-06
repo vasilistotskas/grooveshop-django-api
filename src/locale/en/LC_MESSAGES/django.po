@@ -15585,6 +15585,9 @@ msgstr "The sending key of this store's own Resend team, restricted to its verif
 msgid "The shipment whose voucher request returned this voucher after another one was saved or the check was resolved, when ACS would not delete it."
 msgstr "The shipment whose voucher request returned this voucher after another one was saved or the check was resolved, when ACS would not delete it."
 
+msgid "The shipment's voucher changed while you were replacing it; reload the page and try again."
+msgstr "The shipment's voucher changed while you were replacing it; reload the page and try again."
+
 msgid "The shipping of this order was already refunded."
 msgstr "The shipping of this order was already refunded."
 
@@ -16778,8 +16781,8 @@ msgstr "Use the code at checkout before it expires — any unused balance is los
 msgid "Use the original"
 msgstr "Use the original"
 
-msgid "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and asks ACS to delete our unused voucher; if ACS does not, it is listed among the vouchers matching no order. Allowed only while our voucher is on no pickup list."
-msgstr "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and asks ACS to delete our unused voucher; if ACS does not, it is listed among the vouchers matching no order. Allowed only while our voucher is on no pickup list."
+msgid "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and asks ACS to delete our unused voucher; if ACS does not, it is listed among the vouchers matching no order. Allowed only while our voucher is unused (on no pickup list and with no tracking movement yet)."
+msgstr "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and asks ACS to delete our unused voucher; if ACS does not, it is listed among the vouchers matching no order. Allowed only while our voucher is unused (on no pickup list and with no tracking movement yet)."
 
 msgid "Used Tags"
 msgstr "Used Tags"
@@ -17199,6 +17202,10 @@ msgstr "Voucher %(voucher)s adopted."
 #, python-format
 msgid "Voucher %(voucher)s already belongs to another shipment."
 msgstr "Voucher %(voucher)s already belongs to another shipment."
+
+#, python-format
+msgid "Voucher %(voucher)s has already moved at ACS, so it cannot be replaced. Contact ACS support if the parcel left under another voucher."
+msgstr "Voucher %(voucher)s has already moved at ACS, so it cannot be replaced. Contact ACS support if the parcel left under another voucher."
 
 #, python-format
 msgid "Voucher %(voucher)s is already on a pickup list, so ACS can no longer delete it. Contact ACS support if the parcel left under another voucher."

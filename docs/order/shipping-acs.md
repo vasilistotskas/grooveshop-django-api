@@ -256,8 +256,10 @@ and says which file holds each § number used here.
   unknown outcome.
   - **Checks** (run before any ACS call and repeated under
     `lock_with_order`): the shipment has a `voucher_no`, is not `CANCELED`,
-    and is on no pickup list (`can_cancel_voucher`); the order still needs
-    a voucher (`needs_no_voucher` is false); no mint claim
+    is on no pickup list (`can_cancel_voucher`), and is still unused
+    (`shipment_state` is `NEW` and `last_event_at` is `None`, so a parcel
+    collected under a portal pickup list that moved at ACS is refused); the
+    order still needs a voucher (`needs_no_voucher` is false); no mint claim
     (`mint_started_at`) or cancel claim (`cancel_started_at`) is in flight
     (reusing `_MINT_CLAIM_TTL_SECONDS`); the portal number differs from
     the shipment's own, was not already retired by this shipment
@@ -271,10 +273,14 @@ and says which file holds each § number used here.
     1. Run the checks, then outside any transaction call
        `_confirm_voucher_at_acs` and fetch multipart children when
        `item_quantity > 1`.
-    2. Under `lock_with_order`, repeat every check, switch `voucher_no`
-       (and `multipart_vouchers`) to the portal number with state `NEW`,
-       append our replaced number to `metadata["orphan_vouchers"]`, append
-       a record to `metadata["replaced_vouchers"]` (`voucher_no`, its
+    2. Under `lock_with_order`, refuse if `voucher_no` changed since step 1,
+       repeat every check, switch `voucher_no` (and `multipart_vouchers`)
+       to the portal number with state `NEW`, reset `last_polled_at`,
+       `next_poll_at`, `tracking_unknown_since` (`None`) and
+       `stale_alert_sent` (`False`) so the new voucher starts on a fresh
+       poll schedule with its stale alert armed, append our replaced number
+       to `metadata["orphan_vouchers"]`, append a record to
+       `metadata["replaced_vouchers"]` (`voucher_no`, its
        `multipart_vouchers`, `replaced_at`, `replaced_by_id`,
        `confirmed_by`), settle open unrecognised rows for the portal number
        and its children as `ADOPTED`, write an `OrderHistory` note naming
@@ -287,6 +293,11 @@ and says which file holds each § number used here.
        Swapping first keeps every ACS call outside a database transaction
        and ensures the shipment records the parcel's real voucher even if
        ACS refuses the delete.
+  - **Concurrent pickup-list linking**: `_link_pickup_list` re-checks under
+    `select_for_update` both `pickup_list__isnull=True` and (when ACS
+    reported the manifest's vouchers) `voucher_no__in=listed_vouchers`, so
+    a replace that lands after candidate IDs are picked cannot leave the
+    shipment linked to the old voucher's manifest.
   - **When ACS refuses the delete**: the replacement still stands, our
     replaced number stays on `metadata["orphan_vouchers"]`, and
     `_delete_unused_voucher` records it as an open `AcsUnrecognisedVoucher`

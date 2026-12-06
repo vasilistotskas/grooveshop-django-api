@@ -2268,6 +2268,18 @@ class AcsService:
                 )
                 % {"voucher": shipment.voucher_no}
             )
+        if (
+            shipment.shipment_state != AcsShipmentState.NEW
+            or shipment.last_event_at is not None
+        ):
+            raise AcsVoucherResolutionError(
+                gettext(
+                    "Voucher %(voucher)s has already moved at ACS, so it "
+                    "cannot be replaced. Contact ACS support if the parcel "
+                    "left under another voucher."
+                )
+                % {"voucher": shipment.voucher_no}
+            )
         if needs_no_voucher(shipment):
             raise AcsVoucherResolutionError(
                 gettext(
@@ -2331,14 +2343,17 @@ class AcsService:
         """Replace a shipment's unused voucher with one staff made in the ACS
         portal.
 
-        Allowed only while ACS can still delete our own voucher (not on a
-        pickup list, not canceled, order still needs a voucher, no mint or
-        cancel claim in flight). Every check runs before any ACS call and
-        again under :func:`lock_with_order`. The swap commits first with our
-        replaced number recorded on ``metadata["orphan_vouchers"]`` and
-        appended to ``metadata["replaced_vouchers"]``, updating the order's
-        tracking number and note in the same transaction; only after the
-        commit is ACS asked to delete our old voucher through
+        Allowed only while our own voucher is unused (state is ``NEW``, no
+        tracking movement yet, not on a pickup list, order still needs a
+        voucher, no mint or cancel claim in flight). Every check runs before
+        any ACS call and again under :func:`lock_with_order`, which also
+        refuses if ``voucher_no`` changed between the two phases. The swap
+        commits first with our replaced number recorded on
+        ``metadata["orphan_vouchers"]`` and appended to
+        ``metadata["replaced_vouchers"]``, resetting the poll schedule and
+        ``stale_alert_sent`` so the portal voucher starts fresh, and updating
+        the order's tracking number and note in the same transaction; only
+        after the commit is ACS asked to delete our old voucher through
         :meth:`_delete_unused_voucher`, so a refused delete never fails the
         replace and records the old number as ``REFUSED_DELETE`` for staff.
         """
@@ -2353,6 +2368,7 @@ class AcsService:
             pk=shipment.pk
         )
         cls._require_replaceable_voucher(current, voucher_no)
+        expected_voucher_no = current.voucher_no
 
         client = AcsClient()
         same_recipient_candidates = (
@@ -2363,7 +2379,8 @@ class AcsService:
                     shipment_state__in=[
                         AcsShipmentState.NEW,
                         AcsShipmentState.PENDING_CREATION,
-                    ]
+                    ],
+                    pickup_list__isnull=True,
                 )
             )
             .exclude(needs_no_voucher_q())
@@ -2384,6 +2401,13 @@ class AcsService:
                 fresh = lock_with_order(
                     AcsShipment.objects.filter(pk=shipment.pk)
                 )
+                if fresh.voucher_no != expected_voucher_no:
+                    raise AcsVoucherResolutionError(
+                        gettext(
+                            "The shipment's voucher changed while you were "
+                            "replacing it; reload the page and try again."
+                        )
+                    )
                 cls._require_replaceable_voucher(fresh, voucher_no)
                 our_number = fresh.voucher_no
                 assert our_number is not None
@@ -2417,6 +2441,10 @@ class AcsService:
                 metadata["multipart_vouchers"] = children
                 fresh.voucher_no = voucher_no
                 fresh.shipment_state = AcsShipmentState.NEW
+                fresh.last_polled_at = None
+                fresh.next_poll_at = None
+                fresh.tracking_unknown_since = None
+                fresh.stale_alert_sent = False
                 fresh.metadata = metadata
                 fresh._change_reason = (
                     f"Replaced voucher {our_number} with portal voucher "
@@ -2426,6 +2454,10 @@ class AcsService:
                     update_fields=[
                         "voucher_no",
                         "shipment_state",
+                        "last_polled_at",
+                        "next_poll_at",
+                        "tracking_unknown_since",
+                        "stale_alert_sent",
                         "metadata",
                         "updated_at",
                     ]
@@ -3263,6 +3295,7 @@ class AcsService:
         return cls._link_pickup_list(
             pickup_list_no=pickup_list_no,
             shipment_ids=shipment_ids,
+            listed_vouchers=listed,
             billing_code=billing_code,
             issued_by_id=issued_by_id,
             metadata={"issue_response": result, "acs_vouchers": listed},
@@ -3296,26 +3329,33 @@ class AcsService:
         *,
         pickup_list_no: str,
         shipment_ids: list[int],
+        listed_vouchers: list[str] | None,
         billing_code: str | None,
         issued_by_id: int | None,
         metadata: dict,
     ) -> AcsPickupList:
         """Persist one manifest and attach the shipments it covers.
 
-        Re-confirms membership under ``select_for_update`` so a
-        concurrent run cannot double-link a shipment, and keyed on the
-        unique ``pickup_list_no`` so adopting a manifest we already know
-        about is idempotent.
+        Re-confirms membership under ``select_for_update`` (still on no
+        pickup list, and still holding one of ``listed_vouchers`` when
+        ACS reported them) so a concurrent run cannot double-link a
+        shipment and a concurrent replace cannot attach a shipment whose
+        voucher moved off the manifest. Keyed on the unique
+        ``pickup_list_no`` so adopting a manifest we already know about
+        is idempotent.
         """
         from tenant.credentials import acs_credentials
 
         billing = billing_code or acs_credentials()["billing_code"]
         with transaction.atomic():
-            confirmed = list(
-                AcsShipment.objects.select_for_update()
-                .filter(id__in=shipment_ids, pickup_list__isnull=True)
-                .values_list("id", flat=True)
+            candidates_qs = AcsShipment.objects.select_for_update().filter(
+                id__in=shipment_ids, pickup_list__isnull=True
             )
+            if listed_vouchers is not None:
+                candidates_qs = candidates_qs.filter(
+                    voucher_no__in=listed_vouchers
+                )
+            confirmed = list(candidates_qs.values_list("id", flat=True))
             pickup_list, created = AcsPickupList.objects.get_or_create(
                 pickup_list_no=pickup_list_no,
                 defaults={
@@ -3388,6 +3428,7 @@ class AcsService:
             adopted = cls._link_pickup_list(
                 pickup_list_no=number,
                 shipment_ids=shipment_ids,
+                listed_vouchers=vouchers,
                 billing_code=billing_code,
                 issued_by_id=issued_by_id,
                 metadata={

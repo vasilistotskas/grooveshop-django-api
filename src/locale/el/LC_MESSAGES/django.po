@@ -15587,6 +15587,9 @@ msgstr "Το κλειδί αποστολής της δικής σας ομάδα
 msgid "The shipment whose voucher request returned this voucher after another one was saved or the check was resolved, when ACS would not delete it."
 msgstr "Η αποστολή της οποίας το αίτημα voucher επέστρεψε αυτό το voucher αφού είχε αποθηκευτεί άλλο ή είχε διευθετηθεί ο έλεγχος, όταν η ACS δεν το διέγραψε."
 
+msgid "The shipment's voucher changed while you were replacing it; reload the page and try again."
+msgstr "Το voucher της αποστολής άλλαξε όσο το αντικαθιστούσατε· ανανεώστε τη σελίδα και δοκιμάστε ξανά."
+
 msgid "The shipping of this order was already refunded."
 msgstr "Τα μεταφορικά αυτής της παραγγελίας έχουν ήδη επιστραφεί."
 
@@ -16780,8 +16783,8 @@ msgstr "Χρησιμοποιήστε τον κωδικό κατά την ολο�
 msgid "Use the original"
 msgstr "Χρήση του αρχικού"
 
-msgid "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and asks ACS to delete our unused voucher; if ACS does not, it is listed among the vouchers matching no order. Allowed only while our voucher is on no pickup list."
-msgstr "Χρησιμοποιήστε το όταν το προσωπικό έστειλε το δέμα με voucher που εκδόθηκε στην πύλη της ACS αντί για το voucher αυτής της αποστολής. Η αποστολή αλλάζει στο voucher της πύλης και ζητά από την ACS να διαγράψει το αχρησιμοποίητο voucher μας· αν η ACS δεν το διαγράψει, εμφανίζεται στα voucher χωρίς αντίστοιχη παραγγελία. Επιτρέπεται μόνο όσο το voucher μας δεν βρίσκεται σε λίστα παραλαβής."
+msgid "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and asks ACS to delete our unused voucher; if ACS does not, it is listed among the vouchers matching no order. Allowed only while our voucher is unused (on no pickup list and with no tracking movement yet)."
+msgstr "Χρησιμοποιήστε το όταν το προσωπικό έστειλε το δέμα με voucher που εκδόθηκε στην πύλη της ACS αντί για το voucher αυτής της αποστολής. Η αποστολή αλλάζει στο voucher της πύλης και ζητά από την ACS να διαγράψει το αχρησιμοποίητο voucher μας· αν η ACS δεν το διαγράψει, εμφανίζεται στα voucher χωρίς αντίστοιχη παραγγελία. Επιτρέπεται μόνο όσο το voucher μας είναι αχρησιμοποίητο (δεν βρίσκεται σε λίστα παραλαβής και δεν έχει ακόμη κίνηση εντοπισμού)."
 
 msgid "Used Tags"
 msgstr "Χρησιμοποιημένες ετικέτες"
@@ -17201,6 +17204,10 @@ msgstr "Το voucher %(voucher)s υιοθετήθηκε."
 #, python-format
 msgid "Voucher %(voucher)s already belongs to another shipment."
 msgstr "Το voucher %(voucher)s ανήκει ήδη σε άλλη αποστολή."
+
+#, python-format
+msgid "Voucher %(voucher)s has already moved at ACS, so it cannot be replaced. Contact ACS support if the parcel left under another voucher."
+msgstr "Το voucher %(voucher)s έχει ήδη κινηθεί στην ACS, οπότε δεν μπορεί να αντικατασταθεί. Επικοινωνήστε με την υποστήριξη της ACS αν το δέμα έφυγε με άλλο voucher."
 
 #, python-format
 msgid "Voucher %(voucher)s is already on a pickup list, so ACS can no longer delete it. Contact ACS support if the parcel left under another voucher."

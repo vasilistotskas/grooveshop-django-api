@@ -52,13 +52,17 @@ CHILD_2 = "7401573304"
 class _Acs:
     billing_code = "TEST_BILLING"
     summaries: dict[str, dict] = {}
+    summary_calls: list[str] = []
     details: dict[str, list[dict]] = {}
     multipart: dict[str, list[str]] = {}
     deleted: list[str] = []
     delete_error: Exception | None = None
     cod_rows: list[dict] = []
+    pickup_list_no: str = ""
+    pickup_list_vouchers: list[str] = []
 
     def tracking_summary(self, voucher_no):
+        _Acs.summary_calls.append(voucher_no)
         return _Acs.summaries.get(voucher_no, {})
 
     def tracking_details(self, voucher_no):
@@ -75,17 +79,26 @@ class _Acs:
     def cod_beneficiary_info(self, *, cod_payment_date="", user_locals="GR"):
         return list(_Acs.cod_rows)
 
+    def issue_pickup_list(self, *, pickup_date=""):
+        return {"PickupList_No": _Acs.pickup_list_no}
+
+    def get_pickup_list_vouchers(self, *, pickup_list_no="", pickup_date=""):
+        return list(_Acs.pickup_list_vouchers)
+
 
 @pytest.fixture
 def acs(monkeypatch):
     from shipping_acs import services
 
     _Acs.summaries = {}
+    _Acs.summary_calls = []
     _Acs.details = {}
     _Acs.multipart = {}
     _Acs.deleted = []
     _Acs.delete_error = None
     _Acs.cod_rows = []
+    _Acs.pickup_list_no = ""
+    _Acs.pickup_list_vouchers = []
     monkeypatch.setattr(services, "AcsClient", _Acs)
     return _Acs
 
@@ -292,11 +305,14 @@ class TestReplaceRefusals:
             "recipient": _as_acs_prints_it(shipment.order),
         }
 
-        with pytest.raises(AcsVoucherResolutionError):
+        with pytest.raises(
+            AcsVoucherResolutionError, match="already on a pickup list"
+        ):
             AcsService.replace_voucher(shipment, PORTAL, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no == OURS
+        assert acs.summary_calls == []
         assert acs.deleted == []
 
     def test_refused_when_canceled(self, acs):
@@ -306,11 +322,14 @@ class TestReplaceRefusals:
             "recipient": _as_acs_prints_it(shipment.order),
         }
 
-        with pytest.raises(AcsVoucherResolutionError):
+        with pytest.raises(
+            AcsVoucherResolutionError, match="shipment is canceled"
+        ):
             AcsService.replace_voucher(shipment, PORTAL, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no == OURS
+        assert acs.summary_calls == []
         assert acs.deleted == []
 
     def test_refused_when_no_voucher_yet(self, acs):
@@ -323,11 +342,14 @@ class TestReplaceRefusals:
             "recipient": _as_acs_prints_it(shipment.order),
         }
 
-        with pytest.raises(AcsVoucherResolutionError):
+        with pytest.raises(
+            AcsVoucherResolutionError, match="no voucher to replace yet"
+        ):
             AcsService.replace_voucher(shipment, PORTAL, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no is None
+        assert acs.summary_calls == []
         assert acs.deleted == []
 
     def test_refused_when_order_needs_no_voucher(self, acs):
@@ -337,11 +359,14 @@ class TestReplaceRefusals:
             "recipient": _as_acs_prints_it(shipment.order),
         }
 
-        with pytest.raises(AcsVoucherResolutionError):
+        with pytest.raises(
+            AcsVoucherResolutionError, match="no longer needs a voucher"
+        ):
             AcsService.replace_voucher(shipment, PORTAL, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no == OURS
+        assert acs.summary_calls == []
         assert acs.deleted == []
 
     def test_refused_when_portal_number_held_by_another_shipment(self, acs):
@@ -352,11 +377,15 @@ class TestReplaceRefusals:
             "recipient": _as_acs_prints_it(shipment.order),
         }
 
-        with pytest.raises(AcsVoucherResolutionError):
+        with pytest.raises(
+            AcsVoucherResolutionError,
+            match=f"Voucher {PORTAL} already belongs to another shipment",
+        ):
             AcsService.replace_voucher(shipment, PORTAL, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no == OURS
+        assert acs.summary_calls == []
         assert acs.deleted == []
 
     def test_refused_when_portal_number_equals_shipments_own(self, acs):
@@ -366,11 +395,15 @@ class TestReplaceRefusals:
             "recipient": _as_acs_prints_it(shipment.order),
         }
 
-        with pytest.raises(AcsVoucherResolutionError):
+        with pytest.raises(
+            AcsVoucherResolutionError,
+            match=f"Voucher {OURS} is already on this shipment",
+        ):
             AcsService.replace_voucher(shipment, OURS, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no == OURS
+        assert acs.summary_calls == []
         assert acs.deleted == []
 
     def test_refused_when_not_confirmed_by_acs_or_hand(self, acs):
@@ -380,7 +413,9 @@ class TestReplaceRefusals:
             "recipient": "SOMEONE ELSE",
         }
 
-        with pytest.raises(AcsVoucherResolutionError) as exc_info:
+        with pytest.raises(
+            AcsVoucherResolutionError, match="does not match the recipient"
+        ) as exc_info:
             AcsService.replace_voucher(shipment, PORTAL, user=None)
 
         assert "adopt it again" not in str(exc_info.value)
@@ -400,11 +435,48 @@ class TestReplaceRefusals:
             "recipient": _as_acs_prints_it(shipment.order),
         }
 
-        with pytest.raises(AcsVoucherResolutionError):
+        with pytest.raises(
+            AcsVoucherResolutionError, match="already in progress"
+        ):
             AcsService.replace_voucher(shipment, PORTAL, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no == OURS
+        assert acs.summary_calls == []
+        assert acs.deleted == []
+
+    @pytest.mark.parametrize(
+        ("state", "has_event"),
+        [
+            (AcsShipmentState.IN_TRANSIT, False),
+            (AcsShipmentState.DELIVERED, False),
+            (AcsShipmentState.NEW, True),
+        ],
+    )
+    def test_refused_when_voucher_has_already_moved_at_acs(
+        self, acs, state, has_event
+    ):
+        shipment = _minted_shipment(
+            shipment_state=state,
+            last_event_at=(
+                timezone.now() - timedelta(hours=1) if has_event else None
+            ),
+        )
+        acs.summaries[PORTAL] = {
+            "voucher_no": PORTAL,
+            "recipient": _as_acs_prints_it(shipment.order),
+        }
+
+        with pytest.raises(
+            AcsVoucherResolutionError, match="already moved at ACS"
+        ) as exc_info:
+            AcsService.replace_voucher(shipment, PORTAL, user=None)
+
+        assert "Contact ACS support" in str(exc_info.value)
+        shipment.refresh_from_db()
+        assert shipment.voucher_no == OURS
+        assert shipment.shipment_state == state
+        assert acs.summary_calls == []
         assert acs.deleted == []
 
 
@@ -424,11 +496,71 @@ class TestConcurrentReplace:
 
         monkeypatch.setattr(_Acs, "tracking_summary", summary_while_rival_saves)
 
-        with pytest.raises(AcsVoucherResolutionError):
+        with pytest.raises(
+            AcsVoucherResolutionError,
+            match=f"Voucher {PORTAL} already belongs to another shipment",
+        ):
             AcsService.replace_voucher(shipment, PORTAL, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no == OURS
+        assert acs.deleted == []
+
+    def test_refused_under_lock_when_shipment_moves_during_acs_call(
+        self, acs, monkeypatch
+    ):
+        shipment = _minted_shipment()
+
+        def summary_while_parcel_moves(self, voucher_no):
+            AcsShipment.objects.filter(pk=shipment.pk).update(
+                shipment_state=AcsShipmentState.IN_TRANSIT,
+                last_event_at=timezone.now(),
+            )
+            return {
+                "voucher_no": PORTAL,
+                "recipient": _as_acs_prints_it(shipment.order),
+            }
+
+        monkeypatch.setattr(
+            _Acs, "tracking_summary", summary_while_parcel_moves
+        )
+
+        with pytest.raises(
+            AcsVoucherResolutionError, match="already moved at ACS"
+        ):
+            AcsService.replace_voucher(shipment, PORTAL, user=None)
+
+        shipment.refresh_from_db()
+        assert shipment.voucher_no == OURS
+        assert shipment.shipment_state == AcsShipmentState.IN_TRANSIT
+        assert acs.deleted == []
+
+    def test_refused_when_voucher_changes_between_phases(
+        self, acs, monkeypatch
+    ):
+        shipment = _minted_shipment()
+
+        def summary_while_voucher_changes(self, voucher_no):
+            AcsShipment.objects.filter(pk=shipment.pk).update(
+                voucher_no=PORTAL_2
+            )
+            return {
+                "voucher_no": PORTAL,
+                "recipient": _as_acs_prints_it(shipment.order),
+            }
+
+        monkeypatch.setattr(
+            _Acs, "tracking_summary", summary_while_voucher_changes
+        )
+
+        with pytest.raises(
+            AcsVoucherResolutionError,
+            match="voucher changed while you were replacing it",
+        ):
+            AcsService.replace_voucher(shipment, PORTAL, user=None)
+
+        shipment.refresh_from_db()
+        assert shipment.voucher_no == PORTAL_2
         assert acs.deleted == []
 
 
@@ -495,11 +627,16 @@ class TestReviewFollowups:
         shipment.refresh_from_db()
         assert shipment.metadata["orphan_vouchers"] == [OURS]
 
-        with pytest.raises(AcsVoucherResolutionError):
+        acs.summary_calls.clear()
+        with pytest.raises(
+            AcsVoucherResolutionError,
+            match=f"Voucher {OURS} was already retired from this shipment",
+        ):
             AcsService.replace_voucher(shipment, OURS, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no == PORTAL
+        assert acs.summary_calls == []
 
     def test_refused_when_replacing_back_to_already_deleted_retired_voucher(
         self, acs
@@ -517,11 +654,16 @@ class TestReviewFollowups:
         shipment.refresh_from_db()
         assert "orphan_vouchers" not in shipment.metadata
 
-        with pytest.raises(AcsVoucherResolutionError):
+        acs.summary_calls.clear()
+        with pytest.raises(
+            AcsVoucherResolutionError,
+            match=f"Voucher {OURS} was already retired from this shipment",
+        ):
             AcsService.replace_voucher(shipment, OURS, user=None)
 
         shipment.refresh_from_db()
         assert shipment.voucher_no == PORTAL
+        assert acs.summary_calls == []
 
     def test_same_recipient_on_another_unpicked_new_shipment_needs_hand_confirmation(
         self, acs
@@ -537,7 +679,10 @@ class TestReviewFollowups:
             "recipient": "MARIA PAPADOPOULOU",
         }
 
-        with pytest.raises(AcsVoucherResolutionError) as exc_info:
+        with pytest.raises(
+            AcsVoucherResolutionError,
+            match="also has a shipment for the same recipient",
+        ) as exc_info:
             AcsService.replace_voucher(shipment, PORTAL, user=None)
         assert f"#{other.order_id}" in str(exc_info.value)
 
@@ -556,6 +701,104 @@ class TestReviewFollowups:
             shipment.metadata["replaced_vouchers"][-1]["confirmed_by"]
             == "staff"
         )
+
+    def test_same_recipient_on_picked_up_new_shipment_needs_no_hand_confirmation(
+        self, acs
+    ):
+        pickup_list = AcsPickupList.objects.create(
+            pickup_list_no="PL-HANDED-OVER",
+            issued_at=timezone.now(),
+            billing_code="TEST_BILLING",
+            voucher_count=1,
+        )
+        shipment = _minted_shipment()
+        other = _minted_shipment(
+            voucher_no="7401573998", pickup_list=pickup_list
+        )
+        for order in (shipment.order, other.order):
+            order.first_name = "Maria"
+            order.last_name = "Papadopoulou"
+            order.save(update_fields=["first_name", "last_name"])
+        acs.summaries[PORTAL] = {
+            "voucher_no": PORTAL,
+            "recipient": "MARIA PAPADOPOULOU",
+        }
+
+        AcsService.replace_voucher(shipment, PORTAL, user=None)
+
+        shipment.refresh_from_db()
+        assert shipment.voucher_no == PORTAL
+        assert (
+            shipment.metadata["replaced_vouchers"][-1]["confirmed_by"]
+            == "ACS_Trackingsummary"
+        )
+
+    def test_replace_resets_poll_schedule_and_rearms_stale_alert(
+        self, acs, acs_configured_tenant
+    ):
+        from shipping_acs.tasks import poll_acs_tracking_batch
+
+        now = timezone.now()
+        shipment = _minted_shipment(
+            last_polled_at=now - timedelta(hours=1),
+            next_poll_at=now + timedelta(hours=6),
+            tracking_unknown_since=now - timedelta(days=2),
+            stale_alert_sent=True,
+        )
+        acs.summaries[PORTAL] = {
+            "voucher_no": PORTAL,
+            "recipient": _as_acs_prints_it(shipment.order),
+        }
+
+        AcsService.replace_voucher(shipment, PORTAL, user=None)
+
+        shipment.refresh_from_db()
+        assert shipment.last_polled_at is None
+        assert shipment.next_poll_at is None
+        assert shipment.tracking_unknown_since is None
+        assert shipment.stale_alert_sent is False
+
+        with (
+            patch("django.core.cache.cache.add", return_value=True),
+            patch("django.core.cache.cache.delete"),
+            patch(
+                "shipping_acs.tasks.poll_acs_tracking_one.apply_async",
+                return_value=None,
+            ) as mock_dispatch,
+        ):
+            poll_acs_tracking_batch.run()
+
+        dispatched_ids = [
+            call.kwargs["args"][0] for call in mock_dispatch.call_args_list
+        ]
+        assert shipment.id in dispatched_ids
+
+    def test_pickup_list_skips_shipment_whose_voucher_changed_before_link(
+        self, acs, monkeypatch
+    ):
+        now = timezone.now()
+        shipment = _minted_shipment(label_printed_at=now)
+        acs.pickup_list_no = "PL-RACE-902"
+        acs.pickup_list_vouchers = [OURS]
+
+        real_link = AcsService._link_pickup_list.__func__
+
+        def link_after_replace(cls, **kwargs):
+            AcsShipment.objects.filter(pk=shipment.pk).update(voucher_no=PORTAL)
+            return real_link(cls, **kwargs)
+
+        monkeypatch.setattr(
+            AcsService, "_link_pickup_list", classmethod(link_after_replace)
+        )
+
+        pickup_list = AcsService.issue_daily_pickup_list(
+            billing_code="TEST_BILLING"
+        )
+
+        shipment.refresh_from_db()
+        assert pickup_list is not None
+        assert shipment.pickup_list_id is None
+        assert pickup_list.voucher_count == 0
 
     def test_second_replace_keeps_both_replaced_vouchers_and_their_children(
         self, acs

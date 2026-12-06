@@ -941,7 +941,8 @@ class AcsShipmentAdmin(BaseModelAdmin):
                 "The shipment switches to the portal voucher and asks ACS to "
                 "delete our unused voucher; if ACS does not, it is listed "
                 "among the vouchers matching no order. Allowed only while our "
-                "voucher is on no pickup list."
+                "voucher is unused (on no pickup list and with no tracking "
+                "movement yet)."
             ),
             form_class=AdoptVoucherForm,
         ),

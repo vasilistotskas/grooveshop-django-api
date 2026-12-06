@@ -863,7 +863,7 @@ def alert_payment_without_order_task(
     payment_id: str, amount: str, currency: str
 ) -> bool:
     """Alert staff to a succeeded Stripe payment of the store that no order
-    carries (``PaymentSettlementService.report_payment_without_order``). Returns whether
+    carries (``PaymentReviewService.report_payment_without_order``). Returns whether
     an order carries it, so nothing was sent.
 
     Queued after the webhook committed, so a mail that fails is retried
@@ -874,11 +874,11 @@ def alert_payment_without_order_task(
 
     from djmoney.money import Money
 
-    from order.payments.service import PaymentSettlementService
+    from order.payments.payment_review import PaymentReviewService
 
     if Order.objects.all_with_deleted().filter(payment_id=payment_id).exists():
         return True
-    PaymentSettlementService.alert_payment_without_order(
+    PaymentReviewService.alert_payment_without_order(
         payment_id, captured=Money(Decimal(amount), currency)
     )
     return False

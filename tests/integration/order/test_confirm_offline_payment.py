@@ -30,8 +30,8 @@ from order.factories import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.order import Order
+from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import PaymentLedger
-from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -179,7 +179,7 @@ class TestWhatItRefuses:
         order = _transfer_order()
 
         with pytest.raises(PaymentError, match="transaction reference"):
-            PaymentSettlementService.confirm_offline_payment(
+            OfflineSettlementService.confirm_offline_payment(
                 order,
                 amount=_eur("80.00"),
                 reference="  ",
@@ -209,7 +209,7 @@ class TestWhatItRefuses:
             _post(staff_user, {}), object_id=order.pk
         )
         with pytest.raises(PaymentError, match="not waiting for a payment"):
-            PaymentSettlementService.confirm_offline_payment(
+            OfflineSettlementService.confirm_offline_payment(
                 order,
                 amount=_eur("80.00"),
                 reference="BANK-2",
@@ -225,7 +225,7 @@ class TestWhatItRefuses:
             _post(staff_user, {}), object_id=order.pk
         )
         with pytest.raises(PaymentError, match="not waiting for a payment"):
-            PaymentSettlementService.confirm_offline_payment(
+            OfflineSettlementService.confirm_offline_payment(
                 order,
                 amount=_eur("80.00"),
                 reference="BANK-1",
@@ -253,7 +253,7 @@ class TestWhatItRefuses:
         )
 
         with pytest.raises(PaymentError, match="bank-transfer order"):
-            PaymentSettlementService.confirm_offline_payment(
+            OfflineSettlementService.confirm_offline_payment(
                 order,
                 amount=_eur("80.00"),
                 reference="BANK-1",

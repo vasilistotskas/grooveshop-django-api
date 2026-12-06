@@ -81,7 +81,7 @@ _RECEIPT_KINDS = (
 )
 
 #: The provider code of money a staff member confirmed arrived by bank
-#: transfer (``PaymentSettlementService.confirm_offline_payment``). Not a registered
+#: transfer (``OfflineSettlementService.confirm_offline_payment``). Not a registered
 #: payment provider, so nothing can mistake it for one.
 OFFLINE_TRANSFER_PROVIDER = "bank_transfer"
 

@@ -229,10 +229,14 @@ Entry points: `src/order/checkout/service.py` (`CheckoutService`: creation
 and checkout validation; `legal_acceptance.py` beside it),
 `src/order/payments/start.py` (`PaymentStartService`: whether a payment may
 start for an order, and opening its hosted checkout session),
-`src/order/payments/service.py` (`PaymentSettlementService`: polling the
-provider, the Stripe settlement handlers, cash-on-delivery and bank-transfer
-settlement, a payment after a cancel or of the wrong amount, tracking and the
-courier dispatch),
+`src/order/payments/service.py` (`PaymentSettlementService`: the Stripe
+settlement handlers and the one rule that settles a paid event),
+`src/order/payments/payment_poll.py` (`PaymentPollService`: polling the
+provider), `src/order/payments/offline_settlement.py`
+(`OfflineSettlementService`: cash-on-delivery and bank-transfer settlement),
+`src/order/payments/payment_review.py` (`PaymentReviewService`: a payment
+after a cancel, of the wrong amount or with no order),
+`src/order/lifecycle/tracking.py` (`add_tracking_info`),
 `src/order/lifecycle/service.py` (`OrderLifecycleService`: the status
 machine, its `ALLOWED_TRANSITIONS`, reorder and cancel),
 `src/order/refunds/service.py` (`RefundService`: claiming,

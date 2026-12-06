@@ -165,7 +165,7 @@ class TestStripeChargeOnACanceledOrder:
         with (
             patch("emails.send.send_email") as alert,
             patch(
-                "order.payments.service.PaymentSettlementService._dispatch_shipment_creation_task"
+                "shipping.services.ShippingService.dispatch_create_shipment_task"
             ) as dispatch,
         ):
             PaymentSettlementService.handle_payment_succeeded(

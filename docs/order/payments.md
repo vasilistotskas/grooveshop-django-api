@@ -124,7 +124,7 @@ payment_intent.succeeded → handle_stripe_payment_succeeded
                  │       ├── clear_locked_cart_for_order (inside transaction, on transition to paid)
                  │       ├── OrderHistory PAYMENT row (previous = the real prior status)
                  │       ├── update_order_status(PROCESSING), silent for the customer
-                 │       └── _dispatch_shipment_creation_task (on_commit), only from PENDING or PROCESSING
+                 │       └── ShippingService.dispatch_create_shipment_task (on_commit), only from PENDING or PROCESSING
                  │
                  │   └── returns PaymentEventOutcome(order, previous_payment_status, applied)
                  │
@@ -136,7 +136,7 @@ payment_intent.succeeded → handle_stripe_payment_succeeded
 **A payment no order carries pages staff.** When
 `handle_payment_succeeded` finds no order for the intent (by `payment_id`,
 then by the order its server-set binding metadata names, `_bound_order_uuid`),
-it books nothing and calls `PaymentSettlementService.report_payment_without_order`.
+it books nothing and calls `PaymentReviewService.report_payment_without_order`.
 
 - **Only the store's own payments alert.** An intent whose metadata does not
   carry our binding for this tenant (`payment_binding.own_purpose`: a Payment
@@ -150,7 +150,7 @@ it books nothing and calls `PaymentSettlementService.report_payment_without_orde
   answer by then and redelivers nothing, so the task retries a transient mail
   error itself (`MAIL_TRANSIENT_ERRORS`). It re-checks that no order carries
   the intent, takes the claim on the intent id (`cache.add`,
-  `PAYMENT_WITHOUT_ORDER_CLAIM_KEY`, a week), sends
+  `PAYMENT_WITHOUT_ORDER_CLAIM_KEY` in `src/order/payments/payment_review.py`, a week), sends
   `ops.payment_without_order` (declared in `src/order/emails.py`, listed in
   [the email types](../emails/types.md)), and gives the claim back when the
   send fails, so the retry sends. Alerts once per intent however many copies
@@ -197,7 +197,7 @@ booked, `settle_paid` compares what the provider collected with
 `PAYMENT_AMOUNT_TOLERANCE`; the currency was checked before booking) before
 `mark_as_paid`. A charge of another amount is booked on the ledger (the money
 moved) but does not pay the order:
-`PaymentSettlementService.flag_payment_mismatch` stamps `AMOUNT_MISMATCH_FLAG` (which
+`PaymentReviewService.flag_payment_mismatch` stamps `AMOUNT_MISMATCH_FLAG` (which
 also keeps `auto_cancel_stuck_pending_orders` away from it), notes the order
 and mails `ops.payment_mismatch`; Viva's amount mismatch goes the same way
 (booked, flagged), a charge in another currency and the transactions Viva
@@ -223,7 +223,7 @@ from PENDING (fulfils or cancels it), `paymentAwaitsReview` reads false. A null 
 waits for no online payment).
 
 **A poll never writes `COMPLETED` itself.** `GET /order/{id}/payment_status`
-(`PaymentSettlementService.get_payment_status`) does not write the provider's status onto
+(`PaymentPollService.get_payment_status`) does not write the provider's status onto
 the row. A polled COMPLETED settles through the same
 `handle_payment_succeeded` (and announces through
 `announce_stripe_payment_applied`, shared with the webhook and reached by the
@@ -232,7 +232,7 @@ intent no gift-card purchase holds; any other provider's payment is settled by
 its webhook alone; nothing else polls and writes a payment.
 
 **A poll records only an open payment's state**
-(`_POLLED_STATUS_RECORDED` in `src/order/payments/service.py`): PENDING, PROCESSING
+(`_POLLED_STATUS_RECORDED` in `src/order/payments/payment_poll.py`): PENDING, PROCESSING
 and FAILED as reported, and a provider's `canceled` (a Stripe intent closed by
 a hosted link opened in its place, a Viva `X`) as **FAILED**. The
 attempt is over, not the order: CANCELED is the payment state of a closed
@@ -521,7 +521,7 @@ refunds and disputes, the return page and a lost webhook.
 
 ```text
 1. create_order_from_cart → status=PENDING, payment_status=PENDING
-2. _dispatch_shipment_creation_task (on_commit) → courier voucher mints
+2. ShippingService.dispatch_create_shipment_task (on_commit) → courier voucher mints
 3. AcsService._advance_pending_order_to_processing → status=PROCESSING
 4. Carrier polls: shipment_state advances → status flips PROCESSING → SHIPPED → DELIVERED
 5. Daily ACS COD reconcile (02:30 Athens, queries yesterday's payouts):
@@ -548,7 +548,7 @@ refunds and disputes, the return page and a lost webhook.
    for staff review (the "payouts that match no shipment" list) instead of
    being settled at the shipment's amount.
    The status flip and that row are ONE atomic step under the order lock
-   (`PaymentSettlementService.settle_cod_payment`, shared by the ACS reconcile, the
+   (`OfflineSettlementService.settle_cod_payment`, shared by the ACS reconcile, the
    staff "received outside ACS" action and BoxNow's delivered event): a
    failed ledger insert rolls the status back, so the next payout run still
    sees PENDING instead of skipping an order that is paid but unrecorded.

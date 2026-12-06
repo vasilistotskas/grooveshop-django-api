@@ -129,7 +129,7 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
     # row and Stripe redelivers (G0231).
     intent_metadata = payment_intent.get("metadata")
     with transaction.atomic():
-        target = PaymentSettlementService._order_target_for_stripe_intent(
+        target = PaymentSettlementService.order_target_for_stripe_intent(
             payment_intent_id, intent_metadata
         )
         if target is not None:

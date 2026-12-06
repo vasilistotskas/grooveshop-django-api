@@ -216,7 +216,7 @@ class TestPaymentConfirmationActualTransition:
         )
 
         with patch(
-            "order.payments.service.PaymentSettlementService._dispatch_shipment_creation_task"
+            "shipping.services.ShippingService.dispatch_create_shipment_task"
         ) as mock_dispatch:
             result = _paid_order(payment_id)
 

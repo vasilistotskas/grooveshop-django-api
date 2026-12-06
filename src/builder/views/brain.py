@@ -269,10 +269,11 @@ class BrainReviewsView(StaffView):
         """The language to filter by, or None for every language.
 
         Here ``locale`` is a FILTER, not "the language to answer in", so
-        ``resolve_locale``'s fall-back to the default language would be
-        wrong: ``locale=de`` would return Greek-only totals presented as
-        German. A code the store does not serve has no reviews to count, so
-        it is refused instead, naming the languages that do exist.
+        ``resolve_locale``'s fall-back to the store's default language would
+        be wrong: ``locale=de`` would return the store's default-language
+        totals presented as German. A code the store does not serve has no
+        reviews to count, so it is refused instead, naming the languages
+        that do exist.
         """
         raw = request.query_params.get(LOCALE_PARAM)
         if raw is None or not raw.strip():

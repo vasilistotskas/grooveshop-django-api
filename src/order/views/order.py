@@ -106,14 +106,13 @@ from order.exceptions import (
 )
 from order.filters import OrderFilter
 from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.tracking import add_tracking_info
 from order.models.order import Order
 from order.payments import settlement
 from order.payments.payment import (
     VivaWalletPaymentProvider,
 )
-from order.payments.service import (
-    PaymentSettlementService,
-)
+from order.payments.payment_poll import PaymentPollService
 from order.payments.start import PaymentStartService
 from order.serializers.invoice import InvoiceDownloadResponseSerializer
 from order.serializers.order import (
@@ -2072,7 +2071,7 @@ class OrderViewSet(BaseModelViewSet):
         shipping_carrier = validated_data["shipping_carrier"]
 
         try:
-            order = PaymentSettlementService.add_tracking_info(
+            order = add_tracking_info(
                 order=order,
                 tracking_number=tracking_number,
                 shipping_carrier=shipping_carrier,
@@ -2183,7 +2182,7 @@ class OrderViewSet(BaseModelViewSet):
 
         try:
             payment_status_enum, status_data = (
-                PaymentSettlementService.get_payment_status(order)
+                PaymentPollService.get_payment_status(order)
             )
 
             response_data = {"status": payment_status_enum.value, **status_data}

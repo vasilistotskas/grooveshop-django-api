@@ -1,5 +1,5 @@
 [project]
-version = "3.292.8"
+version = "3.292.9"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -791,6 +791,10 @@ source_modules = [
     "order.checkout.legal_acceptance",
     "order.checkout.service",
     "order.lifecycle.service",
+    "order.lifecycle.tracking",
+    "order.payments.offline_settlement",
+    "order.payments.payment_poll",
+    "order.payments.payment_review",
     "order.payments.service",
     "order.refunds.service",
 ]

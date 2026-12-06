@@ -129,7 +129,7 @@ def settle_landed_payment(order: Order) -> LandedPayment:
     and say what Stripe holds (``LandedPayment``).
 
     A succeeded PaymentIntent is settled as a poll settles one
-    (``PaymentSettlementService.settle_polled_completion``: the
+    (``PaymentPollService.settle_polled_completion``: the
     ``payment_intent.succeeded`` handler and its announcement). Otherwise
     the hosted Checkout Session the order recorded is read: opening one
     cancels the order's open intent and leaves its ``payment_id``, so a
@@ -153,12 +153,12 @@ def settle_landed_payment(order: Order) -> LandedPayment:
             logger.warning("PaymentIntent %s could not be read", payment_id)
             raise PaymentStatusUnavailableError(payment_id) from e
         if intent.status == "succeeded":
-            from order.payments.service import PaymentSettlementService
+            from order.payments.payment_poll import PaymentPollService
 
             received = money_from_minor_units(
                 intent.amount_received, intent.currency
             )
-            PaymentSettlementService.settle_polled_completion(
+            PaymentPollService.settle_polled_completion(
                 order,
                 {
                     "amount": received.amount,
@@ -211,9 +211,9 @@ def _what_settled(
 ) -> LandedPayment:
     """``SETTLED`` once the payment Stripe took (*payment_id*, *captured*)
     left *order* paid or waiting for the store's review. One that settled
-    nothing is flagged for that review (``PaymentSettlementService.flag_payment_mismatch``,
+    nothing is flagged for that review (``PaymentReviewService.flag_payment_mismatch``,
     under the order's lock), never left for the next run to repeat."""
-    from order.payments.service import PaymentSettlementService
+    from order.payments.payment_review import PaymentReviewService
 
     order.refresh_from_db()
     if order.payment_status == PaymentStatus.COMPLETED or (
@@ -226,7 +226,7 @@ def _what_settled(
             locked.status == OrderStatus.PENDING
             and locked.payment_status != PaymentStatus.COMPLETED
         ):
-            PaymentSettlementService.flag_payment_mismatch(
+            PaymentReviewService.flag_payment_mismatch(
                 locked,
                 payment_id=payment_id,
                 provider=StripePaymentProvider.code,

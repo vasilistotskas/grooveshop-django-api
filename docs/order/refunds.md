@@ -83,7 +83,7 @@ email is sent for a share that moved no money (the email is per REFUND row);
 the order's history notes what went back and a REFUNDED order gets its
 settlement credit document as usual.
 
-**Confirming a bank transfer (`PaymentSettlementService.confirm_offline_payment`, admin
+**Confirming a bank transfer (`OfflineSettlementService.confirm_offline_payment`, admin
 action "Confirm payment received").** `payment_status` and `payment_id` are
 read-only in the order form (a form save once marked orders paid with no charge
 behind them), so money settled off the platform needs its own door. It is

@@ -1362,9 +1362,9 @@ def _handle_reversal_created(
         )
     else:
         from order.payments.payment import VivaWalletPaymentProvider
-        from order.payments.service import PaymentSettlementService
+        from order.payments.payment_review import PaymentReviewService
 
-        PaymentSettlementService.flag_payment_mismatch(
+        PaymentReviewService.flag_payment_mismatch(
             order,
             payment_id=charge.provider_reference,
             provider=VivaWalletPaymentProvider.code,

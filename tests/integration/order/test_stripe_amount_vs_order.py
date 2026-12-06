@@ -18,6 +18,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG
 from order.models.payment_transaction import PaymentTransaction
+from order.payments.payment_review import PaymentReviewService
 from order.payments.service import PaymentSettlementService
 from order.webhooks.stripe import handle_stripe_checkout_completed
 
@@ -136,7 +137,6 @@ def test_a_payment_flagged_again_still_saves_the_callers_metadata():
     but what the caller wrote on the order (a webhook's processed key, the
     session it read) is still saved, as the first flag saved it."""
     from order.models.order import AMOUNT_MISMATCH_FLAG
-    from order.payments.service import PaymentSettlementService
 
     order = OrderFactory(
         num_order_items=0,
@@ -146,7 +146,7 @@ def test_a_payment_flagged_again_still_saves_the_callers_metadata():
     expected = order.calculate_order_total_amount()
     observed = Money(expected.amount + 5, expected.currency)
     with patch("emails.send.send_email") as sent:
-        PaymentSettlementService.flag_payment_mismatch(
+        PaymentReviewService.flag_payment_mismatch(
             order,
             payment_id="pi_twice",
             provider="stripe",
@@ -154,7 +154,7 @@ def test_a_payment_flagged_again_still_saves_the_callers_metadata():
             expected=expected,
         )
         order.metadata["webhook_processed_evt_2"] = True
-        PaymentSettlementService.flag_payment_mismatch(
+        PaymentReviewService.flag_payment_mismatch(
             order,
             payment_id="pi_twice",
             provider="stripe",

@@ -34,9 +34,10 @@ sites that change these fields do run inside one:
   `create_order_from_cart`), `@transaction.atomic`, the attribution row
   included;
 - status: `OrderLifecycleService.update_order_status`, `_cancel_order_locked` (behind
-  `cancel_order`) and `add_tracking_info`, all `@transaction.atomic`;
-- payment: `PaymentSettlementService.handle_payment_succeeded`, `handle_payment_failed`,
-  `confirm_offline_payment` and `settle_cod_payment` (`@transaction.atomic`),
+  `cancel_order`) and `order.lifecycle.tracking.add_tracking_info`, all `@transaction.atomic`;
+- payment: `PaymentSettlementService.handle_payment_succeeded` and
+  `handle_payment_failed`, `OfflineSettlementService.confirm_offline_payment`
+  and `settle_cod_payment` (`@transaction.atomic`),
   Stripe's `checkout.session.completed` handler and Viva's
   `viva_settlement.apply_event` (`with transaction.atomic()`);
 - the admin's change form (Django wraps it in a transaction).

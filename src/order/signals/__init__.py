@@ -45,14 +45,14 @@ order_stored_value_returned = Signal()
 order_charged_back = Signal()
 # Dispatched when a poll of the provider put a Stripe payment through
 # ``PaymentSettlementService.handle_payment_succeeded``
-# (``PaymentSettlementService.get_payment_status``), with what that returned.
+# (``PaymentPollService.get_payment_status``), with what that returned.
 # Keyword arguments: ``outcome`` (the ``PaymentEventOutcome``, or ``None``
 # when no order holds the intent) and ``payment_intent_id``. The receiver
 # announces it as the webhook announces its own (``announce_stripe_payment_applied``).
 # A signal and not a call, because the receivers import the service.
 order_stripe_payment_polled = Signal()
 # Dispatched when a succeeded Stripe intent of the store's own has no order
-# (``PaymentSettlementService.report_payment_without_order``). Keyword
+# (``PaymentReviewService.report_payment_without_order``). Keyword
 # arguments: ``payment_id`` and ``captured`` (``Money``). The receiver queues
 # the alert. A signal and not a call, because the order services import no task.
 payment_without_order_found = Signal()

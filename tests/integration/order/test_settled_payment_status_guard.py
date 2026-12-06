@@ -29,7 +29,7 @@ from order.factories.order import OrderFactory
 from order.models.history import OrderHistory
 from order.models.order import AMOUNT_MISMATCH_FLAG
 from order.models.payment_transaction import PaymentTransaction
-from order.payments.service import PaymentSettlementService
+from order.payments.payment_poll import PaymentPollService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 
@@ -57,7 +57,7 @@ def test_polling_never_moves_a_settled_order(settled):
     order = _order(settled)
 
     with _provider_says(PaymentStatus.COMPLETED):
-        reported, _data = PaymentSettlementService.get_payment_status(order)
+        reported, _data = PaymentPollService.get_payment_status(order)
 
     order.refresh_from_db()
     assert order.payment_status == settled
@@ -71,7 +71,7 @@ def test_refund_survives_the_order_page_poll():
     order = _order(PaymentStatus.REFUNDED)
 
     with _provider_says(PaymentStatus.COMPLETED):
-        PaymentSettlementService.get_payment_status(order)
+        PaymentPollService.get_payment_status(order)
 
     order.refresh_from_db()
     assert order.payment_status == PaymentStatus.REFUNDED
@@ -120,7 +120,7 @@ def test_polling_still_advances_an_unsettled_order():
     order = _stripe_order()
 
     with _stripe_says_paid(order):
-        PaymentSettlementService.get_payment_status(order)
+        PaymentPollService.get_payment_status(order)
 
     order.refresh_from_db()
     assert order.payment_status == PaymentStatus.COMPLETED
@@ -145,7 +145,7 @@ def test_a_poll_that_settles_announces_as_the_webhook_does():
             "order.tasks.email.send_order_confirmation_email.apply_async"
         ) as confirmation,
     ):
-        PaymentSettlementService.get_payment_status(order)
+        PaymentPollService.get_payment_status(order)
 
     [entry] = _payment_entries(order)
     assert entry.previous_value == {
@@ -168,7 +168,7 @@ def test_a_poll_never_settles_for_an_amount_that_is_not_the_orders():
             "order.tasks.email.send_order_confirmation_email.apply_async"
         ) as confirmation,
     ):
-        PaymentSettlementService.get_payment_status(order)
+        PaymentPollService.get_payment_status(order)
 
     order.refresh_from_db()
     assert order.payment_status == PaymentStatus.PENDING
@@ -185,7 +185,7 @@ def test_a_poll_never_settles_an_intent_a_gift_card_purchase_holds():
     GiftCardPurchaseFactory(payment_id="pi_test_123")
 
     with _stripe_says_paid(order):
-        PaymentSettlementService.get_payment_status(order)
+        PaymentPollService.get_payment_status(order)
 
     order.refresh_from_db()
     assert order.payment_status == PaymentStatus.PENDING
@@ -199,7 +199,7 @@ def test_a_poll_does_not_settle_a_provider_whose_webhook_settles():
     order.save(update_fields=["pay_way"])
 
     with _stripe_says_paid(order):
-        PaymentSettlementService.get_payment_status(order)
+        PaymentPollService.get_payment_status(order)
 
     order.refresh_from_db()
     assert order.payment_status == PaymentStatus.PENDING
@@ -209,7 +209,7 @@ def test_update_order_false_writes_nothing():
     order = _order(PaymentStatus.PENDING)
 
     with _provider_says(PaymentStatus.COMPLETED):
-        PaymentSettlementService.get_payment_status(order, update_order=False)
+        PaymentPollService.get_payment_status(order, update_order=False)
 
     order.refresh_from_db()
     assert order.payment_status == PaymentStatus.PENDING

@@ -31,7 +31,7 @@ from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.payment_ledger import PaymentLedger
-from order.payments.service import PaymentSettlementService
+from order.payments.payment_review import PaymentReviewService
 from order.payments.viva_settlement import handle_payment_created
 from order.refunds.service import RefundService
 from order.webhooks.stripe import (
@@ -564,7 +564,7 @@ class TestNormalOrdersAreNeverFlagged:
             provider="viva_wallet",
             reference="viva_late",
         )
-        PaymentSettlementService.record_payment_after_cancel(
+        PaymentReviewService.record_payment_after_cancel(
             order, payment_id="viva_late", payment_method="viva_wallet"
         )
 

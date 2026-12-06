@@ -19,6 +19,7 @@ from recommendation.enum import EventKind, StrategyCode, Surface
 from recommendation.learning import learn_weights, learned_weights
 from recommendation.models import RecommendationEvent, RecommendationSlot
 from recommendation.tasks import learn_slot_weights
+from tenant import tasks as tenant_tasks
 from tests.utils.store_settings import switch_store_settings
 
 C = StrategyCode.CURATED
@@ -163,8 +164,6 @@ class TestTheNightlyPass:
 
 
 def test_the_nightly_pass_is_scheduled_for_every_store():
-    from tenant import tasks as tenant_tasks
-
     entry = django_settings.CELERY_BEAT_SCHEDULE["learn-recommendation-weights"]
     assert entry["task"] == "tenant.tasks.fanout_learn_recommendation_weights"
     with patch("tenant.tasks.run_for_all_tenants") as run:

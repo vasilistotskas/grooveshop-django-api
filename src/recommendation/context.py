@@ -17,8 +17,17 @@ from dataclasses import asdict, fields
 from django.core.cache import cache
 from django.db.models import Count
 
+from core.store_settings import store_setting
+from order.models.order import Order
+from product.models import Brand, Product, ProductAttribute
 from recommendation.strategies.base import TenantContext
-from tenant.enum import TenantPlan
+from tag.models.tagged_item import TaggedItem
+from tenant.enum import StoreVertical, TenantPlan
+from tenant.membership import (
+    get_current_tenant,
+    resolve_current_tenant,
+    tenant_plan_allows,
+)
 from tenant.permissions import IsCatalogueEnabled
 
 # The field names are part of the key: the value is rebuilt as
@@ -32,8 +41,6 @@ _CACHE_TTL = 300
 
 
 def _current_plan() -> str:
-    from tenant.membership import get_current_tenant, resolve_current_tenant
-
     # Public schema — the platform operator, never plan-gated; also
     # never serves a storefront, so the value is academic there.
     if get_current_tenant() is None:
@@ -51,19 +58,12 @@ def current_vertical() -> str:
     schema without a row; otherwise the real ``Tenant`` row's value,
     resolved even under a bare ``FakeTenant``.
     """
-    from tenant.enum import StoreVertical
-    from tenant.membership import resolve_current_tenant
-
     tenant = resolve_current_tenant()
     return str(tenant.vertical) if tenant is not None else StoreVertical.GENERAL
 
 
 def build_tenant_context() -> TenantContext:
     """Uncached build. Prefer ``tenant_context()``."""
-    from order.models.order import Order
-    from product.models import Brand, Product, ProductAttribute
-    from tag.models.tagged_item import TaggedItem
-
     # Joined rather than ``ContentType.objects.get_for_model``: django-
     # tenants clears the content-type cache on every schema switch, so
     # that lookup is a query or not depending on what ran before it.
@@ -109,9 +109,6 @@ def recommendations_active() -> bool:
     recommend from — for the paths that have no request to run a
     permission on: the order email and the nightly jobs.
     """
-    from core.store_settings import store_setting
-    from tenant.membership import tenant_plan_allows
-
     if not tenant_plan_allows("recommendations_enabled"):
         return False
     return bool(

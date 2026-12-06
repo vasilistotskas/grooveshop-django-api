@@ -8,6 +8,8 @@ the rollout could not touch is flagged to its merchant until they mark
 it reviewed.
 """
 
+from io import StringIO
+
 import pytest
 from django.conf import settings
 from django.contrib import admin as django_admin
@@ -18,6 +20,7 @@ from django.test import RequestFactory, TestCase
 
 from admin.dashboard.store.widgets import StoreAlerts
 from core.utils.sanitize import sanitize_html
+from page_config import admin as page_admin
 from page_config.admin import ContentPageAdmin
 from page_config.content_pages import pending_legal_reviews, seed_content_pages
 from page_config.legal_documents import (
@@ -194,8 +197,6 @@ class TestSeedAndReview(TestCase):
     def test_admin_escapes_the_store_name_it_substitutes(self):
         page = _privacy("<p>Δική μας.</p>")
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
-        from page_config import admin as page_admin
-
         original = page_admin.tenant_document_context
         page_admin.tenant_document_context = lambda: (
             "example.gr",
@@ -281,8 +282,6 @@ class TestDashboardBanner(TestCase):
 
 class TestLegalTextStatusCommand(TestCase):
     def test_reports_success_with_no_tenants_behind(self):
-        from io import StringIO
-
         out = StringIO()
         call_command("legal_text_status", stdout=out)
 

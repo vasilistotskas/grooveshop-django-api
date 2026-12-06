@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable
 from typing import Any, TypedDict
 
 from django.conf import settings
-from django.db import models
+from django.db import connection, models
 from django.db.models.fields import Field
 from meilisearch.models.task import Task, TaskInfo
 
@@ -123,8 +123,6 @@ class IndexMixin(models.Model):
     @classmethod
     def get_meili_index_name(cls) -> str:
         """Return tenant-prefixed Meilisearch index name."""
-        from django.db import connection
-
         base_name = (
             cls._meilisearch["base_index_name"]
             if hasattr(cls, "_meilisearch")

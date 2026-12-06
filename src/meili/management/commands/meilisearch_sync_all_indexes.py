@@ -3,7 +3,7 @@ import time
 from django.apps import apps
 from django.conf import settings
 from django.core.management.base import BaseCommand
-from django.db import close_old_connections
+from django.db import close_old_connections, connection
 
 from core.management.tenant_mixin import TenantCommandMixin
 from meili._client import client as _client
@@ -251,8 +251,6 @@ class Command(TenantCommandMixin, BaseCommand):
 
     def _sync_model(self, Model, batch_size):
         """Sync a single model's index."""
-        from django.db import connection
-
         tasks = []
         total_count = 0
         batch_count = 0

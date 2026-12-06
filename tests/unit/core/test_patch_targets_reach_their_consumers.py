@@ -391,10 +391,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "tenant.membership.bound_tenant",
         ),
         (
-            "tests/unit/core/management/test_backfills_reach_suspended_stores.py",
-            "recommendation.presets.seed_recommendation_slots",
-        ),
-        (
             "tests/unit/devtools/test_demo_account.py",
             "core.cache.invalidation.mark_surface_stale",
         ),

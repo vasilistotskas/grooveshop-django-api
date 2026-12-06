@@ -15,6 +15,7 @@ from __future__ import annotations
 from django.core.management.base import BaseCommand
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from page_config.content_pages import pending_legal_reviews
 from tenant.models import Tenant
 
 
@@ -22,8 +23,6 @@ class Command(BaseCommand):
     help = "List legal pages that still lack a platform legal-text update."
 
     def handle(self, *args, **options):
-        from page_config.content_pages import pending_legal_reviews
-
         schemas = (
             Tenant.objects.exclude(schema_name=get_public_schema_name())
             .order_by("schema_name")

@@ -19,12 +19,11 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
+
+from django_stubs_ext import StrOrPromise
 
 from tenant.enum import TenantPlan
-
-if TYPE_CHECKING:
-    from django_stubs_ext import StrOrPromise
 
 # Rank, not equality: ``min_plan`` means "this plan or any above it".
 _PLAN_RANK: dict[str, int] = {

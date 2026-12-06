@@ -8,8 +8,8 @@ name, phone and address under keys nobody listed in advance. Two layers:
   fake, whatever the document's shape;
 * **by value** — every string, keyed or not, has the row's own known
   originals (its e-mail, phone, full name) swapped for their fakes, and
-  any e-mail address or ``+``-prefixed / Greek-format phone number found
-  in it rewritten.
+  any e-mail address or phone number found in it (via
+  ``phonenumbers.PhoneNumberMatcher``) rewritten.
 
 Neither layer is the guarantee: ``scan.py`` is. This only makes the scan
 find nothing.
@@ -21,16 +21,13 @@ import re
 from collections.abc import Iterable
 from typing import Any
 
+import phonenumbers
+from django.conf import settings
+
 from devtools.anonymise import fakes
 from devtools.anonymise.rules import Kind
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-# '+' followed by 9-15 digits (spaces and dashes allowed), or a bare Greek
-# mobile (69…) / landline (2…) number. Narrow on purpose: a wider pattern
-# rewrites dates and order numbers.
-PHONE_RE = re.compile(
-    r"(?<![\w+])\+\d[\d\s-]{7,14}\d(?!\d)|(?<!\d)(?:69\d{8}|2\d{9})(?!\d)"
-)
 
 #: Pairs of (original, fake) known for the row being rewritten.
 Known = Iterable[tuple[str, str]]
@@ -131,13 +128,31 @@ def _fake_for(kind: Kind, subject: Any) -> str:
             return fakes.sentence(subject.person.key)
 
 
+def _replace_phones(text: str, replacement: str) -> str:
+    matcher = phonenumbers.PhoneNumberMatcher(
+        text,
+        settings.PHONENUMBER_DEFAULT_REGION,
+        leniency=phonenumbers.Leniency.VALID,
+    )
+    parts: list[str] = []
+    cursor = 0
+    for match in matcher:
+        parts.append(text[cursor : match.start])
+        parts.append(replacement)
+        cursor = match.end
+    if not parts:
+        return text
+    parts.append(text[cursor:])
+    return "".join(parts)
+
+
 def redact_text(text: str, subject: Any, known: Known = ()) -> str:
     """``text`` with the row's known values and any e-mail/phone replaced."""
     for original, fake in sorted(known, key=lambda p: -len(p[0])):
         if original:
             text = re.sub(re.escape(original), fake, text, flags=re.IGNORECASE)
     text = EMAIL_RE.sub(lambda m: fakes.email_for(m.group()), text)
-    return PHONE_RE.sub(subject.person.phone, text)
+    return _replace_phones(text, subject.person.phone)
 
 
 def redact_json(value: Any, subject: Any, known: Known = ()) -> Any:

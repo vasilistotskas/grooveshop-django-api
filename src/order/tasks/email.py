@@ -32,6 +32,10 @@ from order.models import (
 from order.models.order import (
     status_update_reservation_key,
 )
+from order.payments.payment_review import (
+    PaymentReviewService,
+    amount_from_task_argument,
+)
 from recommendation.order_email import record_impression
 
 logger = logging.getLogger(__name__)
@@ -874,11 +878,70 @@ def alert_payment_without_order_task(
 
     from djmoney.money import Money
 
-    from order.payments.payment_review import PaymentReviewService
-
     if Order.objects.all_with_deleted().filter(payment_id=payment_id).exists():
         return True
     PaymentReviewService.alert_payment_without_order(
         payment_id, captured=Money(Decimal(amount), currency)
     )
     return False
+
+
+@celery_app.task(
+    name="order.tasks.alert_payment_after_cancel_task",
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def alert_payment_after_cancel_task(
+    order_id: int, payment_id: str, payment_method: str
+) -> bool:
+    """Alert staff to a charge booked on a CANCELED order
+    (``PaymentReviewService.record_payment_after_cancel``). Returns whether
+    this run sent the mail: a copy of the task for the same payment sends
+    nothing.
+
+    Queued after the settlement committed, so a mail that fails is retried
+    here, and a settlement that rolled back queued nothing.
+    """
+    return PaymentReviewService.alert_payment_after_cancel(
+        order_id, payment_id=payment_id, payment_method=payment_method
+    )
+
+
+@celery_app.task(
+    name="order.tasks.alert_payment_mismatch_task",
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def alert_payment_mismatch_task(
+    order_id: int,
+    payment_id: str,
+    provider: str,
+    observed: str | dict[str, str],
+    expected: dict[str, str],
+) -> bool:
+    """Alert staff to a confirmed charge that does not match its order
+    (``PaymentReviewService.flag_payment_mismatch``). Returns whether this
+    run sent the mail: a copy of the task for the same payment sends
+    nothing.
+
+    ``observed`` and ``expected`` arrive as
+    ``amount_to_task_argument`` made them. Queued after the settlement
+    committed, so a mail that fails is retried here, and a settlement that
+    rolled back queued nothing.
+    """
+    expected_amount = amount_from_task_argument(expected)
+    if isinstance(expected_amount, str):
+        raise TypeError("A payment mismatch's expected amount is money")
+    return PaymentReviewService.alert_payment_mismatch(
+        order_id,
+        payment_id=payment_id,
+        provider=provider,
+        observed=amount_from_task_argument(observed),
+        expected=expected_amount,
+    )

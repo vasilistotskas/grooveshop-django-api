@@ -27,6 +27,7 @@ from order.factories import OrderFactory
 from order.models.history import OrderHistory
 from order.payments.service import PaymentSettlementService
 from order.payments.viva_settlement import handle_payment_created
+from order.tasks.email import alert_payment_after_cancel_task
 from order.webhooks.stripe import handle_stripe_checkout_completed
 from product.factories.product import ProductFactory
 from tests.utils.payments import CAPTURED
@@ -87,11 +88,10 @@ class TestVivaChargeOnACanceledOrder:
 
         with (
             self._verified(order),
-            patch("emails.send.send_email") as alert,
             patch(
                 "shipping.services.ShippingService.dispatch_create_shipment_task"
             ) as dispatch,
-            patch("order.signals.handlers.dispatch_on_commit") as confirmation,
+            patch("order.signals.handlers.dispatch_on_commit") as queued,
         ):
             outcome = handle_payment_created(
                 order, {"StatusId": "F"}, "viva_txn_9", cart=locked_cart(order)
@@ -107,13 +107,18 @@ class TestVivaChargeOnACanceledOrder:
         assert record["payment_id"] == "viva_txn_9"
         assert record["payment_method"] == "viva_wallet"
         assert order.metadata["viva_transaction_id"] == "viva_txn_9"
-        alert.assert_called_once()
-        assert alert.call_args.args[0] == "ops.payment_after_cancel"
-        assert alert.call_args.args[1].order_id == order.id
+        # The ops alert is queued for after the commit; no "we received your
+        # order" email goes for a canceled order.
+        queued.assert_called_once_with(
+            alert_payment_after_cancel_task,
+            kwargs={
+                "order_id": order.id,
+                "payment_id": "viva_txn_9",
+                "payment_method": "viva_wallet",
+            },
+        )
         assert any("after the order was canceled" in n for n in _notes(order))
         dispatch.assert_not_called()
-        # No "we received your order" email for a canceled order.
-        confirmation.assert_not_called()
 
     def test_a_redelivered_event_does_not_alert_twice(self):
         order = _canceled_order(metadata={"viva_order_codes": ["OC9"]})

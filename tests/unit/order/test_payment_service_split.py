@@ -57,10 +57,14 @@ def test_payment_split_review_keeps_its_claim_constants():
     review = _payments_module("payment_review")
 
     assert review.PAYMENT_WITHOUT_ORDER_CLAIM_KEY.format(payment_id="pi_1")
-    assert review.PAYMENT_WITHOUT_ORDER_CLAIM_TTL > 0
+    assert review.PAYMENT_AFTER_CANCEL_CLAIM_KEY.format(payment_id="pi_1")
+    assert review.PAYMENT_MISMATCH_CLAIM_KEY.format(
+        order_id=1, payment_id="pi_1"
+    )
+    assert review.PAYMENT_ALERT_CLAIM_TTL > 0
     settlement = _payments_module("service")
     assert not hasattr(settlement, "PAYMENT_WITHOUT_ORDER_CLAIM_KEY")
-    assert not hasattr(settlement, "PAYMENT_WITHOUT_ORDER_CLAIM_TTL")
+    assert not hasattr(settlement, "PAYMENT_ALERT_CLAIM_TTL")
 
 
 def test_payment_split_poll_keeps_the_statuses_it_records():

@@ -354,7 +354,7 @@ class TestPaymentWithoutOrderAlert:
                 payment_id, captured=Money(Decimal(50), "EUR")
             )
 
-        assert "Could not release the payment-without-order claim" in (
+        assert "Could not release the claim order:payment_without_order:" in (
             caplog.text
         )
 

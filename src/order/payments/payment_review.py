@@ -2,32 +2,69 @@
 
 ``PaymentReviewService`` records a charge that arrives after a cancel or
 does not match its order, and pages staff about a charge no order carries.
-Each ends in an ``ops.payment_*`` mail. ``PaymentSettlementService`` and the
-provider settlement modules call it for the parts every provider shares.
+Each ends in an ``ops.payment_*`` mail, sent by a task queued after the
+caller's transaction commits and claimed once per payment, never by the
+caller. ``PaymentSettlementService`` and the provider settlement modules
+call it for the parts every provider shares.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from decimal import Decimal
 
 from django.core import cache as django_cache
 from django.utils import timezone
 from djmoney.money import Money
 
+from emails import send
+from order.emails import (
+    PaymentAfterCancel,
+    PaymentMismatch,
+    PaymentWithoutOrder,
+)
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
 from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import own_purpose
-from order.signals import payment_without_order_found
+from order.signals import (
+    payment_after_cancel_recorded,
+    payment_mismatch_flagged,
+    payment_without_order_found,
+)
 
 logger = logging.getLogger(__name__)
 
+#: How long a claim made by one of the payment alerts below stands. Stripe
+#: redelivers an event for three days at most; the claim outlives that.
+PAYMENT_ALERT_CLAIM_TTL = 7 * 24 * 60 * 60
+
 #: The claim that makes the payment-without-order alert once per payment
-#: (``PaymentReviewService.alert_payment_without_order``). Stripe redelivers an
-#: event for three days at most; the claim outlives that.
+#: (``PaymentReviewService.alert_payment_without_order``).
 PAYMENT_WITHOUT_ORDER_CLAIM_KEY = "order:payment_without_order:{payment_id}"
-PAYMENT_WITHOUT_ORDER_CLAIM_TTL = 7 * 24 * 60 * 60
+#: The claim of the payment-after-cancel alert
+#: (``PaymentReviewService.alert_payment_after_cancel``).
+PAYMENT_AFTER_CANCEL_CLAIM_KEY = "order:payment_after_cancel:{payment_id}"
+#: The claim of the payment-mismatch alert, per order too: a provider id
+#: names one payment, which belongs to one order
+#: (``PaymentReviewService.alert_payment_mismatch``).
+PAYMENT_MISMATCH_CLAIM_KEY = "order:payment_mismatch:{order_id}:{payment_id}"
+
+
+def amount_to_task_argument(value: Money | str) -> str | dict[str, str]:
+    """An alert's amount as a task argument (JSON): money keeps its currency
+    and renders where the mail is sent, in that language; a text goes as it is."""
+    if isinstance(value, Money):
+        return {"amount": str(value.amount), "currency": str(value.currency)}
+    return value
+
+
+def amount_from_task_argument(value: str | dict[str, str]) -> Money | str:
+    """The inverse of ``amount_to_task_argument``."""
+    if isinstance(value, dict):
+        return Money(Decimal(value["amount"]), value["currency"])
+    return value
 
 
 class PaymentReviewService:
@@ -63,14 +100,19 @@ class PaymentReviewService:
         ``is_paid`` says is unpaid. The order stays CANCELED and no courier
         shipment is dispatched (G0281). ``metadata["payment_after_cancel"]``
         is the reconciliation record, an ERROR log the monitored channel,
-        an ops email the prompt, and an ``OrderHistory`` note the trace on
+        an ops email (after the commit) the prompt, and an ``OrderHistory`` note the trace on
         the order page. Idempotent per ``payment_id``: a redelivered event
         neither re-books nor re-alerts.
 
+        The ops email is not sent here: the handler's transaction holds the
+        cart and order row locks, and a rollback after a send would undo the
+        marker above while the mail stays sent. The signal
+        ``payment_after_cancel_recorded`` makes its receiver queue
+        ``order.tasks.alert_payment_after_cancel_task`` after the
+        transaction commits (``alert_payment_after_cancel``).
+
         Called with the order row locked by the payment handler.
         """
-        from emails.send import send_email
-        from order.emails import PaymentAfterCancel
         from order.models.history import OrderHistory
 
         recorded = (order.metadata or {}).get("payment_after_cancel") or {}
@@ -106,20 +148,12 @@ class PaymentReviewService:
                 "ships — refund the customer."
             ),
         )
-        try:
-            send_email(
-                "ops.payment_after_cancel",
-                PaymentAfterCancel(
-                    order_id=order.id,
-                    payment_id=payment_id,
-                    payment_method=payment_method,
-                ),
-            )
-        except Exception:
-            logger.exception(
-                "Could not send the payment-after-cancel alert for order %s",
-                order.id,
-            )
+        payment_after_cancel_recorded.send(
+            sender=cls,
+            order_id=order.id,
+            payment_id=payment_id,
+            payment_method=payment_method,
+        )
 
     @classmethod
     def flag_payment_mismatch(
@@ -128,8 +162,8 @@ class PaymentReviewService:
         *,
         payment_id: str,
         provider: str,
-        observed: object,
-        expected: object,
+        observed: Money | str,
+        expected: Money,
         unbooked: bool = False,
     ) -> None:
         """Record a confirmed charge that does not match the order, and
@@ -153,9 +187,13 @@ class PaymentReviewService:
         was decided) changes nothing and emails no one. Another payment is
         news, and flags it again. Either way the order's ``metadata`` is
         saved, with what the caller wrote on it.
+
+        The ops email is not sent here, for the reason ``record_payment_after_cancel``
+        gives: the signal ``payment_mismatch_flagged`` makes its receiver
+        queue ``order.tasks.alert_payment_mismatch_task`` after the
+        transaction commits (``alert_payment_mismatch``), so a rolled-back
+        settlement mails no one and its redelivery flags and mails again.
         """
-        from emails.send import send_email
-        from order.emails import PaymentMismatch
         from order.models.history import OrderHistory
         from order.models.order import (
             AMOUNT_MISMATCH_FLAG,
@@ -204,22 +242,14 @@ class PaymentReviewService:
                 "reconcile it with the customer."
             ),
         )
-        try:
-            send_email(
-                "ops.payment_mismatch",
-                PaymentMismatch(
-                    order_id=order.id,
-                    payment_id=str(payment_id),
-                    provider=provider,
-                    observed=observed,
-                    expected=expected,
-                ),
-            )
-        except Exception:
-            logger.exception(
-                "Could not send the payment-mismatch alert for order %s",
-                order.id,
-            )
+        payment_mismatch_flagged.send(
+            sender=cls,
+            order_id=order.id,
+            payment_id=str(payment_id),
+            provider=provider,
+            observed=observed,
+            expected=expected,
+        )
 
     @classmethod
     def report_payment_without_order(
@@ -268,30 +298,93 @@ class PaymentReviewService:
         once. A send that fails gives the claim back and raises, so the
         task's retry sends. Run by the task, never inside a webhook.
         """
-        from emails.send import send_email
-        from order.emails import PaymentWithoutOrder
+        cls._send_once(
+            PAYMENT_WITHOUT_ORDER_CLAIM_KEY.format(payment_id=payment_id),
+            "ops.payment_without_order",
+            PaymentWithoutOrder(
+                payment_id=payment_id,
+                provider=StripePaymentProvider.code,
+                amount=captured,
+            ),
+        )
 
-        claim = PAYMENT_WITHOUT_ORDER_CLAIM_KEY.format(payment_id=payment_id)
-        if not django_cache.cache.add(
-            claim, 1, PAYMENT_WITHOUT_ORDER_CLAIM_TTL
-        ):
-            return
+    @classmethod
+    def alert_payment_after_cancel(
+        cls, order_id: int, *, payment_id: str, payment_method: str
+    ) -> bool:
+        """Page staff once about a charge booked on a CANCELED order
+        (``record_payment_after_cancel``). Returns whether this run sent.
+
+        Claimed per payment and given back when the send fails, exactly as
+        ``alert_payment_without_order``. Run by
+        ``order.tasks.alert_payment_after_cancel_task``, never inside a
+        settlement.
+        """
+        return cls._send_once(
+            PAYMENT_AFTER_CANCEL_CLAIM_KEY.format(payment_id=payment_id),
+            "ops.payment_after_cancel",
+            PaymentAfterCancel(
+                order_id=order_id,
+                payment_id=payment_id,
+                payment_method=payment_method,
+            ),
+        )
+
+    @classmethod
+    def alert_payment_mismatch(
+        cls,
+        order_id: int,
+        *,
+        payment_id: str,
+        provider: str,
+        observed: Money | str,
+        expected: Money,
+    ) -> bool:
+        """Page staff once about a charge that does not match its order
+        (``flag_payment_mismatch``). Returns whether this run sent.
+
+        Claimed per order and payment, and given back when the send fails,
+        exactly as ``alert_payment_without_order``. Run by
+        ``order.tasks.alert_payment_mismatch_task``, never inside a
+        settlement.
+        """
+        return cls._send_once(
+            PAYMENT_MISMATCH_CLAIM_KEY.format(
+                order_id=order_id, payment_id=payment_id
+            ),
+            "ops.payment_mismatch",
+            PaymentMismatch(
+                order_id=order_id,
+                payment_id=payment_id,
+                provider=provider,
+                observed=observed,
+                expected=expected,
+            ),
+        )
+
+    @staticmethod
+    def _send_once(
+        claim: str,
+        email_type: str,
+        alert: PaymentAfterCancel | PaymentMismatch | PaymentWithoutOrder,
+    ) -> bool:
+        """Send *alert* unless another run holds the claim; True when sent.
+
+        ``cache.add`` is atomic, so two runs for the same claim send once.
+        A send that fails gives the claim back and raises, so the task's
+        retry sends.
+        """
+        if not django_cache.cache.add(claim, 1, PAYMENT_ALERT_CLAIM_TTL):
+            return False
         try:
-            send_email(
-                "ops.payment_without_order",
-                PaymentWithoutOrder(
-                    payment_id=payment_id,
-                    provider=StripePaymentProvider.code,
-                    amount=captured,
-                ),
-            )
+            send.send_email(email_type, alert)
         except BaseException:
             try:
                 django_cache.cache.delete(claim)
             except Exception:
                 # The send's error is the one the task retries on.
                 logger.exception(
-                    "Could not release the payment-without-order claim for %s",
-                    payment_id,
+                    "Could not release the claim %s of a payment alert", claim
                 )
             raise
+        return True

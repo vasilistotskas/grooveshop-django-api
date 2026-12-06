@@ -3,6 +3,24 @@
 
 
 
+## v3.290.1 (2026-12-06)
+
+### Bug fixes
+
+* fix(shipping_acs): replace a shipment's voucher with one staff made in the ACS portal (#911) ([`312c235`](https://github.com/vasilistotskas/grooveshop-django-api/commit/312c2355c4474223e44daf700bd859b42db5c599))
+
+* fix(shipping_acs): replace a shipment's voucher with one staff made in the ACS portal (Closes #902) ([`312c235`](https://github.com/vasilistotskas/grooveshop-django-api/commit/312c2355c4474223e44daf700bd859b42db5c599))
+
+* fix(shipping_acs): a replaced voucher's children stay tied to its order ([`312c235`](https://github.com/vasilistotskas/grooveshop-django-api/commit/312c2355c4474223e44daf700bd859b42db5c599))
+
+* fix(shipping_acs): keep every replaced voucher, refuse taking back our own, and keep tracking and polls on the current voucher ([`312c235`](https://github.com/vasilistotskas/grooveshop-django-api/commit/312c2355c4474223e44daf700bd859b42db5c599))
+
+* fix(shipping_acs): replace only an unused voucher, pin the voucher staff saw, and start the new one on a fresh poll schedule ([`312c235`](https://github.com/vasilistotskas/grooveshop-django-api/commit/312c2355c4474223e44daf700bd859b42db5c599))
+
+### Documentation
+
+* docs(shipping_acs): the unused-voucher delete serves a portal replace too ([`312c235`](https://github.com/vasilistotskas/grooveshop-django-api/commit/312c2355c4474223e44daf700bd859b42db5c599))
+
 ## v3.290.0 (2026-12-05)
 
 ### Features

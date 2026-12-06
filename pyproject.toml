@@ -463,7 +463,6 @@ ignore = [
 "src/*/apps.py" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/core/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/order/**" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/shipping_acs/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/tenant/**" = ["PLC0415"]
 # Shared files no app owns: the final django#595 PR converts them and
 # deletes these lines (`manage.py` keeps Django's stock import guard until

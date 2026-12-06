@@ -26,8 +26,10 @@ from core.api.permissions import (
 )
 from shipping.api_errors import unanswered
 from shipping.exceptions import CarrierUnavailableError
+from shipping_acs.exceptions import AcsAPIError
 from shipping_acs.models import AcsShipment
 from shipping_acs.serializers import AcsShipmentDetailSerializer
+from shipping_acs.services import AcsService
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +67,6 @@ class AcsLabelView(APIView):
         },
     )
     def get(self, request: Request, voucher_no: str) -> FileResponse:
-        from shipping_acs.services import AcsService
-
         try:
             shipment = AcsShipment.objects.select_related("order").get(
                 voucher_no=voucher_no
@@ -121,9 +121,6 @@ class AcsCancelView(APIView):
         },
     )
     def post(self, request: Request, voucher_no: str) -> Response:
-        from shipping_acs.exceptions import AcsAPIError
-        from shipping_acs.services import AcsService
-
         try:
             shipment = AcsShipment.objects.select_related("order").get(
                 voucher_no=voucher_no

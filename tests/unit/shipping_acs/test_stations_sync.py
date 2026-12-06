@@ -13,6 +13,7 @@ import logging
 
 import pytest
 
+from shipping_acs import services
 from shipping_acs.enum.shop_kind import AcsShopKind
 from shipping_acs.factories import AcsStationFactory
 from shipping_acs.models import AcsStation
@@ -46,7 +47,6 @@ def _locker_row(
 @pytest.fixture
 def stations_client(monkeypatch):
     """Patch AcsClient with a stations() stub fed per (country, kind)."""
-    from shipping_acs import services
 
     class _StationsClient:
         responses: dict[int, list[dict]] = {}

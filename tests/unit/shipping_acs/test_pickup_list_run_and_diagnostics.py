@@ -10,6 +10,7 @@ from django.contrib.admin.sites import AdminSite
 from django.test import RequestFactory
 from django.utils import timezone
 
+from shipping_acs import services
 from shipping_acs.admin import (
     AcsApiCallAdmin,
     AcsPickupListRunAdmin,
@@ -40,8 +41,6 @@ def _candidate(voucher_no, *, printed=False):
 
 
 def _acs_returns(monkeypatch, payload, *, lists=None, vouchers=None):
-    from shipping_acs import services
-
     class _Client:
         billing_code = "TEST_BILLING"
 

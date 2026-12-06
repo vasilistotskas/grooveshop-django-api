@@ -43,6 +43,9 @@ from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any
 
+from shipping.models import ShippingProvider
+from tenant import credentials as tenant_credentials
+
 logger = logging.getLogger(__name__)
 
 # Per-key defaults. Changing a value that the seed migration also
@@ -64,14 +67,7 @@ _DEFAULT_PRINT_TYPE = 1
 
 
 def _provider_metadata() -> dict[str, Any]:
-    """Return the ``acs`` provider's metadata dict, or ``{}`` on miss.
-
-    Lazy import inside the function keeps this module importable from
-    everywhere (including ``src/shipping_acs/services.py`` at import time)
-    without circular-import risk on ``ShippingProvider``.
-    """
-    from shipping.models import ShippingProvider
-
+    """Return the ``acs`` provider's metadata dict, or ``{}`` on miss."""
     try:
         provider = (
             ShippingProvider.objects.filter(code="acs").only("metadata").first()
@@ -201,9 +197,7 @@ def is_configured() -> bool:
     entirely when False) and the ACS fanout Celery tasks (skip an
     unconfigured tenant cleanly instead of raising ``AcsConfigError``).
     """
-    from tenant.credentials import acs_credentials
-
-    creds = acs_credentials()
+    creds = tenant_credentials.acs_credentials()
     return bool(
         creds["api_key"]
         and creds["company_id"]
@@ -241,9 +235,7 @@ def station_origin() -> str | None:
     if explicit:
         return str(explicit).strip().upper() or None
 
-    from tenant.credentials import acs_credentials
-
-    creds = acs_credentials()
+    creds = tenant_credentials.acs_credentials()
     tenant_station = (creds.get("station_origin") or "").strip().upper()
     if tenant_station:
         return tenant_station

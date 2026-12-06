@@ -15,6 +15,7 @@ from django.db import connection
 from django.utils import timezone
 
 from order.enum.status import OrderStatus
+from shipping_acs import services
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError, AcsOutcomeUnknownError
 from shipping_acs.factories import AcsShipmentFactory
@@ -66,8 +67,6 @@ class _Acs:
 
 @pytest.fixture
 def shipment(monkeypatch):
-    from shipping_acs import services
-
     shipment = AcsShipmentFactory(
         order=courier_cash_order(status=OrderStatus.PENDING),
         voucher_no=None,

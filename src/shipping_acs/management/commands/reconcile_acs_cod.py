@@ -27,7 +27,7 @@ from django.db import connection
 from django.utils import timezone
 
 from core.management.tenant_mixin import TenantCommandMixin
-from shipping_acs.config import is_configured
+from shipping_acs import config as acs_config
 from shipping_acs.services import AcsService
 
 
@@ -81,7 +81,7 @@ class Command(TenantCommandMixin, BaseCommand):
         # whole run before reaching the one tenant that needed
         # reconciling. Skip cleanly and say so, exactly as the beat
         # task's ``_skip_if_acs_unconfigured`` does.
-        if not is_configured():
+        if not acs_config.is_configured():
             self.stdout.write(
                 self.style.WARNING(
                     f"ACS is not configured for schema "

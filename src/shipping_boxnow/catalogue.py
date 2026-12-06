@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 import jsonschema
 from django.conf import settings
+from django.core import cache as django_cache
 from django.utils import timezone
 
 from core.cache.invalidation import mark_model_stale
@@ -285,11 +286,12 @@ def remember_catalogues(catalogues: dict[str, dict[str, list]]) -> None:
     ``BOXNOW_LOCKER_CATALOGUE_KEEP_SECONDS``
     (:func:`apply_remembered_catalogues`), over the copy kept of each
     country they name; the other countries keep theirs."""
-    from django.core.cache import cache
-
-    cache.set(
+    django_cache.cache.set(
         _REMEMBERED_CATALOGUES,
-        {**(cache.get(_REMEMBERED_CATALOGUES) or {}), **catalogues},
+        {
+            **(django_cache.cache.get(_REMEMBERED_CATALOGUES) or {}),
+            **catalogues,
+        },
         timeout=settings.BOXNOW_LOCKER_CATALOGUE_KEEP_SECONDS,
     )
 
@@ -301,9 +303,7 @@ def apply_remembered_catalogues() -> dict[str, int] | None:
     for a locker the table lacks runs. ``None`` when none is kept (none
     read yet, expired, or the cache unreachable): those lockers stay
     unknown until the next run."""
-    from django.core.cache import cache
-
-    catalogues = cache.get(_REMEMBERED_CATALOGUES)
+    catalogues = django_cache.cache.get(_REMEMBERED_CATALOGUES)
     if not catalogues:
         return None
     return apply_catalogues(catalogues)

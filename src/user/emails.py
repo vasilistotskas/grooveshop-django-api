@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.conf import settings
 from django.utils import timezone
@@ -30,10 +30,13 @@ from emails.gates import FeatureGate, ScheduleGate
 from emails.recipients import Recipient, customer_of
 from emails.types import RenderEnv
 from tenant.customer_accounts import customer_accounts_on
+from user.models import (
+    SubscriptionTopic,
+    UserAccount,
+    UserDataExport,
+    UserSubscription,
+)
 from user.services.subscription_mail import subscription_confirmation_url
-
-if TYPE_CHECKING:
-    from user.models import UserAccount, UserDataExport, UserSubscription
 
 TEMPLATE_DIR = "emails/user"
 
@@ -124,8 +127,6 @@ def _subscriber(subscription: UserSubscription) -> list[Recipient]:
 
 
 def _sample_user(env: RenderEnv) -> UserAccount:
-    from user.models import UserAccount
-
     return UserAccount(
         id=SAMPLE_USER_ID,
         email=env.recipient.address,
@@ -137,8 +138,6 @@ def _sample_user(env: RenderEnv) -> UserAccount:
 
 
 def _sample_data_export(env: RenderEnv) -> UserDataExport:
-    from user.models import UserDataExport
-
     return UserDataExport(
         user=_sample_user(env),
         file_size=2048,
@@ -147,8 +146,6 @@ def _sample_data_export(env: RenderEnv) -> UserDataExport:
 
 
 def _sample_subscription(env: RenderEnv) -> UserSubscription:
-    from user.models import SubscriptionTopic, UserSubscription
-
     topic = SubscriptionTopic(
         slug="weekly-news", category=SubscriptionTopic.TopicCategory.MARKETING
     )

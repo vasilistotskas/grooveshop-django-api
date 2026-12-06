@@ -10,8 +10,11 @@ The clauses guarded below are the ones a careless edit silently breaks,
 and each is here because an earlier draft got it wrong.
 """
 
+import re
+
 import pytest
 
+from core.utils.sanitize import ALLOWED_TAGS, sanitize_html
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_DOCUMENTS,
@@ -69,18 +72,12 @@ class TestDocumentShape:
         """The body is re-sanitized on every save, so a tag outside the
         allowlist is silently dropped the first time a merchant edits the
         page — taking its anchors with it."""
-        import re
-
-        from core.utils.sanitize import ALLOWED_TAGS
-
         body = LEGAL_DOCUMENTS[slug]["body"]
         used = {t.lower() for t in re.findall(r"</?([a-zA-Z0-9]+)", body)}
         assert used <= set(ALLOWED_TAGS), (slug, used - set(ALLOWED_TAGS))
 
     @pytest.mark.parametrize("slug", LEGAL_DOCUMENT_SLUGS)
     def test_survives_sanitization_unchanged(self, slug):
-        from core.utils.sanitize import sanitize_html
-
         body = render_legal_document(
             slug, site_host="example.gr", store_name="Example"
         )

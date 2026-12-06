@@ -2,6 +2,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from product.enum.attribute import SchemaProperty
+from product.models.attribute_value import AttributeValue
 from product.models.product_attribute import ProductAttribute
 
 
@@ -66,8 +67,6 @@ class ProductAttributeSerializer(serializers.ModelSerializer):
 
     def validate_attribute_value_id(self, value):
         """Validate that the attribute value exists and is active."""
-        from product.models.attribute_value import AttributeValue
-
         try:
             attribute_value = AttributeValue.objects.get(id=value)
         except AttributeValue.DoesNotExist:

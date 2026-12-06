@@ -20,16 +20,15 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from core.utils.tenant_urls import get_tenant_frontend_url
+from order.models.order import Order
+from product.models import Product
 from recommendation.context import recommendations_active
 from recommendation.engine import Suggestion, SuggestionContext, suggest
 from recommendation.enum import EventKind, Surface
+from recommendation.tasks import record_recommendation_event
 from tenant.celery import dispatch_on_commit
-
-if TYPE_CHECKING:
-    from order.models.order import Order
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,8 +50,6 @@ def order_email_strip(order: Order, *, language: str) -> EmailStrip | None:
     Call inside ``translation.override(language)``: the names are read
     in the active language, the links built for ``language``.
     """
-    from product.models import Product
-
     if not recommendations_active():
         return None
     seed_ids = tuple(
@@ -89,8 +86,6 @@ def order_email_strip(order: Order, *, language: str) -> EmailStrip | None:
 
 def record_impression(order: Order, strip: EmailStrip) -> None:
     """Record the sent strip as an impression, off the email's path."""
-    from recommendation.tasks import record_recommendation_event
-
     snapshot = (order.metadata or {}).get("cart_snapshot") or {}
     dispatch_on_commit(
         record_recommendation_event,

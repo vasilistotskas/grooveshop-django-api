@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from django.utils import timezone
 
@@ -78,7 +80,6 @@ class TestBoxNowShipmentDetailSerializer:
         """events list is ordered newest-first."""
         shipment = BoxNowShipmentFactory(with_parcel=True)
         now = timezone.now()
-        from datetime import timedelta
 
         e_old = BoxNowParcelEventFactory(
             shipment=shipment,

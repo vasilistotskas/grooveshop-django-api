@@ -17,10 +17,12 @@ constraint, is what stops a credit being made twice.
 from __future__ import annotations
 
 import threading
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
+from django.utils import timezone
 from djmoney.money import Money
 
 from giftcard.factories import GiftCardFactory
@@ -28,7 +30,9 @@ from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from giftcard.services import GiftCardService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import RefundTransactionFactory
+from order.factories.order import OrderFactory
 from order.models.order import Order
+from order.models.refund_attempt import RefundAttempt
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from order.signals import order_canceled, order_refunded
@@ -48,7 +52,6 @@ pytestmark = pytest.mark.django_db
 def _attempt(order):
     """A refund attempt for the credit to name: each part of a refund is
     credited for its own."""
-    from order.models.refund_attempt import RefundAttempt
 
     return RefundAttempt.objects.create(
         order=order,
@@ -189,7 +192,6 @@ class TestCreditRefund:
         """What the previous release's constraint guarded stays guarded for
         the rows that release writes (no refund attempt): one per card per
         order. A credit that names its refund is a part and is not."""
-        from django.db import IntegrityError, transaction
 
         order, card = giftcard_order_settled_with_one_card
 
@@ -256,8 +258,6 @@ class TestCreditRefund:
     def test_each_credit_names_the_refund_attempt(
         self, giftcard_order_settled_with_one_card
     ):
-        from order.models.refund_attempt import RefundAttempt
-
         order, _card = giftcard_order_settled_with_one_card
         attempt = RefundAttempt.objects.create(
             order=order,
@@ -308,8 +308,6 @@ class TestCreditRefund:
         assert rows == {first.id: Decimal("15.00"), second.id: Decimal("5.00")}
 
     def test_the_cents_left_over_are_not_lost(self):
-        from order.factories.order import OrderFactory
-
         order = OrderFactory(gift_card_amount=Money(Decimal("30.00"), "EUR"))
         cards = [
             GiftCardFactory(initial_value=Money(Decimal("10.00"), "EUR"))
@@ -336,10 +334,6 @@ class TestCreditRefund:
     def test_an_expired_card_is_given_a_window_to_spend_the_refund(
         self, giftcard_order_settled_with_one_card
     ):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
         order, card = giftcard_order_settled_with_one_card
         card.expires_at = timezone.now() - timedelta(days=1)
         card.save(update_fields=["expires_at"])

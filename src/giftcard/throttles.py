@@ -12,6 +12,7 @@ from redis.exceptions import LockError
 from rest_framework.exceptions import ValidationError
 from rest_framework.fields import SkipField
 
+from cart.agent_token import cart_token_from_request, hash_cart_token
 from core.api.throttling import (
     GatewayIdentMixin,
     UserOrIpRateThrottle,
@@ -124,7 +125,6 @@ def _checkout_cart_ident(request) -> str | None:
     has tried: the cart token's hash, else the signed-in customer (who
     has one cart), else the guest cart's id. ``None`` when it names none.
     """
-    from cart.agent_token import cart_token_from_request, hash_cart_token
 
     token = cart_token_from_request(request)
     if token:

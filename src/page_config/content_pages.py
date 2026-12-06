@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
+from django.db import connection
 
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
@@ -69,8 +70,6 @@ def tenant_document_context() -> tuple[str, str]:
     without a terms page — it leaves one sentence reading oddly, which
     the merchant can fix in the admin.
     """
-    from django.db import connection
-
     schema_name = getattr(connection, "schema_name", "") or ""
     site_host = ""
     store_name = ""

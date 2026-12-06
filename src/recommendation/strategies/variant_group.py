@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 
+from product.models import Product
 from recommendation.enum import StrategyCode
 from recommendation.strategies.base import (
     Candidate,
@@ -30,8 +31,6 @@ class VariantGroupStrategy(RecommendationStrategy):
     def candidates_for(
         self, seed_ids: Sequence[int], limit: int
     ) -> dict[int, list[Candidate]]:
-        from product.models import Product
-
         # Two queries whatever the seed count: which group each seed is
         # in, then every active member of those groups.
         group_of = dict(

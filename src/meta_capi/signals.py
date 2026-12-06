@@ -32,6 +32,7 @@ from meta_capi.tasks import (
 )
 from order.signals import order_created, order_paid, order_refunded
 from pay_way.enum.settlement import PaySettlement
+from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
 
@@ -116,8 +117,6 @@ def _on_user_signed_up(
     # The allauth signup flow runs inside an atomic block; dispatching
     # before commit means the worker can hit User.DoesNotExist on a
     # fast Celery node.
-    from tenant.celery import dispatch_on_commit
-
     dispatch_on_commit(
         dispatch_complete_registration_event,
         [user.id],

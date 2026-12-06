@@ -42,6 +42,10 @@ from django.db.models import (
     When,
 )
 
+from product.models.category import ProductCategory
+from product.models.product import Product
+from promotion.engine.evaluation import PromotionEngine
+from promotion.engine.scope import attach_category_scopes
 from promotion.enum import (
     BenefitType,
     OfferKind,
@@ -91,8 +95,6 @@ def load_price_reducing_promotions() -> list[Promotion]:
     relations and category subtrees are loaded once, so pricing many
     products against the result costs no further queries.
     """
-    from promotion.engine.evaluation import PromotionEngine
-    from promotion.engine.scope import attach_category_scopes
 
     if not PromotionEngine.is_enabled():
         return []
@@ -128,7 +130,6 @@ def covered_by_live_promotion(prefix: str = ""):
     ``prefix`` locates the product from the queryset's own model:
     ``""`` on ``Product``, ``"master__"`` on ``ProductTranslation``.
     """
-    from product.models.category import ProductCategory
 
     nested_product_pk = OuterRef(OuterRef(f"{prefix}pk"))
 
@@ -172,7 +173,6 @@ def covered_by_live_promotion(prefix: str = ""):
 
 def offer_kind_expression(prefix: str = "") -> Case:
     """SQL ``MARKDOWN`` / ``PROMOTION`` / ``NULL`` for a product row."""
-    from promotion.engine.evaluation import PromotionEngine
 
     whens: list[When] = [
         When(
@@ -206,8 +206,6 @@ def scope_product_ids(promotion_ids: Iterable[int]) -> set[int]:
     removed). Soft-deleted products are included; the indexer drops
     their documents.
     """
-    from product.models.category import ProductCategory
-    from product.models.product import Product
 
     ids = list(promotion_ids)
     if not ids:

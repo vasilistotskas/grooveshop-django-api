@@ -18,6 +18,11 @@ from typing import Any
 import pytest
 import yaml
 from allauth.account.models import EmailAddress
+from allauth.core.internal import ratelimit
+from allauth.mfa.models import Authenticator
+from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
+from allauth.mfa.totp.internal import auth as totp_auth
+from django.core import mail
 from django.test import Client
 from rest_framework import status
 
@@ -266,9 +271,6 @@ def test_the_logged_in_sessions(document, token):
 
 
 def test_a_login_that_awaits_the_second_factor(document, user):
-    from allauth.mfa.models import Authenticator
-    from allauth.mfa.totp.internal import auth as totp_auth
-
     secret = totp_auth.generate_totp_secret()
     Authenticator.objects.create(
         user=user,
@@ -320,10 +322,6 @@ def test_the_configuration_documents_every_key_it_serves(document):
 
 
 def test_regenerating_recovery_codes(document, user, token):
-    from allauth.mfa.models import Authenticator
-    from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
-    from allauth.mfa.totp.internal import auth as totp_auth
-
     # Codes are regenerated for a user who has another authenticator.
     Authenticator.objects.create(
         user=user,
@@ -391,8 +389,6 @@ def test_a_rate_limited_call(document, user, settings):
 def test_a_call_whose_limits_cannot_count(document, user, monkeypatch):
     """Redis down: allauth's own limits (strict keys) raise inside its
     view, and the answer is the documented 503, not a 500 or a pass."""
-    from allauth.core.internal import ratelimit
-
     monkeypatch.setattr(ratelimit, "cache", stopped_cache())
 
     response = _call(
@@ -474,8 +470,6 @@ def _sensitive_action(token, user):
     (``MFA_REAUTHENTICATION_REQUIRED`` is on by default): managing a
     second factor. Its 401 lists the ways this customer can prove who they
     are."""
-    from allauth.mfa.models import Authenticator
-
     if Authenticator.objects.filter(
         user=user, type=Authenticator.Type.TOTP
     ).exists():
@@ -501,8 +495,6 @@ def _sensitive_action(token, user):
 
 def _sensitive_operation(user) -> tuple[str, str]:
     """The path and method ``_sensitive_action`` called."""
-    from allauth.mfa.models import Authenticator
-
     if Authenticator.objects.filter(
         user=user, type=Authenticator.Type.TOTP
     ).exists():
@@ -523,8 +515,6 @@ def passwordless_token(user) -> str:
     """The session of a customer who has no password (a sign-up through a
     provider, say) and signs in by the code mailed to them. Taking the
     password away from a signed-in session would end that session."""
-    from django.core import mail
-
     user.set_unusable_password()
     user.save(update_fields=["password"])
     mail.outbox.clear()
@@ -545,9 +535,6 @@ def passwordless_token(user) -> str:
 
 
 def _with_totp(user) -> None:
-    from allauth.mfa.models import Authenticator
-    from allauth.mfa.totp.internal import auth as totp_auth
-
     Authenticator.objects.create(
         user=user,
         type=Authenticator.Type.TOTP,
@@ -605,8 +592,6 @@ def test_a_customer_with_a_second_factor_is_offered_all_three(
 def test_reauthenticating_by_the_code_sent_to_a_verified_address(
     document, user, token
 ):
-    from django.core import mail
-
     mail.outbox.clear()
     asked = _call(
         Client(),
@@ -646,8 +631,6 @@ def test_reauthenticating_by_the_code_sent_to_a_verified_address(
     )
     assert body["data"]["methods"][-1]["method"] == "code"
     assert body["data"]["methods"][-1]["reauthenticated"] is True
-
-    from allauth.mfa.models import Authenticator
 
     activated = _sensitive_action(token, user)
 
@@ -717,8 +700,6 @@ def test_confirming_a_reauthentication_code_that_was_never_asked_for(
 
 
 def test_resending_a_reauthentication_code(document, user, token):
-    from django.core import mail
-
     _call(
         Client(),
         "post",

@@ -1,21 +1,24 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db import models
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q
 from django.utils import timezone
 
+from admin.bulk import update_each
 from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
+from order.enum.status import OrderStatus
+from pay_way.enum.settlement import PaySettlement
 from product.enum.review import ReviewStatus
 from product.managers.image import ORDERED_IMAGES
-
-if TYPE_CHECKING:
-    from typing import Self
+from tenant.membership import is_store_staff
+lazy from order.models.item import OrderItem
+lazy from product.models.image import ProductImage
 
 
 def purchase_items(*, user, product):
@@ -36,10 +39,6 @@ def purchase_items(*, user, product):
     (``ProductReviewViewSet.perform_create``) and the ``verified_purchase``
     flag both read it, so they cannot drift apart.
     """
-    from order.enum.status import OrderStatus
-    from order.models.item import OrderItem
-    from pay_way.enum.settlement import PaySettlement
-
     return OrderItem.objects.filter(
         Q(order__status=OrderStatus.COMPLETED)
         | Q(
@@ -75,8 +74,6 @@ class ProductReviewQuerySet(TranslatableOptimizedQuerySet):
         ``Product.main_image_path`` and ``Product.image_paths`` read
         instead of querying per row.
         """
-        from product.models.image import ProductImage
-
         return self.select_related(
             "product", "product__variant_group"
         ).prefetch_related(
@@ -140,8 +137,6 @@ class ProductReviewQuerySet(TranslatableOptimizedQuerySet):
         pending submission does not look lost. Everyone else sees
         approved reviews only.
         """
-        from tenant.membership import is_store_staff
-
         if is_store_staff(user):
             return self
         if user is not None and getattr(user, "is_authenticated", False):
@@ -159,8 +154,6 @@ class ProductReviewQuerySet(TranslatableOptimizedQuerySet):
         neither, so an approved review stayed hidden until the cache
         TTL. Returns the number of rows changed.
         """
-        from admin.bulk import update_each
-
         return update_each(self, status=status)
 
     def approved(self):

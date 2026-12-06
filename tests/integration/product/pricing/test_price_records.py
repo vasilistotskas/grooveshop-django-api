@@ -18,6 +18,7 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import pytest
+from django.apps import apps
 from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.core import management
@@ -660,8 +661,6 @@ class TestSweep:
 class TestBackfill:
     @staticmethod
     def _run():
-        from django.apps import apps
-
         migration = importlib.import_module(
             "product.migrations.0050_backfill_price_spells"
         )

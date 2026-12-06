@@ -27,6 +27,7 @@ from admin.datasets import RelatedDatasetAdmin
 from admin.displays import money
 from admin.export import ExportActionMixin
 from admin.responses import hx_redirect
+from giftcard import tasks
 from giftcard.enum import GiftCardStatus, GiftCardTransactionKind
 from giftcard.models import GiftCard, GiftCardPurchase, GiftCardTransaction
 from giftcard.services import GiftCardService
@@ -222,8 +223,6 @@ class GiftCardAdmin(BaseModelAdmin):
             return
         # Admin-issued card: route through the service so the code and
         # the ISSUE ledger row are minted consistently.
-        from giftcard.services import GiftCardService
-
         card = GiftCardService.issue(
             obj.initial_value,
             issued_to=obj.issued_to,
@@ -387,11 +386,8 @@ class GiftCardAdmin(BaseModelAdmin):
     def resend_delivery(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-
-        from giftcard.tasks import deliver_gift_card_email
-
         GiftCard.objects.filter(pk=object_id).update(delivered_at=None)
-        dispatch_on_commit(deliver_gift_card_email, [object_id])
+        dispatch_on_commit(tasks.deliver_gift_card_email, [object_id])
         self.message_user(
             request, _("Delivery email queued."), messages.SUCCESS
         )

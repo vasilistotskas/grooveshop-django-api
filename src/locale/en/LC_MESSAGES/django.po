@@ -18578,6 +18578,10 @@ msgstr "last movement"
 msgid "limit must be an integer between 1 and %(max)d."
 msgstr "limit must be an integer between 1 and %(max)d."
 
+#, python-format
+msgid "locale must be one of: %(served)s."
+msgstr "locale must be one of: %(served)s."
+
 msgctxt "chart bucket"
 msgid "month"
 msgstr "month"

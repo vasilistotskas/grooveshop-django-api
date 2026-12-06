@@ -22,6 +22,8 @@ from __future__ import annotations
 
 from django.db.models import Model, QuerySet
 
+from order.models.order import Order
+
 
 def lock_with_order[ShipmentT: Model](
     shipments: QuerySet[ShipmentT],
@@ -33,7 +35,6 @@ def lock_with_order[ShipmentT: Model](
     locked order. Raises the shipment model's ``DoesNotExist`` when
     *shipments* is empty.
     """
-    from order.models.order import Order
 
     order_id = shipments.values_list("order_id", flat=True).get()
     order = Order.objects.select_for_update().get(pk=order_id)

@@ -28,6 +28,9 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
+from order.enum.status import OrderStatus
+from order.models.item import OrderItem
+from product.models import Product
 from recommendation.enum import StrategyCode
 from recommendation.strategies.base import (
     Candidate,
@@ -59,10 +62,6 @@ class CoPurchaseStrategy(RecommendationStrategy):
     def candidates_for(
         self, seed_ids: Sequence[int], limit: int
     ) -> dict[int, list[Candidate]]:
-        from order.enum.status import OrderStatus
-        from order.models.item import OrderItem
-        from product.models import Product
-
         since = timezone.now() - timedelta(
             days=settings.RECOMMENDATION_CO_PURCHASE_WINDOW_DAYS
         )

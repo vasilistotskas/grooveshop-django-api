@@ -25,7 +25,7 @@ from django.test import TestCase
 
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
-from pay_way.models import PayWay
+from pay_way.models import PayWay, PayWayShippingExclusion
 from pay_way.services import PayWayService
 from shipping.enum import ShippingKind
 from shipping.factories import ShippingProviderFactory
@@ -101,8 +101,6 @@ class BoxNowPayWayFilterTests(TestCase):
         # so it must hold with an empty exclusion table — a merchant
         # cannot opt into collecting cash at a machine that has no cash
         # drawer.
-        from pay_way.models import PayWayShippingExclusion
-
         self.assertFalse(PayWayShippingExclusion.objects.exists())
         self.assertNotIn(
             self.courier_cash.id, self._offered(ShippingKind.PICKUP_POINT)

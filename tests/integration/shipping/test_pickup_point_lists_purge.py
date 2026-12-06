@@ -18,6 +18,7 @@ from core.cache.invalidation import (
     connect_surface_invalidation,
     disconnect_surface_invalidation,
 )
+from shipping_acs import services
 from shipping_acs.enum.shop_kind import AcsShopKind
 from shipping_acs.factories import AcsStationFactory
 from shipping_acs.services import AcsService
@@ -106,7 +107,6 @@ class TestTheStationSync:
     ):
         """The deactivating ``update`` marks the surface itself rather
         than leaning on the rows the same sync upserts."""
-        from shipping_acs import services
 
         AcsStationFactory(
             external_id="GONE",

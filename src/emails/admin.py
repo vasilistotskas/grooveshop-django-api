@@ -19,6 +19,7 @@ matched on the hash.
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlencode
 
 from django import forms
 from django.conf import settings
@@ -302,8 +303,6 @@ class EmailSwitchAdmin(BaseModelAdmin):
 
     @staticmethod
     def _query(params: dict[str, str]) -> str:
-        from urllib.parse import urlencode
-
         return urlencode(params)
 
     def _control(self, request: HttpRequest, row: switches.SwitchRow) -> str:

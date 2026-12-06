@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
+from allauth.account.adapter import get_adapter
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from phonenumber_field.serializerfields import PhoneNumberField
@@ -11,19 +9,13 @@ from rest_framework import serializers
 
 from core.api.image_field import MainImageSizeMixin
 from core.api.serializers import ErrorResponseSerializer
-
-if TYPE_CHECKING:
-    from user.models.account import UserAccount as User
-else:
-    User = get_user_model()
+from user.models.account import UserAccount as User
 
 
 class UserSerializer(serializers.ModelSerializer[User]):
     def validate_username(self, username: str) -> str:
         if "allauth.account" not in settings.INSTALLED_APPS:
             return username
-
-        from allauth.account.adapter import get_adapter
 
         username = get_adapter().clean_username(username)
         return username

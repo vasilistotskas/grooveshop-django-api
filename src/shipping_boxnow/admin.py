@@ -19,6 +19,7 @@ from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.mixins import IsSuperuserOnlyModelAdmin
 from admin.responses import hx_redirect
 from order.models.order import Order
+from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.locks import writing_lockers
 from shipping_boxnow.models import (
@@ -26,6 +27,8 @@ from shipping_boxnow.models import (
     BoxNowParcelEvent,
     BoxNowShipment,
 )
+from shipping_boxnow.services import BoxNowService
+from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
 
@@ -336,8 +339,6 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
         icon="cancel",
     )
     def cancel_parcels(self, request, queryset):
-        from shipping_boxnow.services import BoxNowService
-
         success_count = 0
         skipped = 0
 
@@ -387,8 +388,6 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
         icon="download",
     )
     def resync_label(self, request, queryset):
-        from shipping_boxnow.services import BoxNowService
-
         success_count = 0
         error_count = 0
 
@@ -440,11 +439,6 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
         all the labels. ``BoxNowService.fetch_labels_zip`` builds it and
         leaves out a shipment that has no parcel yet.
         """
-
-        from django.http import HttpResponse
-
-        from shipping_boxnow.services import BoxNowService
-
         archive, failures = BoxNowService.fetch_labels_zip(queryset)
 
         if not archive and not failures:
@@ -501,10 +495,6 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
         has no parcel_id yet (e.g. ``parcel_state=pending_creation``)
         rather than 404'ing — admins are usually triaging stuck rows.
         """
-        from django.http import HttpResponse
-
-        from shipping_boxnow.services import BoxNowService
-
         try:
             shipment = BoxNowShipment.objects.get(pk=object_id)
         except BoxNowShipment.DoesNotExist:
@@ -582,11 +572,6 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
         in ``pending_creation`` and nothing retries it, so the alert's
         "fix the data, then re-dispatch" needs a button to press.
         """
-
-        from shipping_boxnow.services import BoxNowService
-        from shipping_boxnow.tasks import create_boxnow_shipment_for_order
-        from tenant.celery import dispatch_on_commit
-
         change_url = reverse(
             "admin:shipping_boxnow_boxnowshipment_change", args=[object_id]
         )
@@ -653,8 +638,8 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
                 _("Cancelled parcel reset — creating a new one."),
             )
 
-        dispatch_on_commit(
-            create_boxnow_shipment_for_order, [shipment.order_id]
+        tenant_celery.dispatch_on_commit(
+            boxnow_tasks.create_boxnow_shipment_for_order, [shipment.order_id]
         )
         messages.info(request, _("Parcel creation task dispatched."))
         return hx_redirect(change_url)
@@ -676,9 +661,6 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
         """Cancel a single shipment from the detail page."""
-
-        from shipping_boxnow.services import BoxNowService
-
         try:
             shipment = BoxNowShipment.objects.get(pk=object_id)
         except BoxNowShipment.DoesNotExist:
@@ -826,8 +808,6 @@ class BoxNowLockerAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         """Fetch and upsert every active APM location from BoxNow's
         destination API — the whole set, never a selection."""
-        from shipping_boxnow.services import BoxNowService
-
         try:
             result = BoxNowService.sync_lockers()
             messages.success(

@@ -53,7 +53,10 @@ def promotions_on():
     # The BoxNow tenant stand-in carries no plan flags.
     with (
         patch("extra_settings.models.Setting.get", side_effect=_get),
-        patch("tenant.membership.tenant_plan_allows", return_value=True),
+        patch(
+            "promotion.engine.evaluation.tenant_plan_allows",
+            return_value=True,
+        ),
     ):
         yield
 

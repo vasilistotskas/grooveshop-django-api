@@ -58,7 +58,9 @@ from meta_capi.services import (
     is_capi_enabled,
     should_dispatch_for_order,
 )
+from order.models.order import Order
 from tenant.celery import dispatch_on_commit
+from user.models.account import UserAccount
 
 logger = logging.getLogger(__name__)
 
@@ -211,8 +213,6 @@ def dispatch_purchase_event(self, order_id: int) -> None:
     and on ``order_created`` for offline (COD) pay-ways — so the order
     is guaranteed visible by the time this runs.
     """
-    from order.models.order import Order
-
     if not is_capi_enabled():
         logger.debug(
             "meta_capi: disabled, skipping Purchase for order %s", order_id
@@ -255,8 +255,6 @@ def dispatch_purchase_event(self, order_id: int) -> None:
     ignore_result=True,
 )
 def dispatch_initiate_checkout_event(self, order_id: int) -> None:
-    from order.models.order import Order
-
     if not is_capi_enabled():
         return
 
@@ -291,8 +289,6 @@ def dispatch_initiate_checkout_event(self, order_id: int) -> None:
 def dispatch_refund_event(
     self, order_id: int, amount: str | None = None, *, refund_id: int
 ) -> None:
-    from order.models.order import Order
-
     if not is_capi_enabled():
         return
 
@@ -337,8 +333,6 @@ def dispatch_complete_registration_event(
     client_user_agent: str | None = None,
     event_source_url: str | None = None,
 ) -> None:
-    from user.models.account import UserAccount
-
     if not is_capi_enabled():
         return
 

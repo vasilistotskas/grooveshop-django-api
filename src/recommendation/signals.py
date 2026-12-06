@@ -16,6 +16,12 @@ from __future__ import annotations
 
 from django.db.models.signals import post_delete, post_save
 
+from order.signals import order_confirmed
+from product.models import Product, ProductRelation
+from recommendation.tasks import (
+    recompute_candidates_for_product,
+    record_recommendation_attach,
+)
 from tenant.celery import dispatch_on_commit
 
 # Writes that change nothing a strategy reads. ``view_count`` and
@@ -26,8 +32,6 @@ _NOISE_FIELDS = frozenset({"view_count", "click_score", "updated_at"})
 
 
 def _schedule(product_id: int) -> None:
-    from recommendation.tasks import recompute_candidates_for_product
-
     dispatch_on_commit(
         recompute_candidates_for_product, kwargs={"product_id": product_id}
     )
@@ -56,17 +60,12 @@ def on_order_confirmed(sender, order, **kwargs):
     # nobody paid is no purchase, and is never attached. The task runs
     # after the commit, in the owning schema, and ties the order's lines
     # back to the impressions that showed them.
-    from recommendation.tasks import record_recommendation_attach
-
     dispatch_on_commit(
         record_recommendation_attach, kwargs={"order_id": order.pk}
     )
 
 
 def connect_signals() -> None:
-    from order.signals import order_confirmed
-    from product.models import Product, ProductRelation
-
     order_confirmed.connect(
         on_order_confirmed,
         dispatch_uid="recommendation.on_order_confirmed",

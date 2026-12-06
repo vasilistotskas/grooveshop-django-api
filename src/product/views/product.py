@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.conf import settings
-from django.db.models import Case, IntegerField, Q, When
+from django.db.models import Case, F, IntegerField, Q, When
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -377,8 +377,6 @@ class ProductViewSet(BaseModelViewSet):
         throttle_classes=[ViewCountThrottle],
     )
     def update_view_count(self, request, pk=None):
-        from django.db.models import F
-
         product = self.get_object()
         Product.objects.filter(pk=product.pk).update(
             view_count=F("view_count") + 1

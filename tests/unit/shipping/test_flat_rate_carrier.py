@@ -17,6 +17,7 @@ from __future__ import annotations
 import pytest
 from django.test import TestCase
 
+from pay_way.enum.settlement import PaySettlement
 from shipping.carriers.flat_rate import FlatRateCarrier
 from shipping.enum import ShippingKind
 from shipping.interfaces import get_provider, is_registered
@@ -78,7 +79,6 @@ class TestFulfilment(TestCase):
     def test_it_can_take_cash_at_the_door(self):
         """The capability a locker does not have — and the reason COD
         must survive here."""
-        from pay_way.enum.settlement import PaySettlement
 
         supported = self.carrier.supported_settlements(
             ShippingKind.HOME_DELIVERY
@@ -94,7 +94,6 @@ class TestFulfilment(TestCase):
         flat-rate home delivery in checkout — a carrier collecting for a
         parcel it never touches.
         """
-        from pay_way.enum.settlement import PaySettlement
 
         supported = self.carrier.supported_settlements(
             ShippingKind.HOME_DELIVERY

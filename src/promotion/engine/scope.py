@@ -3,6 +3,7 @@ category subtrees both name, expanded in one query."""
 
 from __future__ import annotations
 
+from product.models.category import ProductCategory
 from promotion.enum import TargetScope
 from promotion.models import Promotion
 
@@ -50,7 +51,6 @@ def _descendant_index(root_ids: set[int]) -> dict[int, set[int]]:
     """
     if not root_ids:
         return {}
-    from product.models.category import ProductCategory
 
     rows = list(
         ProductCategory.objects.filter(pk__in=root_ids)

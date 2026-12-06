@@ -3,6 +3,7 @@ import os
 import pytest
 from django.conf import settings
 from django.core.files.storage import default_storage
+from django.db import connection
 from django.test import TestCase
 
 from product.factories.image import ProductImageFactory
@@ -47,8 +48,6 @@ class ProductImageModelTestCase(TestCase):
         self.assertEqual(queryset.first(), self.product_image)
 
     def test_main_image_path(self):
-        from django.db import connection
-
         expected_filename = (
             f"media/{connection.schema_name}/uploads/products/"
             f"{os.path.basename(self.product_image.image.name)}"

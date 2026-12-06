@@ -22,7 +22,6 @@ import enum
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
 
 from allauth.account.models import EmailAddress
 from django.db import IntegrityError, models, transaction
@@ -34,10 +33,10 @@ from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
 from emails.preferences import offered_types
 from emails.registry import registry
 from emails.types import EmailType
+from tenant.celery import dispatch_on_commit
+from user.models.account import UserAccount
 from user.models.subscription import SubscriptionTopic, UserSubscription
-
-if TYPE_CHECKING:
-    from user.models.account import UserAccount
+lazy from user import tasks
 
 logger = logging.getLogger(__name__)
 
@@ -99,8 +98,6 @@ def opt_out_of_marketing(
     was already set (the first time stands), there is no account, or the
     account does not exist.
     """
-    from user.models.account import UserAccount
-
     with transaction.atomic():
         optout.opt_out_hashed(address_hash, EVERY_MARKETING_TYPE, source=source)
         if account_pk is None:
@@ -205,8 +202,6 @@ def set_marketing_preferences(
     Staff never come through here: they record, only the owner of the
     address lifts.
     """
-    from user.models.account import UserAccount
-
     hashed = optout.address_hash(address)
     with transaction.atomic():
         # One writer per account at a time: two requests splitting the
@@ -236,11 +231,8 @@ def set_marketing_preferences(
 def dispatch_confirmation(subscription: UserSubscription) -> None:
     """Queue the confirmation email for an armed row, after commit, in
     the row's own schema (``dispatch_on_commit`` pins it now)."""
-    from tenant.celery import dispatch_on_commit
-    from user.tasks import send_subscription_confirmation_email_task
-
     dispatch_on_commit(
-        send_subscription_confirmation_email_task, [subscription.id]
+        tasks.send_subscription_confirmation_email_task, [subscription.id]
     )
 
 
@@ -409,11 +401,8 @@ def dispatch_already_subscribed_notice(
 ) -> None:
     """Queue the already-subscribed notice, after commit, in the row's own
     schema (``dispatch_on_commit`` pins it now)."""
-    from tenant.celery import dispatch_on_commit
-    from user.tasks import send_newsletter_already_subscribed_email_task
-
     dispatch_on_commit(
-        send_newsletter_already_subscribed_email_task, [subscription.id]
+        tasks.send_newsletter_already_subscribed_email_task, [subscription.id]
     )
 
 

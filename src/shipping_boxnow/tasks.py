@@ -1,21 +1,40 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from datetime import timedelta
 from typing import Any
 
 from celery import shared_task
 from django.conf import settings
+from django.core import cache as django_cache
+from django.db import connection
+from django.db.models import Q
 from django.utils import timezone
 
 from core.db.locks import LockWaitRanOut
 from core.retention import delete_in_batches
 from core.retry import MAIL_TRANSIENT_ERRORS
+from emails import send as email_send
+from notification.enum import (
+    NotificationCategoryEnum,
+    NotificationKindEnum,
+    NotificationPriorityEnum,
+    NotificationTypeEnum,
+)
+from notification.services import create_user_notification
+from order.enum.status import OrderStatus
+from order.models.order import Order
 from order.storefront_links import account_order_path
+from shipping import alerts as shipping_alerts
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
 )
+from shipping_boxnow import catalogue as boxnow_catalogue
+from shipping_boxnow import client as boxnow_client
+from shipping_boxnow import services as boxnow_services
+from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.exceptions import (
     BoxNowAPIError,
     BoxNowAuthError,
@@ -23,6 +42,9 @@ from shipping_boxnow.exceptions import (
     BoxNowConfigError,
     BoxNowRetryableError,
 )
+from shipping_boxnow.models import BoxNowParcelEvent, BoxNowShipment
+from shipping_boxnow.models.shipment import TERMINAL_STATES
+from shipping_boxnow.services import BoxNowService
 from tenant.celery import TenantTask, run_for_all_tenants
 
 logger = logging.getLogger(__name__)
@@ -55,11 +77,7 @@ def _skip_if_boxnow_unconfigured(task_name: str) -> bool:
     letting ``BoxNowClient.__init__`` blow up with
     ``BoxNowConfigError`` partway through the task.
     """
-    from django.db import connection
-
-    from shipping_boxnow.services import is_configured
-
-    if is_configured():
+    if boxnow_services.is_configured():
         return False
     logger.info(
         "%s: BoxNow not configured for tenant=%s — skipping",
@@ -92,13 +110,6 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
     retrying — they require manual intervention (wrong locker ID, invalid
     phone, etc.).
     """
-    # Lazy imports to avoid circular dependencies between shipping_boxnow
-    # and order apps at Django startup time.
-    from order.enum.status import OrderStatus
-    from order.models.order import Order
-    from shipping_boxnow.enum.parcel_state import BoxNowParcelState
-    from shipping_boxnow.services import BoxNowService
-
     try:
         order = Order.objects.get(id=order_id)
     except Order.DoesNotExist as exc:
@@ -152,8 +163,6 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
         # Retrying cannot help — credentials do not appear on their own
         # — so alert and stop. This is what a tenant hits when payment
         # credentials were backfilled but carrier ones were not.
-        from shipping.alerts import alert_admins_shipment_creation_failed
-
         logger.error(
             "BoxNow not configured for this tenant — order %s has no "
             "shipment and no retry is possible: %s",
@@ -161,7 +170,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             exc,
             extra={"order_id": order_id},
         )
-        alert_admins_shipment_creation_failed(
+        shipping_alerts.alert_admins_shipment_creation_failed(
             order_id=order_id,
             carrier="BoxNow",
             error=f"BoxNow credentials missing for this tenant: {exc}",
@@ -213,8 +222,6 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
         # P410 order number conflict). Do not retry — manual intervention
         # is required, so tell a human immediately (prod order 143 sat
         # invisible for 10 days on the equivalent ACS path).
-        from shipping.alerts import alert_admins_shipment_creation_failed
-
         logger.error(
             "BoxNow business error for order %s: %s",
             order_id,
@@ -225,7 +232,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
                 "boxnow_status": exc.status_code,
             },
         )
-        alert_admins_shipment_creation_failed(
+        shipping_alerts.alert_admins_shipment_creation_failed(
             order_id=order_id,
             carrier="BoxNow",
             error=str(exc),
@@ -310,9 +317,6 @@ def sync_boxnow_lockers(self) -> dict[str, int]:
             "skipped_no_country": 0,
         }
 
-    # Lazy import avoids circular dependency at startup.
-    from shipping_boxnow.services import BoxNowService
-
     result = BoxNowService.sync_lockers()
     # ``extra=result`` would crash because ``result['created']`` collides with
     # ``LogRecord.created`` (built-in timestamp attribute, raises KeyError in
@@ -332,10 +336,7 @@ def sync_boxnow_locker_catalogue() -> list[dict[str, str]]:
     apply it (``apply_boxnow_locker_catalogue``). Scheduled hourly
     (``sync-boxnow-locker-catalogue``): availability moves during the day
     and the files are static and small."""
-    from shipping_boxnow.catalogue import fetch_catalogues
-    from tenant.celery import run_for_all_tenants
-
-    catalogue = fetch_catalogues()
+    catalogue = boxnow_catalogue.fetch_catalogues()
     if not catalogue:
         return []
     return run_for_all_tenants(
@@ -363,9 +364,7 @@ def apply_boxnow_locker_catalogue(
     if _skip_if_boxnow_unconfigured("apply_boxnow_locker_catalogue"):
         return {"updated": 0, "unknown": 0}
 
-    from shipping_boxnow.catalogue import apply_catalogues
-
-    return apply_catalogues(catalogue, keep=True)
+    return boxnow_catalogue.apply_catalogues(catalogue, keep=True)
 
 
 @shared_task(
@@ -388,8 +387,6 @@ def process_boxnow_webhook_event(
     transitions, etc.). This eliminates web worker saturation
     during BoxNow retry storms.
     """
-    from shipping_boxnow.services import BoxNowService
-
     try:
         event = BoxNowService.apply_webhook_event(envelope)
     except BoxNowRetryableError:
@@ -401,14 +398,12 @@ def process_boxnow_webhook_event(
         # (a possibly-missed state transition). Page admins instead of
         # dropping it on a log line nobody reads (same rationale as the
         # shipment-creation alert; cf. prod order 143).
-        from shipping.alerts import alert_admins_webhook_processing_failed
-
         message_id = str(envelope.get("id", "<unknown>"))
         logger.exception(
             "BoxNow webhook apply failed for message %s",
             message_id,
         )
-        alert_admins_webhook_processing_failed(
+        shipping_alerts.alert_admins_webhook_processing_failed(
             carrier="BoxNow", message_id=message_id, error=str(exc)
         )
         return {
@@ -448,19 +443,6 @@ def boxnow_send_arrival_notification(
     duplicate delivery to be acceptable (sending two emails in a crash
     scenario is far better than sending none).
     """
-    # All heavy imports are deferred so the task module can be imported
-    # cleanly at worker startup without pulling in the full Django ORM
-    # graph for shipping_boxnow, order, and notification apps.
-    from emails.send import send_email, was_sent
-    from notification.enum import (
-        NotificationCategoryEnum,
-        NotificationKindEnum,
-        NotificationPriorityEnum,
-        NotificationTypeEnum,
-    )
-    from notification.services import create_user_notification
-    from shipping_boxnow.models import BoxNowParcelEvent
-
     try:
         event = BoxNowParcelEvent.objects.select_related(
             "shipment__order", "shipment__locker"
@@ -488,7 +470,9 @@ def boxnow_send_arrival_notification(
     )
 
     # --- Email -----------------------------------------------------------
-    email_sent = was_sent(send_email("shipping.boxnow_at_locker", shipment))
+    email_sent = email_send.was_sent(
+        email_send.send_email("shipping.boxnow_at_locker", shipment)
+    )
     if email_sent:
         logger.info(
             "BoxNow arrival notification email sent for order %s (parcel=%s)",
@@ -563,23 +547,12 @@ def poll_boxnow_tracking_batch(
     if _skip_if_boxnow_unconfigured("poll_boxnow_tracking_batch"):
         return {"dispatched": 0, "skipped": True}
 
-    from shipping_boxnow.client import BoxNowClient
-
     # BoxNow asked this store to wait (a 429): sub-tasks already sent
     # cannot be recalled, so none is sent until the wait is over.
-    if BoxNowClient.rate_limited_for() is not None:
+    if boxnow_client.BoxNowClient.rate_limited_for() is not None:
         return {"dispatched": 0, "rate_limited": True}
 
-    from datetime import timedelta
-
-    from django.core.cache import cache
-    from django.db.models import Q
-    from django.utils import timezone
-
-    from shipping_boxnow.enum.parcel_state import BoxNowParcelState
-    from shipping_boxnow.models import BoxNowShipment
-
-    if not cache.add(
+    if not django_cache.cache.add(
         _BOXNOW_POLL_BATCH_LOCK_KEY, 1, _BOXNOW_POLL_BATCH_LOCK_TTL
     ):
         logger.info(
@@ -618,7 +591,7 @@ def poll_boxnow_tracking_batch(
             )
         return {"dispatched": len(candidates)}
     finally:
-        cache.delete(_BOXNOW_POLL_BATCH_LOCK_KEY)
+        django_cache.cache.delete(_BOXNOW_POLL_BATCH_LOCK_KEY)
 
 
 @shared_task(
@@ -636,11 +609,7 @@ def poll_boxnow_tracking_one(self, shipment_id: int) -> dict[str, Any]:
     While BoxNow rate-limits the store (a 429, ``Retry-After``), a poll
     already dispatched makes no call: the next batch polls it again.
     """
-    from shipping_boxnow.client import BoxNowClient
-    from shipping_boxnow.models import BoxNowShipment
-    from shipping_boxnow.services import BoxNowService
-
-    if BoxNowClient.rate_limited_for() is not None:
+    if boxnow_client.BoxNowClient.rate_limited_for() is not None:
         return {"status": "rate_limited", "shipment_id": shipment_id}
 
     try:
@@ -681,9 +650,6 @@ def purge_expired_boxnow_parcel_events() -> dict[str, int]:
     was recorded; only a shipment in a terminal state loses events, the
     tracking poll still reads one in flight.
     """
-    from shipping_boxnow.models import BoxNowParcelEvent
-    from shipping_boxnow.models.shipment import TERMINAL_STATES
-
     cutoff = timezone.now() - timedelta(
         days=settings.CARRIER_TRACKING_EVENT_RETENTION_DAYS
     )
@@ -714,16 +680,8 @@ def settle_uncertain_boxnow_creations(
     if _skip_if_boxnow_unconfigured("settle_uncertain_boxnow_creations"):
         return {}
 
-    from collections import Counter
-
-    from shipping_boxnow.client import BoxNowClient
-
-    if BoxNowClient.rate_limited_for() is not None:
+    if boxnow_client.BoxNowClient.rate_limited_for() is not None:
         return {"rate_limited": 1}
-
-    from shipping_boxnow.enum.parcel_state import BoxNowParcelState
-    from shipping_boxnow.models import BoxNowShipment
-    from shipping_boxnow.services import BoxNowService
 
     candidates = list(
         BoxNowShipment.objects.real()

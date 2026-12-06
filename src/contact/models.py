@@ -1,3 +1,5 @@
+import mimetypes
+
 from django.contrib.postgres.indexes import BTreeIndex
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -194,8 +196,6 @@ class ContactAttachment(
         sniffed type rather than from the uploader's filename keeps
         attacker-controlled text out of the path entirely.
         """
-        import mimetypes
-
         return mimetypes.guess_extension(self.content_type or "") or ".bin"
 
     def is_downloadable(self) -> bool:

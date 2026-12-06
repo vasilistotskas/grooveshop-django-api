@@ -17,6 +17,7 @@ from allauth.account.models import EmailAddress
 from django.core import mail
 from django.core.cache.backends.locmem import LocMemCache
 from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -29,6 +30,7 @@ from user.models.subscription import (
     UserSubscription,
 )
 from user.serializers.subscription import SubscriptionTopicWriteSerializer
+from user.tasks import subscribe_to_newsletter_task
 from user.throttles import NewsletterSubscribeThrottle
 
 pytestmark = pytest.mark.django_db
@@ -540,10 +542,6 @@ class TestRequestPathIsAddressIndependent:
     addresses subscribe here."""
 
     def _request_side(self, client, email):
-        from unittest.mock import patch
-
-        from django.test.utils import CaptureQueriesContext
-
         with (
             patch(
                 "user.tasks.subscribe_to_newsletter_task.apply_async"
@@ -617,8 +615,6 @@ class TestRequestPathIsAddressIndependent:
         assert before <= row.consented_at <= timezone.now()
 
     def test_task_skips_a_topic_that_stopped_being_the_default(self, topic):
-        from user.tasks import subscribe_to_newsletter_task
-
         SubscriptionTopic.objects.filter(pk=topic.pk).update(is_default=False)
         result = subscribe_to_newsletter_task.apply(
             kwargs={

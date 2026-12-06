@@ -27,19 +27,42 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
+from allauth.account.models import EmailAddress
+from allauth.mfa.models import Authenticator
+from allauth.socialaccount.models import SocialAccount
+from allauth.usersessions.models import UserSession
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
+from knox.models import AuthToken
 
+from blog.models.author import BlogAuthor
+from blog.models.comment import BlogComment
+from blog.models.post import BlogPost
+from cart.models.cart import Cart
+from contact.models import Contact
+from giftcard.models import GiftCard, GiftCardPurchase
+from loyalty.models import PointsTransaction
+from meta_capi.models import MetaCapiEventLog
+from order.models.history import OrderHistory
+from order.models.order import Order
 from order.privacy import (
     PLACEHOLDER_NAME,
     carrier_data,
     erase_orders,
     export_order,
 )
+from product.models.alert import ProductAlert
+from product.models.favourite import ProductFavourite
+from product.models.review import ProductReview
+from promotion.models.code import PromotionCode
+from promotion.models.redemption import PromotionRedemption
+from search.models import SearchQuery
 from tenant.credentials import tenant_site_name
+from user.models.data_export import UserDataExport
+from user.models.subscription import UserSubscription
 
 logger = logging.getLogger(__name__)
 
@@ -94,8 +117,6 @@ def _iso(dt: Any) -> str | None:
 
 
 def _verified_emails(user) -> list[str]:
-    from allauth.account.models import EmailAddress
-
     return list(
         EmailAddress.objects.filter(user=user, verified=True).values_list(
             "email", flat=True
@@ -124,8 +145,6 @@ def _subject_orders(user):
     as every other guest record is. Soft-deleted ones included: deleting an
     order in the admin only hides it, and the subject's data stays on it.
     The export and the erasure read this one queryset."""
-    from order.models.order import Order
-
     subject = Q(user=user)
     verified = _verified_email_match(user)
     if verified is not None:
@@ -141,8 +160,6 @@ def _guest_subscriptions(user):
     ``claim_guest_subscriptions`` when the address was verified; this
     catches any that were not.
     """
-    from user.models.subscription import UserSubscription
-
     match = _verified_email_match(user)
     if match is None:
         return UserSubscription.objects.none()
@@ -152,8 +169,6 @@ def _guest_subscriptions(user):
 def _subject_product_alerts(user):
     """Back-in-stock / price-drop subscriptions about ``user``: the
     account's own, plus guest ones made with a verified address."""
-    from product.models.alert import ProductAlert
-
     own = Q(user=user)
     match = _verified_email_match(user)
     if match is None:
@@ -164,8 +179,6 @@ def _subject_product_alerts(user):
 def _subject_contact_messages(user):
     """Contact-form messages sent from a verified address. They carry no
     account link, only the address the sender typed."""
-    from contact.models import Contact
-
     match = _verified_email_match(user)
     if match is None:
         return Contact.objects.none()
@@ -175,8 +188,6 @@ def _subject_contact_messages(user):
 def _subject_subscriptions(user):
     """Every subscription row about ``user``: theirs, plus guest rows
     made with one of their verified addresses."""
-    from user.models.subscription import UserSubscription
-
     return UserSubscription.objects.filter(
         Q(user=user) | Q(pk__in=_guest_subscriptions(user).values("pk"))
     )
@@ -272,8 +283,6 @@ def compile_user_data(user) -> dict[str, Any]:
             }
         )
 
-    from product.models.favourite import ProductFavourite
-
     favourites = [
         {
             "id": f.id,
@@ -282,8 +291,6 @@ def compile_user_data(user) -> dict[str, Any]:
         }
         for f in ProductFavourite.objects.filter(user=user)
     ]
-
-    from product.models.review import ProductReview
 
     reviews = []
     for r in ProductReview.objects.filter(user=user).prefetch_related(
@@ -304,8 +311,6 @@ def compile_user_data(user) -> dict[str, Any]:
             }
         )
 
-    from blog.models.comment import BlogComment
-
     blog_comments = []
     for c in BlogComment.objects.filter(user=user).prefetch_related(
         "translations"
@@ -324,8 +329,6 @@ def compile_user_data(user) -> dict[str, Any]:
                 "created_at": _iso(c.created_at),
             }
         )
-
-    from blog.models.post import BlogPost
 
     liked_posts = list(
         BlogPost.objects.filter(likes=user).values_list("id", flat=True)
@@ -397,16 +400,8 @@ def compile_user_data(user) -> dict[str, Any]:
         for c in _subject_contact_messages(user)
     ]
 
-    loyalty: dict[str, Any] = {"transactions": [], "points_balance": None}
-    # As above: a missing app is expected, a failed read is not. An export
-    # that quietly drops a category of personal data still presents itself
-    # as the complete record the subject asked for.
-    try:
-        from loyalty.models import PointsTransaction
-    except ImportError:
-        logger.debug("loyalty not installed — no transactions to export")
-    else:
-        loyalty["transactions"] = [
+    loyalty: dict[str, Any] = {
+        "transactions": [
             {
                 "id": t.id,
                 "points": t.points,
@@ -415,13 +410,13 @@ def compile_user_data(user) -> dict[str, Any]:
                 "created_at": _iso(t.created_at),
             }
             for t in PointsTransaction.objects.filter(user=user)
-        ]
+        ],
+        "points_balance": None,
+    }
 
     # Search history the user generated while authenticated — the query
     # text plus the IP/user-agent captured at search time are all personal
     # data about the subject, so right-of-access must include them.
-    from search.models import SearchQuery
-
     search_history = [
         {
             "id": sq.id,
@@ -437,8 +432,6 @@ def compile_user_data(user) -> dict[str, Any]:
     ]
 
     # Current (unconverted) cart — one per user via the unique constraint.
-    from cart.models.cart import Cart
-
     cart_row = Cart.objects.filter(user=user).prefetch_related("items").first()
     cart: dict[str, Any] | None = None
     if cart_row is not None:
@@ -483,8 +476,6 @@ def compile_user_data(user) -> dict[str, Any]:
 
 def create_export_request(user) -> Any:
     """Create a ``UserDataExport`` row in ``PENDING``."""
-    from user.models.data_export import UserDataExport
-
     return UserDataExport.objects.create(
         user=user,
         status=UserDataExport.Status.PENDING,
@@ -498,8 +489,6 @@ def _delete_export_files(user) -> int:
     and the task retries, rather than committing a deletion that leaves
     unreferenced personal data behind.
     """
-    from user.models.data_export import UserDataExport
-
     location = get_export_location()
     removed = 0
     for file_path in UserDataExport.objects.filter(user=user).values_list(
@@ -540,18 +529,6 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     its ``buyer_snapshot`` — that snapshot is a legal document and
     cannot be scrubbed retroactively without invalidating the invoice.
     """
-    from allauth.mfa.models import Authenticator
-    from allauth.usersessions.models import UserSession
-    from knox.models import AuthToken
-
-    from blog.models.author import BlogAuthor
-    from giftcard.models import GiftCard, GiftCardPurchase
-    from meta_capi.models import MetaCapiEventLog
-    from order.models.history import OrderHistory
-    from promotion.models.code import PromotionCode
-    from promotion.models.redemption import PromotionRedemption
-    from search.models import SearchQuery
-
     counts: dict[str, int] = {}
 
     placeholder_email = f"deleted-{uuid.uuid4().hex[:12]}@deleted.invalid"
@@ -674,9 +651,6 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # documents that "a failure halfway through leaves the user intact"
     # before going on to log "GDPR deletion complete". A failure now
     # propagates, the atomic rolls back, and the claim stays true.
-    from allauth.account.models import EmailAddress
-    from allauth.socialaccount.models import SocialAccount
-
     counts["email_addresses"] = EmailAddress.objects.filter(user=user).delete()[
         0
     ]

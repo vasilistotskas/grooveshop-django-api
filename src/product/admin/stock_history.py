@@ -10,12 +10,16 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
 from unfold.datasets import BaseDataset
 
+from admin.dashboard.base import bar_chart_options, chart_json, color
 from admin.datasets import RelatedDatasetAdmin
 from admin.displays import (
     change_link,
     format_dt,
+    label_cell,
+    link_cell,
 )
 from order.models.order import Order
+from order.models.stock_log import StockLog
 from product.admin.variants import STOCK_STATUS_VARIANT
 from product.models.product import (
     Product,
@@ -69,8 +73,6 @@ class StockLogDataset(BaseDataset):
     """Every stock movement of the product, paged (the inline this
     replaces claimed "recent 20" and rendered them all)."""
 
-    from order.models.stock_log import StockLog
-
     model = StockLog
     model_admin = StockLogDatasetAdmin
     title = _("Stock activity")
@@ -87,10 +89,6 @@ class StockHistoryAdminMixin:
         (``admin.dashboard.base``) so it follows the theme; Unfold's
         header builds the breadcrumbs from ``opts`` and ``original``.
         """
-        from admin.dashboard.base import bar_chart_options, chart_json, color
-        from admin.displays import label_cell, link_cell
-        from order.models.stock_log import StockLog
-
         product = get_object_or_404(Product, pk=product_id)
         if not self.has_view_permission(request, product):
             raise PermissionDenied

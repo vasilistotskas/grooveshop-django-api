@@ -9,13 +9,19 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
-from typing import TYPE_CHECKING, Any, ClassVar
+from datetime import datetime
+from typing import Any, ClassVar
 
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
+from djmoney.money import Money
 from rest_framework import serializers
 
+from core.utils.json_paths import drop_paths, pick_paths
+from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
+from shipping.demo import ShipmentRow
 from shipping.enum import ShippingKind
 from shipping.exceptions import ShippingParcelTooLargeError
 from shipping.interfaces import (
@@ -30,20 +36,24 @@ from shipping.interfaces import (
     ShippingCarrierInterface,
     register_provider,
 )
-from shipping_boxnow.catalogue import sizes_exist
+from shipping.utils import compute_total_weight_grams
+from shipping_boxnow import catalogue as boxnow_catalogue
+from shipping_boxnow import demo as boxnow_demo
+from shipping_boxnow import services as boxnow_services
+from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
+from shipping_boxnow.enum.payment_mode import BoxNowPaymentMode
 from shipping_boxnow.exceptions import BoxNowUnsupportedSettlementError
+from shipping_boxnow.models import (
+    BoxNowLocker,
+    BoxNowParcelEvent,
+    BoxNowShipment,
+)
 from shipping_boxnow.packing import derive_compartment, resolve_compartment_size
-
-if TYPE_CHECKING:
-    from datetime import datetime
-
-    from django_stubs_ext import StrOrPromise
-    from djmoney.money import Money
-
-    from order.models.order import Order
-    from shipping.demo import ShipmentRow
-    from shipping_boxnow.models import BoxNowShipment
+from shipping_boxnow.serializers.shipment import BoxNowShipmentDetailSerializer
+from shipping_boxnow.services import BoxNowService
+from tenant import celery as tenant_celery
+lazy from shipping_boxnow.admin import BoxNowShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 
@@ -104,18 +114,12 @@ class BoxNowCarrier(ShippingCarrierInterface):
         kind: ShippingKind,
         payload: dict[str, Any] | None = None,
     ) -> BoxNowShipment:
-        from shipping_boxnow.services import BoxNowService
-
         return BoxNowService.create_shipment_for_order(order)
 
     def cancel_shipment(self, shipment: Any, *, reason: str = "") -> None:
-        from shipping_boxnow.services import BoxNowService
-
         BoxNowService.cancel_shipment(shipment, reason=reason)
 
     def can_cancel_shipment(self, shipment: Any) -> bool:
-        from shipping_boxnow.services import BoxNowService
-
         return BoxNowService.can_cancel_shipment(shipment)
 
     def canceled_shipment_q(self) -> Q:
@@ -127,8 +131,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
         return bool(shipment.parcel_id)
 
     def fetch_label_bytes(self, shipment: Any) -> bytes:
-        from shipping_boxnow.services import BoxNowService
-
         return BoxNowService.fetch_label_bytes(shipment)
 
     def fetch_tracking_events(self, shipment: Any) -> list[dict[str, Any]]:
@@ -157,8 +159,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
     def refresh_pickup_points(self, *, country_code: str) -> None:
         """The daily ``sync_boxnow_lockers`` run, now: BOX NOW lists its
         destinations whole, with no lookup of one by id."""
-        from shipping_boxnow.services import BoxNowService
-
         BoxNowService.sync_lockers()
 
     def address_of_pickup_point(
@@ -189,8 +189,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
 
     @staticmethod
     def _locker(location: Mapping[str, str]):
-        from shipping_boxnow.models import BoxNowLocker
-
         external_id = location.get("boxnow_locker_id") or ""
         return BoxNowLocker.objects.filter(external_id=external_id).first()
 
@@ -218,10 +216,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
         text); the events stay. Nothing here is free text staff wrote, so
         *buyer_values* is not read. Run again for orders already erased, it
         clears the events that arrived since."""
-        from core.utils.json_paths import drop_paths
-        from shipping_boxnow.models import BoxNowShipment
-        from shipping_boxnow.models.parcel_event import BoxNowParcelEvent
-
         scrubbed = 0
         for shipment in BoxNowShipment.objects.filter(order_id__in=order_ids):
             metadata = shipment.metadata or {}
@@ -255,9 +249,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
     def orders_written_since(self, since: datetime) -> set[int]:
         """The orders BOX NOW wrote a record of since *since*: a shipment
         row or a parcel event, read from the rows written since then."""
-        from shipping_boxnow.models import BoxNowShipment
-        from shipping_boxnow.models.parcel_event import BoxNowParcelEvent
-
         return set(
             BoxNowShipment.objects.filter(updated_at__gte=since).values_list(
                 "order_id", flat=True
@@ -273,9 +264,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
         export: each parcel event's text and the raw body's
         ``BoxNowParcelEvent.PERSONAL_RAW`` (the customer it names), what
         :meth:`erase_recipient_data` clears."""
-        from core.utils.json_paths import pick_paths
-        from shipping_boxnow.models.parcel_event import BoxNowParcelEvent
-
         data: dict[int, dict] = {}
         for order_id, text, raw in (
             BoxNowParcelEvent.objects.filter(shipment__order_id__in=order_ids)
@@ -309,9 +297,7 @@ class BoxNowCarrier(ShippingCarrierInterface):
         collect: Money,
         weight_grams: int,
     ) -> Any:
-        from shipping_boxnow.demo import create_demo_shipment
-
-        return create_demo_shipment(
+        return boxnow_demo.create_demo_shipment(
             order,
             row,
             placed_at=placed_at,
@@ -323,10 +309,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
     def serialize_shipment(
         self, shipment: Any, *, context: Mapping[str, Any]
     ) -> dict | None:
-        from shipping_boxnow.serializers.shipment import (
-            BoxNowShipmentDetailSerializer,
-        )
-
         return BoxNowShipmentDetailSerializer(shipment, context=context).data
 
     def checkout_fields(self) -> dict[str, serializers.Field]:
@@ -341,10 +323,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
         }
 
     def order_shipment_field(self) -> OrderShipmentField:
-        from shipping_boxnow.serializers.shipment import (
-            BoxNowShipmentDetailSerializer,
-        )
-
         return OrderShipmentField(
             name="boxnow_shipment",
             serializer=BoxNowShipmentDetailSerializer,
@@ -355,8 +333,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
         )
 
     def admin_order_inline(self):
-        from shipping_boxnow.admin import BoxNowShipmentOrderInline
-
         return BoxNowShipmentOrderInline
 
     # ------------------------------------------------------------------
@@ -415,9 +391,7 @@ class BoxNowCarrier(ShippingCarrierInterface):
         option must never be offered when we can't actually call the
         BoxNow API on the tenant's behalf.
         """
-        from shipping_boxnow.services import is_configured
-
-        return is_configured()
+        return boxnow_services.is_configured()
 
     def validate_order_payload(
         self,
@@ -473,7 +447,10 @@ class BoxNowCarrier(ShippingCarrierInterface):
         """The compartment size the cart packs into: what
         ``resolve_compartment_size`` derives, the store default where the
         products carry no dimensions."""
-        if kind != ShippingKind.PICKUP_POINT or not sizes_exist():
+        if (
+            kind != ShippingKind.PICKUP_POINT
+            or not boxnow_catalogue.sizes_exist()
+        ):
             return None
         try:
             return int(resolve_compartment_size(items))
@@ -492,7 +469,7 @@ class BoxNowCarrier(ShippingCarrierInterface):
         shows a locker for a size only when its sizes contain it
         (``shipping_boxnow.catalogue``); a bigger compartment is not
         assumed to take a smaller parcel."""
-        if not sizes_exist():
+        if not boxnow_catalogue.sizes_exist():
             return
         locker = self._locker(location)
         if locker is None:
@@ -560,9 +537,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
         weight bracket), and the compartment size from their
         dimensions (``shipping_boxnow.packing``).
         """
-        from shipping.utils import compute_total_weight_grams
-        from shipping_boxnow.models import BoxNowLocker, BoxNowShipment
-
         if kind != ShippingKind.PICKUP_POINT:
             return
         if BoxNowShipment.objects.filter(order=order).exists():
@@ -604,8 +578,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
         # order's items + shipping_price + fees are fully persisted —
         # ``order.total_price`` is 0 here because items are saved AFTER
         # this row.
-        from shipping_boxnow.enum.payment_mode import BoxNowPaymentMode
-
         pay_way = getattr(order, "pay_way", None)
         settlement = (
             PaySettlement(pay_way.settlement) if pay_way is not None else None
@@ -636,8 +608,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
         self, order: Order, *, schema_name: str | None = None
     ) -> None:
         """Enqueue the BoxNow create-shipment Celery task for ``order``."""
-        from shipping_boxnow.tasks import create_boxnow_shipment_for_order
-
         logger.info(
             "BoxNow dispatch: queued create-shipment for order=%s",
             order.id,
@@ -647,10 +617,8 @@ class BoxNowCarrier(ShippingCarrierInterface):
         # method's contract. A broker failure is kept as a
         # ``DeferredDispatch`` instead of leaving a paid order with no
         # shipment.
-        from tenant.celery import dispatch_on_commit
-
-        dispatch_on_commit(
-            create_boxnow_shipment_for_order,
+        tenant_celery.dispatch_on_commit(
+            boxnow_tasks.create_boxnow_shipment_for_order,
             [order.id],
             schema_name=schema_name,
         )

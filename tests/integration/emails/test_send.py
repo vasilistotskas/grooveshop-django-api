@@ -18,7 +18,7 @@ import pytest
 from django.core import mail
 from rest_framework.test import APIClient
 
-from emails import optout
+from emails import optout, send
 from emails.gates import FeatureGate, StoreSwitchGate
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut, EmailSwitch
 from emails.recipients import Recipient
@@ -33,8 +33,10 @@ from emails.send import (
 )
 from emails.transport import Attachment
 from emails.types import Audience, Kind, Owner, RenderEnv
+from tenant.membership import bound_tenant
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.emails import probe, probe_object
+from tests.utils.staff import bind_store_tenant
 
 pytestmark = pytest.mark.django_db
 
@@ -455,9 +457,6 @@ class TestOwner:
         self, catalogue, tenant, monkeypatch
     ):
         catalogue(probe())
-        from emails import send
-        from tenant.membership import bound_tenant
-        from tests.utils.staff import bind_store_tenant
 
         # ``tests/`` runs as one store (``_tests_run_as_one_store``); the
         # refusal is proved against the real lookup, with none bound.

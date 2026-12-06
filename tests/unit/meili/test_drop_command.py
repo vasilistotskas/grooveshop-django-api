@@ -2,6 +2,8 @@ from unittest.mock import MagicMock, patch
 
 from django_tenants.utils import schema_context
 
+from meili.management.commands.meilisearch_drop import Command
+
 
 def _index(uid):
     idx = MagicMock()
@@ -22,8 +24,6 @@ def test_drop_deletes_only_active_tenant_schema_indexes():
     """A tenant-schema run must not touch other tenants' indexes or the
     public (unprefixed) ones — the old instance-wide listing meant
     ``--all-tenants`` left only the last schema's indexes alive."""
-    from meili.management.commands.meilisearch_drop import Command
-
     with patch(
         "meili.management.commands.meilisearch_drop._client"
     ) as mock_client:
@@ -42,8 +42,6 @@ def test_drop_deletes_only_active_tenant_schema_indexes():
 
 
 def test_drop_on_public_schema_deletes_only_unprefixed_indexes():
-    from meili.management.commands.meilisearch_drop import Command
-
     with patch(
         "meili.management.commands.meilisearch_drop._client"
     ) as mock_client:

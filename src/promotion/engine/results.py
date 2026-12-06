@@ -4,20 +4,16 @@ line a simulation builds."""
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
-from typing import TYPE_CHECKING
 
 from django.conf import settings
 from djmoney.money import Money
 
 from promotion.enum import BenefitType, CouponRejectionReason
 from promotion.models import Promotion, PromotionCode
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-    from product.models.product import Product
+lazy from product.models.product import Product
 
 TWO_PLACES = Decimal("0.01")
 

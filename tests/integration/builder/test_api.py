@@ -430,6 +430,31 @@ class TestPublishedRead:
             == "Μπάνερ"
         )
 
+    def test_a_non_greek_default_store_answers_in_its_own_default(
+        self, released, tenant
+    ):
+        tenant.default_locale = "en"
+        tenant.available_locales = ["en"]
+        tenant.save(update_fields=["default_locale", "available_locales"])
+
+        omitted = self.read().json()
+        unserved = self.read(locale="el").json()
+
+        assert omitted["locale"] == "en"
+        assert (
+            omitted["page"]["sections"]["hero_1"]["settings"]["title"]
+            == "Welcome"
+        )
+        assert (
+            omitted["page"]["sections"]["banner_2"]["settings"]["text"]
+            == "Banner"
+        )
+        assert unserved["locale"] == "en"
+        assert (
+            unserved["page"]["sections"]["hero_1"]["settings"]["title"]
+            == "Welcome"
+        )
+
     def test_the_draft_is_never_what_is_served(self, released):
         put(released, body_of(("hero_1", hero("DRAFT"))), revision="1")
 
@@ -479,7 +504,9 @@ class TestPublishedRead:
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["code"] == "page_not_published"
 
-    def test_a_store_with_no_release_is_a_404(self, catalogue, features_on):
+    def test_a_store_with_no_release_is_a_404(
+        self, tenant, catalogue, features_on
+    ):
         cache.clear()
 
         assert self.read().status_code == status.HTTP_404_NOT_FOUND
@@ -606,6 +633,18 @@ class TestPublishedIndex:
 
         assert "contact" not in keys
 
+    def test_a_non_greek_default_store_index_answers_in_its_own_default(
+        self, released, tenant
+    ):
+        tenant.default_locale = "en"
+        tenant.available_locales = ["en"]
+        tenant.save(update_fields=["default_locale", "available_locales"])
+
+        body = self.read().json()
+
+        assert body["locale"] == "en"
+        assert body["release"] == 1
+
     def test_the_groups_are_resolved_for_the_locale(self, released):
         released.put(
             draft_url("group:header"),
@@ -632,7 +671,7 @@ class TestPublishedIndex:
         assert el["settings"]["text"] == "Έκπτωση"
 
     def test_a_store_with_no_release_is_an_empty_answer_not_a_404(
-        self, catalogue, features_on
+        self, tenant, catalogue, features_on
     ):
         cache.clear()
 

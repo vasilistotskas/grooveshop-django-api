@@ -2,8 +2,7 @@
 
 Cancelling an unpaid order releases its stock and settles its payment
 to CANCELED (``Order.settle_unpaid_payment``). Opening a hosted checkout
-session for it anyway, or charging an agent's delegated card, takes money
-for goods that will never ship — ``record_payment_after_cancel`` then
+session for it anyway takes money for goods that will never ship — ``record_payment_after_cancel`` then
 books the charge and alerts ops for a manual refund. Every endpoint that
 starts a payment refuses such an order before the provider is ever
 called, and one cancelled while the provider call is in flight is not
@@ -16,7 +15,6 @@ from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import pytest
-from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -54,15 +52,7 @@ def canceled_order():
     return order
 
 
-@pytest.mark.parametrize(
-    "route",
-    [
-        "order-create-checkout-session",
-        "order-confirm-agent-payment",
-    ],
-)
-@override_settings(AGENT_STRIPE_DELEGATED_ENABLED=True)
-def test_a_canceled_order_cannot_start_a_payment(canceled_order, route):
+def test_a_canceled_order_cannot_start_a_payment(canceled_order):
     client = APIClient(HTTP_ACCEPT_LANGUAGE="en")
     client.force_authenticate(user=canceled_order.user)
 
@@ -73,16 +63,19 @@ def test_a_canceled_order_cannot_start_a_payment(canceled_order, route):
             "pay_way.services.PayWayService.is_provider_configured",
             return_value=True,
         ),
-        patch("order.views.order.get_payment_provider") as agent_provider,
         patch("order.payments.start.get_payment_provider") as start_provider,
     ):
         response = client.post(
-            reverse(route, kwargs={"pk": canceled_order.pk}), {}, format="json"
+            reverse(
+                "order-create-checkout-session",
+                kwargs={"pk": canceled_order.pk},
+            ),
+            {},
+            format="json",
         )
 
     assert response.status_code == 400, response.data
     assert response.json()["detail"] == REFUSAL
-    agent_provider.assert_not_called()
     start_provider.assert_not_called()
     canceled_order.refresh_from_db()
     assert canceled_order.payment_status == PaymentStatus.CANCELED

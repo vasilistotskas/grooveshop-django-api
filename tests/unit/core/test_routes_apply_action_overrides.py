@@ -6,9 +6,8 @@ decorator arguments into the view (``SimpleRouter.get_routes``:
 ``initkwargs.update(action.kwargs)``). Wired by hand, every
 ``throttle_classes``, ``permission_classes``, ``pagination_class`` or
 ``queryset`` declared on an action was silently ignored — among them the
-payment-attempt throttles of ``create_checkout_session`` and
-``confirm_agent_payment``. ``RouterActionOverridesMixin`` restores the router's
-behaviour; this walks the real URL conf to prove every route gets it.
+payment-attempt throttles of ``create_checkout_session``.
+``RouterActionOverridesMixin`` restores the router's behaviour; this walks the real URL conf to prove every route gets it.
 """
 
 from __future__ import annotations

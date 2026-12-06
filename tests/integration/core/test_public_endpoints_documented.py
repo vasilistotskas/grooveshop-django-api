@@ -1,12 +1,22 @@
-"""Every public operation is documented as callable without a sign-in.
+"""A public operation is documented as callable without a sign-in.
 
 drf-spectacular lists ``{}``, the no-credentials alternative, in an
 operation's ``security`` only when it can see that anyone may call it
-(``AllowAny``). A view that says "anyone" any other way was documented
+(``AllowAny``). A view that admits a guest any other way was documented
 as needing a token, and a client generated from the document (the
 storefront, an agent) would hold back a call that works.
 ``core.api.schema.AutoSchema.get_auth`` closes that with
-``core.api.permissions.admits_anonymous``; this test holds every view to it.
+``core.api.permissions.admits_anonymous``.
+
+What this test holds: every permission class any operation runs is
+classified, as one that admits an anonymous caller (``AllowAny`` or the
+``admits_anonymous`` marker), one that requires a sign-in
+(`SIGN_IN_REQUIRED`, subclasses included), one covered by a credential of
+its own (`CREDENTIAL_OF_ITS_OWN`) or one that admits a guest on a read only
+(`READ_ONLY_FOR_ANONYMOUS`), so a new class is a decision a person
+makes; an operation whose classes all admit a guest lists ``{}``; one that
+runs a sign-in class never does; no view has an empty list. Whether a
+marker is true of a class's ``has_permission`` is read in review, not here.
 """
 
 from __future__ import annotations
@@ -15,9 +25,17 @@ import re
 from unittest import mock
 
 import pytest
+from allauth.idp.oidc.contrib.rest_framework.permissions import TokenPermission
 from drf_spectacular.settings import spectacular_settings
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import (
+    SAFE_METHODS,
+    AllowAny,
+    IsAdminUser,
+    IsAuthenticated,
+    IsAuthenticatedOrReadOnly,
+)
 
+from agent.staff_auth import HasStaffScope
 from core.api.permissions import (
     IsOwnerOrAdmin,
     IsPlatformSuperuser,
@@ -26,19 +44,33 @@ from core.api.permissions import (
     StoreStaffModelPermissions,
 )
 from core.api.schema import AutoSchema
+from tenant.internal import IsInternalCaller
 from tests.utils.openapi import STORE_URLCONF
 
 ANONYMOUS = {}
 
-#: A class that refuses a caller who is not signed in.
+#: A class that refuses a caller who is not signed in; a subclass counts.
 SIGN_IN_REQUIRED = {
+    HasStaffScope,
+    IsAdminUser,
     IsAuthenticated,
     IsOwnerOrAdmin,
     IsPlatformSuperuser,
     IsStoreStaff,
     StoreStaffChangePermission,
     StoreStaffModelPermissions,
+    TokenPermission,
 }
+
+#: Anonymous on a safe method only: drf-spectacular lists ``{}`` for it
+#: itself (``AutoSchema.get_auth`` keeps what it adds), and a write through
+#: it needs a sign-in (`test_a_write_through_read_only_anonymous_access...`).
+READ_ONLY_FOR_ANONYMOUS = {IsAuthenticatedOrReadOnly}
+
+#: A class that is neither: it answers 404 to a request without the
+#: internal-services token (``X-Internal-Token``, the credential its
+#: operations document as ``internalToken``), so ``{}`` would be false.
+CREDENTIAL_OF_ITS_OWN = {IsInternalCaller}
 
 
 @pytest.fixture(scope="module")
@@ -71,14 +103,39 @@ def operations() -> dict[tuple[str, str], tuple[tuple[type, ...], list]]:
     return seen
 
 
+def _admits_anonymous_class(permission: type) -> bool:
+    return issubclass(permission, AllowAny) or getattr(
+        permission, "admits_anonymous", False
+    )
+
+
 def _admits_anonymous(permissions: tuple[type, ...]) -> bool:
-    """Read from the classes' own code, not from the marker the schema
-    reads: a class that is not ``AllowAny`` and has no marker is judged
-    here by name, so a new one that lets a guest through is a decision a
-    person makes (add the marker, or add it to ``SIGN_IN_REQUIRED``)."""
     return bool(permissions) and all(
-        p.__name__ == "AllowAny" or getattr(p, "admits_anonymous", False)
-        for p in permissions
+        _admits_anonymous_class(p) for p in permissions
+    )
+
+
+def _requires_sign_in(permission: type) -> bool:
+    return issubclass(permission, tuple(SIGN_IN_REQUIRED))
+
+
+def test_every_permission_class_is_classified(operations):
+    unclassified = sorted(
+        f"{p.__module__}.{p.__qualname__}"
+        for p in {p for perms, _ in operations.values() for p in perms}
+        if not (
+            _admits_anonymous_class(p)
+            or _requires_sign_in(p)
+            or issubclass(p, tuple(CREDENTIAL_OF_ITS_OWN))
+            or issubclass(p, tuple(READ_ONLY_FOR_ANONYMOUS))
+        )
+    )
+
+    assert unclassified == [], (
+        "say who each one admits: set admits_anonymous = True if its "
+        "has_permission can pass a caller who is not signed in, else add "
+        "it to SIGN_IN_REQUIRED (or CREDENTIAL_OF_ITS_OWN, or "
+        "READ_ONLY_FOR_ANONYMOUS)"
     )
 
 
@@ -130,8 +187,22 @@ def test_an_operation_that_needs_a_sign_in_does_not_list_the_anonymous_one(
     needing = [
         (key, security)
         for key, (perms, security) in operations.items()
-        if SIGN_IN_REQUIRED.intersection(perms)
+        if any(_requires_sign_in(p) for p in perms)
     ]
 
     assert needing, "the builder, order and account routes need a sign-in"
     assert [key for key, security in needing if ANONYMOUS in security] == []
+
+
+def test_a_write_through_read_only_anonymous_access_needs_a_sign_in(
+    operations,
+):
+    wrongly_public = sorted(
+        (method, path)
+        for (method, path), (perms, security) in operations.items()
+        if method.upper() not in SAFE_METHODS
+        and any(issubclass(p, tuple(READ_ONLY_FOR_ANONYMOUS)) for p in perms)
+        and ANONYMOUS in security
+    )
+
+    assert wrongly_public == []

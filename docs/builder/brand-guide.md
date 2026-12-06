@@ -97,9 +97,11 @@ reach them) with `queryset = BrandGuide.objects.none()` so
 ## Store admin
 
 `BrandGuideAdmin` (`src/builder/admin.py`) registers `BrandGuide`
-view-only with `SimpleHistoryAdmin` for audit; add, change, delete and
-POSTing to `history_form_view` are refused. The editing UI lives in the
-storefront page builder (landed in the storefront panel PR).
+view-only: add, change and delete are refused. The form, the history and
+restore live in the storefront page builder's Brand voice panel (#844,
+the storefront PR) and in the API above. It is not a `SimpleHistoryAdmin`:
+django-simple-history 3.13's admin history page calls `select_related()`
+with no fields on a model without foreign keys, which Django deprecates.
 
 ## How AI tools read it
 

@@ -374,26 +374,18 @@ class TestBrandGuideAPI:
         with django_assert_num_queries(4):
             assert client.get(_url()).status_code == status.HTTP_200_OK
 
-    def test_admin_is_view_only_and_refuses_history_post(self, admin):
+    def test_admin_is_view_only(self, admin):
         _put(api_as(admin), _payload(), revision="0")
         guide = BrandGuide.objects.get()
-        entry = BrandGuide.history.first()
-        assert entry is not None
 
         web = DjangoClient()
         web.force_login(admin, backend=PLATFORM_STAFF_BACKEND_PATH)
 
         change_url = reverse("admin:builder_brandguide_change", args=[guide.pk])
-        history_url = reverse(
-            "admin:builder_brandguide_history", args=[guide.pk]
-        )
-        revert_url = reverse(
-            "admin:builder_brandguide_simple_history",
-            args=[guide.pk, entry.history_id],
-        )
         add_url = reverse("admin:builder_brandguide_add")
 
         assert web.get(add_url).status_code == status.HTTP_403_FORBIDDEN
         assert web.get(change_url).status_code == status.HTTP_200_OK
-        assert web.get(history_url).status_code == status.HTTP_200_OK
-        assert web.post(revert_url, {}).status_code == status.HTTP_403_FORBIDDEN
+        assert web.post(change_url, {}).status_code == status.HTTP_403_FORBIDDEN
+        guide.refresh_from_db()
+        assert guide.revision == 1

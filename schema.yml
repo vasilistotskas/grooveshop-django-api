@@ -9268,8 +9268,9 @@ paths:
         name: locale
         schema:
           type: string
-        description: Optional language code to filter review totals and excerpts.
-          Omitted means every language.
+        description: 'Optional language code to filter review totals and excerpts,
+          one the store serves (otherwise `400 invalid_review_summary`, `param: locale`).
+          Omitted means every language.'
       - in: query
         name: product
         schema:

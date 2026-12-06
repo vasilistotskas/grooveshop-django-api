@@ -14,6 +14,8 @@ import pytest
 from django.utils import timezone
 from djmoney.money import Money
 
+from order.factories.order import OrderFactory
+from product.factories import ProductCategoryFactory
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.redemptions import record_redemptions
 from promotion.enum import (
@@ -24,6 +26,7 @@ from promotion.enum import (
 )
 from promotion.factories import PromotionCodeFactory, PromotionFactory
 from promotion.models import CartPromotionCode, PromotionRedemption
+from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -90,9 +93,6 @@ class TestAutomaticPromotions:
     def test_first_order_only_skips_returning_customer(
         self, enable_promotions, make_cart
     ):
-        from order.factories.order import OrderFactory
-        from user.factories import UserAccountFactory
-
         returning = UserAccountFactory()
         OrderFactory(user=returning)
         fresh = UserAccountFactory()
@@ -126,8 +126,6 @@ class TestAutomaticPromotions:
         not see their own history, and handed the first-order discount to
         a returning customer.
         """
-        from order.factories.order import OrderFactory
-        from user.factories import UserAccountFactory
 
         shopper = UserAccountFactory(email="repeat@example.com")
         # The earlier purchase, made before they had an account.
@@ -144,8 +142,6 @@ class TestAutomaticPromotions:
         self, enable_promotions, make_cart
     ):
         """Same identity switch, against `usage_limit_per_customer`."""
-        from promotion.models.redemption import PromotionRedemption
-        from user.factories import UserAccountFactory
 
         shopper = UserAccountFactory(email="repeat2@example.com")
         promotion = PromotionFactory(
@@ -255,8 +251,6 @@ class TestCodePromotions:
         assert result.applied == []
 
     def test_personal_code_enforced(self, enable_promotions, make_cart):
-        from user.factories import UserAccountFactory
-
         owner = UserAccountFactory()
         stranger = UserAccountFactory()
         code = PromotionCodeFactory(
@@ -323,8 +317,6 @@ class TestTargetScopes:
     def test_categories_scope_includes_descendants(
         self, enable_promotions, make_cart
     ):
-        from product.factories import ProductCategoryFactory
-
         parent = ProductCategoryFactory()
         child = ProductCategoryFactory(parent=parent)
         cart, products = make_cart([(80, 1)])
@@ -493,8 +485,6 @@ class TestRecord:
     def test_record_writes_redemptions_and_metadata(
         self, enable_promotions, make_cart
     ):
-        from order.factories.order import OrderFactory
-
         cart, _ = make_cart([(100, 1)])
         code = PromotionCodeFactory(
             promotion=PromotionFactory(benefit_value=Decimal(10))

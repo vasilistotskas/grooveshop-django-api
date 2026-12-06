@@ -19,6 +19,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from djmoney.money import Money
 
+from order.factories.order import OrderFactory
 from product.factories import ProductFactory
 from promotion.coupon_picker import CouponPickerService
 from promotion.coupons import CouponError, CouponService
@@ -35,6 +36,7 @@ from promotion.factories.promotion import (
     PromotionTranslationFactory,
 )
 from promotion.models import PromotionRedemption
+from promotion.serializers import CartCouponSerializer
 from user.factories.account import UserAccountFactory
 
 
@@ -131,8 +133,6 @@ class TestVerdict:
     def test_first_order_only_refuses_a_returning_customer(
         self, make_cart, enable_promotions
     ):
-        from order.factories.order import OrderFactory
-
         user = UserAccountFactory()
         OrderFactory(user=user, email=user.email)
         cart, _products = make_cart([(50, 1)], user=user)
@@ -545,7 +545,6 @@ class TestCandidateSet:
     ):
         """The picker's ``personal`` field is what drives the "Yours"
         badge: true for an assigned code, false for a public one."""
-        from promotion.serializers import CartCouponSerializer
 
         user = UserAccountFactory()
         cart, _products = make_cart([(50, 1)], user=user)

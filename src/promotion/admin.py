@@ -5,7 +5,7 @@ from django.contrib import admin, messages
 from django.db.models import Count, Prefetch
 from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
-from django.utils import formats, translation
+from django.utils import formats, timezone, translation
 from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import (
     RangeDateTimeFilter,
@@ -291,8 +291,6 @@ class PromotionAdmin(BaseTranslatableAdmin):
         },
     )
     def show_status(self, obj):
-        from django.utils import timezone
-
         if not obj.is_active:
             return "draft", _("Draft")
         now = timezone.now()

@@ -14,6 +14,8 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
@@ -29,6 +31,7 @@ from promotion.factories.promotion import (
     PromotionTranslationFactory,
 )
 from promotion.models import PromotionRedemption
+from promotion.serializers import REWARD_PREVIEW_LIMIT
 
 
 @pytest.fixture
@@ -294,7 +297,6 @@ class TestPayload:
         `TestSellableRefs`. Without pinning it this asserts on the
         factory's dice rather than on truncation.
         """
-        from promotion.serializers import REWARD_PREVIEW_LIMIT
 
         promotion = _automatic(target_scope=TargetScope.PRODUCTS)
         products = [
@@ -407,8 +409,6 @@ class TestLanguage:
         promotion's own name left `/en/offers` with English offer
         headings over Greek product and category chips.
         """
-        from product.factories import ProductFactory
-        from promotion.enum import TargetScope
 
         product = ProductFactory(active=True)
         for language_code, name in (("el", "Καλώδιο"), ("en", "Cable")):
@@ -460,8 +460,6 @@ class TestSellableRefs:
 
     @staticmethod
     def _offer_over(*products):
-        from promotion.enum import TargetScope
-
         promotion = PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC,
             is_active=True,
@@ -493,8 +491,6 @@ class TestSellableRefs:
         assert rows[0]["eligibleProductCount"] == 1
 
     def test_omits_an_inactive_reward(self, client, url, promotions_on):
-        from promotion.enum import BenefitType
-
         promotion = PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC,
             is_active=True,
@@ -518,8 +514,6 @@ class TestQueryCost:
     ):
         """Each card shows its product's main image: without the image
         prefetch that was one query per product."""
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
 
         promotion = _automatic(target_scope=TargetScope.PRODUCTS)
 

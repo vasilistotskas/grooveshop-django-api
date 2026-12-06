@@ -1,6 +1,7 @@
 import logging
 
 from b2b.emails import REVIEW_EMAIL_KEYS
+from b2b.models import BusinessProfile
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import MAIL_TRANSIENT_ERRORS
@@ -23,7 +24,6 @@ def send_business_profile_status_email(self, profile_id: int) -> dict:
     Sends for APPROVED/REJECTED only — the current status is read at
     send time, so a rapid re-review supersedes an in-flight retry.
     """
-    from b2b.models import BusinessProfile
 
     try:
         profile = BusinessProfile.objects.select_related(
@@ -65,7 +65,6 @@ def send_admin_new_business_profile_email(self, profile_id: int) -> dict:
     invisible until someone happens to open the admin. Skips silently
     when no contact email is configured.
     """
-    from b2b.models import BusinessProfile
 
     try:
         profile = BusinessProfile.objects.select_related(

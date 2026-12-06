@@ -26,6 +26,7 @@ from core.api.action_config import (
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import UserBudgetThrottle
 from core.api.views import BaseModelViewSet
+from product.models.product import Product
 from tenant.features import feature_gates
 
 logger = logging.getLogger(__name__)
@@ -181,8 +182,6 @@ class B2BViewSet(BaseModelViewSet):
         group = B2BService.resolve_group(request.user)
         payload = []
         if group is not None and product_ids:
-            from product.models.product import Product
-
             products = Product.objects.select_related("vat").filter(
                 pk__in=product_ids, active=True
             )

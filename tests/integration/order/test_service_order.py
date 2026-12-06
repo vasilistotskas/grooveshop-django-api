@@ -14,7 +14,8 @@ from order.factories import PaymentTransactionFactory
 from order.factories.order import OrderFactory
 from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
-from order.payments.service import PaymentSettlementService
+from order.lifecycle.tracking import add_tracking_info
+from order.payments.payment_poll import PaymentPollService
 from order.refunds.service import RefundResult, RefundService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -232,9 +233,7 @@ class OrderServiceTestCase(TestCase):
             },
         )
 
-        status_enum, status_data = PaymentSettlementService.get_payment_status(
-            order
-        )
+        status_enum, status_data = PaymentPollService.get_payment_status(order)
 
         self.assertEqual(status_enum, PaymentStatus.COMPLETED)
         self.assertEqual(status_data["payment_id"], "test_payment_123")
@@ -244,7 +243,7 @@ class OrderServiceTestCase(TestCase):
     def test_add_tracking_info_ships_a_processing_order(self):
         order = OrderFactory(status=OrderStatus.PROCESSING, num_order_items=0)
 
-        updated_order = PaymentSettlementService.add_tracking_info(
+        updated_order = add_tracking_info(
             order=order,
             tracking_number="TRACK123",
             shipping_carrier="DHL",

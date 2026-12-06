@@ -3,6 +3,56 @@
 
 
 
+## v3.292.10 (2026-12-06)
+
+### Code style
+
+* style(tests): format the regenerated guard baseline ([`f8c678e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8c678ec68b77845bd86df282b51a3a1c6a16cf3))
+
+### Refactoring
+
+* refactor(order): split payment settlement, review, polling and offline settlement into their own services (#957) ([`f8c678e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8c678ec68b77845bd86df282b51a3a1c6a16cf3))
+
+* refactor(order): split payment settlement, review, polling and offline settlement into their own services
+
+A pure move out of order/payments/service.py, with no facade, re-export
+or alias. Every import site, patch string and doc names the new home.
+
+Moved names and their new modules:
+- order.payments.payment_review.PaymentReviewService:
+  is_payment_after_cancel, record_payment_after_cancel,
+  flag_payment_mismatch, report_payment_without_order,
+  alert_payment_without_order, PAYMENT_WITHOUT_ORDER_CLAIM_KEY and
+  PAYMENT_WITHOUT_ORDER_CLAIM_TTL
+- order.payments.payment_poll.PaymentPollService: get_payment_status,
+  settle_polled_completion, _apply_polled_payment_status and
+  _POLLED_STATUS_RECORDED
+- order.payments.offline_settlement.OfflineSettlementService:
+  confirm_offline_payment, settle_cod_payment
+- order.lifecycle.tracking.add_tracking_info (a function;
+  auto_update_status is now keyword-only)
+
+order.payments.service keeps PaymentSettlementService with
+PaymentEventOutcome, SettleResult, SETTLED_BY_PAYMENT, settle_paid,
+handle_payment_succeeded, handle_payment_failed and _bound_order_uuid.
+_order_target_for_stripe_intent is now public as
+order_target_for_stripe_intent, because the Stripe webhook calls it.
+_dispatch_shipment_creation_task is deleted: settle_paid and
+CheckoutService call ShippingService.dispatch_create_shipment_task
+directly.
+
+The four new modules join the import-linter contract that keeps the
+order services away from the tasks and the refund reconciliation.
+Atomicity and lock order move unchanged.
+
+The sender of order_stripe_payment_polled is now PaymentPollService and
+that of payment_without_order_found is now PaymentReviewService. Both
+receivers ignore the sender.
+
+Part of #578. ([`f8c678e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8c678ec68b77845bd86df282b51a3a1c6a16cf3))
+
+* refactor(order): payment review reads the cache through its module, as the patch-target guard asks ([`f8c678e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8c678ec68b77845bd86df282b51a3a1c6a16cf3))
+
 ## v3.292.9 (2026-12-06)
 
 ### Bug fixes

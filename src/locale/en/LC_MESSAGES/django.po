@@ -1680,9 +1680,6 @@ msgstr "Agent Hosted Payment Selection"
 msgid "Agent Order Events"
 msgstr "Agent Order Events"
 
-msgid "Agent Stripe Delegated Payments"
-msgstr "Agent Stripe Delegated Payments"
-
 msgid "Agent checkout"
 msgstr "Agent checkout"
 
@@ -1691,9 +1688,6 @@ msgstr "Agent order event"
 
 msgid "Agent order events"
 msgstr "Agent order events"
-
-msgid "Agent-delegated payments are not enabled for this store."
-msgstr "Agent-delegated payments are not enabled for this store."
 
 msgid "Alerts when something needs a person"
 msgstr "Alerts when something needs a person"
@@ -1725,9 +1719,6 @@ msgstr "All units back in stock"
 
 msgid "All units of this item were already restocked."
 msgstr "All units of this item were already restocked."
-
-msgid "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
-msgstr "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
 
 msgid "Allow Return"
 msgstr "Allow Return"
@@ -3229,9 +3220,6 @@ msgstr "Channel"
 msgid "Charge"
 msgstr "Charge"
 
-msgid "Charge a Stripe SharedPaymentToken granted by an AI agent platform (ACP/UCP delegated payments) for this order. Only available when agent-delegated payments are enabled for the store and the order's payment method is Stripe."
-msgstr "Charge a Stripe SharedPaymentToken granted by an AI agent platform (ACP/UCP delegated payments) for this order. Only available when agent-delegated payments are enabled for the store and the order's payment method is Stripe."
-
 msgid "Charge type"
 msgstr "Charge type"
 
@@ -3581,9 +3569,6 @@ msgstr "Complete"
 
 msgid "Complete Profile"
 msgstr "Complete Profile"
-
-msgid "Complete payment with an agent-granted Stripe token"
-msgstr "Complete payment with an agent-granted Stripe token"
 
 msgid "Completed"
 msgstr "Completed"
@@ -4306,9 +4291,6 @@ msgstr "Deferred dispatches"
 
 msgid "Delayed"
 msgstr "Delayed"
-
-msgid "Delegated card payment is not configured for this store."
-msgstr "Delegated card payment is not configured for this store."
 
 #, python-format
 msgid "Delete a %(name)s"
@@ -5302,9 +5284,6 @@ msgstr "Failed to cancel order: {error}"
 #, python-format
 msgid "Failed to cancel parcel %(parcel_id)s: %(err)s"
 msgstr "Failed to cancel parcel %(parcel_id)s: %(err)s"
-
-msgid "Failed to charge the shared payment token."
-msgstr "Failed to charge the shared payment token."
 
 msgid "Failed to create checkout session."
 msgstr "Failed to create checkout session."
@@ -10928,18 +10907,12 @@ msgstr "Payment Type"
 msgid "Payment Update"
 msgstr "Payment Update"
 
-msgid "Payment amount"
-msgstr "Payment amount"
-
 msgid "Payment confirmed"
 msgstr "Payment confirmed"
 
 #, python-brace-format
 msgid "Payment confirmed for order #{order_id}"
 msgstr "Payment confirmed for order #{order_id}"
-
-msgid "Payment currency"
-msgstr "Payment currency"
 
 msgid "Payment does not match its order"
 msgstr "Payment does not match its order"
@@ -10979,9 +10952,6 @@ msgstr "Payment methods"
 msgid "Payment provider"
 msgstr "Payment provider"
 
-msgid "Payment provider name"
-msgstr "Payment provider name"
-
 msgid "Payment rails"
 msgstr "Payment rails"
 
@@ -10997,9 +10967,6 @@ msgstr "Payment reference"
 
 msgid "Payment review"
 msgstr "Payment review"
-
-msgid "Payment status"
-msgstr "Payment status"
 
 msgid "Payment that does not match its order"
 msgstr "Payment that does not match its order"
@@ -14111,8 +14078,8 @@ msgstr "Stable code for why the order was refused. Branch on this, never on ``de
 msgid "Stable error code. Branch on this, never on ``detail``, which is in the request's language."
 msgstr "Stable error code. Branch on this, never on ``detail``, which is in the request's language."
 
-msgid "Stable error code: ``checkout_session_failed`` or ``delegated_charge_failed``."
-msgstr "Stable error code: ``checkout_session_failed`` or ``delegated_charge_failed``."
+msgid "Stable error code: ``checkout_session_failed``."
+msgstr "Stable error code: ``checkout_session_failed``."
 
 msgid "Stable identifier matching the registered carrier adapter (e.g. 'acs', 'boxnow')."
 msgstr "Stable identifier matching the registered carrier adapter (e.g. 'acs', 'boxnow')."
@@ -14410,17 +14377,11 @@ msgstr "Stripe Customers"
 msgid "Stripe Events"
 msgstr "Stripe Events"
 
-msgid "Stripe PaymentIntent ID that charged the token"
-msgstr "Stripe PaymentIntent ID that charged the token"
-
 msgid "Stripe PaymentIntent client secret (stripe only)"
 msgstr "Stripe PaymentIntent client secret (stripe only)"
 
 msgid "Stripe PaymentIntent id (stripe only)"
 msgstr "Stripe PaymentIntent id (stripe only)"
-
-msgid "Stripe SharedPaymentToken (spt_…) granted to this store by the agent platform, scoped to this exact purchase."
-msgstr "Stripe SharedPaymentToken (spt_…) granted to this store by the agent platform, scoped to this exact purchase."
 
 msgid "Stripe balance transaction"
 msgstr "Stripe balance transaction"
@@ -16047,9 +16008,6 @@ msgstr "This order has not been paid yet."
 
 msgid "This order is no longer open for payment."
 msgstr "This order is no longer open for payment."
-
-msgid "This order is not configured for Stripe payments."
-msgstr "This order is not configured for Stripe payments."
 
 msgid "This order is not configured for online payments."
 msgstr "This order is not configured for online payments."
@@ -18907,6 +18865,15 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Admin-only. Requests parcel cancellation via the BoxNow API. Only valid when the parcel state is NEW (BoxNow error P420 otherwise). Accepts an optional ``reason`` field in the request body."
 #~ msgstr "Admin-only. Requests parcel cancellation via the BoxNow API. Only valid when the parcel state is NEW (BoxNow error P420 otherwise). Accepts an optional ``reason`` field in the request body."
 
+#~ msgid "Agent Stripe Delegated Payments"
+#~ msgstr "Agent Stripe Delegated Payments"
+
+#~ msgid "Agent-delegated payments are not enabled for this store."
+#~ msgstr "Agent-delegated payments are not enabled for this store."
+
+#~ msgid "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
+#~ msgstr "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
+
 #~ msgid "Already unsubscribed"
 #~ msgstr "Already unsubscribed"
 
@@ -18964,6 +18931,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Card not authorized for online payments"
 #~ msgstr "Card not authorized for online payments"
 
+#~ msgid "Charge a Stripe SharedPaymentToken granted by an AI agent platform (ACP/UCP delegated payments) for this order. Only available when agent-delegated payments are enabled for the store and the order's payment method is Stripe."
+#~ msgstr "Charge a Stripe SharedPaymentToken granted by an AI agent platform (ACP/UCP delegated payments) for this order. Only available when agent-delegated payments are enabled for the store and the order's payment method is Stripe."
+
 #~ msgid "Chat API Key"
 #~ msgstr "Chat API Key"
 
@@ -19003,6 +18973,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Complete Your Order"
 #~ msgstr "Complete Your Order"
+
+#~ msgid "Complete payment with an agent-granted Stripe token"
+#~ msgstr "Complete payment with an agent-granted Stripe token"
 
 #~ msgid "Complete your payment"
 #~ msgstr "Complete your payment"
@@ -19057,6 +19030,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Default"
 #~ msgstr "Default"
+
+#~ msgid "Delegated card payment is not configured for this store."
+#~ msgstr "Delegated card payment is not configured for this store."
 
 #~ msgid "Deprecated mirror of ``settlement == OFFLINE_TRANSFER``. Dropped in the release after settlement lands."
 #~ msgstr "Deprecated mirror of ``settlement == OFFLINE_TRANSFER``. Dropped in the release after settlement lands."
@@ -19117,6 +19093,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "FAQ Accordion"
 #~ msgstr "FAQ Accordion"
+
+#~ msgid "Failed to charge the shared payment token."
+#~ msgstr "Failed to charge the shared payment token."
 
 #~ msgid "Failed to create payment intent."
 #~ msgstr "Failed to create payment intent."
@@ -19454,11 +19433,17 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Payment Failed - Order #{order_id}"
 #~ msgstr "Payment Failed - Order #{order_id}"
 
+#~ msgid "Payment amount"
+#~ msgstr "Payment amount"
+
 #~ msgid "Payment amount does not match order total."
 #~ msgstr "Payment amount does not match order total."
 
 #~ msgid "Payment amount mismatch"
 #~ msgstr "Payment amount mismatch"
+
+#~ msgid "Payment currency"
+#~ msgstr "Payment currency"
 
 #~ msgid "Payment currency does not match order currency."
 #~ msgstr "Payment currency does not match order currency."
@@ -19485,8 +19470,14 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Payment not found"
 #~ msgstr "Payment not found"
 
+#~ msgid "Payment provider name"
+#~ msgstr "Payment provider name"
+
 #~ msgid "Payment provider not available"
 #~ msgstr "Payment provider not available"
+
+#~ msgid "Payment status"
+#~ msgstr "Payment status"
 
 #~ msgid "Payment verification failed"
 #~ msgstr "Payment verification failed"
@@ -19678,11 +19669,17 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Street, street number, and city are required."
 #~ msgstr "Street, street number, and city are required."
 
+#~ msgid "Stripe PaymentIntent ID that charged the token"
+#~ msgstr "Stripe PaymentIntent ID that charged the token"
+
 #~ msgid "Stripe PaymentIntent ID to be stored on the order"
 #~ msgstr "Stripe PaymentIntent ID to be stored on the order"
 
 #~ msgid "Stripe PaymentIntent client secret for frontend confirmation"
 #~ msgstr "Stripe PaymentIntent client secret for frontend confirmation"
+
+#~ msgid "Stripe SharedPaymentToken (spt_…) granted to this store by the agent platform, scoped to this exact purchase."
+#~ msgstr "Stripe SharedPaymentToken (spt_…) granted to this store by the agent platform, scoped to this exact purchase."
 
 #~ msgid "Subscribes an email address to the store's default newsletter topic. Always answers 202: a confirmation email is sent unless the address is already confirmed or one was sent in the last 10 minutes."
 #~ msgstr "Subscribes an email address to the store's default newsletter topic. Always answers 202: a confirmation email is sent unless the address is already confirmed or one was sent in the last 10 minutes."
@@ -19760,6 +19757,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "This order does not have an ACS shipment."
 #~ msgstr "This order does not have an ACS shipment."
+
+#~ msgid "This order is not configured for Stripe payments."
+#~ msgstr "This order is not configured for Stripe payments."
 
 #~ msgid "This order's payment status does not allow a retry."
 #~ msgstr "This order's payment status does not allow a retry."

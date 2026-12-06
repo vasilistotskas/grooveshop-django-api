@@ -609,7 +609,6 @@ class TenantAdmin(BaseModelAdmin):
                     "recommendations_enabled",
                     "agent_commerce_enabled",
                     "agent_hosted_payment_enabled",
-                    "agent_stripe_delegated_enabled",
                     "acp_bearer_token",
                 ],
             },

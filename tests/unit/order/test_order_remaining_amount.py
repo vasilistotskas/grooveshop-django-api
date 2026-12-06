@@ -22,7 +22,7 @@ from djmoney.money import Money
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.factories.payment_transaction import PaymentTransactionFactory
-from order.payments.service import PaymentSettlementService
+from order.payments.offline_settlement import OfflineSettlementService
 from order.refunds.service import RefundService
 from order.serializers.order import OrderDetailSerializer
 from pay_way.enum.settlement import PaySettlement
@@ -160,7 +160,7 @@ class TestACashOnDeliveryOrder:
     def test_owes_nothing_once_the_courier_has_collected(self):
         order = self._cod_order()
 
-        settled = PaymentSettlementService.settle_cod_payment(
+        settled = OfflineSettlementService.settle_cod_payment(
             order,
             amount=_eur(DUE),
             provider="acs_cod",

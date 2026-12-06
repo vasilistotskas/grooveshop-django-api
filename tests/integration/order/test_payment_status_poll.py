@@ -1,6 +1,6 @@
 """What a poll of the payment provider may record on an order.
 
-``GET /api/v1/order/{id}/payment_status`` (``PaymentSettlementService.get_payment_status``)
+``GET /api/v1/order/{id}/payment_status`` (``PaymentPollService.get_payment_status``)
 asks the provider where an order's payment stands and records the answer.
 Two answers were recorded wrongly:
 
@@ -45,7 +45,7 @@ from order.payments.payment import (
     VivaWalletPaymentProvider,
 )
 from order.payments.payment_ledger import PaymentLedger
-from order.payments.service import PaymentSettlementService
+from order.payments.payment_poll import PaymentPollService
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -144,7 +144,7 @@ class TestAProviderThatCannotBeAskedIsNotAnOutcome:
             patch.object(stripe.PaymentIntent, "retrieve", side_effect=error),
             pytest.raises(PaymentStatusUnavailableError),
         ):
-            PaymentSettlementService.get_payment_status(order)
+            PaymentPollService.get_payment_status(order)
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING
@@ -158,7 +158,7 @@ class TestAProviderThatCannotBeAskedIsNotAnOutcome:
             FakeVivaApi(retrieve=(503, "Service Unavailable")),
             pytest.raises(PaymentStatusUnavailableError),
         ):
-            PaymentSettlementService.get_payment_status(order)
+            PaymentPollService.get_payment_status(order)
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING
@@ -177,7 +177,7 @@ class TestAProviderThatCannotBeAskedIsNotAnOutcome:
             ),
             pytest.raises(PaymentStatusUnavailableError),
         ):
-            PaymentSettlementService.get_payment_status(order)
+            PaymentPollService.get_payment_status(order)
         Order.objects.filter(pk=order.pk).update(
             updated_at=timezone.now() - timedelta(minutes=31)
         )
@@ -234,7 +234,7 @@ class TestACanceledAttemptDoesNotCloseTheOrder:
         order = _order()
 
         with _provider_says(PaymentStatus.CANCELED):
-            reported, _data = PaymentSettlementService.get_payment_status(order)
+            reported, _data = PaymentPollService.get_payment_status(order)
 
         order.refresh_from_db()
         assert order.status == OrderStatus.PENDING
@@ -255,7 +255,7 @@ class TestACanceledAttemptDoesNotCloseTheOrder:
             product=product, price=Money(Decimal("10.00"), "EUR"), quantity=10
         )
         with _provider_says(PaymentStatus.CANCELED):
-            PaymentSettlementService.get_payment_status(order)
+            PaymentPollService.get_payment_status(order)
         Order.objects.filter(pk=order.pk).update(
             updated_at=timezone.now() - timedelta(minutes=31)
         )
@@ -283,7 +283,7 @@ class TestACanceledAttemptDoesNotCloseTheOrder:
         order = _order()
 
         with _provider_says(polled):
-            PaymentSettlementService.get_payment_status(order)
+            PaymentPollService.get_payment_status(order)
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING

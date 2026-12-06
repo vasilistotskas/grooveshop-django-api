@@ -34,12 +34,12 @@ from order.factories.item import OrderItemFactory
 from order.models import Invoice, Order, RetailCredit
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
+from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import (
     MANUAL_REFUND_PROVIDER,
     REPAYMENT_REFERENCE_MAX_LENGTH,
     PaymentLedger,
 )
-from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
 from order.tasks.fiscal import send_invoice_to_mydata
 from product.factories.product import ProductFactory
@@ -357,7 +357,7 @@ class TestTheCreditNote:
             == MyDataStatus.CONFIRMED
         )
         # The courier pays out later: the collection lands on the ledger.
-        PaymentSettlementService.settle_cod_payment(
+        OfflineSettlementService.settle_cod_payment(
             order,
             amount=_eur("124.00"),
             provider="acs_cod",

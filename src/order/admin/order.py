@@ -102,12 +102,12 @@ from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
 from order.models.retail_credit import RetailCredit
+from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment import payment_provider_label
 from order.payments.payment_hold import payment_review_orders
 from order.payments.payment_ledger import (
     PaymentLedger,
 )
-from order.payments.service import PaymentSettlementService
 from order.refunds import refund_reconciliation
 from order.refunds.service import RefundService
 from pay_way.enum.settlement import PaySettlement
@@ -1530,7 +1530,7 @@ class OrderAdmin(BaseModelAdmin):
         order = Order.objects.get(pk=object_id)
         amount = Money(form.cleaned_data["amount"], order.amount_due.currency)
         try:
-            PaymentSettlementService.confirm_offline_payment(
+            OfflineSettlementService.confirm_offline_payment(
                 order,
                 amount=amount,
                 reference=form.cleaned_data["reference"],

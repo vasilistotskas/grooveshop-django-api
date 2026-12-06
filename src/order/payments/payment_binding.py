@@ -7,7 +7,7 @@ set with the secret key at creation), so a shopper holding an intent id
 cannot present it for anything else. The webhook finds an order's intent by
 them (``PaymentSettlementService.handle_payment_succeeded``), and a succeeded intent of
 ours that nothing carries alerts staff
-(``PaymentSettlementService.report_payment_without_order``).
+(``PaymentReviewService.report_payment_without_order``).
 """
 
 from __future__ import annotations

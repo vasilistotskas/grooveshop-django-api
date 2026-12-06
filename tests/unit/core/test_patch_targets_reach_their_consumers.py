@@ -154,7 +154,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/giftcard/test_giftcard_views.py",
@@ -255,7 +254,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_foreign_currency_payment.py",
@@ -270,7 +268,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "giftcard.serializers",
         "order.refunds.service",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_one_checkout_total.py",
@@ -319,7 +316,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_order_legal_acceptance.py",
@@ -402,7 +398,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_payment_status_poll.py",
@@ -435,7 +430,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -457,7 +451,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_refund_cancel_and_status.py",
@@ -465,7 +458,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_refund_order_errors.py",
@@ -473,7 +465,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_refund_webhook_and_cancel_cascade.py",
@@ -481,7 +472,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_service_order.py",
@@ -489,7 +479,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_service_payment_flow.py",
@@ -497,7 +486,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_settle_paid_providers.py",
@@ -526,7 +514,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_specimen_receipt.py",
@@ -584,7 +571,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_view_order_order.py",
@@ -592,7 +578,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "order.payments.start",
         "order.refunds.refund_reconciliation",
-        "order.views.order",
     ),
     (
         "tests/integration/order/test_view_order_order.py",
@@ -1129,31 +1114,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "search.tasks",
     ),
     (
-        "tests/unit/order/test_agent_payment.py",
-        "emails.send.send_email",
-    ): (
-        "b2b.tasks",
-        "builder.scheduling",
-        "contact.tasks",
-        "giftcard.tasks",
-        "order.tasks.email",
-        "order.tasks.fiscal",
-        "order.tasks.periodic",
-        "order.webhooks.stripe",
-        "product.tasks",
-        "shipping.alerts",
-        "shipping_acs.services",
-        "shipping_acs.tasks",
-        "tenant.billing",
-        "tenant.tasks",
-        "user.services.subscription_mail",
-        "user.tasks",
-    ),
-    (
-        "tests/unit/order/test_agent_payment.py",
-        "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
-    (
         "tests/unit/order/test_payment.py",
         "tenant.credentials.stripe_credentials",
     ): ("order.payments.payment_fees",),
@@ -1224,7 +1184,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1271,7 +1230,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1314,7 +1272,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1367,7 +1324,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1410,7 +1366,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1453,7 +1408,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",

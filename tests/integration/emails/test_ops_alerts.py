@@ -30,7 +30,7 @@ from emails.types import Audience, Owner
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models.history import OrderHistory
-from order.payments.service import PaymentSettlementService
+from order.payments.payment_review import PaymentReviewService
 from shipping.alerts import (
     alert_admins_shipment_creation_failed,
     alert_admins_webhook_processing_failed,
@@ -257,7 +257,7 @@ class TestEverySenderUsesItsSwitch:
         )
         switch_off(tenant, "ops.payment_after_cancel")
 
-        PaymentSettlementService.record_payment_after_cancel(
+        PaymentReviewService.record_payment_after_cancel(
             order, payment_id="pi_late", payment_method="stripe"
         )
 

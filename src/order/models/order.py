@@ -56,7 +56,7 @@ AMOUNT_MISMATCH_FLAG = "viva_amount_mismatch"
 UNBOOKED_PAYMENTS_KEY = "unbooked_payment_ids"
 
 # ``Order.metadata`` key holding every payment id staff were already alerted
-# about (``PaymentSettlementService.flag_payment_mismatch``): the latest
+# about (``PaymentReviewService.flag_payment_mismatch``): the latest
 # flag names one payment, so a first payment met again after a second one
 # is told from news by this list.
 MISMATCH_ALERTED_PAYMENTS_KEY = "payment_mismatch_alerted_ids"

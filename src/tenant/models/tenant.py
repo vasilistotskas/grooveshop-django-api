@@ -1156,16 +1156,6 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
             "are handed off to the storefront checkout."
         ),
     )
-    agent_stripe_delegated_enabled = models.BooleanField(
-        _("Agent Stripe Delegated Payments"),
-        default=False,
-        help_text=_(
-            "Allow AI-agent platforms to complete Stripe payments "
-            "server-side with SharedPaymentTokens on this store. "
-            "Requires the tenant's Stripe account to be enrolled in "
-            "Stripe Agentic Commerce."
-        ),
-    )
     # === AI Profile ===
     # The store's own model provider, model and key, shared by the
     # storefront chat assistant and the page-builder AI tools. Served to

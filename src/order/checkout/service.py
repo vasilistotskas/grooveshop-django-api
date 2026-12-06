@@ -70,7 +70,6 @@ from order.models.order import (
 )
 from order.models.stock_reservation import StockReservation
 from order.payments.cart_clear import clear_locked_cart_for_order
-from order.payments.service import PaymentSettlementService
 from order.vat_snapshot import write_vat_lines
 from pay_way.enum.settlement import PaySettlement
 from promotion.coupons import CouponService
@@ -1240,8 +1239,7 @@ class CheckoutService:
             # remainder and settles identically. Anything LESS than
             # full coverage on an online pay way leaves the order
             # PENDING for the remainder: the payment is opened later
-            # (``create_checkout_session``, or ``confirm_agent_payment``
-            # for an agent's delegated card), for every provider alike.
+            # (``create_checkout_session``), for every provider alike.
             deductions_present = (
                 order.gift_card_amount.amount > 0
                 or order.discount_amount.amount > 0
@@ -1283,7 +1281,7 @@ class CheckoutService:
                 PaySettlement(pay_way.settlement) != PaySettlement.ONLINE
                 or fully_covered
             ):
-                PaymentSettlementService._dispatch_shipment_creation_task(order)
+                ShippingService.dispatch_create_shipment_task(order)
 
             # Step 9: Return order in PENDING status
             logger.info(

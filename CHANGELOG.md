@@ -3,6 +3,26 @@
 
 
 
+## v3.291.1 (2026-12-06)
+
+### Bug fixes
+
+* fix(devtools): seed_all counts a factory only in the app whose module defines it ([`a0d6246`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0d6246849bf4640572775273ee9a6bb5a025688))
+
+### Refactoring
+
+* refactor(tag,country,region): imports at the top of the module (#919) ([`a0d6246`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0d6246849bf4640572775273ee9a6bb5a025688))
+
+* refactor(tag,country,region): imports at the top of the module (django#595 pilot)
+
+Move all 30 function-local imports in tag, country, and region (source and tests) to module level and remove their PLC0415 per-file ignores from pyproject.toml.
+
+Lazy imports:
+- src/tag/managers.py: lazy from tag.models.tagged_item import TaggedItem — breaks the cycle tag.managers -> tag.models.tagged_item -> tag.managers (and tag.models.tag -> tag.managers).
+- src/tag/models/tagged_item.py: lazy from core.api.serializers import CONTENT_OBJECT_SERIALIZERS — breaks the cycle tag.models.tagged_item -> core.api.serializers -> product.models -> tag.models.tagged_item.
+
+Retargeted patches: none (Guard B passed with no new offenders and no obsolete baseline entries). ([`a0d6246`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0d6246849bf4640572775273ee9a6bb5a025688))
+
 ## v3.291.0 (2026-12-06)
 
 ### Bug fixes

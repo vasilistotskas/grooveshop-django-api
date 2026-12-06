@@ -8,6 +8,7 @@ from datetime import timedelta
 import pytest
 from allauth.idp.oidc.models import Client, Token
 from django.db import IntegrityError
+from django.db.models.query import QuerySet
 from django.test import Client as DjangoClient
 from django.urls import reverse
 from django.utils import timezone
@@ -195,6 +196,53 @@ class TestBrandGuideAPI:
             ).status_code
             == status.HTTP_403_FORBIDDEN
         )
+
+    def test_staff_reads_the_history_and_a_snapshot(self, staff, admin):
+        _put(api_as(admin), _payload(), revision="0")
+
+        listed = api_as(staff).get(_history_url())
+        assert listed.status_code == status.HTTP_200_OK
+        history_id = listed.json()["results"][0]["id"]
+        snapshot = api_as(staff).get(_history_detail_url(history_id))
+        assert snapshot.status_code == status.HTTP_200_OK
+        assert snapshot.json()["revision"] == 1
+
+    def test_restore_of_an_unknown_version_is_not_found(self, admin):
+        _put(api_as(admin), _payload(), revision="0")
+
+        response = api_as(admin).post(
+            _restore_url(999_999), headers={"If-Match": "1"}
+        )
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert BrandGuide.objects.get().revision == 1
+
+    def test_two_first_saves_at_once_answer_the_second_a_conflict(
+        self, admin, owner, monkeypatch
+    ):
+        """Before any guide exists the row lock locks nothing, so two first
+        saves both pass the revision check; the singleton constraint
+        refuses the second insert, which becomes a conflict."""
+        _put(api_as(owner), _payload(), revision="0")
+        real_first = QuerySet.first
+        reads: list[None] = []
+
+        def first_misses_the_row_once(queryset):
+            if queryset.model is not BrandGuide:
+                return real_first(queryset)
+            reads.append(None)
+            return None if len(reads) == 1 else real_first(queryset)
+
+        monkeypatch.setattr(QuerySet, "first", first_misses_the_row_once)
+
+        response = _put(api_as(admin), _payload(), revision="0")
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["code"] == "revision_conflict"
+        assert response.json()["currentRevision"] == 1
+        assert response.json()["updatedBy"]["id"] == owner.pk
+        monkeypatch.undo()
+        assert BrandGuide.history.count() == 1
 
     def test_ai_app_reads_with_builder_read_and_is_refused_on_write_and_restore(
         self, app, admin

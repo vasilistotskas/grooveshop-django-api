@@ -98,14 +98,15 @@ reach them) with `queryset = BrandGuide.objects.none()` so
 
 `BrandGuideAdmin` (`src/builder/admin.py`) registers `BrandGuide`
 view-only: add, change and delete are refused. The form, the history and
-restore live in the storefront page builder's Brand voice panel (#844,
-the storefront PR) and in the API above. It is not a `SimpleHistoryAdmin`:
-django-simple-history 3.13's admin history page calls `select_related()`
-with no fields on a model without foreign keys, which Django deprecates.
+restore are the API above, which the storefront page builder's Brand voice
+panel is to use (storefront PR 586, shipping after this release; #844). It
+is not a `SimpleHistoryAdmin`: django-simple-history's admin history page
+calls `select_related()` with no fields on a model without foreign keys,
+which Django deprecates.
 
 ## How AI tools read it
 
-The agent gateway reads `GET /api/v1/builder/brand-guide` for the editor
-assistant's system prompt and exposes a read-only `get_brand_guide` tool
-on `/mcp/admin` (landed in the gateway PR). `BrandGuide` is never placed
-on `Tenant` or `tenant/resolve`.
+The agent gateway is to read `GET /api/v1/builder/brand-guide` for the
+editor assistant's system prompt and expose a read-only `get_brand_guide`
+tool on `/mcp/admin` (gateway PR 266, shipping after this release; #844).
+`BrandGuide` is never placed on `Tenant` or `tenant/resolve`.

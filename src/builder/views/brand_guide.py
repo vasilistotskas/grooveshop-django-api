@@ -14,7 +14,7 @@ from builder.errors import NotFoundError
 from builder.models import BrandGuide
 from builder.schema import (
     AGENT_REFUSED,
-    IF_MATCH,
+    BRAND_GUIDE_IF_MATCH,
     NOT_FOUND,
     REVISION_ERRORS,
     TAGS,
@@ -56,7 +56,7 @@ class BrandGuideView(StaffView):
 
     @extend_schema(
         tags=TAGS,
-        parameters=[IF_MATCH],
+        parameters=[BRAND_GUIDE_IF_MATCH],
         request=BrandGuideWriteSerializer,
         responses={
             200: BrandGuideSerializer,
@@ -142,7 +142,7 @@ class BrandGuideRestoreView(StaffView):
 
     @extend_schema(
         tags=TAGS,
-        parameters=[IF_MATCH],
+        parameters=[BRAND_GUIDE_IF_MATCH],
         request=None,
         responses={
             200: BrandGuideSerializer,

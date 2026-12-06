@@ -691,6 +691,15 @@ class BrandGuideLanguageSerializer(serializers.Serializer):
     )
 
 
+class BrandGuideLanguageEntrySerializer(serializers.Serializer):
+    """One language of a saved guide, every key always present."""
+
+    about = serializers.CharField(allow_blank=True)
+    tone = serializers.CharField(allow_blank=True)
+    avoid = serializers.CharField(allow_blank=True)
+    examples = serializers.ListField(child=serializers.CharField())
+
+
 class BrandGuideLimitsSerializer(serializers.Serializer):
     max_about_length = serializers.IntegerField()
     max_tone_length = serializers.IntegerField()
@@ -705,7 +714,7 @@ class BrandGuideSerializer(serializers.Serializer):
     revision = serializers.IntegerField()
     form_of_address = serializers.ChoiceField(choices=FormOfAddress.choices)
     never_translate = serializers.ListField(child=serializers.CharField())
-    languages = serializers.DictField(child=BrandGuideLanguageSerializer())
+    languages = serializers.DictField(child=BrandGuideLanguageEntrySerializer())
     served_languages = serializers.ListField(child=serializers.CharField())
     limits = BrandGuideLimitsSerializer()
     updated_at = serializers.DateTimeField(allow_null=True)

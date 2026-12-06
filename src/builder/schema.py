@@ -66,3 +66,16 @@ IF_MATCH = OpenApiParameter(
         "`revision_conflict` with the current one and who saved it."
     ),
 )
+
+BRAND_GUIDE_IF_MATCH = OpenApiParameter(
+    name="If-Match",
+    location=OpenApiParameter.HEADER,
+    required=True,
+    type=str,
+    description=(
+        "The guide's revision this change is made against, as read from the "
+        "guide (`revision`, or the ETag): `0` before the first save. A "
+        "stale revision answers 409 `revision_conflict` with the current "
+        "one and who saved it."
+    ),
+)

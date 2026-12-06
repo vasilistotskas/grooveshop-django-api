@@ -51,6 +51,7 @@ from cart.factories.item import CartItemFactory
 from cart.models import CartItem
 from giftcard.enum import GiftCardTransactionKind
 from giftcard.factories import GiftCardFactory
+from shipping_acs.exceptions import AcsVoucherResolutionError
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsCodPayout, AcsUnrecognisedVoucher
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
@@ -466,8 +467,6 @@ class TestStoreStaffStillWorkTheirShipments:
                 "Voucher %(old)s replaced with %(new)s."
             ) % {"old": "7000000010", "new": "7000000011"}
         assert success_msgs == [(messages.SUCCESS, expected_success)]
-
-        from shipping_acs.exceptions import AcsVoucherResolutionError
 
         with patch(
             "shipping_acs.services.AcsService.replace_voucher",

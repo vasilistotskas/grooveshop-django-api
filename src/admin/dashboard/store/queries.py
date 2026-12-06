@@ -26,7 +26,14 @@ from django.db.models.functions import Length, TruncDay, TruncMonth, TruncWeek
 from django.utils import timezone
 
 from admin.dashboard.cache import dashboard_query
+from b2b.enum import BusinessProfileStatus
+from emails import figures
+from order.enum.status import OrderStatus, PaymentStatus
+from order.models.invoice import MyDataStatus
+from order.payments import payment_hold
 from order.reporting.turnover import Bucket, figures_between
+from product.enum.review import ReviewStatus
+from search.models import SearchClick, SearchQuery
 from shipping.interfaces import registered_providers
 
 
@@ -102,8 +109,6 @@ NEW_MESSAGES_DAYS = 7
 
 
 def _paid() -> Q:
-    from order.enum.status import PaymentStatus
-
     return Q(payment_status=PaymentStatus.COMPLETED)
 
 
@@ -366,8 +371,6 @@ def search(key: str) -> dict[str, Any]:
     tracking has recorded anything, so the card shows "—" instead of a
     zero nobody measured.
     """
-    from search.models import SearchClick, SearchQuery
-
     _prior_start, start, _now = PERIODS_BY_KEY[key].window()
     recent = SearchQuery.objects.filter(timestamp__gte=start).exclude(query="")
     meaningful = recent.annotate(qlen=Length("query")).filter(
@@ -439,12 +442,6 @@ def recent_orders() -> list[dict[str, Any]]:
 def attention_counts() -> dict[str, int]:
     """Work that is waiting, in one cache entry: the sidebar badges and
     the dashboard's "Needs attention" list read the same numbers."""
-    from b2b.enum import BusinessProfileStatus
-    from emails import figures
-    from order.enum.status import OrderStatus
-    from order.models.invoice import MyDataStatus
-    from order.payments import payment_hold
-    from product.enum.review import ReviewStatus
 
     def model(label: str):
         return apps.get_model(label)

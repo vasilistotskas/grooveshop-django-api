@@ -41,9 +41,7 @@ class TestTenantAwareUpdateLastLogin:
         staff = UserAccountFactory(is_staff=True)
         staff.backend = "django.contrib.auth.backends.ModelBackend"
 
-        with patch(
-            "django.contrib.auth.models.update_last_login"
-        ) as mock_stock:
+        with patch("admin.signals.update_last_login") as mock_stock:
             _tenant_aware_update_last_login(sender=None, user=staff)
 
         mock_stock.assert_called_once()

@@ -19,7 +19,9 @@ from django.contrib.admin.sites import all_sites
 from django.http import HttpResponseNotAllowed
 from django.test import RequestFactory
 
+from admin.base import BaseModelAdmin
 from admin.platform_site import platform_admin_site
+from order.models.order import Order
 
 SLOTS = ("actions_list", "actions_row", "actions_detail")
 
@@ -81,9 +83,6 @@ def test_read_actions_name_real_actions():
 
 
 def test_an_action_without_a_dialog_answers_405_to_a_get():
-    from admin.base import BaseModelAdmin
-    from order.models.order import Order
-
     class Unconfirmed(BaseModelAdmin):
         actions_detail = ["poke"]
 

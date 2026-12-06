@@ -48,6 +48,7 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.core.cache import cache
+from django.db import connection
 from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
@@ -62,6 +63,8 @@ from core.client_ip import client_ip_or_peer
 from tenant import staff_login_limits
 from tenant.celery import dispatch_on_commit
 from tenant.membership import get_current_tenant, get_membership
+from tenant.models import PlatformStaffToken
+from tenant.tasks import send_staff_password_reset_email
 
 logger = logging.getLogger(__name__)
 
@@ -90,8 +93,6 @@ def _over_budget(scope: str, identity: str, limit: int) -> bool:
     Raises ``REDIS_UNAVAILABLE`` when the cache cannot count, which the
     view answers with 503: the budget fails closed.
     """
-    from django.db import connection
-
     key = _BUDGET_KEY.format(
         scope=scope,
         schema=getattr(connection, "schema_name", "public"),
@@ -137,8 +138,6 @@ class StaffSetPasswordForm(SetPasswordForm):
             )
 
     def save(self, commit=True):
-        from tenant.models import PlatformStaffToken
-
         if commit:
             # Whoever proves the mailbox may sign in again at once: attempts
             # against the old password no longer count. First, so a cache
@@ -208,8 +207,6 @@ class StaffPasswordResetView(_SiteContextMixin, PasswordResetView):
         if not _over_budget(
             "email", email, settings.STAFF_PASSWORD_RESET["PER_EMAIL"]
         ):
-            from tenant.tasks import send_staff_password_reset_email
-
             dispatch_on_commit(
                 send_staff_password_reset_email,
                 kwargs={

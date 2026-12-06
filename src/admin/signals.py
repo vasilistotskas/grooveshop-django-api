@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+from django.contrib.auth.models import update_last_login
+from django.contrib.auth.signals import user_logged_in
 from django.utils import timezone
+from django_tenants.utils import get_public_schema_name, schema_context
+
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 
 _LAST_LOGIN_DISPATCH_UID = "admin.tenant_aware_update_last_login"
 
@@ -18,17 +23,11 @@ def _tenant_aware_update_last_login(sender, user, request=None, **kwargs):
     Every other login path (allauth, plain ModelBackend on the public
     host) keeps Django's stock behaviour.
     """
-    from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-
     if getattr(user, "backend", "") == PLATFORM_STAFF_BACKEND_PATH:
-        from django_tenants.utils import get_public_schema_name, schema_context
-
         with schema_context(get_public_schema_name()):
             user.last_login = timezone.now()
             user.save(update_fields=["last_login"])
         return
-
-    from django.contrib.auth.models import update_last_login
 
     update_last_login(sender, user, request=request, **kwargs)
 
@@ -41,8 +40,6 @@ def _connect_tenant_aware_last_login():
     ``django.contrib.auth`` in ``SHARED_APPS``, so ``AppConfig.ready()``
     ordering guarantees that here.
     """
-    from django.contrib.auth.signals import user_logged_in
-
     user_logged_in.disconnect(dispatch_uid="update_last_login")
     user_logged_in.connect(
         _tenant_aware_update_last_login,

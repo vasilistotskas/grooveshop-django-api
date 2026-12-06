@@ -41,6 +41,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from django.contrib.admin.models import LogEntry
+from django.contrib.admin.options import ModelAdmin
 from django.contrib.auth import get_user_model
 from django_tenants.utils import get_public_schema_name, schema_context
 
@@ -97,8 +98,6 @@ def patch_admin_history_actors() -> None:
     ``history_view`` builds ``context["action_list"]`` as a paginated
     ``Page``; the entries hang off ``page.object_list``.
     """
-    from django.contrib.admin.options import ModelAdmin
-
     if getattr(ModelAdmin.history_view, "_binds_public_actors", False):
         return
 

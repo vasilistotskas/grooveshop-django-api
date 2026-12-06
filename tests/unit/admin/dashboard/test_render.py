@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 import pytest
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
 from django.test import Client
@@ -17,6 +18,11 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from admin.dashboard.store import queries
+from contact.factories import ContactFactory
+from order.factories.order import OrderFactory
+from product.enum.review import ReviewStatus
+from product.factories.product import ProductFactory
+from product.factories.review import ProductReviewFactory
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -61,12 +67,6 @@ def _count(client) -> int:
 
 
 def _seed(size: int) -> None:
-    from contact.factories import ContactFactory
-    from order.factories.order import OrderFactory
-    from product.enum.review import ReviewStatus
-    from product.factories.product import ProductFactory
-    from product.factories.review import ProductReviewFactory
-
     OrderFactory.create_batch(size, num_order_items=0)
     ProductFactory.create_batch(size, active=True, stock=3)
     # Pinned: the factory cycles statuses process-wide, so a one-review
@@ -92,8 +92,6 @@ def test_the_period_switch_renders_as_links(client_):
 
 
 def test_the_footer_names_the_release(client_):
-    from django.conf import settings
-
     assert settings.RELEASE_VERSION
     html = client_.get(reverse("admin:index")).content.decode()
     assert settings.RELEASE_VERSION in html

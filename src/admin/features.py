@@ -49,6 +49,7 @@ from django.db.models import Model, Q
 
 from core.store_settings import store_settings
 from shipping.interfaces import registered_providers
+from shipping.models import ShippingProvider
 from tenant.features import STORE_FEATURES, StoreFeature
 from tenant.membership import tenant_plan_allows
 from tenant.permissions import IsSettingEnabled
@@ -389,8 +390,6 @@ class StoreFeatures:
 
     @staticmethod
     def _active_carrier_codes() -> set[str]:
-        from shipping.models import ShippingProvider
-
         return set(
             ShippingProvider.objects.filter(is_active=True).values_list(
                 "code", flat=True

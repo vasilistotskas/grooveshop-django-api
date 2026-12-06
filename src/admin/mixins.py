@@ -5,11 +5,20 @@ from __future__ import annotations
 import functools
 from typing import ClassVar
 
+from django.apps import apps
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.admin import helpers, site
 from django.contrib.admin.options import ActionLocation
+from django.core.exceptions import PermissionDenied
 from django.forms.models import _get_foreign_key
 from django.http import HttpResponseNotAllowed
+from django.urls import path, reverse
 from django.utils.translation import gettext as _
+from django_tenants.utils import get_public_schema_name
+from djstripe import utils
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
+lazy from djstripe.admin.views import ConfirmCustomAction
 
 from admin.features import (
     PLACEMENTS,
@@ -18,6 +27,9 @@ from admin.features import (
     Placement,
     store_features,
 )
+from tenant.app_labels import shared_only_app_labels
+from tenant.membership import is_platform_superuser
+from tenant.role_scopes import REFERENCE_DATA_APP_LABELS
 
 
 class PostOnlyActionsModelAdmin(UnfoldModelAdmin):
@@ -97,12 +109,6 @@ class AdminFooterMixin:
     api_docs_url_name: str | None = None
 
     def each_context(self, request):
-        from django.conf import settings
-        from django.urls import reverse
-        from django.utils.translation import gettext as _
-
-        from tenant.membership import is_platform_superuser
-
         context = super().each_context(request)
         links = []
         if settings.ADMIN_DOCS_URL:
@@ -210,8 +216,6 @@ class StripeMirrorModelAdmin(IsSuperuserOnlyModelAdmin):
         return super().get_actions(request)
 
     def get_urls(self):
-        from django.urls import path
-
         custom_action = path(
             "action/<str:action_name>/<str:model_name>/",
             self.admin_site.admin_view(self.custom_action_view),
@@ -227,9 +231,6 @@ class StripeMirrorModelAdmin(IsSuperuserOnlyModelAdmin):
         ]
 
     def custom_action_view(self, request, action_name: str, model_name: str):
-        from django.apps import apps
-        from django.core.exceptions import PermissionDenied
-
         try:
             model = apps.get_app_config("djstripe").get_model(model_name)
         except LookupError:
@@ -253,10 +254,6 @@ def _confirm_stripe_custom_action():
     (``get_action(name)[0]``, ``djstripe/admin/views.py``), which Django 6
     reports with a ``RemovedInDjango2028Warning``. This one calls the
     action's ``func``. Delete once dj-stripe does."""
-    from django.contrib import messages
-    from django.contrib.admin import helpers, site
-    from djstripe import utils
-    from djstripe.admin.views import ConfirmCustomAction
 
     class ConfirmStripeCustomAction(ConfirmCustomAction):
         def form_invalid(self, form):
@@ -314,16 +311,12 @@ class WithheldOnTenantHostModelAdmin:
     """
 
     def _withheld_on_tenant_host(self, request) -> bool:
-        from django_tenants.utils import get_public_schema_name
-
         tenant = getattr(request, "tenant", None)
         if tenant is None:
             return False
         schema = getattr(tenant, "schema_name", None)
         if schema is None or schema == get_public_schema_name():
             return False
-
-        from tenant.app_labels import shared_only_app_labels
 
         if self.model._meta.app_label in STORE_SELF_SERVICE_APP_LABELS:
             return False
@@ -339,8 +332,6 @@ class WithheldOnTenantHostModelAdmin:
         # country or region from it (the autocomplete endpoint checks
         # the target admin's view permission). Everything else of the
         # platform's is refused outright.
-        from tenant.role_scopes import REFERENCE_DATA_APP_LABELS
-
         if (
             self._withheld_on_tenant_host(request)
             and self.model._meta.app_label not in REFERENCE_DATA_APP_LABELS

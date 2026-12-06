@@ -1596,22 +1596,14 @@ class TestTheDialogAnswersAsTheLockedPathDoes:
 
         assert not form.fields["retry_pending"].disabled
 
-    def test_a_provider_that_forgets_keys_is_pointed_to_the_outcome_action(
-        self, staff
-    ):
-        order = _order(provider="viva")
+    def test_a_viva_attempt_is_offered_for_a_retry(self, staff):
+        """Viva honours the attempt's key, like Stripe."""
+        order = _order(provider="viva_wallet")
         self._lines_attempt(order)
 
-        form = ReturnOrderForm(
-            _request(staff, {"retry_pending": "on"}), order.pk
-        )
+        form = ReturnOrderForm(_request(staff, {}), order.pk)
 
-        retry = form.fields["retry_pending"]
-        assert retry.disabled
-        assert "not known yet" in str(retry.help_text)
-        # A disabled retry is never read as one.
-        assert form.is_valid() is False
-        assert not form.retrying()
+        assert not form.fields["retry_pending"].disabled
 
     def test_an_overdue_attempt_is_pointed_to_the_outcome_action(self, staff):
         order = _order()

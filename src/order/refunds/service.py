@@ -43,7 +43,6 @@ from order.models.refund_attempt import (
     RefundReason,
 )
 from order.payments.payment import (
-    provider_supports,
     registered_provider_codes,
 )
 from order.payments.payment_ledger import (
@@ -989,9 +988,8 @@ class RefundService:
     def unresumable_reason(shares: Iterable[RefundAttempt]) -> str | None:
         """Why *shares* may not be called again, or ``None`` when they may.
         Shares the provider may already have made are only called again
-        under their own key, and only while that is safe: the provider must
-        remember keys, and the attempt must not be overdue (the provider may
-        have forgotten the key by then, and the refund is looked up by the
+        under their own key, and only while that is safe: the attempt must
+        not be overdue (the provider may have forgotten the key by then, and the refund is looked up by the
         reconciliation or recorded by staff instead). A cash share has no
         provider to ask: its reference is its own key, and staff record how
         it was paid back. The one rule of the locked path
@@ -1009,18 +1007,6 @@ class RefundService:
                         "outcome is not recorded yet. Cash is never "
                         "repeated: record how it was paid back with Record "
                         "refund outcome on the order."
-                    )
-                )
-            if charge is not None and not provider_supports(
-                charge.provider, "idempotent_refunds"
-            ):
-                return str(
-                    _(
-                        "A refund of this amount was already sent to the "
-                        "payment provider and its result is not known "
-                        "yet. It is recorded when the provider confirms "
-                        "it; check the provider's dashboard before "
-                        "trying again."
                     )
                 )
             if attempt.is_overdue:

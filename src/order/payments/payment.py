@@ -164,12 +164,6 @@ class PaymentProvider(ABC):
     #: implement ``confirm_delegated_payment``.
     supports_delegated_payment: ClassVar[bool] = False
 
-    #: ``refund_payment`` honours its ``idempotency_key``: asked again with
-    #: the same key it returns the refund it already made. A provider that
-    #: does not is never asked twice for one refund, because an answer that
-    #: was lost cannot be told from a refund that was never made.
-    idempotent_refunds: ClassVar[bool] = False
-
     #: ``find_refunds`` identifies a refund by the attempt it was made for.
     #: A provider that cannot (Viva sends no reference) can only say which
     #: refunds of that amount exist on the payment, so a refund the ledger
@@ -269,9 +263,10 @@ class PaymentProvider(ABC):
     ) -> tuple[bool, dict[str, Any]]:
         """Refund ``amount`` of ``payment_id``.
 
-        ``idempotency_key`` names this one refund attempt: asking again
-        with the same key must not refund twice. A provider whose refund
-        call cannot honour one does not send it.
+        ``idempotency_key`` names this one refund attempt and is sent to
+        the provider, which must hand back the refund it already made when
+        asked again with the same key: a refund whose answer was lost is
+        retried under its key (``RefundService``), never as a new refund.
 
         True only for a refund the provider accepted. The data then carries
         ``refund_id`` and ``amount``, the decimal string it paid back; a
@@ -359,7 +354,6 @@ class StripePaymentProvider(PaymentProvider):
     supports_payment_intent: ClassVar[bool] = True
     supports_hosted_checkout: ClassVar[bool] = True
     supports_delegated_payment: ClassVar[bool] = True
-    idempotent_refunds: ClassVar[bool] = True
     refunds_carry_attempt: ClassVar[bool] = True
 
     @classmethod
@@ -1832,12 +1826,18 @@ class VivaWalletPaymentProvider(PaymentProvider):
         with ``Success`` true and ``ErrorCode`` 0 counts, and its
         ``TransactionId`` (the refund transaction) is the refund id.
 
-        ``idempotency_key`` is not sent: ``DELETE /api/transactions/{id}``
-        has no such parameter (Viva's ``idempotencyKey`` belongs to the
-        ``/acquiring/v1/transactions/{id}`` route). Viva refuses a refund
-        above what is left on the payment, which is what stops a repeated
-        call from refunding twice, and the ledger's unique constraint on
-        the refund transaction id stops it being recorded twice.
+        ``idempotency_key`` goes out as ``idempotencyKey`` ("idempotent
+        behaviour for all calls with the same key", Viva's payment-api.yaml).
+        Measured in Viva's demo environment on 2026-12-06: a second call
+        with the same key answered the first refund's ``TransactionId``
+        and made no second reversal; another key, or none, made a new one.
+        Viva replays a refusal under its key too, which is harmless: a
+        refused attempt is never called again, and a new request gets a new
+        key. How long Viva keeps a key is not documented, so an overdue
+        attempt is looked up instead of called again
+        (``RefundAttempt.is_overdue``). Viva also refuses a refund above
+        what is left on the payment, and the ledger's unique constraint on
+        the refund transaction id keeps a refund from being recorded twice.
 
         Only a request that may have reached Viva has an unknown outcome.
         One that was never sent (the store has no Merchant ID and API Key,
@@ -1862,7 +1862,10 @@ class VivaWalletPaymentProvider(PaymentProvider):
             response = requests.delete(
                 f"{self.transactions_url}/api/transactions/{payment_id}",
                 headers={"Authorization": authorization},
-                params={"amount": round(refund_amount * 100)},
+                params={
+                    "amount": round(refund_amount * 100),
+                    "idempotencyKey": idempotency_key,
+                },
                 timeout=30,
             )
             response.raise_for_status()

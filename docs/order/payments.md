@@ -149,11 +149,18 @@ it books nothing and calls `PaymentReviewService.report_payment_without_order`.
   answer by then and redelivers nothing, so the task retries a transient mail
   error itself (`MAIL_TRANSIENT_ERRORS`). It re-checks that no order carries
   the intent, takes the claim on the intent id (`cache.add`,
-  `PAYMENT_WITHOUT_ORDER_CLAIM_KEY` in `src/order/payments/payment_review.py`, a week), sends
+  `PAYMENT_WITHOUT_ORDER_CLAIM_KEY` in `src/order/payments/payment_review.py`,
+  a week), whose value is the task's own id, sends
   `ops.payment_without_order` (declared in `src/order/emails.py`, listed in
   [the email types](../emails/types.md)), and gives the claim back when the
-  send fails, so the retry sends. Alerts once per intent however many copies
-  run (a redelivery, the polled path, a retry).
+  send fails, so the retry sends. Each redelivery of Stripe's event queues a
+  NEW task (a new id) and no order carries a marker for the intent, so the
+  claim is what stands a second task down. A claim held by the SAME task id
+  is a copy of that task (its retry, or the message delivered again after a
+  worker was killed mid-send, which leaves the claim and no mail): it sends,
+  and the mail pipeline's delivery record (`emails.log.delivering`, keyed on
+  the task id) keeps a copy that already sent from sending twice. Alerts once
+  per intent however many copies run (a redelivery, the polled path, a retry).
 - **Never for** a gift-card purchase's intent (the handler resolves those
   first and stops), nor one an order carries or is bound to (Checkout
   Session, agent).
@@ -168,11 +175,15 @@ it books nothing and calls `PaymentReviewService.report_payment_without_order`.
   receivers live in `src/order/signals/handlers.py` (any provider settles
   through them, Stripe and Viva alike, so they are not in the Stripe module)
   and queue `order.tasks.alert_payment_after_cancel_task` /
-  `alert_payment_mismatch_task` with `dispatch_on_commit`. The task takes the
-  claim (`PAYMENT_AFTER_CANCEL_CLAIM_KEY`, `PAYMENT_MISMATCH_CLAIM_KEY` per
-  order and payment, a week) before the send and gives it back when the send
-  fails, so the retry on a transient mail error sends and a copy of the task
-  sends nothing. A mismatch's amounts travel as JSON
+  `alert_payment_mismatch_task` with `dispatch_on_commit`. The task takes no
+  claim: copies of the task (a retry, a message delivered again after a worker
+  was lost) send once through the mail pipeline's delivery record
+  (`emails.log.delivering`, which keys the delivery on the task id and skips
+  one its `EmailLog` row says was sent), and the settlement's own marker
+  (`metadata["payment_after_cancel"]`, `MISMATCH_ALERTED_PAYMENTS_KEY`),
+  committed with it, stops a second dispatch for the same payment, so a
+  transient mail error is retried and a worker killed mid-send loses nothing.
+  A mismatch's amounts travel as JSON
   (`amount_to_task_argument`: money keeps its currency and is formatted where
   the mail renders).
 - **At once.** Every intent of ours is opened for an order that already

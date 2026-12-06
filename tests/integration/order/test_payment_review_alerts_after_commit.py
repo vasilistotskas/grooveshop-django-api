@@ -6,9 +6,10 @@ payment handler's transaction, which holds the cart and order row locks. They
 used to send the ops mail there: the transport's latency held the locks, a
 failed send was swallowed, and a rollback after the send undid the metadata
 marker while the mail stayed sent, so the redelivery mailed again. Now the
-service sends a signal, its receiver queues a task after the commit, and the
-task claims the payment before it sends, as the payment-without-order alert
-does (``test_stripe_order_first.py``).
+service sends a signal and its receiver queues a task after the commit. The
+task sends through the mail pipeline, which keys the delivery on the task id,
+so copies of one task send once; a second dispatch for the same payment never
+happens, because the settlement committed a marker a redelivery finds.
 """
 
 from __future__ import annotations
@@ -25,23 +26,26 @@ from unittest.mock import patch
 
 import pytest
 from celery.exceptions import Retry
-from django.core import cache as django_cache
+from django.core import mail
 from django.db import connection, transaction
 from djmoney.money import Money
 
+from emails.models import EmailLog
+from emails.status import Status
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models.order import Order
-from order.payments.payment_review import (
-    PAYMENT_AFTER_CANCEL_CLAIM_KEY,
-    PAYMENT_MISMATCH_CLAIM_KEY,
-    PaymentReviewService,
-)
+from order.payments.payment_review import PaymentReviewService
 from order.tasks.email import (
     alert_payment_after_cancel_task,
     alert_payment_mismatch_task,
 )
 from tests.utils.dispatch import apply_in
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_tenant,
+    unbind_store_tenant,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -58,11 +62,10 @@ EXPECTED = Money(Decimal("45.50"), "EUR")
 @dataclass(frozen=True)
 class Alert:
     """One of the two alerts: how to raise it for a payment, the task that
-    sends it, the mail it sends and the claim it takes."""
+    sends it and the mail it sends."""
 
     task: Any
     email_type: str
-    claim: Callable[[Order, str], str]
     settle: Callable[[Order, str], None]
     make_order: Callable[[], Any]
 
@@ -87,9 +90,6 @@ ALERTS = {
     "payment_after_cancel": Alert(
         task=alert_payment_after_cancel_task,
         email_type="ops.payment_after_cancel",
-        claim=lambda order, payment_id: PAYMENT_AFTER_CANCEL_CLAIM_KEY.format(
-            payment_id=payment_id
-        ),
         settle=lambda order, payment_id: (
             PaymentReviewService.record_payment_after_cancel(
                 order, payment_id=payment_id, payment_method="stripe"
@@ -100,9 +100,6 @@ ALERTS = {
     "payment_mismatch": Alert(
         task=alert_payment_mismatch_task,
         email_type="ops.payment_mismatch",
-        claim=lambda order, payment_id: PAYMENT_MISMATCH_CLAIM_KEY.format(
-            order_id=order.id, payment_id=payment_id
-        ),
         settle=lambda order, payment_id: (
             PaymentReviewService.flag_payment_mismatch(
                 order,
@@ -216,7 +213,7 @@ class TestTheAlertWaitsForTheCommit:
         assert queued.call_args.kwargs["kwargs"]["payment_id"] == payment_id
 
         with patch(SEND_EMAIL) as sent:
-            assert _run_task(alert, queued).result is True
+            assert _run_task(alert, queued).result is None
 
         sent.assert_called_once()
         email_type, message = sent.call_args.args
@@ -283,37 +280,62 @@ class TestTheMismatchAmountsKeepTheirCurrency:
         assert sent.call_args.args[1].observed == "12 (no currency stated)"
 
 
-class TestTheTaskClaimsThePayment:
+@pytest.fixture
+def store():
+    """A bound store with an inbox for its operators, and every gate open:
+    the mail goes through the real ``send_email`` to the test outbox."""
+    previous = bind_store_tenant(
+        store_tenant("payment_alerts", default_locale="en")
+    )
+    mail.outbox.clear()
+    with patch(
+        "emails.recipients.store_operator_addresses",
+        return_value=["owner@store.test"],
+    ):
+        yield
+    unbind_store_tenant(previous)
+    mail.outbox.clear()
+
+
+@pytest.mark.usefixtures("store", "open_email_gates")
+class TestCopiesOfTheTaskSendOnce:
     def _queue(self, alert, capture):
         order = alert.make_order()
-        payment_id = _payment_id()
         with (
             patch.object(alert.task, "apply_async") as queued,
             capture(execute=True),
         ):
-            _settle_in_a_transaction(alert, order, payment_id)
-        return order, payment_id, queued
+            _settle_in_a_transaction(alert, order, _payment_id())
+        mail.outbox.clear()
+        return queued
 
-    def test_a_copy_of_the_task_sends_nothing(
+    @staticmethod
+    def _apply(alert, queued, task_id: str):
+        kwargs = json.loads(json.dumps(queued.call_args.kwargs["kwargs"]))
+        return alert.task.apply(kwargs=kwargs, task_id=task_id, throw=True)
+
+    def test_copies_of_one_task_send_once(
         self, alert, django_capture_on_commit_callbacks
     ):
-        _order, _payment, queued = self._queue(
-            alert, django_capture_on_commit_callbacks
-        )
+        queued = self._queue(alert, django_capture_on_commit_callbacks)
 
-        with patch(SEND_EMAIL) as sent:
-            first = _run_task(alert, queued)
-            second = _run_task(alert, queued)
+        self._apply(alert, queued, "one-dispatch")
+        assert len(mail.outbox) == 1, "the task mailed nobody: no proof"
+        self._apply(alert, queued, "one-dispatch")
 
-        sent.assert_called_once()
-        assert (first.result, second.result) == (True, False)
+        assert len(mail.outbox) == 1
+        [row] = EmailLog.objects.filter(type_key=alert.email_type)
+        assert row.status == Status.SENT
 
-    def test_a_failed_send_gives_the_claim_back_and_the_retry_sends(
+        # Another id is a new dispatch, so the one-dispatch result above is
+        # the task id's doing, not a guard of the task's own.
+        self._apply(alert, queued, "another-dispatch")
+        assert len(mail.outbox) == 2
+
+    def test_a_failed_send_is_retried_and_the_retry_sends(
         self, alert, django_capture_on_commit_callbacks
     ):
-        order, payment_id, queued = self._queue(
-            alert, django_capture_on_commit_callbacks
-        )
+        queued = self._queue(alert, django_capture_on_commit_callbacks)
 
         with (
             patch(
@@ -322,28 +344,8 @@ class TestTheTaskClaimsThePayment:
             ),
             pytest.raises(Retry),
         ):
-            _run_task(alert, queued)
+            _run_task(alert, queued, task_id="one-dispatch")
         with patch(SEND_EMAIL) as sent:
-            _run_task(alert, queued)
+            _run_task(alert, queued, task_id="one-dispatch")
 
         sent.assert_called_once()
-        assert django_cache.cache.get(alert.claim(order, payment_id)) == 1
-
-    def test_the_service_raises_and_frees_the_claim_when_the_send_fails(
-        self, alert, django_capture_on_commit_callbacks
-    ):
-        order, payment_id, queued = self._queue(
-            alert, django_capture_on_commit_callbacks
-        )
-
-        with (
-            patch(
-                SEND_EMAIL,
-                side_effect=RuntimeError("the send failed"),
-            ),
-            pytest.raises(RuntimeError, match="the send failed"),
-        ):
-            alert.task.run(**queued.call_args.kwargs["kwargs"])
-
-        claim = alert.claim(order, payment_id)
-        assert django_cache.cache.add(claim, 1, 60) is True

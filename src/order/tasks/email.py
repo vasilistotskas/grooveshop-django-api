@@ -862,9 +862,10 @@ def send_shipping_notification_email(self, order_id: int) -> bool:
     autoretry_for=MAIL_TRANSIENT_ERRORS,
     retry_backoff=True,
     retry_jitter=True,
+    bind=True,
 )
 def alert_payment_without_order_task(
-    payment_id: str, amount: str, currency: str
+    self, payment_id: str, amount: str, currency: str
 ) -> bool:
     """Alert staff to a succeeded Stripe payment of the store that no order
     carries (``PaymentReviewService.report_payment_without_order``). Returns whether
@@ -873,6 +874,12 @@ def alert_payment_without_order_task(
     Queued after the webhook committed, so a mail that fails is retried
     here: Stripe has had its answer and sends nothing again. Nothing is sent
     when an order carries the payment by the time the task runs.
+
+    Each redelivery of Stripe's event queues a new task, so the alert holds a
+    claim on the payment whose value is this task's id
+    (``PaymentReviewService.alert_payment_without_order``): a copy of this
+    task goes on, the mail pipeline sends its delivery once, and another
+    task's claim stands it down.
     """
     from decimal import Decimal
 
@@ -881,7 +888,9 @@ def alert_payment_without_order_task(
     if Order.objects.all_with_deleted().filter(payment_id=payment_id).exists():
         return True
     PaymentReviewService.alert_payment_without_order(
-        payment_id, captured=Money(Decimal(amount), currency)
+        payment_id,
+        captured=Money(Decimal(amount), currency),
+        task_id=self.request.id,
     )
     return False
 
@@ -896,16 +905,17 @@ def alert_payment_without_order_task(
 )
 def alert_payment_after_cancel_task(
     order_id: int, payment_id: str, payment_method: str
-) -> bool:
+) -> None:
     """Alert staff to a charge booked on a CANCELED order
-    (``PaymentReviewService.record_payment_after_cancel``). Returns whether
-    this run sent the mail: a copy of the task for the same payment sends
-    nothing.
+    (``PaymentReviewService.record_payment_after_cancel``).
 
     Queued after the settlement committed, so a mail that fails is retried
-    here, and a settlement that rolled back queued nothing.
+    here, and a settlement that rolled back queued nothing. Copies of the
+    task (a retry, a message delivered again) send once through the mail
+    pipeline's delivery record, keyed on the task id; the settlement's
+    metadata marker stops a second dispatch.
     """
-    return PaymentReviewService.alert_payment_after_cancel(
+    PaymentReviewService.alert_payment_after_cancel(
         order_id, payment_id=payment_id, payment_method=payment_method
     )
 
@@ -924,21 +934,22 @@ def alert_payment_mismatch_task(
     provider: str,
     observed: str | dict[str, str],
     expected: dict[str, str],
-) -> bool:
+) -> None:
     """Alert staff to a confirmed charge that does not match its order
-    (``PaymentReviewService.flag_payment_mismatch``). Returns whether this
-    run sent the mail: a copy of the task for the same payment sends
-    nothing.
+    (``PaymentReviewService.flag_payment_mismatch``).
 
     ``observed`` and ``expected`` arrive as
     ``amount_to_task_argument`` made them. Queued after the settlement
     committed, so a mail that fails is retried here, and a settlement that
-    rolled back queued nothing.
+    rolled back queued nothing. Copies of the task send once through the
+    mail pipeline's delivery record, keyed on the task id; the settlement's
+    payment marker (``MISMATCH_ALERTED_PAYMENTS_KEY``) stops a second
+    dispatch.
     """
     expected_amount = amount_from_task_argument(expected)
     if isinstance(expected_amount, str):
         raise TypeError("A payment mismatch's expected amount is money")
-    return PaymentReviewService.alert_payment_mismatch(
+    PaymentReviewService.alert_payment_mismatch(
         order_id,
         payment_id=payment_id,
         provider=provider,

@@ -3,9 +3,9 @@
 ``PaymentReviewService`` records a charge that arrives after a cancel or
 does not match its order, and pages staff about a charge no order carries.
 Each ends in an ``ops.payment_*`` mail, sent by a task queued after the
-caller's transaction commits and claimed once per payment, never by the
-caller. ``PaymentSettlementService`` and the provider settlement modules
-call it for the parts every provider shares.
+caller's transaction commits, never by the caller. ``PaymentSettlementService``
+and the provider settlement modules call it for the parts every provider
+shares.
 """
 
 from __future__ import annotations
@@ -36,20 +36,13 @@ from order.signals import (
 
 logger = logging.getLogger(__name__)
 
-#: How long a claim made by one of the payment alerts below stands. Stripe
-#: redelivers an event for three days at most; the claim outlives that.
-PAYMENT_ALERT_CLAIM_TTL = 7 * 24 * 60 * 60
-
 #: The claim that makes the payment-without-order alert once per payment
-#: (``PaymentReviewService.alert_payment_without_order``).
+#: (``PaymentReviewService.alert_payment_without_order``); its value is the
+#: id of the task that holds it.
 PAYMENT_WITHOUT_ORDER_CLAIM_KEY = "order:payment_without_order:{payment_id}"
-#: The claim of the payment-after-cancel alert
-#: (``PaymentReviewService.alert_payment_after_cancel``).
-PAYMENT_AFTER_CANCEL_CLAIM_KEY = "order:payment_after_cancel:{payment_id}"
-#: The claim of the payment-mismatch alert, per order too: a provider id
-#: names one payment, which belongs to one order
-#: (``PaymentReviewService.alert_payment_mismatch``).
-PAYMENT_MISMATCH_CLAIM_KEY = "order:payment_mismatch:{order_id}:{payment_id}"
+#: How long that claim stands. Stripe redelivers an event for three days at
+#: most; the claim outlives that.
+PAYMENT_WITHOUT_ORDER_CLAIM_TTL = 7 * 24 * 60 * 60
 
 
 def amount_to_task_argument(value: Money | str) -> str | dict[str, str]:
@@ -288,40 +281,64 @@ class PaymentReviewService:
 
     @classmethod
     def alert_payment_without_order(
-        cls, payment_id: str, *, captured: Money
+        cls, payment_id: str, *, captured: Money, task_id: str
     ) -> None:
         """Page staff once about a confirmed Stripe payment no order
         carries: the customer was charged for nothing that will ship.
 
-        Once per payment: the claim on ``payment_id`` is taken before the
-        send (``cache.add`` is atomic), so a repeat of the task alerts
-        once. A send that fails gives the claim back and raises, so the
-        task's retry sends. Run by the task, never inside a webhook.
+        Each redelivery of Stripe's event queues a NEW task (a new id) and
+        no order carries a marker for this payment, so the payment is
+        claimed: ``cache.add`` of *payment_id* with the value *task_id* is
+        atomic, and another task's claim stands the send down. A copy of
+        the SAME task (its retry, or the message delivered again after a
+        worker was killed mid-send) finds its own id on the claim and goes
+        on: the mail pipeline sends one delivery once, keyed on the task id
+        (``emails.log.delivering``). A send that fails gives the claim back
+        and raises, so the task's retry sends. Run by the task, never
+        inside a webhook.
         """
-        cls._send_once(
-            PAYMENT_WITHOUT_ORDER_CLAIM_KEY.format(payment_id=payment_id),
-            "ops.payment_without_order",
-            PaymentWithoutOrder(
-                payment_id=payment_id,
-                provider=StripePaymentProvider.code,
-                amount=captured,
-            ),
-        )
+        claim = PAYMENT_WITHOUT_ORDER_CLAIM_KEY.format(payment_id=payment_id)
+        claims = django_cache.cache
+        if (
+            not claims.add(claim, task_id, PAYMENT_WITHOUT_ORDER_CLAIM_TTL)
+            and claims.get(claim) != task_id
+        ):
+            return
+        try:
+            send.send_email(
+                "ops.payment_without_order",
+                PaymentWithoutOrder(
+                    payment_id=payment_id,
+                    provider=StripePaymentProvider.code,
+                    amount=captured,
+                ),
+            )
+        except BaseException:
+            try:
+                claims.delete(claim)
+            except Exception:
+                # The send's error is the one the task retries on.
+                logger.exception(
+                    "Could not release the payment-without-order claim for %s",
+                    payment_id,
+                )
+            raise
 
-    @classmethod
+    @staticmethod
     def alert_payment_after_cancel(
-        cls, order_id: int, *, payment_id: str, payment_method: str
-    ) -> bool:
-        """Page staff once about a charge booked on a CANCELED order
-        (``record_payment_after_cancel``). Returns whether this run sent.
+        order_id: int, *, payment_id: str, payment_method: str
+    ) -> None:
+        """Page staff about a charge booked on a CANCELED order
+        (``record_payment_after_cancel``).
 
-        Claimed per payment and given back when the send fails, exactly as
-        ``alert_payment_without_order``. Run by
-        ``order.tasks.alert_payment_after_cancel_task``, never inside a
-        settlement.
+        Run by ``order.tasks.alert_payment_after_cancel_task``, never inside
+        a settlement. Copies of the task send once: the mail pipeline keys
+        the delivery on the task id (``emails.log.delivering``) and skips one
+        its ``EmailLog`` row says was sent. A second dispatch for the same
+        payment never happens: the settlement committed
+        ``metadata["payment_after_cancel"]``, which a redelivery finds.
         """
-        return cls._send_once(
-            PAYMENT_AFTER_CANCEL_CLAIM_KEY.format(payment_id=payment_id),
+        send.send_email(
             "ops.payment_after_cancel",
             PaymentAfterCancel(
                 order_id=order_id,
@@ -330,28 +347,26 @@ class PaymentReviewService:
             ),
         )
 
-    @classmethod
+    @staticmethod
     def alert_payment_mismatch(
-        cls,
         order_id: int,
         *,
         payment_id: str,
         provider: str,
         observed: Money | str,
         expected: Money,
-    ) -> bool:
-        """Page staff once about a charge that does not match its order
-        (``flag_payment_mismatch``). Returns whether this run sent.
+    ) -> None:
+        """Page staff about a charge that does not match its order
+        (``flag_payment_mismatch``).
 
-        Claimed per order and payment, and given back when the send fails,
-        exactly as ``alert_payment_without_order``. Run by
-        ``order.tasks.alert_payment_mismatch_task``, never inside a
-        settlement.
+        Run by ``order.tasks.alert_payment_mismatch_task``, never inside a
+        settlement. Copies of the task send once through the mail
+        pipeline's delivery record, as ``alert_payment_after_cancel``; a
+        second dispatch for the same payment never happens: the settlement
+        committed the payment in ``MISMATCH_ALERTED_PAYMENTS_KEY``, which a
+        redelivery finds.
         """
-        return cls._send_once(
-            PAYMENT_MISMATCH_CLAIM_KEY.format(
-                order_id=order_id, payment_id=payment_id
-            ),
+        send.send_email(
             "ops.payment_mismatch",
             PaymentMismatch(
                 order_id=order_id,
@@ -361,30 +376,3 @@ class PaymentReviewService:
                 expected=expected,
             ),
         )
-
-    @staticmethod
-    def _send_once(
-        claim: str,
-        email_type: str,
-        alert: PaymentAfterCancel | PaymentMismatch | PaymentWithoutOrder,
-    ) -> bool:
-        """Send *alert* unless another run holds the claim; True when sent.
-
-        ``cache.add`` is atomic, so two runs for the same claim send once.
-        A send that fails gives the claim back and raises, so the task's
-        retry sends.
-        """
-        if not django_cache.cache.add(claim, 1, PAYMENT_ALERT_CLAIM_TTL):
-            return False
-        try:
-            send.send_email(email_type, alert)
-        except BaseException:
-            try:
-                django_cache.cache.delete(claim)
-            except Exception:
-                # The send's error is the one the task retries on.
-                logger.exception(
-                    "Could not release the claim %s of a payment alert", claim
-                )
-            raise
-        return True

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from rest_framework.test import APIRequestFactory
 
 from core.api.throttling import UserOrIpRateThrottle
@@ -46,8 +47,6 @@ def _request(user=None):
     # plain HttpRequest, so an unauthenticated caller is spelled with
     # AnonymousUser rather than None.
     if user is None:
-        from django.contrib.auth.models import AnonymousUser
-
         request.user = AnonymousUser()
     return request
 

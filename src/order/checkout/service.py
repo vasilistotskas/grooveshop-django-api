@@ -57,6 +57,7 @@ from order.exceptions import (
     OrderServiceError,
     OrderTotalChangedError,
     ProductNotFoundError,
+    ShippingAddressRefusedError,
     ShippingPriceUnresolvedError,
     StockReservationError,
     UnpaidOrderLimitError,
@@ -829,7 +830,12 @@ class CheckoutService:
                 raise CartNotReadyError.from_validation(validation_result)
 
             # Step 2: Validate shipping address
-            cls.validate_shipping_address(shipping_address, pay_way=pay_way)
+            try:
+                cls.validate_shipping_address(shipping_address, pay_way=pay_way)
+            except ValidationError as e:
+                raise ShippingAddressRefusedError.from_validation_error(
+                    e
+                ) from e
 
             # Step 2.3: An online order holds its stock until it is paid
             # or auto-canceled; bound how many one customer can hold.

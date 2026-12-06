@@ -11,6 +11,7 @@ import uuid
 
 import pytest
 from celery.app.task import Context
+from django.contrib import admin as django_admin
 from django.test import RequestFactory
 from django_celery_results.models import TaskResult
 from django_tenants.utils import get_public_schema_name
@@ -130,8 +131,6 @@ def test_the_filter_offers_every_store_and_the_platform(stores):
 
 def test_a_store_host_does_not_serve_the_page(rows):
     """A store owner never sees any store's failures."""
-    from django.contrib import admin as django_admin
-
     model_admin = django_admin.site._registry[TaskResult]
     request = RequestFactory().get("/admin/")
     request.tenant = _Schema("alpha_store")

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import qrcode
+import qrcode.image.svg
+
 
 def qr_svg(url: str) -> str:
     """Inline SVG QR code for ``url``.
@@ -9,9 +12,6 @@ def qr_svg(url: str) -> str:
     and no PIL dependency on the render path. Returns an ``<svg>``
     string safe to drop into a template via ``|safe``.
     """
-    import qrcode
-    import qrcode.image.svg
-
     qr = qrcode.QRCode(
         image_factory=qrcode.image.svg.SvgPathImage,
         box_size=10,

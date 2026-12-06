@@ -30,6 +30,8 @@ from order.serializers.item import (
 )
 from tenant.membership import is_store_staff
 
+logger = logging.getLogger(__name__)
+
 serializers_config: SerializersConfig = {
     **crud_config(
         list=OrderItemSerializer,
@@ -153,52 +155,25 @@ class OrderItemViewSet(BaseModelViewSet):
         reason = serializer.validated_data.get("reason", "")
 
         try:
-            # Restock FIRST, then record why. Writing the reason up front
-            # left "Restock reason: ..." on an item whose restock then
-            # failed validation, so the notes claimed a restock that never
-            # happened.
             order_item.refund(
                 quantity, performed_by=request.user, reason=reason
             )
-
-            if reason:
-                notes = order_item.notes or ""
-                order_item.notes = f"{notes}\nRestock reason: {reason}".strip()
-                order_item.save(update_fields=["notes"])
-
-            response_data = {
-                "detail": _("The returned units were restocked."),
-                "item": order_item,
-            }
-
-            response_serializer_class = self.get_response_serializer()
-            response_serializer = response_serializer_class(response_data)
-            return Response(response_serializer.data, status=status.HTTP_200_OK)
-
         except ValidationError as e:
-            logger = logging.getLogger(__name__)
-
-            logger.error(
-                f"Validation error during restock: {e!s}",
+            logger.info(
+                "Validation error during restock: %s",
+                e,
                 extra={
                     "order_item_id": order_item.id,
                     "user_id": request.user.id,
                 },
             )
             raise DRFValidationError({"detail": " ".join(e.messages)}) from e
-        except Exception as e:
-            logger = logging.getLogger(__name__)
-            logger.error(
-                f"Error restocking order item: {e!s}",
-                extra={
-                    "order_item_id": order_item.id,
-                    "user_id": request.user.id,
-                },
-            )
-            raise DRFValidationError(
-                {
-                    "detail": _(
-                        "An error occurred while restocking the item. Please try again later."
-                    )
-                }
-            ) from e
+
+        response_data = {
+            "detail": _("The returned units were restocked."),
+            "item": order_item,
+        }
+
+        response_serializer_class = self.get_response_serializer()
+        response_serializer = response_serializer_class(response_data)
+        return Response(response_serializer.data, status=status.HTTP_200_OK)

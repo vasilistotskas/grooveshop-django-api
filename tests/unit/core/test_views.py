@@ -1,10 +1,17 @@
 import json
+import os
+import tempfile
 from unittest.mock import patch
 
+from allauth.headless.mfa.views import ManageTOTPView
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.http import HttpResponse, JsonResponse
 from django.test import RequestFactory, TestCase, override_settings
+from django.views import View
 
 from core.views import (
     HomeView,
@@ -85,8 +92,6 @@ class TestHomeView(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_view_inheritance(self):
-        from django.views import View
-
         self.assertTrue(issubclass(HomeView, View))
 
     def test_get_method_context(self):
@@ -166,8 +171,6 @@ class TestUploadImage(TestCase):
         )
 
     def test_valid_file_extensions(self):
-        import tempfile
-
         valid_extensions = ["jpg", "jpeg", "png", "gif"]
 
         for ext in valid_extensions:
@@ -185,7 +188,7 @@ class TestUploadImage(TestCase):
                 request.FILES["file"] = test_file
 
                 # Mock ImageUploadForm to bypass PIL validation on fake content
-                with patch("core.forms.ImageUploadForm") as MockForm:
+                with patch("core.views.ImageUploadForm") as MockForm:
                     mock_instance = MockForm.return_value
                     mock_instance.is_valid.return_value = True
                     mock_instance.cleaned_data = {"file": test_file}
@@ -212,7 +215,7 @@ class TestUploadImage(TestCase):
         request = self.factory.post("/upload_image/", {"file": test_file})
         request.user = self.superuser
         request.FILES["file"] = test_file
-        with patch("core.forms.ImageUploadForm") as MockForm:
+        with patch("core.views.ImageUploadForm") as MockForm:
             mock_instance = MockForm.return_value
             mock_instance.is_valid.return_value = True
             mock_instance.cleaned_data = {"file": test_file}
@@ -233,12 +236,6 @@ class TestUploadImage(TestCase):
         The location is the storage URL as is, in every mode:
         ``MEDIA_URL`` is absolute with and without ``DEBUG``, so a
         prefix would double the host."""
-        import os
-        import tempfile
-
-        from django.conf import settings
-        from django.db import connection
-
         for debug in (True, False):
             with (
                 self.subTest(debug=debug),
@@ -261,8 +258,6 @@ class TestUploadImage(TestCase):
         """The storage backend generates an alternative name on
         collision — two uploads of the same filename must not overwrite
         each other and must return distinct locations."""
-        import tempfile
-
         with tempfile.TemporaryDirectory() as media_root:
             with override_settings(MEDIA_ROOT=media_root):
                 first = json.loads(
@@ -279,10 +274,6 @@ class TestUploadImage(TestCase):
         """A hostile filename that survives sanitization must still be
         rejected by the storage backend (SuspiciousFileOperation) rather
         than escaping MEDIA_ROOT."""
-        import tempfile
-
-        from django.core.exceptions import SuspiciousFileOperation
-
         with tempfile.TemporaryDirectory() as media_root:
             with override_settings(MEDIA_ROOT=media_root):
                 with self.assertRaises(SuspiciousFileOperation):
@@ -298,8 +289,6 @@ class TestManageTOTPSvgView(TestCase):
         self.view = ManageTOTPSvgView()
 
     def test_view_inheritance(self):
-        from allauth.headless.mfa.views import ManageTOTPView
-
         self.assertTrue(issubclass(ManageTOTPSvgView, ManageTOTPView))
 
 

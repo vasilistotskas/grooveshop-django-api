@@ -64,22 +64,26 @@ refunded, payment by payment) and:
 docs.stripe.com/api/idempotent_requests). The attempt's key is what the
 provider receives. Stripe keeps the first answer for a key for at least 24
 hours and answers a repeat of the same request with it instead of refunding
-twice; `StripePaymentProvider.idempotent_refunds` says so. A request that
+twice. Viva does the same for `idempotencyKey` on its cancel call (measured in
+its demo environment on 2026-12-06: a repeated key answered the first refund's
+`TransactionId` and made no second reversal); how long it keeps a key is not
+documented. Every provider's `refund_payment` must honour its key. A request that
 matches a live pending attempt (the same amount, or a refund of everything once
 the attempts hold everything that was left: a double click, a retry after a
 crash or a timeout) reuses that attempt and its key, so Stripe hands back the
-refund it made and the retry records it once. Viva's cancel call takes no key
-(`idempotent_refunds` is False), so a provider like it is NEVER asked twice for
-one refund: an answer that was lost cannot be told from a refund never made,
-and the request is refused with "its result is not known yet"; Viva's 1797
-webhook books the refund and settles the attempt. Cash shares are not attempts
+refund it made and the retry records it once. An overdue attempt (past
+`REFUND_RECONCILE_AFTER_MINUTES`) is never called again: the provider may
+have forgotten its key, so the reconciliation looks it up (or Viva's 1797
+webhook books it) and staff record what stays unknown. Cash shares are not attempts
 to resume: their `repayment_reference` is their key. A different amount is its
 own refund under its own key. **What each outcome does to the attempt**: a
 refusal (`success` false without `outcome_unknown`: Stripe 4xx,
 `Success: false` from Viva, or a request never sent: a Viva store without the
 Merchant ID and API Key, which `VivaWalletPaymentProvider.has_basic_credentials`
 checks before sending, or a connection that timed out before it was made) marks
-it `DECLINED` and frees its amount; an **unknown outcome** (`outcome_unknown` in
+it `DECLINED` and frees its amount. A request never sent (`not_sent`) refuses
+only a first attempt: on a resumed one the earlier request may have refunded,
+so it counts as an unknown outcome (`RefundService._unsent_on_resume`); an **unknown outcome** (`outcome_unknown` in
 the answer, only for a request that may have reached the provider: a read
 timeout, a dropped connection, a 5xx, or Viva accepting without a `TransactionId`, which cannot be
 booked under an id the 1797 would not repeat) keeps it `PENDING`, because the
@@ -205,8 +209,10 @@ always names an amount (a full refund is the ledger's remainder, never "ask
 Viva what it captured"). HTTP 2xx is not success: Viva
 reports refusals in a 200 body, so only `Success` true with `ErrorCode` 0
 counts, and the body's `TransactionId` (the refund transaction) is the ledger's
-reference for the refund. `DELETE /api/transactions/{id}` has no idempotency
-parameter (Viva's `idempotencyKey` is on the `/acquiring/v1/transactions/{id}`
-route), so none is sent; Viva refuses a refund above what is left on the
+reference for the refund. The attempt's key goes out as `idempotencyKey`
+("idempotent behaviour for all calls with the same key", Viva's
+`payment-api.yaml`), so a repeat returns the refund already made; Viva replays
+a refusal under its key too, which never matters because a refused attempt is
+not called again. Viva also refuses a refund above what is left on the
 payment, and the ledger's unique constraint on the refund transaction id keeps
 it from being recorded twice.

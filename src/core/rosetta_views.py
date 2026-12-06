@@ -27,6 +27,8 @@ import logging
 from django.utils.functional import cached_property
 from rosetta.views import TranslationFormView
 
+from core.models import Translation
+
 logger = logging.getLogger(__name__)
 
 
@@ -47,8 +49,6 @@ class DBBackedTranslationFormView(TranslationFormView):
         language_code = self.kwargs.get("lang_id")
         if not language_code:
             return po
-
-        from core.models import Translation
 
         # Fetch every DB row for the language in one query and index by
         # (msgid, plural_index) so the entry walk is O(N_entries).

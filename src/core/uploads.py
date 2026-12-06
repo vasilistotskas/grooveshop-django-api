@@ -24,19 +24,17 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, Any
+from typing import IO, Any
 
 import defusedxml.ElementTree as ET
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _
 from PIL import Image, UnidentifiedImageError
+lazy from django.core.files import File
 
 from core.image_normalise import Rules, normalise
 from core.utils.image_size import displayed_size
-
-if TYPE_CHECKING:  # pragma: no cover
-    from django.core.files import File
 
 LIMITS_FILE = Path(__file__).resolve().parent / "data" / "image-limits.json"
 

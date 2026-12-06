@@ -10,6 +10,31 @@ from celery.signals import (
     task_postrun,
     task_prerun,
     worker_process_init,
+    worker_process_shutdown,
+)
+from celery.worker.control import Panel
+from django.core.cache import cache
+from django.db import close_old_connections
+
+from core.broker import (
+    BrokerBlocked,
+    PublishingTransport,
+    refuse_while_held,
+    unanswered_query,
+    waiting_through_blocks,
+)
+from core.middleware.correlation_id import (
+    get_correlation_id,
+    reset_correlation_id,
+    set_correlation_id,
+)
+
+# Lazy: ``core.celery`` is imported by ``core.__init__`` during Django startup
+# before the app registry is ready, and ``rosetta_storage`` touches models.
+lazy from core.rosetta_storage import (
+    TRANSLATION_VERSION_CACHE_KEY,
+    _reload_translations,
+    apply_db_overlay,
 )
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
@@ -24,7 +49,8 @@ _worker_translation_version: float | None = None
 
 @setup_logging.connect
 def config_loggers(*args, **kwargs):
-    from django.conf import settings  # noqa: F401
+    # Connecting a handler prevents Celery from replacing Django's logging config.
+    pass
 
 
 def _is_query(command: str) -> bool:
@@ -35,8 +61,6 @@ def _is_query(command: str) -> bool:
     ``pool_restart``, ``rate_limit``, ...) in ``celery.worker.control``;
     a name it does not know counts as a command.
     """
-    from celery.worker.control import Panel
-
     info = Panel.meta.get(command)
     return info is not None and info.type == "inspect"
 
@@ -61,8 +85,6 @@ class GrooveShopControl(Control):
     """
 
     def broadcast(self, command: str, *args: Any, **kwargs: Any) -> Any:
-        from core.broker import BrokerBlocked, unanswered_query
-
         try:
             return super().broadcast(command, *args, **kwargs)
         except BrokerBlocked:
@@ -89,8 +111,6 @@ class GrooveShopCelery(Celery):
     control_cls = "core.celery:GrooveShopControl"
 
     def connection_for_write(self, url: Any = None, **kwargs: Any) -> Any:
-        from core.broker import PublishingTransport
-
         # ``Celery.connection()`` passes ``transport`` itself, as ``None``
         # unless its caller chose one.
         kwargs["transport"] = kwargs.get("transport") or PublishingTransport
@@ -111,8 +131,6 @@ class GrooveShopCelery(Celery):
         publish, so each refusal there would cost a new connection to a
         broker short of memory.
         """
-        from core.broker import refuse_while_held, waiting_through_blocks
-
         if self.current_worker_task is not None:
             with waiting_through_blocks():
                 return super().send_task(*args, **kwargs)
@@ -138,9 +156,6 @@ def create_celery_app():
 
     tasker.autodiscover_tasks()
 
-    # Minimal connection management - let Django handle most of it
-    from celery.signals import worker_process_shutdown
-
     # ``weak=False`` on every handler below. They are closures defined
     # inside this function, so under Celery's default weak references the
     # only strong reference dies when ``create_celery_app`` returns and
@@ -155,8 +170,6 @@ def create_celery_app():
     @worker_process_init.connect(weak=False)
     def init_worker_process(**kwargs):
         """Initialize worker process with clean connections + translations."""
-        from django.db import close_old_connections
-
         # Just close any stale connections from parent process
         close_old_connections()
 
@@ -167,8 +180,6 @@ def create_celery_app():
         # English even though the Greek msgstr was in the Translation
         # table on Postgres.
         try:
-            from core.rosetta_storage import apply_db_overlay
-
             apply_db_overlay()
         except Exception as exc:
             logger.warning(
@@ -187,14 +198,6 @@ def create_celery_app():
         since the last check. No rebuild if unchanged.
         """
         global _worker_translation_version
-
-        from django.core.cache import cache
-
-        from core.rosetta_storage import (
-            TRANSLATION_VERSION_CACHE_KEY,
-            _reload_translations,
-            apply_db_overlay,
-        )
 
         try:
             remote_version = cache.get(TRANSLATION_VERSION_CACHE_KEY)
@@ -230,8 +233,6 @@ def create_celery_app():
     @worker_process_shutdown.connect(weak=False)
     def shutdown_worker_process(**kwargs):
         """Clean up when worker shuts down."""
-        from django.db import close_old_connections
-
         close_old_connections()
         logger.info("Worker process shutting down")
 
@@ -248,8 +249,6 @@ def create_celery_app():
     )
     def inject_correlation_id(headers: dict, **kwargs) -> None:
         """Stamp the outgoing task message with the current correlation id."""
-        from core.middleware.correlation_id import get_correlation_id
-
         cid = get_correlation_id()
         if cid and cid != "-":
             headers["correlation_id"] = cid
@@ -274,8 +273,6 @@ def create_celery_app():
         and prevent the correlation id from leaking into subsequent tasks
         on the same worker thread.
         """
-        from core.middleware.correlation_id import set_correlation_id
-
         cid = (task.request.headers or {}).get("correlation_id")
         if cid:
             token = set_correlation_id(cid)
@@ -290,8 +287,6 @@ def create_celery_app():
         Prevents the correlation id set in ``restore_correlation_id`` from
         leaking into the next task executed on the same worker thread.
         """
-        from core.middleware.correlation_id import reset_correlation_id
-
         token = _cid_tokens.pop(task_id, None)
         if token is not None:
             reset_correlation_id(token)

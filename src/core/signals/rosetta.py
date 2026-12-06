@@ -28,6 +28,7 @@ from django.dispatch import receiver
 from rosetta.signals import entry_changed
 from rosetta.signals import post_save as rosetta_post_save
 
+from core.models import Translation
 from core.rosetta_storage import (
     TRANSLATION_VERSION_CACHE_KEY,
     _reload_translations,
@@ -53,8 +54,6 @@ def persist_rosetta_entry_to_db(
     (pgettext) come through with an embedded "\\x04" separator; that
     format is preserved intact to match gettext's catalog key.
     """
-    from core.models import Translation
-
     entry = sender  # polib.POEntry
     msgid = entry.msgid or ""
     # An entry saved as fuzzy is a draft gettext will not serve, so the

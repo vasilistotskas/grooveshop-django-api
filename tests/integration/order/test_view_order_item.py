@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 from djmoney.money import Money
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from order.enum.status import (
     RETURN_HANDLING_STATUSES,
@@ -13,11 +13,13 @@ from order.enum.status import (
     PaymentStatus,
 )
 from order.factories.order import OrderFactory
+from order.models.item import OrderItem
 from order.models.stock_log import StockLog
 from order.serializers.item import (
     OrderItemDetailSerializer,
     OrderItemSerializer,
 )
+from order.views.item import OrderItemViewSet
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tenant.enum import TenantMembershipRole
@@ -499,3 +501,93 @@ class RestockActionTests(TestURLFixerMixin, APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_restock_action_sequential_keeps_both_notes_in_order(self):
+        self.client.force_authenticate(user=self.staff)
+        self.order.status = OrderStatus.DELIVERED.value
+        self.order.save()
+
+        first = self.client.post(
+            self.get_restock_url(self.order_item.id),
+            {"quantity": 1, "reason": "first"},
+            format="json",
+        )
+        second = self.client.post(
+            self.get_restock_url(self.order_item.id),
+            {"quantity": 1, "reason": "second"},
+            format="json",
+        )
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.order_item.refresh_from_db()
+        self.assertEqual(
+            self.order_item.notes,
+            "Restock reason: first\nRestock reason: second",
+        )
+
+    def test_restock_action_stale_copy_does_not_drop_concurrent_note(self):
+        self.client.force_authenticate(user=self.staff)
+        self.order.status = OrderStatus.DELIVERED.value
+        self.order.save()
+
+        original_get_object = OrderItemViewSet.get_object
+
+        def get_object_then_concurrent_note(view):
+            item = original_get_object(view)
+            # Simulate a concurrent restock committing its note after
+            # get_object() loaded this stale copy, before refund() locks it.
+            OrderItem.objects.filter(pk=item.pk).update(
+                notes="Restock reason: first"
+            )
+            return item
+
+        with patch.object(
+            OrderItemViewSet, "get_object", get_object_then_concurrent_note
+        ):
+            response = self.client.post(
+                self.get_restock_url(self.order_item.id),
+                {"quantity": 1, "reason": "second"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.order_item.refresh_from_db()
+        self.assertEqual(
+            self.order_item.notes,
+            "Restock reason: first\nRestock reason: second",
+        )
+
+    def test_restock_action_validation_error_logs_at_info(self):
+        self.client.force_authenticate(user=self.staff)
+        self.order.status = OrderStatus.PROCESSING.value
+        self.order.save()
+
+        with self.assertLogs("order.views.item", level="INFO") as logs:
+            response = self.client.post(
+                self.get_restock_url(self.order_item.id),
+                {"quantity": 1},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual([r.levelname for r in logs.records], ["INFO"])
+
+    def test_restock_action_unexpected_error_returns_500(self):
+        client = APIClient(raise_request_exception=False)
+        client.force_authenticate(user=self.staff)
+        self.order.status = OrderStatus.DELIVERED.value
+        self.order.save()
+
+        with patch.object(
+            OrderItem, "refund", side_effect=RuntimeError("boom")
+        ):
+            response = client.post(
+                self.get_restock_url(self.order_item.id),
+                {"quantity": 1, "reason": "Product defective"},
+                format="json",
+            )
+
+        self.assertEqual(
+            response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR
+        )

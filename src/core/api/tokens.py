@@ -14,6 +14,8 @@ from knox.settings import knox_settings
 from rest_framework import exceptions
 from rest_framework.authentication import get_authorization_header
 
+from tenant.customer_accounts import customer_accounts_on
+
 AuthToken = get_token_model()
 
 # Hard lifetime cap for Knox tokens when AUTO_REFRESH is enabled.
@@ -57,8 +59,6 @@ class BoundedTokenAuthentication(KnoxTokenAuthentication):
     customer_tokens: bool = True
 
     def authenticate(self, request):
-        from tenant.customer_accounts import customer_accounts_on
-
         if (
             self.customer_tokens
             and self._carries_my_keyword(request)
@@ -129,8 +129,6 @@ def is_auth_token_live(user_id: int, digest: str) -> bool:
     customer accounts are off. Read-only: it neither renews nor deletes
     the token.
     """
-    from tenant.customer_accounts import customer_accounts_on
-
     if not customer_accounts_on():
         return False
     auth_token = AuthToken.objects.filter(

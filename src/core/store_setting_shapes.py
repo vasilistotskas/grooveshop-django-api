@@ -33,6 +33,7 @@ from django.core.validators import RegexValidator
 from djangorestframework_camel_case.util import camelize, underscoreize
 from rest_framework import serializers
 
+from core.store_settings import DECLARED_TYPES, PUBLIC_SETTING_KEYS
 from core.utils.i18n import available_language_codes
 
 # ---------------------------------------------------------------------------
@@ -540,8 +541,6 @@ _FIELD_OVERRIDES: dict[str, Callable[[], serializers.Field]] = {
 
 
 def _scalar_names() -> tuple[str, ...]:
-    from core.store_settings import PUBLIC_SETTING_KEYS
-
     return tuple(
         sorted(
             PUBLIC_SETTING_KEYS - STRUCTURED_SETTINGS.keys() - _SERVED_ELSEWHERE
@@ -550,8 +549,6 @@ def _scalar_names() -> tuple[str, ...]:
 
 
 def _scalar_field(name: str) -> serializers.Field:
-    from core.store_settings import DECLARED_TYPES
-
     if name in _FIELD_OVERRIDES:
         return _FIELD_OVERRIDES[name]()
     return _FIELD_FOR_DECLARED_TYPE[DECLARED_TYPES[name]]()

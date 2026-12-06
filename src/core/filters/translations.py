@@ -28,13 +28,11 @@ honest negation is "no translation matches", which is ``~`` on the
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 from django.db.models import Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
-
-if TYPE_CHECKING:
-    from parler.models import TranslatableModel
+lazy from parler.models import TranslatableModel
 
 __all__ = ["any_translation", "translated_value"]
 

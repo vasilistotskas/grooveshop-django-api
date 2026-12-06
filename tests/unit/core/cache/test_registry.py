@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from django.core.exceptions import ImproperlyConfigured
 
 from core.cache.registry import (
     GROUP_LABELS,
@@ -11,6 +12,8 @@ from core.cache.registry import (
     iter_surfaces,
     register_surface,
 )
+from core.cache.surfaces import register_default_surfaces
+from pay_way import cache_surfaces
 
 
 @pytest.fixture
@@ -19,8 +22,6 @@ def empty_registry():
     yield
     _reset_for_tests()
     # Restore default surfaces so subsequent tests are unaffected.
-    from core.cache.surfaces import register_default_surfaces
-
     register_default_surfaces()
 
 
@@ -59,8 +60,6 @@ class TestRegistry:
 
 class TestCollectedSurfaces:
     def test_every_app_surface_is_registered_once(self, empty_registry):
-        from core.cache.surfaces import register_default_surfaces
-
         register_default_surfaces()
 
         codes = {s.code for s in iter_surfaces()}
@@ -73,11 +72,6 @@ class TestCollectedSurfaces:
         """The registry keeps the later of two surfaces with one code, so a
         second declaration would replace the first, and its invalidation
         wiring, in silence."""
-        from django.core.exceptions import ImproperlyConfigured
-
-        from core.cache.surfaces import register_default_surfaces
-        from pay_way import cache_surfaces
-
         # Undone inside the test: the fixture restores the registry with
         # the real declarations after it.
         with monkeypatch.context() as patched:
@@ -192,8 +186,6 @@ class TestSellerIdentityIsPurgeable:
     """
 
     def test_settings_surface_purges_the_identity_route(self):
-        from core.cache.registry import get_surface
-
         surface = get_surface("settings")
         assert any(
             "tenantLegalIdentity" in pattern
@@ -210,8 +202,6 @@ class TestSellerIdentityIsPurgeable:
         ``cache:nitro:routes:*`` matches ZERO handler keys; a pattern
         aimed at the wrong prefix purges nothing and reports success.
         """
-        from core.cache.registry import get_surface
-
         surface = get_surface("settings")
         identity = [
             p for p in surface.nuxt_patterns if "tenantLegalIdentity" in p

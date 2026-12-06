@@ -22,9 +22,12 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
+from pathlib import Path
 
 import pytest
 
+import settings.logging
 from core.logging import JsonFormatter
 
 CONTEXT = {
@@ -60,8 +63,6 @@ class TestOneLineOneObject:
         try:
             raise ValueError("boom")
         except ValueError:
-            import sys
-
             record = _record("release failed", exc_info=sys.exc_info())
 
         line = _emit(record)
@@ -206,10 +207,6 @@ class TestProductionWiring:
 
     @staticmethod
     def _settings_source() -> str:
-        from pathlib import Path
-
-        import settings.logging
-
         return Path(settings.logging.__file__).read_text(encoding="utf-8")
 
     def test_the_json_formatter_is_the_class(self):

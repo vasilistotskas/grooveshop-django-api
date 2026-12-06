@@ -9,6 +9,7 @@ import hashlib
 import logging
 from collections.abc import Callable
 
+from django.conf import settings as django_settings
 from django.http import HttpRequest, HttpResponse
 
 logger = logging.getLogger(__name__)
@@ -27,8 +28,6 @@ class StripeWebhookDebugMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
-        from django.conf import settings as django_settings
-
         debug_active = django_settings.DEBUG or getattr(
             django_settings, "STRIPE_WEBHOOK_DEBUG", False
         )

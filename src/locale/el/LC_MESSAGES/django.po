@@ -18580,6 +18580,10 @@ msgstr "τελευταία κίνηση"
 msgid "limit must be an integer between 1 and %(max)d."
 msgstr "Το limit πρέπει να είναι ακέραιος μεταξύ 1 και %(max)d."
 
+#, python-format
+msgid "locale must be one of: %(served)s."
+msgstr "Το locale πρέπει να είναι ένα από: %(served)s."
+
 msgctxt "chart bucket"
 msgid "month"
 msgstr "μήνα"

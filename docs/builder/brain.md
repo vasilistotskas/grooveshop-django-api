@@ -75,7 +75,7 @@ touching Meilisearch.
 |---|---|
 | `q` | Required, stripped, at most 200 characters (`400 invalid_brain_search`, `param: "q"`). Shorter than `BUILDER_BRAIN_SEARCH_MIN_CHARS` (2) returns empty results without calling Meilisearch. |
 | `kinds` | Optional comma-separated subset of `product`, `blogPost`, `page`, `contentPage` (duplicates collapsed; unknown value is `400 invalid_brain_search`, `param: "kinds"`). All when omitted. |
-| `locale` | Optional, via `builder.localization.requested_locale`. Unknown or omitted uses the store's default language. |
+| `locale` | Optional, via `builder.localization.requested_locale`. Unknown or omitted falls back to the platform default language (`PARLER_DEFAULT_LANGUAGE_CODE`), not the store's own default (#946). |
 | `limit` | Optional integer `1..BUILDER_BRAIN_SEARCH_MAX_LIMIT` (default 5, max 10; invalid is `400 invalid_brain_search`, `param: "limit"`). |
 
 Response: `{kinds: [...], results: [{kind, ref: {kind, id}, title, snippet, locale, source?}]}`
@@ -115,7 +115,7 @@ switched off.
 |---|---|
 | `product` | Optional positive product id (`400 invalid_review_summary`, `param: "product"`). A product outside `references.VISIBLE[PRODUCT]` answers `404`. |
 | `q` | Optional case-insensitive substring of the comment, 2–200 characters (`400 invalid_review_summary`, `param: "q"`). Queries containing a phone number or email address (`core.utils.redaction.contains_contact_details`) are refused with `400 invalid_review_summary`, `param: "q"`. |
-| `locale` | Optional language code (`resolve_locale`) filtering both totals and excerpts. Omitted means every language. |
+| `locale` | Optional language code filtering both totals and excerpts, matched after trimming and lower-casing. Must be one the store serves (`Tenant.served_locales`: `available_locales`, or the default language alone); anything else is `400 invalid_review_summary`, `param: "locale"`. Not `resolve_locale`: here `locale` is a filter, and its fall-back to the default language would answer `locale=de` with Greek-only totals presented as German. Omitted or blank means every language. |
 
 Response: `{count, average, distribution: {"1": n, ..., "5": n}, excerpts: [{rating, text, locale, month, product: {kind: "product", id}}]}`.
 `average` is on the five-star scale (`Avg("rate") / 2`, rounded to 1 decimal,
@@ -147,6 +147,12 @@ is on may read. Customers (`403`) and anonymous callers (`401`) are refused.
 
 ## Out of scope here
 
-Embeddings and hybrid search (tracked separately) and the agent gateway MCP
-tools (`search_store`, `review_summary`, `get_brand_guide`) live outside this
-change.
+Embeddings and hybrid search are tracked separately. The agent gateway
+serves these routes as MCP tools: `get_brand_guide`, `search_store` and
+`review_summary` on `/mcp/admin` (`internal/adminmcp/server.go` and
+`internal/adminmcp/builder_tools.go`), and `search_store` and `review_summary` in
+the page editor's assistant (`internal/adminmcp/editor.go`, whose read list
+names both; it is not offered `get_brand_guide`, the assistant's prompt
+already carries the brand guide). The `review_summary` handler answers
+`unsupported` on both surfaces while the store has product reviews off. Those files are in the
+`grooveshop-agent-gateway` repository.

@@ -24,7 +24,15 @@ from __future__ import annotations
 
 import logging
 
-from page_config.legal_documents import PRIVACY_SERVER_LOGS_SECTION
+from django.conf import settings
+
+from page_config.content_pages import tenant_document_context
+from page_config.legal_documents import (
+    LEGAL_TEXT_REVISION,
+    PRIVACY_SERVER_LOGS_SECTION,
+    render_legal_document,
+)
+from page_config.models import ContentPage
 
 logger = logging.getLogger(__name__)
 
@@ -198,15 +206,6 @@ def seed_english_legal_documents() -> dict[str, int]:
 
     Call inside the tenant's ``schema_context``.
     """
-    from django.conf import settings
-
-    from page_config.content_pages import tenant_document_context
-    from page_config.legal_documents import (
-        LEGAL_TEXT_REVISION,
-        render_legal_document,
-    )
-    from page_config.models import ContentPage
-
     report: dict[str, int] = {}
 
     def bump(key: str) -> None:

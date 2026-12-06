@@ -23,8 +23,15 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
+from django.contrib.auth import get_user_model
+from django.utils import timezone
 from django.utils.html import linebreaks
 
+from blog.models.author import BlogAuthor
+from blog.models.category import BlogCategory
+from blog.models.comment import BlogComment
+from blog.models.post import BlogPost
+from blog.models.tag import BlogTag
 from devtools.demo_catalogue import stable_number
 from devtools.demo_reviews import ensure_reviewers
 
@@ -1579,8 +1586,6 @@ COMMENTS: dict[str, tuple[CommentRow, ...]] = {
 def _seed_authors(
     users: dict[str, Any], translate, ensure_asset
 ) -> tuple[list, dict]:
-    from blog.models.author import BlogAuthor
-
     report: dict[str, int] = {}
     authors = []
     for row in AUTHORS:
@@ -1620,14 +1625,6 @@ def seed_blog(translate, ensure_asset) -> dict[str, int]:
     caller keeps owning how a translation is written and how an asset
     reaches tenant storage.
     """
-    from django.contrib.auth import get_user_model
-    from django.utils import timezone
-
-    from blog.models.category import BlogCategory
-    from blog.models.comment import BlogComment
-    from blog.models.post import BlogPost
-    from blog.models.tag import BlogTag
-
     report: dict[str, int] = {}
 
     def bump(key: str, amount: int = 1) -> None:
@@ -1851,8 +1848,6 @@ def _write_comment(
     goes in the sweep at the end of ``seed_blog``. ``approved`` is what
     makes a comment public.
     """
-    from blog.models.comment import BlogComment
-
     user = author if row.commenter is None else pool[row.commenter]
     comment = BlogComment.objects.filter(
         post=post,

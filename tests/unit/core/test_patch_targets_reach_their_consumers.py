@@ -338,18 +338,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "tests/unit/devtools/test_demo_account.py",
             "core.cache.invalidation.mark_surface_stale",
         ),
-        (
-            "tests/unit/devtools/test_demo_account.py",
-            "devtools.demo_price_history.seed_price_history",
-        ),
-        (
-            "tests/unit/devtools/test_demo_account.py",
-            "page_config.content_pages.tenant_document_context",
-        ),
-        (
-            "tests/unit/devtools/test_demo_store.py",
-            "django_tenants.utils.tenant_context",
-        ),
         ("tests/unit/devtools/utils/test_profiler.py", "django.db.connection"),
         (
             "tests/unit/giftcard/test_purchase_lifecycle.py",

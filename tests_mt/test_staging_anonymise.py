@@ -23,7 +23,7 @@ from django_tenants.utils import (
     tenant_context,
 )
 
-from devtools.anonymise import engine
+from devtools.anonymise import engine, guard
 
 pytestmark = pytest.mark.django_db
 
@@ -336,7 +336,7 @@ def test_it_refuses_outside_staging(seeded, settings):
     with pytest.raises(CommandError, match="refusing to anonymise"):
         call_command("staging_anonymise")
 
-    with pytest.raises(engine.NotStaging):
+    with pytest.raises(guard.NotStaging):
         engine.anonymise_database()
 
 

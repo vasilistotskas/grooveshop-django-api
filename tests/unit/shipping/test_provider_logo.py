@@ -20,6 +20,7 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 from shipping.models import ShippingProvider
+from shipping.serializers import ShippingProviderSerializer
 
 pytestmark = pytest.mark.django_db
 
@@ -249,7 +250,6 @@ def test_provider_serializer_returns_logo_fields():
 
     # Exercise the serializer directly so the contract is verified
     # without needing the staff-gated provider-list URL.
-    from shipping.serializers import ShippingProviderSerializer
 
     data = ShippingProviderSerializer(provider).data
     assert data["main_image_path"].startswith("media/public/uploads/shipping/")

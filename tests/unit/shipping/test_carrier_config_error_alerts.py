@@ -24,9 +24,9 @@ from unittest.mock import patch
 import pytest
 
 from order.factories.order import OrderFactory
-from shipping_acs.exceptions import AcsConfigError
+from shipping_acs.exceptions import AcsAPIError, AcsConfigError
 from shipping_acs.tasks import create_acs_voucher_for_order
-from shipping_boxnow.exceptions import BoxNowConfigError
+from shipping_boxnow.exceptions import BoxNowAPIError, BoxNowConfigError
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 
 
@@ -73,8 +73,6 @@ class TestCarrierConfigErrorsAlert:
 
     def test_config_errors_are_not_api_errors(self):
         """The relationship that made both slip through every handler."""
-        from shipping_acs.exceptions import AcsAPIError
-        from shipping_boxnow.exceptions import BoxNowAPIError
 
         assert not issubclass(AcsConfigError, AcsAPIError)
         assert not issubclass(BoxNowConfigError, BoxNowAPIError)

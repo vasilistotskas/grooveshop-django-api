@@ -11,6 +11,7 @@ from parler.models import TranslatableModel, TranslatedFields
 from core.fields.image import ImageAndSvgField
 from core.fields.rich_text import RichTextField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.utils.image_paths import image_to_media_path
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from pay_way.managers import PayWayManager
@@ -148,8 +149,6 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
 
     @property
     def main_image_path(self) -> str:
-        from core.utils.image_paths import image_to_media_path
-
         return image_to_media_path(self.icon)
 
     @property

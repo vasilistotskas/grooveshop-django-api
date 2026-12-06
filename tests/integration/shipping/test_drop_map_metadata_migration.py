@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib
 
 import pytest
+from django.apps import apps
 
 from shipping.models import ShippingProvider
 
@@ -24,8 +25,6 @@ class _SchemaEditor:
 
 
 def _drop():
-    from django.apps import apps
-
     importlib.import_module(MIGRATION).drop_map_metadata(apps, _SchemaEditor)
 
 

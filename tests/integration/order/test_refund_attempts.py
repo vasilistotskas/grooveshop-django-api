@@ -268,6 +268,78 @@ class TestARepeatReusesTheAttempt:
         assert order.refund_attempts.count() == 1
         assert _rows(order).count() == 1
 
+    def test_a_resumed_batch_keeps_every_share_when_one_retry_is_not_sent(
+        self,
+    ):
+        """A full refund resumes both lost shares. The first retry cannot
+        connect: neither share may be released, since both earlier requests
+        may have refunded."""
+        import requests
+
+        order = _viva_order()
+        api = FakeVivaApi(captured=100.0)
+        for amount in ("60.00", "40.00"):
+            with (
+                api,
+                mock.patch.object(
+                    PaymentLedger,
+                    "record_refund",
+                    side_effect=RuntimeError("db"),
+                ),
+                pytest.raises(RuntimeError),
+            ):
+                RefundService.refund_order(order, amount=_eur(amount))
+
+        with (
+            api,
+            mock.patch("requests.delete", side_effect=requests.ConnectTimeout),
+        ):
+            unsent = RefundService.refund_order(order)
+
+        assert unsent.declined["outcome_unknown"] is True
+        assert sorted(
+            order.refund_attempts.values_list("status", flat=True)
+        ) == [RefundAttemptStatus.PENDING, RefundAttemptStatus.PENDING]
+        assert PaymentLedger.refundable(order) == Decimal("0.00")
+
+    def test_a_stripe_retry_refused_before_it_ran_keeps_the_attempt(self):
+        """Stripe saves an idempotent result only once the endpoint runs:
+        a rate-limited retry says nothing about the first request."""
+        order = _order()
+        with FakeStripeRefunds() as stripe_api:
+            with (
+                mock.patch.object(
+                    PaymentLedger,
+                    "record_refund",
+                    side_effect=RuntimeError("db"),
+                ),
+                pytest.raises(RuntimeError),
+            ):
+                RefundService.refund_order(order, amount=_eur("40.00"))
+
+        with FakeStripeRefunds(fail_with=stripe.RateLimitError("slow")):
+            limited = RefundService.refund_order(order, amount=_eur("40.00"))
+
+        assert limited.declined["outcome_unknown"] is True
+        assert order.refund_attempts.get().status == RefundAttemptStatus.PENDING
+
+        with FakeStripeRefunds() as retried:
+            result = RefundService.refund_order(order, amount=_eur("40.00"))
+
+        assert result.refunded == _eur("40.00")
+        assert len(stripe_api.created) + len(retried.created) == 2
+        assert _rows(order).count() == 1
+
+    def test_a_first_stripe_request_refused_before_it_ran_is_declined(self):
+        order = _order()
+        with FakeStripeRefunds(fail_with=stripe.RateLimitError("slow")):
+            result = RefundService.refund_order(order, amount=_eur("40.00"))
+
+        assert not result.declined.get("outcome_unknown")
+        assert (
+            order.refund_attempts.get().status == RefundAttemptStatus.DECLINED
+        )
+
     def test_a_retry_that_never_reaches_viva_keeps_the_attempt_pending(self):
         """The first call's answer was lost, so Viva may have refunded. A
         retry that cannot connect proves nothing about that call: the

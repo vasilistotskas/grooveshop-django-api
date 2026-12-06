@@ -441,9 +441,11 @@ class RefundService:
                 continue
             refunded += share.paid_back
             refund_ids.append(share.refund_id)
-        if isinstance(share, _ShareDeclined):
+        if isinstance(share, _ShareDeclined) and not resumed:
             # What the earlier shares paid back is recorded and stays so;
             # the later ones were never called, so they hold nothing back.
+            # Resumed shares were all sent before and may have refunded:
+            # they stay pending for the next retry or the reconciliation.
             RefundAttempt.objects.filter(
                 pk__in=[a.pk for a in attempts],
                 status=RefundAttemptStatus.PENDING,
@@ -1276,7 +1278,14 @@ class RefundService:
         left is a refusal of a first attempt, and an unknown outcome of a
         resumed one, whose earlier request may have refunded."""
         if resumed and response.get("not_sent"):
-            return {**response, "outcome_unknown": True}
+            return {
+                **response,
+                "error": (
+                    "This retry was not sent; the earlier request may "
+                    f"have refunded. {response.get('error', '')}"
+                ).strip(),
+                "outcome_unknown": True,
+            }
         return response
 
     @classmethod

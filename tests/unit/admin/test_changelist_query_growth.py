@@ -25,6 +25,7 @@ from pathlib import Path
 
 import factory
 import pytest
+from django.apps import apps
 from django.conf import settings
 from django.contrib import admin as django_admin
 from django.db import connection
@@ -33,6 +34,16 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from order.factories.order import OrderFactory
+from order.models import Invoice, RetailCredit
+from order.models.retail_credit import CreditReason
+from order.models.stock_log import StockLog
+from page_config.models import (
+    ContentPage,
+    ContentPageTranslation,
+    LegalDocumentVersion,
+)
+from product.factories.product import ProductFactory
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 
@@ -52,14 +63,10 @@ def _uid() -> str:
 
 
 def _first_choice(model_label: str, field: str):
-    from django.apps import apps
-
     return apps.get_model(model_label)._meta.get_field(field).choices[0][0]
 
 
 def _product():
-    from product.factories.product import ProductFactory
-
     return ProductFactory()
 
 
@@ -68,8 +75,6 @@ def _user():
 
 
 def _build_stock_log():
-    from order.models.stock_log import StockLog
-
     StockLog.objects.create(
         product=_product(),
         operation_type=StockLog.OPERATION_INCREMENT,
@@ -81,12 +86,6 @@ def _build_stock_log():
 
 
 def _build_legal_document_version():
-    from page_config.models import (
-        ContentPage,
-        ContentPageTranslation,
-        LegalDocumentVersion,
-    )
-
     page = ContentPage.objects.create(
         slug=f"growth-{_uid()}", is_published=True
     )
@@ -97,10 +96,6 @@ def _build_legal_document_version():
 
 
 def _build_retail_credit():
-    from order.factories.order import OrderFactory
-    from order.models import Invoice, RetailCredit
-    from order.models.retail_credit import CreditReason
-
     order = OrderFactory(num_order_items=0)
     invoice = Invoice.objects.create(
         order=order, invoice_number=f"INV-{_uid()}"

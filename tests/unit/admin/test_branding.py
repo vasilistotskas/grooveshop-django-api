@@ -17,6 +17,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory
 
 from admin import branding
+from tenant.admin import TenantAdmin
+from tenant.models import Tenant
 
 
 def _tenant(**fields):
@@ -133,9 +135,6 @@ class TestStoreMarkUrl:
 
 class TestTenantListShowsTheMark:
     def test_the_store_column_shows_the_square_mark(self):
-        from tenant.admin import TenantAdmin
-        from tenant.models import Tenant
-
         domain = SimpleNamespace(domain="shop.example", is_primary=True)
         tenant = _tenant(
             favicon_url="https://cdn.example/icon-512.png",

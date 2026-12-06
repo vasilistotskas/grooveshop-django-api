@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
@@ -10,12 +11,30 @@ from django.core.cache import cache
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.utils import timezone, translation
+from django_celery_results.models import TaskResult
 from extra_settings.models import Setting
 
 from admin.dashboard.store import queries, widgets
-from order.enum.status import OrderStatus
+from contact.factories import ContactFactory
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from order.models.invoice import Invoice, MyDataStatus
+from product.enum.review import ReviewStatus
+from product.factories.product import ProductFactory
+from product.factories.review import ProductReviewFactory
+from shipping.models import ShippingProvider
 from tenant.enum import TenantMembershipRole
+from tenant.legal_identity import (
+    REQUIRED_DISCLOSURE_FIELDS,
+    REQUIRED_TAX_DOCUMENT_FIELDS,
+    SELLER_SETTING_KEYS,
+)
+from tests.utils.staff import (
+    stamp_platform_identity,
+    store_staff,
+    store_tenant,
+)
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -32,8 +51,6 @@ def _context(widget_class, user=None, **query) -> dict:
 
 
 def _superuser():
-    from tests.utils.staff import stamp_platform_identity
-
     return stamp_platform_identity(UserAccountFactory(admin=True))
 
 
@@ -154,9 +171,6 @@ class TestAttention:
         assert self._labels(_superuser()) == ["Orders to process"]
 
     def test_a_switched_off_feature_has_no_row(self):
-        from product.enum.review import ReviewStatus
-        from product.factories.review import ProductReviewFactory
-
         ProductReviewFactory(status=ReviewStatus.NEW)
 
         assert "Reviews to approve" in self._labels(
@@ -183,8 +197,6 @@ class TestAttention:
         """The store's own tax documents: every viewer of receipts sees
         the rejections while the store sends them to myDATA, not only
         platform superusers."""
-        from order.models.invoice import Invoice, MyDataStatus
-
         Invoice.objects.create(
             order=OrderFactory(num_order_items=0),
             invoice_number="INV-2026-000901",
@@ -202,8 +214,6 @@ class TestAttention:
     def test_a_rolling_count_opens_its_list_with_the_same_window(self):
         """The row counts the last N days; the list it opens must not
         show everything since the beginning."""
-        from contact.factories import ContactFactory
-
         ContactFactory()
         rows = {
             str(row["label"]): row
@@ -215,8 +225,6 @@ class TestAttention:
 
     def test_myDATA_rejections_are_not_also_an_alert(self):
         """One place for them: the row above, not the superuser alert."""
-        from order.models.invoice import Invoice, MyDataStatus
-
         Setting.objects.update_or_create(
             name="MYDATA_ENABLED",
             defaults={"value_type": "bool", "value_bool": True},
@@ -243,10 +251,6 @@ def test_an_empty_source_card_renders_an_explanation():
 
 
 def test_best_sellers_link_each_product():
-    from order.enum.status import PaymentStatus
-    from order.factories.item import OrderItemFactory
-    from product.factories.product import ProductFactory
-
     product = ProductFactory()
     order = OrderFactory(
         num_order_items=0,
@@ -274,8 +278,6 @@ class TestAlerts:
 
     @staticmethod
     def _set(name: str, value) -> None:
-        from extra_settings.models import Setting
-
         kind = "bool" if isinstance(value, bool) else "string"
         Setting.objects.update_or_create(
             name=name,
@@ -283,12 +285,6 @@ class TestAlerts:
         )
 
     def _fill(self, *, skip: tuple[str, ...] = ()) -> None:
-        from tenant.legal_identity import (
-            REQUIRED_DISCLOSURE_FIELDS,
-            REQUIRED_TAX_DOCUMENT_FIELDS,
-            SELLER_SETTING_KEYS,
-        )
-
         for field in {
             *REQUIRED_DISCLOSURE_FIELDS,
             *REQUIRED_TAX_DOCUMENT_FIELDS,
@@ -371,8 +367,6 @@ class TestAlerts:
     ):
         """The merchant fixes these, so the merchant is told - but staff,
         who cannot change settings, are not shown a task they cannot do."""
-        from tests.utils.staff import store_staff, store_tenant
-
         tenant = store_tenant(f"widget_identity_{role}")
         bind_tenant(tenant)
         self._set("MYDATA_ENABLED", True)
@@ -385,8 +379,6 @@ class TestAlerts:
     def test_a_merchant_never_sees_the_myDATA_credentials_alert(
         self, bind_tenant
     ):
-        from tests.utils.staff import store_staff, store_tenant
-
         tenant = store_tenant("widget_identity_creds")
         bind_tenant(tenant)
         self._set("MYDATA_ENABLED", True)
@@ -410,8 +402,6 @@ class TestAlerts:
         assert "Fill in details" in html
 
     def _mydata_alert_items(self, tenant, bind_tenant) -> list[str] | None:
-        from extra_settings.models import Setting
-
         Setting.objects.update_or_create(
             name="MYDATA_ENABLED",
             defaults={"value_type": "bool", "value_bool": True},
@@ -427,8 +417,6 @@ class TestAlerts:
     def test_missing_mydata_credentials_are_read_off_the_tenant(
         self, bind_tenant
     ):
-        from tests.utils.staff import store_tenant
-
         items = self._mydata_alert_items(
             store_tenant("widget_mydata_missing"), bind_tenant
         )
@@ -436,8 +424,6 @@ class TestAlerts:
         assert items == ["mydata_user_id", "mydata_subscription_key"]
 
     def test_configured_mydata_credentials_raise_no_alert(self, bind_tenant):
-        from tests.utils.staff import store_tenant
-
         items = self._mydata_alert_items(
             store_tenant(
                 "widget_mydata_ok",
@@ -452,8 +438,6 @@ class TestAlerts:
     def _mydata_titles(
         self, tenant, bind_tenant, *, ground: str, environment: str = "dev"
     ) -> list[str]:
-        from extra_settings.models import Setting
-
         Setting.objects.update_or_create(
             name="MYDATA_ENABLED",
             defaults={"value_type": "bool", "value_bool": True},
@@ -480,8 +464,6 @@ class TestAlerts:
         """Switched on with credentials but no recorded ΦΗΜ exemption, a
         store taking real orders issues nothing; the owner is told why, not
         left guessing."""
-        from tests.utils.staff import store_tenant
-
         settings.REAL_ORDERS_DEPLOYMENT = True
 
         titles = self._mydata_titles(
@@ -497,8 +479,6 @@ class TestAlerts:
         assert "myDATA is on, but no receipt is issued" in titles
 
     def test_a_recorded_exemption_ground_raises_no_alert(self, bind_tenant):
-        from tests.utils.staff import store_tenant
-
         titles = self._mydata_titles(
             store_tenant(
                 "widget_mydata_ground",
@@ -514,8 +494,6 @@ class TestAlerts:
     def test_a_demo_store_in_the_sandbox_needs_no_ground(
         self, bind_tenant, settings
     ):
-        from tests.utils.staff import store_tenant
-
         settings.REAL_ORDERS_DEPLOYMENT = True
         titles = self._mydata_titles(
             store_tenant(
@@ -532,8 +510,6 @@ class TestAlerts:
         assert "myDATA is using the AADE sandbox" in titles
 
     def test_an_invalid_environment_is_a_danger_alert(self, bind_tenant):
-        from tests.utils.staff import store_tenant
-
         titles = self._mydata_titles(
             store_tenant(
                 "widget_mydata_bad_env",
@@ -563,9 +539,6 @@ class TestAlerts:
         """Without it a courier order's receipt is issued at shipment with
         no movement indication (``order.accounting.movement``): only a store
         whose parcels ACS or BOX NOW take is asked to set it."""
-        from shipping.models import ShippingProvider
-        from tests.utils.staff import store_tenant
-
         ShippingProvider.objects.filter(code__in=["acs", "boxnow"]).update(
             is_active=False
         )
@@ -615,11 +588,6 @@ class TestAlerts:
         normally canceled in myDATA within minutes (``settle_canceled_
         receipt``); one still waiting after the sweep's interval is shown
         like the other myDATA alerts."""
-        from datetime import timedelta
-
-        from order.models.invoice import Invoice
-        from tests.utils.staff import store_tenant
-
         Invoice.objects.create(
             order=OrderFactory(num_order_items=0),
             invoice_number="INV-2026-000747",
@@ -647,9 +615,6 @@ class TestAlerts:
     ):
         """Task results are public-schema only: one table holds every
         store's failures, so they belong on the control plane."""
-        from django_celery_results.models import TaskResult
-        from extra_settings.models import Setting
-
         # Every setting unset, so the superuser sees the alerts there are.
         monkeypatch.setattr(
             Setting, "get", classmethod(lambda cls, name, default=None: "")

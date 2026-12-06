@@ -10,13 +10,20 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from django.contrib import admin as django_admin
 from django.test import RequestFactory, override_settings
+from django.urls import resolve
 from django.utils import translation
+from unfold.settings import get_config
 
 from admin import navigation
 from admin.navigation import ops_site_dropdown, store_sidebar
+from admin.platform_site import platform_admin_site
+from order.enum.status import OrderStatus
+from order.factories.order import OrderFactory
 from shipping.models import ShippingProvider
 from tenant.enum import TenantMembershipRole
+from tenant.role_scopes import store_app_labels
 from tests.utils.staff import (
     bind_store_tenant,
     stamp_platform_identity,
@@ -340,9 +347,6 @@ class TestRoles:
 
 
 def test_badges_count_waiting_work(settings_values, carriers):
-    from order.enum.status import OrderStatus
-    from order.factories.order import OrderFactory
-
     OrderFactory.create_batch(2, num_order_items=0, status=OrderStatus.PENDING)
     entries = _entries(_sidebar(_superuser()))
 
@@ -394,12 +398,6 @@ REACHED_FROM_THEIR_PARENT = frozenset(
 def test_every_store_page_is_reachable(settings_values, carriers):
     """A store model with an admin page is in the sidebar, in a tab
     strip, or named above with the reason it is not."""
-    from django.contrib import admin as django_admin
-    from django.urls import resolve
-    from unfold.settings import get_config
-
-    from tenant.role_scopes import store_app_labels
-
     _tenant, previous = _bound()
     try:
         navigation = _sidebar(_superuser())
@@ -430,10 +428,6 @@ def test_every_store_page_is_reachable(settings_values, carriers):
 
 @override_settings(ROOT_URLCONF="tenant.urls_public")
 def test_every_platform_page_is_in_the_platform_sidebar():
-    from django.urls import resolve
-
-    from admin.platform_site import platform_admin_site
-
     def walk(items):
         for item in items:
             if "link" in item:

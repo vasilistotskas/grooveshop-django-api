@@ -11,7 +11,10 @@ public-schema data alone. The classifier it renders lives in
 from __future__ import annotations
 
 from datetime import date
+from importlib import import_module
 
+from django.conf import settings
+from django.contrib.auth import BACKEND_SESSION_KEY
 from django.test import (
     RequestFactory,
     SimpleTestCase,
@@ -20,13 +23,19 @@ from django.test import (
 )
 from django.urls import NoReverseMatch, resolve, reverse
 
+from admin.navigation import platform_sidebar
+
 # The classifier itself lives in src/tenant/billing.py and is pinned by
 # tests/unit/tenant/test_billing_dunning.py — this file covers only the
 # PAGE's shaping and gating.
 from admin.platform_billing import _billing_rows, _billing_table
 from admin.platform_site import platform_admin_site
-from tenant.models import Tenant
+from tenant.admin_labels import BILLING_BADGES
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.enum import TenantMembershipRole
+from tenant.models import Tenant, UserTenantMembership
 from tests.utils.staff import store_tenant
+from user.models import UserAccount
 
 _TODAY = date(2026, 8, 22)
 
@@ -93,8 +102,6 @@ class TestPlanBillingRouting(SimpleTestCase):
         """The sidebar reverses against the active urlconf, so the
         public one (where the ``platform_admin`` namespace lives) must
         be active."""
-        from admin.navigation import platform_sidebar
-
         links = [
             item.get("link", "")
             for group in platform_sidebar(RequestFactory().get("/admin/"))
@@ -106,10 +113,6 @@ class TestPlanBillingRouting(SimpleTestCase):
 class TestPlanBillingPage(TestCase):
     @classmethod
     def setUpTestData(cls):
-        from tenant.enum import TenantMembershipRole
-        from tenant.models import UserTenantMembership
-        from user.models import UserAccount
-
         cls.operator = UserAccount.objects.create_superuser(
             email="billing-operator@example.com",
             username="billingoperator",
@@ -138,13 +141,6 @@ class TestPlanBillingPage(TestCase):
         )
 
     def _request(self, user):
-        from importlib import import_module
-
-        from django.conf import settings
-        from django.contrib.auth import BACKEND_SESSION_KEY
-
-        from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-
         session_store = import_module(settings.SESSION_ENGINE).SessionStore
         request = RequestFactory().get("/admin/plan-billing/")
         request.urlconf = "tenant.urls_public"
@@ -177,8 +173,6 @@ class TestPlanBillingPage(TestCase):
 
     @override_settings(ROOT_URLCONF="tenant.urls_public")
     def test_counters_use_the_badge_vocabulary(self):
-        from tenant.admin_labels import BILLING_BADGES
-
         response = self._view()(self._request(self.operator))
         kpis = response.context_data["billing_kpis"]
         assert [(k["tone"], k["icon"]) for k in kpis] == [

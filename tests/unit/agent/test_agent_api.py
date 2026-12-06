@@ -14,6 +14,7 @@ from decimal import Decimal
 
 from allauth.idp.oidc.models import Client, Token
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -88,8 +89,6 @@ class AgentAPITestCase(APITestCase):
         )
 
     def setUp(self) -> None:
-        from django.db import connection
-
         # Use set_tenant(), NOT ``connection.tenant = …``.
         # ``connection.tenant`` and ``connection.schema_name`` are two
         # independent attributes on django-tenants' DatabaseWrapper,
@@ -106,8 +105,6 @@ class AgentAPITestCase(APITestCase):
         self.addCleanup(self._restore_connection_tenant)
 
     def _restore_connection_tenant(self) -> None:
-        from django.db import connection
-
         if self._prev_tenant is not None:
             connection.set_tenant(self._prev_tenant)
         else:

@@ -4,6 +4,16 @@ from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
 from core.utils.tenant_urls import storefront_path
+from loyalty.models.tier import LoyaltyTier
+from loyalty.services import LoyaltyService
+from notification.enum import (
+    NotificationCategoryEnum,
+    NotificationKindEnum,
+    NotificationTypeEnum,
+)
+from notification.services import create_user_notification
+from order.models.order import Order
+from user.models.account import UserAccount
 
 logger = logging.getLogger(__name__)
 
@@ -18,9 +28,6 @@ logger = logging.getLogger(__name__)
 )
 def process_order_points(self, order_id: int) -> dict:
     """Award points for completed order. Idempotent — checks for existing EARN transactions."""
-    from loyalty.services import LoyaltyService
-    from order.models.order import Order
-
     try:
         order = Order.objects.select_related("user").get(id=order_id)
     except Order.DoesNotExist:
@@ -56,9 +63,6 @@ def process_order_points(self, order_id: int) -> dict:
 )
 def reverse_order_points(self, order_id: int) -> dict:
     """Reverse points for canceled/refunded order."""
-    from loyalty.services import LoyaltyService
-    from order.models.order import Order
-
     if not Order.objects.filter(id=order_id).exists():
         logger.error("Order %s not found for loyalty reversal", order_id)
         return {"status": "error", "reason": "order_not_found"}
@@ -82,8 +86,6 @@ def reverse_order_points(self, order_id: int) -> dict:
 def sync_loyalty_pause() -> dict:
     """The store switched loyalty off or on: open or close the pause
     that keeps points from ageing while it is off."""
-    from loyalty.services import LoyaltyService
-
     LoyaltyService.sync_pause()
     return {"status": "success"}
 
@@ -95,8 +97,6 @@ def sync_loyalty_pause() -> dict:
 )
 def process_points_expiration() -> dict:
     """Daily periodic task to expire old points."""
-    from loyalty.services import LoyaltyService
-
     count = LoyaltyService.process_expiration()
 
     return {
@@ -121,16 +121,6 @@ def notify_loyalty_tier_up_live(self, user_id: int) -> dict:
     here to get a fresh tier name for the message body without trusting
     a stale name that was captured at dispatch time.
     """
-
-    from loyalty.models.tier import LoyaltyTier
-    from notification.enum import (
-        NotificationCategoryEnum,
-        NotificationKindEnum,
-        NotificationTypeEnum,
-    )
-    from notification.services import create_user_notification
-    from user.models.account import UserAccount
-
     try:
         user = UserAccount.objects.select_related("loyalty_tier").get(
             id=user_id

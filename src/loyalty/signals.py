@@ -6,6 +6,8 @@ from django.db import connection, transaction
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import Signal, receiver
 
+from loyalty import tasks as loyalty_tasks
+from loyalty.models.tier import LoyaltyTier
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger
@@ -42,8 +44,6 @@ def _get_tier_level_map() -> dict[int, int]:
     cached = cache.get(_TIER_LEVEL_CACHE_KEY)
     if cached is not None:
         return cached  # type: ignore[return-value]
-    from loyalty.models.tier import LoyaltyTier
-
     mapping: dict[int, int] = dict(
         LoyaltyTier.objects.values_list("id", "required_level")
     )
@@ -77,10 +77,8 @@ def handle_order_completed_loyalty(
     """
     try:
         if order.user_id:
-            from loyalty.tasks import process_order_points
-
             order_id = order.id
-            dispatch_on_commit(process_order_points, [order_id])
+            dispatch_on_commit(loyalty_tasks.process_order_points, [order_id])
     except Exception:
         logger.exception(
             "Failed to queue loyalty points for order %s", order.id
@@ -99,10 +97,8 @@ def handle_order_canceled_loyalty(
     """
     try:
         if order.user_id:
-            from loyalty.tasks import reverse_order_points
-
             order_id = order.id
-            dispatch_on_commit(reverse_order_points, [order_id])
+            dispatch_on_commit(loyalty_tasks.reverse_order_points, [order_id])
     except Exception:
         logger.exception(
             "Failed to queue loyalty reversal for order %s", order.id
@@ -129,10 +125,8 @@ def _queue_reversal_if_returned_in_full(order: Order) -> None:
         return
     try:
         if order.user_id:
-            from loyalty.tasks import reverse_order_points
-
             order_id = order.id
-            dispatch_on_commit(reverse_order_points, [order_id])
+            dispatch_on_commit(loyalty_tasks.reverse_order_points, [order_id])
     except Exception:
         logger.exception(
             "Failed to queue loyalty reversal for order %s", order.id
@@ -217,9 +211,7 @@ def handle_order_status_refunded_loyalty(
         return
     try:
         if order.user_id:
-            from loyalty.tasks import reverse_order_points
-
-            dispatch_on_commit(reverse_order_points, [order.id])
+            dispatch_on_commit(loyalty_tasks.reverse_order_points, [order.id])
     except Exception:
         logger.exception(
             "Failed to queue loyalty reversal for order %s", order.id
@@ -361,11 +353,11 @@ def notify_tier_up_live(
     """
     if direction != "up":
         return
-    from loyalty.tasks import notify_loyalty_tier_up_live
-
     user_id = user.pk
     dispatch_on_commit(
-        notify_loyalty_tier_up_live, [user_id], schema_name=schema_name
+        loyalty_tasks.notify_loyalty_tier_up_live,
+        [user_id],
+        schema_name=schema_name,
     )
 
 

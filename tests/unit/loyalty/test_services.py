@@ -7,17 +7,25 @@ invalid currency, and negative points_amount.
 Requirements: 1.2, 2.3, 4.2, 6.4
 """
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone
+from djmoney.money import Money
 
 from loyalty.enum import TransactionType
 from loyalty.models.transaction import PointsTransaction
 from loyalty.services import LoyaltyService, PointsRates
 from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.item import OrderItemFactory
+from order.factories.order import OrderFactory
+from order.models.order import Order
+from product.factories import ProductFactory
 from tests.utils.loyalty import loyalty_settings
+from user.factories.account import UserAccountFactory
 from vat.factories import VatFactory
 
 pytestmark = pytest.mark.assert_english
@@ -70,12 +78,6 @@ class TestDisabledSystem:
         return settings_map.get(key, default)
 
     def _order_with_a_line(self, user):
-        from djmoney.money import Money
-
-        from order.factories.item import OrderItemFactory
-        from order.factories.order import OrderFactory
-        from product.factories import ProductFactory
-
         order = OrderFactory(
             user=user,
             num_order_items=0,
@@ -99,8 +101,6 @@ class TestDisabledSystem:
     def test_award_order_points_is_a_no_op(self):
         """A real user order with a priced line would earn points; the
         gate alone must stop it — no transaction, no XP."""
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory(num_addresses=0)
         order = self._order_with_a_line(user)
         user.refresh_from_db()
@@ -122,8 +122,6 @@ class TestDisabledSystem:
         """An order cancelled while the programme is off still takes back
         what it earned, points and XP, so the balance is right when the
         store turns loyalty back on."""
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory(num_addresses=0)
         order = self._order_with_a_line(user)
         PointsTransaction.objects.create(
@@ -147,12 +145,6 @@ class TestDisabledSystem:
     def test_points_do_not_expire(self):
         """Shoppers cannot spend points while the programme is off, so
         none lapse until the store turns it back on."""
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory(num_addresses=0)
         earned = PointsTransaction.objects.create(
             user=user,
@@ -174,8 +166,6 @@ class TestDisabledSystem:
 
     def test_redeem_points_raises_validation_error(self):
         """redeem_points raises ValidationError when disabled."""
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
 
         with (
@@ -287,8 +277,6 @@ class TestEmptyTransactions:
     """User with no transactions has balance of 0."""
 
     def test_get_user_balance_returns_zero(self):
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         balance = LoyaltyService.get_user_balance(user)
 
@@ -308,9 +296,6 @@ class TestBalanceClampingOnReversal:
 
     def test_reversal_clamps_balance_to_zero(self):
         """If user redeemed some points, reversal should not go negative."""
-        from order.models.order import Order
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
 
         # Create a real order for the user
@@ -358,12 +343,6 @@ class TestBalanceClampingOnExpiration:
     """Expiration must not drive the balance negative when points were spent."""
 
     def test_expiration_clamps_to_available_balance(self):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
 
         earn = PointsTransaction.objects.create(
@@ -402,9 +381,6 @@ class TestRedeemClawbackOnReversal:
     """Cancelling an order restores the points the customer redeemed on it."""
 
     def test_reversal_restores_redeemed_points(self):
-        from order.models.order import Order
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = Order.objects.create(user=user)
 
@@ -450,9 +426,6 @@ class TestReversalOfAnOrderWithoutLoyaltyActivity:
     reverse — the customer's other points and XP stay untouched."""
 
     def test_returns_zero_and_writes_nothing(self):
-        from order.models.order import Order
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         user.total_xp = 500
         user.save(update_fields=["total_xp"])
@@ -496,8 +469,6 @@ class TestOverRedemptionRejection:
     """When user tries to redeem more than balance, ValidationError is raised."""
 
     def test_redeem_more_than_balance_raises_error(self):
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
 
         # Give user 50 points
@@ -531,8 +502,6 @@ class TestOverRedemptionRejection:
         ).exists()
 
     def test_redeem_exact_balance_succeeds(self):
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
 
         PointsTransaction.objects.create(
@@ -571,8 +540,6 @@ class TestInvalidCurrency:
     """Unsupported currency raises ValidationError."""
 
     def test_unsupported_currency_raises_error(self):
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
 
         PointsTransaction.objects.create(
@@ -612,8 +579,6 @@ class TestNegativePointsAmount:
     """Negative or zero points_amount raises ValidationError."""
 
     def test_negative_points_raises_error(self):
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
 
         def mock_settings(key, default=None):
@@ -633,8 +598,6 @@ class TestNegativePointsAmount:
                 )
 
     def test_zero_points_raises_error(self):
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
 
         def mock_settings(key, default=None):
@@ -666,9 +629,6 @@ class TestOrderMetadataIntegration:
 
     def test_redeem_with_order_stores_metadata(self):
         """Redeeming points with an order stores loyalty_points_redeemed and loyalty_discount."""
-        from order.factories.order import OrderFactory
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = OrderFactory(
             user=user,
@@ -710,9 +670,6 @@ class TestOrderMetadataIntegration:
 
     def test_redeem_with_order_sets_reference_order_on_transaction(self):
         """REDEEM transaction references the order when order is provided."""
-        from order.factories.order import OrderFactory
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = OrderFactory(
             user=user,
@@ -750,8 +707,6 @@ class TestOrderMetadataIntegration:
 
     def test_redeem_without_order_no_metadata_stored(self):
         """Redeeming without an order does not attempt to store metadata."""
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
 
         PointsTransaction.objects.create(
@@ -785,9 +740,6 @@ class TestOrderMetadataIntegration:
 
     def test_redeem_with_order_usd_currency(self):
         """Metadata is stored correctly when redeeming with USD currency."""
-        from order.factories.order import OrderFactory
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = OrderFactory(
             user=user,

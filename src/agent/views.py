@@ -33,8 +33,14 @@ from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from order.serializers.order import OrderDetailSerializer, OrderSerializer
 from product.models.favourite import ProductFavourite
+from tenant.customer_accounts import customer_accounts_on
 from tenant.features import feature_gates
 from tenant.internal import InternalTokenAuthentication, IsInternalCaller
+from tenant.permissions import (
+    IsAgentCommerceEnabled,
+    IsAgentCommerceRuntimeEnabled,
+    IsCustomerAccountsEnabled,
+)
 
 # Agents want "my recent items", not a paginated browse — cap the lists.
 AGENT_ORDERS_LIMIT = 20
@@ -65,8 +71,6 @@ class AgentTokenAuthentication(TokenAuthentication):
     """
 
     def authenticate(self, request):
-        from tenant.customer_accounts import customer_accounts_on
-
         if not customer_accounts_on():
             return None
         valid, orequest = get_server().verify_request(
@@ -174,12 +178,6 @@ class AgentAPIView(APIView):
     authentication_classes = [AgentTokenAuthentication]
 
     def get_permissions(self):
-        from tenant.permissions import (
-            IsAgentCommerceEnabled,
-            IsAgentCommerceRuntimeEnabled,
-            IsCustomerAccountsEnabled,
-        )
-
         # Effective agent-commerce gate (plan flag AND merchant
         # runtime setting) — mirrors the folded TenantConfig value the
         # gateway enforces on its own routes. Every view here acts for a

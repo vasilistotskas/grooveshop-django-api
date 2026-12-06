@@ -32,6 +32,10 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from django_tenants.utils import get_public_schema_name
 
+from tenant.auth_backends import TenantRolePermissionBackend
+from tenant.membership import get_current_tenant
+from tenant.models import TenantDomain
+
 # Where a store's staff MCP server lives on its own domain, routed to the
 # agent gateway next to the shoppers' ``/mcp``.
 STAFF_MCP_RESOURCE_PATH = "/mcp/admin"
@@ -109,8 +113,6 @@ def store_staff_mcp_resource() -> str:
     Read from the store, not the request, as for the shoppers' resource
     (``agent.oidc.store_mcp_resource``).
     """
-    from tenant.membership import get_current_tenant
-
     tenant = get_current_tenant()
     if tenant is None:
         raise RuntimeError("No store is bound to this request.")
@@ -125,8 +127,6 @@ def store_for_staff_resource(uri: str) -> Any | None:
     every token for one store carries the same resource and the store
     host can compare it with a plain equality.
     """
-    from tenant.models import TenantDomain
-
     parts = urlsplit(uri)
     if (
         parts.scheme != "https"
@@ -166,8 +166,6 @@ def role_permission_holds(user: Any, scope: str) -> bool:
     stamp, which only the staff authenticators and the staff session
     set.
     """
-    from tenant.auth_backends import TenantRolePermissionBackend
-
     permission = STAFF_SCOPE_PERMISSIONS.get(scope)
     if permission is None:
         return False

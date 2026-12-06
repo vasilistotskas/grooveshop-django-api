@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import secrets
 from datetime import date, timedelta
+from decimal import Decimal
 
 from allauth.core.context import request_context
 from allauth.idp.oidc.models import Client, Token
 from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -28,8 +30,10 @@ from agent.staff import (
     scopes_for_role,
 )
 from agent.staff_connect import StaffAuthorizationForm
+from agent.staff_serializers import StaffProfitRowSerializer
 from contact.models import Contact
 from order.factories.order import OrderFactory
+from order.reporting import turnover
 from product.factories.product import ProductFactory
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, TenantDomain, UserTenantMembership
@@ -323,9 +327,6 @@ class StaffAgentAPITestCase(APITestCase):
             self.assertEqual(response.status_code, status.HTTP_200_OK, name)
 
     def test_listing_orders_costs_the_same_for_one_or_many(self) -> None:
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-
         staff = self._member(TenantMembershipRole.STAFF)
         self._bearer(staff, ["admin:orders:read"])
         url = reverse("agent-staff-orders")
@@ -360,8 +361,6 @@ class StaffAgentAPITestCase(APITestCase):
         )
 
     def test_the_sales_report_is_the_admins_turnover(self) -> None:
-        from order.reporting import turnover
-
         admin = self._member(TenantMembershipRole.ADMIN)
         self._bearer(admin, ["admin:sales:read"])
 
@@ -524,10 +523,6 @@ class StaffIssuerAdapterTestCase(APITestCase):
 
 def test_a_margin_of_any_size_serializes():
     """Cents of revenue against euros of cost: no 500 on the report."""
-    from decimal import Decimal
-
-    from agent.staff_serializers import StaffProfitRowSerializer
-
     row = dict.fromkeys(
         (
             "revenue",

@@ -25,6 +25,7 @@ from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.factories.payment_transaction import PaymentTransactionFactory
 from order.models.order import Order
+from order.models.refund_attempt import RefundAttempt
 from product.factories import ProductFactory
 from tests.utils.loyalty import loyalty_settings
 from user.factories.account import UserAccountFactory
@@ -387,8 +388,6 @@ class TestRestoringSpentPointsInParts:
 
     @staticmethod
     def _attempt(order):
-        from order.models.refund_attempt import RefundAttempt
-
         return RefundAttempt.objects.create(
             order=order,
             charge=None,
@@ -443,8 +442,6 @@ class TestRestoringSpentPointsInParts:
     def test_a_part_restored_by_a_refund_does_not_block_the_reversal(self):
         """The earn reversal runs once, and a restore made by a refund is
         not that reversal."""
-        from order.models.refund_attempt import RefundAttempt
-
         user = UserAccountFactory(num_addresses=0)
         order = self._order_with_redemption(user)
         _line(order, price="10.00", quantity=3)
@@ -465,8 +462,6 @@ class TestRestoringSpentPointsInParts:
         assert self._restored(order) == [60, 40]
 
     def test_a_restore_names_the_refund_that_made_it(self):
-        from order.models.refund_attempt import RefundAttempt
-
         user = UserAccountFactory(num_addresses=0)
         order = self._order_with_redemption(user)
         attempt = RefundAttempt.objects.create(

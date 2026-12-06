@@ -29,6 +29,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django_tenants.utils import schema_context
 
 from core.management.tenant_mixin import TenantCommandMixin
+from recommendation import presets
 from tenant.enum import StoreVertical
 
 logger = logging.getLogger(__name__)
@@ -104,11 +105,7 @@ class Command(TenantCommandMixin, BaseCommand):
                 continue
             try:
                 with schema_context(tenant.schema_name):
-                    from recommendation.presets import (
-                        seed_recommendation_slots,
-                    )
-
-                    created = seed_recommendation_slots(vertical)
+                    created = presets.seed_recommendation_slots(vertical)
                 created_total += created
                 self.stdout.write(
                     self.style.SUCCESS(

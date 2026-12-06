@@ -29,6 +29,7 @@ from page_config.legal_documents import (
     PRIVACY_SERVER_LOGS_SECTION,
 )
 from page_config.models import ContentPage, ContentPageTranslation
+from tenant.models import Tenant, TenantDomain
 
 migration_module = importlib.import_module(
     "page_config.migrations.0032_privacy_server_logs_section"
@@ -55,8 +56,6 @@ class _FakeSchemaEditor:
 
 
 def _make_tenant() -> None:
-    from tenant.models import Tenant, TenantDomain
-
     tenant = Tenant(schema_name=SCHEMA, name=STORE, store_name=STORE)
     tenant.auto_create_schema = False
     tenant.save()

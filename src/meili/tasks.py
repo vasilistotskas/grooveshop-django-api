@@ -18,6 +18,7 @@ from core import celery_app
 from core.exceptions import ManagementCommandFailed
 from core.monitored_task import MonitoredTask
 from core.retry import SEARCH_TRANSIENT_ERRORS
+from meili import _client
 from meili.exceptions import MeiliTaskFailed
 from tenant.celery import TenantTask
 
@@ -84,8 +85,6 @@ def index_document_task(
     Returns:
         Dict with task status and details
     """
-    from meili._client import client as _client
-
     try:
         # Get the model class
         model_class = apps.get_model(app_label, model_name)
@@ -112,10 +111,10 @@ def index_document_task(
                 f"removing document {document_pk} from {index_name}"
             )
             try:
-                task = _client.get_index(index_name).delete_document(
+                task = _client.client.get_index(index_name).delete_document(
                     document_pk
                 )
-                _client.wait_for_task(
+                _client.client.wait_for_task(
                     task.task_uid, timeout_in_ms=SINGLE_DOCUMENT_WAIT_MS
                 )
             except SEARCH_TRANSIENT_ERRORS:
@@ -137,13 +136,13 @@ def index_document_task(
         document_pk = document["id"]
 
         index_name = type(instance).get_meili_index_name()
-        task = _client.get_index(index_name).add_documents([document])
+        task = _client.client.get_index(index_name).add_documents([document])
 
         # Bounded wait — don't hold the Celery worker slot indefinitely
         # when Meilisearch queues are backlogged. A timeout here raises,
         # which MeiliTask.autoretry_for catches and reschedules with
         # exponential backoff.
-        finished = _client.wait_for_task(
+        finished = _client.client.wait_for_task(
             task.task_uid, timeout_in_ms=SINGLE_DOCUMENT_WAIT_MS
         )
 
@@ -199,10 +198,8 @@ def index_documents_task(
     Returns:
         Dict with the counts of documents added, removed and skipped
     """
-    from meili._client import client as _client
-
     model_class = apps.get_model(app_label, model_name)
-    index = _client.get_index(model_class.get_meili_index_name())
+    index = _client.client.get_index(model_class.get_meili_index_name())
 
     queryset = model_class.get_meilisearch_queryset().filter(pk__in=pks)
     documents: list[dict] = []
@@ -220,7 +217,7 @@ def index_documents_task(
     failures: list[Exception] = []
     if documents:
         try:
-            finished = _client.wait_for_task(
+            finished = _client.client.wait_for_task(
                 index.add_documents(documents).task_uid
             )
             if finished.status == "failed":
@@ -229,8 +226,8 @@ def index_documents_task(
             failures.append(exc)
     if removed:
         try:
-            finished = _client.wait_for_task(
-                _client.delete_documents_by_primary_key(
+            finished = _client.client.wait_for_task(
+                _client.client.delete_documents_by_primary_key(
                     model_class.get_meili_index_name(),
                     model_class._meilisearch["primary_key"],
                     removed,
@@ -280,13 +277,11 @@ def delete_document_task(
     Returns:
         Dict with task status and details
     """
-    from meili._client import client as _client
-
     try:
-        task = _client.get_index(index_name).delete_document(document_pk)
+        task = _client.client.get_index(index_name).delete_document(document_pk)
 
         # Bounded wait — consistent with index_document_task timeout.
-        finished = _client.wait_for_task(
+        finished = _client.client.wait_for_task(
             task.task_uid, timeout_in_ms=SINGLE_DOCUMENT_WAIT_MS
         )
 
@@ -341,8 +336,6 @@ def reindex_model_task(
     Returns:
         Dict with task status and statistics
     """
-    from meili._client import client as _client
-
     batch_size = batch_size or settings.MEILISEARCH.get(
         "DEFAULT_BATCH_SIZE", 1000
     )
@@ -353,8 +346,8 @@ def reindex_model_task(
 
         # Optionally clear the index first
         if clear_first:
-            task = _client.get_index(index_name).delete_all_documents()
-            finished = _client.wait_for_task(task.task_uid)
+            task = _client.client.get_index(index_name).delete_all_documents()
+            finished = _client.client.wait_for_task(task.task_uid)
             if finished.status == "failed":
                 raise MeiliTaskFailed(finished.error, operation="clear index")
             logger.info(f"Cleared index {index_name}")
@@ -384,7 +377,9 @@ def reindex_model_task(
                 documents.append(_build_document(instance))
 
             if documents:
-                task = _client.get_index(index_name).add_documents(documents)
+                task = _client.client.get_index(index_name).add_documents(
+                    documents
+                )
                 tasks.append(task)
                 total_indexed += len(documents)
 
@@ -420,7 +415,7 @@ def reindex_model_task(
         # Wait for all tasks
         failed_tasks = []
         for task in tasks:
-            finished = _client.wait_for_task(task.task_uid)
+            finished = _client.client.wait_for_task(task.task_uid)
             if finished.status == "failed":
                 failed_tasks.append(
                     {"task_uid": task.task_uid, "error": str(finished.error)}

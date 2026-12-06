@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 
+from product.models import ProductRelation
 from recommendation.enum import StrategyCode
 from recommendation.strategies.base import (
     Candidate,
@@ -38,8 +39,6 @@ class CuratedStrategy(RecommendationStrategy):
     def candidates_for(
         self, seed_ids: Sequence[int], limit: int
     ) -> dict[int, list[Candidate]]:
-        from product.models import ProductRelation
-
         # One query for every seed; grouped in Python. Ordered by seed
         # then merchant order so the per-seed slice is the merchant's
         # top ``limit``.

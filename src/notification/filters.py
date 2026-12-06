@@ -1,9 +1,13 @@
+from datetime import timedelta
+
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
 from core.filters.camel_case_filters import CamelCaseTimeStampFilterSet
 from core.filters.core import UUIDFilterMixin
+from notification.enum import NotificationPriorityEnum
 from notification.models.user import NotificationUser
 
 
@@ -160,8 +164,6 @@ class NotificationUserFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
 
     def filter_notification_is_expired(self, queryset, name, value):
         """Filter notifications based on expiry status."""
-        from django.utils import timezone
-
         now = timezone.now()
         if value is True:
             return queryset.filter(
@@ -190,10 +192,6 @@ class NotificationUserFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
     def filter_recent_notifications(self, queryset, name, value):
         """Filter notifications from the last 7 days."""
         if value is True:
-            from datetime import timedelta
-
-            from django.utils import timezone
-
             seven_days_ago = timezone.now() - timedelta(days=7)
             return queryset.filter(notification__created_at__gte=seven_days_ago)
         return queryset
@@ -201,8 +199,6 @@ class NotificationUserFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
     def filter_high_priority(self, queryset, name, value):
         """Filter high priority notifications."""
         if value is True:
-            from notification.enum import NotificationPriorityEnum
-
             return queryset.filter(
                 notification__priority=NotificationPriorityEnum.HIGH
             )

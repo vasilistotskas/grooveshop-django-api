@@ -12,7 +12,10 @@ import phonenumbers
 from django.conf import settings
 
 REDACTED = "[deleted]"
-_EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+#: A match starts only where a run of address characters starts, and the
+#: run is never given back: scanning a long run with no ``@`` stays linear
+#: (CodeQL py/polynomial-redos). The leftmost match is the same as without.
+_EMAIL_ADDRESS = re.compile(r"(?<![\w.+-])[\w.+-]++@[\w-]+(?:\.[\w-]+)+")
 # Shorter values (a two-letter name) would match unrelated text.
 MIN_REDACTED_LENGTH = 6
 # A copy cut at its column's length ends with the start of the value; one
@@ -35,8 +38,12 @@ _DATE_RE = re.compile(
 #: The separators a phone is written with: spaces, brackets, dots, slashes
 #: and every dash libphonenumber accepts (``‐`` to ``―`` included).
 PHONE_SEPARATORS = r"\s()./\-‐-―"
-#: A run of digit groups joined by those separators.
-_RUN_RE = re.compile(rf"[(+]*\d[\d{PHONE_SEPARATORS}]*\d|[(+]*\d")
+#: A run of digit groups joined by those separators. It starts only where a
+#: run of ``(``/``+`` starts, which it never gives back, so a long run of them
+#: with no digit is read once (CodeQL py/polynomial-redos).
+_RUN_RE = re.compile(
+    rf"(?<![(+])[(+]*+\d[\d{PHONE_SEPARATORS}]*\d|(?<![(+])[(+]*+\d"
+)
 #: One group of a run, with the ``+`` or ``(`` it may start with.
 _GROUP_RE = re.compile(r"[(+]*\d+")
 #: The most groups one phone number is written in (``+30 69 4 123 45 67``).

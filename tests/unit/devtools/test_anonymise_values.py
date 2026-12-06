@@ -145,6 +145,15 @@ def test_text_redaction_rewrites_phones_but_not_dates():
         "+30 694 123 4567",
         "+357 99 123456",
         "(210) 123-4567",
+        "69.41.23.45.67",
+        "2310-23-45-67",
+        "6944-12-34-56",
+        "694/123/4567",
+        "2310/234567",
+        "694–123–4567",
+        "(6941234567)",
+        "(+30) 6941234567",
+        "+(30) 6941234567",
     ],
 )
 def test_text_redaction_rewrites_phone_formats(raw_phone: str):
@@ -205,6 +214,14 @@ def test_the_scan_finds_a_surviving_original_in_any_shape():
 
     assert set(scan._hits(text, canaries)) == {"email", "phone", "ip", "name"}
     assert not scan._hits("nothing personal here", canaries)
+
+
+@pytest.mark.parametrize("written", ["691/234/5678", "691–234–5678"])
+def test_the_scan_finds_a_phone_written_with_slashes_or_dashes(written: str):
+    canaries = scan.Canaries()
+    canaries.add_phone("+30 691 234 5678")
+
+    assert scan._hits(f"tel {written}", canaries) == {"phone": 1}
 
 
 def test_a_discarded_canary_is_not_a_leak():
@@ -303,6 +320,18 @@ def test_a_phone_under_an_unlisted_json_key_is_still_rewritten():
 
     assert out["contact"] == subject.person.phone
     assert out["ref"] == "7123456789"
+
+
+@pytest.mark.parametrize(
+    "before",
+    ["Ερμού 30", "10:30-12:30", "ΤΚ 11523 Αθήνα", "12/05/2026"],
+)
+def test_the_text_before_a_phone_is_kept(before: str):
+    subject = _subject()
+
+    out = redaction.redact_text(f"{before} 6941234567", subject)
+
+    assert out == f"{before} {subject.person.phone}"
 
 
 def test_two_phones_joined_by_a_hyphen_are_both_rewritten():

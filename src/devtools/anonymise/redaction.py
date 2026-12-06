@@ -130,27 +130,57 @@ def _fake_for(kind: Kind, subject: Any) -> str:
 
 #: A date, never part of a phone number: ``12/05/2026``, ``17.10.26``,
 #: ``2026-10-17``. Masked before the runs are read, so a phone next to a
-#: date is still found and the date is left as it is.
+#: date is still found and the date is left as it is. Only a date that stands
+#: alone: one inside a longer chain joined by its own separator is the middle
+#: of a phone written in pairs (``69.41.23.45.67``, ``2310-23-45-67``).
 _DATE_RE = re.compile(
-    r"(?<!\d)(?:\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})|\d{4}-\d{1,2}-\d{1,2})"
-    r"(?!\d)"
+    "|".join(
+        rf"(?<!\d)(?<!\d{sep})\d{{1,2}}{sep}\d{{1,2}}{sep}(?:\d{{4}}|\d{{2}})"
+        rf"(?!{sep}?\d)"
+        for sep in ("/", r"\.", "-")
+    )
+    + r"|(?<!\d)(?<!\d-)\d{4}-\d{1,2}-\d{1,2}(?!-?\d)"
 )
-#: A run of digit groups joined by the separators a phone is written with.
-_RUN_RE = re.compile(r"[(+]?\d[\d\s().-]*\d|[(+]?\d")
+#: The separators a phone is written with: spaces, brackets, dots, slashes
+#: and every dash libphonenumber accepts (``‐`` to ``―`` included).
+PHONE_SEPARATORS = r"\s()./\-‐-―"
+#: A run of digit groups joined by those separators.
+_RUN_RE = re.compile(rf"[(+]*\d[\d{PHONE_SEPARATORS}]*\d|[(+]*\d")
 #: One group of a run, with the ``+`` or ``(`` it may start with.
 _GROUP_RE = re.compile(r"[(+]*\d+")
 #: The most groups one phone number is written in (``+30 69 4 123 45 67``).
 _MAX_GROUPS = 6
 
 
-def _is_phone(candidate: str) -> bool:
+def _is_phone(candidate: str, first_group: str) -> bool:
+    """Whether ``candidate`` is one valid phone number.
+
+    A country code written without ``+`` or ``00`` counts only inside the
+    number's first group (``306941234567``): standing apart (``30`` in
+    ``Ερμού 30 6941234567``) it is a street number or the end of a time,
+    and the phone is the window that starts at the next group.
+    """
     try:
         number = phonenumbers.parse(
-            candidate, settings.PHONENUMBER_DEFAULT_REGION
+            candidate, settings.PHONENUMBER_DEFAULT_REGION, keep_raw_input=True
         )
     except phonenumbers.NumberParseException:
         return False
+    if (
+        number.country_code_source
+        == phonenumbers.CountryCodeSource.FROM_NUMBER_WITHOUT_PLUS_SIGN
+        and re.sub(r"\D", "", first_group) == str(number.country_code)
+    ):
+        return False
     return phonenumbers.is_valid_number(number)
+
+
+def _close_bracket(text: str, start: int, end: int) -> int:
+    """``end``, moved past a ``)`` that closes a ``(`` inside the span."""
+    span = text[start:end]
+    if span.count("(") > span.count(")") and text[end : end + 1] == ")":
+        return end + 1
+    return end
 
 
 def _phone_spans(text: str) -> list[tuple[int, int]]:
@@ -181,8 +211,8 @@ def _phone_spans(text: str) -> list[tuple[int, int]]:
         while index < len(groups):
             for stop in range(min(len(groups), index + _MAX_GROUPS), index, -1):
                 start, end = groups[index][0], groups[stop - 1][1]
-                if _is_phone(text[start:end]):
-                    spans.append((start, end))
+                if _is_phone(text[start:end], text[slice(*groups[index])]):
+                    spans.append((start, _close_bracket(text, start, end)))
                     index = stop
                     break
             else:

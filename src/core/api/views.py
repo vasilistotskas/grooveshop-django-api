@@ -1,5 +1,10 @@
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import (
+    ImproperlyConfigured,
+)
+from django.core.exceptions import (
+    ValidationError as DjangoValidationError,
+)
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
@@ -445,11 +450,35 @@ class BaseModelViewSet(
                 headers=headers,
             )
 
+    # Lock the addressed row with a bare primary-table query before
+    # ``get_object()`` reads it:
+    # - PostgreSQL refuses ``FOR UPDATE`` with ``GROUP BY`` or ``DISTINCT``,
+    #   and the Order, ProductCategory, Attribute, AttributeValue,
+    #   SubscriptionTopic and ProductCategoryImage querysets have them.
+    # - Refreshing after the read would leave ``Order``'s ``_original_*``
+    #   snapshots stale.
+    # - A caller without access holds the lock only until ``get_object()``
+    #   raises 403/404 and the transaction rolls back.
+    def lock_object_for_update(self) -> None:
+        """Row-lock what this PUT/PATCH addresses, before it is read."""
+        lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
+        queryset = getattr(self, "queryset", None)
+        model = (
+            queryset if queryset is not None else self.get_queryset()
+        ).model
+        try:
+            rows = model._base_manager.select_for_update(no_key=True).filter(
+                **{self.lookup_field: self.kwargs[lookup_url_kwarg]}
+            )
+            list(rows.values_list("pk", flat=True))
+        except ValueError, TypeError, DjangoValidationError:
+            return  # malformed key: get_object answers 404
+
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop("partial", False)
-        instance = self.get_object()
-
         with transaction.atomic():
+            self.lock_object_for_update()
+            instance = self.get_object()
             req_serializer = self.get_request_serializer()
             request_serializer = req_serializer(
                 instance,

@@ -18,7 +18,7 @@ Domain models compose multiple mixins, e.g. `Product(SoftDeleteModel, Translatab
 - Uses `serializers_config` dict mapping actions to `ActionConfig` objects (separate request/response serializers per action)
 - Supports three pagination strategies via `?pagination_type=` query param: `pageNumber` (default), `cursor`, `limitOffset`
 - Handles multipart translation data via `TranslationsProcessingMixin`
-- Atomic transactions on create/update
+- Atomic transactions on create/update: an update locks the addressed row with a bare `SELECT … FOR NO KEY UPDATE` inside its transaction before `get_object()` reads it, so the full-row save cannot overwrite a concurrent write. A viewset that overrides `update` must do the same
 - URL confs wire actions by hand (`ViewSet.as_view({"post": "create_checkout_session"})`), not through a router; `RouterActionOverridesMixin` (in `BaseModelViewSet`) applies each extra action's `@action(...)` arguments — `throttle_classes`, `permission_classes`, `pagination_class`, `queryset` — the way DRF's router would. A viewset not built on `BaseModelViewSet` must include it; `tests/unit/core/test_routes_apply_action_overrides.py` fails for any route that drops an override
 
 **Optimized Managers** (`src/core/managers/`):

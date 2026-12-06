@@ -75,7 +75,7 @@ touching Meilisearch.
 |---|---|
 | `q` | Required, stripped, at most 200 characters (`400 invalid_brain_search`, `param: "q"`). Shorter than `BUILDER_BRAIN_SEARCH_MIN_CHARS` (2) returns empty results without calling Meilisearch. |
 | `kinds` | Optional comma-separated subset of `product`, `blogPost`, `page`, `contentPage` (duplicates collapsed; unknown value is `400 invalid_brain_search`, `param: "kinds"`). All when omitted. |
-| `locale` | Optional, via `builder.localization.requested_locale`. Unknown or omitted uses the store's default language. |
+| `locale` | Optional, via `builder.localization.requested_locale`. Unknown or omitted falls back to the platform default language (`PARLER_DEFAULT_LANGUAGE_CODE`), not the store's own default (#946). |
 | `limit` | Optional integer `1..BUILDER_BRAIN_SEARCH_MAX_LIMIT` (default 5, max 10; invalid is `400 invalid_brain_search`, `param: "limit"`). |
 
 Response: `{kinds: [...], results: [{kind, ref: {kind, id}, title, snippet, locale, source?}]}`

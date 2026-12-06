@@ -276,6 +276,8 @@ class OrderServiceTestCase(TestCase):
         stale.refresh_from_db()
         self.assertEqual(stale.tracking_number, "TRACK456")
         self.assertEqual(stale.shipping_carrier, "acs")
+        # The PENDING branch never ran: no PROCESSING hop was prepared.
+        self.assertNotIn("suppress_status_ws_PROCESSING", stale.metadata or {})
 
 
 @pytest.mark.django_db

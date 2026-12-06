@@ -9,6 +9,8 @@ from unfold.components import ComponentRegistry
 
 from admin.dashboard import cache as dashboard_cache
 from admin.dashboard.store import queries
+from order.factories.order import OrderFactory
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -43,8 +45,6 @@ def test_a_period_query_caches_each_period_apart():
 def test_an_order_write_clears_order_queries_after_commit(
     django_capture_on_commit_callbacks,
 ):
-    from order.factories.order import OrderFactory
-
     queries.overview.get("7d")
     queries.overview.get("30d")
     queries.search.get("30d")
@@ -61,8 +61,6 @@ def test_the_clear_waits_for_the_commit(monkeypatch):
     """A read between the write and its commit must not re-cache the
     old answer, so the delete is an ``on_commit`` callback. (The suite
     runs ``on_commit`` callbacks immediately, hence the capture.)"""
-    from order.factories.order import OrderFactory
-
     pending = []
     monkeypatch.setattr(
         dashboard_cache.transaction,
@@ -81,8 +79,6 @@ def test_the_clear_waits_for_the_commit(monkeypatch):
 def test_a_login_clears_nothing(django_capture_on_commit_callbacks):
     """Every login saves the user row (``last_login``); customer counts
     are bounded by the TTL instead."""
-    from user.factories.account import UserAccountFactory
-
     user = UserAccountFactory()
     queries.overview.get("30d")
     with django_capture_on_commit_callbacks(execute=True):

@@ -9,16 +9,22 @@ Admin signs in with a password alone. The count lives in
 
 from __future__ import annotations
 
+from io import StringIO
 from unittest.mock import patch
 
 import pytest
+from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.contrib.auth.backends import ModelBackend
+from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 from django_tenants.utils import schema_context
+from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework.test import APIClient
 
+from admin.password_reset import StaffSetPasswordForm
 from tenant.auth_backends import PlatformStaffBackend
+from tenant.staff_login_limits import StaffLoginLocked
 from user.factories.account import UserAccountFactory
 
 PASSWORD = "S3cure-passw0rd!"
@@ -265,8 +271,6 @@ class TestAddressLimit:
 
 class TestBackend:
     def test_lock_raises_even_for_the_right_password(self):
-        from tenant.staff_login_limits import StaffLoginLocked
-
         user = _staff()
         backend = PlatformStaffBackend()
         for _attempt in range(CEILING):
@@ -278,8 +282,6 @@ class TestBackend:
     def test_an_attempt_over_budget_never_reaches_the_password_check(self):
         """Counted first: a request in flight cannot slip a guess past the
         limit while the hash of an earlier one is still running."""
-        from tenant.staff_login_limits import StaffLoginLocked
-
         user = _staff()
         backend = PlatformStaffBackend()
         for _attempt in range(CEILING):
@@ -296,8 +298,6 @@ class TestBackend:
     def test_the_count_is_shared_by_every_store_host(self):
         """Staff are public identities: a count kept per schema would give
         every store host its own allowance."""
-        from tenant.staff_login_limits import StaffLoginLocked
-
         user = _staff()
         backend = PlatformStaffBackend()
         for index in range(CEILING):
@@ -316,8 +316,6 @@ class TestUnlocking:
         assert not _admin_signed_in(_admin_login(user.email, PASSWORD))
 
     def test_a_password_reset_clears_the_account_count(self):
-        from admin.password_reset import StaffSetPasswordForm
-
         user = _staff()
         self._lock(user)
         new_password = "An0ther-passw0rd!"
@@ -331,8 +329,6 @@ class TestUnlocking:
         assert _admin_signed_in(_admin_login(user.email, new_password))
 
     def test_a_reset_that_cannot_clear_the_lock_changes_no_password(self):
-        from admin.password_reset import StaffSetPasswordForm
-
         user = _staff()
         new_password = "An0ther-passw0rd!"
         form = StaffSetPasswordForm(
@@ -354,10 +350,6 @@ class TestUnlocking:
         assert user.check_password(PASSWORD)
 
     def test_reset_staff_mfa_clears_the_account_count(self):
-        from io import StringIO
-
-        from django.core.management import call_command
-
         user = _staff()
         self._lock(user)
 
@@ -371,8 +363,6 @@ class TestCacheDown:
 
     @pytest.fixture
     def cache_down(self):
-        from redis.exceptions import ConnectionError as RedisConnectionError
-
         with patch(
             "tenant.staff_login_limits.cache.count_in_window",
             side_effect=RedisConnectionError("down"),
@@ -413,12 +403,6 @@ class TestCacheDown:
         assert user.email not in errors[0].getMessage()
 
     def test_the_token_second_factor_step_answers_503_too(self):
-        from allauth.mfa.totp.internal.auth import (
-            TOTP,
-            generate_totp_secret,
-        )
-        from redis.exceptions import ConnectionError as RedisConnectionError
-
         user = _staff(is_superuser=True)
         with schema_context("public"):
             TOTP.activate(user, generate_totp_secret())
@@ -443,10 +427,6 @@ class TestCacheDown:
         assert response.data["code"] == "staff_login_unavailable"
 
     def test_changepassword_runs_in_the_public_schema(self):
-        from io import StringIO
-
-        from django.core.management import call_command
-
         user = _staff()
         with patch(
             "django.contrib.auth.management.commands.changepassword.getpass.getpass",

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
+from unittest import mock
 
 from django.utils import timezone, translation
 
-from admin.displays import header_two_line, relative_time
+from admin.dashboard.base import bar_chart
+from admin.displays import header_two_line, money, relative_time, store_currency
 
 
 def test_header_two_line_puts_image_dict_at_index_three():
@@ -47,10 +50,6 @@ def test_relative_time_follows_the_active_language():
 
 
 def test_money_uses_the_bound_stores_currency(settings):
-    from unittest import mock
-
-    from admin.displays import money, store_currency
-
     with translation.override("en"):
         assert money(1234.5) == "€1,234.50"
         settings.DEFAULT_CURRENCY = "USD"
@@ -67,10 +66,6 @@ def test_money_uses_the_bound_stores_currency(settings):
 
 
 def test_the_chart_axis_formats_in_the_stores_currency():
-    import json
-
-    from admin.dashboard.base import bar_chart
-
     chart = bar_chart(["a"], [1.0], label="x", currency=True)
 
     ticks = json.loads(chart["options"])["scales"]["y"]["ticks"]

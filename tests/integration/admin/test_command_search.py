@@ -24,6 +24,7 @@ from admin.search import (
     sidebar_icons,
 )
 from order.factories.order import OrderFactory
+from tenant.permissions import IsProductReviewsEnabled
 from tests.utils.staff import (
     bind_store_tenant,
     stamp_platform_identity,
@@ -235,8 +236,6 @@ class TestStoreSearch:
     def test_a_page_its_settings_switch_off_is_not_offered(
         self, bound, enabled
     ):
-        from tenant.permissions import IsProductReviewsEnabled
-
         switch_store_settings(**{IsProductReviewsEnabled.setting_key: enabled})
         bound()
         reviews = reverse("admin:product_productreview_changelist")

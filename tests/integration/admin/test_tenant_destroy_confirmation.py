@@ -9,14 +9,13 @@ from django.urls import reverse
 
 from tenant.models import Tenant
 from tests.utils.staff import store_tenant
+from user.models import UserAccount
 
 
 @override_settings(ROOT_URLCONF="tenant.urls_public")
 class TestDestroyConfirmation(TestCase):
     @classmethod
     def setUpTestData(cls):
-        from user.models import UserAccount
-
         cls.user = UserAccount.objects.create_superuser(
             email="destroyer@example.com",
             username="destroyer",

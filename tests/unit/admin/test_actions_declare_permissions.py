@@ -34,6 +34,7 @@ from django.conf import settings
 from django.contrib import admin as django_admin
 
 from admin.base import BaseModelAdmin
+from tenant.role_scopes import PLATFORM_ONLY_APP_LABELS
 
 ACTION_SLOTS = (
     "actions",
@@ -442,8 +443,6 @@ def test_every_third_party_admin_is_named():
 
 
 def test_no_store_role_is_granted_a_third_party_app():
-    from tenant.role_scopes import PLATFORM_ONLY_APP_LABELS
-
     assert sorted(set(THIRD_PARTY_ADMINS) - PLATFORM_ONLY_APP_LABELS) == []
 
 

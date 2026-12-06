@@ -19,6 +19,8 @@ from admin.filters import LikesCountFilter, RelatedDropdownFilter
 from admin.platform_site import platform_admin_site
 from order.models.order import Order
 from product.admin.product import ProductAdmin
+from product.factories.favourite import ProductFavouriteFactory
+from product.factories.product import ProductFactory
 from product.models.product import Product
 from tenant.models import Tenant
 from tests.utils.store_settings import switch_every_feature_on
@@ -84,9 +86,6 @@ class TestAnnotatedRangeFilter:
         assert "likes_count" not in filtered.query.annotations
 
     def test_used_it_bounds_the_annotated_value(self):
-        from product.factories.favourite import ProductFavouriteFactory
-        from product.factories.product import ProductFactory
-
         liked = ProductFactory()
         ProductFavouriteFactory(product=liked)
         unliked = ProductFactory()

@@ -25,7 +25,14 @@ from core.models import (
     TimeStampMixinModel,
     UUIDModel,
 )
+from core.utils.html_text import visible_text
+from meili.models import IndexMixin
 from page_config.legal_guard import body_error, publication_error, rename_error
+from search.transliteration import (
+    greeklish_shadow,
+    greeklish_shadow_alt,
+    greeklish_variants,
+)
 
 if TYPE_CHECKING:
     from typing import Self
@@ -154,7 +161,7 @@ class ContentPage(
 # differently, and ty reports the pair rather than a mismatch in the code
 # written here (same as ``product.ProductTranslation``).
 class ContentPageTranslation(  # ty: ignore[incompatible-method-override]
-    TranslatedFieldsModel, SeoTranslationModel
+    TranslatedFieldsModel, SeoTranslationModel, IndexMixin
 ):
     master = TranslationsForeignKey(
         "page_config.ContentPage",
@@ -171,6 +178,60 @@ class ContentPageTranslation(  # ty: ignore[incompatible-method-override]
         unique_together = ("language_code", "master")
         verbose_name = _("Content Page Translation")
         verbose_name_plural = _("Content Page Translations")
+
+    class MeiliMeta:
+        displayed_fields = ("id", "slug", "title", "body", "language_code")
+        searchable_fields = (
+            "title",
+            "title_greeklish",
+            "title_greeklish_alt",
+            "title_greeklish_variants",
+            "body",
+            "body_greeklish",
+            "body_greeklish_alt",
+        )
+        filterable_fields = ("language_code",)
+        typo_tolerance = {
+            "enabled": True,
+            "minWordSizeForTypos": {"oneTypo": 4, "twoTypos": 8},
+            "disableOnWords": [],
+            "disableOnAttributes": [],
+        }
+        search_cutoff_ms = 1500
+
+    @classmethod
+    def get_meilisearch_queryset(cls):
+        return cls.objects.select_related("master")
+
+    @classmethod
+    def get_additional_meili_fields(cls):
+        return {
+            "slug": lambda obj: obj.master.slug,
+            "title_greeklish": lambda obj: greeklish_shadow(obj.title),
+            "title_greeklish_alt": lambda obj: greeklish_shadow_alt(obj.title),
+            "title_greeklish_variants": lambda obj: greeklish_variants(
+                obj.title
+            ),
+            "body": lambda obj: visible_text(obj.body) or "",
+            "body_greeklish": lambda obj: greeklish_shadow(
+                visible_text(obj.body)
+            ),
+            "body_greeklish_alt": lambda obj: greeklish_shadow_alt(
+                visible_text(obj.body)
+            ),
+        }
+
+    def meili_filter(self) -> bool:
+        try:
+            master = self.master
+        except ContentPage.DoesNotExist:
+            return False
+        if master is None or not master.is_live:
+            return False
+        return bool(
+            (self.title or "").strip()
+            or (visible_text(self.body) or "").strip()
+        )
 
     def __str__(self) -> str:
         title = self.title or gettext("Untitled")

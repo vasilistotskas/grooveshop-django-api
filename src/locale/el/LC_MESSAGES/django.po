@@ -2612,6 +2612,12 @@ msgstr "Έγγραφο δημιουργού σελίδων"
 msgid "Builder documents"
 msgstr "Έγγραφα δημιουργού σελίδων"
 
+msgid "Builder page text"
+msgstr "Κείμενο σελίδας δημιουργού"
+
+msgid "Builder page texts"
+msgstr "Κείμενα σελίδων δημιουργού"
+
 msgid "Builder reference"
 msgstr "Αναφορά δημιουργού σελίδων"
 
@@ -4621,6 +4627,9 @@ msgstr "Τύπος Εγγράφου"
 
 msgid "Document details"
 msgstr "Στοιχεία παραστατικού"
+
+msgid "Document key"
+msgstr "Κλειδί εγγράφου"
 
 msgid "Document number"
 msgstr "Αριθμός παραστατικού"
@@ -8213,6 +8222,9 @@ msgstr "Κωδικός γλώσσας"
 
 msgid "Language captured at order creation, used when rendering order emails."
 msgstr "Γλώσσα που καταγράφεται κατά τη δημιουργία της παραγγελίας, χρησιμοποιείται στην απόδοση των emails παραγγελίας."
+
+msgid "Language code"
+msgstr "Κωδικός γλώσσας"
 
 #, python-format
 msgid "Language code for translations (%s)"
@@ -13260,6 +13272,9 @@ msgstr "Αναζήτηση email..."
 msgid "Search index"
 msgstr "Ευρετήριο αναζήτησης"
 
+msgid "Search is temporarily unavailable. Try again in a moment."
+msgstr "Η αναζήτηση δεν είναι προσωρινά διαθέσιμη. Δοκιμάστε ξανά σε λίγο."
+
 msgid "Search products using MeiliSearch with support for full-text search, price range, popularity, view count, and category filters. Returns facet distribution and statistics for dynamic filter UI."
 msgstr "Αναζήτηση προϊόντων με χρήση MeiliSearch, με υποστήριξη αναζήτησης πλήρους κειμένου, εύρους τιμής, δημοτικότητας, πλήθους προβολών και φίλτρων κατηγορίας. Επιστρέφει κατανομή facet και στατιστικά για δυναμικό UI φίλτρων."
 
@@ -14081,11 +14096,11 @@ msgstr "Αραιή επικάλυψη ανά γλώσσα: {γλώσσα: {κό�
 msgid "Specific categories"
 msgstr "Συγκεκριμένες κατηγορίες"
 
+msgid "Specific index model name to update (e.g. ProductTranslation)"
+msgstr "Συγκεκριμένο όνομα μοντέλου index προς ενημέρωση (π.χ. ProductTranslation)"
+
 msgid "Specific index to inspect (product or blog)"
 msgstr "Συγκεκριμένο index προς επιθεώρηση (product ή blog)"
-
-msgid "Specific index to update (ProductTranslation or BlogPostTranslation)"
-msgstr "Συγκεκριμένο index προς ενημέρωση (ProductTranslation ή BlogPostTranslation)"
 
 msgid "Specific products"
 msgstr "Συγκεκριμένα προϊόντα"
@@ -15634,6 +15649,9 @@ msgstr "Η απόδειξη λιανικής (11.1) που πιστώνει αυ
 msgid "The returned units were restocked."
 msgstr "Τα επιστρεφόμενα τεμάχια επανήλθαν στο απόθεμα."
 
+msgid "The review summary parameters are not valid."
+msgstr "Οι παράμετροι της σύνοψης κριτικών δεν είναι έγκυρες."
+
 msgid "The review was approved."
 msgstr "Η κριτική εγκρίθηκε."
 
@@ -15651,6 +15669,9 @@ msgstr "Η ίδια τιμή με το ``reason``."
 
 msgid "The scheduled database backup failed with this error:"
 msgstr "Το προγραμματισμένο αντίγραφο ασφαλείας της βάσης δεδομένων απέτυχε με αυτό το σφάλμα:"
+
+msgid "The search parameters are not valid."
+msgstr "Οι παράμετροι αναζήτησης δεν είναι έγκυρες."
 
 msgid "The second factors the customer has."
 msgstr "Οι δεύτεροι παράγοντες που έχει ο πελάτης."
@@ -16809,6 +16830,9 @@ msgid "Updated"
 msgstr "Ενημερώθηκε"
 
 msgid "Updated At"
+msgstr "Ενημερώθηκε στις"
+
+msgid "Updated at"
 msgstr "Ενημερώθηκε στις"
 
 msgid "Updated by (staff)"
@@ -18552,6 +18576,10 @@ msgstr "Το kinds πρέπει να είναι λίστα, διαχωρισμέ
 msgid "last movement"
 msgstr "τελευταία κίνηση"
 
+#, python-format
+msgid "limit must be an integer between 1 and %(max)d."
+msgstr "Το limit πρέπει να είναι ακέραιος μεταξύ 1 και %(max)d."
+
 msgctxt "chart bucket"
 msgid "month"
 msgstr "μήνα"
@@ -18657,6 +18685,20 @@ msgstr "τα πληρώνει το κατάστημα"
 
 msgid "payment provider"
 msgstr "πάροχος πληρωμών"
+
+msgid "product must be a positive id."
+msgstr "Το product πρέπει να είναι θετικό ID."
+
+msgid "q is required."
+msgstr "Το q είναι υποχρεωτικό."
+
+#, python-format
+msgid "q must be at most %(max)d characters."
+msgstr "Το q μπορεί να έχει το πολύ %(max)d χαρακτήρες."
+
+#, python-format
+msgid "q must be between %(min)d and %(max)d characters."
+msgstr "Το q πρέπει να έχει μεταξύ %(min)d και %(max)d χαρακτήρες."
 
 msgid "quantity units at unitPrice, before promotions."
 msgstr "quantity μονάδες στην unitPrice, πριν από τις προωθήσεις."

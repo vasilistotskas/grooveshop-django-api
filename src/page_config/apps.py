@@ -12,3 +12,6 @@ class PageConfigConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "page_config"
     verbose_name = _("Page Configuration")
+
+    def ready(self) -> None:
+        import page_config.signals  # noqa: F401

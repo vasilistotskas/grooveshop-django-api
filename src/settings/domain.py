@@ -61,6 +61,25 @@ BUILDER_LINK_SEARCH_LIMIT = int(getenv("BUILDER_LINK_SEARCH_LIMIT", "20"))
 BUILDER_LINK_SEARCH_MIN_CHARS = int(
     getenv("BUILDER_LINK_SEARCH_MIN_CHARS", "2")
 )
+# Store brain retrieval (``builder/brain/*``, ``builder.page_text``).
+# Maximum hits ``builder/brain/search`` may return in one call.
+BUILDER_BRAIN_SEARCH_MAX_LIMIT = int(
+    getenv("BUILDER_BRAIN_SEARCH_MAX_LIMIT", "10")
+)
+# Shortest ``builder/brain/search`` query that hits Meilisearch.
+BUILDER_BRAIN_SEARCH_MIN_CHARS = int(
+    getenv("BUILDER_BRAIN_SEARCH_MIN_CHARS", "2")
+)
+# Maximum characters in a brain search snippet or review excerpt.
+BUILDER_BRAIN_SNIPPET_CHARS = int(getenv("BUILDER_BRAIN_SNIPPET_CHARS", "300"))
+# Maximum review excerpts ``builder/brain/reviews`` returns.
+BUILDER_BRAIN_REVIEW_EXCERPTS = int(
+    getenv("BUILDER_BRAIN_REVIEW_EXCERPTS", "8")
+)
+# Maximum characters stored in one ``BuilderPageText.body``.
+BUILDER_PAGE_TEXT_MAX_CHARS = int(
+    getenv("BUILDER_PAGE_TEXT_MAX_CHARS", "20000")
+)
 # Share-preview links (``builder.preview_links``): how long one opens, and
 # how many may be open at once.
 BUILDER_PREVIEW_LINK_TTL_SECONDS = int(

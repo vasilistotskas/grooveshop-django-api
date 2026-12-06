@@ -2,6 +2,7 @@ from django.urls import path
 
 from builder import media_api, session_api
 from builder.views.assistant import AssistantView
+from builder.views.brain import BrainReviewsView, BrainSearchView
 from builder.views.brand_guide import (
     BrandGuideHistoryDetailView,
     BrandGuideHistoryListView,
@@ -216,6 +217,16 @@ urlpatterns = [
         "builder/brand-guide/history/<int:history_id>/restore",
         BrandGuideRestoreView.as_view(),
         name="brand-guide-history-restore",
+    ),
+    path(
+        "builder/brain/search",
+        BrainSearchView.as_view(),
+        name="brain-search",
+    ),
+    path(
+        "builder/brain/reviews",
+        BrainReviewsView.as_view(),
+        name="brain-reviews",
     ),
     path(
         "builder/link-targets",

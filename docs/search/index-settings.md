@@ -1,8 +1,10 @@
 # Meilisearch index settings
 
-Each tenant owns two indexes, `{schema}__ProductTranslation` and
-`{schema}__BlogPostTranslation`. Their settings come from the model's
-`MeiliMeta` (`src/product/models/product.py`, `src/blog/models/post.py`), are turned
+Each tenant owns four indexes: `{schema}__ProductTranslation`,
+`{schema}__BlogPostTranslation`, `{schema}__BuilderPageText` and
+`{schema}__ContentPageTranslation`. Their settings come from each model's
+`MeiliMeta` (`src/product/models/product.py`, `src/blog/models/post.py`,
+`src/builder/models.py`, `src/page_config/models.py`), are turned
 into a payload by `MeiliIndexSettings` (`src/meili/dataclasses.py`) and
 `Client.with_settings` (`src/meili/_client.py`), and are PATCHed whole by
 `IndexMixin.update_meili_settings` (`src/meili/models.py`). The PreSync hook runs
@@ -28,6 +30,8 @@ one entry for the range fields (equality and comparison), one for the rest
 |---|---|---|
 | Product | `language_code`, `category`, `brand`, `attribute_values`, `active`, `is_deleted`, `in_stock`, `on_offer` | `effective_price`, `likes_count`, `view_count` |
 | Blog | `language_code`, `is_published` | none |
+| Builder page text | `language_code` | none |
+| Content page | `language_code` | none |
 
 Why each is there: `active`, `is_deleted` and `language_code` scope every
 product query (`_visible_products`); `category`, `brand` and `attribute_values`

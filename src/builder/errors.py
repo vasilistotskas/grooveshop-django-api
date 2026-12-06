@@ -136,6 +136,24 @@ class InvalidLinkSearch(BuilderError):
     default_detail = _("The link search is not valid.")
 
 
+class InvalidBrainSearch(BuilderError):
+    default_code = "invalid_brain_search"
+    default_detail = _("The search parameters are not valid.")
+
+
+class InvalidReviewSummary(BuilderError):
+    default_code = "invalid_review_summary"
+    default_detail = _("The review summary parameters are not valid.")
+
+
+class SearchUnavailable(BuilderError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_code = "search_unavailable"
+    default_detail = _(
+        "Search is temporarily unavailable. Try again in a moment."
+    )
+
+
 class NotFoundError(BuilderError):
     status_code = status.HTTP_404_NOT_FOUND
     default_code = "not_found"

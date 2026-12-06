@@ -38,6 +38,12 @@ from core.models import (
     TimeStampMixinModel,
 )
 from core.utils.files import sanitize_filename
+from meili.models import IndexMixin
+from search.transliteration import (
+    greeklish_shadow,
+    greeklish_shadow_alt,
+    greeklish_variants,
+)
 from tenant.staff_actors import (
     StaffActor,
     history_user_getter,
@@ -798,3 +804,80 @@ class BrandGuide(TimeStampMixinModel):
 
     def __str__(self) -> str:
         return f"Brand guide (rev {self.revision})"
+
+
+class BuilderPageText(IndexMixin):
+    """Plain text of each released page or template per language, rebuilt on
+    every release from the pinned catalogue and indexed in Meilisearch for
+    store brain retrieval. Derived: never edited directly.
+    """
+
+    SOURCE_CHOICES = (
+        (DocumentKind.PAGE, DocumentKind.PAGE.label),
+        (DocumentKind.TEMPLATE, DocumentKind.TEMPLATE.label),
+    )
+
+    document_key = models.CharField(_("Document key"), max_length=80)
+    name = models.CharField(_("Name"), max_length=80)
+    source = models.CharField(
+        _("Source"), max_length=16, choices=SOURCE_CHOICES
+    )
+    language_code = models.CharField(_("Language code"), max_length=15)
+    title = models.CharField(_("Title"), max_length=255, blank=True, default="")
+    body = models.TextField(_("Body"), blank=True, default="")
+    updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Builder page text")
+        verbose_name_plural = _("Builder page texts")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["document_key", "language_code"],
+                name="builder_page_text_unique",
+            ),
+        ]
+
+    class MeiliMeta:
+        displayed_fields = (
+            "id",
+            "name",
+            "source",
+            "title",
+            "body",
+            "language_code",
+        )
+        searchable_fields = (
+            "title",
+            "title_greeklish",
+            "title_greeklish_alt",
+            "title_greeklish_variants",
+            "body",
+            "body_greeklish",
+            "body_greeklish_alt",
+        )
+        filterable_fields = ("language_code",)
+        typo_tolerance = {
+            "enabled": True,
+            "minWordSizeForTypos": {"oneTypo": 4, "twoTypos": 8},
+            "disableOnWords": [],
+            "disableOnAttributes": [],
+        }
+        search_cutoff_ms = 1500
+
+    @classmethod
+    def get_additional_meili_fields(cls):
+        return {
+            "title_greeklish": lambda obj: greeklish_shadow(obj.title),
+            "title_greeklish_alt": lambda obj: greeklish_shadow_alt(obj.title),
+            "title_greeklish_variants": lambda obj: greeklish_variants(
+                obj.title
+            ),
+            "body_greeklish": lambda obj: greeklish_shadow(obj.body),
+            "body_greeklish_alt": lambda obj: greeklish_shadow_alt(obj.body),
+        }
+
+    def meili_filter(self) -> bool:
+        return bool(self.body.strip())
+
+    def __str__(self) -> str:
+        return f"{self.document_key} ({self.language_code})"

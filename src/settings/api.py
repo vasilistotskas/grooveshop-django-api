@@ -229,6 +229,7 @@ SPECTACULAR_SETTINGS = {
         # The link pickers' answers: the kinds a link can point at (a subset
         # of ``ReferenceKind``) and the two kinds a page can be.
         "LinkKindEnum": "builder.link_picker.KIND_CHOICES",
+        "BrainKindEnum": "builder.brain.KIND_CHOICES",
         "BuilderPageKindEnum": "builder.link_picker.PAGE_KIND_CHOICES",
         # ``BuilderDocument.kind`` and ``BuilderVersion.kind`` are two choice
         # sets behind one field name; named, they do not become hashed

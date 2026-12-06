@@ -345,7 +345,8 @@ lists the imports that still break that rule.
 
 ### `page_config/`
 
-Translatable `ContentPage` (policies, FAQ, information pages) and the
+Translatable `ContentPage` (policies, FAQ, information pages; indexed in
+Meilisearch via `ContentPageTranslation`) and the
 legal documents: the platform's texts and their rollout
 (`src/page_config/legal_documents.py`, `src/page_config/legal_guard.py`)
 and the version each order accepted (`LegalDocumentVersion`). Pages and
@@ -365,7 +366,9 @@ catalogue and the syntax check are the storefront's. Read
 The storefront page builder: `BuilderDocument` (theme, section groups,
 templates, pages, each with a draft), immutable `BuilderVersion` and
 `BuilderRelease`, `BuilderScheduledPublish`, `BuilderPreviewLink`, the
-derived `BuilderReference` index, the media library (`MediaAsset`) and the
+derived `BuilderReference` and `BuilderPageText` indexes
+(`src/builder/page_text.py`), store brain retrieval (`src/builder/brain.py`,
+`docs/builder/brain.md`), the media library (`MediaAsset`) and the
 store's `BrandGuide` (`src/builder/brand_guide.py`,
 `docs/builder/brand-guide.md`).
 It serves the staff API and the public read of the current release

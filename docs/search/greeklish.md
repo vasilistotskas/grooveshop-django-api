@@ -2,7 +2,8 @@
 
 How a Greek word typed in Latin letters finds its products and posts.
 Source: `src/search/transliteration.py`, the `MeiliMeta` blocks on
-`ProductTranslation` / `BlogPostTranslation`, and `relax_query` in
+`ProductTranslation`, `BlogPostTranslation`, `BuilderPageText` and
+`ContentPageTranslation`, and `relax_query` in
 `src/search/params.py`. The code wins over this page. The API-facing summary is
 in [the search API reference](../api/search.md#greeklish).
 

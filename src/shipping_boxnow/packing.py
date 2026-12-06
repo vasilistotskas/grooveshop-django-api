@@ -26,6 +26,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any, NamedTuple
 
+from core import store_settings
 from shipping.exceptions import ShippingParcelTooLargeError
 from shipping_boxnow.enum import COMPARTMENT_LIMITS_CM, BoxNowCompartmentSize
 
@@ -133,9 +134,7 @@ def validate_default_compartment_size(value: object) -> bool:
 
 def default_compartment_size() -> BoxNowCompartmentSize:
     """The store's size for products that carry no dimensions."""
-    from core.store_settings import store_setting
-
-    raw = store_setting(DEFAULT_SIZE_SETTING)
+    raw = store_settings.store_setting(DEFAULT_SIZE_SETTING)
     try:
         return BoxNowCompartmentSize(int(raw))
     except ValueError as exc:

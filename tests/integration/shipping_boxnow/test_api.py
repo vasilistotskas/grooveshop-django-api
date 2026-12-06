@@ -5,13 +5,19 @@ Tests the actual DRF viewset responses through the Django test client.
 
 from __future__ import annotations
 
+import uuid
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.urls import reverse
+from measurement.measures import Distance
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from cart.factories.cart import CartFactory
+from cart.factories.item import CartItemFactory
+from product.factories.product import ProductFactory
+from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.factories import BoxNowLockerFactory
 from tests.utils.boxnow import nearest_locker
 
@@ -248,8 +254,6 @@ class TestLockerNearestEndpoint:
 
     def test_nearest_boxnow_api_error_returns_400(self):
         """BoxNow API error is surfaced as a 400 with detail."""
-        from shipping_boxnow.exceptions import BoxNowAPIError
-
         api_err = BoxNowAPIError(
             400, code="P423", message="Nearby locker not found."
         )
@@ -286,12 +290,6 @@ class TestLockerNearestEndpoint:
 
     @staticmethod
     def _cart(*, dimensions):
-        from measurement.measures import Distance
-
-        from cart.factories.cart import CartFactory
-        from cart.factories.item import CartItemFactory
-        from product.factories.product import ProductFactory
-
         product = ProductFactory(
             active=True, stock=20, num_images=0, num_reviews=0
         )
@@ -333,8 +331,6 @@ class TestLockerNearestEndpoint:
         assert self._searched_size() == 1
 
     def test_search_with_an_unknown_cart_uses_the_store_default(self):
-        import uuid
-
         assert self._searched_size(HTTP_X_CART_ID=str(uuid.uuid4())) == 1
 
     def test_a_size_sent_by_the_client_is_ignored(self):

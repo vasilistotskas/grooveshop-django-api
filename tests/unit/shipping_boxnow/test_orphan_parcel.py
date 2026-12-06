@@ -20,7 +20,9 @@ locally with no call. Only the ``requests`` session is faked: the real
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
+from email.utils import format_datetime
 from functools import partial
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -29,7 +31,11 @@ from uuid import uuid4
 
 import pytest
 import requests
+from django.conf import settings as django_settings
+from django.core import cache as django_cache
 from django.core.cache.backends.locmem import LocMemCache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -41,7 +47,9 @@ from order.lifecycle.service import (
     OrderLifecycleService,
 )
 from order.models.history import OrderHistory
+from pay_way.factories import PayWayFactory
 from shipping.models import ShippingProvider
+from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.client import BoxNowClient
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.enum.payment_mode import BoxNowPaymentMode
@@ -52,11 +60,17 @@ from shipping_boxnow.exceptions import (
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.services import BoxNowService
-from shipping_boxnow.tasks import create_boxnow_shipment_for_order
+from shipping_boxnow.tasks import (
+    create_boxnow_shipment_for_order,
+    poll_boxnow_tracking_batch,
+    poll_boxnow_tracking_one,
+    settle_uncertain_boxnow_creations,
+)
 from tests.unit.shipping_boxnow.test_client_error_mapping import (
     _response,
     _token,
 )
+from tests.unit.shipping_boxnow.test_service import _build_envelope
 
 pytestmark = [
     pytest.mark.django_db,
@@ -813,9 +827,7 @@ class TestACancelAfterACreationOfUncertainOutcome:
             BoxNowService.create_shipment_for_order(order)
         if refusal.status_code == 401:
             # The token endpoint refusing the store's credentials.
-            from django.core.cache import cache
-
-            cache.clear()
+            django_cache.cache.clear()
             http.post.return_value = refusal
         else:
             http.answer(_CREATE, refusal)
@@ -1020,8 +1032,6 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
         self, http
     ):
         order = _paid_order()
-        from pay_way.factories import PayWayFactory
-
         type(order).objects.filter(pk=order.pk).update(
             pay_way=PayWayFactory.create_online_payment()
         )
@@ -1279,8 +1289,6 @@ def _settled(order=None, **metadata: Any) -> BoxNowShipment:
     ``BOXNOW_CREATION_SETTLE_SECONDS``: what the creation task's retries
     leave once they run out (about 30 s of backoff, far inside the window).
     """
-    from django.conf import settings as django_settings
-
     shipment = _after_a_lost_answer(order)
     stamp = timezone.now() - timedelta(
         seconds=django_settings.BOXNOW_CREATION_SETTLE_SECONDS + 1
@@ -1306,8 +1314,6 @@ def _canceled_order():
 def _refunded_in_full_order():
     """A card order whose payment all went back while it is PROCESSING:
     it ships nothing (``Order.ships_nothing``)."""
-    from pay_way.factories import PayWayFactory
-
     order = _paid_order(pay_way=PayWayFactory.create_online_payment())
     type(order).objects.filter(pk=order.pk).update(
         payment_status=PaymentStatus.REFUNDED
@@ -1581,8 +1587,6 @@ class TestTheSweepSettlesUncertainCreations:
         assert http.calls == []
 
     def test_the_task_settles_every_due_shipment(self, http):
-        from shipping_boxnow.tasks import settle_uncertain_boxnow_creations
-
         due = _settled(_canceled_order())
         _pending_shipment(
             _paid_order(), creation_uncertain_at=timezone.now().isoformat()
@@ -1664,8 +1668,6 @@ class TestTheThirdReview:
     def test_the_fanout_includes_suspended_stores(self):
         """A canceled order's parcel may be live at BoxNow whether
         or not its store is suspended."""
-        from shipping_boxnow import tasks as boxnow_tasks
-
         with patch("shipping_boxnow.tasks.run_for_all_tenants") as run:
             boxnow_tasks.fanout_settle_uncertain_boxnow_creations()
 
@@ -1693,8 +1695,6 @@ class TestTheThirdReview:
 
     def test_the_task_counts_a_shipment_boxnow_did_not_answer_for(self, http):
         """No answer is left for the next run, and the rest go on."""
-        from shipping_boxnow.tasks import settle_uncertain_boxnow_creations
-
         shipment = _settled(_paid_order())
         http.answer(_LOOKUP, _response(503, text="busy"))
 
@@ -1707,8 +1707,6 @@ class TestTheThirdReview:
 
 def _age_the_stamp(shipment) -> None:
     """Move a stamp the creation wrote past the settle time."""
-    from django.conf import settings as django_settings
-
     metadata = BoxNowShipment.objects.get(pk=shipment.pk).metadata
     assert metadata["creation_uncertain_at"]
     stamp = timezone.now() - timedelta(
@@ -1721,9 +1719,7 @@ def _age_the_stamp(shipment) -> None:
 
 def _token_answers(http, response) -> None:
     """The token endpoint's next answers; the token cache starts empty."""
-    from django.core.cache import cache
-
-    cache.clear()
+    django_cache.cache.clear()
     http.post.return_value = response
 
 
@@ -1769,8 +1765,6 @@ class TestNoAnswerKeepsTheUncertainty:
         assert shipment.metadata["creation_uncertain_at"] == stamp
 
     def test_revoked_credentials_keep_every_stamp_and_alert_once(self, http):
-        from shipping_boxnow.tasks import settle_uncertain_boxnow_creations
-
         first = _settled(_paid_order())
         second = _settled(_canceled_order())
         _token_answers(http, _response(401, {"error": "invalid_client"}))
@@ -1848,8 +1842,6 @@ class TestANewAttemptIsAlertedAgain:
 
 def _locked_tables(queries) -> list[str]:
     """The table each ``SELECT ... FOR UPDATE`` names first, in order."""
-    import re
-
     tables = []
     for query in queries:
         sql = query["sql"]
@@ -1867,9 +1859,6 @@ class TestTheSweepLocksTheOrderFirst:
     cannot slip in between."""
 
     def test_order_then_shipment_and_one_step_to_settle(self, http):
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-
         shipment = _settled(_paid_order())
         http.answer(_LOOKUP, _lookup())
 
@@ -1895,9 +1884,6 @@ class TestEveryPathLocksTheOrderFirst:
 
     @staticmethod
     def _locks(run) -> list[str]:
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
-
         with CaptureQueriesContext(connection) as captured:
             run()
         return _locked_tables(captured.captured_queries)
@@ -1922,8 +1908,6 @@ class TestEveryPathLocksTheOrderFirst:
         ]
 
     def test_the_webhook(self):
-        from tests.unit.shipping_boxnow.test_service import _build_envelope
-
         shipment = BoxNowShipmentFactory(
             order=_paid_order(),
             parcel_id="9219709201",
@@ -2028,8 +2012,6 @@ class TestBoxNowRateLimits:
         )
 
     def test_an_http_date_is_read_as_seconds_from_now(self, http):
-        from email.utils import format_datetime
-
         client = BoxNowClient(session=http)
         http.answer(
             _LOOKUP,
@@ -2052,8 +2034,6 @@ class TestBoxNowRateLimits:
         assert retry.call_args.kwargs["countdown"] == 120
 
     def test_the_poll_of_one_parcel_waits_while_rate_limited(self, http):
-        from shipping_boxnow.tasks import poll_boxnow_tracking_one
-
         shipment = BoxNowShipmentFactory(
             order=_paid_order(),
             parcel_id="9219709201",
@@ -2067,11 +2047,6 @@ class TestBoxNowRateLimits:
         assert http.calls == []
 
     def test_the_poll_batch_dispatches_nothing_while_rate_limited(self):
-        from shipping_boxnow.tasks import (
-            poll_boxnow_tracking_batch,
-            poll_boxnow_tracking_one,
-        )
-
         BoxNowShipmentFactory(
             order=_paid_order(),
             parcel_id="9219709201",
@@ -2086,8 +2061,6 @@ class TestBoxNowRateLimits:
         sent.assert_not_called()
 
     def test_the_sweep_stops_its_run_at_the_first_rate_limit(self, http):
-        from shipping_boxnow.tasks import settle_uncertain_boxnow_creations
-
         _settled(_paid_order())
         _settled(_paid_order())
         http.answer(_LOOKUP, _rate_limited("30"))

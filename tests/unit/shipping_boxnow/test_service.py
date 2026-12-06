@@ -9,23 +9,34 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import uuid
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.conf import settings
 from django.test import override_settings
 from django.utils import timezone
+from djmoney.money import Money
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
+from order.models.order import status_update_reservation_key
+from order.signals import order_paid
+from product.factories.product import ProductFactory
+from shipping.interfaces import get_provider
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
-from shipping_boxnow.exceptions import BoxNowAPIError, BoxNowError
+from shipping_boxnow.exceptions import (
+    BoxNowAPIError,
+    BoxNowConfigError,
+    BoxNowError,
+)
 from shipping_boxnow.factories import (
     BoxNowLockerFactory,
     BoxNowShipmentFactory,
 )
-from shipping_boxnow.models import BoxNowParcelEvent
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.models import BoxNowLocker, BoxNowParcelEvent
+from shipping_boxnow.services import BoxNowService, is_configured
 from tests.utils.orders import carrier_terminal_order
 
 # ---------------------------------------------------------------------------
@@ -55,8 +66,6 @@ def _build_envelope(
 ) -> dict:
     """Build a minimal CloudEvents envelope for apply_webhook_event."""
     if message_id is None:
-        import uuid
-
         message_id = str(uuid.uuid4())
     if event_time is None:
         event_time = timezone.now().isoformat()
@@ -129,11 +138,6 @@ class TestCreateShipmentForOrder:
         (pre-discount). Regression: a discounted COD order previously
         overcharged the customer at the locker by the discount amount
         and disagreed with ``invoiceValue`` (already amount_due)."""
-        from django.conf import settings
-        from djmoney.money import Money
-
-        from product.factories.product import ProductFactory
-
         order = carrier_terminal_order(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.PENDING,
@@ -363,8 +367,6 @@ class TestApplyWebhookEvent:
         assert BoxNowParcelEvent.objects.count() == int(applied)
 
     def test_the_replay_window_must_end_before_the_guard_rows_are_swept(self):
-        from django.conf import settings
-
         env = {
             **os.environ,
             "BOXNOW_WEBHOOK_MAX_EVENT_AGE_DAYS": "730",
@@ -548,8 +550,6 @@ class TestApplyWebhookEvent:
         state machine requires SHIPPED first — walk the missing step,
         customer-silently, then land RETURNED. Mirrors the ACS fix for
         prod orders 179 & 189 (2026-07)."""
-        from order.models.order import status_update_reservation_key
-
         order = OrderFactory(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,
@@ -593,7 +593,7 @@ class TestFetchLabelBytes:
 
         with (
             patch("shipping_boxnow.services.BoxNowClient") as client,
-            patch("shipping_boxnow.services.cache") as label_cache,
+            patch("shipping_boxnow.services.django_cache.cache") as label_cache,
             pytest.raises(BoxNowError, match="before the parcel is created"),
         ):
             BoxNowService.fetch_label_bytes(shipment)
@@ -774,8 +774,6 @@ class TestCanCancelShipment:
         assert BoxNowService.can_cancel_shipment(shipment) is True
 
     def test_the_carrier_adapter_answers_with_the_same_rule(self):
-        from shipping.interfaces import get_provider
-
         shipment = BoxNowShipmentFactory(
             with_parcel=True, parcel_state=BoxNowParcelState.IN_DEPOT
         )
@@ -833,8 +831,6 @@ class TestSyncLockers:
         with patch("shipping_boxnow.services.BoxNowClient", mock_client):
             stats = BoxNowService.sync_lockers()
 
-        from shipping_boxnow.models import BoxNowLocker
-
         assert BoxNowLocker.objects.filter(
             external_id="a", is_active=True
         ).exists()
@@ -862,8 +858,6 @@ class TestCodPaidOnDelivery:
     payment (no payout-reconcile step exists in the BoxNow API)."""
 
     def test_delivered_cod_parcel_marks_order_paid_and_completes(self):
-        from order.signals import order_paid
-
         order = OrderFactory(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.PENDING,
@@ -910,8 +904,6 @@ class TestCodPaidOnDelivery:
         assert order.status == OrderStatus.DELIVERED
 
     def test_delivered_cod_parcel_idempotent_when_already_paid(self):
-        from order.signals import order_paid
-
         order = OrderFactory(
             status=OrderStatus.DELIVERED,
             payment_status=PaymentStatus.COMPLETED,
@@ -960,8 +952,6 @@ class TestEmptyStoreFieldsTurnBoxNowOff:
     def test_is_configured_needs_every_field(
         self, boxnow_configured_tenant, field
     ):
-        from shipping_boxnow.services import is_configured
-
         assert is_configured()
 
         setattr(boxnow_configured_tenant, field, "")
@@ -972,8 +962,6 @@ class TestEmptyStoreFieldsTurnBoxNowOff:
     def test_no_parcel_is_created_with_a_field_missing(
         self, boxnow_configured_tenant, field
     ):
-        from shipping_boxnow.exceptions import BoxNowConfigError
-
         order = _paid_order_with_shipment()
         setattr(boxnow_configured_tenant, field, "")
         client = _mock_client_create_ok()
@@ -1011,8 +999,6 @@ class TestEmptyStoreFieldsTurnBoxNowOff:
         self, boxnow_configured_tenant
     ):
         """BoxNow's manual (§4.4) asks for the sender's name only."""
-        from shipping_boxnow.services import is_configured
-
         boxnow_configured_tenant.box_now_notify_phone = ""
         order = _paid_order_with_shipment()
         client = _mock_client_create_ok()

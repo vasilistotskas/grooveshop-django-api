@@ -12,6 +12,8 @@ import pytest
 from extra_settings.models import Setting
 from measurement.measures import Distance
 
+from product.factories.product import ProductFactory
+from product.models.product import Product
 from shipping.exceptions import ShippingParcelTooLargeError
 from shipping_boxnow.enum import BoxNowCompartmentSize as Size
 from shipping_boxnow.packing import (
@@ -177,9 +179,6 @@ def test_resolve_takes_the_larger_of_derived_and_default_for_a_mix():
 @pytest.mark.django_db
 def test_dimensions_survive_the_database_round_trip():
     """45 cm is stored as metres; the boundary must not drift."""
-    from product.factories.product import ProductFactory
-    from product.models.product import Product
-
     product = ProductFactory(num_images=0, num_reviews=0)
     Product.objects.filter(pk=product.pk).update(
         length=Distance(cm=60), width=Distance(cm=45), height=Distance(cm=17)

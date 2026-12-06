@@ -14,6 +14,7 @@ import time
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.contrib.admin.sites import site
 from django.db import connection, transaction
 from django_tenants.utils import schema_context
 
@@ -99,8 +100,6 @@ def test_a_catalogue_that_changes_nothing_takes_no_turn(writer_elsewhere):
 
 
 def test_the_admin_bulk_delete_waits_for_another_writer(writer_elsewhere):
-    from django.contrib.admin.sites import site
-
     locker = BoxNowLockerFactory(external_id="1")
     writer_elsewhere()
 

@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
 from core.filters.camel_case_filters import CamelCaseFilterMixin
-from shipping_boxnow.catalogue import sizes_exist
+from shipping_boxnow import catalogue as boxnow_catalogue
 from shipping_boxnow.enum.compartment_size import BoxNowCompartmentSize
 from shipping_boxnow.models import BoxNowLocker
 
@@ -47,7 +47,7 @@ class BoxNowLockerFilter(CamelCaseFilterMixin, filters.FilterSet):
     )
 
     def filter_compartment_size(self, queryset, name, value: int):
-        if not sizes_exist():
+        if not boxnow_catalogue.sizes_exist():
             return queryset
         return queryset.filter(compartment_sizes__contains=[value])
 

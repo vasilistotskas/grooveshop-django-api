@@ -14,12 +14,15 @@ from unittest.mock import patch
 
 import pytest
 
+from shipping_boxnow.tasks import (
+    poll_boxnow_tracking_batch,
+    sync_boxnow_lockers,
+)
+
 pytestmark = pytest.mark.django_db
 
 
 def test_sync_boxnow_lockers_skips_when_unconfigured():
-    from shipping_boxnow.tasks import sync_boxnow_lockers
-
     with patch(
         "shipping_boxnow.services.BoxNowService.sync_lockers"
     ) as mock_sync:
@@ -35,8 +38,6 @@ def test_sync_boxnow_lockers_skips_when_unconfigured():
 
 
 def test_sync_boxnow_lockers_runs_when_configured(boxnow_configured_tenant):
-    from shipping_boxnow.tasks import sync_boxnow_lockers
-
     with patch(
         "shipping_boxnow.services.BoxNowService.sync_lockers",
         return_value={"created": 1, "updated": 0, "deactivated": 0},
@@ -48,8 +49,6 @@ def test_sync_boxnow_lockers_runs_when_configured(boxnow_configured_tenant):
 
 
 def test_poll_boxnow_tracking_batch_skips_when_unconfigured():
-    from shipping_boxnow.tasks import poll_boxnow_tracking_batch
-
     with patch("django.core.cache.cache.add") as mock_add:
         result = poll_boxnow_tracking_batch.run()
 

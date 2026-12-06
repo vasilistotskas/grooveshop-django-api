@@ -9,6 +9,8 @@ prints "189.00 kg" — i.e. the API field is kilograms, not grams.
 
 from __future__ import annotations
 
+import logging
+
 from shipping_boxnow.services import (
     _BOXNOW_MAX_WEIGHT_KG,
     _format_parcel_weight_kg,
@@ -60,8 +62,6 @@ def test_above_max_clamped_to_max():
 def test_clamp_logs_warning_on_overflow(caplog):
     """When the clamp engages, leave a breadcrumb so the operator can
     chase down the upstream unit bug."""
-    import logging
-
     huge_grams = 2 * 1_000_000_000
     with caplog.at_level(logging.WARNING, logger="shipping_boxnow.services"):
         _format_parcel_weight_kg(huge_grams)

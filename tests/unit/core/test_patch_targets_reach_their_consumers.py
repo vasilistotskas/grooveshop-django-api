@@ -315,10 +315,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "shipping_boxnow.client.BoxNowClient",
         ),
         (
-            "tests/integration/shipping_boxnow/test_locker_writers_take_turns.py",
-            "shipping_boxnow.catalogue.sizes_exist",
-        ),
-        (
             "tests/integration/shipping_boxnow/test_order_create_with_boxnow.py",
             "tenant.credentials.stripe_credentials",
         ),
@@ -472,10 +468,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
         (
             "tests/unit/shipping_boxnow/test_locker_catalogue.py",
             "django.core.cache.cache",
-        ),
-        (
-            "tests/unit/shipping_boxnow/test_locker_catalogue.py",
-            "tenant.celery.run_for_all_tenants",
         ),
         (
             "tests/unit/shipping_boxnow/test_orphan_parcel.py",

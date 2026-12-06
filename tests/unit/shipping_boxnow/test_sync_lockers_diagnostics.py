@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from shipping_boxnow.factories import BoxNowLockerFactory
+from shipping_boxnow.models import BoxNowLocker
 from shipping_boxnow.services import BoxNowService
 
 pytestmark = pytest.mark.django_db
@@ -88,8 +89,6 @@ def test_one_unplaceable_locker_does_not_kill_the_catalogue(caplog):
     with caplog.at_level(logging.WARNING, logger="shipping_boxnow.services"):
         stats = _run_sync([_destination("a"), broken, _destination("b")])
 
-    from shipping_boxnow.models import BoxNowLocker
-
     assert stats["created"] == 2
     assert BoxNowLocker.objects.filter(external_id="a").exists()
     assert BoxNowLocker.objects.filter(external_id="b").exists()
@@ -122,8 +121,6 @@ def test_a_destination_with_no_country_is_skipped_not_defaulted_to_gr(caplog):
     counted rather than silently defaulted to GR (which used to let a
     Cypriot locker with dropped country data mint as if it were Greek).
     """
-    from shipping_boxnow.models import BoxNowLocker
-
     no_country = _destination("50")
     del no_country["country"]
 

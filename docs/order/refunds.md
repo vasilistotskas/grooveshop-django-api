@@ -274,7 +274,13 @@ COMPLETED or RETURNED; the quantity must be positive and no more than
 more than were sold (the DB check constraint is the backstop); the stock goes
 through `StockManager.increment_stock`, which locks the product row (a variant
 is its own product, so each line restocks its own) and writes a `StockLog` row
-with the staff member (`performed_by`), the time and the reason. The admin
+with the staff member (`performed_by`), the time and the reason; the reason
+is also appended to the line's `notes` as `Restock reason: <reason>`, from
+the locked row and in the same write as the quantities, so two restocks of one
+line both keep their note. The admin paths (the action, and the restock switch
+of the order page's **Return and refund** dialog) pass their reason the same
+way. A restock refused by a guard answers 400 (logged at INFO); any other
+failure is a logged 500. The admin
 action wraps all lines in one transaction (all-or-nothing), writes an admin log
 entry, needs the change permission on order lines, and is offered only while a
 line has units left on an order in those statuses. Nothing here touches

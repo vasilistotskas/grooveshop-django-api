@@ -7,7 +7,6 @@ without a lock and saved the whole instance, overwriting a loyalty
 
 from __future__ import annotations
 
-import threading
 from unittest.mock import patch
 
 import pytest
@@ -18,9 +17,12 @@ from django_tenants.utils import schema_context
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from tests.utils.concurrency import Worker, in_thread
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
 from user.serializers.account import UserWriteSerializer
+
+WAIT = 10
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -35,27 +37,20 @@ def test_account_patch_waits_and_keeps_concurrent_xp_award():
     schema = connection.schema_name
     errors: list[BaseException] = []
     blocked = False
-    writer: threading.Thread | None = None
+    writer: Worker | None = None
 
     def award_xp_concurrently() -> None:
-        try:
-            with schema_context(schema):
-                UserAccount.objects.filter(pk=user.pk).update(
-                    total_xp=F("total_xp") + 100
-                )
-        except BaseException as exc:
-            errors.append(exc)
-        finally:
-            connection.close()
+        with schema_context(schema):
+            UserAccount.objects.filter(pk=user.pk).update(
+                total_xp=F("total_xp") + 100
+            )
 
     original_update = UserWriteSerializer.update
 
     def update_with_concurrent_writer(self, instance, validated_data):
         nonlocal blocked, writer
-        writer = threading.Thread(target=award_xp_concurrently)
-        writer.start()
-        writer.join(1.0)
-        blocked = writer.is_alive()
+        writer = in_thread(award_xp_concurrently, errors)
+        blocked = writer.blocked_within(WAIT)
         return original_update(self, instance, validated_data)
 
     client = APIClient()
@@ -71,7 +66,7 @@ def test_account_patch_waits_and_keeps_concurrent_xp_award():
         response = client.patch(url, {"first_name": "Nikos"}, format="json")
 
     assert writer is not None
-    writer.join(20)
+    writer.finish(WAIT)
 
     assert errors == []
     assert response.status_code == status.HTTP_200_OK

@@ -8,7 +8,6 @@ between.
 
 from __future__ import annotations
 
-import threading
 from unittest.mock import patch
 
 import pytest
@@ -26,7 +25,10 @@ from order.serializers.order import OrderWriteSerializer
 from pay_way.factories import PayWayFactory
 from region.factories import RegionFactory
 from shipping.enum.shipping_kind import ShippingKind
+from tests.utils.concurrency import Worker, in_thread
 from user.factories.account import UserAccountFactory
+
+WAIT = 10
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -51,29 +53,22 @@ def test_owner_patch_waits_and_keeps_concurrent_settlement():
     schema = connection.schema_name
     errors: list[BaseException] = []
     blocked = False
-    writer: threading.Thread | None = None
+    writer: Worker | None = None
 
     def settle_concurrently() -> None:
-        try:
-            with schema_context(schema):
-                Order.objects.filter(pk=order.pk).update(
-                    status=OrderStatus.PROCESSING,
-                    payment_status=PaymentStatus.COMPLETED,
-                    payment_id="pi_settled",
-                )
-        except BaseException as exc:
-            errors.append(exc)
-        finally:
-            connection.close()
+        with schema_context(schema):
+            Order.objects.filter(pk=order.pk).update(
+                status=OrderStatus.PROCESSING,
+                payment_status=PaymentStatus.COMPLETED,
+                payment_id="pi_settled",
+            )
 
     original_update = OrderWriteSerializer.update
 
     def update_with_concurrent_writer(self, instance, validated_data):
         nonlocal blocked, writer
-        writer = threading.Thread(target=settle_concurrently)
-        writer.start()
-        writer.join(1.0)
-        blocked = writer.is_alive()
+        writer = in_thread(settle_concurrently, errors)
+        blocked = writer.blocked_within(WAIT)
         return original_update(self, instance, validated_data)
 
     client = APIClient()
@@ -89,7 +84,7 @@ def test_owner_patch_waits_and_keeps_concurrent_settlement():
         response = client.patch(url, {"city": "Thessaloniki"}, format="json")
 
     assert writer is not None
-    writer.join(20)
+    writer.finish(WAIT)
 
     assert errors == []
     assert response.status_code == status.HTTP_200_OK

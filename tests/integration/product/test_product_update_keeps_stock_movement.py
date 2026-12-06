@@ -7,7 +7,6 @@ without a lock and saved the whole instance, overwriting a concurrent
 
 from __future__ import annotations
 
-import threading
 from unittest.mock import patch
 
 import pytest
@@ -21,8 +20,11 @@ from order.inventory.stock import StockManager
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from product.serializers.product import ProductWriteSerializer
+from tests.utils.concurrency import Worker, in_thread
 from user.factories.account import UserAccountFactory
 from vat.factories import VatFactory
+
+WAIT = 10
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -46,29 +48,22 @@ def test_product_patch_waits_and_keeps_concurrent_stock_movement():
     schema = connection.schema_name
     errors: list[BaseException] = []
     blocked = False
-    writer: threading.Thread | None = None
+    writer: Worker | None = None
 
     def adjust_stock_concurrently() -> None:
-        try:
-            with schema_context(schema), transaction.atomic():
-                StockManager.adjust_stock(
-                    product,
-                    -2,
-                    reason="concurrent order",
-                )
-        except BaseException as exc:
-            errors.append(exc)
-        finally:
-            connection.close()
+        with schema_context(schema), transaction.atomic():
+            StockManager.adjust_stock(
+                product,
+                -2,
+                reason="concurrent order",
+            )
 
     original_update = ProductWriteSerializer.update
 
     def update_with_concurrent_writer(self, instance, validated_data):
         nonlocal blocked, writer
-        writer = threading.Thread(target=adjust_stock_concurrently)
-        writer.start()
-        writer.join(1.0)
-        blocked = writer.is_alive()
+        writer = in_thread(adjust_stock_concurrently, errors)
+        blocked = writer.blocked_within(WAIT)
         return original_update(self, instance, validated_data)
 
     client = APIClient()
@@ -84,7 +79,7 @@ def test_product_patch_waits_and_keeps_concurrent_stock_movement():
         response = client.patch(url, {"mpn": "MPN-NEW"}, format="json")
 
     assert writer is not None
-    writer.join(20)
+    writer.finish(WAIT)
 
     assert errors == []
     assert response.status_code == status.HTTP_200_OK

@@ -51,7 +51,7 @@ def test_order_patch_locks_row_before_first_select():
     assert response.status_code == status.HTTP_200_OK
 
     table = Order._meta.db_table
-    order_queries = [q["sql"] for q in queries if table in q["sql"]]
+    order_queries = [q["sql"] for q in queries if f'"{table}"' in q["sql"]]
     assert order_queries, f"no queries touched {table}"
 
     lock_indexes = [

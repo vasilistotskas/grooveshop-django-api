@@ -4,6 +4,7 @@ import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
+from django.db import connection
 from django.test import TestCase
 
 from blog.factories.author import BlogAuthorFactory
@@ -53,8 +54,6 @@ class BlogPostModelTestCase(TestCase):
         )
 
     def test_main_image_path(self):
-        from django.db import connection
-
         expected_filename = (
             f"media/{connection.schema_name}/uploads/blog/"
             f"{os.path.basename(self.post.image.name)}"

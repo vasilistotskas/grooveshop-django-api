@@ -5,9 +5,11 @@ from django.db.models.signals import m2m_changed, post_save
 from django.dispatch import receiver
 
 from blog.models import BlogComment
-from blog.models.post import BlogPost
+from blog.models.post import BlogPost, BlogPostTranslation
+from blog.tasks import notify_comment_liked_task
 from core.publication import went_live
 from core.utils.tenant_urls import storefront_path
+from meili import tasks as meili_tasks
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -43,13 +45,6 @@ def _reindex_translations(post: BlogPost) -> None:
     if settings.MEILISEARCH.get("OFFLINE", False):
         return
 
-    # No import guard: both modules are in this project and celery is a
-    # hard dependency, so the import cannot fail. Swallowing it meant a
-    # real breakage would have silently skipped indexing altogether,
-    # leaving stale documents searchable with nothing logged.
-    from blog.models.post import BlogPostTranslation
-    from meili.tasks import index_document_task
-
     # A plain query: ``get_meilisearch_queryset()`` carries the likes
     # COUNT join, which every save would run just to collect the pks
     # (the product receiver's G0307 lesson).
@@ -63,7 +58,7 @@ def _reindex_translations(post: BlogPost) -> None:
 
     for pk in translation_pks:
         dispatch_on_commit(
-            index_document_task,
+            meili_tasks.index_document_task,
             kwargs={
                 "app_label": "blog",
                 "model_name": "blogposttranslation",
@@ -82,8 +77,6 @@ def notify_comment_liked_receiver(
 ):
     if action != "post_add" or reverse or not pk_set:
         return
-
-    from blog.tasks import notify_comment_liked_task
 
     user = getattr(instance, "user", None)
     if not user:

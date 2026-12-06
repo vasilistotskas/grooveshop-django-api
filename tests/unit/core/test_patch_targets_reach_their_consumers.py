@@ -383,10 +383,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "tenant.membership.tenant_plan_allows",
         ),
         (
-            "tests/unit/contact/test_attachment_api.py",
-            "tenant.celery.dispatch_on_commit",
-        ),
-        (
             "tests/unit/core/cache/test_nuxt_purge.py",
             "tenant.membership.bound_tenant",
         ),

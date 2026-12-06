@@ -16,6 +16,7 @@ from rest_framework.test import APITestCase
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
+from blog.models.post import BlogPostTranslation
 from user.factories.account import UserAccountFactory
 
 
@@ -54,7 +55,6 @@ class BlogPostQueryCostTestCase(APITestCase):
         """The shared-words strategy finds every post here: a chain that
         asked its strategies again to fill made the count follow what
         each one returned (random factory titles failed it in CI)."""
-        from blog.models.post import BlogPostTranslation
 
         def alike(count):
             for post in BlogPostFactory.create_batch(

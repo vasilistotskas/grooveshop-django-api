@@ -31,6 +31,7 @@ from emails.models import (
 )
 from emails.resend import LOG_TAG, SCHEMA_TAG
 from emails.status import Status
+from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -121,8 +122,6 @@ def route(svix_id: str, payload: dict[str, Any]) -> bool:
     task runs in ``public``) routes by the tag, to ``public`` or to a store
     that exists.
     """
-    from tenant.models import Tenant
-
     tags = (payload.get("data") or {}).get("tags") or {}
     schema = tags.get(SCHEMA_TAG)
     here = connection.schema_name

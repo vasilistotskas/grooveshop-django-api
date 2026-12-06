@@ -1,5 +1,6 @@
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
+from django.db.models import Count
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
@@ -17,6 +18,7 @@ from core.models import (
 )
 from core.utils.generators import SlugifyConfig, unique_slugify
 from core.utils.html_text import visible_text
+from core.utils.image_paths import image_to_media_path
 from meili.models import IndexMixin
 from search.transliteration import (
     greeklish_shadow,
@@ -136,8 +138,6 @@ class BlogPost(
 
     @property
     def main_image_path(self) -> str:
-        from core.utils.image_paths import image_to_media_path
-
         return image_to_media_path(self.image)
 
     @property
@@ -209,8 +209,6 @@ class BlogPostTranslation(
     @classmethod
     def get_meilisearch_queryset(cls):
         """Return optimized queryset for bulk indexing."""
-        from django.db.models import Count
-
         return cls.objects.select_related("master").annotate(
             _likes_count=Count("master__likes", distinct=True)
         )

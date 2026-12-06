@@ -35,6 +35,7 @@ from shipping.alerts import (
     alert_admins_shipment_creation_failed,
     alert_admins_webhook_processing_failed,
 )
+from shipping.emails import WebhookFailed
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
@@ -141,8 +142,6 @@ class TestNoOneToWriteTo:
 
 
 def _webhook_failure():
-    from shipping.emails import WebhookFailed
-
     return WebhookFailed(carrier="BoxNow", message_id="m1", error="boom")
 
 

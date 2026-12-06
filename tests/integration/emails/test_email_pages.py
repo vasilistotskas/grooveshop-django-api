@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
+from unittest import mock
 
 import pytest
 from django.contrib.admin.models import DELETION, LogEntry
@@ -374,8 +375,6 @@ class TestSendTest:
         assert admin[0].get(page("test_send")).status_code == 405
 
     def test_a_failing_transport_is_reported_not_a_500(self, admin):
-        from unittest import mock
-
         client, _ = admin
 
         with mock.patch(

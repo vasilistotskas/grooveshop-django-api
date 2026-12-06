@@ -24,7 +24,7 @@ from uuid import UUID
 
 import pytest
 from django.core import mail
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.translation import gettext
 from djmoney.money import Money
 
@@ -519,6 +519,4 @@ class TestMarketingEmails:
 
 
 def timezone_ago(*, hours: int) -> datetime:
-    from django.utils import timezone
-
     return timezone.now() - timedelta(hours=hours)

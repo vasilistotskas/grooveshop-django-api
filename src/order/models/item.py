@@ -272,7 +272,9 @@ class OrderItem(TimeStampMixinModel, SortableModel, UUIDModel):
         value of the units, for the caller's display.
 
         ``performed_by`` and ``reason`` go onto the stock log row: who put
-        the units back, and why.
+        the units back, and why. When ``reason`` is given, it is also
+        appended to the line's ``notes`` (``Restock reason: <reason>``)
+        under the line's row lock.
         """
         from django.db import transaction
 
@@ -360,11 +362,18 @@ class OrderItem(TimeStampMixinModel, SortableModel, UUIDModel):
             if item.refunded_quantity == item.quantity:
                 item.is_refunded = True
 
-            item.save(update_fields=["refunded_quantity", "is_refunded"])
+            update_fields = ["refunded_quantity", "is_refunded"]
+            if reason:
+                notes = item.notes or ""
+                item.notes = f"{notes}\nRestock reason: {reason}".strip()
+                update_fields.append("notes")
+
+            item.save(update_fields=update_fields)
 
             # Keep the in-memory instance consistent with the locked row.
             self.refunded_quantity = item.refunded_quantity
             self.is_refunded = item.is_refunded
+            self.notes = item.notes
 
         return Money(
             amount=self.price.amount * Decimal(refund_qty),

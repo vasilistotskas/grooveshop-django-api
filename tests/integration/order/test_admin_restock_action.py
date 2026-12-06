@@ -113,7 +113,7 @@ class TestRestocking:
         self, order_admin, staff_user
     ):
         order, product = _order(), _product(stock=10)
-        item = _item(order, product, quantity=5)
+        item = _item(order, product, quantity=5, notes="")
 
         request, response = _restock(
             order_admin,
@@ -129,6 +129,7 @@ class TestRestocking:
         item.refresh_from_db()
         assert item.refunded_quantity == 2
         assert item.is_refunded is False
+        assert item.notes == "Restock reason: Customer sent 2 back"
         assert _messages(request) == [
             f"Order {order.pk}: 2 units put back in stock."
         ]

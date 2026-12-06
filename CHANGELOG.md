@@ -3,6 +3,14 @@
 
 
 
+## v3.292.7 (2026-12-06)
+
+### Bug fixes
+
+* fix(builder): builder reads fall back to the store's default language (#954)
+
+Closes #946 ([`1a94279`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1a942794c3f87abe3aad21b02f872cb60233b2a6))
+
 ## v3.292.6 (2026-12-06)
 
 ### Refactoring

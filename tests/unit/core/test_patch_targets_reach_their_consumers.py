@@ -17,18 +17,22 @@ that way. The module may be a third party's (`django.core.cache.cache`):
 the copy a `from` import makes defeats a patch of Django's name as much as
 a patch of ours.
 
-`_BASELINE` is what exists today, as `(test file, target)`. It only
-shrinks, as import-linter's `ignore_imports` does: fix the patch (patch the
-consumer, or import the module in the consumer and call `module.name(...)`,
-docs/testing.md) and delete its line. A second test fails for a line that no
-longer occurs.
+`_BASELINE` is what exists today: for each `(test file, target)`, the
+consumers (the modules of `src/` that bind the name at module level) the
+patch was granted for. Each consumer is one baseline entry, `(test file,
+target, consumer)`. It only shrinks, as import-linter's `ignore_imports`
+does: fix the patch (patch the consumer, or import the module in the
+consumer and call `module.name(...)`, docs/testing.md) and delete its
+consumer. A patch that gains a consumer the baseline does not name fails,
+even when the patch is already listed, because it misses that consumer
+too. A second test fails for an entry that no longer occurs (a fixed
+patch, or a consumer that no longer binds the name).
 
 What this does not see: a second patch of a listed target in a file that
-is already listed (the baseline is per file and target, not per call),
-`patch.object(module, "name")` (the object is
-resolved by the test, not by a string), a target built at run time, and a
-consumer that binds the name from a re-exporting package other than the
-one the test patches.
+is already listed (the baseline is per file, target and consumer, not per
+call), `patch.object(module, "name")` (the object is resolved by the test,
+not by a string), a target built at run time, and a consumer that binds the
+name from a re-exporting package other than the one the test patches.
 """
 
 from __future__ import annotations
@@ -44,400 +48,1512 @@ SRC = REPO_ROOT / "src"
 TEST_ROOTS = ("tests", "tests_mt")
 
 # BEGIN BASELINE
-_BASELINE: frozenset[tuple[str, str]] = frozenset(
-    {
-        (
-            "tests/integration/builder/test_persist_block_upgrades.py",
-            "core.store_settings.store_setting",
-        ),
-        (
-            "tests/integration/builder/test_persist_block_upgrades.py",
-            "django_tenants.utils.tenant_context",
-        ),
-        (
-            "tests/integration/cart/test_agent_token.py",
-            "shipping_boxnow.client.BoxNowClient",
-        ),
-        (
-            "tests/integration/emails/test_golden_render_domains.py",
-            "django.utils.timezone.now",
-        ),
-        (
-            "tests/integration/emails/test_golden_render_ops.py",
-            "django.utils.timezone.now",
-        ),
-        (
-            "tests/integration/emails/test_golden_render_platform.py",
-            "django.urls.reverse",
-        ),
-        (
-            "tests/integration/giftcard/test_giftcard_views.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/giftcard/test_giftcard_views.py",
-            "tenant.membership.get_current_tenant",
-        ),
-        (
-            "tests/integration/notification/test_notification_task_copies.py",
-            "tenant.features.feature_on",
-        ),
-        (
-            "tests/integration/order/conftest.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_charge_recording.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_checkout_quote.py",
-            "shipping_acs.client.AcsClient",
-        ),
-        (
-            "tests/integration/order/test_create_via_serializer.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_external_service_errors.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_foreign_currency_payment.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_foreign_currency_payment.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_foreign_currency_payment.py",
-            "order.payments.payment.get_payment_provider_class",
-        ),
-        (
-            "tests/integration/order/test_foreign_currency_payment.py",
-            "order.payments.payment.registered_provider_codes",
-        ),
-        (
-            "tests/integration/order/test_one_checkout_total.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_one_payable_link.py",
-            "django.utils.timezone.now",
-        ),
-        (
-            "tests/integration/order/test_one_payable_link.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_online_payment_hold.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_online_payment_hold.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_order_attribution.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_order_confirmation.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_order_legal_acceptance.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_order_meta_client_ip.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_overcharge.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_payment_after_cancel.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_payment_landed_without_webhook.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_payment_landed_without_webhook.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_payment_status_poll.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_payment_status_poll.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_pickup_order_address.py",
-            "django.core.cache.cache",
-        ),
-        (
-            "tests/integration/order/test_refund_attempts.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_refund_cancel_and_status.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_refund_order_errors.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_refund_webhook_and_cancel_cascade.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_service_order.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_service_payment_flow.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_settle_paid_providers.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_settled_payment_status_guard.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_specimen_receipt.py",
-            "order.accounting.mydata.service.submit_document",
-        ),
-        (
-            "tests/integration/order/test_stripe_amount_vs_order.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_stripe_order_first.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_stripe_order_first.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_stripe_refund_made.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_view_order_order.py",
-            "order.payments.payment.get_payment_provider",
-        ),
-        (
-            "tests/integration/order/test_view_order_order.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/order/test_viva_dispute_lifecycle.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_viva_payment_requires_amount_and_currency.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/order/test_viva_webhook_verification.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/integration/product/pricing/test_api.py",
-            "django.utils.timezone.now",
-        ),
-        (
-            "tests/integration/product/pricing/test_price_records.py",
-            "django.utils.timezone.now",
-        ),
-        (
-            "tests/integration/promotion/test_public_offers.py",
-            "tenant.membership.get_current_tenant",
-        ),
-        (
-            "tests/integration/shipping/test_carrier_unavailable.py",
-            "shipping_acs.client.AcsClient",
-        ),
-        (
-            "tests/integration/shipping/test_carrier_unavailable.py",
-            "shipping_boxnow.client.BoxNowClient",
-        ),
-        (
-            "tests/integration/shipping/test_pickup_point_lists_purge.py",
-            "core.cache.invalidation.mark_surface_stale",
-        ),
-        (
-            "tests/integration/shipping/test_product_shipping_view.py",
-            "shipping_acs.client.AcsClient",
-        ),
-        (
-            "tests/integration/shipping_acs/test_address_validation.py",
-            "shipping_acs.client.AcsClient",
-        ),
-        (
-            "tests/integration/shipping_boxnow/test_api.py",
-            "shipping_boxnow.client.BoxNowClient",
-        ),
-        (
-            "tests/integration/shipping_boxnow/test_order_create_with_boxnow.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/shipping_boxnow/test_webhook_endpoint.py",
-            "django_tenants.utils.schema_context",
-        ),
-        (
-            "tests/integration/shipping_boxnow/test_webhook_endpoint.py",
-            "django_tenants.utils.tenant_context",
-        ),
-        (
-            "tests/integration/tenant/test_legal_identity.py",
-            "tenant.legal_identity.merchant_legal_identity",
-        ),
-        (
-            "tests/integration/tenant/test_offboarding.py",
-            "django_tenants.utils.schema_context",
-        ),
-        (
-            "tests/integration/tenant/test_plan_flag_enforcement.py",
-            "tenant.membership.get_current_tenant",
-        ),
-        (
-            "tests/integration/tenant/test_provisioning_gaps.py",
-            "django_tenants.utils.tenant_context",
-        ),
-        (
-            "tests/integration/tenant/test_provisioning_gaps.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/integration/tenant/test_tenant_lifecycle.py",
-            "tenant.celery.dispatch_on_commit",
-        ),
-        (
-            "tests/unit/b2b/test_services.py",
-            "tenant.membership.tenant_plan_allows",
-        ),
-        (
-            "tests/unit/core/cache/test_nuxt_purge.py",
-            "tenant.membership.bound_tenant",
-        ),
-        (
-            "tests/unit/devtools/test_demo_account.py",
-            "core.cache.invalidation.mark_surface_stale",
-        ),
-        ("tests/unit/devtools/utils/test_profiler.py", "django.db.connection"),
-        (
-            "tests/unit/giftcard/test_purchase_lifecycle.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/unit/giftcard/test_purchase_payment_reversals.py",
-            "emails.send.send_email",
-        ),
-        (
-            "tests/unit/meili/test_apply_settings_command.py",
-            "django_tenants.utils.tenant_context",
-        ),
-        ("tests/unit/meili/test_batching.py", "meili._client.client"),
-        ("tests/unit/meili/test_index_provisioning.py", "meili._client.client"),
-        ("tests/unit/meili/test_task_branches.py", "meili._client.client"),
-        ("tests/unit/meili/test_tasks.py", "meili._client.client"),
-        (
-            "tests/unit/order/test_payment.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/unit/order/test_payment_amount.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        ("tests/unit/order/test_payment_events.py", "redis.Redis"),
-        (
-            "tests/unit/order/test_payment_tenant_metadata.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests/unit/search/test_blog_gate.py",
-            "tenant.membership.get_current_tenant",
-        ),
-        (
-            "tests/unit/shipping/test_zone_cache_invalidation.py",
-            "core.cache.invalidation.mark_surface_stale",
-        ),
-        (
-            "tests/unit/shipping_acs/test_dynamic_pricing.py",
-            "django.core.cache.cache",
-        ),
-        (
-            "tests/unit/shipping_acs/test_dynamic_pricing.py",
-            "shipping_acs.client.AcsClient",
-        ),
-        (
-            "tests/unit/shipping_boxnow/test_client.py",
-            "django.core.cache.cache",
-        ),
-        (
-            "tests/unit/shipping_boxnow/test_client_error_mapping.py",
-            "django.core.cache.cache",
-        ),
-        (
-            "tests/unit/shipping_boxnow/test_locker_catalogue.py",
-            "core.cache.invalidation.mark_surface_stale",
-        ),
-        (
-            "tests/unit/shipping_boxnow/test_locker_catalogue.py",
-            "django.core.cache.cache",
-        ),
-        (
-            "tests/unit/shipping_boxnow/test_orphan_parcel.py",
-            "django.core.cache.cache",
-        ),
-        (
-            "tests/unit/shipping_boxnow/test_poll_tracking_batch.py",
-            "django.core.cache.cache",
-        ),
-        (
-            "tests/unit/shipping_boxnow/test_webhook_signature.py",
-            "hmac.compare_digest",
-        ),
-        (
-            "tests/unit/tenant/test_allauth_adapter.py",
-            "django_tenants.utils.schema_context",
-        ),
-        (
-            "tests/unit/tenant/test_locale_legal_guard.py",
-            "django_tenants.utils.schema_exists",
-        ),
-        (
-            "tests/unit/tenant/test_locale_legal_guard.py",
-            "django_tenants.utils.tenant_context",
-        ),
-        (
-            "tests/unit/tenant/test_switch_purges_store_pages.py",
-            "core.cache.nuxt.is_configured",
-        ),
-        (
-            "tests/unit/tenant/test_usersessions_middleware.py",
-            "django_tenants.utils.schema_context",
-        ),
-        ("tests/utils/fake_stripe.py", "tenant.credentials.stripe_credentials"),
-        (
-            "tests/utils/stripe_refunds.py",
-            "tenant.credentials.stripe_credentials",
-        ),
-    }
+_BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
+    (
+        "tests/integration/builder/test_persist_block_upgrades.py",
+        "core.store_settings.store_setting",
+    ): (
+        "admin.dashboard.store.widgets",
+        "b2b.services",
+        "cart.managers.cart",
+        "cart.managers.item",
+        "cart.tasks",
+        "contact.attachments",
+        "contact.tasks",
+        "contact.utils",
+        "core.tasks",
+        "emails.gates",
+        "emails.tasks",
+        "giftcard.services",
+        "giftcard.tasks",
+        "indexnow.service",
+        "loyalty.services",
+        "meta_capi.services",
+        "order.accounting.movement",
+        "order.accounting.mydata.config",
+        "order.accounting.mydata.service",
+        "order.checkout.service",
+        "order.communications.review_request",
+        "order.emails",
+        "order.inventory.stock",
+        "order.payments.payment_hold",
+        "order.tasks.periodic",
+        "product.views.review",
+        "promotion.engine.evaluation",
+        "recommendation.context",
+        "search.params",
+        "shipping.delivery",
+        "user.models.account",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/builder/test_persist_block_upgrades.py",
+        "django_tenants.utils.tenant_context",
+    ): (
+        "agent.staff_connect",
+        "core.management.commands.media_reference_audit",
+        "devtools.demo_store",
+        "order.webhooks.viva",
+        "shipping_boxnow.views.webhook",
+    ),
+    (
+        "tests/integration/cart/test_agent_token.py",
+        "shipping_boxnow.client.BoxNowClient",
+    ): ("shipping_boxnow.services",),
+    (
+        "tests/integration/emails/test_golden_render_domains.py",
+        "django.utils.timezone.now",
+    ): ("cart.models.cart",),
+    (
+        "tests/integration/emails/test_golden_render_ops.py",
+        "django.utils.timezone.now",
+    ): ("cart.models.cart",),
+    (
+        "tests/integration/emails/test_golden_render_platform.py",
+        "django.urls.reverse",
+    ): (
+        "admin.admin",
+        "admin.dashboard.base",
+        "admin.dashboard.store.widgets",
+        "admin.displays",
+        "admin.mixins",
+        "admin.navigation",
+        "admin.password_reset",
+        "admin.platform_billing",
+        "admin.profit",
+        "admin.search",
+        "admin.turnover",
+        "agent.staff_connect",
+        "b2b.admin",
+        "builder.assistant",
+        "builder.features",
+        "contact.admin",
+        "emails.admin",
+        "giftcard.admin",
+        "order.admin.document_urls",
+        "order.admin.expense",
+        "order.admin.order",
+        "order.admin.retail_credit",
+        "order.serializers.invoice",
+        "product.admin.product",
+        "product.admin.review",
+        "product.admin.stock_history",
+        "product.emails",
+        "promotion.admin",
+        "recommendation.admin",
+        "shipping_acs.admin",
+        "shipping_boxnow.admin",
+        "tenant.admin",
+        "tenant.deletion",
+        "texts.admin",
+        "user.admin",
+    ),
+    (
+        "tests/integration/giftcard/test_giftcard_views.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/giftcard/test_giftcard_views.py",
+        "tenant.membership.get_current_tenant",
+    ): (
+        "admin.admin",
+        "admin.branding",
+        "admin.navigation",
+        "admin.password_reset",
+        "agent.oidc",
+        "agent.staff",
+        "agent.staff_auth",
+        "agent.staff_views",
+        "builder.admin_views",
+        "builder.staff_session",
+        "recommendation.context",
+        "tenant.customer_accounts",
+        "tenant.views",
+    ),
+    (
+        "tests/integration/notification/test_notification_task_copies.py",
+        "tenant.features.feature_on",
+    ): (
+        "agent.staff_connect",
+        "b2b.services",
+        "builder.brain",
+        "builder.services",
+        "emails.gates",
+        "loyalty.services",
+        "order.emails",
+        "order.serializers.order",
+        "product.serializers.product",
+        "search.serializers",
+        "search.views.product",
+        "tenant.customer_accounts",
+    ),
+    (
+        "tests/integration/order/conftest.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_charge_recording.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_checkout_quote.py",
+        "shipping_acs.client.AcsClient",
+    ): ("shipping_acs.services",),
+    (
+        "tests/integration/order/test_create_via_serializer.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_external_service_errors.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_foreign_currency_payment.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_foreign_currency_payment.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_foreign_currency_payment.py",
+        "order.payments.payment.get_payment_provider_class",
+    ): (
+        "order.tasks.periodic",
+        "pay_way.services",
+    ),
+    (
+        "tests/integration/order/test_foreign_currency_payment.py",
+        "order.payments.payment.registered_provider_codes",
+    ): (
+        "giftcard.serializers",
+        "order.refunds.service",
+    ),
+    (
+        "tests/integration/order/test_one_checkout_total.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_one_payable_link.py",
+        "django.utils.timezone.now",
+    ): ("cart.models.cart",),
+    (
+        "tests/integration/order/test_one_payable_link.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_online_payment_hold.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_online_payment_hold.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_order_attribution.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_order_confirmation.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_order_legal_acceptance.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_order_meta_client_ip.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_overcharge.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_payment_after_cancel.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_payment_landed_without_webhook.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_payment_landed_without_webhook.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_payment_status_poll.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_payment_status_poll.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_pickup_order_address.py",
+        "django.core.cache.cache",
+    ): (
+        "admin.dashboard.cache",
+        "admin.password_reset",
+        "admin.staff_mfa",
+        "builder.data_purge",
+        "builder.presence",
+        "builder.published",
+        "cart.agent_token",
+        "core.cache.edge",
+        "core.cache.service",
+        "core.management.commands.clear_cache",
+        "core.management.commands.import_po_to_translations",
+        "core.management.commands.translation_overlay_audit",
+        "core.middleware.allauth_ratelimit",
+        "core.middleware.translation_reload",
+        "core.signals.rosetta",
+        "core.tasks",
+        "core.tickets",
+        "emails.send",
+        "emails.testsend",
+        "loyalty.signals",
+        "notification.signals",
+        "order.payments.service",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.webhooks.viva",
+        "promotion.migrations.0007_drop_cache_window_cursor",
+        "promotion.offer_sync",
+        "recommendation.context",
+        "shipping_acs.concurrency",
+        "shipping_acs.services",
+        "shipping_acs.views.address_validation",
+        "tenant.middleware",
+        "tenant.staff_login_limits",
+        "tenant.tasks",
+        "tenant.views",
+        "texts.views",
+    ),
+    (
+        "tests/integration/order/test_refund_attempts.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_refund_cancel_and_status.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_refund_order_errors.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_refund_webhook_and_cancel_cascade.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_service_order.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_service_payment_flow.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_settle_paid_providers.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_settled_payment_status_guard.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_specimen_receipt.py",
+        "order.accounting.mydata.service.submit_document",
+    ): ("order.accounting.mydata",),
+    (
+        "tests/integration/order/test_stripe_amount_vs_order.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_stripe_order_first.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_stripe_order_first.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_stripe_refund_made.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_view_order_order.py",
+        "order.payments.payment.get_payment_provider",
+    ): (
+        "order.payments.start",
+        "order.refunds.refund_reconciliation",
+    ),
+    (
+        "tests/integration/order/test_view_order_order.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/order/test_viva_dispute_lifecycle.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_viva_payment_requires_amount_and_currency.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/order/test_viva_webhook_verification.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/integration/product/pricing/test_api.py",
+        "django.utils.timezone.now",
+    ): ("cart.models.cart",),
+    (
+        "tests/integration/product/pricing/test_price_records.py",
+        "django.utils.timezone.now",
+    ): ("cart.models.cart",),
+    (
+        "tests/integration/promotion/test_public_offers.py",
+        "tenant.membership.get_current_tenant",
+    ): (
+        "admin.admin",
+        "admin.branding",
+        "admin.navigation",
+        "admin.password_reset",
+        "agent.oidc",
+        "agent.staff",
+        "agent.staff_auth",
+        "agent.staff_views",
+        "builder.admin_views",
+        "builder.staff_session",
+        "recommendation.context",
+        "tenant.customer_accounts",
+        "tenant.views",
+    ),
+    (
+        "tests/integration/shipping/test_carrier_unavailable.py",
+        "shipping_acs.client.AcsClient",
+    ): ("shipping_acs.services",),
+    (
+        "tests/integration/shipping/test_carrier_unavailable.py",
+        "shipping_boxnow.client.BoxNowClient",
+    ): ("shipping_boxnow.services",),
+    (
+        "tests/integration/shipping/test_pickup_point_lists_purge.py",
+        "core.cache.invalidation.mark_surface_stale",
+    ): (
+        "builder.media_services",
+        "core.management.commands.backfill_image_dimensions",
+        "product.pricing.service",
+        "promotion.admin",
+        "promotion.offer_sync",
+    ),
+    (
+        "tests/integration/shipping/test_product_shipping_view.py",
+        "shipping_acs.client.AcsClient",
+    ): ("shipping_acs.services",),
+    (
+        "tests/integration/shipping_acs/test_address_validation.py",
+        "shipping_acs.client.AcsClient",
+    ): ("shipping_acs.services",),
+    (
+        "tests/integration/shipping_boxnow/test_api.py",
+        "shipping_boxnow.client.BoxNowClient",
+    ): ("shipping_boxnow.services",),
+    (
+        "tests/integration/shipping_boxnow/test_order_create_with_boxnow.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/shipping_boxnow/test_webhook_endpoint.py",
+        "django_tenants.utils.schema_context",
+    ): (
+        "admin.forms",
+        "admin.log_actors",
+        "admin.password_reset",
+        "admin.signals",
+        "admin.staff_mfa",
+        "agent.staff_auth",
+        "builder.session_api",
+        "builder.staff_session",
+        "core.management.commands.check_store_settings",
+        "core.management.commands.clear_cache",
+        "core.management.commands.reset_staff_mfa",
+        "devtools.anonymise.engine",
+        "devtools.demo_store",
+        "devtools.management.commands.seed_all",
+        "devtools.management.commands.seed_demo_store",
+        "devtools.tasks",
+        "emails.events",
+        "emails.render",
+        "indexnow.service",
+        "meili.batching",
+        "order.signals.handlers",
+        "order.webhooks.stripe_tenant",
+        "order.webhooks.viva",
+        "page_config.management.commands.legal_text_status",
+        "promotion.offer_sync",
+        "recommendation.management.commands.backfill_recommendation_slots",
+        "scheduler.models",
+        "shipping.services",
+        "shipping_boxnow.views.webhook",
+        "tenant.api_tokens",
+        "tenant.auth_backends",
+        "tenant.features",
+        "tenant.management.commands.backfill_extra_settings_defaults",
+        "tenant.management.commands.validate_platform_email",
+        "tenant.reference_guard",
+        "tenant.staff_actors",
+    ),
+    (
+        "tests/integration/shipping_boxnow/test_webhook_endpoint.py",
+        "django_tenants.utils.tenant_context",
+    ): (
+        "agent.staff_connect",
+        "core.management.commands.media_reference_audit",
+        "devtools.demo_store",
+        "order.webhooks.viva",
+        "shipping_boxnow.views.webhook",
+    ),
+    (
+        "tests/integration/tenant/test_legal_identity.py",
+        "tenant.legal_identity.merchant_legal_identity",
+    ): (
+        "admin.dashboard.store.widgets",
+        "tenant.views",
+    ),
+    (
+        "tests/integration/tenant/test_offboarding.py",
+        "django_tenants.utils.schema_context",
+    ): (
+        "admin.forms",
+        "admin.log_actors",
+        "admin.password_reset",
+        "admin.signals",
+        "admin.staff_mfa",
+        "agent.staff_auth",
+        "builder.session_api",
+        "builder.staff_session",
+        "core.management.commands.check_store_settings",
+        "core.management.commands.clear_cache",
+        "core.management.commands.reset_staff_mfa",
+        "devtools.anonymise.engine",
+        "devtools.demo_store",
+        "devtools.management.commands.seed_all",
+        "devtools.management.commands.seed_demo_store",
+        "devtools.tasks",
+        "emails.events",
+        "emails.render",
+        "indexnow.service",
+        "meili.batching",
+        "order.signals.handlers",
+        "order.webhooks.stripe_tenant",
+        "order.webhooks.viva",
+        "page_config.management.commands.legal_text_status",
+        "promotion.offer_sync",
+        "recommendation.management.commands.backfill_recommendation_slots",
+        "scheduler.models",
+        "shipping.services",
+        "shipping_boxnow.views.webhook",
+        "tenant.api_tokens",
+        "tenant.auth_backends",
+        "tenant.features",
+        "tenant.management.commands.backfill_extra_settings_defaults",
+        "tenant.management.commands.validate_platform_email",
+        "tenant.reference_guard",
+        "tenant.staff_actors",
+    ),
+    (
+        "tests/integration/tenant/test_plan_flag_enforcement.py",
+        "tenant.membership.get_current_tenant",
+    ): (
+        "admin.admin",
+        "admin.branding",
+        "admin.navigation",
+        "admin.password_reset",
+        "agent.oidc",
+        "agent.staff",
+        "agent.staff_auth",
+        "agent.staff_views",
+        "builder.admin_views",
+        "builder.staff_session",
+        "recommendation.context",
+        "tenant.customer_accounts",
+        "tenant.views",
+    ),
+    (
+        "tests/integration/tenant/test_provisioning_gaps.py",
+        "django_tenants.utils.tenant_context",
+    ): (
+        "agent.staff_connect",
+        "core.management.commands.media_reference_audit",
+        "devtools.demo_store",
+        "order.webhooks.viva",
+        "shipping_boxnow.views.webhook",
+    ),
+    (
+        "tests/integration/tenant/test_provisioning_gaps.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/integration/tenant/test_tenant_lifecycle.py",
+        "tenant.celery.dispatch_on_commit",
+    ): (
+        "admin.password_reset",
+        "agent.outbox",
+        "b2b.services",
+        "blog.signals",
+        "contact.serializers",
+        "contact.signals",
+        "core.cache.edge",
+        "core.cache.invalidation",
+        "giftcard.admin",
+        "giftcard.services",
+        "giftcard.signals",
+        "loyalty.signals",
+        "meili.apps",
+        "meili.batching",
+        "meta_capi.signals",
+        "meta_capi.tasks",
+        "notification.signals",
+        "order.accounting.credit_documents",
+        "order.payments.disputes",
+        "order.signals.handlers",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "order.webhooks.viva",
+        "page_config.signals",
+        "product.serializers.review",
+        "product.signals",
+        "product.tasks",
+        "product.views.alert",
+        "promotion.offer_sync",
+        "recommendation.order_email",
+        "recommendation.signals",
+        "shipping_acs.admin",
+        "shipping_acs.services",
+        "tenant.switches",
+        "user.adapter",
+        "user.services.subscription",
+        "user.signals",
+        "user.views.account",
+        "user.views.subscription",
+    ),
+    (
+        "tests/unit/b2b/test_services.py",
+        "tenant.membership.tenant_plan_allows",
+    ): (
+        "admin.features",
+        "giftcard.services",
+        "promotion.engine.evaluation",
+        "recommendation.context",
+    ),
+    (
+        "tests/unit/core/cache/test_nuxt_purge.py",
+        "tenant.membership.bound_tenant",
+    ): (
+        "admin.dashboard.store.widgets",
+        "admin.displays",
+        "agent.outbox",
+        "builder.assistant",
+        "builder.brand_guide",
+        "builder.page_text",
+        "builder.published",
+        "builder.services",
+        "builder.views.brain",
+        "core.adapter",
+        "core.cache.edge",
+        "core.utils.email_context",
+        "core.utils.tenant_urls",
+        "emails.recipients",
+        "emails.send",
+        "emails.sender",
+        "indexnow.service",
+        "meta_capi.services",
+        "order.checkout.attribution_service",
+        "page_config.legal_guard",
+        "shipping.models.rate",
+        "tenant.admin",
+        "tenant.credentials",
+        "texts.views",
+        "user.adapter",
+    ),
+    (
+        "tests/unit/devtools/test_demo_account.py",
+        "core.cache.invalidation.mark_surface_stale",
+    ): (
+        "builder.media_services",
+        "core.management.commands.backfill_image_dimensions",
+        "product.pricing.service",
+        "promotion.admin",
+        "promotion.offer_sync",
+    ),
+    (
+        "tests/unit/devtools/utils/test_profiler.py",
+        "django.db.connection",
+    ): (
+        "admin.password_reset",
+        "agent.outbox",
+        "agent.staff",
+        "blog.icons",
+        "builder.brain",
+        "builder.management.commands.builder_rewrite_backups",
+        "builder.management.commands.persist_block_upgrades",
+        "builder.media_services",
+        "builder.page_text",
+        "builder.published",
+        "builder.services",
+        "core.api.health_api",
+        "core.cache.edge",
+        "core.db.locks",
+        "core.logging",
+        "core.management.commands.migration_preflight",
+        "core.middleware.allauth_ratelimit",
+        "core.models",
+        "core.rosetta_access",
+        "core.sweeps",
+        "core.utils.rich_text_images",
+        "country.filters",
+        "devtools.anonymise.engine",
+        "devtools.anonymise.scan",
+        "devtools.demo_store",
+        "devtools.management.commands.seed_all",
+        "devtools.utils.profiler",
+        "emails.admin",
+        "emails.events",
+        "emails.optout",
+        "emails.render",
+        "emails.sender",
+        "emails.transport",
+        "giftcard.services",
+        "giftcard.tasks",
+        "indexnow.service",
+        "loyalty.signals",
+        "meili._client",
+        "meili.batching",
+        "meili.management.commands.meilisearch_apply_settings",
+        "meili.management.commands.meilisearch_drop",
+        "meili.management.commands.meilisearch_sync_all_indexes",
+        "meili.models",
+        "meta_capi.tasks",
+        "notification.groups",
+        "notification.migrations.0017_notification_link_storefront_path",
+        "order.management.commands.backfill_line_snapshots",
+        "order.payments.payment_binding",
+        "order.signals.handlers",
+        "order.tasks.periodic",
+        "order.webhooks.stripe_tenant",
+        "order.webhooks.viva",
+        "page_config.content_pages",
+        "product.alerts",
+        "product.serializers.product",
+        "product.tasks",
+        "promotion.offer_sync",
+        "region.filters",
+        "shipping.admin",
+        "shipping.services",
+        "shipping_acs.management.commands.reconcile_acs_cod",
+        "shipping_acs.management.commands.reconcile_acs_order_status",
+        "shipping_acs.tasks",
+        "shipping_boxnow.locks",
+        "shipping_boxnow.tasks",
+        "tenant.admin",
+        "tenant.ai_usage",
+        "tenant.cache",
+        "tenant.celery",
+        "tenant.credentials",
+        "tenant.management.commands.drop_public_tenant_residue",
+        "tenant.management.commands.rotate_tenant_secrets",
+        "tenant.membership",
+        "tenant.middleware",
+        "tenant.settings_metadata",
+        "tenant.signals",
+        "tenant.storage",
+        "tenant.switches",
+        "tenant.views",
+        "texts.admin",
+        "texts.services",
+        "user.services.gdpr",
+    ),
+    (
+        "tests/unit/giftcard/test_purchase_lifecycle.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/unit/giftcard/test_purchase_payment_reversals.py",
+        "emails.send.send_email",
+    ): (
+        "b2b.tasks",
+        "builder.scheduling",
+        "contact.tasks",
+        "giftcard.tasks",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.tasks.periodic",
+        "order.webhooks.stripe",
+        "product.tasks",
+        "shipping.alerts",
+        "shipping_acs.services",
+        "shipping_acs.tasks",
+        "tenant.billing",
+        "tenant.tasks",
+        "user.services.subscription_mail",
+        "user.tasks",
+    ),
+    (
+        "tests/unit/meili/test_apply_settings_command.py",
+        "django_tenants.utils.tenant_context",
+    ): (
+        "agent.staff_connect",
+        "core.management.commands.media_reference_audit",
+        "devtools.demo_store",
+        "order.webhooks.viva",
+        "shipping_boxnow.views.webhook",
+    ),
+    (
+        "tests/unit/meili/test_batching.py",
+        "meili._client.client",
+    ): (
+        "builder.brain",
+        "meili.management.commands.meilisearch_drop",
+        "meili.management.commands.meilisearch_enable_experimental",
+        "meili.management.commands.meilisearch_inspect_index",
+        "meili.management.commands.meilisearch_sync_all_indexes",
+        "meili.management.commands.meilisearch_sync_index",
+        "meili.management.commands.meilisearch_update_index_settings",
+        "meili.management.commands.meilisearch_update_ranking",
+        "meili.models",
+        "meili.querysets",
+        "search.tasks",
+    ),
+    (
+        "tests/unit/meili/test_index_provisioning.py",
+        "meili._client.client",
+    ): (
+        "builder.brain",
+        "meili.management.commands.meilisearch_drop",
+        "meili.management.commands.meilisearch_enable_experimental",
+        "meili.management.commands.meilisearch_inspect_index",
+        "meili.management.commands.meilisearch_sync_all_indexes",
+        "meili.management.commands.meilisearch_sync_index",
+        "meili.management.commands.meilisearch_update_index_settings",
+        "meili.management.commands.meilisearch_update_ranking",
+        "meili.models",
+        "meili.querysets",
+        "search.tasks",
+    ),
+    (
+        "tests/unit/meili/test_task_branches.py",
+        "meili._client.client",
+    ): (
+        "builder.brain",
+        "meili.management.commands.meilisearch_drop",
+        "meili.management.commands.meilisearch_enable_experimental",
+        "meili.management.commands.meilisearch_inspect_index",
+        "meili.management.commands.meilisearch_sync_all_indexes",
+        "meili.management.commands.meilisearch_sync_index",
+        "meili.management.commands.meilisearch_update_index_settings",
+        "meili.management.commands.meilisearch_update_ranking",
+        "meili.models",
+        "meili.querysets",
+        "search.tasks",
+    ),
+    (
+        "tests/unit/meili/test_tasks.py",
+        "meili._client.client",
+    ): (
+        "builder.brain",
+        "meili.management.commands.meilisearch_drop",
+        "meili.management.commands.meilisearch_enable_experimental",
+        "meili.management.commands.meilisearch_inspect_index",
+        "meili.management.commands.meilisearch_sync_all_indexes",
+        "meili.management.commands.meilisearch_sync_index",
+        "meili.management.commands.meilisearch_update_index_settings",
+        "meili.management.commands.meilisearch_update_ranking",
+        "meili.models",
+        "meili.querysets",
+        "search.tasks",
+    ),
+    (
+        "tests/unit/order/test_payment.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/unit/order/test_payment_amount.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/unit/order/test_payment_events.py",
+        "redis.Redis",
+    ): ("core.api.health_api",),
+    (
+        "tests/unit/order/test_payment_tenant_metadata.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/unit/search/test_blog_gate.py",
+        "tenant.membership.get_current_tenant",
+    ): (
+        "admin.admin",
+        "admin.branding",
+        "admin.navigation",
+        "admin.password_reset",
+        "agent.oidc",
+        "agent.staff",
+        "agent.staff_auth",
+        "agent.staff_views",
+        "builder.admin_views",
+        "builder.staff_session",
+        "recommendation.context",
+        "tenant.customer_accounts",
+        "tenant.views",
+    ),
+    (
+        "tests/unit/shipping/test_zone_cache_invalidation.py",
+        "core.cache.invalidation.mark_surface_stale",
+    ): (
+        "builder.media_services",
+        "core.management.commands.backfill_image_dimensions",
+        "product.pricing.service",
+        "promotion.admin",
+        "promotion.offer_sync",
+    ),
+    (
+        "tests/unit/shipping_acs/test_dynamic_pricing.py",
+        "django.core.cache.cache",
+    ): (
+        "admin.dashboard.cache",
+        "admin.password_reset",
+        "admin.staff_mfa",
+        "builder.data_purge",
+        "builder.presence",
+        "builder.published",
+        "cart.agent_token",
+        "core.cache.edge",
+        "core.cache.service",
+        "core.management.commands.clear_cache",
+        "core.management.commands.import_po_to_translations",
+        "core.management.commands.translation_overlay_audit",
+        "core.middleware.allauth_ratelimit",
+        "core.middleware.translation_reload",
+        "core.signals.rosetta",
+        "core.tasks",
+        "core.tickets",
+        "emails.send",
+        "emails.testsend",
+        "loyalty.signals",
+        "notification.signals",
+        "order.payments.service",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.webhooks.viva",
+        "promotion.migrations.0007_drop_cache_window_cursor",
+        "promotion.offer_sync",
+        "recommendation.context",
+        "shipping_acs.concurrency",
+        "shipping_acs.services",
+        "shipping_acs.views.address_validation",
+        "tenant.middleware",
+        "tenant.staff_login_limits",
+        "tenant.tasks",
+        "tenant.views",
+        "texts.views",
+    ),
+    (
+        "tests/unit/shipping_acs/test_dynamic_pricing.py",
+        "shipping_acs.client.AcsClient",
+    ): ("shipping_acs.services",),
+    (
+        "tests/unit/shipping_boxnow/test_client.py",
+        "django.core.cache.cache",
+    ): (
+        "admin.dashboard.cache",
+        "admin.password_reset",
+        "admin.staff_mfa",
+        "builder.data_purge",
+        "builder.presence",
+        "builder.published",
+        "cart.agent_token",
+        "core.cache.edge",
+        "core.cache.service",
+        "core.management.commands.clear_cache",
+        "core.management.commands.import_po_to_translations",
+        "core.management.commands.translation_overlay_audit",
+        "core.middleware.allauth_ratelimit",
+        "core.middleware.translation_reload",
+        "core.signals.rosetta",
+        "core.tasks",
+        "core.tickets",
+        "emails.send",
+        "emails.testsend",
+        "loyalty.signals",
+        "notification.signals",
+        "order.payments.service",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.webhooks.viva",
+        "promotion.migrations.0007_drop_cache_window_cursor",
+        "promotion.offer_sync",
+        "recommendation.context",
+        "shipping_acs.concurrency",
+        "shipping_acs.services",
+        "shipping_acs.views.address_validation",
+        "tenant.middleware",
+        "tenant.staff_login_limits",
+        "tenant.tasks",
+        "tenant.views",
+        "texts.views",
+    ),
+    (
+        "tests/unit/shipping_boxnow/test_client_error_mapping.py",
+        "django.core.cache.cache",
+    ): (
+        "admin.dashboard.cache",
+        "admin.password_reset",
+        "admin.staff_mfa",
+        "builder.data_purge",
+        "builder.presence",
+        "builder.published",
+        "cart.agent_token",
+        "core.cache.edge",
+        "core.cache.service",
+        "core.management.commands.clear_cache",
+        "core.management.commands.import_po_to_translations",
+        "core.management.commands.translation_overlay_audit",
+        "core.middleware.allauth_ratelimit",
+        "core.middleware.translation_reload",
+        "core.signals.rosetta",
+        "core.tasks",
+        "core.tickets",
+        "emails.send",
+        "emails.testsend",
+        "loyalty.signals",
+        "notification.signals",
+        "order.payments.service",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.webhooks.viva",
+        "promotion.migrations.0007_drop_cache_window_cursor",
+        "promotion.offer_sync",
+        "recommendation.context",
+        "shipping_acs.concurrency",
+        "shipping_acs.services",
+        "shipping_acs.views.address_validation",
+        "tenant.middleware",
+        "tenant.staff_login_limits",
+        "tenant.tasks",
+        "tenant.views",
+        "texts.views",
+    ),
+    (
+        "tests/unit/shipping_boxnow/test_locker_catalogue.py",
+        "core.cache.invalidation.mark_surface_stale",
+    ): (
+        "builder.media_services",
+        "core.management.commands.backfill_image_dimensions",
+        "product.pricing.service",
+        "promotion.admin",
+        "promotion.offer_sync",
+    ),
+    (
+        "tests/unit/shipping_boxnow/test_locker_catalogue.py",
+        "django.core.cache.cache",
+    ): (
+        "admin.dashboard.cache",
+        "admin.password_reset",
+        "admin.staff_mfa",
+        "builder.data_purge",
+        "builder.presence",
+        "builder.published",
+        "cart.agent_token",
+        "core.cache.edge",
+        "core.cache.service",
+        "core.management.commands.clear_cache",
+        "core.management.commands.import_po_to_translations",
+        "core.management.commands.translation_overlay_audit",
+        "core.middleware.allauth_ratelimit",
+        "core.middleware.translation_reload",
+        "core.signals.rosetta",
+        "core.tasks",
+        "core.tickets",
+        "emails.send",
+        "emails.testsend",
+        "loyalty.signals",
+        "notification.signals",
+        "order.payments.service",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.webhooks.viva",
+        "promotion.migrations.0007_drop_cache_window_cursor",
+        "promotion.offer_sync",
+        "recommendation.context",
+        "shipping_acs.concurrency",
+        "shipping_acs.services",
+        "shipping_acs.views.address_validation",
+        "tenant.middleware",
+        "tenant.staff_login_limits",
+        "tenant.tasks",
+        "tenant.views",
+        "texts.views",
+    ),
+    (
+        "tests/unit/shipping_boxnow/test_orphan_parcel.py",
+        "django.core.cache.cache",
+    ): (
+        "admin.dashboard.cache",
+        "admin.password_reset",
+        "admin.staff_mfa",
+        "builder.data_purge",
+        "builder.presence",
+        "builder.published",
+        "cart.agent_token",
+        "core.cache.edge",
+        "core.cache.service",
+        "core.management.commands.clear_cache",
+        "core.management.commands.import_po_to_translations",
+        "core.management.commands.translation_overlay_audit",
+        "core.middleware.allauth_ratelimit",
+        "core.middleware.translation_reload",
+        "core.signals.rosetta",
+        "core.tasks",
+        "core.tickets",
+        "emails.send",
+        "emails.testsend",
+        "loyalty.signals",
+        "notification.signals",
+        "order.payments.service",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.webhooks.viva",
+        "promotion.migrations.0007_drop_cache_window_cursor",
+        "promotion.offer_sync",
+        "recommendation.context",
+        "shipping_acs.concurrency",
+        "shipping_acs.services",
+        "shipping_acs.views.address_validation",
+        "tenant.middleware",
+        "tenant.staff_login_limits",
+        "tenant.tasks",
+        "tenant.views",
+        "texts.views",
+    ),
+    (
+        "tests/unit/shipping_boxnow/test_poll_tracking_batch.py",
+        "django.core.cache.cache",
+    ): (
+        "admin.dashboard.cache",
+        "admin.password_reset",
+        "admin.staff_mfa",
+        "builder.data_purge",
+        "builder.presence",
+        "builder.published",
+        "cart.agent_token",
+        "core.cache.edge",
+        "core.cache.service",
+        "core.management.commands.clear_cache",
+        "core.management.commands.import_po_to_translations",
+        "core.management.commands.translation_overlay_audit",
+        "core.middleware.allauth_ratelimit",
+        "core.middleware.translation_reload",
+        "core.signals.rosetta",
+        "core.tasks",
+        "core.tickets",
+        "emails.send",
+        "emails.testsend",
+        "loyalty.signals",
+        "notification.signals",
+        "order.payments.service",
+        "order.tasks.email",
+        "order.tasks.fiscal",
+        "order.webhooks.viva",
+        "promotion.migrations.0007_drop_cache_window_cursor",
+        "promotion.offer_sync",
+        "recommendation.context",
+        "shipping_acs.concurrency",
+        "shipping_acs.services",
+        "shipping_acs.views.address_validation",
+        "tenant.middleware",
+        "tenant.staff_login_limits",
+        "tenant.tasks",
+        "tenant.views",
+        "texts.views",
+    ),
+    (
+        "tests/unit/shipping_boxnow/test_webhook_signature.py",
+        "hmac.compare_digest",
+    ): ("tenant.api_tokens",),
+    (
+        "tests/unit/tenant/test_allauth_adapter.py",
+        "django_tenants.utils.schema_context",
+    ): (
+        "admin.forms",
+        "admin.log_actors",
+        "admin.password_reset",
+        "admin.signals",
+        "admin.staff_mfa",
+        "agent.staff_auth",
+        "builder.session_api",
+        "builder.staff_session",
+        "core.management.commands.check_store_settings",
+        "core.management.commands.clear_cache",
+        "core.management.commands.reset_staff_mfa",
+        "devtools.anonymise.engine",
+        "devtools.demo_store",
+        "devtools.management.commands.seed_all",
+        "devtools.management.commands.seed_demo_store",
+        "devtools.tasks",
+        "emails.events",
+        "emails.render",
+        "indexnow.service",
+        "meili.batching",
+        "order.signals.handlers",
+        "order.webhooks.stripe_tenant",
+        "order.webhooks.viva",
+        "page_config.management.commands.legal_text_status",
+        "promotion.offer_sync",
+        "recommendation.management.commands.backfill_recommendation_slots",
+        "scheduler.models",
+        "shipping.services",
+        "shipping_boxnow.views.webhook",
+        "tenant.api_tokens",
+        "tenant.auth_backends",
+        "tenant.features",
+        "tenant.management.commands.backfill_extra_settings_defaults",
+        "tenant.management.commands.validate_platform_email",
+        "tenant.reference_guard",
+        "tenant.staff_actors",
+    ),
+    (
+        "tests/unit/tenant/test_locale_legal_guard.py",
+        "django_tenants.utils.schema_exists",
+    ): ("tenant.reference_guard",),
+    (
+        "tests/unit/tenant/test_locale_legal_guard.py",
+        "django_tenants.utils.tenant_context",
+    ): (
+        "agent.staff_connect",
+        "core.management.commands.media_reference_audit",
+        "devtools.demo_store",
+        "order.webhooks.viva",
+        "shipping_boxnow.views.webhook",
+    ),
+    (
+        "tests/unit/tenant/test_switch_purges_store_pages.py",
+        "core.cache.nuxt.is_configured",
+    ): ("admin.admin",),
+    (
+        "tests/unit/tenant/test_usersessions_middleware.py",
+        "django_tenants.utils.schema_context",
+    ): (
+        "admin.forms",
+        "admin.log_actors",
+        "admin.password_reset",
+        "admin.signals",
+        "admin.staff_mfa",
+        "agent.staff_auth",
+        "builder.session_api",
+        "builder.staff_session",
+        "core.management.commands.check_store_settings",
+        "core.management.commands.clear_cache",
+        "core.management.commands.reset_staff_mfa",
+        "devtools.anonymise.engine",
+        "devtools.demo_store",
+        "devtools.management.commands.seed_all",
+        "devtools.management.commands.seed_demo_store",
+        "devtools.tasks",
+        "emails.events",
+        "emails.render",
+        "indexnow.service",
+        "meili.batching",
+        "order.signals.handlers",
+        "order.webhooks.stripe_tenant",
+        "order.webhooks.viva",
+        "page_config.management.commands.legal_text_status",
+        "promotion.offer_sync",
+        "recommendation.management.commands.backfill_recommendation_slots",
+        "scheduler.models",
+        "shipping.services",
+        "shipping_boxnow.views.webhook",
+        "tenant.api_tokens",
+        "tenant.auth_backends",
+        "tenant.features",
+        "tenant.management.commands.backfill_extra_settings_defaults",
+        "tenant.management.commands.validate_platform_email",
+        "tenant.reference_guard",
+        "tenant.staff_actors",
+    ),
+    (
+        "tests/utils/fake_stripe.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+    (
+        "tests/utils/stripe_refunds.py",
+        "tenant.credentials.stripe_credentials",
+    ): ("order.payments.payment_fees",),
+}
+_BASELINE_ENTRIES: frozenset[tuple[str, str, str]] = frozenset(
+    (file, target, consumer)
+    for (file, target), consumers in _BASELINE.items()
+    for consumer in consumers
 )
 # END BASELINE
 
@@ -551,17 +1667,18 @@ def _patch_targets(source: str) -> list[str]:
     ]
 
 
-def _bindings() -> set[tuple[str, str]]:
-    """`(module, name)` that some module of `src/` binds with a module-level
-    `from <module> import <name>`."""
-    bindings = set()
+def _consumers() -> dict[tuple[str, str], frozenset[str]]:
+    """`(module, name)` -> the modules of `src/` that bind the name with a
+    module-level `from <module> import <name>`."""
+    consumers: dict[tuple[str, str], set[str]] = {}
     for module, path in _source_modules().items():
-        bindings |= _bound_names(
+        for binding in _bound_names(
             path.read_text(encoding="utf-8"),
             module,
             is_package=path.name == "__init__.py",
-        )
-    return bindings
+        ):
+            consumers.setdefault(binding, set()).add(module)
+    return {binding: frozenset(found) for binding, found in consumers.items()}
 
 
 def _patch_calls() -> list[tuple[str, str, str]]:
@@ -578,43 +1695,102 @@ def _patch_calls() -> list[tuple[str, str, str]]:
     return calls
 
 
-def flagged_calls() -> list[tuple[str, str]]:
-    """`(test file, target)` of each patch call whose name a module of
-    `src/` binds at module level, once per call."""
-    bindings = _bindings()
-    return [
-        (file, f"{module}.{name}")
-        for file, module, name in _patch_calls()
-        if (module, name) in bindings
-    ]
+def defeated_patches(
+    calls: list[tuple[str, str, str]],
+    consumers: dict[tuple[str, str], frozenset[str]],
+) -> set[tuple[str, str, str]]:
+    """`(test file, target, consumer module)` of each patch whose name a
+    module of `src/` binds at module level, once per consumer."""
+    return {
+        (file, f"{module}.{name}", consumer)
+        for file, module, name in calls
+        if (module, name) in consumers
+        for consumer in consumers[module, name]
+    }
+
+
+def compare_to_baseline(
+    defeated: set[tuple[str, str, str]],
+    baseline: frozenset[tuple[str, str, str]],
+) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
+    """`(new, gone)`: the defeated patches no baseline entry names, and the
+    baseline entries no defeated patch matches any more."""
+    return sorted(defeated - baseline), sorted(baseline - defeated)
+
+
+def _lines(entries: list[tuple[str, str, str]]) -> str:
+    return "\n  ".join(
+        f"{file}: {target} (consumer: {consumer})"
+        for file, target, consumer in entries
+    )
 
 
 def test_no_new_patch_is_defeated_by_a_module_level_import():
-    flagged = set(flagged_calls())
-    assert flagged, (
+    defeated = defeated_patches(_patch_calls(), _consumers())
+    assert defeated, (
         "No patch was found at all: the detector is broken, not the tests."
     )
 
-    new = sorted(flagged - _BASELINE)
+    new, _ = compare_to_baseline(defeated, _BASELINE_ENTRIES)
 
     assert not new, (
-        "These patches name a name that a module of src/ imports at its "
-        "top with `from <module> import <name>`, so the patch at the "
-        "source never reaches that module (and under `lazy from` can leak "
-        "into it). Patch the name where it is looked up (the consumer), or "
-        "import the module in the consumer and call `module.name(...)` "
-        "(docs/testing.md, 'Patching'):\n  "
-        + "\n  ".join(f"{file}: {target}" for file, target in new)
+        "These patches name a name that a module of src/ (the consumer) "
+        "imports at its top with `from <module> import <name>`, so the "
+        "patch at the source never reaches that consumer (and under "
+        "`lazy from` can leak into it). The baseline names the consumers "
+        "each patch was granted for, so a patch that already has a "
+        "baseline line fails for a consumer added later. Patch the name "
+        "where it is looked up (the consumer), or import the module in the "
+        "consumer and call `module.name(...)` (docs/testing.md, "
+        "'Patching'), never add to the baseline:\n  " + _lines(new)
     )
 
 
 def test_the_baseline_lists_only_patches_that_still_exist():
-    gone = sorted(_BASELINE - set(flagged_calls()))
+    _, gone = compare_to_baseline(
+        defeated_patches(_patch_calls(), _consumers()), _BASELINE_ENTRIES
+    )
 
     assert not gone, (
         "These baseline lines no longer occur: the patch was fixed or "
-        "removed. Delete them from _BASELINE so the list only shrinks:\n  "
-        + "\n  ".join(f"{file}: {target}" for file, target in gone)
+        "removed, or the consumer no longer binds the name. Delete them "
+        "from _BASELINE so the list only shrinks:\n  " + _lines(gone)
+    )
+
+
+def test_a_new_consumer_of_a_baselined_target_is_new():
+    calls = [("tests/a.py", "emails.send", "send_email")]
+    baseline = frozenset({("tests/a.py", "emails.send.send_email", "order.x")})
+    before = defeated_patches(
+        calls, {("emails.send", "send_email"): frozenset({"order.x"})}
+    )
+    after = defeated_patches(
+        calls,
+        {("emails.send", "send_email"): frozenset({"order.x", "builder.y"})},
+    )
+
+    assert compare_to_baseline(before, baseline) == ([], [])
+    assert compare_to_baseline(after, baseline) == (
+        [("tests/a.py", "emails.send.send_email", "builder.y")],
+        [],
+    )
+
+
+def test_a_consumer_that_stopped_binding_the_name_is_gone():
+    calls = [("tests/a.py", "emails.send", "send_email")]
+    baseline = frozenset(
+        {
+            ("tests/a.py", "emails.send.send_email", "order.x"),
+            ("tests/a.py", "emails.send.send_email", "builder.y"),
+        }
+    )
+    defeated = defeated_patches(
+        calls, {("emails.send", "send_email"): frozenset({"order.x"})}
+    )
+
+    assert compare_to_baseline(defeated, baseline) == (
+        [],
+        [("tests/a.py", "emails.send.send_email", "builder.y")],
     )
 
 

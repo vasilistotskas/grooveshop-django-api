@@ -7,11 +7,14 @@ XP accumulation, tier assignment, and order metadata.
 Requirements: 3.1-3.5, 4.1-4.5, 6.1-6.4, 9.1-9.3
 """
 
+import threading
 from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.apps import apps
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from djmoney.money import Money
 
 from loyalty.enum import TransactionType
@@ -121,8 +124,6 @@ def _create_tier(required_level, points_multiplier=Decimal("1.0"), name="Tier"):
         points_multiplier=points_multiplier,
     )
     # Create a translation for the tier
-    from django.apps import apps
-
     LoyaltyTierTranslation = apps.get_model("loyalty", "LoyaltyTierTranslation")
     LoyaltyTierTranslation.objects.create(
         master=tier,
@@ -476,8 +477,6 @@ class TestOrderCompleteAndRedeemFlow:
 
     def test_redeem_rejects_over_balance(self):
         """Attempting to redeem more than balance raises ValidationError."""
-        from django.core.exceptions import ValidationError
-
         user = UserAccountFactory()
         product = _create_product(
             price=Decimal("50.00"), vat_percent=Decimal("0.0")
@@ -658,8 +657,6 @@ class TestRedeemPointsCappedByProductsTotal:
 
     def test_redeem_exceeds_products_total_raises_error(self):
         """Redeeming points worth more than max_discount raises ValidationError."""
-        from django.core.exceptions import ValidationError
-
         user = UserAccountFactory()
         product = _create_product(
             price=Decimal("200.00"), vat_percent=Decimal("0.0")
@@ -816,8 +813,6 @@ class TestConcurrentAwardOrderPoints:
         (existing EARN transactions for the same order) does not block
         them. The user's total_xp must equal the sum of both awards.
         """
-        import threading
-
         user = UserAccountFactory()
         product = _create_product(
             price=Decimal("100.00"), vat_percent=Decimal("0.0")

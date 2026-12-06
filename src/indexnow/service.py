@@ -17,7 +17,6 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 import requests
 from django.conf import settings
@@ -33,9 +32,7 @@ from core.utils.tenant_urls import (
 )
 from indexnow.models import PendingUrl
 from tenant.membership import bound_tenant
-
-if TYPE_CHECKING:
-    from tenant.models import Tenant
+lazy from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
 

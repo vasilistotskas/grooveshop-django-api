@@ -12,6 +12,7 @@ from parler.models import TranslatableModel, TranslatedFieldsModel
 
 from core.fields.image import ImageAndSvgField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.utils.image_paths import image_to_media_path
 from loyalty.managers.tier import LoyaltyTierManager
 
 
@@ -63,8 +64,6 @@ class LoyaltyTier(
 
     @property
     def main_image_path(self) -> str:
-        from core.utils.image_paths import image_to_media_path
-
         return image_to_media_path(self.icon)
 
     @property

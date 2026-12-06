@@ -19,9 +19,9 @@ from __future__ import annotations
 
 import pytest
 
+from loyalty.models.tier import LoyaltyTier
+
 
 @pytest.fixture(autouse=True)
 def _clear_seeded_loyalty_tiers(db):
-    from loyalty.models.tier import LoyaltyTier
-
     LoyaltyTier.objects.all().delete()

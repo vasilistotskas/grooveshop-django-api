@@ -8,6 +8,7 @@ points while it is off, so that time must not eat into them.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import call, patch
 from zoneinfo import ZoneInfo
 
@@ -17,6 +18,7 @@ from django.utils import timezone
 from loyalty.enum import TransactionType
 from loyalty.models import LoyaltyPause, PointsTransaction
 from loyalty.services import LoyaltyService
+from loyalty.tasks import sync_loyalty_pause
 from tests.utils.loyalty import loyalty_settings
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -119,10 +121,6 @@ def test_a_point_does_not_age_while_the_programme_was_off():
 
 
 def test_the_store_switch_queues_the_pause_sync(bind_tenant_and_schema):
-    from types import SimpleNamespace
-
-    from loyalty.tasks import sync_loyalty_pause
-
     bind_tenant_and_schema(SimpleNamespace(schema_name="shop_one"))
 
     with patch("tenant.switches.dispatch_on_commit") as dispatch:

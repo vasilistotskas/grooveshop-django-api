@@ -8,12 +8,15 @@ correctly invalidated when a LoyaltyTier row is saved or deleted.
 from decimal import Decimal
 
 import pytest
+from django.apps import apps
+from django.core.cache import cache
 from django.test import TestCase
 
 from loyalty.models.tier import LoyaltyTier
 from loyalty.signals import (
     _TIER_LEVEL_CACHE_KEY,
     _get_tier_level_map,
+    loyalty_tier_changed,
 )
 from user.factories.account import UserAccountFactory
 
@@ -23,8 +26,6 @@ def _create_tier(required_level: int, name: str = "Tier") -> LoyaltyTier:
         required_level=required_level,
         points_multiplier=Decimal("1.0"),
     )
-    from django.apps import apps
-
     LoyaltyTierTranslation = apps.get_model("loyalty", "LoyaltyTierTranslation")
     LoyaltyTierTranslation.objects.create(
         master=tier,
@@ -44,8 +45,6 @@ class TestTierLevelMapCache(TestCase):
         bronze = _create_tier(required_level=1, name="Bronze")
         gold = _create_tier(required_level=3, name="Gold")
 
-        from django.core.cache import cache
-
         cache.delete(_TIER_LEVEL_CACHE_KEY)
 
         # Prime the connection: django-tenants >= 3.14 clears its cached
@@ -64,8 +63,6 @@ class TestTierLevelMapCache(TestCase):
         """Repeated calls within TTL issue zero DB queries."""
         _create_tier(required_level=1, name="Bronze")
 
-        from django.core.cache import cache
-
         cache.delete(_TIER_LEVEL_CACHE_KEY)
         _get_tier_level_map()  # prime the cache
 
@@ -74,8 +71,6 @@ class TestTierLevelMapCache(TestCase):
 
     def test_tier_save_invalidates_cache(self):
         """Saving a LoyaltyTier clears the cached map."""
-        from django.core.cache import cache
-
         tier = _create_tier(required_level=1, name="Bronze")
         _get_tier_level_map()  # prime the cache
         assert cache.get(_TIER_LEVEL_CACHE_KEY) is not None
@@ -87,8 +82,6 @@ class TestTierLevelMapCache(TestCase):
 
     def test_tier_delete_invalidates_cache(self):
         """A deleted tier must leave the map at once, not after the TTL."""
-        from django.core.cache import cache
-
         tier = _create_tier(required_level=1, name="Bronze")
         _get_tier_level_map()
         assert cache.get(_TIER_LEVEL_CACHE_KEY) is not None
@@ -113,8 +106,6 @@ class TestDispatchTierChangedQueryCount(TestCase):
         bronze = _create_tier(required_level=1, name="Bronze")
         gold = _create_tier(required_level=3, name="Gold")
 
-        from django.core.cache import cache
-
         # Warm the cache so the signal uses the in-memory map.
         cache.delete(_TIER_LEVEL_CACHE_KEY)
         _get_tier_level_map()
@@ -124,8 +115,6 @@ class TestDispatchTierChangedQueryCount(TestCase):
         user.save(update_fields=["loyalty_tier"])
 
         received_directions: list[str] = []
-
-        from loyalty.signals import loyalty_tier_changed
 
         def capture(sender, user, direction, **kwargs):
             received_directions.append(direction)

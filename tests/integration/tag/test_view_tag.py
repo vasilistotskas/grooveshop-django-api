@@ -1,3 +1,4 @@
+from django.apps import apps
 from django.conf import settings
 from django.urls import reverse
 from rest_framework import status
@@ -295,8 +296,6 @@ class TagViewSetTestCase(TestURLFixerMixin, APITestCase):
         Tag.objects.all().delete()
 
         special_tag = TagFactory(active=True)
-
-        from django.apps import apps
 
         TagTranslation = apps.get_model("tag", "TagTranslation")
 

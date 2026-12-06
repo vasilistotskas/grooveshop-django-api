@@ -18,6 +18,7 @@ from __future__ import annotations
 from contextlib import ExitStack
 
 import pytest
+from django.db import DEFAULT_DB_ALIAS, connections
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -51,8 +52,6 @@ def _registered_carriers():
 @pytest.fixture
 def as_tenant_host(monkeypatch):
     """Fake being on a store's own host, not the platform host."""
-    from django.db import DEFAULT_DB_ALIAS, connections
-
     monkeypatch.setattr(
         connections[DEFAULT_DB_ALIAS], "schema_name", "webside", raising=False
     )

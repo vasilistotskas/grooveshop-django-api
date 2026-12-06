@@ -10,6 +10,7 @@ from core.filters.core import (
     UUIDFilterMixin,
 )
 from region.models import Region
+from shipping.zones import HomeCoverage
 
 SHIPPABLE_HELP = _(
     "true: only the regions the current store delivers to at home "
@@ -29,8 +30,6 @@ def filter_shippable(
         return queryset
     if connection.schema_name == "public":
         return queryset.none() if value else queryset
-
-    from shipping.zones import HomeCoverage
 
     served = HomeCoverage.load().served_regions_q()
     return queryset.filter(served) if value else queryset.exclude(served)

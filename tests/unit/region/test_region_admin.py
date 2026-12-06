@@ -6,8 +6,13 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import formats, timezone
 from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
+from parler.admin import TranslatableAdmin, TranslatableTabularInline
+from unfold.admin import ModelAdmin
+from unfold.contrib.filters.admin import RangeDateTimeFilter
 
 from admin.base import BaseTranslatableAdmin, BaseTranslatableTabularInline
+from admin.filters import RelatedDropdownFilter
 from country.models import Country
 from region.admin import RegionAdmin, RegionInline, RegionStatusFilter
 from region.models import Region
@@ -175,8 +180,6 @@ class TestRegionInline(TestCase):
         self.assertTrue(inline.show_change_link)
 
     def test_inline_inheritance(self):
-        from parler.admin import TranslatableTabularInline
-
         self.assertTrue(issubclass(RegionInline, TranslatableTabularInline))
         # Unfold-native base (fixes the previously-unstyled inline on
         # CountryAdmin) — see admin.base.BaseTranslatableTabularInline.
@@ -242,12 +245,6 @@ class TestRegionAdmin(TestCase):
         self.assertTrue(self.admin.hide_ordering_field)
 
     def test_list_filter(self):
-        from unfold.contrib.filters.admin import (
-            RangeDateTimeFilter,
-        )
-
-        from admin.filters import RelatedDropdownFilter
-
         expected_filters = [
             RegionStatusFilter,
             ("country", RelatedDropdownFilter),
@@ -392,8 +389,6 @@ class TestRegionAdmin(TestCase):
         self.assertIn("1", result)
 
     def test_method_short_descriptions(self):
-        from django.utils.translation import gettext_lazy as _
-
         self.assertEqual(self.admin.region_info.short_description, _("Region"))
         self.assertEqual(
             self.admin.country_display.short_description, _("Country")
@@ -428,9 +423,6 @@ class TestRegionAdminIntegration(TestCase):
         self.admin = RegionAdmin(Region, self.site)
 
     def test_admin_inheritance(self):
-        from parler.admin import TranslatableAdmin
-        from unfold.admin import ModelAdmin
-
         self.assertIsInstance(self.admin, ModelAdmin)
         self.assertIsInstance(self.admin, TranslatableAdmin)
         self.assertIsInstance(self.admin, BaseTranslatableAdmin)

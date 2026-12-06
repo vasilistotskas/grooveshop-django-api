@@ -1,3 +1,4 @@
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext
@@ -54,8 +55,6 @@ class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
 
     def get_content_types(self):
         """Get the content types this tag is used with."""
-        from django.contrib.contenttypes.models import ContentType
-
         content_type_ids = self.taggeditem_set.values_list(
             "content_type_id", flat=True
         ).distinct()

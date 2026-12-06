@@ -13,6 +13,7 @@ from devtools.factories import (
     SeedingResult,
     custom_seeding,
 )
+from region.factories import RegionFactory
 
 fake = Faker()
 
@@ -142,8 +143,6 @@ class CountryFactory(CustomDjangoModelFactory):
             return
 
         if extracted:
-            from region.factories import RegionFactory
-
             RegionFactory.create_batch(extracted, country=self)
 
     @factory.post_generation

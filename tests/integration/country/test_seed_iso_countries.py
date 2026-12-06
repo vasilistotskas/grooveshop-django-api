@@ -15,6 +15,7 @@ import importlib
 from unittest.mock import patch
 
 import pytest
+from django.apps import apps
 
 from country.models import Country
 from shipping.models import ShippingZone
@@ -35,8 +36,6 @@ def seed_module():
 @pytest.fixture
 def seed(seed_module):
     def _run():
-        from django.apps import apps
-
         seed_module.seed_iso_countries(apps, _SchemaEditor)
 
     return _run

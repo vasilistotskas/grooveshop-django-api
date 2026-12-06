@@ -13,6 +13,7 @@ from __future__ import annotations
 import importlib
 
 import pytest
+from django.apps import apps
 
 from country.models import Country
 from shipping.models import ShippingZone
@@ -29,8 +30,6 @@ def seed():
             alias = "default"
 
     def _run():
-        from django.apps import apps
-
         module.seed_default_country(apps, _SchemaEditor)
 
     return _run

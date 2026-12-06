@@ -8,6 +8,7 @@ from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
+from region.models import Region
 
 if TYPE_CHECKING:
     from typing import Self
@@ -34,8 +35,6 @@ class CountryQuerySet(TranslatableOptimizedQuerySet):
         has none), and a prefetch-then-``bool(regions.all())`` would
         pull every region row just to answer yes/no.
         """
-        from region.models import Region
-
         return self.annotate(
             has_regions=Exists(Region.objects.filter(country_id=OuterRef("pk")))
         )

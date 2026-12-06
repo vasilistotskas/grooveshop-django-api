@@ -359,22 +359,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "tenant.celery.dispatch_on_commit",
         ),
         (
-            "tests/integration/user/test_data_export_download.py",
-            "user.services.gdpr.get_export_location",
-        ),
-        (
-            "tests/integration/user/test_export_cleanup_stranding.py",
-            "user.services.gdpr.get_export_location",
-        ),
-        (
-            "tests/integration/user/test_gdpr_erasure_completeness.py",
-            "user.services.gdpr.get_export_location",
-        ),
-        (
-            "tests/integration/user/test_knox_revoke_on_password_change.py",
-            "channels.layers.get_channel_layer",
-        ),
-        (
             "tests/unit/admin/dashboard/test_alert_counters.py",
             "shipping_acs.config.is_configured",
         ),

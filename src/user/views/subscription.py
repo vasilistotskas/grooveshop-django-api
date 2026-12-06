@@ -26,6 +26,9 @@ from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
 from core.client_ip import edge_client_ip
 from core.utils.i18n import resolve_request_language
+from tenant.celery import dispatch_on_commit
+from tenant.permissions import IsNewsletterEnabled
+from user import tasks
 from user.filters.subscription import (
     SubscriptionTopicFilter,
     UserSubscriptionFilter,
@@ -136,10 +139,6 @@ class SubscriptionTopicViewSet(BaseModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_permissions(self):
-        from tenant.permissions import (
-            IsNewsletterEnabled,
-        )
-
         # Merchant feature gate always fires first (404 when
         # disabled). The token-based confirm/unsubscribe views below
         # are deliberately NOT gated: links in already-sent emails
@@ -310,10 +309,6 @@ class UserSubscriptionViewSet(BaseModelViewSet):
     permission_classes = [IsOwnerOrAdmin]
 
     def get_permissions(self):
-        from tenant.permissions import (
-            IsNewsletterEnabled,
-        )
-
         return [IsNewsletterEnabled(), *super().get_permissions()]
 
     filterset_class = UserSubscriptionFilter
@@ -503,8 +498,6 @@ class NewsletterSubscribeView(APIView):
     ]
 
     def get_permissions(self):
-        from tenant.permissions import IsNewsletterEnabled
-
         # The merchant gate first (404 when off), then AllowAny: the
         # default IsAuthenticatedOrReadOnly would refuse the anonymous
         # POST this endpoint exists for.
@@ -588,11 +581,8 @@ class NewsletterSubscribeView(APIView):
                 status=status.HTTP_202_ACCEPTED,
             )
 
-        from tenant.celery import dispatch_on_commit
-        from user.tasks import subscribe_to_newsletter_task
-
         dispatch_on_commit(
-            subscribe_to_newsletter_task,
+            tasks.subscribe_to_newsletter_task,
             kwargs={
                 "topic_id": topic.pk,
                 "email": email,

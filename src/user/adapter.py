@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
 
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.core.internal.httpkit import clean_client_ip
@@ -10,15 +9,16 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest
 from django.utils.http import url_has_allowed_host_and_scheme
+lazy from allauth.socialaccount.models import SocialAccount
 
 from core.client_ip import client_ip_or_peer
 from core.utils.i18n import get_user_language, resolve_request_language
 from core.utils.tenant_urls import get_tenant_frontend_url
+from tenant.celery import dispatch_on_commit
 from tenant.membership import bound_tenant
 from tenant.middleware import tenant_domain_set
-
-if TYPE_CHECKING:  # pragma: no cover
-    from allauth.socialaccount.models import SocialAccount
+from user.emails import ALLAUTH_TYPES, REAUTHENTICATION_CODE, AllauthMail
+lazy from user import tasks
 
 logger = logging.getLogger(__name__)
 
@@ -60,14 +60,6 @@ class UserAccountAdapter(DefaultAccountAdapter):
         be pinned at registration rather than read from a connection
         that has since snapped back to public.
         """
-        from tenant.celery import dispatch_on_commit
-        from user.emails import (
-            ALLAUTH_TYPES,
-            REAUTHENTICATION_CODE,
-            AllauthMail,
-        )
-        from user.tasks import send_allauth_email_task
-
         type_key = (
             REAUTHENTICATION_CODE
             if context.get("reauthentication")
@@ -83,7 +75,7 @@ class UserAccountAdapter(DefaultAccountAdapter):
             address=email, language=language, context=context
         )
         dispatch_on_commit(
-            send_allauth_email_task, kwargs=mail.task_kwargs(type_key)
+            tasks.send_allauth_email_task, kwargs=mail.task_kwargs(type_key)
         )
 
     def get_client_ip(self, request: HttpRequest) -> str:

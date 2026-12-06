@@ -14,7 +14,14 @@ import pytest
 from django.utils import timezone
 
 from user.models.subscription import SubscriptionTopic, UserSubscription
-from user.tasks import send_subscription_confirmation_email_task
+from user.services.subscription import (
+    NewsletterFormOutcome,
+    subscribe_email_to_newsletter,
+)
+from user.tasks import (
+    send_newsletter_already_subscribed_email_task,
+    send_subscription_confirmation_email_task,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -91,11 +98,6 @@ class TestPermanentRefusal:
 
 class TestResubscribingAfterABounce:
     def test_a_new_request_starts_over_with_a_fresh_link(self, row):
-        from user.services.subscription import (
-            NewsletterFormOutcome,
-            subscribe_email_to_newsletter,
-        )
-
         row.mark_bounced()
 
         result = subscribe_email_to_newsletter(
@@ -121,8 +123,6 @@ class TestAlreadySubscribedNoticeRefusal:
         return row
 
     def test_a_permanent_refusal_marks_the_active_row_bounced(self, row):
-        from user.tasks import send_newsletter_already_subscribed_email_task
-
         row = self._active(row)
         with patch(
             "user.services.subscription_mail.send_already_subscribed_notice",
@@ -135,8 +135,6 @@ class TestAlreadySubscribedNoticeRefusal:
         assert row.status == Status.BOUNCED
 
     def test_a_temporary_refusal_is_raised_and_leaves_the_row_active(self, row):
-        from user.tasks import send_newsletter_already_subscribed_email_task
-
         row = self._active(row)
         with (
             patch(

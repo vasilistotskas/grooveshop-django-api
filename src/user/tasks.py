@@ -1,11 +1,15 @@
+import json
 import logging
-from datetime import timedelta
+import os
+from datetime import datetime, timedelta
 from typing import Any
 
 from celery.exceptions import SoftTimeLimitExceeded
+from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import F
 from django.utils import timezone
@@ -21,6 +25,19 @@ from core.retry import (
 from core.store_settings import store_setting
 from core.uploads import image_limits, prepare_servable_image
 from emails.send import Status, send_email, was_sent
+from notification.groups import send_to_user_group
+from order import privacy as order_privacy
+from user.emails import AllauthMail
+from user.models.account import UserAccount
+from user.models.data_export import UserDataExport
+from user.models.subscription import SubscriptionTopic, UserSubscription
+from user.services import gdpr, subscription_mail
+from user.services.subscription import (
+    NewsletterFormOutcome,
+    dispatch_already_subscribed_notice,
+    dispatch_confirmation,
+    subscribe_email_to_newsletter,
+)
 
 User = get_user_model()
 
@@ -95,9 +112,6 @@ def send_subscription_confirmation_email_task(
     a no-op once the subscription is no longer PENDING. Serves account
     and guest (newsletter form) rows alike.
     """
-    from user.models.subscription import UserSubscription
-    from user.services.subscription_mail import send_subscription_confirmation
-
     try:
         subscription = UserSubscription.objects.select_related(
             "user", "topic"
@@ -109,7 +123,7 @@ def send_subscription_confirmation_email_task(
         return False
 
     try:
-        return send_subscription_confirmation(subscription)
+        return subscription_mail.send_subscription_confirmation(subscription)
     except Exception as exc:
         if is_recipient_refused(exc):
             # Not a failure to retry: the mail server says nobody can
@@ -162,16 +176,6 @@ def subscribe_to_newsletter_task(
     policy). Runs in the requesting tenant's schema
     (``dispatch_on_commit`` pins it; ``TenantTask`` enters it).
     """
-    from datetime import datetime
-
-    from user.models.subscription import SubscriptionTopic
-    from user.services.subscription import (
-        NewsletterFormOutcome,
-        dispatch_already_subscribed_notice,
-        dispatch_confirmation,
-        subscribe_email_to_newsletter,
-    )
-
     topic = (
         SubscriptionTopic.objects.default_newsletter()
         .filter(pk=topic_id)
@@ -232,9 +236,6 @@ def send_newsletter_already_subscribed_email_task(
     confirmation: nothing more is written to it, and a new submission
     starts over with a fresh confirmation link.
     """
-    from user.models.subscription import UserSubscription
-    from user.services.subscription_mail import send_already_subscribed_notice
-
     try:
         subscription = UserSubscription.objects.select_related(
             "user", "topic"
@@ -246,7 +247,7 @@ def send_newsletter_already_subscribed_email_task(
         )
         return False
     try:
-        return send_already_subscribed_notice(subscription)
+        return subscription_mail.send_already_subscribed_notice(subscription)
     except Exception as exc:
         if not is_recipient_refused(exc):
             raise
@@ -275,18 +276,6 @@ def export_user_data_task(self, export_id: int) -> dict:
     Idempotent: on retry it re-writes the file under the same path and
     emails them again.
     """
-    import json
-    import os
-
-    from django.core.files.storage import FileSystemStorage
-
-    from user.models.data_export import UserDataExport
-    from user.services.gdpr import (
-        EXPORT_TTL,
-        compile_user_data,
-        get_export_location,
-    )
-
     try:
         export = UserDataExport.objects.select_related("user").get(id=export_id)
     except UserDataExport.DoesNotExist:
@@ -298,7 +287,7 @@ def export_user_data_task(self, export_id: int) -> dict:
     export.save(update_fields=["status", "updated_at"])
 
     try:
-        payload = compile_user_data(user)
+        payload = gdpr.compile_user_data(user)
         data_bytes = json.dumps(payload, ensure_ascii=False, indent=2).encode(
             "utf-8"
         )
@@ -311,7 +300,7 @@ def export_user_data_task(self, export_id: int) -> dict:
         # are never served by the Django media view directly: the only
         # way to reach them is the owner's download,
         # ``UserAccountViewSet.download_data_export``.
-        location = get_export_location()
+        location = gdpr.get_export_location()
         storage = FileSystemStorage(location=location)
 
         # A rerun keeps the file it already named (a bundle written before
@@ -326,7 +315,7 @@ def export_user_data_task(self, export_id: int) -> dict:
         export.file_path = rel_path
         export.file_size = len(data_bytes)
         export.status = UserDataExport.Status.READY
-        export.expires_at = timezone.now() + EXPORT_TTL
+        export.expires_at = timezone.now() + gdpr.EXPORT_TTL
         export.save(
             update_fields=[
                 "file_path",
@@ -391,10 +380,6 @@ def push_force_logout(self, user_id: int, revoked_at: float) -> None:
     the tokens were revoked) lets a socket opened by a later sign-in keep
     running when this push arrives after it.
     """
-    from channels.layers import get_channel_layer
-
-    from notification.groups import send_to_user_group
-
     layer = get_channel_layer()
     if layer:
         send_to_user_group(
@@ -421,8 +406,6 @@ def delete_user_account_task(self, user_id: int) -> dict:
     orders.
     """
 
-    from user.services.gdpr import anonymise_and_delete_user
-
     try:
         user = User.objects.get(id=user_id)
     except User.DoesNotExist:
@@ -432,7 +415,7 @@ def delete_user_account_task(self, user_id: int) -> dict:
         )
         return {"status": "noop", "reason": "already_deleted"}
 
-    counts = anonymise_and_delete_user(user)
+    counts = gdpr.anonymise_and_delete_user(user)
     return {"status": "success", "counts": counts}
 
 
@@ -448,13 +431,8 @@ def cleanup_expired_data_exports(self) -> dict:
     lingered on disk indefinitely past its expiry (G0435). Registered as a
     periodic beat task.
     """
-    import os
-
-    from user.models.data_export import UserDataExport
-    from user.services.gdpr import get_export_location
-
     now = timezone.now()
-    location = get_export_location()
+    location = gdpr.get_export_location()
 
     stale = UserDataExport.objects.filter(expires_at__lt=now).exclude(
         status=UserDataExport.Status.EXPIRED
@@ -522,8 +500,6 @@ def purge_unconfirmed_guest_subscriptions(self) -> dict:
     own preferences, and erasure of those goes through the account.
     """
 
-    from user.models.subscription import UserSubscription
-
     cutoff = timezone.now() - timedelta(
         days=UNCONFIRMED_GUEST_SUBSCRIPTION_RETENTION_DAYS
     )
@@ -544,9 +520,7 @@ def erase_late_carrier_data() -> dict:
     erasure (``order.privacy.erase_late_carrier_data``): a parcel still
     moving goes on being tracked, delivered and paid out. Registered as a
     periodic beat task, fanned out per tenant."""
-    from order.privacy import erase_late_carrier_data as erase
-
-    counts = erase()
+    counts = order_privacy.erase_late_carrier_data()
     logger.info("erase_late_carrier_data: %s", counts)
     return {"status": "success", **counts}
 
@@ -583,9 +557,6 @@ def send_allauth_email_task(
 
     An account deleted between the request and this task gets no mail.
     """
-    from user.emails import AllauthMail
-    from user.models.account import UserAccount
-
     user = None
     if user_pk is not None:
         user = UserAccount.objects.filter(pk=user_pk).first()

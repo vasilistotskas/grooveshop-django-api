@@ -13,7 +13,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound
 
 from user.models.data_export import UserDataExport
-from user.services.gdpr import get_export_location
+from user.services import gdpr
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ def export_file_response(export: UserDataExport) -> FileResponse:
     if export.expires_at and export.expires_at < timezone.now():
         raise ExportExpired
 
-    abs_path = os.path.join(get_export_location(), export.file_path)
+    abs_path = os.path.join(gdpr.get_export_location(), export.file_path)
     if not os.path.exists(abs_path):
         logger.error(
             "Export %s is READY but file missing at %s",

@@ -13,12 +13,16 @@ import json
 import re
 
 import pytest
+from allauth.account import app_settings
 from django.core import mail
 from django.core.cache import cache
 from django.http import HttpResponse
 from django.test import Client, RequestFactory
 from rest_framework import status
 
+from core.middleware.allauth_ratelimit import AllAuthRateLimitMiddleware
+from tenant.serializers import TenantConfigSerializer
+from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 
 BASE = "/_allauth/app/v1"
@@ -184,8 +188,6 @@ class TestEmailVerificationResend:
 
 def test_the_verification_cooldown_reaches_allauth(settings):
     """allauth's own default is 1/10s; the storefront timer mirrors ours."""
-    from allauth.account import app_settings
-
     cooldown = settings.ACCOUNT_RESEND_COOLDOWN_SECONDS
     assert app_settings.RATE_LIMITS["confirm_email"] == f"1/{cooldown}s/key"
 
@@ -196,8 +198,6 @@ class TestLoginCodeResendIsThrottledPerIp:
     ``AllAuthRateLimitMiddleware`` is the only brake on it."""
 
     def test_the_resend_route_has_a_ceiling(self, settings):
-        from core.middleware.allauth_ratelimit import AllAuthRateLimitMiddleware
-
         settings.DEBUG = False
         settings.DISABLE_CACHE = False
         cache.clear()
@@ -217,9 +217,6 @@ class TestCooldownIsPublished:
     """The storefront timer reads the number allauth enforces."""
 
     def test_tenant_config_carries_the_cooldown(self, settings):
-        from tenant.serializers import TenantConfigSerializer
-        from tests.utils.staff import store_tenant
-
         settings.ACCOUNT_RESEND_COOLDOWN_SECONDS = 45
 
         data = TenantConfigSerializer(store_tenant("cooldown_store")).data
@@ -227,8 +224,6 @@ class TestCooldownIsPublished:
         assert data["code_resend_cooldown_seconds"] == 45
 
     def test_the_field_is_optional_for_a_frontend_first_deploy(self):
-        from tenant.serializers import TenantConfigSerializer
-
         field = TenantConfigSerializer().fields["code_resend_cooldown_seconds"]
         assert field.required is False
         assert field.read_only is False

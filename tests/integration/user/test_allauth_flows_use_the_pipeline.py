@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.core import mail
 from django.test import Client
 from rest_framework import status
@@ -141,8 +142,6 @@ def test_the_login_code_is_sent_in_the_visitors_language(client):
 
 
 def test_the_reauthentication_code_is_a_mail_of_its_own(client):
-    from allauth.account.models import EmailAddress
-
     user = UserAccountFactory(
         email="shopper@example.com", plain_password=PASSWORD
     )

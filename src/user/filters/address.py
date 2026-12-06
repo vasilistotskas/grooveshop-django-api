@@ -2,6 +2,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
+from core.enum import FloorChoicesEnum
 from core.filters.camel_case_filters import CamelCaseTimeStampFilterSet
 from core.filters.core import UUIDFilterMixin
 from user.models.address import UserAddress
@@ -139,8 +140,6 @@ class UserAddressFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from core.enum import FloorChoicesEnum
-
         self.filters["floor"].extra["choices"] = FloorChoicesEnum.choices
 
     def filter_full_name(self, queryset, name, value):

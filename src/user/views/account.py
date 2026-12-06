@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+from allauth.account.internal.flows.reauthentication import (
+    get_reauthentication_flows,
+    is_reauthentication_required,
+)
+from allauth.headless.internal.sessionkit import (
+    authenticate_by_x_session_token,
+)
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.utils.translation import gettext_lazy as _
@@ -17,6 +24,8 @@ from rest_framework.response import Response
 
 from blog.filters.comment import BlogCommentFilter
 from blog.filters.post import BlogPostFilter
+from blog.models.comment import BlogComment
+from blog.models.post import BlogPost
 from blog.serializers.comment import BlogCommentSerializer
 from blog.serializers.post import BlogPostSerializer
 from blog.views.post import BLOG_POST_ORDERING
@@ -31,18 +40,25 @@ from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
 from core.filters.camel_case_ordering import ActionOrdering
 from notification.filters import NotificationUserFilter
+from notification.models import NotificationUser
 from notification.serializers.user import NotificationUserDetailSerializer
 from order.filters import OrderFilter
+from order.models.order import Order
 from order.serializers.order import OrderSerializer
 from product.filters.favourite import ProductFavouriteFilter
 from product.filters.review import ProductReviewFilter
+from product.models.favourite import ProductFavourite
+from product.models.review import ProductReview
 from product.serializers.favourite import ProductFavouriteSerializer
 from product.serializers.review import ProductReviewSerializer
 from tenant.celery import dispatch_on_commit
 from tenant.features import feature_gates
 from tenant.membership import is_store_staff
+from user import tasks
 from user.filters import UserAddressFilter
 from user.filters.account import UserAccountFilter
+from user.models.address import UserAddress
+from user.models.data_export import UserDataExport
 from user.serializers.account import (
     DeleteAccountRequestSerializer,
     DeleteAccountResponseSerializer,
@@ -55,6 +71,8 @@ from user.serializers.account import (
     UserWriteSerializer,
 )
 from user.serializers.address import UserAddressSerializer
+from user.services.gdpr import create_export_request
+from user.signals import _broadcast_force_logout, _revoke_knox_tokens
 from user.views.data_export import export_file_response
 
 User = get_user_model()
@@ -250,13 +268,6 @@ def _reauthentication_required(request, user) -> bool:
     for).
     """
 
-    from allauth.account.internal.flows.reauthentication import (
-        is_reauthentication_required,
-    )
-    from allauth.headless.internal.sessionkit import (
-        authenticate_by_x_session_token,
-    )
-
     http = request._request
     token = http.headers.get("X-Session-Token")
     found = authenticate_by_x_session_token(token) if token else None
@@ -390,38 +401,24 @@ class UserAccountViewSet(BaseModelViewSet):
     def get_queryset(self):
         match self.action:
             case "favourite_products":
-                from product.models.favourite import ProductFavourite
-
                 user = self._get_checked_user()
                 queryset = ProductFavourite.objects.for_list().filter(user=user)
             case "orders":
-                from order.models.order import Order
-
                 user = self._get_checked_user()
                 queryset = Order.objects.for_list().filter(user=user)
             case "product_reviews":
-                from product.models.review import ProductReview
-
                 user = self._get_checked_user()
                 queryset = ProductReview.objects.for_list().filter(user=user)
             case "addresses":
-                from user.models.address import UserAddress
-
                 user = self._get_checked_user()
                 queryset = UserAddress.objects.for_list().filter(user=user)
             case "blog_post_comments":
-                from blog.models.comment import BlogComment
-
                 user = self._get_checked_user()
                 queryset = BlogComment.objects.for_list().filter(user=user)
             case "liked_blog_posts":
-                from blog.models.post import BlogPost
-
                 user = self._get_checked_user()
                 queryset = BlogPost.objects.for_list().filter(likes=user)
             case "notifications":
-                from notification.models import NotificationUser
-
                 user = self._get_checked_user()
                 queryset = NotificationUser.objects.for_list().filter(user=user)
             case _:
@@ -553,8 +550,6 @@ class UserAccountViewSet(BaseModelViewSet):
     @action(detail=True, methods=["GET"])
     def data_exports(self, request, pk=None):
         """List this user's recent GDPR export jobs (paginated)."""
-        from user.models.data_export import UserDataExport
-
         self.search_fields = []
 
         user = self.get_object()
@@ -575,10 +570,6 @@ class UserAccountViewSet(BaseModelViewSet):
         Celery task is idempotent per ``UserDataExport`` row anyway,
         but the UX point is to show the in-flight one not a stack.
         """
-        from user.models.data_export import UserDataExport
-        from user.services.gdpr import create_export_request
-        from user.tasks import export_user_data_task
-
         user = self.get_object()
 
         existing = (
@@ -599,7 +590,7 @@ class UserAccountViewSet(BaseModelViewSet):
             return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
 
         export = create_export_request(user)
-        dispatch_on_commit(export_user_data_task, [export.id])
+        dispatch_on_commit(tasks.export_user_data_task, [export.id])
 
         serializer = UserDataExportSerializer(
             export, context={"request": request}
@@ -614,8 +605,6 @@ class UserAccountViewSet(BaseModelViewSet):
         nobody but its owner reads it: the viewset's check also lets store
         staff through. Nothing in the address is a credential.
         """
-        from user.models.data_export import UserDataExport
-
         user = self.get_object()
         export = (
             UserDataExport.objects.filter(user=user, pk=export_id).first()
@@ -640,16 +629,6 @@ class UserAccountViewSet(BaseModelViewSet):
         Staff users acting on behalf of another account are exempt
         from this check.
         """
-        from allauth.account.internal.flows.reauthentication import (
-            get_reauthentication_flows,
-        )
-
-        from user.signals import (
-            _broadcast_force_logout,
-            _revoke_knox_tokens,
-        )
-        from user.tasks import delete_user_account_task
-
         user = self.get_object()
 
         if request.user != user and not is_store_staff(request.user):
@@ -686,7 +665,7 @@ class UserAccountViewSet(BaseModelViewSet):
         _revoke_knox_tokens(user)
         _broadcast_force_logout(user)
 
-        dispatch_on_commit(delete_user_account_task, [user.id])
+        dispatch_on_commit(tasks.delete_user_account_task, [user.id])
 
         return Response(
             {

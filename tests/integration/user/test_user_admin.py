@@ -2,6 +2,7 @@ from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import pytest
+from django.contrib import admin as django_admin
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -10,10 +11,14 @@ from django.urls import reverse
 from django.utils import formats, timezone
 
 from country.factories import CountryFactory
+from emails import optout
+from emails.models import EmailOptOut
+from loyalty.models.tier import LoyaltyTier
 from region.factories import RegionFactory
 from user.admin import (
     AddressCountFilter,
     SocialMediaFilter,
+    SubscriberKindFilter,
     SubscriptionCountFilter,
     SubscriptionTopicAdmin,
     TopicCategoryFilter,
@@ -483,8 +488,6 @@ class TestUserAdmin:
         ``loyalty/migrations/0005_seed_default_loyalty_tiers`` seeds
         (Bronze at required_level=1 would otherwise qualify every
         level-1 user, including this one)."""
-        from loyalty.models.tier import LoyaltyTier
-
         LoyaltyTier.objects.all().delete()
 
         admin = UserAdmin(UserAccount, AdminSite())
@@ -657,8 +660,6 @@ class TestUserSubscriptionAdmin:
         assert "guest@example.com" in admin.user_info(subscription)
 
     def test_subscriber_kind_filter(self):
-        from user.admin import SubscriberKindFilter
-
         topic = SubscriptionTopicFactory()
         account_row = UserSubscriptionFactory(topic=topic)
         guest_row = UserSubscription.objects.create(
@@ -766,8 +767,6 @@ class TestUserSubscriptionAdmin:
         assert admin.has_add_permission(None) is False
 
     def test_inline_is_read_only(self):
-        from user.admin import UserSubscriptionInline
-
         inline = UserSubscriptionInline(UserAccount, AdminSite())
         assert "status" in inline.readonly_fields
         assert "topic" in inline.readonly_fields
@@ -791,9 +790,7 @@ class TestUserSubscriptionAdmin:
             status=UserSubscription.SubscriptionStatus.UNSUBSCRIBED,
         )
 
-        with patch(
-            "user.services.subscription.dispatch_confirmation"
-        ) as mock_dispatch:
+        with patch("user.admin.dispatch_confirmation") as mock_dispatch:
             admin.resend_confirmation(
                 admin_request,
                 UserSubscription.objects.filter(
@@ -885,9 +882,6 @@ class TestUserSubscriptionAdmin:
         # The action ends topic subscriptions, as the customer's own
         # per-topic unsubscribe does. An objection to marketing mail is
         # recorded on the customer (``UserAdmin.save_model``), not here.
-        from emails import optout
-        from emails.models import EmailOptOut
-
         admin = UserSubscriptionAdmin(UserSubscription, AdminSite())
         user = UserAccountFactory()
         subscription = UserSubscriptionFactory(
@@ -937,9 +931,7 @@ class TestSubscriptionActionsFromTheChangelist:
             confirmation_token="old-token",
         )
 
-        with patch(
-            "user.services.subscription.dispatch_confirmation"
-        ) as mock_dispatch:
+        with patch("user.admin.dispatch_confirmation") as mock_dispatch:
             response = self._run(staff_client, "resend_confirmation", pending)
 
         assert response.status_code == 302
@@ -964,13 +956,11 @@ class TestSubscriptionActionsFromTheChangelist:
 @pytest.mark.django_db
 class TestIntegration:
     def test_admin_classes_registered(self):
-        from django.contrib import admin
-
-        assert UserAccount in admin.site._registry
-        assert UserAddress in admin.site._registry
-        assert SubscriptionTopic in admin.site._registry
-        assert UserSubscription in admin.site._registry
-        assert Group in admin.site._registry
+        assert UserAccount in django_admin.site._registry
+        assert UserAddress in django_admin.site._registry
+        assert SubscriptionTopic in django_admin.site._registry
+        assert UserSubscription in django_admin.site._registry
+        assert Group in django_admin.site._registry
 
     def test_queryset_optimization(self):
         admin = UserAdmin(UserAccount, AdminSite())

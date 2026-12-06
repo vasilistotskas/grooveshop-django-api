@@ -1,13 +1,9 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from django.contrib.auth.models import BaseUserManager
 
 from user.generators import UserNameGenerator
-
-if TYPE_CHECKING:
-    from user.models import UserAccount
+lazy from user.models import UserAccount
 
 
 class UserAccountQuerySet:

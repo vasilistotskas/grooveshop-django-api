@@ -287,10 +287,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "django.utils.timezone.now",
         ),
         (
-            "tests/integration/promotion/test_gift_parcel_size.py",
-            "tenant.membership.tenant_plan_allows",
-        ),
-        (
             "tests/integration/promotion/test_public_offers.py",
             "tenant.membership.get_current_tenant",
         ),

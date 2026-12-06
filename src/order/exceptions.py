@@ -339,36 +339,25 @@ class ShippingAddressRefusedError(InvalidOrderDataError):
 
     CODE = "invalid_shipping_address"
 
-    def __init__(
-        self,
-        field_errors: dict[str, list[str]],
-        *,
-        code: str = CODE,
-    ) -> None:
-        self.code = code
-        detail = (
-            f"Invalid shipping address: {', '.join(sorted(field_errors))}"
-            if field_errors
-            else "Invalid shipping address"
+    def __init__(self, field_errors: dict[str, list[str]]) -> None:
+        self.code = self.CODE
+        super().__init__(
+            f"Invalid shipping address: {', '.join(sorted(field_errors))}",
+            field_errors=field_errors,
         )
-        super().__init__(detail, field_errors=field_errors)
 
     @classmethod
     def from_validation_error(
         cls, error: DjangoValidationError
     ) -> ShippingAddressRefusedError:
-        """Build from Django's ``ValidationError``, keeping ``message_dict``
-        or falling back to ``non_field_errors`` when it has no dict."""
-        if hasattr(error, "message_dict"):
-            field_errors = {
+        """Build from the field-keyed ``ValidationError`` that
+        ``validate_shipping_address`` raises."""
+        return cls(
+            {
                 field: [str(msg) for msg in messages]
                 for field, messages in error.message_dict.items()
             }
-        else:
-            field_errors = {
-                "non_field_errors": [str(msg) for msg in error.messages]
-            }
-        return cls(field_errors)
+        )
 
 
 class ShippingRefusedError(InvalidOrderDataError):

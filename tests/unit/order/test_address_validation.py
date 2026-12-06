@@ -568,14 +568,3 @@ class TestShippingAddressRefusedError:
         assert isinstance(error, InvalidOrderDataError)
         assert error.code == "invalid_shipping_address"
         assert error.field_errors == {"zipcode": ["carrier gone"]}
-
-    def test_from_validation_error_without_message_dict(self):
-        error = ShippingAddressRefusedError.from_validation_error(
-            ValidationError(["carrier gone", "rate inactive"])
-        )
-
-        assert isinstance(error, InvalidOrderDataError)
-        assert error.code == "invalid_shipping_address"
-        assert error.field_errors == {
-            "non_field_errors": ["carrier gone", "rate inactive"]
-        }

@@ -984,10 +984,7 @@ class OrderViewSet(BaseModelViewSet):
                 "Shipping address refused at order creation: fields=%s",
                 sorted(e.field_errors),
             )
-            raise ValidationError(
-                e.field_errors or {"detail": _("Invalid shipping address")},
-                code=e.code,
-            ) from e
+            raise ValidationError(e.field_errors, code=e.code) from e
 
         except InvalidOrderDataError as e:
             logger.warning("Invalid order data: %s", e)

@@ -1152,7 +1152,8 @@ class OrderQuoteService:
         """
         pay_way = PayWay.objects.filter(id=pay_way_id).first()
         if pay_way is None:
-            logger.error("Payment method with ID %s not found", pay_way_id)
+            # A client naming an id that does not exist: answered as a
+            # refusal, never logged as a server error.
             raise PayWayNotFoundError(pay_way_id)
         if not cls.offered_pay_ways(shipping).filter(id=pay_way.id).exists():
             # Logged so "why can't the customer place this order?" is

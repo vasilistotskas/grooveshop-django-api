@@ -1,12 +1,8 @@
-import re
-
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from b2b.models import BusinessProfile
-from b2b.validators import is_valid_greek_vat
-
-VAT_PREFIX_RE = re.compile(r"^(EL|GR)", re.IGNORECASE)
+from b2b.validators import normalise_greek_vat
 
 
 class B2BErrorResponseSerializer(serializers.Serializer):
@@ -73,13 +69,7 @@ class BusinessProfileWriteSerializer(serializers.Serializer):
     )
 
     def validate_vat_id(self, value: str) -> str:
-        cleaned = VAT_PREFIX_RE.sub("", value.strip().upper()).strip()
-        if not is_valid_greek_vat(cleaned):
-            raise serializers.ValidationError(
-                _("Enter a valid Greek VAT number (ΑΦΜ)."),
-                code="vat_id_invalid",
-            )
-        return cleaned
+        return normalise_greek_vat(value)
 
 
 class B2BPriceSerializer(serializers.Serializer):

@@ -1,11 +1,10 @@
 """Paying for an order clears that order's lines, not the whole cart.
 
 An online order deliberately leaves the cart standing until the payment
-lands — ``handle_order_created`` skips the clear while
-``awaits_online_payment``, so a shopper who presses Back still has a
-basket — and a hosted payment page can stay open for hours. Anything the
-shopper adds during that window belongs to them, not to the order being
-paid for.
+lands — checkout keeps the cart while ``awaits_online_payment``, so a
+shopper who presses Back still has a basket — and a hosted payment page
+can stay open for hours. Anything the shopper adds during that window
+belongs to them, not to the order being paid for.
 
 The cart is a per-user singleton, so the order's cart and the shopper's
 current cart are the same row. Only the LINES tell them apart.
@@ -16,19 +15,30 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 from djmoney.money import Money
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from cart.models import Cart
+from country.factories import CountryFactory
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.item import OrderItem
 from order.payments import stripe_settlement, viva_settlement
-from order.payments.cart_clear import clear_cart_for_order
+from order.payments.cart_clear import (
+    clear_locked_cart_for_order,
+    lock_cart_for_order_id,
+)
 from order.payments.service import PaymentSettlementService
+from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
+from tests.utils.checkout import priced
+from tests.utils.legal import checkout_acceptance
+from tests.utils.shipping import enable_rate
 from tests.utils.viva import verified_payment
 from user.factories.account import UserAccountFactory
 
@@ -45,6 +55,12 @@ def _ordered(order, product, quantity):
     )
 
 
+def _clear_as_settlement_does(order):
+    """Lock the order's cart and clear its lines, as a settlement does."""
+    with transaction.atomic():
+        clear_locked_cart_for_order(order, lock_cart_for_order_id(order.pk))
+
+
 def test_an_item_added_while_the_payment_was_open_survives():
     user = UserAccountFactory(num_addresses=0)
     ordered_product = ProductFactory(num_images=0, num_reviews=0)
@@ -59,7 +75,7 @@ def test_an_item_added_while_the_payment_was_open_survives():
     # The shopper goes back to the store while the hosted page is open.
     CartItemFactory(cart=cart, product=added_later, quantity=1)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     cart.refresh_from_db()
     remaining = list(cart.items.values_list("product_id", flat=True))
@@ -78,7 +94,7 @@ def test_a_cart_holding_only_the_order_is_removed():
     order = OrderFactory(user=user, num_order_items=0)
     _ordered(order, product, 3)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     assert not Cart.objects.filter(pk=cart.pk).exists()
 
@@ -94,7 +110,7 @@ def test_extra_quantity_of_an_ordered_product_is_kept():
     order = OrderFactory(user=user, num_order_items=0)
     _ordered(order, product, 2)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     cart.refresh_from_db()
     assert cart.items.get(product=product).quantity == 1
@@ -114,7 +130,7 @@ def test_a_line_the_cart_never_had_removes_nothing():
     _ordered(order, ordered_product, 1)
     _ordered(order, gift, 1)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     assert not Cart.objects.filter(pk=cart.pk).exists()
 
@@ -134,7 +150,7 @@ def test_guest_cart_is_scoped_by_the_snapshot_uuid():
     order.save(update_fields=["metadata"])
     _ordered(order, product, 1)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     assert not Cart.objects.filter(pk=guest_cart.pk).exists()
     assert Cart.objects.filter(pk=other_cart.pk).exists()
@@ -164,7 +180,7 @@ def test_a_promotion_gift_of_an_ordered_product_keeps_the_shoppers_extra_unit():
     _ordered(order, product, 2)
     _ordered(order, product, 1)  # injected free gift
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     cart.refresh_from_db()
     assert cart.items.get(product=product).quantity == 1
@@ -527,3 +543,99 @@ class TestASettlementWaitingOnTheMerge:
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.COMPLETED
         assert not merged.items.filter(product=product).exists()
+
+
+class TestOfflineOrderClearsCartOnce:
+    """#935 B13: an offline order's cart (lines and row) is cleared once
+    inside creation under the cart lock already held, with no second
+    on_commit clear; an online order keeps its cart until settlement."""
+
+    @staticmethod
+    def _checkout_inputs(pay_way):
+        user = UserAccountFactory(num_addresses=0)
+        cart = CartFactory(user=user, num_cart_items=0)
+        product = ProductFactory(
+            stock=10,
+            price=Money(Decimal("10.00"), "EUR"),
+            discount_percent=Decimal(0),
+            active=True,
+            num_images=0,
+            num_reviews=0,
+        )
+        CartItemFactory(cart=cart, product=product, quantity=2)
+        country = CountryFactory()
+        enable_rate(country)
+        kwargs = priced(
+            legal_acceptance=checkout_acceptance(),
+            cart=cart,
+            shipping_address={
+                "first_name": "Maria",
+                "last_name": "Papadopoulou",
+                "email": "maria@example.com",
+                "street": "Ermou",
+                "street_number": "1",
+                "city": "Athens",
+                "zipcode": "10563",
+                "country_id": country.alpha_2,
+                "phone": "+306900000000",
+                "shipping_kind": "home_delivery",
+            },
+            pay_way=pay_way,
+            user=user,
+        )
+        return cart, product, kwargs
+
+    def test_offline_order_clears_cart_in_creation_without_on_commit_clear(
+        self, django_capture_on_commit_callbacks, monkeypatch
+    ):
+        # The autouse fixture runs on_commit callbacks at once; this test
+        # needs them deferred, to see the cart gone before any of them runs.
+        monkeypatch.setattr(
+            transaction,
+            "on_commit",
+            lambda func, using=None, robust=False: transaction.get_connection(
+                using
+            ).on_commit(func, robust),
+        )
+        pay_way = PayWayFactory(
+            settlement=PaySettlement.COURIER_CASH,
+            active=True,
+            cost=Money(Decimal(0), "EUR"),
+            free_threshold=Money(Decimal(0), "EUR"),
+        )
+        cart, _product, kwargs = self._checkout_inputs(pay_way)
+
+        with django_capture_on_commit_callbacks(execute=False) as callbacks:
+            CheckoutService.create_order_from_cart(**kwargs)
+            assert not Cart.objects.filter(pk=cart.pk).exists()
+
+        assert callbacks, "creation queues its after-commit work"
+        with (
+            CaptureQueriesContext(connection) as queries,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            for callback in callbacks:
+                callback()
+
+        assert not any("cart_cart" in q["sql"] for q in queries)
+
+    def test_online_order_keeps_cart_until_settlement(
+        self, django_capture_on_commit_callbacks
+    ):
+        pay_way = PayWayFactory.create_online_payment("stripe")
+        cart, product, kwargs = self._checkout_inputs(pay_way)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            order = CheckoutService.create_order_from_cart(**kwargs)
+
+        assert Cart.objects.filter(pk=cart.pk).exists()
+        assert cart.items.get(product=product).quantity == 2
+
+        order.payment_id = "pi_b13_online_settle"
+        order.save(update_fields=["payment_id"])
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_b13_online_settle",
+            captured=order.calculate_order_total_amount(),
+        )
+
+        assert not Cart.objects.filter(pk=cart.pk).exists()

@@ -461,10 +461,9 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         blank=True,
         default="",
         help_text=_(
-            "ISO 3166-1 alpha-2 country code of the buyer for tax "
-            "purposes. Pairs with ``billing_vat_id``; determines "
-            "which AADE invoice type (1.1 domestic, 1.2 intra-EU, "
-            "1.3 third-country) applies."
+            "ISO 3166-1 alpha-2 country code for the buyer's tax "
+            "identity. A blank value means the buyer did not state one "
+            "(informational, for staff who issue the invoice)."
         ),
     )
     # Company requisites for the invoice document (PDF + the tenant's

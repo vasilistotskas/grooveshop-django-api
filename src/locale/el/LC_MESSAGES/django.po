@@ -7638,11 +7638,8 @@ msgstr "ISO 3166-1 alpha-2 κωδικός χώρας"
 msgid "ISO 3166-1 alpha-2 country code (e.g. 'GR'). Required — a ``ShippingRate`` belongs to a zone of one country, so there is no destination-agnostic matrix of options to return."
 msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 (π.χ. «GR»). Υποχρεωτικός — η τιμή αποστολής (``ShippingRate``) ανήκει σε μια ζώνη αποστολής μιας χώρας, οπότε δεν υπάρχει λίστα επιλογών ανεξάρτητη από τον προορισμό."
 
-msgid "ISO 3166-1 alpha-2 country code for the buyer's tax identity. Defaults to the order country when blank."
-msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 για τη φορολογική ταυτότητα του αγοραστή. Προεπιλογή η χώρα της παραγγελίας όταν είναι κενό."
-
-msgid "ISO 3166-1 alpha-2 country code of the buyer for tax purposes. Pairs with ``billing_vat_id``; determines which AADE invoice type (1.1 domestic, 1.2 intra-EU, 1.3 third-country) applies."
-msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 του αγοραστή για φορολογικούς σκοπούς. Συνδυάζεται με το ``billing_vat_id``· καθορίζει ποιος τύπος τιμολογίου ΑΑΔΕ (1.1 εσωτερικού, 1.2 ενδοκοινοτικό, 1.3 τρίτης χώρας) εφαρμόζεται."
+msgid "ISO 3166-1 alpha-2 country code for the buyer's tax identity. A blank value means the buyer did not state one (informational, for staff who issue the invoice)."
+msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 για τη φορολογική ταυτότητα του αγοραστή. Κενή τιμή σημαίνει ότι ο αγοραστής δεν δήλωσε κάποια (πληροφοριακό, για το προσωπικό που εκδίδει το τιμολόγιο)."
 
 msgid "ISO 3166-1 alpha-2 country code."
 msgstr "ISO 3166-1 alpha-2 κωδικός χώρας."
@@ -10100,6 +10097,9 @@ msgstr "Προαιρετικό λογότυπο ειδικό για σημείο
 
 msgid "Optional prefix, e.g. VIP- (uppercased)"
 msgstr "Προαιρετικό πρόθεμα, π.χ. VIP- (μετατρέπεται σε κεφαλαία)"
+
+msgid "Optional reason for canceling the shipment."
+msgstr "Προαιρετικός λόγος ακύρωσης της αποστολής."
 
 msgid "Optional reason for the return"
 msgstr "Προαιρετικός λόγος επιστροφής"
@@ -18668,9 +18668,6 @@ msgstr "sha256 των data+i18n"
 msgid "sha256 of the content the run stored. A restore puts back only a row that still holds it."
 msgstr "Το sha256 του περιεχομένου που αποθήκευσε η εκτέλεση. Η επαναφορά αφορά μόνο γραμμή που το έχει ακόμη."
 
-msgid "shipping_provider_code is required for pickup_point."
-msgstr "Το shipping_provider_code είναι υποχρεωτικό για το pickup_point."
-
 msgid "start_date must not be after end_date."
 msgstr "Η start_date δεν μπορεί να είναι μετά την end_date."
 
@@ -19482,6 +19479,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "ISO 3166-1 alpha-2 country code (e.g. 'GR')."
 #~ msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 (π.χ. 'GR')."
+
+#~ msgid "ISO 3166-1 alpha-2 country code of the buyer for tax purposes. Pairs with ``billing_vat_id``; determines which AADE invoice type (1.1 domestic, 1.2 intra-EU, 1.3 third-country) applies."
+#~ msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 του αγοραστή για φορολογικούς σκοπούς. Συνδυάζεται με το ``billing_vat_id``· καθορίζει ποιος τύπος τιμολογίου ΑΑΔΕ (1.1 εσωτερικού, 1.2 ενδοκοινοτικό, 1.3 τρίτης χώρας) εφαρμόζεται."
 
 #~ msgid "ISO 3166-1 alpha-2 country code — required because a ``ShippingRate`` is per-country, so there is no priceable shipping option without a destination. Match what the order-create body will carry."
 #~ msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 — υποχρεωτικός, επειδή η τιμή αποστολής (``ShippingRate``) ορίζεται ανά χώρα και χωρίς προορισμό δεν τιμολογείται καμία επιλογή. Πρέπει να συμφωνεί με τη χώρα του αιτήματος δημιουργίας παραγγελίας."
@@ -20700,6 +20700,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "shipping_provider=boxnow but no BoxNowShipment row — order created before the BoxNow integration shipped, or a service-layer bug. Inspect order.history for clues."
 #~ msgstr "shipping_provider=boxnow αλλά δεν υπάρχει εγγραφή BoxNowShipment — η παραγγελία δημιουργήθηκε πριν τεθεί σε λειτουργία η ενσωμάτωση BoxNow, ή πρόκειται για σφάλμα στο service layer. Ελέγξτε το order.history για ενδείξεις."
+
+#~ msgid "shipping_provider_code is required for pickup_point."
+#~ msgstr "Το shipping_provider_code είναι υποχρεωτικό για το pickup_point."
 
 #~ msgid "system"
 #~ msgstr "σύστημα"

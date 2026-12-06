@@ -240,6 +240,23 @@ class GuestOrderAccessTestCase(APITestCase):
         self.user_order.refresh_from_db()
         self.assertEqual(self.user_order.status, OrderStatus.PENDING)
 
+    def test_cancel_by_another_signed_in_user_is_403(self):
+        """Object permissions refuse a signed-in user who does not own the
+        order, so the view needs no ownership check of its own."""
+        other = UserAccountFactory(num_addresses=0)
+        self.client.force_authenticate(user=other)
+
+        response = self.client.post(
+            reverse("order-cancel", kwargs={"pk": self.user_order.pk}),
+            {"reason": "Not mine"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.data["code"], "order_access_denied")
+        self.user_order.refresh_from_db()
+        self.assertEqual(self.user_order.status, OrderStatus.PENDING)
+
     def test_signed_in_user_cannot_retrieve_a_guest_order_by_id(self):
         self.client.force_authenticate(user=self.user)
 

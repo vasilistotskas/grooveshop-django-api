@@ -26,6 +26,8 @@ from order.exceptions import (
     InvalidCouponError,
     InvalidGiftCardError,
     LoyaltyRedemptionError,
+    PayWayNotFoundError,
+    PayWayUnavailableError,
     PickupPointUnfitError,
     ShippingPriceUnresolvedError,
     ShippingRefusedError,
@@ -35,11 +37,11 @@ from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.teasers import teaser_cost
 from promotion.enum import BenefitType
 from shipping.enum import FreeShippingSource, ShippingRefusal
+lazy from pay_way.models import PayWay
 
 if TYPE_CHECKING:
     from cart.models import Cart, CartItem
     from giftcard.services import RedemptionPlan
-    from pay_way.models import PayWay
     from product.models.product import Product
     from promotion.engine.results import CartDiscountResult, CouponVerdict
     from shipping.services import ShippingCharge
@@ -1131,6 +1133,44 @@ class OrderQuoteService:
             )
         ]
 
+    @classmethod
+    def offered_pay_way(
+        cls, pay_way_id: int, shipping: ShippingChoice | None
+    ) -> PayWay:
+        """The pay way ``pay_way_id`` if the quote offers it for
+        ``shipping`` (:meth:`offered_pay_ways`, the one rule behind the
+        quote's ``payWays``, the pay way a quote accepts and the one an
+        order is created with), so a call is accepted exactly when the
+        shopper was shown the pay way.
+
+        Raises :class:`PayWayNotFoundError` for an id that names no pay
+        way and :class:`PayWayUnavailableError` for one that is switched
+        off, has no credentials, or is excluded for the delivery. Neither
+        is an :class:`InvalidOrderDataError`: order creation answers that
+        class as ``invalid_order_data``, and each caller words these two
+        in its own response.
+        """
+        pay_way = PayWay.objects.filter(id=pay_way_id).first()
+        if pay_way is None:
+            # A client naming an id that does not exist: answered as a
+            # refusal, never logged as a server error.
+            raise PayWayNotFoundError(pay_way_id)
+        if not cls.offered_pay_ways(shipping).filter(id=pay_way.id).exists():
+            # Logged so "why can't the customer place this order?" is
+            # answerable: the pay way is switched off, its provider has
+            # no credentials, or the delivery excludes it.
+            logger.info(
+                "Pay way refused: pay_way=%s (provider=%s, active=%s) not "
+                "offered for shipping_provider_code=%s shipping_kind=%s",
+                pay_way.id,
+                pay_way.provider_code,
+                pay_way.active,
+                shipping.provider_code if shipping else None,
+                shipping.kind if shipping else None,
+            )
+            raise PayWayUnavailableError(pay_way.id)
+        return pay_way
+
     @staticmethod
     def offered_pay_ways(shipping: ShippingChoice | None):
         """The pay ways a shopper is offered for ``shipping``: active,
@@ -1142,7 +1182,6 @@ class OrderQuoteService:
 
         A delivery without a kind is judged as what it is priced as, a
         home delivery (:meth:`delivery_kind`)."""
-        from pay_way.models import PayWay
         from pay_way.services import PayWayService
 
         offered = PayWayService.shopper_facing(PayWay.objects.all())

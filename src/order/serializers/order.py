@@ -1671,7 +1671,7 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
             attrs["billing_zipcode"] = ""
 
         # NOTE: pay-way active + carrier-compatibility is enforced in the
-        # view (``_validate_pay_way_for_order``) where the PayWay row is
+        # view (``OrderQuoteService.offered_pay_way``) where the PayWay row is
         # resolved from the DB — keeping this cross-field validator free
         # of DB pay-way lookups.
 

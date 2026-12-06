@@ -74,8 +74,10 @@ caller:
   an existing order.
 - **A pay way is accepted exactly when it is listed.** The quote's
   `payWays`, the pay way a quote accepts, and the one order creation
-  accepts (`OrderViewSet._validate_pay_way_for_order`) all come from
-  `OrderQuoteService.offered_pay_ways`: active, through a provider the
+  accepts all come from `OrderQuoteService.offered_pay_ways`
+  (`OrderQuoteService.offered_pay_way` names one pay way, or raises
+  `PayWayNotFoundError` / `PayWayUnavailableError`, which each view words
+  itself): active, through a provider the
   store holds credentials for, and not excluded for the delivery (a home
   delivery that names no carrier is judged by every carrier that could
   take it). The refusal is 400 `pay_way_unavailable` on each; order

@@ -113,7 +113,8 @@ settles it: the shopper opens a new hosted link (`create_checkout_session`)
 and its webhook moves the payment on; no path writes the payment back to
 PENDING. Both
 endpoints that start a payment (`create_checkout_session`,
-`confirm_agent_payment`) share `OrderViewSet._payment_start_refusal`: a paid
+`confirm_agent_payment`) share `PaymentStartService.refusal`
+(`src/order/payments/start.py`; the view words each `PaymentRefusal`): a paid
 order gets 400 "This order has already been paid.", a CANCELED or otherwise
 advanced one 400 "This order is no longer open for payment." — before the
 provider is called, because `cancel_order` settles an unpaid payment to
@@ -122,7 +123,8 @@ provider call itself runs unlocked; `create_checkout_session` then records
 its session through `OpenPayment.lock_unchanged`, which locks the row and,
 if its status, payment status, payment id or recorded session changed
 meanwhile (a cancel, a webhook, a concurrent link request), records nothing:
-the view answers with the session a concurrent request recorded, or 409
+`PaymentStartService.open_hosted_checkout` answers with the session a
+concurrent request recorded, or the view with 409
 `order_changed_during_payment`, and the link it opened reaches nobody
 ([§4](payments.md)).
 

@@ -753,7 +753,8 @@ class TestTheCheckoutSessionReturnsTheLinkExpiry:
                 return_value=True,
             ),
             patch(
-                "order.views.order.get_payment_provider", return_value=provider
+                "order.payments.start.get_payment_provider",
+                return_value=provider,
             ),
         ):
             response = client.post(

@@ -57,7 +57,9 @@ def _no_provider():
             "pay_way.services.PayWayService.is_provider_configured",
             return_value=True,
         ),
-        patch("order.views.order.get_payment_provider", return_value=provider),
+        patch(
+            "order.payments.start.get_payment_provider", return_value=provider
+        ),
     ):
         yield
 

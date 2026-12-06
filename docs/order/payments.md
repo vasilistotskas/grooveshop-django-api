@@ -36,7 +36,8 @@ accounts:
   refuses checkout-session/SPT creation for them.
 
 **One payable link per order.** Asking for a payment link
-(`OrderViewSet.create_checkout_session`, every caller: the storefront's
+(`OrderViewSet.create_checkout_session`, which asks
+`PaymentStartService` in `src/order/payments/start.py`; every caller: the storefront's
 payment view and "pay now", the agent gateway) is idempotent. The provider
 is asked first, with no row locked (`PaymentProvider.live_checkout_session`):
 
@@ -86,7 +87,7 @@ opens; one that may still be paid refuses the session.
 
 One payable instrument per order is enforced where every newly opened
 hosted session is written: `OpenPayment.lock_unchanged` (`src/order/payments/
-payment.py`), under the order's row lock (`create_checkout_session`). Each
+payment.py`), under the order's row lock (`PaymentStartService.open_hosted_checkout`). Each
 request reads `OpenPayment`
 (status, payment status, `payment_id`, the recorded session) before its
 provider call; when anything of it changed meanwhile, it records nothing.

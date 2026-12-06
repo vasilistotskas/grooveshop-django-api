@@ -49520,18 +49520,18 @@ components:
     PaymentProviderError:
       type: object
       description: |-
-        The 400 body of an order action when the payment provider fails.
+        The 400 body of creating a checkout session when the payment
+        provider fails.
 
         ``error`` is the provider call's own result (its keys vary by
-        provider). The same actions also refuse with a plain error and a
+        provider). The same action also refuses with a plain error and a
         field-error map; the schema hook adds both variants.
       properties:
         detail:
           type: string
         code:
           type: string
-          description: 'Σταθερός κωδικός σφάλματος: ``checkout_session_failed`` ή
-            ``delegated_charge_failed``.'
+          description: 'Σταθερός κωδικός σφάλματος: ``checkout_session_failed``.'
         error:
           type: object
           additionalProperties: {}

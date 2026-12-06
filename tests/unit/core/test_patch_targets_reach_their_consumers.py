@@ -355,11 +355,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
         ("tests/unit/meili/test_index_provisioning.py", "meili._client.client"),
         ("tests/unit/meili/test_task_branches.py", "meili._client.client"),
         ("tests/unit/meili/test_tasks.py", "meili._client.client"),
-        ("tests/unit/order/test_agent_payment.py", "emails.send.send_email"),
-        (
-            "tests/unit/order/test_agent_payment.py",
-            "tenant.credentials.stripe_credentials",
-        ),
         (
             "tests/unit/order/test_payment.py",
             "tenant.credentials.stripe_credentials",

@@ -23,7 +23,9 @@ consumer, or import the module in the consumer and call `module.name(...)`,
 docs/testing.md) and delete its line. A second test fails for a line that no
 longer occurs.
 
-What this does not see: `patch.object(module, "name")` (the object is
+What this does not see: a second patch of a listed target in a file that
+is already listed (the baseline is per file and target, not per call),
+`patch.object(module, "name")` (the object is
 resolved by the test, not by a string), a target built at run time, and a
 consumer that binds the name from a re-exporting package other than the
 one the test patches.

@@ -576,7 +576,7 @@ class OrderViewSet(BaseModelViewSet):
         # minimal: id/uuid/status/paymentStatus, no PII).
         # ``lookup`` authorizes in the action itself: the email the order
         # was placed with, or the cart token of its owner.
-        public_actions = {"create", "viva_return", "lookup"}
+        public_actions = {"viva_return", "lookup"}
 
         if self.action in owner_or_admin_actions:
             self.permission_classes = [IsOwnerOrAdmin]

@@ -19,6 +19,8 @@ Exception Hierarchy:
     │   ├── LoyaltyRedemptionError
     │   ├── ShippingRefusedError
     │   └── ShippingPriceUnresolvedError
+    ├── PayWayNotFoundError
+    ├── PayWayUnavailableError
     ├── OrderTotalChangedError
     ├── OrderCartChangedError
     ├── OrderNotFoundError
@@ -27,6 +29,12 @@ Exception Hierarchy:
     │   └── OrderNotCancelableError
     │   └── ParcelWithCourierError
     └── PaymentError
+        ├── OrderNotPayableError
+        ├── PaymentWindowExpiredError
+        ├── PaymentMethodNotOnlineError
+        ├── CheckoutSessionFailedError
+        ├── OrderChangedDuringPaymentError
+        ├── PaymentInProgressError
         ├── PaymentStatusUnavailableError
         │   └── ProviderTransactionUnknownError
         └── WebhookVerificationError
@@ -35,6 +43,8 @@ Exception Hierarchy:
 from uuid import UUID
 
 from django.utils.translation import gettext as _
+
+from order.enum.payment_start import PaymentRefusal
 
 
 class OrderServiceError(Exception):
@@ -366,6 +376,43 @@ class ShippingPriceUnresolvedError(InvalidOrderDataError):
         )
 
 
+class PayWayNotFoundError(OrderServiceError):
+    """
+    Raised when a call names a pay way that does not exist.
+
+    Not an ``InvalidOrderDataError``: order creation maps that class to
+    ``invalid_order_data``, and this one has a code of its own
+    (``pay_way_not_found``) that each caller answers in its own shape.
+
+    Attributes:
+        pay_way_id (int): The id the call named
+    """
+
+    def __init__(self, pay_way_id: int):
+        self.pay_way_id = pay_way_id
+        super().__init__(f"Payment method with ID {pay_way_id} not found")
+
+
+class PayWayUnavailableError(OrderServiceError):
+    """
+    Raised when a pay way is not one the store can use here: switched
+    off, through a provider the store holds no credentials for, or
+    excluded for the delivery (``OrderQuoteService.offered_pay_ways``),
+    or, for an order already placed, one whose provider the store can no
+    longer charge with.
+
+    Not an ``InvalidOrderDataError``, for the reason of
+    ``PayWayNotFoundError``.
+
+    Attributes:
+        pay_way_id (int | None): The pay way that was refused
+    """
+
+    def __init__(self, pay_way_id: int | None):
+        self.pay_way_id = pay_way_id
+        super().__init__(f"Payment method {pay_way_id} is not available")
+
+
 class OrderTotalChangedError(OrderServiceError):
     """Raised when order creation computes a total other than the one the
     client says it showed the buyer (``expectedTotal``).
@@ -574,6 +621,57 @@ class PaymentError(OrderServiceError):
     Raised when operations involving payment processing fail. This includes
     opening a payment, reading its status, webhook processing, and other
     payment-related issues.
+    """
+
+
+class OrderNotPayableError(PaymentError):
+    """
+    Raised when a payment is asked for an order that cannot be charged:
+    paid, no longer open, or past its payment window.
+
+    Attributes:
+        refusal (PaymentRefusal): Which of the three
+    """
+
+    def __init__(self, refusal: PaymentRefusal):
+        self.refusal = refusal
+        super().__init__(f"The order is not payable: {refusal}")
+
+
+class PaymentWindowExpiredError(PaymentError):
+    """
+    Raised when no hosted payment link the provider can open fits in what
+    is left of the order's payment window. A link is never stretched past
+    the window.
+    """
+
+
+class PaymentMethodNotOnlineError(PaymentError):
+    """
+    Raised when a hosted checkout is asked for an order whose pay way has
+    no provider that opens one.
+    """
+
+
+class CheckoutSessionFailedError(PaymentError):
+    """
+    Raised when the provider refused to open a hosted checkout session.
+
+    Attributes:
+        provider_error (dict): What the provider answered, passed to the
+            client as ``error``
+    """
+
+    def __init__(self, provider_error: dict):
+        self.provider_error = provider_error
+        super().__init__("The provider could not open a checkout session")
+
+
+class OrderChangedDuringPaymentError(PaymentError):
+    """
+    Raised when the order was paid, canceled or given another payment
+    while the provider opened a session. The session just opened is ended
+    and never handed out, so the customer cannot be charged for it.
     """
 
 

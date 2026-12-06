@@ -17,14 +17,17 @@ from unittest.mock import patch
 import pytest
 from django.conf import settings
 from django.core import mail
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.translation import gettext
 from djmoney.money import Money
 
+from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from order.signals import order_paid
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsCodPayout
 from shipping_acs.services import AcsService
+from shipping_acs.tasks import reconcile_acs_cod_payouts
 
 pytestmark = pytest.mark.django_db
 
@@ -64,8 +67,6 @@ def _reconcile(rows, **kwargs):
 
 
 def test_reconcile_matches_shipment_by_pod_voucher():
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order = OrderFactory(
         status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
     )
@@ -93,8 +94,6 @@ def test_reconcile_falls_back_to_customer_ref_order_id():
     ``Customer_RefNo_1`` echo of ``Reference_Key1`` (= order.id)
     resolves the shipment, and the payout row inherits the shipment's
     voucher number."""
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order = OrderFactory(
         status=OrderStatus.PROCESSING, payment_status=PaymentStatus.PENDING
     )
@@ -120,8 +119,6 @@ def test_reconcile_falls_back_to_customer_ref_order_id():
 
 def test_reconcile_falls_back_to_customer_ref_order_uuid():
     """``Customer_RefNo_2`` echoes ``Reference_Key2`` (= order.uuid)."""
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order = OrderFactory(
         status=OrderStatus.PROCESSING, payment_status=PaymentStatus.PENDING
     )
@@ -207,9 +204,6 @@ def test_reconcile_fires_order_paid_for_cod_purchase_capi():
     voucher-mint), so the COD payment confirmation never reached
     that branch and Meta saw zero Purchase events for COD revenue.
     """
-    from order.enum.status import OrderStatus, PaymentStatus
-    from order.signals import order_paid
-
     order = OrderFactory(
         status=OrderStatus.PROCESSING, payment_status=PaymentStatus.PENDING
     )
@@ -238,9 +232,6 @@ def test_reconcile_does_not_refire_order_paid_when_already_paid():
     upserts are no-ops on the signal channel even if the row is
     upserted again.
     """
-    from order.enum.status import OrderStatus, PaymentStatus
-    from order.signals import order_paid
-
     order = OrderFactory(
         status=OrderStatus.PROCESSING, payment_status=PaymentStatus.COMPLETED
     )
@@ -264,8 +255,6 @@ def test_nightly_beat_task_is_silent_for_customers(acs_configured_tenant):
     """The beat wrapper must pass ``silent_for_customer=True`` — the
     COD reconcile never emails customers (site-owner decision
     2026-07-11)."""
-    from shipping_acs.tasks import reconcile_acs_cod_payouts
-
     with patch(
         "shipping_acs.services.AcsService.reconcile_cod_payouts",
         return_value={"upserted": 0, "linked": 0, "skipped": 0, "rows": 0},
@@ -279,8 +268,6 @@ def test_reconcile_silent_mode_suppresses_completed_notification():
     """``silent_for_customer=True`` (backfill path) pre-stamps the
     COMPLETED suppression flags so a weeks-old order flipping to paid
     does not email/toast the customer. The status still advances."""
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order = OrderFactory(
         status=OrderStatus.DELIVERED, payment_status=PaymentStatus.PENDING
     )
@@ -333,8 +320,6 @@ def test_two_different_unreadable_rows_on_one_date_are_both_stored():
 
 def test_a_rerun_keeps_an_unreadable_rows_reconciliation():
     """A later nightly run must not wipe a sign-off."""
-    from django.utils import timezone
-
     day = date(2026, 4, 29)
     _reconcile([_UNREADABLE_ROW], cod_payment_date=day)
     AcsCodPayout.objects.update(
@@ -370,8 +355,6 @@ def test_an_unknown_voucher_never_falls_back_to_the_order_pk():
     """A parcel made by hand in the ACS portal can carry any free-text
     reference. A readable but unknown voucher must not let that reference
     pick one of our orders and mark it paid."""
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order = OrderFactory(
         status=OrderStatus.PROCESSING, payment_status=PaymentStatus.PENDING
     )
@@ -388,8 +371,6 @@ def test_an_unknown_voucher_never_falls_back_to_the_order_pk():
 
 
 def test_an_unknown_voucher_never_falls_back_to_the_order_uuid():
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order = OrderFactory(
         status=OrderStatus.PROCESSING, payment_status=PaymentStatus.PENDING
     )
@@ -408,8 +389,6 @@ def test_an_unknown_voucher_never_falls_back_to_the_order_uuid():
 
 
 def test_a_payout_of_another_amount_does_not_settle_the_order():
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order = OrderFactory(
         status=OrderStatus.PROCESSING, payment_status=PaymentStatus.PENDING
     )
@@ -427,8 +406,6 @@ def test_a_payout_of_another_amount_does_not_settle_the_order():
 
 
 def test_a_payout_with_no_readable_amount_does_not_settle_the_order():
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order = OrderFactory(
         status=OrderStatus.PROCESSING, payment_status=PaymentStatus.PENDING
     )

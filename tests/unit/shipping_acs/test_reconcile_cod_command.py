@@ -20,6 +20,9 @@ from unittest.mock import patch
 
 import pytest
 from django.core.management import call_command
+from django.core.management.base import CommandError
+
+from shipping_acs.management.commands import reconcile_acs_cod
 
 
 def _call(**options):
@@ -31,8 +34,6 @@ def _call(**options):
     passed as a flag because ``require_tenant_scope`` rejects the public
     schema, and the plain ``tests/`` lane deliberately runs there.
     """
-    from shipping_acs.management.commands import reconcile_acs_cod
-
     with patch.object(
         reconcile_acs_cod.Command, "get_target_tenants", return_value=[None]
     ):
@@ -47,7 +48,7 @@ def test_an_unconfigured_tenant_is_skipped_not_raised(db, capsys):
     """
     with (
         patch(
-            "shipping_acs.management.commands.reconcile_acs_cod.is_configured",
+            "shipping_acs.config.is_configured",
             return_value=False,
         ),
         patch(
@@ -66,7 +67,7 @@ def test_a_configured_tenant_still_reconciles(db, capsys):
     """The guard must not swallow the work it exists to protect."""
     with (
         patch(
-            "shipping_acs.management.commands.reconcile_acs_cod.is_configured",
+            "shipping_acs.config.is_configured",
             return_value=True,
         ),
         patch(
@@ -86,7 +87,7 @@ def test_days_replays_oldest_first(db):
     """Payment flips must land in chronological order, one call per date."""
     with (
         patch(
-            "shipping_acs.management.commands.reconcile_acs_cod.is_configured",
+            "shipping_acs.config.is_configured",
             return_value=True,
         ),
         patch(
@@ -108,7 +109,7 @@ def test_silent_is_forwarded_so_a_backfill_never_emails(db):
     """
     with (
         patch(
-            "shipping_acs.management.commands.reconcile_acs_cod.is_configured",
+            "shipping_acs.config.is_configured",
             return_value=True,
         ),
         patch(
@@ -124,7 +125,7 @@ def test_silent_is_forwarded_so_a_backfill_never_emails(db):
 def test_zero_days_is_rejected_before_any_api_call(db, capsys):
     with (
         patch(
-            "shipping_acs.management.commands.reconcile_acs_cod.is_configured",
+            "shipping_acs.config.is_configured",
             return_value=True,
         ),
         patch(
@@ -138,7 +139,5 @@ def test_zero_days_is_rejected_before_any_api_call(db, capsys):
 
 
 def test_an_unknown_tenant_is_named(db):
-    from django.core.management.base import CommandError
-
     with pytest.raises(CommandError, match="not found"):
         call_command("reconcile_acs_cod", tenant="no-such-schema")

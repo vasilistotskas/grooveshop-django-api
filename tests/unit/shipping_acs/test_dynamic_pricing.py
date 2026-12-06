@@ -19,13 +19,21 @@ Covers:
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.core.cache import cache
+from django.db import DEFAULT_DB_ALIAS, connections
+from extra_settings.models import Setting
 
 from shipping.interfaces import get_provider
+from shipping_acs import config as acs_config
+from shipping_acs.carrier import AcsCarrier
+from shipping_acs.exceptions import AcsAPIError
+from shipping_acs.services import _kg_from_grams
 
 pytestmark = pytest.mark.django_db
 
@@ -47,7 +55,6 @@ def pin_station_origin():
     a billing code, which would short-circuit ``_fetch_live_quote``
     before the mocked AcsClient is reached and break every quote
     assertion."""
-    from shipping_acs import config as acs_config
 
     with patch.object(acs_config, "station_origin", return_value="ΑΚ"):
         yield
@@ -55,7 +62,6 @@ def pin_station_origin():
 
 @pytest.fixture
 def dynamic_pricing_off():
-    from extra_settings.models import Setting
 
     setting, _ = Setting.objects.get_or_create(
         name="ACS_DYNAMIC_PRICING_ENABLED",
@@ -67,7 +73,6 @@ def dynamic_pricing_off():
 
 @pytest.fixture
 def dynamic_pricing_on():
-    from extra_settings.models import Setting
 
     setting, _ = Setting.objects.get_or_create(
         name="ACS_DYNAMIC_PRICING_ENABLED",
@@ -107,7 +112,6 @@ def test_falls_back_to_none_on_api_error(
 ):
     """Transient ACS API failure must never block checkout — ``None``
     tells ``ShippingService`` to use the resolved rate's own price."""
-    from shipping_acs.exceptions import AcsAPIError
 
     adapter = get_provider("acs")
 
@@ -145,8 +149,6 @@ def test_quote_is_cached_per_country_region(
     re-binding the module attribute catches both the first and second
     lookups.
     """
-    import uuid
-    from unittest.mock import MagicMock
 
     unique_country = f"T{uuid.uuid4().hex[:6]}"
     adapter = get_provider("acs")
@@ -248,7 +250,6 @@ def test_bucket_weight_grams_matches_acs_brackets(
     500g floor, 1 kg bracket, 2 kg bracket, then 1 kg increments. Off-
     by-one errors show up as upstream cache thrashing or undercharging.
     """
-    from shipping_acs.carrier import AcsCarrier
 
     assert AcsCarrier._bucket_weight_grams(weight_grams) == expected_bucket
 
@@ -262,7 +263,6 @@ def test_live_quote_forwards_bucketed_weight_to_acs(
     walks the bucket through ``_kg_from_grams`` rather than hardcoding
     a literal so a future locale-format tweak fails one place, not two.
     """
-    from shipping_acs.services import _kg_from_grams
 
     adapter = get_provider("acs")
 
@@ -291,7 +291,6 @@ def test_live_quote_floor_when_weight_omitted(
     the same behaviour ACS's published tariff applies on its side
     so the cheapest possible bracket is what shows in the sidebar.
     """
-    from shipping_acs.services import _kg_from_grams
 
     adapter = get_provider("acs")
 
@@ -317,8 +316,6 @@ def test_quote_cache_buckets_collapse_near_weights(
     not two. Without the bucketing the cache key would diverge per
     gram and ACS's API would be hammered.
     """
-    import uuid
-    from unittest.mock import MagicMock
 
     unique_country = f"W{uuid.uuid4().hex[:6]}"
     adapter = get_provider("acs")
@@ -362,7 +359,6 @@ def test_live_quote_sends_station_origin_and_destination(dynamic_pricing_on):
     code by default) and uses it for both endpoints when no per-call
     destination is supplied.
     """
-    from shipping_acs import config as acs_config
 
     adapter = get_provider("acs")
 
@@ -389,7 +385,6 @@ def test_live_quote_falls_back_when_station_origin_missing(dynamic_pricing_on):
     """No billing code + no metadata override → adapter must return
     ``None`` instead of calling ACS with empty origin (which would
     always return the same business error)."""
-    from shipping_acs import config as acs_config
 
     adapter = get_provider("acs")
 
@@ -414,7 +409,6 @@ def test_live_quote_business_error_falls_back_to_none(dynamic_pricing_on):
     exception) for unknown-station rejections. The adapter must
     treat that as ``None``, not propagate the empty ``Total_Ammount``
     as a 0€ quote."""
-    from shipping_acs import config as acs_config
 
     adapter = get_provider("acs")
 
@@ -447,11 +441,6 @@ def test_station_origin_parses_from_billing_code(monkeypatch):
     fake tenant is bound directly on ``connection.tenant`` rather than
     via ``override_settings``.
     """
-    from types import SimpleNamespace
-
-    from django.db import DEFAULT_DB_ALIAS, connections
-
-    from shipping_acs import config as acs_config
 
     def _bind(billing_code: str) -> None:
         monkeypatch.setattr(
@@ -481,8 +470,6 @@ def test_quote_cache_separates_distinct_weight_buckets(
     upstream calls. Without bucket-keyed caching a heavy cart would
     silently reuse the light cart's quote.
     """
-    import uuid
-    from unittest.mock import MagicMock
 
     unique_country = f"W{uuid.uuid4().hex[:6]}"
     adapter = get_provider("acs")
@@ -532,9 +519,6 @@ def test_the_quote_cache_is_not_the_one_the_previous_release_reads(
     finds. While a deploy rolls, both releases serve from one Redis, so
     this one writes under a namespace of its own: the marker never
     reaches the old reader, and an old entry is never read here."""
-    from unittest.mock import MagicMock
-
-    from shipping_acs.exceptions import AcsAPIError
 
     adapter = get_provider("acs")
     store: dict[str, object] = {}

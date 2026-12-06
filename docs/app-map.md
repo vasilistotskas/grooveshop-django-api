@@ -227,6 +227,8 @@ and `VivaWebhookEvent`.
 
 Entry points: `src/order/checkout/service.py` (`CheckoutService`: creation
 and checkout validation; `legal_acceptance.py` beside it),
+`src/order/payments/start.py` (`PaymentStartService`: whether a payment may
+start for an order, and opening its hosted checkout session),
 `src/order/payments/service.py` (`PaymentSettlementService`: polling the
 provider, the Stripe settlement handlers, cash-on-delivery and bank-transfer
 settlement, a payment after a cancel or of the wrong amount, tracking and the

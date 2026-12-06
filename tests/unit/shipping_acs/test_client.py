@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import requests
+from django.test import override_settings
 from requests.adapters import HTTPAdapter
 from urllib3 import HTTPSConnectionPool
 from urllib3.exceptions import (
@@ -78,8 +79,6 @@ class TestConfig:
         on ``.env`` being empty — which silently broke the moment we
         populated stage credentials in dev.
         """
-        from django.test import override_settings
-
         with (
             override_settings(
                 ACS_API_KEY="",

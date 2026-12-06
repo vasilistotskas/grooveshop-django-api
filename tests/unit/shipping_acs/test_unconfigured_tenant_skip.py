@@ -14,12 +14,17 @@ from unittest.mock import patch
 
 import pytest
 
+from shipping_acs.tasks import (
+    issue_daily_acs_pickup_list,
+    poll_acs_tracking_batch,
+    reconcile_acs_cod_payouts,
+    sync_acs_stations,
+)
+
 pytestmark = pytest.mark.django_db
 
 
 def test_sync_acs_stations_skips_when_unconfigured():
-    from shipping_acs.tasks import sync_acs_stations
-
     with patch("shipping_acs.services.AcsService.sync_stations") as mock_sync:
         result = sync_acs_stations.run()
 
@@ -28,8 +33,6 @@ def test_sync_acs_stations_skips_when_unconfigured():
 
 
 def test_sync_acs_stations_runs_when_configured(acs_configured_tenant):
-    from shipping_acs.tasks import sync_acs_stations
-
     with patch(
         "shipping_acs.services.AcsService.sync_stations",
         return_value={"upserted": 1, "deactivated": 0},
@@ -41,8 +44,6 @@ def test_sync_acs_stations_runs_when_configured(acs_configured_tenant):
 
 
 def test_issue_daily_acs_pickup_list_skips_when_unconfigured():
-    from shipping_acs.tasks import issue_daily_acs_pickup_list
-
     with patch(
         "shipping_acs.services.AcsService.issue_daily_pickup_list"
     ) as mock_issue:
@@ -53,8 +54,6 @@ def test_issue_daily_acs_pickup_list_skips_when_unconfigured():
 
 
 def test_reconcile_acs_cod_payouts_skips_when_unconfigured():
-    from shipping_acs.tasks import reconcile_acs_cod_payouts
-
     with patch(
         "shipping_acs.services.AcsService.reconcile_cod_payouts"
     ) as mock_reconcile:
@@ -65,8 +64,6 @@ def test_reconcile_acs_cod_payouts_skips_when_unconfigured():
 
 
 def test_poll_acs_tracking_batch_skips_when_unconfigured():
-    from shipping_acs.tasks import poll_acs_tracking_batch
-
     with patch("django.core.cache.cache.add") as mock_add:
         result = poll_acs_tracking_batch.run()
 

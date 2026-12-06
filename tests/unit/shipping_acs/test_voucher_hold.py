@@ -29,10 +29,13 @@ from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
 from django.utils import timezone
 
-from order.enum.status import OrderStatus
+from order.enum.status import OrderStatus, PaymentStatus
+from order.models.order import Order
+from pay_way.factories import PayWayFactory
 from shipping_acs import attention, services, voucher_hold
+from shipping_acs import client as client_module
 from shipping_acs.admin import AcsShipmentAdmin, AcsVoucherHoldAdmin
-from shipping_acs.client import AcsClient
+from shipping_acs.client import AcsClient, worst_case_request_seconds
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
     AcsRetryableError,
@@ -44,6 +47,7 @@ from shipping_acs.models import AcsApiCall, AcsShipment, AcsVoucherHold
 from shipping_acs.services import AcsService
 from shipping_acs.tasks import (
     create_acs_voucher_for_order,
+    fanout_issue_held_acs_vouchers,
     issue_held_acs_vouchers,
 )
 from tests.utils.orders import courier_cash_order
@@ -310,8 +314,6 @@ class TestWhileHeldNothingIsSent:
         waited for a request slot behind the request that failed. The
         slot is where "send or not" is decided, so the blast radius is
         the requests already in flight, not the queue behind them."""
-        from shipping_acs import client as client_module
-
         real_slot = client_module.acs_request_slot
 
         @contextmanager
@@ -678,8 +680,6 @@ class TestAskingAcsAgain:
         (``worst_case_request_seconds``, 78 s at the defaults) and the
         sweep runs every 5 minutes, so a turn nobody gave back costs at
         most the tick it was taken in."""
-        from shipping_acs.client import worst_case_request_seconds
-
         schedule = settings.CELERY_BEAT_SCHEDULE["issue-held-acs-vouchers"][
             "schedule"
         ]
@@ -1160,10 +1160,6 @@ class TestTheFirstRequestRotates:
         """The mint refuses an order the shopper owes online, before any
         claim. It waits for the payment now, whose webhook dispatches the
         mint again; left stamped, the sweep would choose it for nothing."""
-        from order.enum.status import PaymentStatus
-        from order.models.order import Order
-        from pay_way.factories import PayWayFactory
-
         first, second = self._two_held_orders(acs)
         Order.objects.filter(pk=first.order_id).update(
             pay_way=PayWayFactory.create_online_payment(),
@@ -1268,8 +1264,6 @@ class TestARequestOwnsItsClaim:
     def test_a_request_stopped_at_its_slot_releases_its_own_claim_only(
         self, acs, sent, monkeypatch
     ):
-        from shipping_acs import client as client_module
-
         real_slot = client_module.acs_request_slot
         real_release = AcsService._release_mint_claim
         releases = []
@@ -1423,8 +1417,6 @@ class TestHeldPastTheRetryBudget:
 
         assert entry["task"] == "tenant.tasks.fanout_issue_held_acs_vouchers"
         with patch("shipping_acs.tasks.run_for_all_tenants") as fan_out:
-            from shipping_acs.tasks import fanout_issue_held_acs_vouchers
-
             fanout_issue_held_acs_vouchers.run()
         fan_out.assert_called_once_with(issue_held_acs_vouchers.name)
 

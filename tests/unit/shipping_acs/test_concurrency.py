@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from contextlib import ExitStack
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -20,9 +21,13 @@ from django.utils import timezone
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.lock import Lock
 
+import settings as settings_module
+from order.enum.status import OrderStatus
+from order.factories.order import OrderFactory
 from shipping_acs.client import AcsClient, worst_case_request_seconds
 from shipping_acs.concurrency import acs_request_slot
 from shipping_acs.exceptions import AcsAuthError, AcsRetryableError
+from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.tasks import poll_acs_tracking_batch, poll_acs_tracking_one
 
 pytestmark = pytest.mark.django_db
@@ -53,8 +58,6 @@ def _hold(account: str, count: int, stack) -> None:
 class TestSlots:
     @override_settings(ACS_MAX_CONCURRENT_REQUESTS=2, ACS_SLOT_WAIT_SECONDS=0)
     def test_cap_is_reached_then_refused_as_retryable(self, account):
-        from contextlib import ExitStack
-
         with ExitStack() as stack:
             _hold(account, 2, stack)
             with pytest.raises(AcsRetryableError) as caught:
@@ -369,8 +372,6 @@ class TestLease:
 
 class TestSettingsBasis:
     def test_defaults_come_from_the_measurement(self, settings):
-        import settings as settings_module
-
         assert settings.ACS_MAX_CONCURRENT_REQUESTS == 2
         # The fixture above zeroes the reserve; read the module's own.
         assert settings_module.ACS_INTERACTIVE_RESERVED_SLOTS == 1
@@ -379,10 +380,6 @@ class TestSettingsBasis:
 
 
 def _open_shipment():
-    from order.enum.status import OrderStatus
-    from order.factories.order import OrderFactory
-    from shipping_acs.factories import AcsShipmentFactory
-
     return AcsShipmentFactory(
         with_voucher=True, order=OrderFactory(status=OrderStatus.PROCESSING)
     )
@@ -402,8 +399,6 @@ class TestPollTasks:
     def test_a_rejected_poll_waits_for_the_next_run(
         self, acs_configured_tenant, error
     ):
-        from shipping_acs.factories import AcsShipmentFactory
-
         due = timezone.now() - timedelta(minutes=5)
         shipment = AcsShipmentFactory(with_voucher=True, next_poll_at=due)
         with patch(

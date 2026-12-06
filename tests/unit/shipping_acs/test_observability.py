@@ -14,10 +14,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from django.db import transaction
 from django.test import override_settings
 from django.utils import timezone
 
+from core.logging import JsonFormatter
 from shipping_acs import observability
+from shipping_acs import tasks as acs_tasks
 from shipping_acs.client import AcsClient
 from shipping_acs.exceptions import (
     AcsAPIError,
@@ -26,6 +29,7 @@ from shipping_acs.exceptions import (
 )
 from shipping_acs.models import AcsApiCall
 from shipping_acs.models.api_call import AcsApiCallOutcome
+from shipping_acs.tasks import purge_expired_acs_api_calls
 
 pytestmark = pytest.mark.django_db
 
@@ -91,8 +95,6 @@ class TestLogLine:
         assert record.fields["error_message"] == ""
 
     def test_json_formatter_carries_the_fields_and_the_schema(self, caplog):
-        from core.logging import JsonFormatter
-
         client = _client()
         client._session.post.return_value = _response(
             200, _ok({"Error_Message": "no"})
@@ -337,8 +339,6 @@ class TestCallHistory:
             client._call("ACS_Test", {})
 
     def test_a_failing_write_does_not_poison_an_open_transaction(self):
-        from django.db import transaction
-
         client = _client()
         client._session.post.return_value = _response(200, _ok())
 
@@ -368,8 +368,6 @@ class TestCallHistory:
 
 class TestRetention:
     def test_sweep_deletes_only_rows_past_the_window(self):
-        from shipping_acs.tasks import purge_expired_acs_api_calls
-
         old = AcsApiCall.objects.create(alias="A", duration_ms=1, outcome="ok")
         fresh = AcsApiCall.objects.create(
             alias="B", duration_ms=1, outcome="ok"
@@ -405,8 +403,6 @@ class TestRetention:
     def test_successful_tracking_reads_have_their_own_period(
         self, alias, outcome, age_days, kept
     ):
-        from shipping_acs.tasks import purge_expired_acs_api_calls
-
         call = AcsApiCall.objects.create(
             alias=alias, duration_ms=1, outcome=outcome
         )
@@ -423,8 +419,6 @@ class TestRetention:
         assert AcsApiCall.objects.filter(pk=call.pk).exists() is kept
 
     def test_fanout_reaches_suspended_stores_and_is_scheduled(self, settings):
-        from shipping_acs import tasks as acs_tasks
-
         with patch("shipping_acs.tasks.run_for_all_tenants") as run:
             acs_tasks.fanout_purge_expired_acs_api_calls()
 

@@ -239,7 +239,13 @@ class TestViva:
         documented(
             response, "/api/v1/order/{id}/create_checkout_session", "post"
         )
-        assert response.data["code"] == "payment_in_progress"
+        assert response.json() == {
+            "detail": (
+                "A payment for this order was received and is being "
+                "confirmed. Do not pay again."
+            ),
+            "code": "payment_in_progress",
+        }
         assert response["Retry-After"] == "10"
         post.assert_not_called()
 
@@ -299,7 +305,13 @@ class TestViva:
         documented(
             response, "/api/v1/order/{id}/create_checkout_session", "post"
         )
-        assert response.data["code"] == "payment_provider_unavailable"
+        assert response.json() == {
+            "detail": (
+                "The payment provider cannot be reached right now. Try "
+                "again in a moment."
+            ),
+            "code": "payment_provider_unavailable",
+        }
         assert response["Retry-After"] == "30"
         post.assert_not_called()
 
@@ -722,7 +734,13 @@ class TestAfterCodeRabbitsReview:
             response = _ask(order, client)
 
         assert response.status_code == 400, response.data
-        assert response.data["code"] == "payment_window_expired"
+        assert response.json() == {
+            "detail": (
+                "The time to pay for this order has run out. Place a new "
+                "order from your cart."
+            ),
+            "code": "payment_window_expired",
+        }
         close.assert_not_called()
 
     @pytest.mark.parametrize(
@@ -818,7 +836,10 @@ class TestVivaCredentialsPerCall:
             response = _ask(order, client)
 
         assert response.status_code == 400, response.data
-        assert response.data["code"] == "pay_way_unavailable"
+        assert response.json() == {
+            "detail": "This payment method is not available for this store.",
+            "code": "pay_way_unavailable",
+        }
         get.assert_not_called()
         post.assert_not_called()
 

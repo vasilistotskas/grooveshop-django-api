@@ -745,7 +745,7 @@ class TestPaymentRoutePermissions:
                 "pay_way.services.PayWayService.is_provider_configured",
                 return_value=True,
             ),
-            patch("order.views.order.get_payment_provider") as provider,
+            patch("order.payments.start.get_payment_provider") as provider,
         ):
             response = client.post(url, self.BODY, format="json")
         return response, provider

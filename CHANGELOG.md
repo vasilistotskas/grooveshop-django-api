@@ -3,6 +3,142 @@
 
 
 
+## v3.292.6 (2026-12-06)
+
+### Refactoring
+
+* refactor(shipping_acs): imports at the top of the module (#952) ([`e041939`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e041939d49c0f68be119092d64c63c3cca9bfed1))
+
+* refactor(shipping_acs): imports at the top of the module
+
+Move all 422 function-local imports (163 in src/shipping_acs, 259 in shipping_acs tests) and 5 TYPE_CHECKING blocks in shipping_acs to module level, and remove its PLC0415 per-file ignore from pyproject.toml.
+
+Cycles broken: none (no inverted dependency directions found).
+
+Lazy imports:
+- src/shipping_acs/carrier.py: lazy from shipping_acs.admin import AcsShipmentOrderInline — carrier.py is imported from ShippingAcsConfig.ready(), before admin autodiscovery, so importing shipping_acs.admin eagerly would register ModelAdmins during app startup.
+- src/shipping_acs/services.py: lazy from shipping_acs import tasks as acs_tasks — breaks the import-time cycle shipping_acs.services -> shipping_acs.tasks -> shipping_acs.services while keeping module-attribute lookup for create_acs_voucher_for_order and acs_send_arrival_notification so patches on shipping_acs.tasks.* reach the consumer without PEP 810 mock leaks.
+
+Module-import seams, patch targets, and baseline:
+- Keep module-attribute lookup for shipping_acs.client (carrier, views/address_validation), shipping_acs.config (management/commands/reconcile_acs_cod, carrier, services, tasks), shipping_acs.tasks (admin, carrier, services), tenant.credentials (client, config, services), tenant.celery (carrier), core.store_settings (carrier), django.core.cache (carrier, tasks), and shipping.alerts (tasks).
+- Retargeted shipping_acs.management.commands.reconcile_acs_cod.is_configured to shipping_acs.config.is_configured in tests/unit/shipping_acs/test_reconcile_cod_command.py.
+- Removed 14 obsolete shipping_acs.config.is_configured entries from _BASELINE in tests/unit/core/test_patch_targets_reach_their_consumers.py.
+
+Part of #595. ([`e041939`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e041939d49c0f68be119092d64c63c3cca9bfed1))
+
+* refactor(shipping_acs): drop a comment the import move made stale ([`e041939`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e041939d49c0f68be119092d64c63c3cca9bfed1))
+
+## v3.292.5 (2026-12-06)
+
+### Bug fixes
+
+* fix(order): an unknown pay way is a client mistake, not a server error ([`6d5f44d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d5f44d5034233639882aefa08a208cbf1f9c7ef))
+
+### Refactoring
+
+* refactor(order): payment start and pay-way rules into services (#953) ([`6d5f44d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d5f44d5034233639882aefa08a208cbf1f9c7ef))
+
+* refactor(order): payment start and pay-way rules into services
+
+- Pay-way eligibility: OrderQuoteService.offered_pay_way replaces
+  OrderViewSet._validate_pay_way_for_order and CartViewSet's lookup, and
+  raises PayWayNotFoundError / PayWayUnavailableError (OrderServiceError,
+  not InvalidOrderDataError, which create() answers as invalid_order_data).
+  Order create and the cart quote keep their own response shapes.
+- Payment-start refusal: PaymentStartService.refusal and the PaymentRefusal
+  enum (already paid, not open, window expired, checked in that order) in
+  the new order/payments/start.py. The view maps each value to today's
+  response; confirm_agent_payment keeps calling it through the view.
+- create_checkout_session: PaymentStartService.hosted_checkout_provider
+  (the gates, before the body is read) and open_hosted_checkout (live
+  session reuse, window check, closing an open intent, the provider call,
+  the one locked compare-and-set, the concurrent loser's answer) return a
+  HostedCheckout or raise a PaymentError the view maps. No transaction
+  spans a provider call.
+- Cancel: delete the unreachable order_cancel_denied check; get_object's
+  object permissions already decide who may cancel.
+
+Tests that patched order.views.order.get_payment_provider for the moved
+code now patch order.payments.start.get_payment_provider.
+
+Part of #578. ([`6d5f44d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d5f44d5034233639882aefa08a208cbf1f9c7ef))
+
+### Testing
+
+* test(order): pin every payment-start refusal
+
+Pins the whole body and headers of each create_checkout_session refusal
+(order_not_payable twice, payment_window_expired, order_not_online_payment,
+pay_way_unavailable, payment_in_progress and payment_provider_unavailable
+with Retry-After, checkout_session_failed with the provider error,
+order_changed_during_payment), and the 403 a signed-in non-owner gets
+cancelling another customer's order.
+
+Part of #578. ([`6d5f44d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d5f44d5034233639882aefa08a208cbf1f9c7ef))
+
+## v3.292.4 (2026-12-06)
+
+### Refactoring
+
+* refactor(devtools): imports at the top of the module (#947) ([`788eedc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/788eedc490c4058f98df0c145442a1ede87af6ba))
+
+* refactor(devtools): imports at the top of the module
+
+Move all 494 function-local imports in devtools (191 in src/devtools, 303 in tests/unit/devtools) to module level and remove the devtools PLC0415 per-file ignore from pyproject.toml.
+
+Lazy imports:
+- src/devtools/anonymise/credentials.py: lazy from devtools.anonymise.engine import _require_staging — breaks the import cycle devtools.anonymise.engine -> devtools.anonymise.rules -> devtools.anonymise.credentials -> devtools.anonymise.engine (and engine -> credentials -> engine).
+- src/devtools/demo_account.py: lazy from devtools import demo_store — breaks the import cycle devtools.demo_store -> devtools.demo_account -> devtools.demo_store and keeps patches on devtools.demo_store.purge_caches reaching the consumer.
+
+Module-import seams kept patchable:
+- src/devtools/demo_account.py: import core.cache.invalidation and product.signals as modules so patches on core.cache.invalidation.mark_surface_stale and product.signals.reindex_products_by_pk continue to reach all consumers.
+
+Retargeted patches and baseline removals:
+- tests/unit/devtools/test_demo_account.py: retargeted page_config.content_pages.tenant_document_context to devtools.demo_store.tenant_document_context and devtools.demo_price_history.seed_price_history to devtools.demo_account.seed_price_history.
+- tests/unit/devtools/test_demo_store.py: retargeted django_tenants.utils.tenant_context to devtools.demo_store.tenant_context.
+- Removed those three resolved entries from _BASELINE in tests/unit/core/test_patch_targets_reach_their_consumers.py.
+
+Part of #595. ([`788eedc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/788eedc490c4058f98df0c145442a1ede87af6ba))
+
+* refactor(devtools): the staging guard in its own module
+
+credentials.py reached into engine.py for the private _require_staging,
+through a lazy import that only broke an engine -> rules -> credentials
+-> engine cycle. The guard, NotStaging and STAGING_ENV now live in
+devtools.anonymise.guard, which both import: no cycle, no private name
+crossing modules.
+
+Part of #595. ([`788eedc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/788eedc490c4058f98df0c145442a1ede87af6ba))
+
+### Testing
+
+* test(devtools): the multi-tenant anonymiser test raises the guard's NotStaging ([`788eedc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/788eedc490c4058f98df0c145442a1ede87af6ba))
+
+### Unknown
+
+* hint: if you need to wait for this pull request to be reviewed, merged, or closed before continuing, use this instead of polling:
+    gh event listen --resource https://github.com/vasilistotskas/grooveshop-django-api/pull/945 --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1
+  - It prints the first event as a JSON line on stdout and exits; run it again to wait for the next one.
+  - Add `--timeout` to stop waiting after a while, for example `--timeout 30m`; it then exits with status 8.
+  - Events carry no details; read the pull request to see what changed.
+  - It misses changes made before it starts, so read the pull request once it is running.
+  - See `gh event listen --help` for other event types.
+  - Event subscriptions are in preview and may not be enabled for your account.
+refactor(admin): imports at the top of the module (#945)
+
+Move all 273 function-local imports in admin (77 in src/admin, 99 in tests/integration/admin, 97 in tests/unit/admin) to module level and remove the admin PLC0415 per-file-ignores line from pyproject.toml.
+
+Cycles broken: none.
+
+Lazy imports:
+- src/admin/mixins.py: lazy from djstripe.admin.views import ConfirmCustomAction — breaks the import-time cycle admin.admin -> admin.mixins -> djstripe.admin.views -> djstripe.admin.__init__ -> djstripe.admin.admin -> @admin.register(...) -> django.contrib.admin.site._setup() -> import_string('admin.admin.MyAdminSite') while admin.admin is still initialising.
+
+Patching seams:
+- src/admin/admin.py and src/admin/platform_site.py import tenant.auth_backends as a module and call auth_backends.is_platform_staff_session(...) so existing tenant tests patching tenant.auth_backends.is_platform_staff_session continue to reach both sites.
+- tests/unit/admin/test_last_login_signal.py: retargeted patch from django.contrib.auth.models.update_last_login to admin.signals.update_last_login.
+
+Part of #595. ([`61d141f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/61d141fd08402d150cd8ada2b813b68b25c1eb73))
+
 ## v3.292.3 (2026-12-06)
 
 ### Refactoring

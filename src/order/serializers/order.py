@@ -1290,7 +1290,8 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         allow_blank=True,
         help_text=_(
             "ISO 3166-1 alpha-2 country code for the buyer's tax "
-            "identity. Defaults to the order country when blank."
+            "identity. A blank value means the buyer did not state one "
+            "(informational, for staff who issue the invoice)."
         ),
     )
     document_type = serializers.ChoiceField(

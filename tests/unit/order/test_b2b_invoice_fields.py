@@ -8,9 +8,11 @@ snapshot copy.
 from unittest.mock import patch
 
 from django.test import TestCase
+from django.utils.translation import override as override_language
 from extra_settings.models import Setting
 
 from country.factories import CountryFactory
+from order.models.order import Order
 from order.serializers.order import OrderCreateFromCartSerializer
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
 
@@ -171,3 +173,33 @@ class B2BInvoiceFieldsTestCase(TestCase):
         self.assertFalse(serializer.is_valid())
         self.assertIn("billing_city", serializer.errors)
         self.assertIn("billing_zipcode", serializer.errors)
+
+    def test_billing_country_help_texts_and_blank_value(self):
+        """#931: billing_country has no default and is not read for AADE
+        invoice type; both help texts say a blank value means the buyer
+        did not state one."""
+        expected_help = (
+            "ISO 3166-1 alpha-2 country code for the buyer's tax "
+            "identity. A blank value means the buyer did not state one "
+            "(informational, for staff who issue the invoice)."
+        )
+        with override_language("en"):
+            self.assertEqual(
+                str(Order._meta.get_field("billing_country").help_text),
+                expected_help,
+            )
+            self.assertEqual(
+                str(
+                    OrderCreateFromCartSerializer()
+                    .fields["billing_country"]
+                    .help_text
+                ),
+                expected_help,
+            )
+
+        self._stub_settings(B2B_INVOICING_ENABLED=True)
+        serializer = OrderCreateFromCartSerializer(
+            data={**INVOICE_PAYLOAD, **COMPANY_FIELDS, "billing_country": ""}
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertEqual(serializer.validated_data["billing_country"], "")

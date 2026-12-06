@@ -11,8 +11,7 @@ from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django_tenants import utils as tenant_utils
 
-from core import store_settings
-from core.demo_account import demo_account_emails, is_demo_account
+from core import demo_account, store_settings
 from tenant.models import TenantDomain
 from user.adapter import SocialAccountAdapter, UserAccountAdapter
 
@@ -91,7 +90,7 @@ class TenantAccountAdapter(UserAccountAdapter):
         on 2026-09-19 — the middleware never fired and the request fell
         through to `set_password`, which 500'd.
         """
-        if user is not None and is_demo_account(user):
+        if user is not None and demo_account.is_demo_account(user):
             raise ValidationError(
                 "This is a shared demo account, so its password cannot "
                 "be changed."
@@ -111,7 +110,7 @@ class TenantAccountAdapter(UserAccountAdapter):
         directly, as does the nightly reset, so the account can still be
         restored to its published password.
         """
-        if is_demo_account(user):
+        if demo_account.is_demo_account(user):
             raise ValidationError(
                 "This is a shared demo account, so its password cannot "
                 "be changed."
@@ -128,7 +127,7 @@ class TenantAccountAdapter(UserAccountAdapter):
         the same door from the model side.
         """
         email = str(getattr(email_address, "email", "") or "").strip().lower()
-        if email and email in demo_account_emails():
+        if email and email in demo_account.demo_account_emails():
             return False
         return super().can_delete_email(email_address)
 

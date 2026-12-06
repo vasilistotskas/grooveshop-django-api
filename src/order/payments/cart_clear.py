@@ -23,8 +23,6 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from django.db import transaction
-
 if TYPE_CHECKING:
     from cart.models import Cart
     from order.models.order import Order
@@ -203,15 +201,3 @@ def clear_locked_cart_for_order(order: Order, cart: Cart | None) -> None:
 
     cart.delete()
     logger.debug("Cleared cart %s after order %s", cart.uuid, order.id)
-
-
-def clear_cart_for_order(order: Order) -> None:
-    """Lock *order*'s cart and remove *order*'s lines from it.
-
-    Used in direct tests; checkout (``CheckoutService._create_order_locked``)
-    and online settlement paths lock the cart before the order and call
-    :func:`clear_locked_cart_for_order` inside their own transaction.
-    """
-    with transaction.atomic():
-        cart = lock_cart_for_order_id(order.pk)
-        clear_locked_cart_for_order(order, cart)

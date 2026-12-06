@@ -13,10 +13,9 @@ current cart are the same row. Only the LINES tell them apart.
 from __future__ import annotations
 
 from decimal import Decimal
-from unittest.mock import patch
 
 import pytest
-from django.db import connection
+from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from djmoney.money import Money
 
@@ -29,7 +28,10 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.item import OrderItem
 from order.payments import stripe_settlement, viva_settlement
-from order.payments.cart_clear import clear_cart_for_order
+from order.payments.cart_clear import (
+    clear_locked_cart_for_order,
+    lock_cart_for_order_id,
+)
 from order.payments.service import PaymentSettlementService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -53,6 +55,12 @@ def _ordered(order, product, quantity):
     )
 
 
+def _clear_as_settlement_does(order):
+    """Lock the order's cart and clear its lines, as a settlement does."""
+    with transaction.atomic():
+        clear_locked_cart_for_order(order, lock_cart_for_order_id(order.pk))
+
+
 def test_an_item_added_while_the_payment_was_open_survives():
     user = UserAccountFactory(num_addresses=0)
     ordered_product = ProductFactory(num_images=0, num_reviews=0)
@@ -67,7 +75,7 @@ def test_an_item_added_while_the_payment_was_open_survives():
     # The shopper goes back to the store while the hosted page is open.
     CartItemFactory(cart=cart, product=added_later, quantity=1)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     cart.refresh_from_db()
     remaining = list(cart.items.values_list("product_id", flat=True))
@@ -86,7 +94,7 @@ def test_a_cart_holding_only_the_order_is_removed():
     order = OrderFactory(user=user, num_order_items=0)
     _ordered(order, product, 3)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     assert not Cart.objects.filter(pk=cart.pk).exists()
 
@@ -102,7 +110,7 @@ def test_extra_quantity_of_an_ordered_product_is_kept():
     order = OrderFactory(user=user, num_order_items=0)
     _ordered(order, product, 2)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     cart.refresh_from_db()
     assert cart.items.get(product=product).quantity == 1
@@ -122,7 +130,7 @@ def test_a_line_the_cart_never_had_removes_nothing():
     _ordered(order, ordered_product, 1)
     _ordered(order, gift, 1)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     assert not Cart.objects.filter(pk=cart.pk).exists()
 
@@ -142,7 +150,7 @@ def test_guest_cart_is_scoped_by_the_snapshot_uuid():
     order.save(update_fields=["metadata"])
     _ordered(order, product, 1)
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     assert not Cart.objects.filter(pk=guest_cart.pk).exists()
     assert Cart.objects.filter(pk=other_cart.pk).exists()
@@ -172,7 +180,7 @@ def test_a_promotion_gift_of_an_ordered_product_keeps_the_shoppers_extra_unit():
     _ordered(order, product, 2)
     _ordered(order, product, 1)  # injected free gift
 
-    clear_cart_for_order(order)
+    _clear_as_settlement_does(order)
 
     cart.refresh_from_db()
     assert cart.items.get(product=product).quantity == 1
@@ -593,16 +601,12 @@ class TestOfflineOrderClearsCartOnce:
             assert not Cart.objects.filter(pk=cart.pk).exists()
 
         with (
-            patch(
-                "order.payments.cart_clear.clear_cart_for_order"
-            ) as mock_clear,
             CaptureQueriesContext(connection) as queries,
             django_capture_on_commit_callbacks(execute=True),
         ):
             for callback in callbacks:
                 callback()
 
-        mock_clear.assert_not_called()
         assert not any("cart_cart" in q["sql"] for q in queries)
 
     def test_online_order_keeps_cart_until_settlement(

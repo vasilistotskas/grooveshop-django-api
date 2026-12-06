@@ -14,7 +14,10 @@ from django.utils import translation
 from django.views import View
 from django.views.i18n import set_language as django_set_language
 
+from core.forms import ImageUploadForm
 from core.utils.files import sanitize_filename
+from tenant import membership
+from tenant.storage import TenantFileSystemStorage
 
 logger = logging.getLogger(__name__)
 
@@ -106,17 +109,12 @@ def _may_upload_editor_image(user) -> bool:
     if user.is_superuser:
         return True
 
-    from tenant.membership import (
-        get_current_tenant,
-        get_membership,
-    )
-
-    tenant = get_current_tenant()
+    tenant = membership.get_current_tenant()
     if tenant is None:
         # Public schema — platform console, superusers only.
         return False
-    membership = get_membership(user, tenant)
-    return membership is not None and membership.can_manage_tenant
+    tenant_membership = membership.get_membership(user, tenant)
+    return tenant_membership is not None and tenant_membership.can_manage_tenant
 
 
 @login_required(login_url=settings.STAFF_LOGIN_URL)
@@ -141,8 +139,6 @@ def upload_image(request):
             status=405,
         )
 
-    from core.forms import ImageUploadForm
-
     form = ImageUploadForm(request.POST, request.FILES)
 
     if not form.is_valid():
@@ -157,8 +153,6 @@ def upload_image(request):
     # must take its editor images with it. The storage's save() handles
     # name collisions (alternative-name generation) and rejects path
     # traversal itself.
-    from tenant.storage import TenantFileSystemStorage
-
     storage = TenantFileSystemStorage()
     sanitized_name = sanitize_filename(file_obj.name)
     # POSIX join on purpose — storage names are /-separated on every

@@ -243,9 +243,9 @@ class TestARepeatReusesTheAttempt:
         assert len(stripe_api.created) == 1
         assert order.refund_attempts.count() == 1
 
-    def test_a_provider_without_idempotency_is_never_asked_twice(self):
-        """Viva takes no idempotency key: a lost answer cannot be told from
-        a refund never made, so the retry waits for the 1797 webhook."""
+    def test_a_viva_refund_whose_answer_was_lost_resumes_under_its_key(self):
+        """Viva honours ``idempotencyKey``: the retry asks again under the
+        attempt's key, gets the refund already made, and books it once."""
         order = _viva_order()
         api = FakeVivaApi(captured=100.0)
         with (
@@ -257,16 +257,129 @@ class TestARepeatReusesTheAttempt:
             with pytest.raises(RuntimeError):
                 RefundService.refund_order(order, amount=_eur("40.00"))
 
-        def cancels() -> int:
-            return sum(1 for r in api.sent if r.method == "DELETE")
+        with api:
+            result = RefundService.refund_order(order, amount=_eur("40.00"))
 
-        assert cancels() == 1
+        keys = [api.query(d)["idempotencyKey"] for d in api.deletes]
+        assert len(keys) == 2
+        assert keys[0] == keys[1]
+        assert len(api.refunds_made) == 1
+        assert result.refunded == _eur("40.00")
+        assert order.refund_attempts.count() == 1
+        assert _rows(order).count() == 1
 
-        with api, pytest.raises(PaymentError) as excinfo:
-            RefundService.refund_order(order, amount=_eur("40.00"))
+    def test_a_resumed_batch_keeps_every_share_when_one_retry_is_not_sent(
+        self,
+    ):
+        """A full refund resumes both lost shares. The first retry cannot
+        connect: neither share may be released, since both earlier requests
+        may have refunded."""
+        import requests
 
-        assert "result is not known yet" in str(excinfo.value)
-        assert cancels() == 1
+        order = _viva_order()
+        api = FakeVivaApi(captured=100.0)
+        for amount in ("60.00", "40.00"):
+            with (
+                api,
+                mock.patch.object(
+                    PaymentLedger,
+                    "record_refund",
+                    side_effect=RuntimeError("db"),
+                ),
+                pytest.raises(RuntimeError),
+            ):
+                RefundService.refund_order(order, amount=_eur(amount))
+
+        with (
+            api,
+            mock.patch("requests.delete", side_effect=requests.ConnectTimeout),
+        ):
+            unsent = RefundService.refund_order(order)
+
+        assert unsent.declined["outcome_unknown"] is True
+        assert sorted(
+            order.refund_attempts.values_list("status", flat=True)
+        ) == [RefundAttemptStatus.PENDING, RefundAttemptStatus.PENDING]
+        assert PaymentLedger.refundable(order) == Decimal("0.00")
+
+    def test_a_stripe_retry_refused_before_it_ran_keeps_the_attempt(self):
+        """Stripe saves an idempotent result only once the endpoint runs:
+        a rate-limited retry says nothing about the first request."""
+        order = _order()
+        with FakeStripeRefunds() as stripe_api:
+            with (
+                mock.patch.object(
+                    PaymentLedger,
+                    "record_refund",
+                    side_effect=RuntimeError("db"),
+                ),
+                pytest.raises(RuntimeError),
+            ):
+                RefundService.refund_order(order, amount=_eur("40.00"))
+
+            stripe_api.fail_with = stripe.RateLimitError("slow")
+            limited = RefundService.refund_order(order, amount=_eur("40.00"))
+
+            assert limited.declined["outcome_unknown"] is True
+            assert (
+                order.refund_attempts.get().status
+                == RefundAttemptStatus.PENDING
+            )
+
+            stripe_api.fail_with = None
+            result = RefundService.refund_order(order, amount=_eur("40.00"))
+
+        assert result.refunded == _eur("40.00")
+        assert len(stripe_api.created) == 1
+        assert len(stripe_api.calls) == 3
+        assert len({call["idempotency_key"] for call in stripe_api.calls}) == 1
+        assert _rows(order).count() == 1
+
+    def test_a_first_stripe_request_refused_before_it_ran_is_declined(self):
+        order = _order()
+        with FakeStripeRefunds(fail_with=stripe.RateLimitError("slow")):
+            result = RefundService.refund_order(order, amount=_eur("40.00"))
+
+        assert not result.declined.get("outcome_unknown")
+        assert (
+            order.refund_attempts.get().status == RefundAttemptStatus.DECLINED
+        )
+
+    def test_a_retry_that_never_reaches_viva_keeps_the_attempt_pending(self):
+        """The first call's answer was lost, so Viva may have refunded. A
+        retry that cannot connect proves nothing about that call: the
+        attempt keeps its hold, and the next retry books the refund once."""
+        import requests
+
+        order = _viva_order()
+        api = FakeVivaApi(captured=100.0)
+        with (
+            api,
+            mock.patch.object(
+                PaymentLedger, "record_refund", side_effect=RuntimeError("db")
+            ),
+        ):
+            with pytest.raises(RuntimeError):
+                RefundService.refund_order(order, amount=_eur("40.00"))
+
+        with (
+            api,
+            mock.patch("requests.delete", side_effect=requests.ConnectTimeout),
+        ):
+            unsent = RefundService.refund_order(order, amount=_eur("40.00"))
+
+        attempt = order.refund_attempts.get()
+        assert unsent.declined["outcome_unknown"] is True
+        assert attempt.status == RefundAttemptStatus.PENDING
+        assert PaymentLedger.refundable(order) == Decimal("60.00")
+
+        with api:
+            result = RefundService.refund_order(order, amount=_eur("40.00"))
+
+        assert result.refunded == _eur("40.00")
+        assert len(api.refunds_made) == 1
+        assert order.refund_attempts.count() == 1
+        assert _rows(order).count() == 1
 
 
 class TestTheWebhookBeatsTheRecord:
@@ -420,6 +533,7 @@ class TestOnlyARequestThatMayHaveReachedVivaIsUnknown:
 
         assert success is False
         assert not response.get("outcome_unknown")
+        assert response["not_sent"] is True
 
     def test_an_answer_that_never_came_stays_unknown(self):
         import requests

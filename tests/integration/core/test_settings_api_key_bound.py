@@ -21,6 +21,7 @@ from __future__ import annotations
 import pytest
 from django.conf import settings
 from django.urls import reverse
+from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
 from user.factories.account import UserAccountFactory
@@ -79,8 +80,6 @@ def test_an_unknown_key_is_indistinguishable_from_a_refused_one():
 
 
 def test_a_row_the_platform_does_not_declare_is_not_served():
-    from extra_settings.models import Setting
-
     Setting.objects.create(
         name="UNDECLARED_PROBE_SETTING",
         value_type=Setting.TYPE_STRING,

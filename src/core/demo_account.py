@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import logging
 
+from core import store_settings
+
 logger = logging.getLogger(__name__)
 
 #: Settings holding a shared login. Both are guarded: the retail demo
@@ -37,13 +39,11 @@ def demo_account_emails() -> frozenset[str]:
     Turning the flag off therefore both hides the card and releases the
     guard, in one place.
     """
-    from core.store_settings import store_setting
-
     try:
-        if not store_setting("DEMO_ACCOUNT_ENABLED"):
+        if not store_settings.store_setting("DEMO_ACCOUNT_ENABLED"):
             return frozenset()
         emails = {
-            str(store_setting(name) or "").strip().lower()
+            str(store_settings.store_setting(name) or "").strip().lower()
             for name in _EMAIL_SETTINGS
         }
     except Exception:
@@ -86,15 +86,13 @@ def demo_store_mailboxes() -> frozenset[str]:
     ``demo_account_emails`` is: the gate is ``DEMO_ACCOUNT_ENABLED``,
     which only a tenant flagged ``is_demo`` is ever seeded with.
     """
-    from core.store_settings import store_setting
-
     accounts = demo_account_emails()
     if not accounts:
         return accounts
 
     try:
         published = {
-            str(store_setting(name) or "").strip().lower()
+            str(store_settings.store_setting(name) or "").strip().lower()
             for name in _STORE_MAILBOX_SETTINGS
         }
     except Exception:

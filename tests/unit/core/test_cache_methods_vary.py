@@ -24,6 +24,8 @@ These tests compose the decorators directly rather than going through
 
 from __future__ import annotations
 
+import inspect
+
 from django.core.cache import caches
 from django.http import HttpResponse
 from django.test import RequestFactory
@@ -90,8 +92,6 @@ def test_the_wrong_order_is_what_leaks():
 
 def test_the_decorator_uses_the_safe_order():
     """Reads the source, because the decorator no-ops under pytest."""
-    import inspect
-
     source = inspect.getsource(cache_methods)
     outer_cache = source.index("method_decorator(cache_decorator)(")
     inner_vary = source.index("method_decorator(vary_decorator)(func)")

@@ -5,8 +5,11 @@ from channels.db import database_sync_to_async
 from channels.middleware import BaseMiddleware
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django_tenants import utils as tenant_utils
+from knox.models import get_token_model
 
 from core import tickets
+from tenant.customer_accounts import customer_accounts_on
 
 logger = logging.getLogger(__name__)
 
@@ -42,23 +45,18 @@ def authenticate_ticket(ticket: str, tenant=None):
     ticket minting and WS connect, the connection is denied even though
     the ticket itself is still valid.
     """
-    from django_tenants.utils import tenant_context
-    from knox.models import get_token_model
-
     if not ticket:
         return AnonymousUser()
 
     if tenant is None:
         return _authenticate_ticket_inner(ticket, get_token_model())
-    with tenant_context(tenant):
+    with tenant_utils.tenant_context(tenant):
         return _authenticate_ticket_inner(ticket, get_token_model())
 
 
 def _authenticate_ticket_inner(ticket: str, token_model):
     """Ticket consumption proper — always called with the tenant's
     schema already bound by the caller."""
-    from tenant.customer_accounts import customer_accounts_on
-
     user_id = tickets.spend(tickets.WEBSOCKET, ticket)
     if user_id is None:
         return AnonymousUser()

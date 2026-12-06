@@ -1,16 +1,14 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django import forms
 from django.core import validators
 from django.core.exceptions import ValidationError
 from django.forms import ImageField
+lazy from django.core.files import File
 
 from core.uploads import is_safe_svg, prepare_servable_image
-
-if TYPE_CHECKING:  # pragma: no cover
-    from django.core.files import File
 
 
 def validate_image_file_extension(value: File[Any] | None):

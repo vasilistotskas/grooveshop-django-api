@@ -4,6 +4,7 @@ from io import StringIO
 from unittest.mock import MagicMock
 
 from django.conf import settings
+from django.contrib import admin
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.db import models
 from django.db.models.options import Options
@@ -52,8 +53,6 @@ class _ExportAdmin(ExportActionMixin, BaseModelAdmin):
 
 class ExportActionMixinTest(TestCase):
     def setUp(self):
-        from django.contrib import admin
-
         self.mixin = _ExportAdmin(MockAdminModel, admin.site)
         # The actions' own gate (``permissions=["view"]``) is exercised
         # by ``test_exporting_needs_only_view``; here it is granted.

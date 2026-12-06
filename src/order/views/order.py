@@ -100,6 +100,7 @@ from order.exceptions import (
     PayWayUnavailableError,
     PickupPointUnfitError,
     RefundOutstandingError,
+    ShippingAddressRefusedError,
     StockReservationError,
     UnpaidOrderLimitError,
 )
@@ -933,6 +934,17 @@ class OrderViewSet(BaseModelViewSet):
                 code="unpaid_order_limit",
             ) from e
 
+        except ShippingAddressRefusedError as e:
+            # Before InvalidOrderDataError, which it subclasses: both the
+            # view's pre-check and the locked re-check in
+            # ``create_order_from_cart`` raise this error so they share one
+            # response mapping.
+            logger.warning(
+                "Shipping address refused at order creation: fields=%s",
+                sorted(e.field_errors),
+            )
+            raise ValidationError(e.field_errors, code=e.code) from e
+
         except InvalidOrderDataError as e:
             logger.warning("Invalid order data: %s", e)
             error_response = {
@@ -1178,12 +1190,7 @@ class OrderViewSet(BaseModelViewSet):
                 shipping_address, pay_way=pay_way
             )
         except DjangoValidationError as e:
-            raise ValidationError(
-                e.message_dict
-                if hasattr(e, "message_dict")
-                else {"detail": _("Invalid shipping address")},
-                code="invalid_shipping_address",
-            )
+            raise ShippingAddressRefusedError.from_validation_error(e) from e
 
         # Step 4: Get loyalty points to redeem (if any)
         loyalty_points_to_redeem = validated_data.get(

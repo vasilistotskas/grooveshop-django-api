@@ -13,12 +13,14 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.core.cache import cache
 
 from core.rosetta_access import (
     _allowed_schemas,
     rosetta_schema_allowed,
     tenant_scoped_rosetta_access,
 )
+from core.rosetta_storage import TRANSLATION_VERSION_CACHE_KEY
 
 
 def _superuser():
@@ -115,8 +117,6 @@ class TestTenantScopedRosettaAccess:
 
 class TestTranslationVersionKeyIsSchemaIndependent:
     def test_key_uses_global_prefix(self):
-        from core.rosetta_storage import TRANSLATION_VERSION_CACHE_KEY
-
         assert TRANSLATION_VERSION_CACHE_KEY.startswith("global:")
 
     @pytest.mark.django_db
@@ -127,10 +127,6 @@ class TestTranslationVersionKeyIsSchemaIndependent:
         Celery ``task_prerun`` handler notice a Rosetta save that
         landed on a different schema.
         """
-        from django.core.cache import cache
-
-        from core.rosetta_storage import TRANSLATION_VERSION_CACHE_KEY
-
         with patch("tenant.cache.connection") as conn:
             conn.schema_name = "some_tenant"
             cache.set(TRANSLATION_VERSION_CACHE_KEY, 123.456, timeout=None)

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.template import engines
 from django.test import RequestFactory
@@ -63,8 +64,6 @@ def test_version_is_the_release_wherever_the_process_runs(
     """``VERSION`` is ``settings.RELEASE_VERSION``. It used to open
     ``pyproject.toml`` relative to the working directory and answered
     ``0.0.0`` from anywhere else."""
-    from django.conf import settings
-
     monkeypatch.chdir(tmp_path)
 
     assert metadata(_request())["VERSION"] == settings.RELEASE_VERSION

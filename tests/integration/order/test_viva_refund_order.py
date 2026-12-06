@@ -197,7 +197,7 @@ class TestARefundVivaAcceptsIsRecorded:
             "message": "Payment refunded successfully",
         }
         [delete] = fake.deletes
-        assert fake.query(delete) == {"amount": ["2110"]}
+        assert fake.query(delete)["amount"] == ["2110"]
         order.refresh_from_db()
         assert canceled.status == OrderStatus.CANCELED
         assert order.payment_status == PaymentStatus.REFUNDED
@@ -226,7 +226,7 @@ class TestARefundVivaAcceptsIsRecorded:
             OrderLifecycleService.cancel_order(order, reason="changed mind")
 
         [delete] = fake.deletes
-        assert fake.query(delete) == {"amount": ["1000"]}
+        assert fake.query(delete)["amount"] == ["1000"]
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.REFUNDED
         assert [Decimal(r.amount.amount) for r in _refund_rows(order)] == [
@@ -253,7 +253,7 @@ class TestARefundVivaAcceptsIsRecorded:
         assert result.complete is True
         assert result.refunded == Money(Decimal("5.00"), "EUR")
         [delete] = fake.deletes
-        assert fake.query(delete) == {"amount": ["500"]}
+        assert fake.query(delete)["amount"] == ["500"]
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PARTIALLY_REFUNDED
         assert [r.amount.amount for r in _refund_rows(order)] == [

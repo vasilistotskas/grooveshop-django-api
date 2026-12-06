@@ -23,6 +23,7 @@ import pytest
 from django_filters import rest_framework as filters
 
 from core.filters import core as core_filters
+from product.filters.product import ProductFilter
 
 
 def _mixin_classes():
@@ -61,8 +62,6 @@ def test_every_mixin_actually_contributes_its_filters(mixin):
 
 def test_a_consumer_inherits_them():
     """End to end: the one FilterSet that composes the metadata mixin."""
-    from product.filters.product import ProductFilter
-
     exposed = set(ProductFilter.base_filters)
 
     assert {

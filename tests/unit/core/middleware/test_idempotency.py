@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import caches
 from django.http import JsonResponse
 from django.test import RequestFactory, TestCase
 
@@ -24,8 +25,6 @@ class IdempotencyInFlightTest(TestCase):
         return req
 
     def test_concurrent_duplicate_gets_409_while_in_flight(self):
-        from django.core.cache import caches
-
         caches["default"].clear()
         mw = IdempotencyMiddleware(lambda r: JsonResponse({"ok": True}))
 
@@ -47,8 +46,6 @@ class IdempotencyInFlightTest(TestCase):
         )
 
     def test_reservation_released_on_non_cacheable_response(self):
-        from django.core.cache import caches
-
         caches["default"].clear()
         mw = IdempotencyMiddleware(lambda r: JsonResponse({"ok": True}))
 

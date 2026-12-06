@@ -10,13 +10,17 @@ Covers:
 
 from __future__ import annotations
 
+import gettext
+import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.core.cache import cache
+from django.db.utils import ProgrammingError
 from django.utils.translation import trans_real
 
+import core.middleware.translation_reload as mw_module
 from core.middleware.translation_reload import TranslationReloadMiddleware
 from core.models import Translation
 from core.rosetta_storage import (
@@ -32,8 +36,6 @@ from core.signals.rosetta import (
 @pytest.fixture(autouse=True)
 def reset_gettext_caches():
     """Keep each test isolated — clear both catalog caches before and after."""
-    import gettext
-
     trans_real._translations = {}
     trans_real._default = None
     gettext._translations = {}
@@ -225,8 +227,6 @@ def test_bump_translation_version_updates_cache_key():
 @pytest.mark.django_db
 def test_middleware_refreshes_once_per_version_tick():
     """First request after a tick runs overlay; subsequent ones do not."""
-    import core.middleware.translation_reload as mw_module
-
     mw_module._local_translation_version = None
     # Reset the 30s per-process debounce so each process_request call
     # actually reaches the Redis version check.
@@ -265,8 +265,6 @@ def test_apply_db_overlay_tolerates_missing_translation_table():
     `_overlay_rows` helper is expected to swallow it and return an
     empty list, so apply_db_overlay finishes without propagating.
     """
-    from django.db.utils import ProgrammingError
-
     with patch(
         "core.models.Translation.objects",
     ) as objects:
@@ -283,8 +281,6 @@ def test_apply_db_overlay_logs_how_many_rows_change_the_served_text(caplog):
     in a pod's logs instead of in a customer's inbox. A key the .po
     leaves untranslated serves its msgid, so a row for it counts too
     ("Brand new" would otherwise be served as is)."""
-    import logging
-
     catalog = trans_real.translation("el")._catalog
     catalog["Order Received"] = "Παραλάβαμε την παραγγελία σας"
     catalog["Save"] = "Αποθήκευση"
@@ -315,8 +311,6 @@ def test_a_context_row_restating_its_untranslated_message_changes_nothing(
     """A pgettext key is stored as "<context>\\x04<msgid>"; untranslated,
     Django serves the message without the context, so a row restating
     that message changes nothing and must not count as an override."""
-    import logging
-
     Translation.objects.create(
         language_code="el", msgid="button\x04Save", msgstr="Save"
     )

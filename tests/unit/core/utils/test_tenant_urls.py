@@ -21,6 +21,7 @@ from django_tenants.utils import get_public_schema_name
 from core.utils.tenant_urls import (
     STOREFRONT_DEFAULT_LOCALE,
     STOREFRONT_LOCALES,
+    derive_api_domain,
     get_tenant_api_base_url,
     get_tenant_assets_base_url,
     get_tenant_base_url,
@@ -576,14 +577,10 @@ class TestDeriveApiDomain:
         ],
     )
     def test_convention(self, settings, primary, expected):
-        from core.utils.tenant_urls import derive_api_domain
-
         settings.CLOUDFLARE_PLATFORM_ZONE_NAME = "grooveshop.space"
         assert derive_api_domain(primary) == expected
 
     def test_without_a_platform_zone_every_store_gets_api_dot(self, settings):
-        from core.utils.tenant_urls import derive_api_domain
-
         settings.CLOUDFLARE_PLATFORM_ZONE_NAME = ""
         assert derive_api_domain("demo.grooveshop.space") == (
             "api.demo.grooveshop.space"

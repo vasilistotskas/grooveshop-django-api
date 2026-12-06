@@ -65,11 +65,21 @@ from collections.abc import Callable, Iterable
 from typing import Any
 
 from django.apps import apps
-from django.db import transaction
+from django.conf import settings
+from django.core.cache import cache
+from django.db import connection, transaction
 from django.db.models.signals import post_delete, post_save
+from django_tenants.utils import get_public_schema_name, schema_context
 
 from core.cache.registry import iter_surfaces
 from tenant.celery import dispatch_on_commit
+
+# Lazy: ``CacheService`` reaches the cache backend and the Nuxt client at
+# import time, ``core.tasks`` imports this module, and ``Tenant`` is a
+# model while this module is imported during app setup.
+lazy from core import tasks as core_tasks
+lazy from core.cache.service import CacheService
+lazy from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -122,10 +132,6 @@ def _flush_everywhere() -> None:
     """:func:`_flush` in every schema, for a row every store reads: the
     Django caches are per schema, so a purge in ``public`` alone would
     clear the storefront's copy of them and leave Django's."""
-    from django_tenants.utils import get_public_schema_name, schema_context
-
-    from tenant.models import Tenant
-
     codes = _pending_everywhere()
     if not codes:
         return
@@ -140,19 +146,15 @@ def _flush_everywhere() -> None:
 
 
 def _queue(ordered: list[str], schema_name: str) -> None:
-    from django.core.cache import cache
-
     try:
         cache.add_to_set(_PENDING_KEY, ordered, timeout=_PENDING_TIMEOUT)
         # The flag outlives the delay so a slow worker is not raced by a
         # second task; it is cleared the moment the task starts.
         if cache.add(_SCHEDULED_KEY, True, timeout=PURGE_DELAY_SECONDS * 6):
-            from core.tasks import invalidate_cache_surfaces_task
-
             # The schema is the one registered with the write, not
             # whatever this hook finds on the connection when it fires.
             dispatch_on_commit(
-                invalidate_cache_surfaces_task,
+                core_tasks.invalidate_cache_surfaces_task,
                 countdown=PURGE_DELAY_SECONDS,
                 schema_name=schema_name,
             )
@@ -176,14 +178,6 @@ def run_queued_purge() -> list[str]:
     broker connection, the pod's grace period ending) leaves them for its
     redelivery, or the next run, to purge. Returns the purged surface codes.
     """
-    from django.core.cache import cache
-    from django.db import connection
-
-    # Imported here, not at module scope: ``CacheService`` reaches the
-    # cache backend and the Nuxt client at import time, and this module
-    # is imported from ``AppConfig.ready()``.
-    from core.cache.service import CacheService
-
     cache.delete(_SCHEDULED_KEY)
     ordered = sorted(cache.claim_set(_PENDING_KEY, timeout=_PENDING_TIMEOUT))
     if not ordered:
@@ -207,8 +201,6 @@ def run_queued_purge() -> list[str]:
 
 
 def _mark_stale(code: str) -> None:
-    from django.db import connection
-
     _pending_codes().add(code)
 
     # Schedule on EVERY write rather than only the first. Using "the
@@ -242,8 +234,6 @@ def mark_surface_stale(code: str) -> None:
     Rides the same batched, after-commit purge as a model write, and is
     skipped when caching is disabled, like the receivers.
     """
-    from django.conf import settings
-
     if getattr(settings, "DISABLE_CACHE", False):
         return
     _mark_stale(code)
@@ -325,9 +315,6 @@ def _is_significant(sender, instance) -> bool:
 
 
 def _in_public_schema() -> bool:
-    from django.db import connection
-    from django_tenants.utils import get_public_schema_name
-
     return connection.schema_name == get_public_schema_name()
 
 
@@ -343,8 +330,6 @@ def _has_platform_rows(model) -> bool:
     """Whether ``model``'s app is both shared and per store: it then has a
     table in the public schema too, holding the platform's own rows."""
 
-    from django.conf import settings
-
     return _in_apps(model, settings.SHARED_APPS) and _in_apps(
         model, settings.TENANT_APPS
     )
@@ -353,8 +338,6 @@ def _has_platform_rows(model) -> bool:
 def _is_shared(model) -> bool:
     """Whether ``model`` has one table, in the public schema, that every
     store reads (``Country``, ``Region``)."""
-
-    from django.conf import settings
 
     return _in_apps(model, settings.SHARED_APPS) and not _in_apps(
         model, settings.TENANT_APPS
@@ -420,8 +403,6 @@ def connect_surface_invalidation(*, force: bool = False) -> None:
     row in the test suite reach for a Redis client that is not there.
     ``force=True`` is for the tests that exercise this module itself.
     """
-
-    from django.conf import settings
 
     if getattr(settings, "DISABLE_CACHE", False) and not force:
         return

@@ -21,7 +21,8 @@ import requests
 from django.apps import apps
 
 from core.cache import gateway
-from core.cache.registry import get_surface
+from core.cache.registry import CacheSurface, get_surface
+from core.cache.service import CacheService
 
 
 @pytest.fixture
@@ -167,9 +168,6 @@ class TestServiceIntegration:
     """The flag is only useful if ``_purge_surface`` acts on it."""
 
     def test_purging_a_flagged_surface_invalidates_the_feeds(self):
-        from core.cache.registry import CacheSurface
-        from core.cache.service import CacheService
-
         surface = CacheSurface(
             code="feedy",
             label="Feedy",
@@ -189,9 +187,6 @@ class TestServiceIntegration:
 
     def test_unflagged_surface_never_calls_the_gateway(self):
         """Every purge would otherwise pay a cross-service round trip."""
-        from core.cache.registry import CacheSurface
-        from core.cache.service import CacheService
-
         surface = CacheSurface(code="plain", label="Plain", description="")
 
         with patch(
@@ -204,9 +199,6 @@ class TestServiceIntegration:
     def test_dry_run_does_not_touch_the_gateway(self):
         """There is no dry-run form of the endpoint — it deletes or it
         does not — so a dry run must not delete anything."""
-        from core.cache.registry import CacheSurface
-        from core.cache.service import CacheService
-
         surface = CacheSurface(
             code="feedy",
             label="Feedy",
@@ -222,9 +214,6 @@ class TestServiceIntegration:
         invalidate.assert_not_called()
 
     def test_gateway_error_is_recorded_not_raised(self):
-        from core.cache.registry import CacheSurface
-        from core.cache.service import CacheService
-
         surface = CacheSurface(
             code="feedy",
             label="Feedy",

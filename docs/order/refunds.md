@@ -212,12 +212,10 @@ current charges (`plan_refund`), and two requests for the same units never
 share attempts. The only resume is **`retry_request_id`**: the `request_id` of
 a refund by lines with live PENDING shares (a provider call whose outcome is
 unknown) calls those shares again under their own idempotency keys, and claims
-nothing else (no lines, shipping or amount may come with it). It resumes only
-for a provider that honours idempotency keys
-(`provider_supports(..., "idempotent_refunds")`) and never an overdue attempt
-or a cash share (past `REFUND_RECONCILE_AFTER_MINUTES`: the provider may have
-forgotten the key, so the reconciliation looks it up or staff record its
-outcome); a bare retry (an amount) never resumes a lines refund (`request_id`
+nothing else (no lines, shipping or amount may come with it). It never resumes
+an overdue attempt (past `REFUND_RECONCILE_AFTER_MINUTES`: the provider may
+have forgotten the key, so the reconciliation looks it up or staff record its
+outcome) or a cash share; a bare retry (an amount) never resumes a lines refund (`request_id`
 is set on its shares).
 `RefundService.resumes_a_refund(order, amount, retry_request_id=..., by_lines=...)`
 answers the same way without the lock (a request by lines that is no retry
@@ -274,7 +272,13 @@ COMPLETED or RETURNED; the quantity must be positive and no more than
 more than were sold (the DB check constraint is the backstop); the stock goes
 through `StockManager.increment_stock`, which locks the product row (a variant
 is its own product, so each line restocks its own) and writes a `StockLog` row
-with the staff member (`performed_by`), the time and the reason. The admin
+with the staff member (`performed_by`), the time and the reason; the reason
+is also appended to the line's `notes` as `Restock reason: <reason>`, from
+the locked row and in the same write as the quantities, so two restocks of one
+line both keep their note. The admin paths (the action, and the restock switch
+of the order page's **Return and refund** dialog) pass their reason the same
+way. A restock refused by a guard answers 400 (logged at INFO); any other
+failure is a logged 500. The admin
 action wraps all lines in one transaction (all-or-nothing), writes an admin log
 entry, needs the change permission on order lines, and is offered only while a
 line has units left on an order in those statuses. Nothing here touches

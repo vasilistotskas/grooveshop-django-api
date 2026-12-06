@@ -1,5 +1,5 @@
 [project]
-version = "3.292.7"
+version = "3.292.8"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -461,7 +461,6 @@ ignore = [
 # `AppConfig.ready()` imports stay inside `ready()` for good (the app
 # registry is not ready when the module loads), so this line is permanent.
 "src/*/apps.py" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/core/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/order/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/tenant/**" = ["PLC0415"]
 # Shared files no app owns: the final django#595 PR converts them and

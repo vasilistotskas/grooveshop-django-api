@@ -3,6 +3,48 @@
 
 
 
+## v3.292.8 (2026-12-06)
+
+### Bug fixes
+
+* fix(order): Viva refunds send their idempotency key, so a lost answer is retried safely (#951) ([`32ed0da`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ed0dabb07c3c38e2df416b6c4646ff4f8227df))
+
+* fix(order): Viva refunds send their idempotency key, so a lost answer is retried safely
+
+Viva's Cancel Transaction honours idempotencyKey: in its demo
+environment a repeated key answered the first refund's TransactionId and
+made no second reversal. The refund call now sends the attempt's key, so
+a Viva refund whose answer was lost resumes under that key like Stripe's
+instead of waiting for the reversal webhook.
+
+Both refund providers now honour keys, so the idempotent_refunds flag and
+the "never asked twice" branch it guarded are removed; honouring the key
+is part of the refund_payment contract. An overdue attempt is still
+looked up instead of called again, since Viva does not say how long it
+keeps a key.
+
+Closes #670 ([`32ed0da`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ed0dabb07c3c38e2df416b6c4646ff4f8227df))
+
+* fix(order): a refund retry that never reaches the provider keeps the attempt pending
+
+A resumed attempt's earlier request may have refunded, so a retry that was never sent (no credentials, no connection) is an unknown outcome, not a refusal that frees the hold. Providers mark such answers not_sent. ([`32ed0da`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ed0dabb07c3c38e2df416b6c4646ff4f8227df))
+
+* fix(order): resumed refund shares keep their hold, and Stripe answers refused before execution count as not sent ([`32ed0da`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ed0dabb07c3c38e2df416b6c4646ff4f8227df))
+
+### Testing
+
+* test(order): the rate-limited Stripe retry is proven to refund once under one key ([`32ed0da`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32ed0dabb07c3c38e2df416b6c4646ff4f8227df))
+
+* test(imports): the patch-target guard catches a new consumer of a baselined target (#956) ([`9d8c98b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9d8c98b4cbdbfd2f8a75399826023d3179072ad5))
+
+* test(imports): the patch-target guard catches a new consumer of a baselined target
+
+The baseline is keyed by (test file, target, consumer module), so a patch already listed fails when a new module of src/ binds the same name at its top. A consumer that stopped binding the name is a stale entry and fails too. The comparison is a pure function with its own tests.
+
+Closes #940 ([`9d8c98b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9d8c98b4cbdbfd2f8a75399826023d3179072ad5))
+
+* test(imports): builder.localization reads bound_tenant through its module, the first new consumer the guard caught ([`9d8c98b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9d8c98b4cbdbfd2f8a75399826023d3179072ad5))
+
 ## v3.292.7 (2026-12-06)
 
 ### Bug fixes

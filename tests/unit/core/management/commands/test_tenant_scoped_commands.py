@@ -19,6 +19,7 @@ from django_tenants.utils import schema_context
 from notification.factories.notification import NotificationFactory
 from notification.models.notification import Notification
 from tenant.models import Tenant
+from tests.utils.staff import store_tenant
 
 
 def _ensure_public_tenant_row(slug: str) -> None:
@@ -98,8 +99,6 @@ class TestSeedAllSchemaFlag:
     ):
         """Store existence decides it, not whether the store is active:
         public's copies of the tenant tables serve no store."""
-        from tests.utils.staff import store_tenant
-
         # The seeded stores go for this test (rolled back after it), so the
         # one below is the only store there is.
         Tenant.objects.stores().delete()

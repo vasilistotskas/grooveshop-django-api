@@ -18,9 +18,14 @@ from unittest.mock import Mock, patch
 import pytest
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from order.enum.status import OrderStatus, PaymentStatus
+from order.exceptions import (
+    PaymentInProgressError,
+    PaymentStatusUnavailableError,
+)
 from order.factories.order import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
@@ -131,7 +136,13 @@ def test_a_cancel_during_the_provider_call_is_not_overwritten():
         )
 
     assert response.status_code == 409, response.data
-    assert response.json()["code"] == "order_changed_during_payment"
+    assert response.json() == {
+        "detail": (
+            "This order changed while the payment was being prepared. "
+            "Reload it and try again."
+        ),
+        "code": "order_changed_during_payment",
+    }
     assert "cs_opened_meanwhile" not in str(response.data)
     provider.discard_checkout_session.assert_called_once_with(
         "cs_opened_meanwhile"
@@ -140,4 +151,208 @@ def test_a_cancel_during_the_provider_call_is_not_overwritten():
     assert order.status == OrderStatus.CANCELED
     assert order.payment_status == PaymentStatus.CANCELED
     assert order.payment_id == ""
+    provider.record_checkout_session.assert_not_called()
+
+
+# What the client reads from every refusal of ``create_checkout_session``:
+# the gateway branches on ``code``, a person reads ``detail``, a retrying
+# client reads ``Retry-After``. Each test pins the whole body.
+
+SESSION_BODY = {
+    "successUrl": "https://shop.example/ok",
+    "cancelUrl": "https://shop.example/no",
+}
+
+
+def _pending_order(user=None, **kwargs):
+    user = user or UserAccountFactory(num_addresses=0)
+    kwargs.setdefault("pay_way", PayWayFactory.create_online_payment())
+    kwargs.setdefault("payment_status", PaymentStatus.PENDING)
+    return OrderFactory(
+        user=user,
+        num_order_items=0,
+        status=OrderStatus.PENDING,
+        payment_id="",
+        **kwargs,
+    )
+
+
+def _provider():
+    provider = Mock(min_hosted_session=timedelta(0))
+    provider.recorded_checkout_session.return_value = None
+    provider.live_checkout_session.return_value = None
+    provider.checkout_session_params.return_value = {}
+    return provider
+
+
+def _ask_for_a_session(order, provider=None, *, configured=True):
+    client = APIClient(HTTP_ACCEPT_LANGUAGE="en")
+    client.force_authenticate(user=order.user)
+    with (
+        patch(
+            "pay_way.services.PayWayService.is_provider_configured",
+            return_value=configured,
+        ),
+        patch(
+            "order.views.order.get_payment_provider",
+            return_value=provider or _provider(),
+        ),
+    ):
+        return client.post(
+            reverse("order-create-checkout-session", kwargs={"pk": order.pk}),
+            SESSION_BODY,
+            format="json",
+        )
+
+
+def test_a_paid_order_is_refused_with_order_not_payable():
+    order = _pending_order(payment_status=PaymentStatus.COMPLETED)
+
+    response = _ask_for_a_session(order)
+
+    assert response.status_code == 400, response.data
+    assert response.json() == {
+        "detail": "This order has already been paid.",
+        "code": "order_not_payable",
+    }
+
+
+def test_a_paid_order_past_its_window_is_still_already_paid():
+    order = _pending_order(payment_status=PaymentStatus.COMPLETED)
+    Order.objects.filter(pk=order.pk).update(
+        created_at=timezone.now() - timedelta(days=30)
+    )
+    order.refresh_from_db()
+
+    response = _ask_for_a_session(order)
+
+    assert response.status_code == 400, response.data
+    assert response.json()["code"] == "order_not_payable"
+
+
+def test_a_canceled_order_is_refused_with_order_not_payable(canceled_order):
+    response = _ask_for_a_session(canceled_order)
+
+    assert response.status_code == 400, response.data
+    assert response.json() == {"detail": REFUSAL, "code": "order_not_payable"}
+
+
+def test_an_order_past_its_window_is_refused_with_payment_window_expired():
+    order = _pending_order()
+    Order.objects.filter(pk=order.pk).update(
+        created_at=timezone.now() - timedelta(days=30)
+    )
+    order.refresh_from_db()
+
+    response = _ask_for_a_session(order)
+
+    assert response.status_code == 400, response.data
+    assert response.json() == {
+        "detail": (
+            "The time to pay for this order has run out. Place a new order "
+            "from your cart."
+        ),
+        "code": "payment_window_expired",
+    }
+
+
+def test_an_offline_order_is_refused_with_order_not_online_payment():
+    order = _pending_order(pay_way=PayWayFactory.create_offline_payment())
+
+    response = _ask_for_a_session(order)
+
+    assert response.status_code == 400, response.data
+    assert response.json() == {
+        "detail": "This order is not configured for online payments.",
+        "code": "order_not_online_payment",
+    }
+
+
+def test_an_unconfigured_provider_is_refused_with_pay_way_unavailable():
+    order = _pending_order()
+
+    response = _ask_for_a_session(order, configured=False)
+
+    assert response.status_code == 400, response.data
+    assert response.json() == {
+        "detail": "This payment method is not available for this store.",
+        "code": "pay_way_unavailable",
+    }
+
+
+def test_the_gates_answer_before_the_body_is_read():
+    """An order that cannot be paid answers its refusal, not the 400 of a
+    body that names no URLs."""
+    order = _pending_order(payment_status=PaymentStatus.COMPLETED)
+    client = APIClient(HTTP_ACCEPT_LANGUAGE="en")
+    client.force_authenticate(user=order.user)
+
+    response = client.post(
+        reverse("order-create-checkout-session", kwargs={"pk": order.pk}),
+        {},
+        format="json",
+    )
+
+    assert response.status_code == 400, response.data
+    assert response.json()["code"] == "order_not_payable"
+
+
+def test_a_payment_being_confirmed_is_409_with_retry_after():
+    order = _pending_order()
+    provider = _provider()
+    provider.live_checkout_session.side_effect = PaymentInProgressError("paid")
+
+    response = _ask_for_a_session(order, provider)
+
+    assert response.status_code == 409, response.data
+    assert response.json() == {
+        "detail": (
+            "A payment for this order was received and is being confirmed. "
+            "Do not pay again."
+        ),
+        "code": "payment_in_progress",
+    }
+    assert response["Retry-After"] == "10"
+    provider.create_checkout_session.assert_not_called()
+
+
+def test_a_provider_that_cannot_answer_is_503_with_retry_after():
+    order = _pending_order()
+    provider = _provider()
+    provider.live_checkout_session.side_effect = PaymentStatusUnavailableError(
+        "viva"
+    )
+
+    response = _ask_for_a_session(order, provider)
+
+    assert response.status_code == 503, response.data
+    assert response.json() == {
+        "detail": (
+            "The payment provider cannot be reached right now. Try again "
+            "in a moment."
+        ),
+        "code": "payment_provider_unavailable",
+    }
+    assert response["Retry-After"] == "30"
+    provider.create_checkout_session.assert_not_called()
+
+
+def test_a_refused_session_carries_the_providers_error():
+    order = _pending_order()
+    provider = _provider()
+    provider.create_checkout_session.return_value = (
+        False,
+        {"error": "card_declined", "details": {"field": "amount"}},
+    )
+
+    response = _ask_for_a_session(order, provider)
+
+    assert response.status_code == 400, response.data
+    assert response.json() == {
+        "detail": "Failed to create checkout session.",
+        "error": {"error": "card_declined", "details": {"field": "amount"}},
+        "code": "checkout_session_failed",
+    }
+    order.refresh_from_db()
+    assert not order.metadata
     provider.record_checkout_session.assert_not_called()

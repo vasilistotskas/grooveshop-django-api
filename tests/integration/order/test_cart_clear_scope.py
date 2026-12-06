@@ -586,8 +586,17 @@ class TestOfflineOrderClearsCartOnce:
         return cart, product, kwargs
 
     def test_offline_order_clears_cart_in_creation_without_on_commit_clear(
-        self, django_capture_on_commit_callbacks
+        self, django_capture_on_commit_callbacks, monkeypatch
     ):
+        # The autouse fixture runs on_commit callbacks at once; this test
+        # needs them deferred, to see the cart gone before any of them runs.
+        monkeypatch.setattr(
+            transaction,
+            "on_commit",
+            lambda func, using=None, robust=False: transaction.get_connection(
+                using
+            ).on_commit(func, robust),
+        )
         pay_way = PayWayFactory(
             settlement=PaySettlement.COURIER_CASH,
             active=True,
@@ -600,6 +609,7 @@ class TestOfflineOrderClearsCartOnce:
             CheckoutService.create_order_from_cart(**kwargs)
             assert not Cart.objects.filter(pk=cart.pk).exists()
 
+        assert callbacks, "creation queues its after-commit work"
         with (
             CaptureQueriesContext(connection) as queries,
             django_capture_on_commit_callbacks(execute=True),

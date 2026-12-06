@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import phonenumbers
+import pytest
 
 from devtools.anonymise import fakes, redaction, scan
 from devtools.anonymise.engine import Subject
@@ -126,8 +127,65 @@ def test_text_redaction_rewrites_phones_but_not_dates():
         subject,
     )
 
-    assert "5678" not in out
-    assert "2026-10-17 12:30:00" in out
+    assert out == (
+        f"call {subject.person.phone} or {subject.person.phone} "
+        "on 2026-10-17 12:30:00"
+    )
+
+
+@pytest.mark.parametrize(
+    "raw_phone",
+    [
+        "694 123 4567",
+        "6944-123-456",
+        "210 1234567",
+        "210-123-4567",
+        "00306941234567",
+        "0030 6941234567",
+        "+30 694 123 4567",
+        "+357 99 123456",
+        "(210) 123-4567",
+        "69.41.23.45.67",
+        "2310-23-45-67",
+        "6944-12-34-56",
+        "694/123/4567",
+        "2310/234567",
+        "694–123–4567",
+        "(6941234567)",
+        "(+30) 6941234567",
+        "+(30) 6941234567",
+    ],
+)
+def test_text_redaction_rewrites_phone_formats(raw_phone: str):
+    subject = _subject()
+
+    out = redaction.redact_text(f"call {raw_phone} please", subject)
+
+    assert out == f"call {subject.person.phone} please"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2026-12-06",
+        "06/12/2026",
+        "order #100245",
+        "total 12.50",
+        "1234567 EUR",
+        "invoice 2101234",
+        "SKU 210123456789",
+        "on 2026-10-17 12:30:00",
+        "21/10/2026 15:30",
+        "17-10-2026 12:00",
+        "voucher 7401573174",
+        "IBAN GR16 0110 1250 0000 0001 2300 695",
+        "AFM 123456789",
+    ],
+)
+def test_text_redaction_leaves_non_phone_numbers_unchanged(text: str):
+    subject = _subject()
+
+    assert redaction.redact_text(text, subject) == text
 
 
 def test_key_kinds():
@@ -156,6 +214,14 @@ def test_the_scan_finds_a_surviving_original_in_any_shape():
 
     assert set(scan._hits(text, canaries)) == {"email", "phone", "ip", "name"}
     assert not scan._hits("nothing personal here", canaries)
+
+
+@pytest.mark.parametrize("written", ["691/234/5678", "691–234–5678"])
+def test_the_scan_finds_a_phone_written_with_slashes_or_dashes(written: str):
+    canaries = scan.Canaries()
+    canaries.add_phone("+30 691 234 5678")
+
+    assert scan._hits(f"tel {written}", canaries) == {"phone": 1}
 
 
 def test_a_discarded_canary_is_not_a_leak():
@@ -249,8 +315,36 @@ def test_a_phone_under_an_unlisted_json_key_is_still_rewritten():
     subject = _subject()
 
     out = redaction.redact_json(
-        {"contact": "+30 691 234 5678", "ref": "7000000001"}, subject
+        {"contact": "+30 691 234 5678", "ref": "7123456789"}, subject
     )
 
     assert out["contact"] == subject.person.phone
-    assert out["ref"] == "7000000001"
+    assert out["ref"] == "7123456789"
+
+
+@pytest.mark.parametrize(
+    "before",
+    ["Ερμού 30", "10:30-12:30", "ΤΚ 11523 Αθήνα", "12/05/2026"],
+)
+def test_the_text_before_a_phone_is_kept(before: str):
+    subject = _subject()
+
+    out = redaction.redact_text(f"{before} 6941234567", subject)
+
+    assert out == f"{before} {subject.person.phone}"
+
+
+def test_two_phones_joined_by_a_hyphen_are_both_rewritten():
+    subject = _subject()
+
+    out = redaction.redact_text("6944123456-2101234567", subject)
+
+    assert out == f"{subject.person.phone}-{subject.person.phone}"
+
+
+def test_a_phone_beside_a_slash_date_is_rewritten_and_the_date_kept():
+    subject = _subject()
+
+    out = redaction.redact_text("2101234567 12/05/2026", subject)
+
+    assert out == f"{subject.person.phone} 12/05/2026"

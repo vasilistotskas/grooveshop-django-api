@@ -1243,8 +1243,7 @@ class CheckoutService:
             # remainder and settles identically. Anything LESS than
             # full coverage on an online pay way leaves the order
             # PENDING for the remainder: the payment is opened later
-            # (``create_checkout_session``, or ``confirm_agent_payment``
-            # for an agent's delegated card), for every provider alike.
+            # (``create_checkout_session``), for every provider alike.
             deductions_present = (
                 order.gift_card_amount.amount > 0
                 or order.discount_amount.amount > 0

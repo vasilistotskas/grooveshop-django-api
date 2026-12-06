@@ -1145,11 +1145,8 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
     1. ``online``: the balance left after deductions (gift cards,
        promotions, loyalty points) is paid afterwards. In storefront
        checkout the shopper pays it on the provider's hosted page (Viva
-       Wallet, Stripe); an agent order with delegated Stripe payments is
-       charged it through ``POST /api/v1/order/{id}/confirm_agent_payment``
-       (``confirmAgentPaymentForOrder``). Either way, deductions that
-       cover the whole total settle the order at once, with no provider
-       charge.
+       Wallet, Stripe). Deductions that cover the whole total settle the
+       order at once, with no provider charge.
     2. Any other settlement (courier cash, carrier terminal, offline
        transfer): money is collected later.
 
@@ -2103,26 +2100,6 @@ class CreateCheckoutSessionResponseSerializer(serializers.Serializer):
     )
 
 
-class ConfirmAgentPaymentRequestSerializer(serializers.Serializer):
-    shared_payment_token = serializers.CharField(
-        max_length=255,
-        help_text=_(
-            "Stripe SharedPaymentToken (spt_…) granted to this store by "
-            "the agent platform, scoped to this exact purchase."
-        ),
-    )
-
-
-class ConfirmAgentPaymentResponseSerializer(serializers.Serializer):
-    payment_id = serializers.CharField(
-        help_text=_("Stripe PaymentIntent ID that charged the token")
-    )
-    status = serializers.CharField(help_text=_("Payment status"))
-    amount = serializers.CharField(help_text=_("Payment amount"))
-    currency = serializers.CharField(help_text=_("Payment currency"))
-    provider = serializers.CharField(help_text=_("Payment provider name"))
-
-
 class PaymentStatusResponseSerializer(serializers.Serializer):
     payment_id = serializers.CharField()
     status = serializers.CharField()
@@ -2213,19 +2190,17 @@ class OrderCancelErrorSerializer(serializers.Serializer):
 
 
 class PaymentProviderErrorSerializer(serializers.Serializer):
-    """The 400 body of an order action when the payment provider fails.
+    """The 400 body of creating a checkout session when the payment
+    provider fails.
 
     ``error`` is the provider call's own result (its keys vary by
-    provider). The same actions also refuse with a plain error and a
+    provider). The same action also refuses with a plain error and a
     field-error map; the schema hook adds both variants.
     """
 
     detail = serializers.CharField()
     code = serializers.CharField(
-        help_text=_(
-            "Stable error code: ``checkout_session_failed`` or "
-            "``delegated_charge_failed``."
-        ),
+        help_text=_("Stable error code: ``checkout_session_failed``."),
     )
     error = serializers.DictField(
         help_text=_("The payment provider's result for the failed call."),

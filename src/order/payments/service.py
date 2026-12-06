@@ -90,13 +90,6 @@ class SettleResult(StrEnum):
     MISMATCH = "mismatch"
 
 
-SETTLED_BY_PAYMENT: frozenset[SettleResult] = frozenset(
-    {SettleResult.APPLIED, SettleResult.ALREADY_SETTLED}
-)
-"""The results that leave the order paid by the payment reported: the
-others recorded the money without paying the order."""
-
-
 class PaymentSettlementService:
     @staticmethod
     def _bound_order_uuid(metadata: Mapping[str, str] | None) -> UUID | None:

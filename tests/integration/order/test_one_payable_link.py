@@ -629,8 +629,8 @@ class TestStripeAfterThisReview:
         create.assert_not_called()
 
     def test_a_session_loses_to_an_intent_opened_meanwhile(self):
-        """An agent's delegated card opens an intent while "pay now"
-        mints a session: the session records nothing and is expired."""
+        """An intent is recorded while "pay now" mints a session: the
+        session records nothing and is expired."""
         order, client = _order("stripe")
         expires = timezone.now() + timedelta(minutes=31)
 

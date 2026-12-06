@@ -34,7 +34,6 @@ from order.payments.payment import (
 CAPABILITIES = (
     "supports_payment_intent",
     "supports_hosted_checkout",
-    "supports_delegated_payment",
 )
 
 
@@ -100,25 +99,13 @@ class TestWhatEachProviderCanDo:
     def test_stripe_does_both_flows(self):
         assert StripePaymentProvider.supports_payment_intent
         assert StripePaymentProvider.supports_hosted_checkout
-        # Shared Payment Token — how ACP agentic checkout pays.
-        assert StripePaymentProvider.supports_delegated_payment
 
     def test_viva_is_hosted_redirect_only(self):
         """A hosted checkout session alone: there is no intent to
         confirm, so Viva implements no ``process_payment``."""
         assert not VivaWalletPaymentProvider.supports_payment_intent
         assert VivaWalletPaymentProvider.supports_hosted_checkout
-        assert not VivaWalletPaymentProvider.supports_delegated_payment
         assert not hasattr(VivaWalletPaymentProvider, "process_payment")
-
-    def test_a_provider_declaring_delegated_payment_implements_it(self):
-        for code in registered_provider_codes():
-            provider_class = get_payment_provider_class(code)
-            if provider_class.supports_delegated_payment:
-                assert hasattr(provider_class, "confirm_delegated_payment"), (
-                    f"{code} declares supports_delegated_payment but has no "
-                    "confirm_delegated_payment"
-                )
 
     def test_a_provider_declaring_payment_intents_implements_them(self):
         """The gift-card purchase calls ``process_payment`` on any

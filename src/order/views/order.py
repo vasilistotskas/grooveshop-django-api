@@ -601,7 +601,7 @@ class OrderViewSet(BaseModelViewSet):
             # (the branches above, and ``viva_return`` below) stays open.
             self.permission_classes = [IsCatalogueEnabled, IsCartEnabled]
         elif self.action in public_actions:
-            self.permission_classes = []
+            self.permission_classes = [AllowAny]
         else:
             # Any future unclassified action: staff surface,
             # method-mapped. (``list`` does NOT reach here — it is in

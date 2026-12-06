@@ -252,9 +252,8 @@ caller:
   kept (`Order.awaits_online_payment`; it clears inside payment settlement via
   `order.payments.cart_clear`), the
   courier voucher deferred to the payment, and the payment opened
-  afterwards on the provider's hosted page by `create_checkout_session`
-  (or, for an agent's delegated card, `confirm_agent_payment`), which
-  charge `calculate_order_total_amount()`, what is left after the gift
+  afterwards on the provider's hosted page by `create_checkout_session`,
+  which charges `calculate_order_total_amount()`, what is left after the gift
   cards, points and promotions. The quote's locked refusals (stock, total,
   cart digest, the wholesale minimum) therefore all run before any payment
   exists. Deductions covering the whole total settle the order here
@@ -457,7 +456,7 @@ caller:
     changed checkout, answered by the creation that follows. Two identical
     checkouts racing end with one order. Every online payment settlement
     (`order.payments.cart_clear`: Stripe webhooks and read-back, Viva 1796 and
-    read-back, and `confirm_agent_payment`) locks the order's cart before the
+    read-back) locks the order's cart before the
     order row — the same lock order as checkout — and removes the paid order's
     lines inside the settlement transaction, so no checkout can land between a
     payment's commit and its cart cleanup (#839). A checkout waiting on a cart

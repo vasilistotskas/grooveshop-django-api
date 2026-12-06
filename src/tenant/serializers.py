@@ -248,7 +248,6 @@ class TenantConfigSerializer(serializers.Serializer):
     # re-sent; the storefront's resend timer reads it instead of
     # hardcoding the number allauth enforces.
     code_resend_cooldown_seconds = _ResendCooldownField(required=False)
-    agent_stripe_delegated_enabled = serializers.BooleanField(read_only=True)
     # EFFECTIVE agent-commerce gates, consumed by the agent gateway:
     # plan flag AND the tenant-schema extra-setting, folded here so
     # the gateway reads ONE authoritative value per surface. Read
@@ -568,7 +567,6 @@ class TenantAdminSerializer(serializers.ModelSerializer):
             "ai_monthly_token_budget",
             "acp_bearer_token",
             "agent_hosted_payment_enabled",
-            "agent_stripe_delegated_enabled",
             "agent_commerce_enabled",
             # --- Social Links ---
             "socials_discord",

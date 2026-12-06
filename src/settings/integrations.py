@@ -421,9 +421,3 @@ AGENT_ORDER_EVENT_SWEEP_BUDGET_SECONDS = float(
 AGENT_ORDER_EVENT_RETENTION_DAYS = int(
     getenv("AGENT_ORDER_EVENT_RETENTION_DAYS", "30")
 )
-# Master flag for agent-delegated Stripe payments (the ACP/UCP tokenized
-# SharedPaymentToken flow). Off until Stripe Agentic Commerce enrollment
-# completes — the confirm endpoint returns a clean "not enabled" error.
-AGENT_STRIPE_DELEGATED_ENABLED = (
-    getenv("AGENT_STRIPE_DELEGATED_ENABLED", "False").lower() == "true"
-)

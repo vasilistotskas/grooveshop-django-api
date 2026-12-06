@@ -19512,90 +19512,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrderCancelError'
           description: ''
-  /api/v1/order/{id}/confirm_agent_payment:
-    post:
-      operationId: confirmAgentPaymentForOrder
-      description: Χρέωση ενός Stripe SharedPaymentToken που παραχωρήθηκε από πλατφόρμα
-        AI πρακτόρων (εξουσιοδοτημένες πληρωμές ACP/UCP) για αυτή την παραγγελία.
-        Διαθέσιμο μόνο όταν οι εξουσιοδοτημένες πληρωμές μέσω πράκτορα είναι ενεργοποιημένες
-        για το κατάστημα και η μέθοδος πληρωμής της παραγγελίας είναι Stripe.
-      summary: Ολοκλήρωση πληρωμής με token Stripe που παραχωρήθηκε από AI πράκτορα
-      parameters:
-      - in: path
-        name: id
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+$
-          - type: integer
-        required: true
-      - in: query
-        name: uuid
-        schema:
-          type: string
-          format: uuid
-        description: Το UUID της παραγγελίας. Απαιτείται όταν η παραγγελία ανήκει
-          σε επισκέπτη (χωρίς λογαριασμό)· αγνοείται για συνδεδεμένους ιδιοκτήτες
-          και προσωπικό του καταστήματος.
-      tags:
-      - Orders
-      requestBody:
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/ConfirmAgentPaymentRequestRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/ConfirmAgentPaymentRequestRequest'
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ConfirmAgentPaymentRequestRequest'
-        required: true
-      security:
-      - tokenAuth: []
-      - staffTokenAuth: []
-      - cookieAuth: []
-      - {}
-      responses:
-        '400':
-          content:
-            application/json:
-              schema:
-                anyOf:
-                - $ref: '#/components/schemas/ApiValidationError'
-                - $ref: '#/components/schemas/ApiError'
-                - $ref: '#/components/schemas/PaymentProviderError'
-          description: ''
-        '401':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: ''
-        '403':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: ''
-        '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: ''
-        '500':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: ''
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConfirmAgentPaymentResponse'
-          description: ''
   /api/v1/order/{id}/create_checkout_session:
     post:
       operationId: createOrderCheckoutSession
@@ -42342,41 +42258,6 @@ components:
         * `1` - Μικρό
         * `2` - Μεσαίο
         * `3` - Μεγάλο
-    ConfirmAgentPaymentRequestRequest:
-      type: object
-      properties:
-        sharedPaymentToken:
-          type: string
-          minLength: 1
-          description: Stripe SharedPaymentToken (spt_…) που παραχωρήθηκε στο κατάστημα
-            από την πλατφόρμα AI πράκτορα, δεσμευμένο σε αυτή ακριβώς την αγορά.
-          maxLength: 255
-      required:
-      - sharedPaymentToken
-    ConfirmAgentPaymentResponse:
-      type: object
-      properties:
-        paymentId:
-          type: string
-          description: ID του Stripe PaymentIntent που χρέωσε το token
-        status:
-          type: string
-          description: Κατάσταση πληρωμής
-        amount:
-          type: string
-          description: Ποσό πληρωμής
-        currency:
-          type: string
-          description: Νόμισμα πληρωμής
-        provider:
-          type: string
-          description: Όνομα παρόχου πληρωμών
-      required:
-      - amount
-      - currency
-      - paymentId
-      - provider
-      - status
     ConfirmProductAlertResponse:
       type: object
       properties:
@@ -45292,11 +45173,8 @@ components:
         1. ``online``: the balance left after deductions (gift cards,
            promotions, loyalty points) is paid afterwards. In storefront
            checkout the shopper pays it on the provider's hosted page (Viva
-           Wallet, Stripe); an agent order with delegated Stripe payments is
-           charged it through ``POST /api/v1/order/{id}/confirm_agent_payment``
-           (``confirmAgentPaymentForOrder``). Either way, deductions that
-           cover the whole total settle the order at once, with no provider
-           charge.
+           Wallet, Stripe). Deductions that cover the whole total settle the
+           order at once, with no provider charge.
         2. Any other settlement (courier cash, carrier terminal, offline
            transfer): money is collected later.
 
@@ -56846,9 +56724,6 @@ components:
           type: boolean
         codeResendCooldownSeconds:
           type: integer
-        agentStripeDelegatedEnabled:
-          type: boolean
-          readOnly: true
         agentCommerceEnabled:
           type: boolean
           readOnly: true
@@ -56937,7 +56812,6 @@ components:
       - agentCommerceEnabled
       - agentHostedPaymentEnabled
       - agentPaymentInstruments
-      - agentStripeDelegatedEnabled
       - allowedCspSources
       - apiDomain
       - assetsDomain

@@ -1145,11 +1145,8 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
     1. ``online``: the balance left after deductions (gift cards,
        promotions, loyalty points) is paid afterwards. In storefront
        checkout the shopper pays it on the provider's hosted page (Viva
-       Wallet, Stripe); an agent order with delegated Stripe payments is
-       charged it through ``POST /api/v1/order/{id}/confirm_agent_payment``
-       (``confirmAgentPaymentForOrder``). Either way, deductions that
-       cover the whole total settle the order at once, with no provider
-       charge.
+       Wallet, Stripe). Deductions that cover the whole total settle the
+       order at once, with no provider charge.
     2. Any other settlement (courier cash, carrier terminal, offline
        transfer): money is collected later.
 
@@ -2101,26 +2098,6 @@ class CreateCheckoutSessionResponseSerializer(serializers.Serializer):
             "paymentHoldExpiresAt."
         )
     )
-
-
-class ConfirmAgentPaymentRequestSerializer(serializers.Serializer):
-    shared_payment_token = serializers.CharField(
-        max_length=255,
-        help_text=_(
-            "Stripe SharedPaymentToken (spt_…) granted to this store by "
-            "the agent platform, scoped to this exact purchase."
-        ),
-    )
-
-
-class ConfirmAgentPaymentResponseSerializer(serializers.Serializer):
-    payment_id = serializers.CharField(
-        help_text=_("Stripe PaymentIntent ID that charged the token")
-    )
-    status = serializers.CharField(help_text=_("Payment status"))
-    amount = serializers.CharField(help_text=_("Payment amount"))
-    currency = serializers.CharField(help_text=_("Payment currency"))
-    provider = serializers.CharField(help_text=_("Payment provider name"))
 
 
 class PaymentStatusResponseSerializer(serializers.Serializer):

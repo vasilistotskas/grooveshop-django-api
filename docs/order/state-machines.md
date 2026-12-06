@@ -111,9 +111,9 @@ No explicit table — flips are direct assignments. Common paths:
 **Starting a payment.** A FAILED payment stays FAILED until a new attempt
 settles it: the shopper opens a new hosted link (`create_checkout_session`)
 and its webhook moves the payment on; no path writes the payment back to
-PENDING. Both
-endpoints that start a payment (`create_checkout_session`,
-`confirm_agent_payment`) share `PaymentStartService.refusal`
+PENDING. The
+endpoint that starts a payment (`create_checkout_session`) asks
+`PaymentStartService.refusal`
 (`src/order/payments/start.py`; the view words each `PaymentRefusal`): a paid
 order gets 400 "This order has already been paid.", a CANCELED or otherwise
 advanced one 400 "This order is no longer open for payment." — before the

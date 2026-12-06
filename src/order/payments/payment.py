@@ -149,7 +149,7 @@ class PaymentProvider(ABC):
 
     #: The PSP mints a client-confirmed intent the shopper confirms in the
     #: browser (``process_payment``): how a gift-card purchase is paid. An
-    #: order's open intent of this kind (an agent's delegated card) is
+    #: order's open intent of this kind (one an older order still holds) is
     #: closed before a hosted link opens. Only providers declaring this
     #: implement ``process_payment``.
     supports_payment_intent: ClassVar[bool] = False
@@ -157,12 +157,6 @@ class PaymentProvider(ABC):
     #: The shopper is redirected to a page the PSP hosts, for an order
     #: that already exists: how every order is paid online.
     supports_hosted_checkout: ClassVar[bool] = False
-
-    #: The PSP can confirm a payment the buyer authorised elsewhere and
-    #: delegated to this merchant — Stripe's Shared Payment Token, which
-    #: is how ACP agentic checkout pays. Only providers declaring this
-    #: implement ``confirm_delegated_payment``.
-    supports_delegated_payment: ClassVar[bool] = False
 
     #: ``refund_payment`` honours its ``idempotency_key``: asked again with
     #: the same key it returns the refund it already made. A provider that
@@ -358,7 +352,6 @@ class StripePaymentProvider(PaymentProvider):
     # PaymentIntent pays a gift-card purchase.
     supports_payment_intent: ClassVar[bool] = True
     supports_hosted_checkout: ClassVar[bool] = True
-    supports_delegated_payment: ClassVar[bool] = True
     idempotent_refunds: ClassVar[bool] = True
     refunds_carry_attempt: ClassVar[bool] = True
 
@@ -653,9 +646,9 @@ class StripePaymentProvider(PaymentProvider):
         A hosted Checkout Session ends at its ``expires_at`` (the stored
         hold) and records no ``payment_id`` on the order, so it has nothing
         to cancel here and waits for the hold like any link. An intent
-        the order records (an agent's delegated card awaiting its
-        confirmation) stays confirmable until canceled, so it is canceled
-        here before the stock is released.
+        the order records (an older order's client-confirmed one, which
+        checkout no longer creates) stays confirmable until canceled, so it
+        is canceled here before the stock is released.
         Stripe refuses once the intent is processing or succeeded (or
         belongs to a Checkout Session, which can only be expired); the
         intent is then read back and the order stays open unless it is
@@ -675,81 +668,6 @@ class StripePaymentProvider(PaymentProvider):
                 payment_id, api_key=self.api_key
             )
         return intent.status == "canceled"
-
-    def confirm_delegated_payment(
-        self, amount: Money, order_id: str, order_uuid: str, token: str
-    ) -> tuple[bool, dict[str, Any]]:
-        """Charge an agent-granted SharedPaymentToken (SPT).
-
-        Stripe agentic commerce: the agent platform grants this store a
-        scoped ``spt_…`` token; confirming a PaymentIntent with
-        ``payment_method_data[shared_payment_granted_token]`` clones the
-        customer's payment method and charges it entirely server-side —
-        no client confirmation round-trip. Stripe rejects tokens that
-        are expired, over their amount limit, or bound to another
-        seller, so a bad token surfaces as a StripeError here.
-        """
-        # ``shared_payment_granted_token`` is an agentic-commerce preview
-        # param the installed stripe SDK's TypedDicts don't know yet;
-        # the plain dict is passed through to the API verbatim.
-        payment_method_data: Any = {
-            "shared_payment_granted_token": token,
-        }
-        from django.db import connection as _connection
-
-        try:
-            stripe_pi = stripe.PaymentIntent.create(
-                amount=round(amount.amount * 100),
-                currency=str(amount.currency).lower(),
-                confirm=True,
-                payment_method_data=payment_method_data,
-                metadata={
-                    "order_id": order_id,
-                    "source": "django_app",
-                    "agent_delegated": "true",
-                    # Webhook tenant routing: without this the resulting
-                    # payment_intent.succeeded event has no schema to
-                    # re-enter and would be processed in public.
-                    "tenant_schema": getattr(
-                        _connection, "schema_name", "public"
-                    ),
-                    **binding_metadata(PaymentPurpose.ORDER, order_uuid),
-                },
-                # One charge attempt per order — an agent retrying the
-                # same completion must not double-charge the token. The
-                # key is naturally account-scoped now: two tenants can
-                # share an order uuid without colliding.
-                idempotency_key=f"agent_spt_{order_uuid}",
-                api_key=self.api_key,
-            )
-            logger.info(
-                "Stripe SPT PaymentIntent created: %s (status=%s)",
-                stripe_pi.id,
-                stripe_pi.status,
-            )
-
-            try:
-                PaymentIntent.sync_from_stripe_data(
-                    stripe_pi, api_key=self.api_key
-                )
-            except Exception as sync_error:
-                logger.warning(
-                    f"Failed to sync PaymentIntent to dj-stripe: {sync_error}"
-                )
-
-            return True, {
-                "payment_id": stripe_pi.id,
-                "status": self._map_stripe_status(stripe_pi.status),
-                "amount": str(amount.amount),
-                "currency": str(amount.currency),
-                "provider": "stripe",
-            }
-        except stripe.StripeError as e:
-            logger.exception(
-                "Stripe SPT payment failed",
-                extra={"order_id": order_id, "error": str(e)},
-            )
-            return False, {"error": str(e), "stripe_error": True}
 
     def process_payment(
         self,

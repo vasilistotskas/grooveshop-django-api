@@ -165,8 +165,7 @@ locks stock.
   expiry of the payment link or session on every path that opens a payment:
   `OrderViewSet.create_checkout_session` (hosted Stripe Checkout Session and
   Viva payment order), the one way a shopper pays an order
-  ([§3.1](creation.md)). `confirm_agent_payment` (UCP/ACP delegated payment)
-  charges at once and opens nothing that waits.
+  ([§3.1](creation.md)).
 - **What each provider does with it.**
   - Viva Smart Checkout: `paymentTimeout` on `POST /checkout/v2/orders`,
     **seconds**, default 1800, `65535` = never expires. After it expires the
@@ -180,8 +179,7 @@ locks stock.
     minutes; the default 30 minute hold therefore lasts 31 minutes on Stripe.
     An expired session sends `checkout.session.expired`, and a customer opening
     it sees an expired message.
-  - Stripe PaymentIntent the order holds (an agent's delegated card still
-    awaiting its confirmation, or an older order still holding a
+  - Stripe PaymentIntent the order holds (an older order still holding a
     client-confirmed intent, which checkout does not create): a PaymentIntent has no expiry, so the sweep
     cancels it (`StripePaymentProvider.close_payment`, reason `abandoned`)
     before it releases the stock. A succeeded intent is settled first (the
@@ -201,9 +199,8 @@ locks stock.
   asks for `min(now + hold, created_at + max)` (Viva is told the remaining
   seconds), so retries cannot chain the stock lock. When no link fits any more
   the endpoint answers 400 `payment_window_expired` before the provider is
-  called: for every start (`create_checkout_session`,
-  `confirm_agent_payment`) once the limit has passed, and for
-  a hosted session also when less than the provider's `min_hosted_session` is
+  called: for `create_checkout_session` once the limit has passed, and
+  also when less than the provider's `min_hosted_session` is
   left (Stripe: 31 minutes, because a shorter session cannot be opened and a
   longer one would outlive the limit). A retry inside the window works as
   before. The shopper places a new order from their cart: the cart is kept

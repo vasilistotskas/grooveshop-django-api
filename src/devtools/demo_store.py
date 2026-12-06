@@ -36,10 +36,29 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import (
+    ValidationError as DjangoValidationError,
+)
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.utils import timezone
+from django_tenants.utils import (
+    get_public_schema_name,
+    schema_context,
+    tenant_context,
+)
 from djmoney.money import Money
+from extra_settings.models import Setting
 from measurement.measures import Weight
 
+from b2b.models import BusinessProfile, CustomerGroup, PriceListItem
+from builder import media_services, seeding
+from contact.models import Feedback
+from core.cache.service import CacheService
+from devtools.demo_account import reset_demo_account, showcase_settings
 from devtools.demo_blog import seed_blog as _seed_blog
 from devtools.demo_catalogue import (
     CATEGORIES,
@@ -50,6 +69,7 @@ from devtools.demo_catalogue import (
     specs_for,
     view_count,
 )
+from devtools.demo_legal import seed_english_legal_documents
 from devtools.demo_media import (
     asset_bytes,
     ensure_asset,
@@ -62,6 +82,28 @@ from devtools.demo_price_history import (
 )
 from devtools.demo_promotions import seed_promotions as _seed_promotions
 from devtools.demo_reviews import seed_reviews as _seed_reviews
+from page_config.content_pages import tenant_document_context
+from page_config.models import ContentPage
+from pay_way.enum.pay_way import PayWayEnum
+from pay_way.models import PayWay
+from product.enum.category import CategoryImageTypeEnum
+from product.models import (
+    Attribute,
+    AttributeValue,
+    Brand,
+    Product,
+    ProductAttribute,
+    ProductCategory,
+    ProductCategoryImage,
+    ProductImage,
+    ProductVariantGroup,
+)
+from shipping.models.provider import ShippingProvider
+from tag.models import Tag, TaggedItem
+from tenant.models import Tenant
+from user.services.subscription import ensure_default_newsletter_topic
+from vat.constants import STANDARD_VAT_RATE
+from vat.models import Vat
 
 logger = logging.getLogger(__name__)
 
@@ -111,10 +153,6 @@ def _demo_contact_email() -> str:
     Nothing is lost: a prospect who wants to reach the operator does so
     through the platform site, not through the showcase's contact form.
     """
-    from django.conf import settings
-
-    from page_config.content_pages import tenant_document_context
-
     site_host, _store_name = tenant_document_context()
     host = site_host or getattr(settings, "APP_MAIN_HOST_NAME", "")
     return f"{DEMO_MAILBOX}@{host}" if host else ""
@@ -137,8 +175,6 @@ def _demo_auth_panel() -> dict[str, Any]:
     ``media/<schema>/uploads/...``, which only exists once the asset is
     in this tenant's storage, so it cannot be a literal.
     """
-    from django.conf import settings
-
     ensure_asset(AUTH_PANEL_IMAGE)
     default = settings.PARLER_DEFAULT_LANGUAGE_CODE
     return {
@@ -737,8 +773,6 @@ def _write_seo(
     operator's own SEO is never overwritten, and a re-run is a no-op.
     The translation row is created when the language has none yet.
     """
-    from django.conf import settings
-
     for language, (title, description) in seo.items():
         existing = instance.translations.filter(language_code=language).first()
         if existing is not None and (
@@ -768,8 +802,6 @@ def seed_settings() -> dict[str, int]:
     a missing row means the schema is under-provisioned — reported, not
     papered over with a guessed ``value_type``.
     """
-    from extra_settings.models import Setting
-
     report: dict[str, int] = {}
     for name, value in DEMO_SETTINGS.items():
         if callable(value):
@@ -797,8 +829,6 @@ def seed_brands() -> dict[str, int]:
     falls back to the store name when a product has none — so with zero
     rows the brand path is never exercised.
     """
-    from product.models import Brand, Product
-
     report: dict[str, int] = {}
     brands: dict[str, Brand] = {}
     for name in BRANDS:
@@ -828,8 +858,6 @@ def seed_categories() -> dict[str, int]:
     the copy are what a re-run is for, and a seed that skipped what it
     found could never fix a translation.
     """
-    from product.models import ProductCategory
-
     report: dict[str, int] = {}
     by_slug: dict[str, ProductCategory] = {}
     # CATEGORIES is ordered parents-first so MPTT never sees an unsaved
@@ -900,9 +928,6 @@ def seed_category_images() -> dict[str, int]:
     ``mainImagePath`` through ``ImgWithFallback``, so a category with
     no image shows the placeholder.
     """
-    from product.enum.category import CategoryImageTypeEnum
-    from product.models import ProductCategory, ProductCategoryImage
-
     report: dict[str, int] = {}
     for row in CATEGORIES:
         category = ProductCategory.objects.filter(slug=row.slug).first()
@@ -945,8 +970,6 @@ def _attribute_value(
     create a second Colour attribute the first time the seed ran with
     English active.
     """
-    from product.models import Attribute, AttributeValue
-
     key = (attribute_name_el, value_el)
     if cache is not None and key in cache:
         return cache[key]
@@ -998,8 +1021,6 @@ def _ensure_english(instance, **fields) -> bool:
     Absent-or-empty rather than unconditional: a merchant who has
     written their own English keeps it, and a re-run is a no-op.
     """
-    from django.conf import settings
-
     existing = instance.translations.filter(language_code="en").first()
     if existing is not None and all(
         (getattr(existing, name, "") or "").strip() for name in fields
@@ -1022,8 +1043,6 @@ def _stamp_arrival(product, slug: str, today) -> bool:
     anchored to local midnight, so a second run on the same day writes
     the same values and reports nothing.
     """
-    from product.models import Product
-
     created_at = today - timedelta(days=arrival_days_ago(slug))
     created_at += timedelta(hours=arrival_hour(slug))
     changed = (
@@ -1041,17 +1060,6 @@ def seed_products() -> dict[str, int]:
     matches the existing rows instead of appending a second copy with a
     numeric suffix.
     """
-    from product.models import (
-        Brand,
-        Product,
-        ProductAttribute,
-        ProductCategory,
-        ProductImage,
-        ProductVariantGroup,
-    )
-    from vat.constants import STANDARD_VAT_RATE
-    from vat.models import Vat
-
     report: dict[str, int] = {}
     # ``Vat.value`` is unique and the store's migrations seed the standard
     # row; a store without it fails here rather than seeding unrated products.
@@ -1205,11 +1213,6 @@ def seed_tags() -> dict[str, int]:
     TENANT_APPS, so each schema has its own table, and the manager's
     process-wide cache can hand back another schema's row id.
     """
-    from django.contrib.contenttypes.models import ContentType
-
-    from product.models import Product
-    from tag.models import Tag, TaggedItem
-
     report: dict[str, int] = {}
     tags: dict[str, Tag] = {}
     for label in TAGS:
@@ -1253,8 +1256,6 @@ def seed_feedback() -> dict[str, int]:
     ``FEEDBACK_ENABLED`` is on but the table is empty, so the admin
     review surface and the rating aggregate have nothing to show.
     """
-    from contact.models import Feedback
-
     report: dict[str, int] = {}
     for name, email, category, rating, message in FEEDBACK:
         _, created = Feedback.objects.get_or_create(
@@ -1279,11 +1280,6 @@ def seed_b2b() -> dict[str, int]:
     missing — REJECTED and SUSPENDED — so the approval workflow has
     every state represented.
     """
-    from django.contrib.auth import get_user_model
-
-    from b2b.models import BusinessProfile, CustomerGroup, PriceListItem
-    from product.models import Product
-
     report: dict[str, int] = {}
     for name, discount, min_order in CUSTOMER_GROUPS:
         _, created = CustomerGroup.objects.get_or_create(
@@ -1444,10 +1440,6 @@ def _library_image(key: str, data: bytes, alt: dict[str, str]) -> int:
     """The id of demo photograph *key* (its bytes *data*) in this store's
     media library, put there with its alt text *alt* the first time: the
     library knows a file it holds by its content."""
-    from django.core.files.uploadedfile import SimpleUploadedFile
-
-    from builder import media_services
-
     upload = SimpleUploadedFile(f"{key}.avif", data, content_type="image/avif")
     return media_services.store_file(upload, alt=alt).asset.pk
 
@@ -1464,9 +1456,6 @@ def seed_pages() -> dict[str, int]:
     its slug. Every needed photograph and its alt text are read before any
     image is stored, so a missing asset or alt entry writes nothing.
     """
-    from builder import seeding
-    from product.models import Product
-
     seeds = seeding.load_seeds(DEMO_PAGES)
     if not seeding.accepts_content():
         return {"pages_left_alone": len(seeds)}
@@ -1508,11 +1497,6 @@ def _current_tenant_is_demo() -> bool:
     ``schema_context`` installs a FakeTenant that carries the schema and
     nothing else, so the flag is not on it.
     """
-    from django.db import connection
-    from django_tenants.utils import get_public_schema_name, schema_context
-
-    from tenant.models import Tenant
-
     schema = connection.schema_name
     if schema == get_public_schema_name():
         return False
@@ -1528,8 +1512,6 @@ def seed_legal_english() -> dict[str, int]:
     locale step is blocked and every English translation the seeder
     writes stays unreachable.
     """
-    from devtools.demo_legal import seed_english_legal_documents
-
     if not _current_tenant_is_demo():
         return {"skipped_not_a_demo_tenant": 1}
     return seed_english_legal_documents()
@@ -1553,14 +1535,6 @@ def seed_locales() -> dict[str, int]:
     ``cache_generation`` the cached ``tenant_resolve`` payload (where
     the storefront reads the locale list) is keyed by.
     """
-    from django.core.exceptions import (
-        ValidationError as DjangoValidationError,
-    )
-    from django.db import connection
-    from django_tenants.utils import get_public_schema_name, schema_context
-
-    from tenant.models import Tenant
-
     schema = connection.schema_name
     report: dict[str, int] = {}
     with schema_context(get_public_schema_name()):
@@ -1610,8 +1584,6 @@ def seed_newsletter() -> dict[str, int]:
     The demo predates that provisioning step, so its band rendered
     nothing. Never touches a topic that already exists.
     """
-    from user.services.subscription import ensure_default_newsletter_topic
-
     if ensure_default_newsletter_topic() is None:
         return {"unchanged": 1}
     return {"created": 1}
@@ -1659,11 +1631,6 @@ def seed_branding() -> dict[str, int]:
     this command ``connection.tenant`` is a schema-only stand-in with no
     domains, and that helper would fall back to the platform URL.
     """
-    from django.db import connection
-    from django_tenants.utils import get_public_schema_name, schema_context
-
-    from tenant.models import Tenant
-
     schema = connection.schema_name
     with schema_context(get_public_schema_name()):
         tenant = Tenant.objects.filter(schema_name=schema, is_demo=True).first()
@@ -1714,10 +1681,6 @@ def seed_demo_account() -> dict[str, int]:
     (four orders with no carrier rows, a gift card at full balance)
     until the next reset — and the two paths must end in the same state.
     """
-    from extra_settings.models import Setting
-
-    from devtools.demo_account import reset_demo_account, showcase_settings
-
     if not _current_tenant_is_demo():
         return {"skipped_not_a_demo_tenant": 1}
 
@@ -1764,8 +1727,6 @@ def activate_default_carrier() -> dict[str, int]:
     Only ever the flat-rate row: activating a courier the store has no
     credentials for would put an option in checkout that cannot quote.
     """
-    from shipping.models.provider import ShippingProvider
-
     report: dict[str, int] = {}
     activated = ShippingProvider.objects.filter(
         code="flat_rate", is_active=False
@@ -1788,9 +1749,6 @@ def seed_pay_ways() -> dict[str, int]:
     online ones) keeps whatever it carries. The cost is the one field
     written, so a merchant-style edit to the rest of the row survives.
     """
-    from pay_way.enum.pay_way import PayWayEnum
-    from pay_way.models import PayWay
-
     if not _current_tenant_is_demo():
         return {"skipped_not_a_demo_tenant": 1}
 
@@ -1849,11 +1807,6 @@ def publish_content_pages() -> dict[str, int]:
     "Πληροφορίες Αποστολής" in the middle of an otherwise English
     footer.
     """
-    from django.conf import settings
-    from django.utils import timezone
-
-    from page_config.models import ContentPage
-
     report: dict[str, int] = {}
     for slug, content in CONTENT_PAGES.items():
         page = ContentPage.objects.filter(slug=slug).first()
@@ -1953,16 +1906,6 @@ def purge_caches() -> dict[str, int]:
     all ``schema_context`` installs — has no domains, and the purge
     silently widens to every store on the deployment.
     """
-    from django.db import connection
-    from django_tenants.utils import (
-        get_public_schema_name,
-        schema_context,
-        tenant_context,
-    )
-
-    from core.cache.service import CacheService
-    from tenant.models import Tenant
-
     schema = connection.schema_name
     with schema_context(get_public_schema_name()):
         tenant = Tenant.objects.filter(schema_name=schema).first()

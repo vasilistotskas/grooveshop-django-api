@@ -23,11 +23,17 @@ a secret-looking plain field is left behind.
 
 from __future__ import annotations
 
+import json
 import re
 
 from django.db import models
+from django_tenants.utils import (
+    get_tenant_domain_model,
+    get_tenant_model,
+)
 
 from core.db.encrypted_fields import EncryptedCharField
+from devtools.anonymise.guard import require_staging
 
 #: Name prefixes of a third-party integration's account fields.
 INTEGRATION_PREFIXES: tuple[str, ...] = (
@@ -106,16 +112,7 @@ def arm_credentials(raw: str) -> dict[str, list[str]]:
     and a tenant whose primary domain is not a staging host or that still has
     a live-mode switch on, which would mean the refresh did not anonymise it.
     """
-    import json
-
-    from devtools.anonymise.engine import _require_staging
-
-    _require_staging()
-
-    from django_tenants.utils import (
-        get_tenant_domain_model,
-        get_tenant_model,
-    )
+    require_staging()
 
     if not raw.strip():
         return {}

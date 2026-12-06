@@ -35,9 +35,13 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
 from djmoney.money import Money
 
 from devtools.demo_catalogue import PRODUCTS
+from product.models import Product
+from product.models.price_spell import ProductPriceSpell
+from product.pricing import service
 from product.pricing.constants import (
     PROGRESSIVE_REDUCTION_WINDOW,
     REFERENCE_WINDOW,
@@ -61,12 +65,6 @@ def reduction_offset(position: int) -> timedelta:
 
 def seed_price_history() -> dict[str, int]:
     """Give every marked-down demo product an honest price history."""
-    from django.utils import timezone
-
-    from product.models import Product
-    from product.models.price_spell import ProductPriceSpell
-    from product.pricing import service
-
     now = timezone.now()
     marked_down = [row for row in PRODUCTS if Decimal(row.discount) > 0]
     products = {
@@ -115,8 +113,6 @@ def seed_price_history() -> dict[str, int]:
 
 def _is_seeded(product, full_price: Decimal) -> bool:
     """Whether the history already is the one this seed would write."""
-    from product.models.price_spell import ProductPriceSpell
-
     spells = list(
         ProductPriceSpell.objects.filter(product=product).order_by("valid_from")
     )

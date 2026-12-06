@@ -14,22 +14,95 @@ to hold and neither is visible at runtime until it has already failed:
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
+import phonenumbers
 import pytest
+from allauth.mfa.models import Authenticator
 from django.conf import settings as django_settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core import mail
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.core.mail import EmailMessage
+from django.db.models import Sum
+from django.test import TestCase, override_settings
 from django.utils import timezone
+from djmoney.money import Money
+from extra_settings.models import Setting
 
+from b2b.enum import BusinessProfileStatus
+from b2b.models import BusinessProfile
+from b2b.services import B2BPricingService
+from b2b.validators import is_valid_greek_vat
+from builder import data_purge
+from builder.models import BuilderReference, ReferenceKind
+from core import demo_account as core_demo
+from core import mail as core_mail
+from core.adapter import MFAAdapter
+from core.demo_account import demo_account_emails, is_demo_account
 from core.store_settings import PUBLIC_SETTING_KEYS
-from devtools import demo_account
+from devtools import demo_account, demo_legal, demo_store
 from devtools.demo_catalogue import PRODUCTS
+from devtools.demo_store import _current_tenant_is_demo
+from giftcard.enum import GiftCardStatus, GiftCardTransactionKind
+from giftcard.models import GiftCard, GiftCardTransaction
+from giftcard.services import GiftCardService
+from loyalty.models.transaction import PointsTransaction
+from loyalty.services import LoyaltyService
+from notification.enum import (
+    NotificationCategoryEnum,
+    NotificationKindEnum,
+    NotificationTypeEnum,
+)
+from notification.models import Notification, NotificationUser
+from order.accounting.invoicing import generate_invoice
+from order.enum.payment_transaction import PaymentTransactionKind
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories import OrderFactory, PaymentTransactionFactory
+from order.inventory.stock import StockManager
+from order.models import Invoice, RetailCredit
+from order.models.history import OrderHistory
+from order.models.order import Order
+from order.models.payment_transaction import PaymentTransaction
+from order.models.stock_log import StockLog
+from order.models.stock_reservation import StockReservation
+from order.reporting.turnover import figures
+from page_config.legal_documents import LEGAL_DOCUMENT_SLUGS, LEGAL_DOCUMENTS
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
+from pay_way.models import PayWay
+from product.factories.product import ProductFactory
+from product.models import Product, ProductReview
+from product.models.product import ProductTranslation
+from product.signals import product_back_in_stock
+from promotion.enum import BenefitType
+from promotion.factories.promotion import (
+    PromotionCodeFactory,
+    PromotionFactory,
+)
+from promotion.models.redemption import PromotionRedemption
+from region.models import Region
+from shipping.demo import FINAL_STATES
+from shipping_acs import tasks as acs_tasks
+from shipping_acs.enum.charge_type import AcsChargeType
+from shipping_acs.factories import AcsShipmentFactory
+from shipping_acs.models import AcsShipment
+from shipping_boxnow import tasks as boxnow_tasks
+from shipping_boxnow.factories import BoxNowShipmentFactory
+from shipping_boxnow.models import BoxNowShipment
+from tenant.allauth_adapter import TenantAccountAdapter
 from tenant.features import preference_setting_keys
+from tenant.models import Tenant
+from tests.utils.mydata import issuable, mydata_enabled
+from user.factories.account import UserAccountFactory
+from user.models.address import UserAddress
 
 
 class TestDataset(TestCase):
@@ -68,7 +141,6 @@ class TestDataset(TestCase):
         COMPLETED within the hour, so a DELIVERED fixture only re-entered
         the state machine; and a paid order always owes its money through
         a settlement that can collect it."""
-        from pay_way.enum.settlement import PaySettlement
 
         settlements = {value for value, _label in PaySettlement.choices}
         for order in demo_account.ORDERS:
@@ -86,7 +158,6 @@ class TestDataset(TestCase):
         assert demo_account.RETAIL_PASSWORD != demo_account.B2B_PASSWORD
 
     def test_passwords_survive_django_validators(self):
-        from django.contrib.auth.password_validation import validate_password
 
         for password in (
             demo_account.RETAIL_PASSWORD,
@@ -127,7 +198,6 @@ class TestDemoAccountLookup(TestCase):
     """``demo_account_emails`` is the seam every guard reads."""
 
     def _arm(self, **overrides):
-        from extra_settings.models import Setting
 
         values = {
             "DEMO_ACCOUNT_ENABLED": True,
@@ -149,13 +219,11 @@ class TestDemoAccountLookup(TestCase):
             )
 
     def test_empty_when_the_store_has_not_armed_it(self):
-        from core.demo_account import demo_account_emails
 
         self._arm(DEMO_ACCOUNT_ENABLED=False)
         assert demo_account_emails() == frozenset()
 
     def test_both_accounts_when_armed(self):
-        from core.demo_account import demo_account_emails
 
         self._arm()
         assert demo_account_emails() == frozenset(
@@ -163,7 +231,6 @@ class TestDemoAccountLookup(TestCase):
         )
 
     def test_matching_ignores_case_and_padding(self):
-        from core.demo_account import is_demo_account
 
         self._arm()
         user = type(
@@ -172,7 +239,6 @@ class TestDemoAccountLookup(TestCase):
         assert is_demo_account(user())
 
     def test_an_ordinary_customer_is_not_the_demo_account(self):
-        from core.demo_account import is_demo_account
 
         self._arm()
         user = type("U", (), {"email": "someone@example.com"})
@@ -191,8 +257,6 @@ class TestAdapterGuards(TestCase):
     """
 
     def _adapter(self, demo_emails):
-        from core import demo_account as core_demo
-        from tenant.allauth_adapter import TenantAccountAdapter
 
         original = core_demo.demo_account_emails
         core_demo.demo_account_emails = lambda: frozenset(demo_emails)
@@ -205,7 +269,6 @@ class TestAdapterGuards(TestCase):
             adapter.set_password(_User(demo_account.RETAIL_EMAIL), "whatever")
 
     def test_allows_a_password_change_for_everybody_else(self):
-        from django.contrib.auth import get_user_model
 
         adapter = self._adapter({demo_account.RETAIL_EMAIL})
         user = get_user_model().objects.create_user(
@@ -235,7 +298,6 @@ class TestAdapterGuards(TestCase):
             )
 
     def test_allows_a_new_password_for_everybody_else(self):
-        from django.contrib.auth import get_user_model
 
         adapter = self._adapter({demo_account.RETAIL_EMAIL})
         # A fixed username: a generated ``{Adjective}{Noun}`` one could
@@ -264,8 +326,6 @@ class TestMfaCannotLockOutTheDemoAccount(TestCase):
     """
 
     def _adapter(self, demo_emails):
-        from core import demo_account as core_demo
-        from core.adapter import MFAAdapter
 
         original = core_demo.demo_account_emails
         core_demo.demo_account_emails = lambda: frozenset(demo_emails)
@@ -284,7 +344,6 @@ class TestMfaCannotLockOutTheDemoAccount(TestCase):
 
     def test_a_real_customer_keeps_their_second_factor(self):
         """The whole point: this must not weaken anybody else's account."""
-        from django.contrib.auth import get_user_model
 
         adapter = self._adapter({demo_account.RETAIL_EMAIL})
         user = get_user_model().objects.create_user(
@@ -293,7 +352,6 @@ class TestMfaCannotLockOutTheDemoAccount(TestCase):
         # No authenticators, so False — but via the real implementation,
         # not the demo short-circuit. Enrolling one would flip it.
         assert adapter.is_mfa_enabled(user) is False
-        from allauth.mfa.models import Authenticator
 
         Authenticator.objects.create(
             user=user, type=Authenticator.Type.TOTP, data={"secret": "x"}
@@ -313,7 +371,6 @@ class TestLocales(TestCase):
     """
 
     def test_skips_a_tenant_that_is_not_a_demo(self):
-        from devtools import demo_store
 
         # No demo tenant in this schema, so nothing to do — and nothing
         # that could start publishing a second locale on a real store.
@@ -322,11 +379,7 @@ class TestLocales(TestCase):
     def test_the_list_it_would_write_is_valid(self):
         """Whatever it writes must pass the field validator, which
         `save()` does not run — hence the `full_clean` in the step."""
-        from django.conf import settings as django_conf
-
-        from tenant.models import Tenant
-
-        allowed = {code for code, _label in django_conf.LANGUAGES}
+        allowed = {code for code, _label in django_settings.LANGUAGES}
         locales = list(dict.fromkeys(["el", "en"]))
         assert set(locales) <= allowed, (locales, allowed)
         Tenant._meta.get_field("available_locales").run_validators(locales)
@@ -334,7 +387,6 @@ class TestLocales(TestCase):
     def test_the_default_locale_is_never_duplicated(self):
         """A store whose default IS `en` would otherwise be given it
         twice, which the validator rejects."""
-        from tenant.models import Tenant
 
         Tenant._meta.get_field("available_locales").run_validators(
             list(dict.fromkeys(["en", "en"]))
@@ -349,8 +401,6 @@ class TestEnglishLegalDocuments(TestCase):
     """
 
     def test_covers_every_slug_the_validator_checks(self):
-        from devtools import demo_legal
-        from page_config.legal_documents import LEGAL_DOCUMENT_SLUGS
 
         assert set(demo_legal.DOCUMENTS) == set(LEGAL_DOCUMENT_SLUGS)
 
@@ -361,10 +411,6 @@ class TestEnglishLegalDocuments(TestCase):
         whose every anchor resolves to nothing — which is the bug the
         old compiled-in boilerplate shipped with on tenant #2.
         """
-        import re
-
-        from devtools import demo_legal
-        from page_config.legal_documents import LEGAL_DOCUMENTS
 
         def ids(html: str) -> list[str]:
             return re.findall(r'<section id="([a-z0-9-]+)"', html)
@@ -375,7 +421,6 @@ class TestEnglishLegalDocuments(TestCase):
             ), slug
 
     def test_substitutions_are_resolved(self):
-        from devtools import demo_legal
 
         for slug in demo_legal.DOCUMENTS:
             rendered = demo_legal.render(
@@ -388,7 +433,6 @@ class TestEnglishLegalDocuments(TestCase):
     def test_each_document_says_it_is_a_demonstration(self):
         """A published legal page that reads as a real shop's is the one
         way this content could mislead somebody."""
-        from devtools import demo_legal
 
         for slug in ("terms", "privacy"):
             body = demo_legal.DOCUMENTS[slug]["body"].lower()
@@ -417,7 +461,6 @@ class TestMailSuppression(TestCase):
     """
 
     def _backend(self, demo_emails):
-        from core import mail as core_mail
 
         # `demo_store_mailboxes`, not `demo_account_emails`: the set the
         # backend suppresses is the shared LOGINS plus the addresses the
@@ -432,47 +475,42 @@ class TestMailSuppression(TestCase):
 
     @staticmethod
     def _message(to, cc=None):
-        from django.core.mail import EmailMessage
 
         return EmailMessage(
             subject="s", body="b", to=list(to), cc=list(cc or [])
         )
 
     def test_drops_a_message_addressed_only_to_the_demo_account(self):
-        from django.core import mail as django_mail
 
         backend = self._backend({demo_account.RETAIL_EMAIL})
-        django_mail.outbox = []
+        mail.outbox = []
         sent = backend.send_messages(
             [self._message([demo_account.RETAIL_EMAIL])]
         )
         assert sent == 0
-        assert django_mail.outbox == []
+        assert mail.outbox == []
 
     def test_keeps_a_message_to_a_real_customer(self):
-        from django.core import mail as django_mail
 
         backend = self._backend({demo_account.RETAIL_EMAIL})
-        django_mail.outbox = []
+        mail.outbox = []
         sent = backend.send_messages([self._message(["real@example.com"])])
         assert sent == 1
-        assert len(django_mail.outbox) == 1
+        assert len(mail.outbox) == 1
 
     def test_strips_the_demo_address_from_a_mixed_recipient_list(self):
-        from django.core import mail as django_mail
 
         backend = self._backend({demo_account.RETAIL_EMAIL})
-        django_mail.outbox = []
+        mail.outbox = []
         backend.send_messages(
             [self._message(["real@example.com", demo_account.RETAIL_EMAIL])]
         )
-        assert django_mail.outbox[0].to == ["real@example.com"]
+        assert mail.outbox[0].to == ["real@example.com"]
 
     def test_strips_a_demo_address_hidden_in_cc(self):
-        from django.core import mail as django_mail
 
         backend = self._backend({demo_account.RETAIL_EMAIL})
-        django_mail.outbox = []
+        mail.outbox = []
         backend.send_messages(
             [
                 self._message(
@@ -481,28 +519,26 @@ class TestMailSuppression(TestCase):
                 )
             ]
         )
-        assert django_mail.outbox[0].cc == []
+        assert mail.outbox[0].cc == []
 
     def test_matches_a_display_name_form(self):
-        from django.core import mail as django_mail
 
         backend = self._backend({demo_account.RETAIL_EMAIL})
-        django_mail.outbox = []
+        mail.outbox = []
         sent = backend.send_messages(
             [self._message([f"Demo <{demo_account.RETAIL_EMAIL}>"])]
         )
         assert sent == 0
 
     def test_is_a_passthrough_on_a_store_with_no_demo_account(self):
-        from django.core import mail as django_mail
 
         backend = self._backend(set())
-        django_mail.outbox = []
+        mail.outbox = []
         sent = backend.send_messages(
             [self._message([demo_account.RETAIL_EMAIL])]
         )
         assert sent == 1
-        assert len(django_mail.outbox) == 1
+        assert len(mail.outbox) == 1
 
 
 class TestDemoStoreMailboxes(TestCase):
@@ -522,10 +558,9 @@ class TestDemoStoreMailboxes(TestCase):
         `demo-staging.grooveshop.space` on staging; one literal would
         make one of them publish the other's address.
         """
-        from devtools import demo_store
 
         with mock.patch(
-            "page_config.content_pages.tenant_document_context",
+            "devtools.demo_store.tenant_document_context",
             return_value=("demo-staging.grooveshop.space", "GrooveShop Demo"),
         ):
             self.assertEqual(
@@ -534,11 +569,10 @@ class TestDemoStoreMailboxes(TestCase):
             )
 
     def test_falls_back_to_the_platform_host_not_a_personal_mailbox(self):
-        from devtools import demo_store
 
         with (
             mock.patch(
-                "page_config.content_pages.tenant_document_context",
+                "devtools.demo_store.tenant_document_context",
                 return_value=("", "GrooveShop Demo"),
             ),
             self.settings(
@@ -552,11 +586,9 @@ class TestDemoStoreMailboxes(TestCase):
         self.assertNotIn("personal.example", resolved)
 
     def test_the_published_address_joins_the_suppressed_set(self):
-        from core import demo_account as module
-
         with (
             mock.patch.object(
-                module,
+                core_demo,
                 "demo_account_emails",
                 return_value=frozenset({demo_account.RETAIL_EMAIL}),
             ),
@@ -568,7 +600,7 @@ class TestDemoStoreMailboxes(TestCase):
                 }.get(name, default),
             ),
         ):
-            mailboxes = module.demo_store_mailboxes()
+            mailboxes = core_demo.demo_store_mailboxes()
 
         self.assertIn(demo_account.RETAIL_EMAIL, mailboxes)
         self.assertIn("hello@demo.grooveshop.space", mailboxes)
@@ -576,12 +608,10 @@ class TestDemoStoreMailboxes(TestCase):
     def test_is_empty_on_a_store_with_no_demo_account(self):
         # The gate is the same one that publishes the credentials, so an
         # ordinary merchant's mail is never inspected.
-        from core import demo_account as module
-
         with mock.patch.object(
-            module, "demo_account_emails", return_value=frozenset()
+            core_demo, "demo_account_emails", return_value=frozenset()
         ):
-            self.assertEqual(module.demo_store_mailboxes(), frozenset())
+            self.assertEqual(core_demo.demo_store_mailboxes(), frozenset())
 
     def test_the_published_address_is_not_treated_as_a_login(self):
         """`is_demo_account` must keep meaning "a shared login".
@@ -589,15 +619,13 @@ class TestDemoStoreMailboxes(TestCase):
         Widening it would refuse a password change to any customer whose
         address happened to match the store's published one.
         """
-        from core import demo_account as module
-
         with mock.patch.object(
-            module,
+            core_demo,
             "demo_account_emails",
             return_value=frozenset({demo_account.RETAIL_EMAIL}),
         ):
             shopper = SimpleNamespace(email="hello@demo.grooveshop.space")
-            self.assertFalse(module.is_demo_account(shopper))
+            self.assertFalse(core_demo.is_demo_account(shopper))
 
 
 class TestRicherAccountDataset(TestCase):
@@ -651,7 +679,6 @@ class TestRicherAccountDataset(TestCase):
             assert len(voucher) <= 20, "AcsShipment.voucher_no is 20 wide"
 
     def test_in_flight_parcels_are_the_newest_so_tracking_stays_fresh(self):
-        from shipping.demo import FINAL_STATES
 
         newest_final = min(
             order.days_ago
@@ -705,11 +732,6 @@ class TestRicherAccountDataset(TestCase):
         )
 
     def test_five_notifications_some_read(self):
-        from notification.enum import (
-            NotificationCategoryEnum,
-            NotificationKindEnum,
-            NotificationTypeEnum,
-        )
 
         rows = demo_account.NOTIFICATIONS
         assert len(rows) == 5
@@ -729,7 +751,6 @@ class TestRicherAccountDataset(TestCase):
     def test_the_wholesale_business_is_clearly_fake_but_passes_the_checksum(
         self,
     ):
-        from b2b.validators import is_valid_greek_vat
 
         assert is_valid_greek_vat(demo_account.WHOLESALE_VAT_ID)
         assert set(demo_account.WHOLESALE_VAT_ID[:-1]) == {"9"}
@@ -766,17 +787,6 @@ def _no_pdf_engine():
 
 def _prepare_store():
     """Products, pay ways and the coupon the fixtures need."""
-    from djmoney.money import Money
-
-    from pay_way.enum.settlement import PaySettlement
-    from pay_way.factories import PayWayFactory
-    from pay_way.models import PayWay
-    from product.factories.product import ProductFactory
-    from promotion.enum import BenefitType
-    from promotion.factories.promotion import (
-        PromotionCodeFactory,
-        PromotionFactory,
-    )
 
     slugs = {
         slug
@@ -836,12 +846,10 @@ class TestSeededAccount:
 
     @staticmethod
     def _retail():
-        from django.contrib.auth import get_user_model
 
         return get_user_model().objects.get(email=demo_account.RETAIL_EMAIL)
 
     def test_the_shopper_has_fourteen_orders_in_their_states(self, seeded):
-        from order.models.order import Order
 
         assert seeded["orders"] == 14
         orders = Order.objects.filter(user=self._retail())
@@ -851,7 +859,6 @@ class TestSeededAccount:
         }
 
     def test_orders_total_what_the_shopper_owed(self, seeded):
-        from order.models.order import Order
 
         for order in Order.objects.filter(user=self._retail()):
             assert order.amount_due.amount > 0, order.pk
@@ -859,8 +866,6 @@ class TestSeededAccount:
             assert order._payment_consistency_errors() == {}
 
     def test_shipments_carry_the_state_events_and_tracking_number(self, seeded):
-        from shipping_acs.models import AcsShipment
-        from shipping_boxnow.models import BoxNowShipment
 
         rows = {r.days_ago: r for r in demo_account.ORDERS if r.shipment}
         acs = AcsShipment.objects.filter(order__user=self._retail())
@@ -889,8 +894,6 @@ class TestSeededAccount:
             assert shipment.events.count() >= 2
 
     def test_an_acs_voucher_collects_cash_only_on_a_cash_order(self, seeded):
-        from shipping_acs.enum.charge_type import AcsChargeType
-        from shipping_acs.models import AcsShipment
 
         for shipment in AcsShipment.objects.filter(order__user=self._retail()):
             assert shipment.charge_type == AcsChargeType.COD
@@ -907,8 +910,6 @@ class TestSeededAccount:
         up anything not polled in 15 minutes — so what is still in
         flight reports within the last day, and finished rows are
         terminal."""
-        from shipping_acs.models import AcsShipment
-        from shipping_boxnow.models import BoxNowShipment
 
         cutoff = timezone.now() - timedelta(
             days=django_settings.ACS_STALE_SHIPMENT_DAYS
@@ -921,8 +922,6 @@ class TestSeededAccount:
                     assert shipment.last_event_at <= timezone.now()
 
     def test_cyprus_address_and_order(self, seeded):
-        from order.models.order import Order
-        from user.models.address import UserAddress
 
         address = UserAddress.objects.get(
             user=self._retail(), country__alpha_2="CY"
@@ -933,7 +932,6 @@ class TestSeededAccount:
         assert order.shipping_kind == "pickup_point"
 
     def test_one_coupon_is_redeemed_and_priced_into_the_order(self, seeded):
-        from promotion.models.redemption import PromotionRedemption
 
         redemption = PromotionRedemption.objects.get(user=self._retail())
         assert redemption.code.code == "SAVE5"
@@ -942,8 +940,6 @@ class TestSeededAccount:
         assert redemption.order.metadata["promotions"][0]["code"] == "SAVE5"
 
     def test_the_account_is_silver(self, seeded):
-        from loyalty.models.transaction import PointsTransaction
-        from loyalty.services import LoyaltyService
 
         user = self._retail()
         user.refresh_from_db()
@@ -959,7 +955,6 @@ class TestSeededAccount:
         ).exists()
 
     def test_five_notifications_three_unread(self, seeded):
-        from notification.models import NotificationUser
 
         links = NotificationUser.objects.filter(user=self._retail())
         assert links.count() == 5
@@ -969,8 +964,6 @@ class TestSeededAccount:
             assert link.notification.get_translation("en").title
 
     def test_the_gift_card_is_part_spent_and_linked_to_its_order(self, seeded):
-        from giftcard.enum import GiftCardTransactionKind
-        from giftcard.models import GiftCard
 
         card = GiftCard.objects.get(code=demo_account.GIFT_CARD_CODE)
         assert card.balance.amount == demo_account.GIFT_CARD_BALANCE
@@ -985,20 +978,12 @@ class TestSeededAccount:
         """A receipt is a tax document AADE registers; a demo store issues
         none (``MYDATA_ENABLED`` stays off), so no order of the shopper
         carries one."""
-        from order.models.invoice import Invoice
 
         assert not Invoice.objects.filter(order__user=self._retail()).exists()
 
     def test_the_wholesale_account_is_an_approved_business_on_group_prices(
         self, seeded
     ):
-        from django.contrib.auth import get_user_model
-
-        from b2b.enum import BusinessProfileStatus
-        from b2b.models import BusinessProfile
-        from b2b.services import B2BPricingService
-        from order.models.invoice import Invoice
-        from order.models.order import Order
 
         buyer = get_user_model().objects.get(email=demo_account.B2B_EMAIL)
         profile = BusinessProfile.objects.get(user=buyer)
@@ -1027,11 +1012,6 @@ class TestSeededAccount:
         assert not Invoice.objects.filter(order__user=buyer).exists()
 
     def test_a_second_run_writes_nothing(self, seeded):
-        from loyalty.models.transaction import PointsTransaction
-        from notification.models import Notification
-        from order.models.invoice import Invoice
-        from order.models.order import Order
-        from shipping_acs.models import AcsShipment
 
         before = (
             Order.objects.count(),
@@ -1068,9 +1048,6 @@ class TestSeededAccount:
     ):
         """No mail, no dispatched task, no WebSocket push, no carrier,
         payment or myDATA request: every row is built directly."""
-        from unittest import mock
-
-        from django.core import mail
 
         _prepare_store()
         mail.outbox = []
@@ -1092,8 +1069,6 @@ class TestSeededAccount:
         assert callbacks == []
 
     def test_no_order_history_row_means_no_signal_fired(self, seeded):
-        from order.models.history import OrderHistory
-        from order.models.order import Order
 
         assert not OrderHistory.objects.filter(
             order__in=Order.objects.filter(user=self._retail())
@@ -1103,13 +1078,6 @@ class TestSeededAccount:
 @pytest.mark.django_db
 class TestARefundedOrderHasItsLedger:
     def test_a_refunded_demo_order_is_a_return_in_the_turnover(self):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from order.models.order import Order
-        from order.models.payment_transaction import PaymentTransaction
-        from order.reporting.turnover import figures
 
         _prepare_store()
         demo_account.seed_demo_account()
@@ -1128,7 +1096,6 @@ class TestARefundedOrderHasItsLedger:
         assert row.returns_gross > 0
 
     def test_seeding_again_writes_no_second_ledger(self):
-        from order.models.payment_transaction import PaymentTransaction
 
         _prepare_store()
         demo_account.seed_demo_account()
@@ -1152,14 +1119,6 @@ class TestResetRebuildsTheAccounts:
 
     @staticmethod
     def _counts():
-        from loyalty.models.transaction import PointsTransaction
-        from notification.models import Notification, NotificationUser
-        from order.models.invoice import Invoice
-        from order.models.order import Order
-        from order.models.payment_transaction import PaymentTransaction
-        from promotion.models.redemption import PromotionRedemption
-        from shipping_acs.models import AcsShipment
-        from shipping_boxnow.models import BoxNowShipment
 
         return {
             "orders": Order.objects.all_with_deleted().count(),
@@ -1176,7 +1135,6 @@ class TestResetRebuildsTheAccounts:
     def test_reset_converges_and_never_duplicates(
         self, django_capture_on_commit_callbacks
     ):
-        from django.core import mail
 
         _prepare_store()
         demo_account.seed_demo_account()
@@ -1197,11 +1155,6 @@ class TestResetRebuildsTheAccounts:
     def test_an_order_of_the_shared_account_with_a_ledger_is_wiped_too(self):
         """``PaymentTransaction.order`` is ``PROTECT``; the reset removes a
         ledger with the order it belongs to instead of aborting."""
-        from django.contrib.auth import get_user_model
-
-        from order.factories import PaymentTransactionFactory
-        from order.models.order import Order
-        from order.models.payment_transaction import PaymentTransaction
 
         _prepare_store()
         demo_account.seed_demo_account()
@@ -1218,11 +1171,6 @@ class TestResetRebuildsTheAccounts:
         ) == {"REFUNDED"}
 
     def test_a_visitors_changes_are_wiped_and_the_history_comes_back(self):
-        from django.contrib.auth import get_user_model
-
-        from notification.models import Notification, NotificationUser
-        from order.models.order import Order
-        from product.models import Product, ProductReview
 
         _prepare_store()
         demo_account.seed_demo_account()
@@ -1257,10 +1205,6 @@ class TestResetRebuildsTheAccounts:
         """``Invoice.order`` is PROTECT, so the wipe removes any receipt a
         demo order carries (an earlier seed issued some) before the order
         goes — the row and its PDF."""
-        from order.accounting.invoicing import generate_invoice
-        from order.models.invoice import Invoice
-        from order.models.order import Order
-        from tests.utils.mydata import issuable, mydata_enabled
 
         _prepare_store()
         demo_account.seed_demo_account()
@@ -1283,7 +1227,6 @@ class TestResetRebuildsTheAccounts:
         assert not any(storage.exists(path) for path in paths)
 
     def test_the_part_spent_card_stays_part_spent_without_ledger_growth(self):
-        from giftcard.models import GiftCard
 
         _prepare_store()
         demo_account.seed_demo_account()
@@ -1299,8 +1242,6 @@ class TestResetRebuildsTheAccounts:
         assert card.transactions.filter(order__isnull=False).count() == 1
 
     def test_the_wholesale_profile_survives_the_reset(self):
-        from b2b.models import BusinessProfile
-        from order.models.order import Order
 
         _prepare_store()
         demo_account.seed_demo_account()
@@ -1322,13 +1263,6 @@ class TestResetRebuildsTheAccounts:
         """``seed_demo_store`` and the nightly task must converge: the
         step runs the reset, so an order an older dataset wrote (no
         carrier row, no invoice) is rebuilt rather than kept."""
-        from django.contrib.auth import get_user_model
-
-        from devtools import demo_store
-        from order.enum.status import OrderStatus, PaymentStatus
-        from order.factories.order import OrderFactory
-        from order.models.order import Order
-        from shipping_acs.models import AcsShipment
 
         _prepare_store()
         retail = get_user_model().objects.create(
@@ -1357,7 +1291,6 @@ class TestResetRebuildsTheAccounts:
         )
 
     def test_a_demo_login_still_works_after_the_reset(self):
-        from django.contrib.auth import get_user_model
 
         _prepare_store()
         demo_account.seed_demo_account()
@@ -1389,10 +1322,6 @@ class TestDemoShipmentsAreNeverSwept:
             yield
 
     def test_the_manager_hides_fixtures_and_keeps_real_rows(self):
-        from shipping_acs.factories import AcsShipmentFactory
-        from shipping_acs.models import AcsShipment
-        from shipping_boxnow.factories import BoxNowShipmentFactory
-        from shipping_boxnow.models import BoxNowShipment
 
         real_acs = AcsShipmentFactory(with_voucher=True)
         real_box = BoxNowShipmentFactory(with_parcel=True)
@@ -1402,12 +1331,6 @@ class TestDemoShipmentsAreNeverSwept:
         assert list(BoxNowShipment.objects.real()) == [real_box]
 
     def test_the_acs_poll_batch_skips_them(self):
-        from order.enum.status import OrderStatus
-        from order.factories import OrderFactory
-        from shipping_acs import tasks
-        from shipping_acs.factories import AcsShipmentFactory
-        from shipping_acs.models import AcsShipment
-
         # An open order: the batch also skips a finished one, and
         # OrderFactory picks its status at random.
         real = AcsShipmentFactory(
@@ -1419,18 +1342,14 @@ class TestDemoShipmentsAreNeverSwept:
         with (
             mock.patch("shipping_acs.config.is_configured", return_value=True),
             mock.patch.object(
-                tasks.poll_acs_tracking_one, "apply_async"
+                acs_tasks.poll_acs_tracking_one, "apply_async"
             ) as one,
         ):
-            tasks.poll_acs_tracking_batch()
+            acs_tasks.poll_acs_tracking_batch()
 
         assert [c.kwargs["args"] for c in one.call_args_list] == [[real.pk]]
 
     def test_the_boxnow_poll_batch_skips_them(self):
-        from shipping_boxnow import tasks
-        from shipping_boxnow.factories import BoxNowShipmentFactory
-        from shipping_boxnow.models import BoxNowShipment
-
         real = BoxNowShipmentFactory(with_parcel=True)
         BoxNowShipment.objects.update(last_polled_at=None)
 
@@ -1439,10 +1358,10 @@ class TestDemoShipmentsAreNeverSwept:
                 "shipping_boxnow.services.is_configured", return_value=True
             ),
             mock.patch.object(
-                tasks.poll_boxnow_tracking_one, "apply_async"
+                boxnow_tasks.poll_boxnow_tracking_one, "apply_async"
             ) as one,
         ):
-            tasks.poll_boxnow_tracking_batch()
+            boxnow_tasks.poll_boxnow_tracking_batch()
 
         ids = [
             (c.kwargs.get("args") or c.args[0])[0] for c in one.call_args_list
@@ -1450,15 +1369,11 @@ class TestDemoShipmentsAreNeverSwept:
         assert ids == [real.pk]
 
     def test_the_stale_alert_never_claims_them(self):
-        from shipping_acs import tasks
-        from shipping_acs.factories import AcsShipmentFactory
-        from shipping_acs.models import AcsShipment
-
         real = AcsShipmentFactory(with_voucher=True)
         long_ago = timezone.now() - timedelta(days=30)
         AcsShipment.objects.update(last_event_at=long_ago)
 
-        tasks.check_stale_acs_shipments()
+        acs_tasks.check_stale_acs_shipments()
 
         flagged = set(
             AcsShipment.objects.filter(stale_alert_sent=True).values_list(
@@ -1471,11 +1386,6 @@ class TestDemoShipmentsAreNeverSwept:
         ).exists()
 
     def test_the_unremitted_cod_alert_skips_them(self):
-        from shipping_acs import tasks
-        from shipping_acs.enum.charge_type import AcsChargeType
-        from shipping_acs.factories import AcsShipmentFactory
-        from shipping_acs.models import AcsShipment
-
         assert AcsShipment.objects.filter(
             metadata__has_key="demo_seed",
             shipment_state="delivered",
@@ -1491,19 +1401,15 @@ class TestDemoShipmentsAreNeverSwept:
             delivery_date=long_ago,
         )
 
-        rows = tasks._unremitted_cod_rows(older_than_days=1)
+        rows = acs_tasks._unremitted_cod_rows(older_than_days=1)
 
         assert [row["voucher_no"] for row in rows] == [real.voucher_no]
 
     def test_the_unprinted_label_alert_skips_them(self):
-        from shipping_acs import tasks
-        from shipping_acs.factories import AcsShipmentFactory
-        from shipping_acs.models import AcsShipment
-
         AcsShipment.objects.update(label_printed_at=None)
         real = AcsShipmentFactory(with_voucher=True)
 
-        rows = tasks._unprinted_rows()
+        rows = acs_tasks._unprinted_rows()
 
         assert [row["voucher_no"] for row in rows] == [real.voucher_no]
 
@@ -1535,10 +1441,6 @@ class TestResetIsSilent:
     def test_reset_sends_no_mail_dispatches_nothing_leaves_no_residue(
         self, settings, django_capture_on_commit_callbacks
     ):
-        from django.core import mail
-
-        from order.models.history import OrderHistory
-        from order.models.order import Order
 
         self._catalogue()
         demo_account.seed_demo_account()
@@ -1563,7 +1465,6 @@ class TestResetIsSilent:
         assert not OrderHistory.objects.filter(order__in=orders).exists()
 
     def test_fixtures_are_internally_consistent(self, settings):
-        from order.models.order import Order
 
         self._catalogue()
         demo_account.seed_demo_account()
@@ -1599,11 +1500,6 @@ class TestGuestCheckoutsAreCleared:
 
     @staticmethod
     def _guest_order_holding_stock():
-        from order.enum.status import OrderStatus, PaymentStatus
-        from order.factories.order import OrderFactory
-        from order.inventory.stock import StockManager
-        from order.models.stock_reservation import StockReservation
-        from product.factories.product import ProductFactory
 
         # Outside the seeded catalogue, so ``_restore_demo_stock`` cannot
         # be what puts the stock back.
@@ -1634,9 +1530,6 @@ class TestGuestCheckoutsAreCleared:
     def test_the_guest_order_goes_and_its_stock_comes_back(
         self, settings, django_capture_on_commit_callbacks
     ):
-        from django.core import mail
-
-        from order.models.order import Order
 
         order, product, reservation = self._guest_order_holding_stock()
         product.refresh_from_db()
@@ -1675,13 +1568,6 @@ class TestGuestCheckoutsAreCleared:
         """A guest who bought the last units leaves the product at 0; the
         reset puts them back WITHOUT the 0 → positive save that fires
         ``product_back_in_stock`` (restock emails to every subscriber)."""
-        from django.core import mail
-
-        from order.enum.status import OrderStatus, PaymentStatus
-        from order.factories.order import OrderFactory
-        from order.inventory.stock import StockManager
-        from order.models.stock_log import StockLog
-        from product.factories.product import ProductFactory
 
         product = ProductFactory(
             slug=f"sold-out-{uuid.uuid4().hex[:8]}",
@@ -1720,10 +1606,6 @@ class TestGuestCheckoutsAreCleared:
     def test_a_guest_order_with_a_payment_ledger_is_cleared_too(self):
         """``PaymentTransaction.order`` is ``PROTECT``: a ledger the reset
         did not remove first would abort the nightly job."""
-        from order.enum.payment_transaction import PaymentTransactionKind
-        from order.factories import PaymentTransactionFactory
-        from order.models.order import Order
-        from order.models.payment_transaction import PaymentTransaction
 
         order, _product, _reservation = self._guest_order_holding_stock()
         charge = PaymentTransactionFactory(order=order)
@@ -1745,11 +1627,6 @@ class TestGuestCheckoutsAreCleared:
         """``RetailCredit`` is ``PROTECT`` towards the order, the receipt
         and the refund: prod demo CRD-2026-000001..3 aborted the nightly
         reset with ``ProtectedError`` from 2026-10-14 on."""
-        from order.enum.payment_transaction import PaymentTransactionKind
-        from order.factories import PaymentTransactionFactory
-        from order.models import Invoice, RetailCredit
-        from order.models.order import Order
-        from order.models.payment_transaction import PaymentTransaction
 
         order, _product, _reservation = self._guest_order_holding_stock()
         charge = PaymentTransactionFactory(order=order)
@@ -1779,7 +1656,6 @@ class TestGuestCheckoutsAreCleared:
         assert not PaymentTransaction.objects.filter(order_id=order.pk).exists()
 
     def test_an_order_placed_after_the_run_began_is_kept(self):
-        from order.models.order import Order
 
         order, _product, _reservation = self._guest_order_holding_stock()
 
@@ -1790,7 +1666,6 @@ class TestGuestCheckoutsAreCleared:
         assert Order.objects.filter(pk=order.pk).exists()
 
     def test_refuses_to_run_on_a_store_that_is_not_a_demo(self):
-        from order.models.order import Order
 
         order, _product, _reservation = self._guest_order_holding_stock()
 
@@ -1804,7 +1679,6 @@ class TestGuestCheckoutsAreCleared:
 
     def test_the_demo_check_reads_the_tenant_flag(self):
         """The guard itself: a non-demo, non-public schema is refused."""
-        from devtools.demo_store import _current_tenant_is_demo
 
         # The test database has no Tenant row flagged ``is_demo`` for
         # whatever schema it runs in.
@@ -1826,7 +1700,6 @@ class TestDemoGiftCardIsRestored:
 
     @staticmethod
     def _seeded_card():
-        from giftcard.models import GiftCard
 
         TestResetIsSilent._catalogue()
         demo_account.seed_demo_account()
@@ -1836,10 +1709,6 @@ class TestDemoGiftCardIsRestored:
     def _spend(card, amount: str):
         """What a guest checkout leaves: a REDEEM row on a guest order
         that the reset then deletes."""
-        from giftcard.enum import GiftCardTransactionKind
-        from giftcard.models import GiftCardTransaction
-        from order.enum.status import OrderStatus, PaymentStatus
-        from order.factories.order import OrderFactory
 
         order = OrderFactory(
             user=None,
@@ -1858,16 +1727,12 @@ class TestDemoGiftCardIsRestored:
 
     @staticmethod
     def _ledger_sum(card):
-        from django.db.models import Sum
 
         return card.transactions.aggregate(total=Sum("amount"))["total"]
 
     def test_a_spent_card_is_back_to_its_issued_balance(
         self, django_capture_on_commit_callbacks
     ):
-        from django.core import mail
-
-        from giftcard.enum import GiftCardStatus, GiftCardTransactionKind
 
         card = self._seeded_card()
         order = self._spend(card, "10.00")
@@ -1906,9 +1771,6 @@ class TestDemoGiftCardIsRestored:
         dispatched.assert_not_called()
 
     def test_a_disabled_and_expired_card_is_active_again(self):
-        from giftcard.enum import GiftCardStatus
-        from giftcard.models import GiftCard
-        from giftcard.services import GiftCardService
 
         card = self._seeded_card()
         GiftCard.objects.filter(pk=card.pk).update(
@@ -1930,7 +1792,6 @@ class TestDemoGiftCardIsRestored:
         assert card.is_redeemable
 
     def test_an_untouched_card_gets_no_ledger_row(self):
-        from giftcard.enum import GiftCardTransactionKind
 
         card = self._seeded_card()
 
@@ -1943,9 +1804,6 @@ class TestDemoGiftCardIsRestored:
         assert self._ledger_sum(card) == demo_account.GIFT_CARD_BALANCE
 
     def test_a_card_the_seed_did_not_issue_is_left_alone(self):
-        from djmoney.money import Money
-
-        from giftcard.services import GiftCardService
 
         self._seeded_card()
         bought = GiftCardService.issue(Money("30.00", "EUR"))
@@ -1979,7 +1837,6 @@ class TestSavedAddressesCanCheckOut(TestCase):
     to delivery» do nothing for both demo accounts (2026-10-16)."""
 
     def test_every_row_names_a_seeded_region_of_its_country(self):
-        from region.models import Region
 
         for row in demo_account.ADDRESSES:
             assert Region.objects.filter(
@@ -1987,14 +1844,12 @@ class TestSavedAddressesCanCheckOut(TestCase):
             ).exists(), row
 
     def test_the_phone_is_a_valid_mobile_of_the_country(self):
-        import phonenumbers
 
         for country in {row.country for row in demo_account.ADDRESSES}:
             number = phonenumbers.parse(demo_account._demo_phone(country))
             assert phonenumbers.is_valid_number_for_region(number, country)
 
     def test_seeded_addresses_carry_both(self):
-        from user.factories.account import UserAccountFactory
 
         user = UserAccountFactory()
         demo_account._seed_addresses(user)
@@ -2013,7 +1868,7 @@ class TestPriceHistoryUpkeep(TestCase):
     def test_a_rebuild_purges_the_caches(self):
         with (
             mock.patch(
-                "devtools.demo_price_history.seed_price_history",
+                "devtools.demo_account.seed_price_history",
                 return_value={"rebuilt": 2, "unchanged": 10},
             ),
             mock.patch(
@@ -2033,7 +1888,7 @@ class TestPriceHistoryUpkeep(TestCase):
     def test_a_correct_history_purges_nothing(self):
         with (
             mock.patch(
-                "devtools.demo_price_history.seed_price_history",
+                "devtools.demo_account.seed_price_history",
                 return_value={"unchanged": 12},
             ),
             mock.patch("devtools.demo_store.purge_caches") as purge,
@@ -2058,11 +1913,6 @@ class TestStockRestoreReachesSearchAndCaches:
     @pytest.fixture
     def watched(self, settings, django_capture_on_commit_callbacks):
         """Run a restore; what it reindexed, marked stale and announced."""
-        from django.core.cache import cache
-        from django.test import override_settings
-
-        from builder import data_purge
-        from product.signals import product_back_in_stock
 
         def run(restore):
             settings.DISABLE_CACHE = False
@@ -2101,7 +1951,6 @@ class TestStockRestoreReachesSearchAndCaches:
         return run
 
     def _on_a_page(self, product):
-        from builder.models import BuilderReference, ReferenceKind
 
         BuilderReference.objects.create(
             kind=ReferenceKind.PRODUCT,
@@ -2111,7 +1960,6 @@ class TestStockRestoreReachesSearchAndCaches:
         )
 
     def _assert_reached(self, seen, product):
-        from product.models.product import ProductTranslation
 
         translations = ProductTranslation.objects.filter(master=product)
         assert set(seen.documents) == set(
@@ -2128,7 +1976,6 @@ class TestStockRestoreReachesSearchAndCaches:
         seen.back_in_stock.assert_not_called()
 
     def test_a_sold_out_catalogue_product_comes_back_everywhere(self, watched):
-        from product.factories.product import ProductFactory
 
         row = next(row for row in PRODUCTS if row.stock > 0)
         sold_out = ProductFactory(
@@ -2145,7 +1992,6 @@ class TestStockRestoreReachesSearchAndCaches:
     def test_a_product_a_wiped_guest_order_sold_out_comes_back_everywhere(
         self, watched
     ):
-        from product.models.product import Product
 
         product = TestGuestCheckoutsAreCleared._guest_order_holding_stock()[1]
         # The guest bought the last units.
@@ -2161,7 +2007,6 @@ class TestStockRestoreReachesSearchAndCaches:
         self._assert_reached(seen, product)
 
     def test_a_product_already_in_line_is_left_alone(self, watched):
-        from product.factories.product import ProductFactory
 
         row = next(row for row in PRODUCTS if row.stock > 0)
         ProductFactory(

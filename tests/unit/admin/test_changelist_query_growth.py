@@ -347,6 +347,7 @@ BUILDERS: dict[str, Callable[[], object]] = {
 }
 
 EXEMPT: dict[str, str] = {
+    "builder.BrandGuide": "one row per store, a database singleton",
     "order.InvoiceCounter": "one row per numbering series",
     "order.CreditCounter": "one row per numbering series",
     "recommendation.RecommendationSlot": "one row per surface, seeded",

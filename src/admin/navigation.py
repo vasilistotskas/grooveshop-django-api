@@ -404,6 +404,7 @@ def store_sidebar(request: Any) -> list[Item]:
                 "web",
                 [
                     page("builder.BuilderDocument", _("Builder documents")),
+                    page("builder.BrandGuide", _("Brand guide")),
                     page("builder.BuilderRelease", _("Releases")),
                     page(
                         "builder.BuilderScheduledPublish",

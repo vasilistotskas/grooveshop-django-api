@@ -577,6 +577,8 @@ NOT_PERSONAL: dict[str, str] = {
         "extra_settings.Setting",
         "texts.TextOverride",
         "texts.HistoricalTextOverride",
+        "builder.BrandGuide",
+        "builder.HistoricalBrandGuide",
         "emails.EmailSwitch",
         "emails.HistoricalEmailSwitch",
         "allauth_idp_oidc.Client",

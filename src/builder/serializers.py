@@ -21,10 +21,12 @@ from builder.models import (
     BuilderScheduledPublish,
     BuilderVersion,
     DocumentKind,
+    FormOfAddress,
     VersionKind,
 )
 from builder.services import release_documents, staff_summary
 from core.api.url_field import WebURLField
+from tenant.staff_actors import UnknownActor
 
 
 class StaffSerializer(serializers.Serializer):
@@ -677,6 +679,80 @@ class LinkLabelsResponseSerializer(serializers.Serializer):
     content_page = serializers.DictField(
         child=LinkLabelSerializer(), required=False
     )
+
+
+class BrandGuideLanguageSerializer(serializers.Serializer):
+    about = serializers.CharField(required=False, allow_blank=True, default="")
+    tone = serializers.CharField(required=False, allow_blank=True, default="")
+    avoid = serializers.CharField(required=False, allow_blank=True, default="")
+    examples = serializers.ListField(
+        child=serializers.CharField(allow_blank=True),
+        required=False,
+        default=list,
+    )
+
+
+class BrandGuideLanguageEntrySerializer(serializers.Serializer):
+    """One language of a saved guide, every key always present."""
+
+    about = serializers.CharField(allow_blank=True)
+    tone = serializers.CharField(allow_blank=True)
+    avoid = serializers.CharField(allow_blank=True)
+    examples = serializers.ListField(child=serializers.CharField())
+
+
+class BrandGuideLimitsSerializer(serializers.Serializer):
+    max_about_length = serializers.IntegerField()
+    max_tone_length = serializers.IntegerField()
+    max_avoid_length = serializers.IntegerField()
+    max_examples = serializers.IntegerField()
+    max_example_length = serializers.IntegerField()
+    max_never_translate = serializers.IntegerField()
+    max_never_translate_length = serializers.IntegerField()
+
+
+class BrandGuideSerializer(serializers.Serializer):
+    revision = serializers.IntegerField()
+    form_of_address = serializers.ChoiceField(choices=FormOfAddress.choices)
+    never_translate = serializers.ListField(child=serializers.CharField())
+    languages = serializers.DictField(child=BrandGuideLanguageEntrySerializer())
+    served_languages = serializers.ListField(child=serializers.CharField())
+    limits = BrandGuideLimitsSerializer()
+    updated_at = serializers.DateTimeField(allow_null=True)
+    updated_by = StaffSerializer(allow_null=True)
+
+
+class BrandGuideWriteSerializer(serializers.Serializer):
+    form_of_address = serializers.ChoiceField(choices=FormOfAddress.choices)
+    never_translate = serializers.ListField(
+        child=serializers.CharField(), required=False, default=list
+    )
+    languages = serializers.DictField(
+        child=BrandGuideLanguageSerializer(),
+        help_text=(
+            "Guidance by language code. Every language in "
+            "`servedLanguages` needs a non-blank `tone` (400 "
+            "`tone_required`); for any other supported language it is "
+            "optional."
+        ),
+    )
+
+
+class BrandGuideHistoryEntrySerializer(serializers.Serializer):
+    id = serializers.IntegerField(source="history_id")
+    revision = serializers.IntegerField()
+    updated_at = serializers.DateTimeField(source="history_date")
+    updated_by = serializers.SerializerMethodField()
+
+    @extend_schema_field(StaffSerializer(allow_null=True))
+    def get_updated_by(self, obj: Any) -> dict[str, Any] | None:
+        staff_by_id: dict[int, Any] | None = self.context.get("staff_by_id")
+        if staff_by_id is not None:
+            uid = obj.history_user_id
+            if uid is None:
+                return None
+            return staff_summary(staff_by_id.get(uid) or UnknownActor(uid))
+        return staff_summary(obj.history_user)
 
 
 class LinkTargetsResponseSerializer(serializers.Serializer):

@@ -16,6 +16,7 @@ from unfold.decorators import action
 from admin.base import BaseModelAdmin
 from builder import scheduling
 from builder.models import (
+    BrandGuide,
     BuilderDocument,
     BuilderReference,
     BuilderRelease,
@@ -128,3 +129,24 @@ class BuilderScheduledPublishAdmin(ReadOnlyAdmin):
             messages.SUCCESS,
         )
         return redirect(request.get_full_path())
+
+
+@admin.register(BrandGuide)
+class BrandGuideAdmin(ReadOnlyAdmin):
+    """The store's brand guide, view only.
+
+    The editor (``/_builder``) owns the form, the history and restore;
+    every write goes through ``builder.brand_guide``.
+    """
+
+    list_display = ("form_of_address", "revision", "updated_at")
+    readonly_fields = (
+        "form_of_address",
+        "never_translate",
+        "languages",
+        "revision",
+        "updated_by_staff",
+        "created_at",
+        "updated_at",
+    )
+    exclude = ("updated_by_staff_id",)

@@ -2577,6 +2577,15 @@ msgstr "Brand"
 msgid "Brand assets shown on the storefront's checkout shipping picker and the order summary. ``Logo`` is used for home-delivery rows and as the fallback for pickup-point rows. ``Pickup-point logo`` is optional — set it only when you want the locker card to look different from the home-delivery card for the same carrier (e.g. an ACS Smartpoint locker illustration vs the ACS courier mark). PNG/JPG/SVG. When both are blank the storefront renders its bundled default for the carrier."
 msgstr "Brand assets shown on the storefront's checkout shipping picker and the order summary. ``Logo`` is used for home-delivery rows and as the fallback for pickup-point rows. ``Pickup-point logo`` is optional — set it only when you want the locker card to look different from the home-delivery card for the same carrier (e.g. an ACS Smartpoint locker illustration vs the ACS courier mark). PNG/JPG/SVG. When both are blank the storefront renders its bundled default for the carrier."
 
+msgid "Brand guide"
+msgstr "Brand guide"
+
+msgid "Brand guide payload must be an object."
+msgstr "Brand guide payload must be an object."
+
+msgid "Brand guides"
+msgstr "Brand guides"
+
 msgid "Branding"
 msgstr "Branding"
 
@@ -4696,6 +4705,9 @@ msgstr "Duplicate attachment."
 msgid "Duplicate category IDs are not allowed."
 msgstr "Duplicate category IDs are not allowed."
 
+msgid "Duplicate never-translate term."
+msgstr "Duplicate never-translate term."
+
 msgid "Duplicate the promotion"
 msgstr "Duplicate the promotion"
 
@@ -4714,6 +4726,20 @@ msgstr "Each code works once, and they are not shown again. Keep them somewhere 
 
 msgid "Each email type may appear once."
 msgstr "Each email type may appear once."
+
+#, python-format
+msgid "Each example may be at most %(limit)s characters."
+msgstr "Each example may be at most %(limit)s characters."
+
+msgid "Each example must be text."
+msgstr "Each example must be text."
+
+#, python-format
+msgid "Each never-translate term may be at most %(limit)s characters."
+msgstr "Each never-translate term may be at most %(limit)s characters."
+
+msgid "Each never-translate term must be text."
+msgstr "Each never-translate term must be text."
 
 msgid "Each part of a domain is 1 to 63 letters, digits or hyphens and neither starts nor ends with a hyphen."
 msgstr "Each part of a domain is 1 to 63 letters, digits or hyphens and neither starts nor ends with a hyphen."
@@ -5143,6 +5169,9 @@ msgstr "Every type@version used, for the catalogue usage gate."
 
 msgid "Exactly what the order costs."
 msgstr "Exactly what the order costs."
+
+msgid "Examples must be a list of strings."
+msgstr "Examples must be a list of strings."
 
 msgid "Exciting new features based on user feedback"
 msgstr "Exciting new features based on user feedback"
@@ -6635,6 +6664,16 @@ msgstr "For your staff only, never shown to shoppers (e.g. 'Greece', 'Greek isla
 msgid "Forgotten your password or username?"
 msgstr "Forgotten your password or username?"
 
+msgid "Form of address"
+msgstr "Form of address"
+
+#, python-format
+msgid "Form of address must be one of: %(choices)s."
+msgstr "Form of address must be one of: %(choices)s."
+
+msgid "Formal"
+msgstr "Formal"
+
 msgid "Format"
 msgstr "Format"
 
@@ -7655,6 +7694,9 @@ msgstr "Id of the platform staff member who added it by hand (public schema, not
 msgid "Id of the platform staff member who last saved the draft (public schema, not a store user)."
 msgstr "Id of the platform staff member who last saved the draft (public schema, not a store user)."
 
+msgid "Id of the platform staff member who last saved this guide (public schema, not a store user). Read it through ``updated_by_staff``."
+msgstr "Id of the platform staff member who last saved this guide (public schema, not a store user). Read it through ``updated_by_staff``."
+
 msgid "Id of the platform staff member who last saved this text (public schema, not a store user). Read it through ``updated_by_staff``."
 msgstr "Id of the platform staff member who last saved this text (public schema, not a store user). Read it through ``updated_by_staff``."
 
@@ -7865,6 +7907,9 @@ msgstr "Infected"
 
 msgid "Info"
 msgstr "Info"
+
+msgid "Informal"
+msgstr "Informal"
 
 msgid "Informational only — the line values are already net of the allocation, so this never enters the total arithmetic."
 msgstr "Informational only — the line values are already net of the allocation, so this never enters the total arithmetic."
@@ -8171,11 +8216,20 @@ msgstr "Language code for translations (el, en)"
 msgid "Language code to filter results (e.g., 'en', 'el'). If not provided, searches all languages."
 msgstr "Language code to filter results (e.g., 'en', 'el'). If not provided, searches all languages."
 
+msgid "Language guidance must be an object."
+msgstr "Language guidance must be an object."
+
 msgid "Language the subscription was made in; its emails use it."
 msgstr "Language the subscription was made in; its emails use it."
 
 msgid "Language-independent identifier of the payment method. The storefront resolves its label from this key, so it never depends on which languages the store has translated."
 msgstr "Language-independent identifier of the payment method. The storefront resolves its label from this key, so it never depends on which languages the store has translated."
+
+msgid "Languages"
+msgstr "Languages"
+
+msgid "Languages must be an object keyed by language code."
+msgstr "Languages must be an object keyed by language code."
 
 msgid "Last 12 months"
 msgstr "Last 12 months"
@@ -8886,6 +8940,10 @@ msgstr "Maximum total hits for pagination (maxTotalHits)"
 msgid "Maximum values per facet (maxValuesPerFacet)"
 msgstr "Maximum values per facet (maxValuesPerFacet)"
 
+#, python-format
+msgid "May be at most %(limit)s characters."
+msgstr "May be at most %(limit)s characters."
+
 msgid "Media"
 msgstr "Media"
 
@@ -9109,6 +9167,9 @@ msgstr "Movement of goods"
 msgid "Moves with every change of the draft; a save names the revision it was made against (If-Match)."
 msgstr "Moves with every change of the draft; a save names the revision it was made against (If-Match)."
 
+msgid "Moves with every change; a save or restore names the revision it was made against (If-Match)."
+msgstr "Moves with every change; a save or restore names the revision it was made against (If-Match)."
+
 msgid "Multipart child voucher numbers, last create-voucher response, last error envelope, cached POD URL."
 msgstr "Multipart child voucher numbers, last create-voucher response, last error envelope, cached POD URL."
 
@@ -9240,6 +9301,15 @@ msgstr "Never counted or discounted by this promotion, whatever the target scope
 
 msgid "Never suspend, reactivate or destroy this tenant through admin actions, the platform API or automation."
 msgstr "Never suspend, reactivate or destroy this tenant through admin actions, the platform API or automation."
+
+msgid "Never translate"
+msgstr "Never translate"
+
+msgid "Never-translate terms may not be empty."
+msgstr "Never-translate terms may not be empty."
+
+msgid "Never-translate terms must be a list of strings."
+msgstr "Never-translate terms must be a list of strings."
 
 msgid "New"
 msgstr "New"
@@ -10994,6 +11064,9 @@ msgstr "Pending submission"
 msgid "Per-customer Usage Limit"
 msgstr "Per-customer Usage Limit"
 
+msgid "Per-language guidance: {lang: {about, tone, avoid, examples}}."
+msgstr "Per-language guidance: {lang: {about, tone, avoid, examples}}."
+
 msgid "Per-promotion breakdown of promotion_discount: one entry per offer that actually took money off, with the coupon code that earned it when there was one. The storefront needs this to tell the shopper WHICH offers applied, and to show a coupon its OWN amount instead of the cart total."
 msgstr "Per-promotion breakdown of promotion_discount: one entry per offer that actually took money off, with the coupon code that earned it when there was one. The storefront needs this to tell the shopper WHICH offers applied, and to show a coupon its OWN amount instead of the cart total."
 
@@ -12665,6 +12738,10 @@ msgstr "Restored"
 msgid "Restored from"
 msgstr "Restored from"
 
+#, python-format
+msgid "Restored from revision %(revision)s"
+msgstr "Restored from revision %(revision)s"
+
 msgid "Restored."
 msgstr "Restored."
 
@@ -12871,6 +12948,9 @@ msgstr "Reviews"
 
 msgid "Reviews to approve"
 msgstr "Reviews to approve"
+
+msgid "Revision"
+msgstr "Revision"
 
 msgid "Revisions"
 msgstr "Revisions"
@@ -13946,6 +14026,9 @@ msgstr "Some of what these figures need is not recorded: goods sold without a co
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."
 msgstr "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."
 
+msgid "Someone else changed the brand guide since you opened it."
+msgstr "Someone else changed the brand guide since you opened it."
+
 msgid "Someone else changed this document since you opened it."
 msgstr "Someone else changed this document since you opened it."
 
@@ -14766,6 +14849,9 @@ msgstr "Tenants"
 
 msgid "Term ended"
 msgstr "Term ended"
+
+msgid "Terms (brand names, product lines) kept verbatim across languages."
+msgstr "Terms (brand names, product lines) kept verbatim across languages."
 
 msgid "Test send"
 msgstr "Test send"
@@ -15745,6 +15831,9 @@ msgstr "There is no pending refund of this order to retry."
 msgid "There is no store here."
 msgstr "There is no store here."
 
+msgid "There is no such brand guide version."
+msgstr "There is no such brand guide version."
+
 msgid "There is no such document."
 msgstr "There is no such document."
 
@@ -15852,6 +15941,9 @@ msgstr "This export has expired."
 
 msgid "This field is required"
 msgstr "This field is required"
+
+msgid "This field must be text."
+msgstr "This field must be text."
 
 msgid "This file cannot be used."
 msgstr "This file cannot be used."
@@ -16236,6 +16328,9 @@ msgstr "Token has exceeded its maximum lifetime. Please log in again."
 msgid "Token hash"
 msgstr "Token hash"
 
+msgid "Tone is required for every language the store serves."
+msgstr "Tone is required for every language the store serves."
+
 msgid "Too many failed sign-in attempts. Try again later."
 msgstr "Too many failed sign-in attempts. Try again later."
 
@@ -16545,6 +16640,13 @@ msgstr "Unknown cache surface: %(code)s"
 msgid "Unknown carrier"
 msgstr "Unknown carrier"
 
+msgid "Unknown field."
+msgstr "Unknown field."
+
+#, python-format
+msgid "Unknown field: %(name)s."
+msgstr "Unknown field: %(name)s."
+
 msgid "Unknown gift card code."
 msgstr "Unknown gift card code."
 
@@ -16700,6 +16802,9 @@ msgstr "Update the status of an existing order. CANCELED is refused: cancel an o
 
 msgid "Update the status of an order"
 msgstr "Update the status of an order"
+
+msgid "Updated"
+msgstr "Updated"
 
 msgid "Updated At"
 msgstr "Updated At"
@@ -17597,6 +17702,9 @@ msgstr "Where things are used"
 msgid "Where you looked for a voucher of this order at ACS. Kept on the order."
 msgstr "Where you looked for a voucher of this order at ACS. Kept on the order."
 
+msgid "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
+msgstr "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
+
 msgid "Whether a live promotion waives the shipping cost"
 msgstr "Whether a live promotion waives the shipping cost"
 
@@ -17896,6 +18004,14 @@ msgstr "You have used all your test emails for this hour. Try again later."
 
 msgid "You left something behind"
 msgstr "You left something behind"
+
+#, python-format
+msgid "You may list at most %(limit)s never-translate terms."
+msgstr "You may list at most %(limit)s never-translate terms."
+
+#, python-format
+msgid "You may provide at most %(limit)s examples."
+msgstr "You may provide at most %(limit)s examples."
 
 msgid "You might also like"
 msgstr "You might also like"

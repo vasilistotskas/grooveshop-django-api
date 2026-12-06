@@ -465,6 +465,11 @@ class TestEveryErrorStatusIsTyped:
             ("post", "/api/v1/builder/media/import"),
             ("patch", "/api/v1/builder/media/{id}"),
             ("delete", "/api/v1/builder/media/{id}"),
+            ("put", "/api/v1/builder/brand-guide"),
+            (
+                "post",
+                "/api/v1/builder/brand-guide/history/{history_id}/restore",
+            ),
         }
 
     def test_every_operation_with_if_match_declares_both_refusals(

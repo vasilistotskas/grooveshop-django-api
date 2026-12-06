@@ -54,7 +54,8 @@ from order.accounting.chargebacks import (
 from order.accounting.invoicing import (
     ReceiptNotIssuable,
     generate_invoice,
-    receipt_issuable,
+    receipt_blockers,
+    receipt_refusal,
 )
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.admin.document_urls import (
@@ -2311,47 +2312,28 @@ class OrderAdmin(BaseModelAdmin):
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        if not receipt_issuable(order):
+        existing = Invoice.objects.filter(order=order).first()
+        if (why := receipt_refusal(order, existing)) is not None:
+            messages.warning(request, why)
+            return hx_redirect(self._order_change_url(object_id))
+
+        if existing is None and (blockers := receipt_blockers(order)):
+            from order.tasks.fiscal import set_receipt_deferred
+
+            set_receipt_deferred(order.id, True)
             messages.warning(
                 request,
                 _(
-                    "A retail receipt is issued for a receipt order once it "
-                    "has shipped. Order #%(order_id)s is %(doc)s, status "
-                    "%(status)s."
+                    "The receipt of order #%(order_id)s is deferred: it "
+                    "waits for %(blockers)s to be settled, and is "
+                    "issued by itself once it is."
                 )
                 % {
                     "order_id": order.id,
-                    "doc": order.get_document_type_display(),
-                    "status": order.get_status_display(),
+                    "blockers": blockers,
                 },
             )
             return hx_redirect(self._order_change_url(object_id))
-
-        if not Invoice.objects.filter(order=order).exists():
-            # The receipt would wait for a refund claim still PENDING
-            # (``ReceiptDeferred``): say so now, and leave it to the
-            # periodic task, rather than "Scheduled" for nothing.
-            with transaction.atomic():
-                locked = Order.objects.select_for_update().get(pk=order.pk)
-                credit_allocation.allocate_order(locked)
-                waiting = credit_allocation.undecided(locked)
-            if waiting:
-                from order.tasks.fiscal import set_receipt_deferred
-
-                set_receipt_deferred(order.id, True)
-                messages.warning(
-                    request,
-                    _(
-                        "The receipt of order #%(order_id)s is deferred: it "
-                        "waits for %(blockers)s to be settled, and is "
-                        "issued by itself once it is."
-                    )
-                    % {
-                        "order_id": order.id,
-                        "blockers": credit_allocation.describe_blockers(order),
-                    },
-                )
-                return hx_redirect(self._order_change_url(object_id))
 
         generate_order_invoice.delay(order.id)
         messages.success(

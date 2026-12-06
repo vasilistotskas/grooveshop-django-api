@@ -3,6 +3,63 @@
 
 
 
+## v3.292.13 (2026-12-06)
+
+### Bug fixes
+
+* fix(order): billing country texts match the code, and four checkout clean-ups (#962) ([`72419a5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/72419a5d43e5ba4eea6ceb837cb635b51f996f75))
+
+* fix(order): the billing country help texts say a blank value is not stated ([`72419a5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/72419a5d43e5ba4eea6ceb837cb635b51f996f75))
+
+* fix(order): cancel and shipment_cancel validate the body as sent
+
+An empty body is already an empty dict to DRF; the fallback only turned a
+JSON null into {} instead of a 400. ([`72419a5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/72419a5d43e5ba4eea6ceb837cb635b51f996f75))
+
+* fix(core): lock the row a PUT/PATCH writes before reading it (#966) ([`65e91fe`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65e91fe6a5f4f64b50d557aed5f468f3098bce4b))
+
+* fix(core): lock the row a PUT/PATCH writes before reading it
+
+BaseModelViewSet.update read the object without a lock, before its
+transaction, then saved the whole row: a settlement, status or tracking
+write committing in between was overwritten with the old values. The
+update now opens its transaction first and takes a FOR NO KEY UPDATE
+lock on the addressed row with a bare query, so get_object() reads under
+the lock. A locked queryset is not possible (GROUP BY/DISTINCT in the
+Order, category, attribute, topic and category-image querysets), and a
+refresh after the read would leave Order's _original_* snapshots stale.
+
+Closes #932 ([`65e91fe`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65e91fe6a5f4f64b50d557aed5f468f3098bce4b))
+
+### Refactoring
+
+* refactor(order): one cart clear for offline orders, one VAT id normaliser, one shipping_provider_required message, a request serializer for shipment_cancel ([`72419a5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/72419a5d43e5ba4eea6ceb837cb635b51f996f75))
+
+* refactor(order): drop clear_cart_for_order, which only tests still called, and record the billing country help text in a migration ([`72419a5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/72419a5d43e5ba4eea6ceb837cb635b51f996f75))
+
+### Testing
+
+* test(order): the offline cart-clear test defers on_commit callbacks for real
+
+The autouse fixture runs on_commit callbacks at once, so the captured list
+stayed empty and the test could not tell the creation's clear from an
+on_commit one. ([`72419a5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/72419a5d43e5ba4eea6ceb837cb635b51f996f75))
+
+* test(core): concurrent-update tests wait for the lock, not a timer
+
+- The three concurrent-writer tests (order, product, account) no longer
+  decide "the writer was blocked" by writer.join(1.0) and is_alive(). The
+  writer runs through tests.utils.concurrency.in_thread, and the new
+  Worker.blocked_within polls pg_stat_activity until that writer's own
+  backend pid shows wait_event_type = 'Lock' (bounded, False when the
+  writer ended without waiting), so a slow connect no longer looks blocked.
+- The lock-first test matches the quoted table name, so a table whose name
+  starts with the order table's name is not counted.
+- core.api.views imports ValidationError as two single-line statements,
+  as ruff's isort wants, with no stray trailing comma.
+docs/core-patterns.md: the row lock is held through validation and file
+  handling, so a long upload delays a settlement that needs the same row. ([`65e91fe`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65e91fe6a5f4f64b50d557aed5f468f3098bce4b))
+
 ## v3.292.12 (2026-12-06)
 
 ### Refactoring

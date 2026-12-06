@@ -11,6 +11,7 @@ page builder and STORE_OFFICES use.
 from __future__ import annotations
 
 import pytest
+from django.conf import settings
 
 from tenant.validators import validate_announcement_bar_setting
 
@@ -111,7 +112,6 @@ def test_i18n_overrides_only_the_text_of_a_served_locale():
 @pytest.mark.django_db
 def test_the_default_locale_is_not_an_override_key():
     """Its wording IS ``text`` — a second copy could only drift."""
-    from django.conf import settings
 
     assert not validate_announcement_bar_setting(
         {

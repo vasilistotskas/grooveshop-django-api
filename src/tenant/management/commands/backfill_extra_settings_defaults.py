@@ -28,8 +28,10 @@ import logging
 
 from django.core.management.base import BaseCommand
 from django_tenants.utils import schema_context
+from extra_settings.models import Setting
 
 from core.management.tenant_mixin import TenantCommandMixin
+from tenant import settings_metadata
 
 logger = logging.getLogger(__name__)
 
@@ -109,12 +111,8 @@ class Command(TenantCommandMixin, BaseCommand):
 
             try:
                 with schema_context(tenant.schema_name):
-                    from extra_settings.models import Setting
-
-                    from tenant.settings_metadata import sync_setting_metadata
-
                     Setting.set_defaults_from_settings()
-                    sync_setting_metadata()
+                    settings_metadata.sync_setting_metadata()
 
                 self.stdout.write(
                     self.style.SUCCESS(

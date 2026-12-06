@@ -8,12 +8,20 @@ suspension must actively evict them via media-stream's
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest import mock
 
 import pytest
 import requests
+from django.db import connection, transaction
+from django.utils import timezone
+from kombu.exceptions import OperationalError
 
+from tenant.enum import SuspendedReason
+from tenant.lifecycle import destroy_tenant, suspend_tenant
 from tenant.media_flush import flush_tenant_media
+from tenant.models import Tenant, TenantDomain
+from tenant.tasks import flush_tenant_media_task
 from tests.utils.staff import store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -68,8 +76,6 @@ class TestFlushTenantMedia:
 
 class TestSuspendDispatchesFlush:
     def test_suspend_dispatches_media_flush(self):
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
 
         tenant = store_tenant("media_flush_tenant")
         with mock.patch(
@@ -87,10 +93,6 @@ class TestSuspendDispatchesFlush:
         """media-stream re-reads the tenant feed when the flush reaches
         it, so a task that ran before the commit would read the store as
         still active and keep serving it until the next poll."""
-        from django.db import transaction
-
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
 
         tenant = store_tenant("media_flush_on_commit")
         pending = []
@@ -114,8 +116,6 @@ class TestSuspendDispatchesFlush:
         assert dispatch.call_args.kwargs["headers"]["_schema_name"] == "public"
 
     def test_noop_resuspend_does_not_dispatch(self):
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
 
         tenant = store_tenant("media_flush_resuspend")
         suspend_tenant(tenant, reason=SuspendedReason.MANUAL)
@@ -129,10 +129,6 @@ class TestSuspendDispatchesFlush:
         dispatch.assert_not_called()
 
     def test_dispatch_failure_does_not_break_suspend(self):
-        from kombu.exceptions import OperationalError
-
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
 
         tenant = store_tenant("media_flush_broker_down")
         with mock.patch(
@@ -150,7 +146,6 @@ PLAN = [{"zone_id": "a" * 32, "prefixes": ["assets.example/m/acme/"]}]
 
 class TestFlushTaskPurgesTheEdgeAfterTheFlush:
     def test_the_edge_is_purged_only_after_media_stream_flushed(self):
-        from tenant.tasks import flush_tenant_media_task
 
         order = []
         with (
@@ -170,7 +165,6 @@ class TestFlushTaskPurgesTheEdgeAfterTheFlush:
         assert result == {"flushed": True, "edge_zones": 1}
 
     def test_a_failed_flush_never_reaches_the_edge(self):
-        from tenant.tasks import flush_tenant_media_task
 
         with (
             mock.patch(
@@ -184,7 +178,6 @@ class TestFlushTaskPurgesTheEdgeAfterTheFlush:
         purge.assert_not_called()
 
     def test_a_task_dispatched_without_a_plan_still_flushes(self):
-        from tenant.tasks import flush_tenant_media_task
 
         with (
             mock.patch(
@@ -206,9 +199,6 @@ class TestLifecyclePlansTheEdgePurge:
         settings.MEDIA_STREAM_BASE_URL = "https://assets.grooveshop.space"
 
     def test_suspend_hands_the_task_zone_ids_never_a_token(self):
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
-        from tenant.models import TenantDomain
 
         tenant = store_tenant(
             "edge_suspend",
@@ -244,13 +234,6 @@ class TestLifecyclePlansTheEdgePurge:
     def test_a_failing_plan_query_does_not_abort_the_destroy(self):
         """The plan runs inside destroy_tenant's transaction; a query error
         there must cost only the edge purge, not the destroy."""
-        from datetime import timedelta
-
-        from django.db import connection
-        from django.utils import timezone
-
-        from tenant.lifecycle import destroy_tenant
-        from tenant.models import Tenant
 
         tenant = store_tenant(
             "edge_plan_fails",
@@ -279,12 +262,6 @@ class TestLifecyclePlansTheEdgePurge:
         assert dispatch.call_args.kwargs["args"] == ["edge_plan_fails", []]
 
     def test_destroy_plans_before_the_row_and_its_domains_are_gone(self):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from tenant.lifecycle import destroy_tenant
-        from tenant.models import Tenant, TenantDomain
 
         tenant = store_tenant(
             "edge_destroy",
@@ -319,8 +296,6 @@ class TestLifecyclePlansTheEdgePurge:
         ]
 
     def test_an_unplannable_row_does_not_stop_the_suspension(self):
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
 
         tenant = store_tenant("edge_unplannable")
         with (

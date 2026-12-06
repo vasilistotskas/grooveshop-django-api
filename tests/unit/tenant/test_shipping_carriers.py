@@ -18,6 +18,7 @@ from shipping.models import ShippingProvider
 from tenant.cache import tenant_resolve_key
 from tenant.models import Tenant, TenantDomain
 from tenant.serializers import TenantConfigSerializer
+from tenant.signals import bump_generation_on_shipping_provider_change
 from tests.utils.staff import store_tenant
 
 
@@ -102,7 +103,6 @@ class TestShippingCarriersInvalidateTheResolveCache:
             assert bump.called, "post_delete receiver not connected"
 
     def test_a_carrier_change_moves_the_resolve_key_of_its_tenant_only(self):
-        from tenant.signals import bump_generation_on_shipping_provider_change
 
         tenant = store_tenant("gen_carrier")
         bystander = store_tenant("gen_carrier_bystander")

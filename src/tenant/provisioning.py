@@ -31,10 +31,27 @@ messaging between steps.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
+from urllib.parse import urljoin
 
-if TYPE_CHECKING:
-    from tenant.models import Tenant, UserTenantMembership
+from django import urls as django_urls
+from django.conf import settings as django_settings
+from django.contrib.auth import get_user_model
+from django.contrib.sites.models import Site
+from django_tenants import utils as tenant_utils
+from djstripe.models import APIKey, WebhookEndpoint
+from extra_settings.models import Setting
+
+from builder import seeding as builder_seeding
+from core.utils.tenant_urls import derive_api_domain, resolve_tenant_api_domain
+from meili.models import IndexMixin
+from page_config import content_pages
+from recommendation import presets as recommendation_presets
+from shipping.models.provider import ShippingProvider
+from tenant import credentials as tenant_credentials
+from tenant.enum import TenantMembershipRole
+from tenant.models import Tenant, TenantDomain, UserTenantMembership
+from user.services import subscription as user_subscription
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +82,6 @@ def ensure_api_domain(tenant: Tenant) -> str | None:
     ``messages.warning`` for the admin), so this function does not
     raise — it just cannot do anything.
     """
-    from core.utils.tenant_urls import derive_api_domain
-    from tenant.models import TenantDomain
-
     primary = tenant.domains.filter(is_primary=True).first()
     if primary is None:
         return None
@@ -109,17 +123,11 @@ def ensure_site(tenant: Tenant) -> str | None:
     deliberately. Returns the domain, or ``None`` when the tenant has no
     primary domain yet — matching ``ensure_api_domain``'s contract.
     """
-    from django.contrib.sites.models import Site
-    from django_tenants.utils import (
-        get_public_schema_name,
-        schema_context,
-    )
-
     primary = tenant.domains.filter(is_primary=True).first()
     if primary is None:
         return None
 
-    with schema_context(get_public_schema_name()):
+    with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
         Site.objects.get_or_create(
             domain=primary.domain,
             defaults={"name": tenant.store_name or tenant.name},
@@ -162,15 +170,8 @@ def provision_stripe(
     callers render it (stdout for the command, ``message_user`` for the
     admin) rather than this function printing.
     """
-    from urllib.parse import urljoin
-
-    from django.urls import reverse
-    from django_tenants.utils import tenant_context
-
-    with tenant_context(tenant):
-        from tenant.credentials import stripe_credentials
-
-        secret_key = stripe_credentials()["secret_key"]
+    with tenant_utils.tenant_context(tenant):
+        secret_key = tenant_credentials.stripe_credentials()["secret_key"]
         if not secret_key:
             return {
                 "status": "no_key",
@@ -193,8 +194,6 @@ def provision_stripe(
         # ``api.<primary>`` otherwise: staging's host is
         # ``api-staging.webside.gr``, and ``api.staging.webside.gr``
         # registered a Stripe endpoint nothing serves (2026-09-11).
-        from core.utils.tenant_urls import resolve_tenant_api_domain
-
         base_url = f"https://{resolve_tenant_api_domain(tenant)}"
 
         if dry_run:
@@ -205,8 +204,6 @@ def provision_stripe(
                     f"webhook endpoint on {base_url}."
                 ),
             }
-
-        from djstripe.models import APIKey, WebhookEndpoint
 
         api_key, created = APIKey.objects.get_or_create_by_api_key(secret_key)
         if api_key.djstripe_owner_account_id is None:
@@ -234,7 +231,7 @@ def provision_stripe(
         # (which includes the signing secret) into the row the webhook
         # view verifies against.
         instance = WebhookEndpoint()
-        url_path = reverse(
+        url_path = django_urls.reverse(
             "djstripe:djstripe_webhook_by_uuid",
             kwargs={"uuid": instance.djstripe_uuid},
         )
@@ -270,20 +267,11 @@ def provision_owner_membership(
     backfill) once they do. Callers decide how to surface that (the
     CLI writes a stdout warning; the admin a ``messages.warning``).
     """
-    from django.contrib.auth import get_user_model
-    from django_tenants.utils import (
-        get_public_schema_name,
-        schema_context,
-    )
-
-    from tenant.enum import TenantMembershipRole
-    from tenant.models import UserTenantMembership
-
     User = get_user_model()
     # Owner/staff identities are platform accounts — the lookup must
     # always resolve the PUBLIC-schema row, not whichever schema
     # happens to be active when this runs.
-    with schema_context(get_public_schema_name()):
+    with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
         user = User.objects.filter(email__iexact=owner_email).first()
     if user is None:
         logger.warning(
@@ -308,8 +296,6 @@ def provision_owner_membership(
 
 def _seed_extra_settings(tenant: Tenant) -> bool:
     try:
-        from extra_settings.models import Setting
-
         # The canonical seeding path (also wired to post_migrate by
         # django-extra-settings itself, and used by the
         # backfill_extra_settings_defaults command). Idempotent, and —
@@ -327,9 +313,7 @@ def _seed_extra_settings(tenant: Tenant) -> bool:
 
 def _seed_builder_documents(tenant: Tenant) -> bool:
     try:
-        from builder.seeding import seed_store
-
-        release = seed_store()
+        release = builder_seeding.seed_store()
         logger.info(
             "Seeded page builder documents for %s (release %s)",
             tenant.schema_name,
@@ -349,9 +333,7 @@ def _seed_theme_document(tenant: Tenant) -> bool:
     it to the operator); ``install_theme_defaults`` is idempotent and
     re-running provisioning finishes it."""
     try:
-        from builder.seeding import install_theme_defaults
-
-        release = install_theme_defaults()
+        release = builder_seeding.install_theme_defaults()
         logger.info(
             "Seeded the theme document for %s (release %s)",
             tenant.schema_name,
@@ -390,8 +372,6 @@ def _activate_default_carrier(tenant: Tenant) -> bool:
     needs to flip the provider's own switch on.
     """
     try:
-        from shipping.models.provider import ShippingProvider
-
         updated = ShippingProvider.objects.filter(code="flat_rate").update(
             is_active=True
         )
@@ -418,11 +398,7 @@ def _seed_newsletter_topic(tenant: Tenant) -> bool:
     showed nothing until the merchant found the topics screen.
     """
     try:
-        from user.services.subscription import (
-            ensure_default_newsletter_topic,
-        )
-
-        if ensure_default_newsletter_topic() is not None:
+        if user_subscription.ensure_default_newsletter_topic() is not None:
             logger.info("Seeded newsletter topic for %s", tenant.schema_name)
         return True
     except Exception:
@@ -432,12 +408,12 @@ def _seed_newsletter_topic(tenant: Tenant) -> bool:
 
 def _seed_recommendation_slots(tenant: Tenant) -> bool:
     try:
-        from recommendation.presets import seed_recommendation_slots
-
         # The tenant's vertical picks the preset; "Reset to preset" in
         # the slot admin re-applies it later. Never overwrites a slot
         # the merchant has edited.
-        created = seed_recommendation_slots(tenant.vertical)
+        created = recommendation_presets.seed_recommendation_slots(
+            tenant.vertical
+        )
         logger.info(
             "Seeded %s recommendation slots for %s",
             created,
@@ -451,9 +427,7 @@ def _seed_recommendation_slots(tenant: Tenant) -> bool:
 
 def _seed_content_pages(tenant: Tenant) -> bool:
     try:
-        from page_config.content_pages import seed_content_pages
-
-        seed_content_pages()
+        content_pages.seed_content_pages()
         logger.info("Seeded content pages for %s", tenant.schema_name)
         return True
     except Exception:
@@ -462,14 +436,10 @@ def _seed_content_pages(tenant: Tenant) -> bool:
 
 
 def _create_meili_indexes(tenant: Tenant) -> bool:
-    from django.conf import settings as django_settings
-
     if django_settings.MEILISEARCH.get("OFFLINE"):
         return True
 
     # Discover all IndexMixin subclasses
-    from meili.models import IndexMixin
-
     created = True
     for model in IndexMixin.__subclasses__():
         index_name = model.get_meili_index_name()
@@ -517,8 +487,6 @@ def seed_tenant_defaults(tenant: Tenant) -> list[str]:
     for EVERY request on that tenant until the nightly fanout sync
     repairs it — up to a day later, with nothing having said a word.
     """
-    from django_tenants.utils import schema_context
-
     steps = (
         ("extra settings", _seed_extra_settings),
         ("page builder", _seed_builder_documents),
@@ -529,7 +497,7 @@ def seed_tenant_defaults(tenant: Tenant) -> list[str]:
         ("recommendation slots", _seed_recommendation_slots),
         ("Meilisearch indexes", _create_meili_indexes),
     )
-    with schema_context(tenant.schema_name):
+    with tenant_utils.schema_context(tenant.schema_name):
         failed = [name for name, step in steps if not step(tenant)]
 
     if failed:

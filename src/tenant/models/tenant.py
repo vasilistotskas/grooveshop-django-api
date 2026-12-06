@@ -52,6 +52,8 @@ from tenant.validators import (
     generate_indexnow_key,
     validate_reserved_schema_name,
 )
+lazy from indexnow.service import published_key
+lazy from tenant.lifecycle import is_protected_tenant
 
 
 class TenantQuerySet(models.QuerySet):
@@ -1312,8 +1314,6 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
             the row is removed. Defaults to False so that accidental
             row deletion does not silently destroy tenant data.
         """
-        from tenant.lifecycle import is_protected_tenant
-
         if is_protected_tenant(self):
             raise ValidationError(
                 _(
@@ -1381,8 +1381,6 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
     def published_indexnow_key(self) -> str:
         """The IndexNow key the storefront serves at ``/<key>.txt``: empty
         unless the store switched IndexNow on (``indexnow.service``)."""
-        from indexnow.service import published_key
-
         return published_key(self)
 
     @property

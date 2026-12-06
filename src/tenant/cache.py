@@ -47,13 +47,14 @@ from __future__ import annotations
 
 import hashlib
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.db import connection
 from django.db.models import F
+lazy from rest_framework import serializers
 
-if TYPE_CHECKING:
-    from tenant.models import Tenant
+lazy from tenant.models import Tenant
+lazy from tenant.serializers import TenantConfigSerializer
 
 GLOBAL_CACHE_PREFIX = "global:"
 
@@ -75,8 +76,6 @@ def _field_paths(serializer: Any, prefix: str = "") -> list[str]:
     and on 2026-10-18 three new ``features`` booleans served the old
     cached shape and 404ed every store for ~4.5 minutes.
     """
-    from rest_framework import serializers
-
     paths: list[str] = []
     for name, field in serializer.get_fields().items():
         path = f"{prefix}{name}"
@@ -92,8 +91,6 @@ def _field_paths(serializer: Any, prefix: str = "") -> list[str]:
 @lru_cache(maxsize=1)
 def _tenant_config_shape() -> str:
     """Short fingerprint of ``TenantConfigSerializer``'s full field tree."""
-    from tenant.serializers import TenantConfigSerializer
-
     names = ",".join(sorted(_field_paths(TenantConfigSerializer())))
     return hashlib.blake2s(names.encode(), digest_size=4).hexdigest()
 
@@ -149,8 +146,6 @@ def bump_cache_generation(**lookup: Any) -> None:
     — so the new generation becomes visible exactly when the write does.
     A relative UPDATE, so it can never move a counter backwards.
     """
-    from tenant.models import Tenant
-
     Tenant.objects.filter(**lookup).update(
         cache_generation=F("cache_generation") + 1
     )

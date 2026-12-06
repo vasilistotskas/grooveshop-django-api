@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
@@ -127,8 +128,6 @@ class TenantArchive(TimeStampMixinModel):
     @property
     def retention_expired(self) -> bool:
         """True when the statutory period has run and nothing blocks erasure."""
-        from django.utils import timezone as _tz
-
         if self.purged_at is not None or self.retention_until is None:
             return False
-        return self.retention_until <= _tz.now().date()
+        return self.retention_until <= timezone.now().date()

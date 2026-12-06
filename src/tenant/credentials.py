@@ -18,8 +18,8 @@ carrier adapters, ``meta_capi.services.is_capi_enabled``) treat that
 as "unavailable", not as "ask settings".
 
 Design rules:
-- Never import at module level from ``tenant.models`` — import inside
-  the function so this module is safe to import before Django apps are
+- Never import eagerly from ``tenant.models`` — keep any such import
+  lazy (PEP 810) so this module is safe to import before Django apps are
   fully loaded.
 - All helpers are pure value getters with no side effects.
 - Empty string is treated as "not configured" for every field.
@@ -32,8 +32,12 @@ from typing import TypedDict
 
 from django.conf import settings
 from django.db import connection
+from django_tenants.utils import get_public_schema_name
 
+from core import store_settings
 from tenant.membership import bound_tenant
+lazy from builder import published, seeding
+lazy from builder.contrast import HEX
 
 logger = logging.getLogger(__name__)
 
@@ -92,8 +96,6 @@ def _get_tenant_field(
 def in_tenant_schema() -> bool:
     """True when a store's schema is active (not the public schema, not
     a bare management/Celery context)."""
-    from django_tenants.utils import get_public_schema_name
-
     schema = getattr(getattr(connection, "tenant", None), "schema_name", "")
     return bool(schema) and schema != get_public_schema_name()
 
@@ -117,10 +119,8 @@ def tenant_contact_email() -> str:
     tenant_email = _get_tenant_field("contact_email")
     if tenant_email:
         return tenant_email
-    from core.store_settings import store_setting
-
     try:
-        setting_value = store_setting("CONTACT_EMAIL") or ""
+        setting_value = store_settings.store_setting("CONTACT_EMAIL") or ""
     except Exception:
         # A database blip must not break every outbound email, but it
         # must not be swallowed silently either.
@@ -208,8 +208,6 @@ def _branded_primary() -> tuple[str, str] | None:
     """
     if not in_tenant_schema():
         return None
-    from builder import published, seeding
-    from builder.contrast import HEX
 
     try:
         theme = published.published_index(

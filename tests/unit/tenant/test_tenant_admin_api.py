@@ -7,12 +7,13 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from tenant.lifecycle import SUSPEND_COOLDOWN
+from tenant.lifecycle import SUSPEND_COOLDOWN, destroy_refusal, suspend_tenant
 from tenant.models import Tenant
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
@@ -173,7 +174,6 @@ class TestIsActiveCannotBeWrittenThroughTheSerializer:
 
 class TestSecretsAreEncryptedAtRest:
     def test_a_patched_secret_is_stored_as_ciphertext(self, operator_client):
-        from django.db import connection
 
         tenant = store_tenant("api_patch_secret")
 
@@ -276,7 +276,6 @@ class TestTheLifecycleRoutes:
 
     def test_a_reactivated_store_gets_a_fresh_cooldown(self, operator_client):
         """The end-to-end consequence, not just the field values."""
-        from tenant.lifecycle import destroy_refusal, suspend_tenant
 
         tenant = store_tenant(
             "api_fresh_cooldown",

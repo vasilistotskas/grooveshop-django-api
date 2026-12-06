@@ -22,9 +22,17 @@ these assert the wiring rather than replaying a real schema creation.
 
 from __future__ import annotations
 
+import inspect
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.contrib.sites.models import Site
+from django.test import override_settings
+
+from tenant import provisioning
+from tenant.admin import TenantAdmin
+from tenant.management.commands import bootstrap_stripe
+from tenant.provisioning import ensure_site, provision_stripe
 
 
 class TestMeiliIndexesGetTheirSettings:
@@ -35,7 +43,6 @@ class TestMeiliIndexesGetTheirSettings:
         calls ``create_index(index_name, primary_key)`` itself first —
         so this strictly adds the settings step.
         """
-        from tenant import provisioning
 
         model = MagicMock()
         model.get_meili_index_name.return_value = "tenant__product"
@@ -46,8 +53,6 @@ class TestMeiliIndexesGetTheirSettings:
                 "sys.modules",
             ),
         ):
-            from django.test import override_settings
-
             with override_settings(MEILISEARCH={"OFFLINE": False}):
                 with patch(
                     "meili.models.IndexMixin.__subclasses__",
@@ -58,9 +63,6 @@ class TestMeiliIndexesGetTheirSettings:
         model.update_meili_settings.assert_called_once_with()
 
     def test_offline_short_circuits(self):
-        from django.test import override_settings
-
-        from tenant import provisioning
 
         model = MagicMock()
         with (
@@ -90,9 +92,6 @@ class TestEnsureSite:
         return tenant
 
     def test_creates_a_site_for_the_primary_domain(self):
-        from django.contrib.sites.models import Site
-
-        from tenant.provisioning import ensure_site
 
         Site.objects.filter(domain="acme.example").delete()
 
@@ -104,9 +103,6 @@ class TestEnsureSite:
 
     def test_is_idempotent_and_never_rewrites_an_existing_name(self):
         """An operator may have renamed the Site deliberately."""
-        from django.contrib.sites.models import Site
-
-        from tenant.provisioning import ensure_site
 
         Site.objects.filter(domain="acme.example").delete()
         Site.objects.create(domain="acme.example", name="Operator Chosen")
@@ -119,14 +115,10 @@ class TestEnsureSite:
 
     def test_returns_none_without_a_primary_domain(self):
         """Matches ensure_api_domain's contract — cannot act, does not raise."""
-        from tenant.provisioning import ensure_site
 
         assert ensure_site(self._tenant(None)) is None
 
     def test_falls_back_to_tenant_name_when_store_name_is_blank(self):
-        from django.contrib.sites.models import Site
-
-        from tenant.provisioning import ensure_site
 
         Site.objects.filter(domain="blank.example").delete()
         ensure_site(self._tenant("blank.example", store_name=""))
@@ -138,9 +130,6 @@ class TestProvisionStripeIsReusable:
     """The command and the admin action must share one implementation."""
 
     def test_command_delegates_to_provisioning(self):
-        import inspect
-
-        from tenant.management.commands import bootstrap_stripe
 
         source = inspect.getsource(bootstrap_stripe)
         assert "provision_stripe" in source
@@ -152,7 +141,6 @@ class TestProvisionStripeIsReusable:
         )
 
     def test_admin_exposes_the_action(self):
-        from tenant.admin import TenantAdmin
 
         assert "provision_stripe_webhook" in TenantAdmin.actions
 
@@ -163,15 +151,11 @@ class TestProvisionStripeIsReusable:
         self-service tenants; Stripe provisioning must not be in that
         list, or the gap this closes stays open for merchants.
         """
-        import inspect
-
-        from tenant.admin import TenantAdmin
 
         source = inspect.getsource(TenantAdmin.get_actions)
         assert "provision_stripe_webhook" not in source
 
     def test_reports_missing_key_without_calling_stripe(self):
-        from tenant.provisioning import provision_stripe
 
         tenant = MagicMock()
         with (

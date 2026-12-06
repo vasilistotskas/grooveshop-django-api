@@ -17,6 +17,9 @@ import pytest
 from django.contrib.auth import get_user_model
 from django_tenants.utils import schema_context
 
+from builder import seeding
+from core.storefront import StorefrontUnavailable
+from tenant import provisioning
 from tenant.enum import TenantMembershipRole
 from tenant.models import TenantDomain, UserTenantMembership
 from tenant.provisioning import (
@@ -194,7 +197,6 @@ class TestSeedTenantDefaults:
         query, so search returns an error for EVERY request on that
         tenant until the nightly fanout sync repairs it.
         """
-        from tenant import provisioning
 
         tenant = store_tenant("seed_defaults_reports")
         monkeypatch.setattr(
@@ -220,7 +222,6 @@ class TestSeedTenantDefaults:
     def test_a_theme_that_could_not_be_seeded_is_reported(
         self, db, monkeypatch
     ):
-        from tenant import provisioning
 
         tenant = store_tenant("seed_defaults_theme_fails")
         for name in (
@@ -241,9 +242,6 @@ class TestSeedTenantDefaults:
     def test_a_theme_that_could_not_be_seeded_is_an_error(
         self, db, monkeypatch, caplog
     ):
-        from builder import seeding
-        from core.storefront import StorefrontUnavailable
-        from tenant import provisioning
 
         tenant = store_tenant("seed_defaults_theme_error")
 
@@ -261,7 +259,6 @@ class TestSeedTenantDefaults:
         assert record.exc_info is not None
 
     def test_a_clean_seed_reports_nothing(self, db, monkeypatch):
-        from tenant import provisioning
 
         tenant = store_tenant("seed_defaults_clean")
         for name in (

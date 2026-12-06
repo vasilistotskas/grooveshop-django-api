@@ -9,13 +9,10 @@ gateway's OpenAI client resolves ``chat/completions`` against them.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from tenant.enum import AIProvider
-
-if TYPE_CHECKING:
-    from tenant.models.tenant import Tenant
-
+lazy from tenant.models.tenant import Tenant
 
 AI_PROVIDER_BASE_URLS: dict[AIProvider, str] = {
     AIProvider.GEMINI: "https://generativelanguage.googleapis.com/v1beta/openai/",

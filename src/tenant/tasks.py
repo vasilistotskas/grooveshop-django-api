@@ -1,15 +1,25 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from datetime import timedelta
 
+import celery
+from django import db as django_db
+from django import urls as django_urls
 from django.conf import settings
+from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.db import connections
-from django.utils import timezone
+from django.db.models import Count, Max, Q, Sum
+from django.utils import timezone, translation
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 from core import celery_app
-from core.cache.edge import EdgePurgeError
+from core.cache import edge
+from core.cache.edge import EdgePurgeError, MediaPurge
 from core.exceptions import HealthCheckFailed
 from core.monitored_task import MonitoredTask, safe_task_arguments
 from core.retry import (
@@ -19,12 +29,23 @@ from core.retry import (
     TRANSIENT_NETWORK_ERRORS,
 )
 from core.tasks import backup_database_task, cleanup_old_backups
+from devtools import tasks as devtools_tasks
 from emails.send import send_email
+from order.enum.status import PaymentStatus
+from order.models.order import Order
+from tenant import billing as tenant_billing
+from tenant import media_flush, offboarding
 from tenant.celery import TenantTask, describe_error, run_for_all_tenants
+from tenant.credentials import tenant_site_name
 from tenant.emails import BackupFailed, HealthAlert, StaffPasswordReset
-
-if TYPE_CHECKING:
-    from core.cache.edge import MediaPurge
+from tenant.membership import bound_tenant, resolve_current_tenant
+from tenant.models import (
+    DeferredDispatch,
+    Tenant,
+    TenantArchive,
+    TenantStatsSnapshot,
+)
+lazy from admin.password_reset import StaffPasswordResetForm
 
 logger = logging.getLogger(__name__)
 
@@ -39,16 +60,13 @@ def fanout_reset_demo_stores():
     data. The ``is_demo`` filter is the safety property, so it is
     written out here rather than hidden behind a parameter.
     """
-    from devtools.tasks import reset_demo_store_task
-    from tenant.models import Tenant
-
     tenants = Tenant.objects.active().filter(is_demo=True)
 
     dispatched: list[dict[str, str]] = []
     for tenant in tenants:
-        result = reset_demo_store_task.apply_async(
+        result = devtools_tasks.reset_demo_store_task.apply_async(
             args=[tenant.schema_name],
-            ignore_result=reset_demo_store_task.ignore_result,
+            ignore_result=devtools_tasks.reset_demo_store_task.ignore_result,
         )
         dispatched.append(
             {"schema": tenant.schema_name, "task_id": str(result.id)}
@@ -404,9 +422,7 @@ def fanout_clear_expired_sessions():
     retry_jitter=True,
 )
 def process_tenant_billing():
-    from tenant.billing import run_billing_cycle
-
-    return run_billing_cycle()
+    return tenant_billing.run_billing_cycle()
 
 
 # NOT a fanout and NOT beat-scheduled: dispatched on demand from
@@ -429,10 +445,7 @@ def process_tenant_billing():
 def flush_tenant_media_task(
     schema_name: str, edge_purges: list[MediaPurge] | None = None
 ):
-    from core.cache import edge
-    from tenant.media_flush import flush_tenant_media
-
-    flushed = flush_tenant_media(schema_name)
+    flushed = media_flush.flush_tenant_media(schema_name)
     # After the flush, never before: see edge.purge_media.
     edge.purge_media(schema_name, edge_purges or [])
     return {"flushed": flushed, "edge_zones": len(edge_purges or [])}
@@ -459,9 +472,6 @@ def purge_expired_tenant_archives(self) -> dict:
     because the schemas it describes no longer exist.
     """
 
-    from tenant.models import TenantArchive
-    from tenant.offboarding import _remove_tree
-
     today = timezone.now().date()
     due = TenantArchive.objects.filter(
         purged_at__isnull=True,
@@ -472,7 +482,7 @@ def purge_expired_tenant_archives(self) -> dict:
     purged = []
     for archive in due:
         if archive.retained_invoice_path:
-            _remove_tree(
+            offboarding._remove_tree(
                 archive.retained_invoice_path,
                 what="retained invoices (retention expired)",
                 schema_name=archive.schema_name,
@@ -499,13 +509,6 @@ def refresh_stats_snapshot() -> dict:
     control plane reads instead of switching schema per store per page.
     No retries: the schedule runs it again within half an hour.
     """
-    from django.db.models import Count, Max, Q, Sum
-
-    from order.enum.status import PaymentStatus
-    from order.models.order import Order
-    from tenant.membership import resolve_current_tenant
-    from tenant.models import TenantStatsSnapshot
-
     tenant = resolve_current_tenant()
     if tenant is None:
         raise RuntimeError(
@@ -566,16 +569,6 @@ def send_staff_password_reset_email(
     sends the mail (``platform.staff_password_reset``) and the link points
     at the host the request came in on.
     """
-    from django.contrib.auth.tokens import default_token_generator
-    from django.urls import reverse
-    from django.utils import translation
-    from django.utils.encoding import force_bytes
-    from django.utils.http import urlsafe_base64_encode
-
-    from admin.password_reset import StaffPasswordResetForm
-    from tenant.credentials import tenant_site_name
-    from tenant.membership import bound_tenant
-
     tenant = bound_tenant()
     language = getattr(tenant, "default_locale", None) or settings.LANGUAGE_CODE
     # The mail is built under ``public`` (the platform sends it), which
@@ -586,7 +579,7 @@ def send_staff_password_reset_email(
         # The link is built in the store's language: the admin's URLs carry
         # a language prefix, and the page it opens answers in that language.
         with translation.override(language):
-            path = reverse(
+            path = django_urls.reverse(
                 "admin:admin_password_reset_confirm",
                 kwargs={
                     "uidb64": urlsafe_base64_encode(force_bytes(user.pk)),
@@ -639,11 +632,7 @@ def redispatch_deferred_tasks() -> dict[str, int]:
     connection, so a lock left held would stop every sweep until the pool
     retires that connection: an unlock that releases nothing is an ERROR.
     """
-    from django.db import connection
-
-    from tenant.models import DeferredDispatch
-
-    with connection.cursor() as cursor:
+    with django_db.connection.cursor() as cursor:
         cursor.execute(
             "SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
             [_SWEEP_LOCK],
@@ -668,7 +657,7 @@ def redispatch_deferred_tasks() -> dict[str, int]:
     try:
         return _redispatch_due()
     finally:
-        with connection.cursor() as cursor:
+        with django_db.connection.cursor() as cursor:
             cursor.execute(
                 "SELECT pg_advisory_unlock(hashtextextended(%s, 0))",
                 [_SWEEP_LOCK],
@@ -683,10 +672,6 @@ def redispatch_deferred_tasks() -> dict[str, int]:
 
 
 def _redispatch_due() -> dict[str, int]:
-    from datetime import timedelta
-
-    from tenant.models import DeferredDispatch
-
     now = timezone.now()
     done = failed = expired = 0
     expired_before = now - timedelta(
@@ -806,9 +791,6 @@ def monitor_system_health():
         logger.warning(error_msg)
         errors.append(error_msg)
 
-    from django.core.files.base import ContentFile
-    from django.core.files.storage import default_storage
-
     try:
         # Probe the configured default storage backend end-to-end
         # (write → delete). The default storage is a
@@ -894,9 +876,7 @@ def scheduled_database_backup():
         logger.info("Starting scheduled database backup")
 
         # Use Celery chain to avoid blocking the worker with .get()
-        from celery import chain
-
-        chain(
+        celery.chain(
             backup_database_task.s(
                 output_dir="backups/scheduled",
                 filename=filename,

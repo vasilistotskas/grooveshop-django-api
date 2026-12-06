@@ -6,16 +6,19 @@ from django.db import connection
 from django.db.models import ProtectedError
 from django.db.models.signals import post_delete, post_save, pre_delete
 from django.dispatch import receiver
+from django.utils import timezone
 
 from country.models import Country
 from region.models import Region
 from tenant.cache import bump_cache_generation
 from tenant.credentials import CARRIER_CREDENTIAL_FIELDS
+from tenant.enum import SuspendedReason
 from tenant.features import (
     feature_plan_flags,
     feature_setting_keys,
     preference_setting_keys,
 )
+from tenant.lifecycle import activate_tenant
 from tenant.middleware import origin_belongs_to_tenant
 from tenant.models import Tenant, TenantDomain
 from tenant.reference_guard import references_to
@@ -233,11 +236,6 @@ def reactivate_on_renewal(sender, instance, **kwargs):
     The dunning task's own suspension save also lands here, but at that
     moment ``paid_until`` is necessarily in the past, so nothing fires.
     """
-    from django.utils import timezone
-
-    from tenant.enum import SuspendedReason
-    from tenant.lifecycle import activate_tenant
-
     if instance.is_active:
         return
     if instance.suspended_reason != SuspendedReason.BILLING:

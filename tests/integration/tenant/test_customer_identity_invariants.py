@@ -28,6 +28,10 @@ import inspect
 
 from django.conf import settings
 
+import tenant.allauth_adapter as adapter
+from agent import views
+from core.api import tokens
+
 
 def _app_in(app_list, label: str) -> bool:
     return any(a == label or a.endswith(f".{label}") for a in app_list)
@@ -89,8 +93,6 @@ class TestSignupGrantsNoMembership:
     """
 
     def test_allauth_adapters_never_touch_membership(self):
-        import tenant.allauth_adapter as adapter
-
         names = _referenced_names(adapter)
         assert "UserTenantMembership" not in names
         assert "_ensure_member_membership" not in names
@@ -104,8 +106,6 @@ class TestCustomerAccessIsNotMembershipGated:
     """
 
     def test_knox_auth_does_not_check_membership(self):
-        from core.api import tokens
-
         source = inspect.getsource(tokens)
         code = "\n".join(
             line
@@ -115,8 +115,6 @@ class TestCustomerAccessIsNotMembershipGated:
         assert "user_has_tenant_access" not in code
 
     def test_agent_views_do_not_check_membership(self):
-        from agent import views
-
         assert "HasTenantAccess" not in _referenced_names(views)
 
     def test_default_permission_is_not_membership_gated(self):

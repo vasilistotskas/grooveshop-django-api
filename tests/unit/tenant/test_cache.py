@@ -12,25 +12,42 @@ delete, which the fail-open cache drops during an outage.
 
 from __future__ import annotations
 
+import importlib
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 from django.core.cache import cache, caches
 from django.db import transaction
+from django.db.models.signals import post_save
 from django.test import Client
 from redis.backoff import NoBackoff
 from redis.retry import Retry
+from rest_framework import serializers
 
 from core.cache_backend import CustomCache
 from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
+from tenant import signals
 from tenant.cache import (
     GLOBAL_CACHE_PREFIX,
+    _tenant_config_shape,
     make_tenant_key,
     tenant_domains_key,
     tenant_resolve_key,
 )
-from tenant.models import TenantDomain
+from tenant.features import STORE_PREFERENCES
+from tenant.middleware import origin_belongs_to_tenant, tenant_domain_set
+from tenant.models import Tenant, TenantDomain
+from tenant.serializers import (
+    StoreFeaturesSerializer,
+    TenantConfigSerializer,
+    TenantShippingCarrierSerializer,
+)
+from tenant.signals import (
+    bump_generation_on_agent_setting_change,
+    bump_generation_on_pay_way_change,
+)
 from tests.utils.staff import store_tenant
 
 
@@ -280,7 +297,6 @@ class TestTenantSchemaWritesBumpTheGeneration:
     def test_saving_and_deleting_a_pay_way_reach_the_receiver(self):
         """Asserted through a real save rather than signal introspection
         so the test does not depend on Django's private registry."""
-        from pay_way.factories import PayWayFactory
 
         with patch(
             "tenant.signals._bump_generation_for_current_schema"
@@ -297,7 +313,6 @@ class TestTenantSchemaWritesBumpTheGeneration:
             assert bump.called, "post_delete receiver not connected"
 
     def test_a_pay_way_change_bumps_the_schemas_tenant(self, db):
-        from tenant.signals import bump_generation_on_pay_way_change
 
         tenant = store_tenant("gen_payway")
         bystander = store_tenant("gen_payway_bystander")
@@ -309,9 +324,6 @@ class TestTenantSchemaWritesBumpTheGeneration:
         assert _generation(bystander) == 0
 
     def test_an_agent_setting_bumps_and_another_setting_does_not(self, db):
-        from types import SimpleNamespace
-
-        from tenant.signals import bump_generation_on_agent_setting_change
 
         tenant = store_tenant("gen_setting")
         with patch("tenant.signals.connection") as conn:
@@ -328,10 +340,6 @@ class TestTenantSchemaWritesBumpTheGeneration:
     def test_every_preference_setting_bumps(self, db):
         """``TenantConfig.preferences`` is folded into the cached payload,
         so a preference flip must move the generation like a feature."""
-        from types import SimpleNamespace
-
-        from tenant.features import STORE_PREFERENCES
-        from tenant.signals import bump_generation_on_agent_setting_change
 
         tenant = store_tenant("gen_preference")
         with patch("tenant.signals.connection") as conn:
@@ -345,7 +353,6 @@ class TestTenantSchemaWritesBumpTheGeneration:
     def test_a_public_schema_write_bumps_nothing(self, db):
         """Seed and fixture loads run in public, which owns no
         storefront's pay-ways or settings."""
-        from tenant.signals import bump_generation_on_pay_way_change
 
         tenant = store_tenant("gen_public")
         with patch("tenant.signals.connection") as conn:
@@ -428,7 +435,6 @@ class TestInvalidationNeverDependsOnADelete:
         )
 
     def test_a_removed_domain_is_no_longer_trusted(self, db, deletes_are_lost):
-        from tenant.middleware import tenant_domain_set
 
         tenant = store_tenant("stale_origin")
         TenantDomain.objects.create(
@@ -489,7 +495,6 @@ class TestReadsStayAvailableWhileRedisIsDown:
         assert second.json()["storeName"] == "Renamed while Redis is down"
 
     def test_the_origin_check_answers_from_the_database(self, db, redis_down):
-        from tenant.middleware import origin_belongs_to_tenant
 
         tenant = store_tenant("down_origin")
         TenantDomain.objects.create(
@@ -522,10 +527,6 @@ class TestResolveKeyIsShapeVersioned:
     """
 
     def test_added_serializer_field_changes_the_key(self):
-        from rest_framework import serializers
-
-        from tenant.cache import _tenant_config_shape
-        from tenant.serializers import TenantConfigSerializer
 
         _tenant_config_shape.cache_clear()
         before = tenant_resolve_key("shop.example", SHOP)
@@ -554,10 +555,6 @@ class TestResolveKeyIsShapeVersioned:
         """``features`` is a nested serializer. Three booleans added to it
         reused the old key on 2026-10-18 and 404ed every store until the
         stale entries were deleted by hand."""
-        from rest_framework import serializers
-
-        from tenant.cache import _tenant_config_shape
-        from tenant.serializers import StoreFeaturesSerializer
 
         _tenant_config_shape.cache_clear()
         before = tenant_resolve_key("shop.example", SHOP)
@@ -586,10 +583,6 @@ class TestResolveKeyIsShapeVersioned:
     def test_a_field_added_inside_a_list_serializer_changes_the_key(self):
         """``shipping_carriers`` is a many=True serializer: its child's
         fields are part of the payload shape too."""
-        from rest_framework import serializers
-
-        from tenant.cache import _tenant_config_shape
-        from tenant.serializers import TenantShippingCarrierSerializer
 
         _tenant_config_shape.cache_clear()
         before = tenant_resolve_key("shop.example", SHOP)
@@ -650,12 +643,6 @@ class TestReceiverRegistration:
     def test_reimporting_the_signals_module_does_not_double_register(self):
         """Every receiver carries a dispatch_uid, so autoreload or a
         second import cannot make the purge run twice per save."""
-        import importlib
-
-        from django.db.models.signals import post_save
-
-        from tenant import signals
-        from tenant.models import Tenant
 
         before = len(post_save._live_receivers(Tenant))
         importlib.reload(signals)

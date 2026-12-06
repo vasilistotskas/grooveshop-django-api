@@ -18,14 +18,23 @@ Two contracts are covered here:
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+import allauth.mfa.app_settings as allauth_mfa_settings
 import pytest
 from django.db import DEFAULT_DB_ALIAS, connections
+from django_tenants.utils import get_public_schema_name
+from extra_settings.models import Setting
 
+from core.adapter import MFAAdapter
+from meta_capi.client import MetaCapiClient
+from meta_capi.services import is_capi_enabled
 from tenant.credentials import (
     _get_tenant_field,
     acs_credentials,
     box_now_credentials,
     mydata_credentials,
+    stripe_credentials,
     tenant_contact_email,
     tenant_logo_url,
     tenant_meta_capi_access_token,
@@ -249,7 +258,6 @@ class TestTenantContactEmail:
 
     def test_falls_back_to_extra_setting(self, bind_tenant, db):
         """When tenant.contact_email is empty reads CONTACT_EMAIL extra_setting."""
-        from extra_settings.models import Setting
 
         tenant = store_tenant("contact_email_2")
         tenant.contact_email = ""
@@ -268,7 +276,6 @@ class TestTenantContactEmail:
         # A store never borrows the platform's address: until
         # 2026-09-10 INFO_EMAIL was the first store's, so every other
         # store's Reply-To and contact inbox silently pointed there.
-        from extra_settings.models import Setting
 
         tenant = store_tenant("contact_email_3")
         tenant.contact_email = ""
@@ -282,7 +289,6 @@ class TestTenantContactEmail:
     def test_no_tenant_uses_info_email_settings(
         self, monkeypatch, settings, db
     ):
-        from extra_settings.models import Setting
 
         monkeypatch.setattr(
             connections[DEFAULT_DB_ALIAS], "tenant", None, raising=False
@@ -296,10 +302,6 @@ class TestTenantContactEmail:
     ):
         # Platform-schema mail (billing notices) carries the PLATFORM's
         # own contact address.
-        from types import SimpleNamespace
-
-        from django_tenants.utils import get_public_schema_name
-        from extra_settings.models import Setting
 
         monkeypatch.setattr(
             connections[DEFAULT_DB_ALIAS],
@@ -423,7 +425,6 @@ class TestMFAAdapterTotpIssuer:
     """MFAAdapter.get_totp_issuer() must read per-tenant issuer."""
 
     def test_returns_tenant_issuer_when_set(self, bind_tenant, db):
-        from core.adapter import MFAAdapter
 
         tenant = store_tenant("mfa_issuer_1")
         tenant.totp_issuer = "BrandShop"
@@ -439,9 +440,6 @@ class TestMFAAdapterTotpIssuer:
         # allauth's own chain (MFA_TOTP_ISSUER, then the Site
         # framework's current site) must never be consulted: on a
         # multi-tenant deployment both resolve to ONE store's name.
-        import allauth.mfa.app_settings as allauth_mfa_settings
-
-        from core.adapter import MFAAdapter
 
         tenant = store_tenant("mfa_issuer_2")
         tenant.totp_issuer = ""
@@ -455,7 +453,6 @@ class TestMFAAdapterTotpIssuer:
         assert adapter.get_totp_issuer() == "Brand Shop"
 
     def test_rp_entity_name_is_the_store_name(self, bind_tenant, db):
-        from core.adapter import MFAAdapter
 
         tenant = store_tenant("mfa_rp_name")
         tenant.store_name = "Brand Shop"
@@ -472,7 +469,6 @@ class TestMFAAdapterTotpIssuer:
 
 class TestMetaCapiClientTenantCredentials:
     def test_client_uses_tenant_credentials(self, bind_tenant, db, settings):
-        from meta_capi.client import MetaCapiClient
 
         tenant = store_tenant("capi_client_1")
         tenant.meta_pixel_id = "111122223333"
@@ -489,7 +485,6 @@ class TestMetaCapiClientTenantCredentials:
     def test_client_stays_empty_when_tenant_empty_ignoring_settings(
         self, bind_tenant, db, settings
     ):
-        from meta_capi.client import MetaCapiClient
 
         tenant = store_tenant("capi_client_2")
         tenant.meta_pixel_id = ""
@@ -505,7 +500,6 @@ class TestMetaCapiClientTenantCredentials:
 
     def test_explicit_constructor_args_win_over_tenant(self, bind_tenant, db):
         """Explicit kwargs must still override tenant credentials."""
-        from meta_capi.client import MetaCapiClient
 
         tenant = store_tenant("capi_client_3")
         tenant.meta_pixel_id = "tenant_pixel"
@@ -523,7 +517,6 @@ class TestMetaCapiClientTenantCredentials:
     def test_webside_safety_empty_fields_stay_empty(
         self, bind_tenant, db, settings
     ):
-        from meta_capi.client import MetaCapiClient
 
         tenant = store_tenant("ws_capi_client")
         # All credential fields default to ""
@@ -544,9 +537,6 @@ class TestMetaCapiClientTenantCredentials:
 @pytest.mark.django_db
 class TestIsCapiEnabledTenantAware:
     def test_disabled_when_kill_switch_off(self, bind_tenant, db, settings):
-        from extra_settings.models import Setting
-
-        from meta_capi.services import is_capi_enabled
 
         tenant = store_tenant("capi_en_1")
         tenant.meta_pixel_id = "123456"
@@ -562,9 +552,6 @@ class TestIsCapiEnabledTenantAware:
     def test_enabled_when_kill_switch_on_and_credentials_present(
         self, bind_tenant, db, settings
     ):
-        from extra_settings.models import Setting
-
-        from meta_capi.services import is_capi_enabled
 
         tenant = store_tenant("capi_en_2")
         tenant.meta_pixel_id = "123456"
@@ -582,9 +569,6 @@ class TestIsCapiEnabledTenantAware:
     ):
         """Empty tenant credentials + settings populated + kill switch ON
         must STILL be disabled — settings are never a fallback source."""
-        from extra_settings.models import Setting
-
-        from meta_capi.services import is_capi_enabled
 
         tenant = store_tenant("capi_en_3")
         tenant.meta_pixel_id = ""
@@ -616,7 +600,6 @@ class TestStripeCredentials:
     """
 
     def test_tenant_key_wins(self, bind_tenant, db):
-        from tenant.credentials import stripe_credentials
 
         tenant = store_tenant("stripe_own_key")
         tenant.stripe_secret_key = "sk_live_tenant"
@@ -635,7 +618,6 @@ class TestStripeCredentials:
         # There is no fallback source left at all — money must never
         # silently route through anything the operator didn't paste
         # into THIS tenant's row.
-        from tenant.credentials import stripe_credentials
 
         tenant = store_tenant("stripe_keyless")
         bind_tenant(tenant)
@@ -648,7 +630,6 @@ class TestStripeCredentials:
     def test_returns_empty_when_no_active_tenant(self, monkeypatch):
         # Public schema — management commands, platform routines. No
         # tenant row means no Stripe identity, full stop.
-        from tenant.credentials import stripe_credentials
 
         monkeypatch.setattr(
             connections[DEFAULT_DB_ALIAS], "tenant", None, raising=False
@@ -660,7 +641,6 @@ class TestStripeCredentials:
         assert creds["live_mode"] is False
 
     def test_test_mode_key_resolves_live_mode_false(self, bind_tenant, db):
-        from tenant.credentials import stripe_credentials
 
         tenant = store_tenant("stripe_test_mode")
         tenant.stripe_secret_key = "sk_test_tenant"

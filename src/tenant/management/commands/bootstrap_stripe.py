@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from django.core.management.base import BaseCommand, CommandError
 
+from tenant import provisioning
 from tenant.models import Tenant
 
 
@@ -89,9 +90,7 @@ class Command(BaseCommand):
         The logic itself lives in ``src/tenant/provisioning.py`` so the admin
         action and this command cannot drift.
         """
-        from tenant.provisioning import provision_stripe
-
-        result = provision_stripe(
+        result = provisioning.provision_stripe(
             tenant,
             dry_run=options["dry_run"],
             rotate_endpoint=options["rotate_endpoint"],

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 
+from allauth.usersessions.internal import usersessionkit
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
@@ -9,10 +10,16 @@ from django.http import Http404, JsonResponse
 from django.middleware.csrf import CsrfViewMiddleware
 from django.urls import set_urlconf
 from django.utils.translation import gettext_lazy as _
+from django_tenants import utils as tenant_utils
 from django_tenants.middleware.main import TenantMainMiddleware
 from django_tenants.utils import get_public_schema_name
 
+from tenant import auth_backends
 from tenant.cache import tenant_domains_key
+from tenant.customer_accounts import customer_accounts_on
+from tenant.models import Tenant
+from tenant.permissions import IsCustomerAccountsEnabled, log_refusal
+lazy from core.urls import CUSTOMER_IDENTITY_VIEWS
 
 logger = logging.getLogger(__name__)
 
@@ -120,8 +127,6 @@ class SuspendedTenantMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        from django_tenants.utils import get_public_schema_name
-
         tenant = getattr(connection, "tenant", None)
         if (
             tenant is not None
@@ -173,10 +178,6 @@ class CustomerAccountsMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        from core.urls import CUSTOMER_IDENTITY_VIEWS
-        from tenant.customer_accounts import customer_accounts_on
-        from tenant.permissions import IsCustomerAccountsEnabled, log_refusal
-
         if view_func not in CUSTOMER_IDENTITY_VIEWS or customer_accounts_on():
             return
         log_refusal(
@@ -258,11 +259,9 @@ class TenantCookieDomainMiddleware:
                 break
         cookie_domain = f".{host}"
 
-        from django.conf import settings as django_settings
-
         rewrite_names = {
-            django_settings.SESSION_COOKIE_NAME,
-            django_settings.CSRF_COOKIE_NAME,
+            settings.SESSION_COOKIE_NAME,
+            settings.CSRF_COOKIE_NAME,
         }
         for name, morsel in response.cookies.items():
             if name in rewrite_names:
@@ -288,14 +287,6 @@ class TenantAwareUserSessionsMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        from allauth.usersessions.internal import usersessionkit
-        from django_tenants.utils import (
-            get_public_schema_name,
-            schema_context,
-        )
-
-        from tenant.auth_backends import is_platform_staff_session
-
         def track() -> None:
             usersessionkit.track_activity(
                 request,
@@ -303,8 +294,8 @@ class TenantAwareUserSessionsMiddleware:
                 session=getattr(request, "session", None),
             )
 
-        if is_platform_staff_session(request):
-            with schema_context(get_public_schema_name()):
+        if auth_backends.is_platform_staff_session(request):
+            with tenant_utils.schema_context(get_public_schema_name()):
                 track()
         else:
             track()
@@ -333,8 +324,6 @@ class PlatformTenantMainMiddleware(TenantMainMiddleware):
 
     def get_tenant(self, domain_model, hostname):
         if is_staff_connect_host(hostname):
-            from tenant.models import Tenant
-
             return Tenant.objects.get(schema_name=get_public_schema_name())
         return super().get_tenant(domain_model, hostname)
 

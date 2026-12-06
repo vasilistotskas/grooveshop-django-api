@@ -20,6 +20,7 @@ tables and so belongs in the multi-tenant lane (``tests_mt``).
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -27,7 +28,14 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 from rest_framework.test import APIClient
 
+from cart.factories.cart import CartFactory
+from cart.services import CartService
+from order.factories.order import OrderFactory
+from order.webhooks.viva import _resolve_tenant_candidates
+from shipping_boxnow.factories import BoxNowShipmentFactory
+from shipping_boxnow.views.webhook import _resolve_tenant_for_parcel
 from tenant.enum import TenantMembershipRole
+from tenant.membership import get_membership
 from tenant.models import Tenant, UserTenantMembership
 from tests.utils.staff import store_staff, store_tenant
 
@@ -47,7 +55,6 @@ class TestMembershipIsolation:
     """
 
     def test_membership_does_not_cross_tenants(self) -> None:
-        from tenant.membership import get_membership
 
         tenant_a = store_tenant("knox_tenant_a")
         tenant_b = store_tenant("knox_tenant_b")
@@ -88,7 +95,6 @@ class TestVivaWebhookTenantResolution:
 
     @staticmethod
     def _noop_schema_context():
-        from contextlib import contextmanager
 
         @contextmanager
         def _noop(_schema):
@@ -97,22 +103,18 @@ class TestVivaWebhookTenantResolution:
         return patch("order.webhooks.viva.schema_context", _noop)
 
     def test_no_match_returns_no_candidate_for_unknown_order_code(self) -> None:
-        from order.webhooks.viva import _resolve_tenant_candidates
 
         with self._noop_schema_context():
             result = _resolve_tenant_candidates("ORDER-NOT-IN-ANY-TENANT")
         assert result == []
 
     def test_empty_order_code_short_circuits(self) -> None:
-        from order.webhooks.viva import _resolve_tenant_candidates
 
         assert _resolve_tenant_candidates("") == []
         assert _resolve_tenant_candidates(None) == []  # type: ignore[arg-type]
 
     def test_inactive_tenant_skipped(self) -> None:
         """``is_active=False`` tenants must not be iterated."""
-        from order.factories.order import OrderFactory
-        from order.webhooks.viva import _resolve_tenant_candidates
 
         OrderFactory(
             metadata={"viva_order_codes": ["INACTIVE-CODE"]},
@@ -131,8 +133,6 @@ class TestVivaWebhookTenantResolution:
         latest singular ``viva_order_code`` resolved no tenant, the
         view acked 200, and Viva never retried (payment stranded).
         """
-        from order.factories.order import OrderFactory
-        from order.webhooks.viva import _resolve_tenant_candidates
 
         OrderFactory(
             metadata={
@@ -166,7 +166,6 @@ class TestBoxNowWebhookTenantResolution:
 
     @staticmethod
     def _noop_schema_context():
-        from contextlib import contextmanager
 
         @contextmanager
         def _noop(_schema):
@@ -175,12 +174,10 @@ class TestBoxNowWebhookTenantResolution:
         return patch("shipping_boxnow.views.webhook.schema_context", _noop)
 
     def test_empty_parcel_id_short_circuits(self) -> None:
-        from shipping_boxnow.views.webhook import _resolve_tenant_for_parcel
 
         assert _resolve_tenant_for_parcel("") is None
 
     def test_no_match_returns_none_for_unknown_parcel(self) -> None:
-        from shipping_boxnow.views.webhook import _resolve_tenant_for_parcel
 
         with self._noop_schema_context():
             assert (
@@ -188,8 +185,6 @@ class TestBoxNowWebhookTenantResolution:
             )
 
     def test_inactive_tenant_skipped(self) -> None:
-        from shipping_boxnow.factories import BoxNowShipmentFactory
-        from shipping_boxnow.views.webhook import _resolve_tenant_for_parcel
 
         BoxNowShipmentFactory(parcel_id="9200000001")
         with self._noop_schema_context():
@@ -260,8 +255,6 @@ class TestCartUuidIdentifier:
     """
 
     def test_header_is_parsed_as_uuid(self) -> None:
-        from cart.factories.cart import CartFactory
-        from cart.services import CartService
 
         cart = CartFactory(user=None, num_cart_items=0)
         request = RequestFactory().get("/")
@@ -274,8 +267,6 @@ class TestCartUuidIdentifier:
         assert service.cart == cart
 
     def test_integer_header_is_rejected(self) -> None:
-        from cart.factories.cart import CartFactory
-        from cart.services import CartService
 
         cart = CartFactory(user=None, num_cart_items=0)
         request = RequestFactory().get("/")
@@ -289,7 +280,6 @@ class TestCartUuidIdentifier:
         assert service.cart_id is None
 
     def test_malformed_header_is_rejected(self) -> None:
-        from cart.services import CartService
 
         request = RequestFactory().get("/")
         request.user = MagicMock(is_authenticated=False)

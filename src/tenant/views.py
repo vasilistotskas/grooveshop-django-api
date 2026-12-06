@@ -5,6 +5,7 @@ import logging
 from django.core.cache import cache
 from django.db import connection
 from django.db.models import Prefetch
+from django.http import Http404
 from django.utils.cache import patch_vary_headers
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -21,12 +22,14 @@ from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from tenant import auth_backends
 from tenant.ai_providers import serialize_ai_profile
 from tenant.ai_usage import AIBudget, budget, record_usage
 from tenant.cache import tenant_resolve_key
 from tenant.internal import (
     InternalTokenAuthentication,
     IsInternalCaller,
+    build_domains_payload,
     is_internal_caller,
 )
 from tenant.legal_identity import (
@@ -191,8 +194,6 @@ def tenant_ai_usage(request: Request) -> Response:
     before a turn whether the store may start one, and reports the
     tokens after it. Hidden behind 404 like ``internal_domains``.
     """
-    from django.http import Http404
-
     if request.method == "GET":
         schema_name = request.query_params.get("schema_name", "")
         payload = None
@@ -238,8 +239,6 @@ def internal_domains(request: Request) -> Response:
     service subdomains of each primary domain (the infra TEMPLATE
     provisions those for every tenant).
     """
-    from tenant.internal import build_domains_payload
-
     return Response(build_domains_payload())
 
 
@@ -343,11 +342,7 @@ class IsPlatformOperator(IsAdminUser):
             return False
         if not getattr(request.user, "is_superuser", False):
             return False
-        from tenant.auth_backends import (
-            is_platform_staff_session,
-        )
-
-        return is_platform_staff_session(request)
+        return auth_backends.is_platform_staff_session(request)
 
 
 class TenantAdminViewSet(viewsets.ModelViewSet):
@@ -361,8 +356,6 @@ class TenantAdminViewSet(viewsets.ModelViewSet):
             # from tenants that have no business knowing it's there.
             # A 403 leaks the URL surface
             # to anyone hitting the API on a tenant domain.
-            from django.http import Http404
-
             raise Http404
 
     def get_queryset(self):

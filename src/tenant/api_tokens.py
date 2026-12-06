@@ -21,6 +21,7 @@ from __future__ import annotations
 import binascii
 from hmac import compare_digest
 
+from django.apps import apps
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -36,6 +37,7 @@ from core.api.tokens import BoundedTokenAuthentication
 # Set on every user object this class authenticates. Imported from the
 # auth-backends module so the stamp is ONE symbol project-wide — the
 # role backend must not be able to drift from the authenticators.
+from tenant import membership
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import StaffTokenScope
 
@@ -143,8 +145,6 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
 
     @property
     def token_model(self):
-        from django.apps import apps
-
         return apps.get_model(self.token_model_name)
 
     def authenticate_credentials(self, token):
@@ -205,11 +205,9 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
         control plane, where the token is minted and used) there is no
         tenant to be a customer of, and the check does not apply.
         """
-        from tenant.membership import get_current_tenant, is_store_staff
-
-        if get_current_tenant() is None:
+        if membership.get_current_tenant() is None:
             return
-        if not is_store_staff(user):
+        if not membership.is_store_staff(user):
             raise exceptions.AuthenticationFailed(
                 _("This staff token grants no access to this store."),
                 code="staff_token_no_access",

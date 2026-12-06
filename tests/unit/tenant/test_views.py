@@ -8,14 +8,22 @@ the authenticated user. Breaking either takes the storefront down.
 
 from __future__ import annotations
 
+import json
+from types import SimpleNamespace
+
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import DEFAULT_DB_ALIAS, connections
+from django.http import HttpResponse
+from django.test import RequestFactory
 from django.test.client import Client
 from rest_framework.test import APIClient
 
 from tenant.cache import tenant_resolve_key
-from tenant.enum import AIProvider, TenantMembershipRole
+from tenant.enum import AIProvider, SuspendedReason, TenantMembershipRole
+from tenant.internal import InternalDomainsMiddleware
+from tenant.lifecycle import suspend_tenant
 from tenant.models import TenantDomain, UserTenantMembership
 from tests.utils.staff import store_tenant
 
@@ -304,7 +312,6 @@ class TestTenantResolveOnPublicSchema:
         # legitimately enters the RESOLVED tenant's schema (agent
         # feature settings) and django-tenants restores the bound
         # tenant afterwards.
-        from types import SimpleNamespace
 
         sentinel_tenant = SimpleNamespace(schema_name="public")
         monkeypatch.setattr(
@@ -366,7 +373,6 @@ class TestTenantResolveChatApiKey:
         assert gateway.json()["acpBearerToken"] == "tenant-acp-token"
 
         # The gateway request must not have poisoned the public cache.
-        from django.core.cache import cache
 
         after = resolve_client.get(url)
         assert "aiProfile" not in after.json()
@@ -466,8 +472,6 @@ class TestInternalDomains:
 
     @pytest.mark.django_db
     def test_suspended_tenants_excluded(self, resolve_client, db, settings):
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
 
         settings.AGENT_GATEWAY_INTERNAL_SECRET = "gw-secret"
         tenant = store_tenant("domains_suspended")
@@ -488,8 +492,6 @@ class TestInternalDomains:
     def test_lists_the_suspended_stores_media_stream_must_refuse(
         self, resolve_client, db, settings
     ):
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
 
         settings.AGENT_GATEWAY_INTERNAL_SECRET = "gw-secret"
         store_tenant("feed_live")
@@ -513,10 +515,6 @@ class TestInternalDomains:
         # Cluster-internal callers dial backend-service directly — a
         # Host no TenantDomain matches. The pre-tenant-resolution
         # middleware must answer anyway.
-        from django.http import HttpResponse
-        from django.test import RequestFactory
-
-        from tenant.internal import InternalDomainsMiddleware
 
         settings.AGENT_GATEWAY_INTERNAL_SECRET = "gw-secret"
         tenant = store_tenant("domains_mw")
@@ -545,7 +543,6 @@ class TestInternalDomains:
             )
         )
         assert allowed.status_code == 200
-        import json
 
         payload = json.loads(allowed.content)
         assert "mw-feed.example" in payload["domains"]

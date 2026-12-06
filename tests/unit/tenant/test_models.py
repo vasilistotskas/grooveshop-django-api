@@ -8,8 +8,10 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.utils import translation
 
+from core.utils.tenant_urls import STOREFRONT_LOCALES
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, TenantDomain, UserTenantMembership
+from tenant.validators import validate_reserved_schema_name
 from tests.utils.staff import store_tenant
 
 User = get_user_model()
@@ -489,7 +491,6 @@ def test_schema_name_reserved_value_raises(reserved):
 def test_schema_name_reserved_value_rejected_by_field_validator_too():
     """Field-level validator (``full_clean()``) catches it too — not
     only the mirrored ``clean()`` check."""
-    from tenant.validators import validate_reserved_schema_name
 
     with pytest.raises(ValidationError):
         validate_reserved_schema_name("global")
@@ -501,7 +502,6 @@ def test_schema_name_public_schema_name_is_valid(value):
     — it's the ONE legitimate value for the platform tenant row created
     by ``bootstrap_platform``. ``schema_name`` is ``unique=True`` so
     this cannot be abused to create a second row claiming it."""
-    from tenant.validators import validate_reserved_schema_name
 
     validate_reserved_schema_name(value)  # must not raise
 
@@ -549,7 +549,6 @@ def test_available_locales_rejects_non_list():
 def test_locales_are_limited_to_the_storefront_ones():
     """A locale the storefront has no routes for would link visitors to
     404s."""
-    from core.utils.tenant_urls import STOREFRONT_LOCALES
 
     t = _unsaved_tenant(default_locale="fr", available_locales=["el", "fr"])
     with pytest.raises(ValidationError) as exc_info:

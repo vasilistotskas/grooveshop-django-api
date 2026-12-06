@@ -35,7 +35,11 @@ from __future__ import annotations
 from typing import Any
 
 from django.db import connection
+from django_tenants.postgresql_backend.base import FakeTenant
 from django_tenants.utils import get_public_schema_name
+
+lazy from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
+lazy from tenant.models import Tenant, UserTenantMembership
 
 
 def get_current_tenant() -> Any | None:
@@ -87,16 +91,11 @@ def real_tenant(tenant: Any | None) -> Any | None:
     The upgrade ``bound_tenant`` applies to the connection's tenant, for
     callers that already hold one (``get_current_tenant()``).
     """
-    from django_tenants.postgresql_backend.base import FakeTenant
-    from django_tenants.utils import get_public_schema_name
-
     if not isinstance(tenant, FakeTenant):
         return tenant
     if tenant.schema_name == get_public_schema_name():
         return None
     if _ROW_ATTR not in vars(tenant):
-        from tenant.models import Tenant
-
         setattr(
             tenant,
             _ROW_ATTR,
@@ -187,8 +186,6 @@ def get_membership(user: Any, tenant: Any | None = None) -> Any | None:
     if cached is not None:
         return None if cached is _NO_MEMBERSHIP else cached
 
-    from tenant.models import UserTenantMembership
-
     membership = (
         UserTenantMembership.objects.filter(
             user=user,
@@ -228,8 +225,6 @@ def is_platform_identity(user: Any) -> bool:
     """
     if user is None:
         return False
-    from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
-
     if getattr(user, PLATFORM_IDENTITY_ATTR, False):
         return True
     return connection.schema_name == get_public_schema_name()
@@ -277,8 +272,6 @@ def is_store_staff(user: Any) -> bool:
         return False
     if is_platform_superuser(user):
         return True
-
-    from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 
     if not getattr(user, PLATFORM_IDENTITY_ATTR, False):
         return False

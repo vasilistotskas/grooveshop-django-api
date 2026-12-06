@@ -12,8 +12,10 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from django.conf import settings
 from django.test import RequestFactory
 from django.utils import timezone
+from knox.models import AuthToken
 from rest_framework import exceptions
 
 from core.api.tokens import KNOX_ABSOLUTE_MAX_AGE
@@ -94,7 +96,6 @@ class TestStaffTokenAuthentication:
     def test_customer_tokens_do_not_authenticate_here(self):
         """A knox customer token presented as StaffBearer must fail —
         the two tables are disjoint by construction."""
-        from knox.models import AuthToken
 
         user = UserAccountFactory(is_staff=True)
         _, customer_token = AuthToken.objects.create(user)
@@ -160,7 +161,6 @@ class TestSchemaResidence:
         public alone — the structural mirror image of knox_authtoken.
         A membership in TENANT_APPS would silently break the whole
         identity model, so pin the app placement itself."""
-        from django.conf import settings
 
         assert PlatformStaffToken._meta.app_label == "tenant"
         assert "tenant" in settings.SHARED_APPS

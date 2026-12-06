@@ -20,14 +20,22 @@ the commit builds a fresh key.
 from __future__ import annotations
 
 import logging
+import os
 from datetime import timedelta
-from typing import TYPE_CHECKING
 
+from django.core import management
+from django.db import transaction
 from django.utils import timezone
+from django_tenants import utils as tenant_utils
 from django_tenants.utils import get_public_schema_name
 
-if TYPE_CHECKING:
-    from core.cache.edge import MediaPurge
+from core.cache import edge
+from core.cache.edge import MediaPurge
+from tenant import celery as tenant_celery
+from tenant import offboarding
+from tenant.models import Tenant, TenantArchive
+lazy from meili import tasks as meili_tasks
+lazy from tenant import tasks as tenant_tasks
 
 # Minimum time a tenant must be suspended before it can be destroyed:
 # an accidental suspension followed by an immediate destroy is the
@@ -130,11 +138,7 @@ def _media_edge_purges(tenant) -> list[MediaPurge]:
     transaction, where a failed query left unrolled would abort the
     transaction and fail the destroy itself.
     """
-    from django.db import transaction
-
     try:
-        from core.cache import edge
-
         with transaction.atomic():
             return edge.tenant_media_purges(tenant)
     except Exception:
@@ -156,13 +160,8 @@ def _dispatch_media_flush(
     must never run before the new state is visible. A broker failure is
     kept and published again (``dispatch_on_commit``), never raised.
     """
-    from django_tenants.utils import get_public_schema_name
-
-    from tenant.celery import dispatch_on_commit
-    from tenant.tasks import flush_tenant_media_task
-
-    dispatch_on_commit(
-        flush_tenant_media_task,
+    tenant_celery.dispatch_on_commit(
+        tenant_tasks.flush_tenant_media_task,
         [schema_name, edge_purges or []],
         schema_name=get_public_schema_name(),
     )
@@ -189,11 +188,8 @@ def activate_tenant(tenant) -> bool:
         # settings and documents. One sync brings both back
         # (``meilisearch_sync_all_indexes`` applies each model's settings
         # first), in the store's schema, once the activation commits.
-        from meili.tasks import sync_meilisearch_indexes
-        from tenant.celery import dispatch_on_commit
-
-        dispatch_on_commit(
-            sync_meilisearch_indexes, schema_name=tenant.schema_name
+        tenant_celery.dispatch_on_commit(
+            meili_tasks.sync_meilisearch_indexes, schema_name=tenant.schema_name
         )
 
     # The flush is what makes media-stream re-read the tenant feed and
@@ -218,29 +214,21 @@ def export_tenant_data(tenant, *, actor: str = "") -> str:
     which is the only volume both the backend and the celery worker
     mount. Returns the path.
     """
-    import os
-
-    from django.core.management import call_command
-    from django.utils import timezone
-    from django_tenants.utils import schema_context
-
-    from tenant.offboarding import private_media_root
-
     stamp = timezone.now().strftime("%Y%m%dT%H%M%SZ")
     export_dir = os.path.join(
-        private_media_root(), "_tenant_exports", tenant.schema_name
+        offboarding.private_media_root(), "_tenant_exports", tenant.schema_name
     )
     os.makedirs(export_dir, exist_ok=True)
     path = os.path.join(export_dir, f"{tenant.schema_name}-{stamp}.json")
 
     with (
-        schema_context(tenant.schema_name),
+        tenant_utils.schema_context(tenant.schema_name),
         open(path, "w", encoding="utf-8") as handle,
     ):
         # natural-foreign/-primary keep the dump portable: pk values are
         # meaningless once the schema is gone, so a re-import elsewhere
         # needs names rather than ids.
-        call_command(
+        management.call_command(
             "dumpdata",
             "--natural-foreign",
             "--natural-primary",
@@ -262,12 +250,8 @@ def export_tenant_data(tenant, *, actor: str = "") -> str:
 
 def has_tenant_export(tenant) -> bool:
     """Whether a data export already exists for this store."""
-    import os
-
-    from tenant.offboarding import private_media_root
-
     export_dir = os.path.join(
-        private_media_root(), "_tenant_exports", tenant.schema_name
+        offboarding.private_media_root(), "_tenant_exports", tenant.schema_name
     )
     return os.path.isdir(export_dir) and any(os.scandir(export_dir))
 
@@ -307,13 +291,6 @@ def destroy_tenant(tenant, *, actor: str = "") -> dict:
     platform API or a future script — can skip the suspended-first and
     cooldown rules the way the API once did.
     """
-    from django.db import transaction
-    from django.utils import timezone
-
-    from tenant import offboarding
-    from tenant.celery import hold_store_for_destroy
-    from tenant.models import Tenant, TenantArchive
-
     # A store the gates refuse is refused at once, before any wait for its
     # tasks: a live store always has some running. The row is judged again
     # under lock below, after the wait.
@@ -325,7 +302,7 @@ def destroy_tenant(tenant, *, actor: str = "") -> dict:
         # to end, and hold off new ones until the drop commits. Taken
         # before the row lock, so a task that writes the row cannot wait on
         # this transaction while it waits on the task.
-        if not hold_store_for_destroy(
+        if not tenant_celery.hold_store_for_destroy(
             tenant.schema_name, wait=DESTROY_TASKS_WAIT
         ):
             raise DestroyRefused(

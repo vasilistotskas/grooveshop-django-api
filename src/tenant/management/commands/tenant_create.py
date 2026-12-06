@@ -2,9 +2,16 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
+
+from tenant import provisioning
+from tenant.enum import TenantPlan
+from tenant.models import Tenant, TenantDomain
+from tenant.validators import validate_reserved_schema_name
 
 
 class Command(BaseCommand):
@@ -15,8 +22,6 @@ class Command(BaseCommand):
         # so an unknown plan would be stored silently — reject it at the
         # parser instead (argparse choices; call_command surfaces the
         # violation as CommandError).
-        from tenant.enum import TenantPlan
-
         parser.add_argument("--name", required=True)
         parser.add_argument("--slug", required=True)
         parser.add_argument("--schema", required=True, dest="schema_name")
@@ -46,12 +51,6 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        from django.core.exceptions import ValidationError
-
-        from tenant.enum import TenantPlan
-        from tenant.models import Tenant, TenantDomain
-        from tenant.validators import validate_reserved_schema_name
-
         schema_name = options["schema_name"]
         slug = options["slug"]
         domain = options["domain"]
@@ -135,8 +134,6 @@ class Command(BaseCommand):
                 options["plan"] == TenantPlan.TRIAL
                 and options["trial_days"] > 0
             ):
-                from django.utils import timezone
-
                 paid_until = timezone.localdate() + timedelta(
                     days=options["trial_days"]
                 )
@@ -163,15 +160,10 @@ class Command(BaseCommand):
             # row (see src/tenant/provisioning.py for why it is not optional).
             # Listing it in --extra-domains as well is harmless: the
             # get_or_create below is then a no-op for that row.
-            from tenant.provisioning import (
-                ensure_api_domain,
-                ensure_site,
-            )
-
-            ensure_api_domain(tenant)
+            provisioning.ensure_api_domain(tenant)
             # The public-schema Site row that per-tenant SocialApp
             # credentials key on — see src/tenant/provisioning.py::ensure_site.
-            ensure_site(tenant)
+            provisioning.ensure_site(tenant)
 
             for extra in options["extra_domains"]:
                 TenantDomain.objects.get_or_create(
@@ -194,9 +186,7 @@ class Command(BaseCommand):
 
             # Seed default data in tenant schema. ``seed_tenant_defaults``
             # opens its own ``schema_context`` internally.
-            from tenant.provisioning import seed_tenant_defaults
-
-            seeding_failures = seed_tenant_defaults(tenant)
+            seeding_failures = provisioning.seed_tenant_defaults(tenant)
 
         if seeding_failures:
             # Not a failure of creation — the store exists and is
@@ -220,11 +210,7 @@ class Command(BaseCommand):
         )
 
     def _provision_owner_membership(self, tenant, owner_email: str):
-        from tenant.provisioning import (
-            provision_owner_membership,
-        )
-
-        result = provision_owner_membership(tenant, owner_email)
+        result = provisioning.provision_owner_membership(tenant, owner_email)
         if result is None:
             # Owner hasn't registered yet; emit a hint and move on. A
             # follow-up membership will be created when they first log

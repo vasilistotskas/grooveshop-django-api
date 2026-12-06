@@ -18,10 +18,13 @@ from secrets import compare_digest
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.http import JsonResponse
+from django_tenants.utils import get_public_schema_name
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import BasePermission
+
+from tenant.models import Tenant, TenantDomain
 
 INTERNAL_DOMAINS_PATH = "/api/v1/tenant/internal/domains"
 
@@ -106,10 +109,6 @@ def build_domains_payload() -> dict:
     between two polls is served at once, and an empty list (or a feed
     media-stream cannot read) refuses nothing.
     """
-    from django_tenants.utils import get_public_schema_name
-
-    from tenant.models import Tenant, TenantDomain
-
     rows = TenantDomain.objects.filter(tenant__is_active=True).values_list(
         "domain", "is_primary"
     )

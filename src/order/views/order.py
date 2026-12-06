@@ -2294,29 +2294,22 @@ class OrderViewSet(BaseModelViewSet):
         tracking_number = validated_data["tracking_number"]
         shipping_carrier = validated_data["shipping_carrier"]
 
-        try:
-            order = add_tracking_info(
-                order=order,
-                tracking_number=tracking_number,
-                shipping_carrier=shipping_carrier,
-                auto_update_status=True,
-            )
+        # ``add_tracking_info`` decides from the locked row, so a carrier
+        # sync that shipped the order meanwhile is no conflict; anything it
+        # raises is a real error, a 500 Django logs.
+        order = add_tracking_info(
+            order=order,
+            tracking_number=tracking_number,
+            shipping_carrier=shipping_carrier,
+            auto_update_status=True,
+        )
 
-            response_serializer_class = self.get_response_serializer()
-            response_serializer = response_serializer_class(
-                order, context=self.get_serializer_context()
-            )
-            return Response(response_serializer.data)
-
-        except Exception:
-            logger.exception("Error adding tracking information")
-            return Response(
-                {
-                    "detail": _("An unexpected error occurred"),
-                    "code": "server_error",
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        response_serializer_class = self.get_response_serializer()
+        response_serializer = response_serializer_class(
+            OrderLifecycleService.get_order_by_id(order.id),
+            context=self.get_serializer_context(),
+        )
+        return Response(response_serializer.data)
 
     @action(detail=True, methods=["POST"])
     def update_status(self, request, *args, **kwargs):

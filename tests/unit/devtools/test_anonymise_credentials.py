@@ -17,7 +17,7 @@ from django.db import models
 
 from core.db.encrypted_fields import EncryptedCharField
 from devtools.anonymise import credentials, rules
-from devtools.anonymise.engine import NotStaging
+from devtools.anonymise.guard import NotStaging
 
 # Plain fields whose name looks like a secret and that are deliberately
 # kept, with the reason.

@@ -27,13 +27,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import Model, ProtectedError, Q
 from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
 
 from devtools.anonymise import credentials, fakes, redaction, rules, scan
+from devtools.anonymise.guard import require_staging
 from devtools.anonymise.rules import F, Kind
 from order.models import Order
 from tenant.app_labels import shared_only_app_labels, tenant_only_app_labels
@@ -42,7 +42,6 @@ from user.models import UserAccount
 
 logger = logging.getLogger(__name__)
 
-STAGING_ENV = "staging"
 _BATCH = 1000
 # Schemas Postgres or the operator own; not store data.
 _SYSTEM_SCHEMAS = frozenset(
@@ -53,10 +52,6 @@ _DEMO_SETTINGS = (
     "DEMO_ACCOUNT_EMAIL",
     "DEMO_ACCOUNT_B2B_EMAIL",
 )
-
-
-class NotStaging(RuntimeError):
-    """The anonymiser was asked to run outside staging."""
 
 
 class ResidueFound(RuntimeError):
@@ -114,14 +109,6 @@ class _Schema:
     kept: frozenset[int]
     user_emails: dict[int, str]
     order_users: dict[int, int | None]
-
-
-def _require_staging() -> None:
-    if settings.SYSTEM_ENV != STAGING_ENV:
-        raise NotStaging(
-            f"SYSTEM_ENV is {settings.SYSTEM_ENV!r}: refusing to anonymise "
-            f"a database outside {STAGING_ENV!r}"
-        )
 
 
 def _present(value: Any) -> bool:
@@ -549,7 +536,7 @@ def _kept_values(schema: _Schema, context: _Context) -> None:
 def anonymise_database() -> Report:
     """Anonymise the whole database; staging only. Raises, rolling back,
     on any leftover."""
-    _require_staging()
+    require_staging()
     public = get_public_schema_name()
     context = _Context()
     tenants = _tenant_schemas()

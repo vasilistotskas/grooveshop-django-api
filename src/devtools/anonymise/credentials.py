@@ -33,7 +33,7 @@ from django_tenants.utils import (
 )
 
 from core.db.encrypted_fields import EncryptedCharField
-lazy from devtools.anonymise.engine import _require_staging
+from devtools.anonymise.guard import require_staging
 
 #: Name prefixes of a third-party integration's account fields.
 INTEGRATION_PREFIXES: tuple[str, ...] = (
@@ -112,7 +112,7 @@ def arm_credentials(raw: str) -> dict[str, list[str]]:
     and a tenant whose primary domain is not a staging host or that still has
     a live-mode switch on, which would mean the refresh did not anonymise it.
     """
-    _require_staging()
+    require_staging()
 
     if not raw.strip():
         return {}

@@ -129,6 +129,15 @@ def _fake_for(kind: Kind, subject: Any) -> str:
 
 
 def _replace_phones(text: str, replacement: str) -> str:
+    """``text`` with every phone number libphonenumber finds replaced.
+
+    ``Leniency.VALID`` finds a number in any written form (spaces,
+    dashes, ``+30``, ``0030``, or any country's international form) and
+    leaves dates, prices and order numbers alone. It errs towards privacy:
+    any string that is a valid number of the store's default region is
+    replaced, including a Greek personal number (``70…``). ACS vouchers
+    (``72…`` to ``79…``) are not valid numbers, so they are left as they are.
+    """
     matcher = phonenumbers.PhoneNumberMatcher(
         text,
         settings.PHONENUMBER_DEFAULT_REGION,

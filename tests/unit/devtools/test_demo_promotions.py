@@ -21,7 +21,11 @@ from django.test import TestCase
 
 from devtools import demo_promotions
 from devtools.demo_catalogue import CATEGORIES, PRODUCTS
+from product.models.category import ProductCategory
+from product.models.product import Product
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
+from promotion.models.code import PromotionCode
+from promotion.models.promotion import Promotion
 from vat.factories import VatFactory
 
 PRODUCT_SLUGS = {row.slug for row in PRODUCTS}
@@ -208,9 +212,6 @@ class TestPromotionSeed(TestCase):
     """
 
     def setUp(self):
-        from product.models.category import ProductCategory
-        from product.models.product import Product
-
         categories = set()
         products = set()
         for row in demo_promotions.PROMOTIONS:
@@ -234,9 +235,6 @@ class TestPromotionSeed(TestCase):
             setattr(instance, name, value)
 
     def test_the_run_writes_every_row_with_its_codes(self):
-        from promotion.models.code import PromotionCode
-        from promotion.models.promotion import Promotion
-
         demo_promotions.seed_promotions(self._translate)
 
         self.assertEqual(
@@ -251,8 +249,6 @@ class TestPromotionSeed(TestCase):
         )
 
     def test_the_advertised_rows_are_the_listable_ones(self):
-        from promotion.models.promotion import Promotion
-
         demo_promotions.seed_promotions(self._translate)
 
         listable = set(
@@ -274,8 +270,6 @@ class TestPromotionSeed(TestCase):
         self.assertEqual(listable & hidden, set())
 
     def test_the_targets_are_wired(self):
-        from promotion.models.promotion import Promotion
-
         demo_promotions.seed_promotions(self._translate)
 
         for row in demo_promotions.PROMOTIONS:
@@ -298,9 +292,6 @@ class TestPromotionSeed(TestCase):
                 )
 
     def test_a_second_run_creates_nothing(self):
-        from promotion.models.code import PromotionCode
-        from promotion.models.promotion import Promotion
-
         demo_promotions.seed_promotions(self._translate)
         first = (Promotion.objects.count(), PromotionCode.objects.count())
 
@@ -318,8 +309,6 @@ class TestPromotionSeed(TestCase):
         An offer whose targets quietly resolve to nothing still renders
         a card on ``/offers``; the cart is where the shopper finds out.
         """
-        from product.models.product import Product
-
         Product.objects.filter(
             slug=demo_promotions.PROMOTIONS[3].products[0]
         ).delete()
@@ -339,9 +328,6 @@ class TestRetiringForeignOffers(TestCase):
     """
 
     def setUp(self):
-        from product.models.category import ProductCategory
-        from product.models.product import Product
-
         categories = set()
         products = set()
         for row in demo_promotions.PROMOTIONS:
@@ -365,13 +351,9 @@ class TestRetiringForeignOffers(TestCase):
             setattr(instance, name, value)
 
     def _hand_made(self):
-        from promotion.enum import BenefitType as Benefit
-        from promotion.models.code import PromotionCode
-        from promotion.models.promotion import Promotion
-
         promotion = Promotion(
             trigger=PromotionTrigger.CODE,
-            benefit_type=Benefit.PERCENTAGE,
+            benefit_type=BenefitType.PERCENTAGE,
             benefit_value=Decimal(15),
             target_scope=TargetScope.ORDER,
             is_active=True,
@@ -382,8 +364,6 @@ class TestRetiringForeignOffers(TestCase):
         return promotion
 
     def test_a_demo_store_retires_what_the_dataset_does_not_own(self):
-        from promotion.models.code import PromotionCode
-
         foreign = self._hand_made()
 
         demo_promotions.seed_promotions(self._translate, tenant_is_demo=True)
@@ -400,8 +380,6 @@ class TestRetiringForeignOffers(TestCase):
         the rows they point at, and a store's discount history is not
         the seeder's to throw away.
         """
-        from promotion.models.promotion import Promotion
-
         foreign = self._hand_made()
 
         demo_promotions.seed_promotions(self._translate, tenant_is_demo=True)
@@ -423,8 +401,6 @@ class TestRetiringForeignOffers(TestCase):
         """The retirement excludes the rows just written — including the
         expired one, which is inactive by schedule but not by flag.
         """
-        from promotion.models.promotion import Promotion
-
         demo_promotions.seed_promotions(self._translate, tenant_is_demo=True)
 
         self.assertEqual(

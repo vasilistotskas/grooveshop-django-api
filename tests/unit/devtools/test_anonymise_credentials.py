@@ -9,12 +9,15 @@ a model gains a credential the anonymiser does not clear.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from django.apps import apps
 from django.db import models
 
 from core.db.encrypted_fields import EncryptedCharField
 from devtools.anonymise import credentials, rules
+from devtools.anonymise.engine import NotStaging
 
 # Plain fields whose name looks like a secret and that are deliberately
 # kept, with the reason.
@@ -159,8 +162,6 @@ def test_no_kept_field_outlives_its_field():
 def test_an_encrypted_field_is_cleared_whatever_its_name():
     """The class decides, not the prefix list: a secret named
     ``vault_note`` is as live as one named ``stripe_secret_key``."""
-    from types import SimpleNamespace
-
     field = EncryptedCharField(max_length=10)
     field.name = "vault_note"
     plain = models.CharField(max_length=10)
@@ -202,8 +203,6 @@ def test_only_exact_staging_hosts_may_be_armed(host, expected):
 
 @pytest.mark.parametrize("env", ["production", "dev", "ci"])
 def test_arming_refuses_outside_staging_before_touching_anything(settings, env):
-    from devtools.anonymise.engine import NotStaging
-
     settings.SYSTEM_ENV = env
 
     with pytest.raises(NotStaging):

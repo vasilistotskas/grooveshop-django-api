@@ -33,6 +33,16 @@ from typing import Any
 
 from djmoney.money import Money
 
+from order.checkout.discounts import (
+    add_line_discounts,
+    order_discount_total,
+    spread_by_remaining_value,
+)
+from order.enum.status import DISPATCHED_STATUSES
+from order.models.item import OrderItem, product_name_for
+from order.models.order import Order
+from order.vat_snapshot import write_vat_lines
+
 CENT = Decimal("0.01")
 
 
@@ -88,16 +98,6 @@ def create_orders(fixtures: Sequence[FixtureOrder]) -> list[Any]:
 
     Returns the orders in the order given, each with its primary key.
     """
-    from order.checkout.discounts import (
-        add_line_discounts,
-        order_discount_total,
-        spread_by_remaining_value,
-    )
-    from order.enum.status import DISPATCHED_STATUSES
-    from order.models.item import OrderItem, product_name_for
-    from order.models.order import Order
-    from order.vat_snapshot import write_vat_lines
-
     if not fixtures:
         return []
 

@@ -466,7 +466,6 @@ ignore = [
 "{src,tests/unit,tests/integration}/blog/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/contact/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/core/**" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/devtools/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/emails/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/giftcard/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/meili/**" = ["PLC0415"]

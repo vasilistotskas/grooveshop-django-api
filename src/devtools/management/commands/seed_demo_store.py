@@ -45,6 +45,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django_tenants.utils import schema_context
 
 from devtools import demo_store
+from tenant.models import Tenant, TenantDomain
 
 # Hostnames that never belong to a live store. Matching is anchored
 # on whole labels and reserved suffixes — a substring test once let
@@ -167,8 +168,6 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        from tenant.models import Tenant, TenantDomain
-
         schema = options["schema"]
         try:
             tenant = Tenant.objects.get(schema_name=schema)

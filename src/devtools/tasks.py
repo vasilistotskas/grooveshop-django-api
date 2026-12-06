@@ -23,6 +23,7 @@ from django_tenants.utils import schema_context
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
+from devtools.demo_account import reset_demo_account
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +31,6 @@ logger = logging.getLogger(__name__)
 @celery_app.task(base=MonitoredTask)
 def reset_demo_store_task(schema_name: str) -> dict[str, Any]:
     """Put one demo store's shared accounts back to their fixtures."""
-    from devtools.demo_account import reset_demo_account
-
     with schema_context(schema_name):
         report = reset_demo_account()
     logger.info(

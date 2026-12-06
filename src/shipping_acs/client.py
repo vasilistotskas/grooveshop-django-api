@@ -38,6 +38,7 @@ from shipping_acs.exceptions import (
     AcsVoucherRequestNotSentError,
 )
 from shipping_acs.observability import Exchange, observe_call
+from tenant import credentials as tenant_credentials
 
 logger = logging.getLogger("shipping_acs.client")
 
@@ -138,9 +139,7 @@ class AcsClient:
         timeout: int | None = None,
         session: requests.Session | None = None,
     ) -> None:
-        from tenant.credentials import acs_credentials
-
-        creds = acs_credentials()
+        creds = tenant_credentials.acs_credentials()
         self.api_key = api_key or creds["api_key"]
         self.company_id = company_id or creds["company_id"]
         self.company_password = company_password or creds["company_password"]

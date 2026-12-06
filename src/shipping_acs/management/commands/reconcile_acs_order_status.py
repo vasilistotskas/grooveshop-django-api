@@ -38,6 +38,9 @@ from django.core.management.base import BaseCommand
 from django.db import connection
 
 from core.management.tenant_mixin import TenantCommandMixin
+from shipping_acs.enum.shipment_state import AcsShipmentState
+from shipping_acs.models import AcsShipment
+from shipping_acs.services import AcsService
 
 
 class Command(TenantCommandMixin, BaseCommand):
@@ -77,10 +80,6 @@ class Command(TenantCommandMixin, BaseCommand):
                 self._handle_for_schema(*args, **options)
 
     def _handle_for_schema(self, *args, **options):
-        from shipping_acs.enum.shipment_state import AcsShipmentState
-        from shipping_acs.models import AcsShipment
-        from shipping_acs.services import AcsService
-
         # The states poll_acs_tracking excludes, minus PENDING_CREATION
         # (no voucher was ever minted, so there is nothing to replay).
         terminal_states = [

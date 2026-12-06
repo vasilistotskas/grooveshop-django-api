@@ -36,9 +36,11 @@ import logging
 from datetime import timedelta
 
 import pytest
+from django.db import IntegrityError
 from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
+from shipping_acs import services
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
     AcsRetryableError,
@@ -60,7 +62,6 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def acs_client_mock(monkeypatch):
     """Patch ``shipping_acs.services.AcsClient`` with a minimal stub."""
-    from shipping_acs import services
 
     class _StubClient:
         billing_code = "TEST_BILLING"
@@ -97,8 +98,6 @@ class TestCreateVoucherSetsMintStartedAtBeforeApiCall:
         DB row already has ``mint_started_at`` set at the moment the API
         call is made.
         """
-        from shipping_acs import services
-
         order = courier_cash_order(
             status=OrderStatus.PENDING,
             payment_status=PaymentStatus.PENDING,
@@ -156,10 +155,6 @@ class TestCreateVoucherPersistsMetadataWhenDbSaveFails:
         specific instance captured in Phase 3 to raise ``IntegrityError``
         on the first ``update_fields=['voucher_no', ...]`` call.
         """
-        from django.db import IntegrityError
-
-        from shipping_acs import services
-
         order = courier_cash_order(
             status=OrderStatus.PENDING,
             payment_status=PaymentStatus.PENDING,
@@ -306,8 +301,6 @@ class TestCancelVoucherClaimPattern:
         """Phase 1 of cancel_voucher writes ``cancel_started_at`` to
         metadata before the ACS delete API call happens in Phase 2.
         """
-        from shipping_acs import services
-
         order = courier_cash_order(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,
@@ -350,8 +343,6 @@ class TestCancelVoucherClaimPattern:
         """Phase 3 of a successful cancel must clear ``cancel_started_at``
         so the row doesn't appear in-progress to future observers.
         """
-        from shipping_acs import services
-
         order = courier_cash_order(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,
@@ -383,10 +374,6 @@ class TestCancelVoucherClaimPattern:
         claim (set in Phase 1) survives — the API call already deleted the
         voucher at ACS.  A recovery pass can use this to detect the state.
         """
-        from django.db import IntegrityError
-
-        from shipping_acs import services
-
         order = courier_cash_order(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,
@@ -439,8 +426,6 @@ class TestCancelVoucherClaimPattern:
         """A ``cancel_started_at`` set recently (age < 300 s) causes a
         concurrent caller to receive ``AcsRetryableError``.
         """
-        from shipping_acs import services
-
         order = courier_cash_order(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,
@@ -474,8 +459,6 @@ class TestCancelVoucherClaimPattern:
         """A ``cancel_started_at`` older than the TTL is treated as stale
         and the cancel is retried.
         """
-        from shipping_acs import services
-
         order = courier_cash_order(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,
@@ -518,8 +501,6 @@ class TestCancelVoucherClaimPattern:
         survived and every retry for the next TTL window raised
         ``AcsRetryableError`` instead of re-attempting the cancel.
         """
-        from shipping_acs import services
-
         order = courier_cash_order(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,

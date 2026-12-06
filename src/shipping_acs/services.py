@@ -17,19 +17,30 @@ from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
-from typing import TYPE_CHECKING, Any, NoReturn
+from typing import Any, NoReturn
 
 from django.conf import settings
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.utils import timezone, translation
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext
+from djmoney.money import Money
+from pypdf import PdfReader, PdfWriter
 
 from core.cache.invalidation import mark_model_stale
 from core.enum import FloorChoicesEnum
+from core.validators.address import normalize_postcode, postcode_matches
+from country.models import Country
 from emails.send import send_email
+from order.exceptions import InvalidStatusTransitionError
+from order.lifecycle.service import OrderLifecycleService
+from order.models.history import OrderHistory
+from order.models.order import Order
+from order.payments.offline_settlement import OfflineSettlementService
+from order.signals import order_paid
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
 from shipping.exceptions import (
@@ -38,15 +49,31 @@ from shipping.exceptions import (
 )
 from shipping.locks import lock_with_order
 from shipping.services import DELIVERY_NOTES_MAX_LEN, CourierNotes
+from shipping_acs import config as acs_config
 from shipping_acs import poll_schedule, voucher_hold
+from shipping_acs.attention import (
+    needs_no_voucher,
+    needs_no_voucher_q,
+    voucher_request_unknown,
+    voucher_request_unknown_q,
+    voucher_requests_waiting,
+)
 from shipping_acs.client import TRACKING_SUMMARY_ALIAS, AcsClient
-from shipping_acs.emails import UnrecognisedVouchers, VoucherRequestUnknown
+from shipping_acs.emails import (
+    UnattributablePayouts,
+    UnrecognisedVouchers,
+    VoucherRequestUnknown,
+)
+from shipping_acs.enum.charge_type import AcsChargeType
+from shipping_acs.enum.cod_payment_way import AcsCodPaymentWay
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
     AcsAPIError,
     AcsBusyError,
+    AcsCodSettlementError,
     AcsError,
     AcsOutcomeUnknownError,
+    AcsPayoutReconciliationError,
     AcsRetryableError,
     AcsUndocumentedHttpError,
     AcsUnprintedVouchersError,
@@ -56,6 +83,8 @@ from shipping_acs.exceptions import (
     AcsVoucherResolutionError,
 )
 from shipping_acs.models import (
+    AcsApiCall,
+    AcsCodPayout,
     AcsPickupList,
     AcsPickupListRun,
     AcsShipment,
@@ -68,15 +97,11 @@ from shipping_acs.models.unrecognised_voucher import (
     AcsUnrecognisedVoucherResolution,
     AcsUnrecognisedVoucherSource,
 )
+from tenant import credentials as tenant_credentials
 from tenant.celery import dispatch_on_commit
 from tenant.credentials import tenant_site_name
 from tenant.staff_actors import staff_id
-
-if TYPE_CHECKING:
-    from django.db.models import QuerySet
-
-    from order.models.order import Order
-    from shipping_acs.models import AcsCodPayout
+lazy from shipping_acs import tasks as acs_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -264,7 +289,6 @@ def _kg_from_grams(weight_grams: int | None) -> str:
     ACS provider's metadata (``min_weight_kg`` / ``max_weight_kg``)
     so operators can adjust without a redeploy.
     """
-    from shipping_acs import config as acs_config
 
     min_kg = acs_config.min_voucher_weight_kg()
     max_kg = acs_config.max_voucher_weight_kg()
@@ -309,8 +333,6 @@ def _zipcode_for_acs(order: Order, country_code: str) -> str:
     (``core.validators.address.postcode_matches``), read against the
     same ``Country`` row the voucher's ``Recipient_Country`` names.
     """
-    from core.validators.address import normalize_postcode, postcode_matches
-    from country.models import Country
 
     country = order.country or Country.objects.filter(pk=country_code).first()
     zipcode = order.zipcode or ""
@@ -546,8 +568,6 @@ class AcsService:
             # hand over goods nobody pays for, and only this lock sees a
             # cancel that landed during a retry's backoff. Like an unpaid
             # order below, it no longer waits for ACS either.
-            from shipping_acs.attention import needs_no_voucher
-
             ships_nothing = needs_no_voucher(shipment)
 
             # Never mint for an order the shopper still owes online: the
@@ -580,8 +600,6 @@ class AcsService:
                 # voucher for this order, and ``ACS_Create_Voucher`` has no
                 # idempotency key, so nothing sends another one until staff
                 # resolve it (``adopt_voucher`` / ``request_voucher_again``).
-                from shipping_acs.attention import voucher_request_unknown
-
                 if voucher_request_unknown(shipment):
                     raise AcsVoucherRequestUnknownError(
                         f"The voucher request for order {order.id} has an "
@@ -894,8 +912,6 @@ class AcsService:
             )
 
         if late_answer:
-            from order.models.history import OrderHistory
-
             OrderHistory.log_note(
                 order=order,
                 note=(
@@ -1215,7 +1231,6 @@ class AcsService:
     ) -> None:
         """Stamp the mint claim and sync the COD amount, on a row the
         caller holds locked."""
-        from shipping_acs.enum.charge_type import AcsChargeType
 
         update_fields = ["metadata"]
         metadata["mint_started_at"] = timezone.now().isoformat()
@@ -1417,9 +1432,6 @@ class AcsService:
         Best effort: neither failure may hide the state, which the
         dashboard counts whatever happens here.
         """
-        from order.models.history import OrderHistory
-        from order.models.order import Order
-
         try:
             order = Order.objects.filter(pk=order_id).first()
             if order is not None:
@@ -1496,10 +1508,6 @@ class AcsService:
         client: AcsClient,
     ) -> dict[str, Any]:
         """Translate Order + AcsShipment fields to the ACS payload."""
-        from shipping_acs import config as acs_config
-        from shipping_acs.enum.charge_type import AcsChargeType
-        from shipping_acs.enum.cod_payment_way import AcsCodPaymentWay
-
         sender = tenant_site_name() or "GrooveShop"
         # ``Country.pk`` IS the alpha-2 code, so ``order.country_id`` is
         # already the string ACS wants — no lookup needed. Order
@@ -1877,7 +1885,6 @@ class AcsService:
         """Refuse unless the shipment's voucher request has an unknown
         outcome and the order needs a voucher (adopt, request again) or
         no longer needs one (close); the order is ``shipment.order``."""
-        from shipping_acs.attention import needs_no_voucher
 
         if shipment.voucher_no or shipment.voucher_request_unknown_at is None:
             raise AcsVoucherResolutionError(
@@ -1978,7 +1985,6 @@ class AcsService:
         hand confirmation; it never turns into an automatic yes on its
         own.
         """
-        from shipping_acs.models import AcsApiCall
 
         recorded = ((shipment.metadata or {}).get("last_error") or {}).get(
             "request_params"
@@ -2143,8 +2149,6 @@ class AcsService:
         a concurrent adopt of the same number is answered with the same
         refusal, never an ``IntegrityError``.
         """
-        from order.models.history import OrderHistory
-        from shipping_acs.attention import voucher_requests_waiting
 
         voucher_no = voucher_no.strip()
         current = AcsShipment.objects.select_related("order").get(
@@ -2237,7 +2241,6 @@ class AcsService:
     ) -> None:
         """Refuse unless ``shipment`` holds a replaceable voucher and
         ``voucher_no`` can replace it."""
-        from shipping_acs.attention import needs_no_voucher
 
         if not voucher_no:
             raise AcsVoucherResolutionError(
@@ -2357,12 +2360,6 @@ class AcsService:
         :meth:`_delete_unused_voucher`, so a refused delete never fails the
         replace and records the old number as ``REFUSED_DELETE`` for staff.
         """
-        from order.models.history import OrderHistory
-        from shipping_acs.attention import (
-            needs_no_voucher_q,
-            voucher_request_unknown_q,
-        )
-
         voucher_no = voucher_no.strip()
         current = AcsShipment.objects.select_related("order").get(
             pk=shipment.pk
@@ -2570,8 +2567,6 @@ class AcsService:
         Clears the unknown outcome and queues the mint task once, after
         the commit; the mint takes a fresh claim as usual.
         """
-        from order.models.history import OrderHistory
-        from shipping_acs.tasks import create_acs_voucher_for_order
 
         with transaction.atomic():
             fresh = lock_with_order(AcsShipment.objects.filter(pk=shipment.pk))
@@ -2591,7 +2586,9 @@ class AcsService:
                     f"unknown outcome and requested a new one: {note}"
                 ),
             )
-            dispatch_on_commit(create_acs_voucher_for_order, [fresh.order_id])
+            dispatch_on_commit(
+                acs_tasks.create_acs_voucher_for_order, [fresh.order_id]
+            )
         logger.info(
             "request_voucher_again: shipment=%s order=%s by staff=%s",
             fresh.pk,
@@ -2611,7 +2608,6 @@ class AcsService:
         did about it (deleted in the ACS portal, found nothing, ...); it
         is kept on the shipment's history and the order.
         """
-        from order.models.history import OrderHistory
 
         if not note.strip():
             raise AcsVoucherResolutionError(
@@ -2809,7 +2805,6 @@ class AcsService:
         sent after the checks cannot return this number, so a lock would
         only delay the store's mints without closing any case.
         """
-        from shipping_acs.attention import voucher_requests_waiting
 
         cls._record_expired_claims()
         with transaction.atomic():
@@ -2923,8 +2918,6 @@ class AcsService:
         so tests are unaffected; the short TTL auto-releases if a worker
         dies mid-issue.
         """
-        from django.core.cache import cache
-
         lock_key = "acs:pickup_list:lock"
         lock_ttl = 5 * 60
         if not cache.add(lock_key, 1, lock_ttl):
@@ -3344,9 +3337,9 @@ class AcsService:
         ``pickup_list_no`` so adopting a manifest we already know about
         is idempotent.
         """
-        from tenant.credentials import acs_credentials
-
-        billing = billing_code or acs_credentials()["billing_code"]
+        billing = (
+            billing_code or tenant_credentials.acs_credentials()["billing_code"]
+        )
         with transaction.atomic():
             candidates_qs = AcsShipment.objects.select_for_update().filter(
                 id__in=shipment_ids, pickup_list__isnull=True
@@ -3631,7 +3624,6 @@ class AcsService:
         physical SHOP kind (1) so we keep our generic-shop fallback
         rows up to date. Pass it explicitly to sync a specific kind set.
         """
-        from shipping_acs import config as acs_config
 
         country = country.upper()
         if kinds is None:
@@ -3773,7 +3765,6 @@ class AcsService:
         print type so flipping the metadata invalidates only the
         layout that changed.
         """
-        from shipping_acs import config as acs_config
 
         if not shipment.voucher_no:
             raise AcsAPIError(
@@ -3834,7 +3825,6 @@ class AcsService:
         ``(pdf_bytes, failures)``; ``pdf_bytes`` is empty only when every
         voucher failed.
         """
-        from pypdf import PdfReader, PdfWriter
 
         writer = PdfWriter()
         failures: list[dict[str, Any]] = []
@@ -3950,16 +3940,6 @@ class AcsService:
         store's operators because unmatched payout money must be
         investigated.
         """
-        # Lazy import — keeps service-module import cheap when COD is
-        # not used and avoids forcing the full Money/decimal stack on
-        # callers that only need shipment-related helpers.
-        from decimal import Decimal
-
-        from django.core.exceptions import ValidationError
-        from djmoney.money import Money
-
-        from shipping_acs.models import AcsCodPayout
-
         client = AcsClient()
         rows = client.cod_beneficiary_info(
             cod_payment_date=(
@@ -4211,9 +4191,6 @@ class AcsService:
         Best-effort: an SMTP failure must not fail the reconcile itself
         (the payout rows are already persisted).
         """
-        from emails.send import send_email
-        from shipping_acs.emails import UnattributablePayouts
-
         try:
             send_email(
                 "ops.unattributable_cod_payouts",
@@ -4251,10 +4228,6 @@ class AcsService:
         Atomic under the shipment row lock, so a double submit settles
         once and the second call is refused.
         """
-        from shipping_acs.enum.charge_type import AcsChargeType
-        from shipping_acs.exceptions import AcsCodSettlementError
-        from shipping_acs.models import AcsCodPayout
-
         note = (note or "").strip()
         if not note:
             raise AcsCodSettlementError(gettext("A note is required."))
@@ -4338,9 +4311,6 @@ class AcsService:
         attributed, nothing to reconcile) and one already reconciled.
         Atomic under the row lock, so a double submit reconciles once.
         """
-        from shipping_acs.exceptions import AcsPayoutReconciliationError
-        from shipping_acs.models import AcsCodPayout
-
         note = (note or "").strip()
         if not note:
             raise AcsPayoutReconciliationError(gettext("A note is required."))
@@ -4399,12 +4369,6 @@ class AcsService:
         flip, attempts the DELIVERED → COMPLETED auto-advance so
         accounting matches the lifecycle.
         """
-        from order.lifecycle.service import OrderLifecycleService
-        from order.payments.offline_settlement import (
-            OfflineSettlementService,
-        )
-        from order.signals import order_paid
-
         order = getattr(shipment, "order", None)
         if order is None:
             return
@@ -4524,9 +4488,6 @@ class AcsService:
         September is worse than saying nothing. The live poll leaves it
         ``False`` and behaves exactly as before.
         """
-        from order.exceptions import InvalidStatusTransitionError
-        from order.lifecycle.service import OrderLifecycleService
-
         current_status: str = order.status
         new_status = cls.order_status_for_shipment_state(
             mapped_state, current_status
@@ -4648,12 +4609,8 @@ class AcsService:
         when it snapshots ``_original_tracking_number`` etc., which
         recurses through the manager.
         """
-        from order.exceptions import InvalidStatusTransitionError
-        from order.lifecycle.service import OrderLifecycleService
-        from order.models.order import Order as _Order
-
         current_status = (
-            _Order.objects.filter(pk=order.pk)
+            Order.objects.filter(pk=order.pk)
             .values_list("status", flat=True)
             .first()
         )
@@ -4716,8 +4673,6 @@ class AcsService:
         ):
             return
 
-        from shipping_acs.tasks import acs_send_arrival_notification
-
         shipment_pk = shipment.pk
 
         def _mark_notified() -> None:
@@ -4729,7 +4684,9 @@ class AcsService:
         # runs under the per-tenant poll fanout, and an `on_commit` hook
         # fires after the request's schema context can unwind.
         dispatch_on_commit(
-            acs_send_arrival_notification, [shipment_pk], then=_mark_notified
+            acs_tasks.acs_send_arrival_notification,
+            [shipment_pk],
+            then=_mark_notified,
         )
 
 

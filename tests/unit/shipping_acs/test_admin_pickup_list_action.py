@@ -21,7 +21,8 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 
 from shipping_acs.admin import AcsShipmentAdmin
-from shipping_acs.exceptions import AcsAPIError
+from shipping_acs.exceptions import AcsAPIError, AcsError
+from shipping_acs.factories import AcsPickupListFactory
 from shipping_acs.models import AcsShipment
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -57,8 +58,6 @@ class TestIssuePickupListNowAction:
         self, admin_and_request, django_user_model
     ):
         admin, request = admin_and_request
-        from shipping_acs.factories import AcsPickupListFactory
-
         pickup_list = AcsPickupListFactory(voucher_count=3)
 
         response, mock_issue, mock_message = _issue(
@@ -98,8 +97,6 @@ class TestIssuePickupListNowAction:
 
     def test_a_refusal_never_escapes_as_a_500(self, admin_and_request):
         admin, request = admin_and_request
-        from shipping_acs.exceptions import AcsError
-
         response, _, _ = _issue(
             admin, request, side_effect=AcsError("ACS unreachable")
         )

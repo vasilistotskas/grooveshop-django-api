@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 
-from django.core.cache import cache
+from django.core import cache as django_cache
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -272,7 +272,9 @@ class PaymentReviewService:
         from order.emails import PaymentWithoutOrder
 
         claim = PAYMENT_WITHOUT_ORDER_CLAIM_KEY.format(payment_id=payment_id)
-        if not cache.add(claim, 1, PAYMENT_WITHOUT_ORDER_CLAIM_TTL):
+        if not django_cache.cache.add(
+            claim, 1, PAYMENT_WITHOUT_ORDER_CLAIM_TTL
+        ):
             return
         try:
             send_email(
@@ -285,7 +287,7 @@ class PaymentReviewService:
             )
         except BaseException:
             try:
-                cache.delete(claim)
+                django_cache.cache.delete(claim)
             except Exception:
                 # The send's error is the one the task retries on.
                 logger.exception(

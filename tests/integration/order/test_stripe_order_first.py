@@ -345,7 +345,7 @@ class TestPaymentWithoutOrderAlert:
                 side_effect=RuntimeError("the send failed"),
             ),
             patch(
-                "order.payments.payment_review.cache.delete",
+                "order.payments.payment_review.django_cache.cache.delete",
                 side_effect=ConnectionError("redis is down"),
             ),
             pytest.raises(RuntimeError, match="the send failed"),

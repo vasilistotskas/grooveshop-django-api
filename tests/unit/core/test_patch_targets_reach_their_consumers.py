@@ -99,15 +99,21 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/cart/test_agent_token.py",
         "shipping_boxnow.client.BoxNowClient",
-    ): ("shipping_boxnow.services",),
+    ): (
+        "shipping_boxnow.services",
+    ),
     (
         "tests/integration/emails/test_golden_render_domains.py",
         "django.utils.timezone.now",
-    ): ("cart.models.cart",),
+    ): (
+        "cart.models.cart",
+    ),
     (
         "tests/integration/emails/test_golden_render_ops.py",
         "django.utils.timezone.now",
-    ): ("cart.models.cart",),
+    ): (
+        "cart.models.cart",
+    ),
     (
         "tests/integration/emails/test_golden_render_platform.py",
         "django.urls.reverse",
@@ -194,7 +200,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/conftest.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_charge_recording.py",
         "emails.send.send_email",
@@ -219,15 +227,21 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_checkout_quote.py",
         "shipping_acs.client.AcsClient",
-    ): ("shipping_acs.services",),
+    ): (
+        "shipping_acs.services",
+    ),
     (
         "tests/integration/order/test_create_via_serializer.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_external_service_errors.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_foreign_currency_payment.py",
         "emails.send.send_email",
@@ -275,15 +289,21 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_one_checkout_total.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_one_payable_link.py",
         "django.utils.timezone.now",
-    ): ("cart.models.cart",),
+    ): (
+        "cart.models.cart",
+    ),
     (
         "tests/integration/order/test_one_payable_link.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_online_payment_hold.py",
         "emails.send.send_email",
@@ -308,11 +328,15 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_online_payment_hold.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_order_attribution.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_order_confirmation.py",
         "order.payments.payment.get_payment_provider",
@@ -324,11 +348,15 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_order_legal_acceptance.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_order_meta_client_ip.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_overcharge.py",
         "emails.send.send_email",
@@ -395,7 +423,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_payment_landed_without_webhook.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_payment_status_poll.py",
         "order.payments.payment.get_payment_provider",
@@ -407,7 +437,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_payment_status_poll.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_pickup_order_address.py",
         "django.core.cache.cache",
@@ -433,7 +465,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -529,7 +560,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_specimen_receipt.py",
         "order.accounting.mydata.service.submit_document",
-    ): ("order.accounting.mydata",),
+    ): (
+        "order.accounting.mydata",
+    ),
     (
         "tests/integration/order/test_stripe_amount_vs_order.py",
         "emails.send.send_email",
@@ -575,7 +608,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_stripe_order_first.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_stripe_refund_made.py",
         "order.payments.payment.get_payment_provider",
@@ -595,7 +630,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_view_order_order.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/order/test_viva_dispute_lifecycle.py",
         "emails.send.send_email",
@@ -662,11 +699,15 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/product/pricing/test_api.py",
         "django.utils.timezone.now",
-    ): ("cart.models.cart",),
+    ): (
+        "cart.models.cart",
+    ),
     (
         "tests/integration/product/pricing/test_price_records.py",
         "django.utils.timezone.now",
-    ): ("cart.models.cart",),
+    ): (
+        "cart.models.cart",
+    ),
     (
         "tests/integration/promotion/test_public_offers.py",
         "tenant.membership.get_current_tenant",
@@ -688,11 +729,15 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/shipping/test_carrier_unavailable.py",
         "shipping_acs.client.AcsClient",
-    ): ("shipping_acs.services",),
+    ): (
+        "shipping_acs.services",
+    ),
     (
         "tests/integration/shipping/test_carrier_unavailable.py",
         "shipping_boxnow.client.BoxNowClient",
-    ): ("shipping_boxnow.services",),
+    ): (
+        "shipping_boxnow.services",
+    ),
     (
         "tests/integration/shipping/test_pickup_point_lists_purge.py",
         "core.cache.invalidation.mark_surface_stale",
@@ -706,19 +751,27 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/shipping/test_product_shipping_view.py",
         "shipping_acs.client.AcsClient",
-    ): ("shipping_acs.services",),
+    ): (
+        "shipping_acs.services",
+    ),
     (
         "tests/integration/shipping_acs/test_address_validation.py",
         "shipping_acs.client.AcsClient",
-    ): ("shipping_acs.services",),
+    ): (
+        "shipping_acs.services",
+    ),
     (
         "tests/integration/shipping_boxnow/test_api.py",
         "shipping_boxnow.client.BoxNowClient",
-    ): ("shipping_boxnow.services",),
+    ): (
+        "shipping_boxnow.services",
+    ),
     (
         "tests/integration/shipping_boxnow/test_order_create_with_boxnow.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/shipping_boxnow/test_webhook_endpoint.py",
         "django_tenants.utils.schema_context",
@@ -849,7 +902,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/tenant/test_provisioning_gaps.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/integration/tenant/test_tenant_lifecycle.py",
         "tenant.celery.dispatch_on_commit",
@@ -1171,23 +1226,33 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/unit/order/test_agent_payment.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/unit/order/test_payment.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/unit/order/test_payment_amount.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/unit/order/test_payment_events.py",
         "redis.Redis",
-    ): ("core.api.health_api",),
+    ): (
+        "core.api.health_api",
+    ),
     (
         "tests/unit/order/test_payment_tenant_metadata.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/unit/search/test_blog_gate.py",
         "tenant.membership.get_current_tenant",
@@ -1241,7 +1306,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1260,7 +1324,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/unit/shipping_acs/test_dynamic_pricing.py",
         "shipping_acs.client.AcsClient",
-    ): ("shipping_acs.services",),
+    ): (
+        "shipping_acs.services",
+    ),
     (
         "tests/unit/shipping_boxnow/test_client.py",
         "django.core.cache.cache",
@@ -1286,7 +1352,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1327,7 +1392,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1378,7 +1442,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1419,7 +1482,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1460,7 +1522,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.testsend",
         "loyalty.signals",
         "notification.signals",
-        "order.payments.service",
         "order.tasks.email",
         "order.tasks.fiscal",
         "order.webhooks.viva",
@@ -1479,7 +1540,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/unit/shipping_boxnow/test_webhook_signature.py",
         "hmac.compare_digest",
-    ): ("tenant.api_tokens",),
+    ): (
+        "tenant.api_tokens",
+    ),
     (
         "tests/unit/tenant/test_allauth_adapter.py",
         "django_tenants.utils.schema_context",
@@ -1524,7 +1587,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/unit/tenant/test_locale_legal_guard.py",
         "django_tenants.utils.schema_exists",
-    ): ("tenant.reference_guard",),
+    ): (
+        "tenant.reference_guard",
+    ),
     (
         "tests/unit/tenant/test_locale_legal_guard.py",
         "django_tenants.utils.tenant_context",
@@ -1538,7 +1603,9 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/unit/tenant/test_switch_purges_store_pages.py",
         "core.cache.nuxt.is_configured",
-    ): ("admin.admin",),
+    ): (
+        "admin.admin",
+    ),
     (
         "tests/unit/tenant/test_usersessions_middleware.py",
         "django_tenants.utils.schema_context",
@@ -1583,11 +1650,15 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/utils/fake_stripe.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
     (
         "tests/utils/stripe_refunds.py",
         "tenant.credentials.stripe_credentials",
-    ): ("order.payments.payment_fees",),
+    ): (
+        "order.payments.payment_fees",
+    ),
 }
 _BASELINE_ENTRIES: frozenset[tuple[str, str, str]] = frozenset(
     (file, target, consumer)

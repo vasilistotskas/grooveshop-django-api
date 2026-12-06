@@ -17,13 +17,13 @@ both sides key on the value they passed.
 
 from __future__ import annotations
 
-from tenant.membership import bound_tenant
+from tenant import membership
 
 LOCALE_PARAM = "locale"
 
 
 def _store():
-    store = bound_tenant()
+    store = membership.bound_tenant()
     if store is None:
         raise RuntimeError(
             "Builder locale resolution requires a bound store tenant."

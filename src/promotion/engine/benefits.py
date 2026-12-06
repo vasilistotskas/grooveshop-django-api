@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import logging
 from decimal import Decimal
-from typing import TYPE_CHECKING
 
 from djmoney.money import Money
 
@@ -18,9 +17,7 @@ from promotion.engine.results import (
 from promotion.engine.scope import matching_items
 from promotion.enum import BenefitType
 from promotion.models import Promotion
-
-if TYPE_CHECKING:
-    from product.models.product import Product
+lazy from product.models.product import Product
 
 logger = logging.getLogger(__name__)
 

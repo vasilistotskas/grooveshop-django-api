@@ -17,6 +17,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
 from django.contrib.admin.models import LogEntry
 from django.db import connection, transaction
 from django.utils import timezone
@@ -213,8 +214,6 @@ class TestAboveTheDailyLimit:
 
 
 def test_the_default_is_declared_for_every_store():
-    from django.conf import settings
-
     [entry] = [
         e for e in settings.EXTRA_SETTINGS_DEFAULTS if e["name"] == DAILY
     ]

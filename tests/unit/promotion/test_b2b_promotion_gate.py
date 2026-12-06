@@ -13,17 +13,17 @@ from unittest.mock import patch
 import pytest
 
 from b2b.factories import CustomerGroupFactory
-from b2b.services import B2BPricingService
+from b2b.services import B2BPricingContext, B2BPricingService
 from promotion.engine.evaluation import PromotionEngine
-from promotion.enum import PromotionTrigger
-from promotion.factories import PromotionFactory
+from promotion.enum import BenefitType, CouponRejectionReason, PromotionTrigger
+from promotion.factories import PromotionCodeFactory, PromotionFactory
+from promotion.factories import PromotionFactory as PF
+from promotion.models import CartPromotionCode
 
 pytestmark = pytest.mark.django_db
 
 
 def _bind(cart):
-    from b2b.services import B2BPricingContext
-
     group = CustomerGroupFactory(discount_percent=Decimal(10))
     cart._b2b_pricing = B2BPricingContext(
         group=group,
@@ -94,14 +94,6 @@ class TestB2BPromotionGate:
         COMBINATION_DISALLOWED (non-blocking): apply_coupon refuses new
         codes with that reason, and order create proceeds without a
         discount — exactly what the preview showed."""
-        from promotion.enum import CouponRejectionReason
-        from promotion.factories import (
-            PromotionCodeFactory,
-        )
-        from promotion.factories import (
-            PromotionFactory as PF,
-        )
-        from promotion.models import CartPromotionCode
 
         cart, _ = make_cart([(100, 1)])
         code = PromotionCodeFactory(promotion=PF(benefit_value=Decimal(10)))
@@ -123,7 +115,6 @@ class TestB2BPromotionGate:
         """Buy-2-get-1 on a bound cart discounts the WHOLESALE unit,
         not the retail one (regression: _unit_prices read
         product.final_price)."""
-        from promotion.enum import BenefitType
 
         cart, _products = make_cart([(100, 3)])
         PromotionFactory(

@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
 
 from django.utils.translation import gettext, gettext_noop
@@ -22,10 +22,8 @@ from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate
 from emails.recipients import Recipient
 from emails.types import RenderEnv
+from giftcard.models import GiftCard, GiftCardPurchase
 from tenant.credentials import tenant_site_name
-
-if TYPE_CHECKING:
-    from giftcard.models import GiftCard, GiftCardPurchase
 
 TEMPLATE_DIR = "emails/giftcard"
 
@@ -80,8 +78,6 @@ def _buyer_recipient(purchase: GiftCardPurchase) -> list[Recipient]:
 
 
 def _sample_card(env: RenderEnv) -> GiftCard:
-    from giftcard.models import GiftCard
-
     card = GiftCard(
         code="GC-SAMPLE-0001",
         initial_value=Money(Decimal("50.00"), "EUR"),
@@ -97,8 +93,6 @@ def _sample_card(env: RenderEnv) -> GiftCard:
 
 
 def _sample_purchase(env: RenderEnv) -> GiftCardPurchase:
-    from giftcard.models import GiftCardPurchase
-
     return GiftCardPurchase(
         buyer_email=env.recipient.address,
         amount=Money(Decimal("50.00"), "EUR"),
@@ -133,8 +127,6 @@ def _reversal(alert: GiftCardReversal, env: RenderEnv) -> dict[str, Any]:
 
 
 def _sample_reversal(env: RenderEnv) -> GiftCardReversal:
-    from giftcard.models import GiftCardPurchase
-
     return GiftCardReversal(
         purchase=GiftCardPurchase(
             uuid=UUID("00000000-0000-4000-8000-0000000000e1"),

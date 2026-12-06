@@ -27,9 +27,13 @@ from djmoney.money import Money
 
 from b2b.enum import BusinessProfileStatus, ViesStatus
 from b2b.models import BusinessProfile, CustomerGroup, PriceListItem
+from b2b.tasks import (
+    send_admin_new_business_profile_email,
+    send_business_profile_status_email,
+)
 from b2b.vies import ViesClient, ViesUnavailableError
 from core.store_settings import store_setting
-from product.models.product import _quantize_cents
+from product.models.product import Product, _quantize_cents
 from tenant.celery import dispatch_on_commit
 from tenant.features import feature_on
 
@@ -350,10 +354,6 @@ class B2BService:
 
     @classmethod
     def _queue_status_email(cls, profile: BusinessProfile) -> None:
-        from b2b.tasks import (
-            send_business_profile_status_email,
-        )
-
         profile_id = profile.pk
         dispatch_on_commit(send_business_profile_status_email, [profile_id])
 
@@ -368,7 +368,6 @@ class B2BService:
         accepted (Greek convention). Returns a summary dict:
         ``{"created": n, "updated": n, "errors": [str, …]}``.
         """
-        from product.models.product import Product
 
         created = 0
         updated = 0
@@ -424,10 +423,6 @@ class B2BService:
 
     @classmethod
     def _queue_admin_application_email(cls, profile: BusinessProfile) -> None:
-        from b2b.tasks import (
-            send_admin_new_business_profile_email,
-        )
-
         profile_id = profile.pk
         dispatch_on_commit(send_admin_new_business_profile_email, [profile_id])
 

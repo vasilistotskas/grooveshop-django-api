@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import TYPE_CHECKING
 
 from django.conf import settings
 from djmoney.money import Money
 
+from b2b.services import B2BPricingService, B2BService
 from core.store_settings import store_setting
 from promotion.engine.benefits import (
     amount_for,
@@ -37,9 +37,8 @@ from promotion.engine.teasers import (
 )
 from promotion.enum import BenefitType, CouponRejectionReason
 from promotion.models import Promotion, PromotionCode
-
-if TYPE_CHECKING:
-    from cart.models import CartItem
+from tenant.membership import tenant_plan_allows
+lazy from cart.models import CartItem
 
 
 class PromotionEngine:
@@ -54,7 +53,6 @@ class PromotionEngine:
         during order create, which runs with no permission classes.
         See tenant.membership.tenant_plan_allows.
         """
-        from tenant.membership import tenant_plan_allows
 
         if not tenant_plan_allows("promotions_enabled"):
             return False
@@ -97,11 +95,6 @@ class PromotionEngine:
         # apply_coupon gets a clear refusal instead of silently
         # attaching a dead code, while order create proceeds without a
         # discount — exactly what the preview showed.
-        from b2b.services import (
-            B2BPricingService,
-            B2BService,
-        )
-
         if (
             B2BPricingService.cart_pricing_active(cart)
             and not B2BService.promotions_allowed()

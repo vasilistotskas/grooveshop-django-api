@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from cart.models import Cart
 from promotion.engine.eligibility import dead_window_reason
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.results import CartDiscountResult
@@ -48,8 +49,6 @@ class CouponService:
             # Lock the cart row before touching CartPromotionCode so applying
             # a coupon takes locks in the same Cart -> CartPromotionCode order
             # as checkout and payment settlement's cart cleanup (#839).
-            from cart.models import Cart
-
             if (
                 Cart.objects.select_for_update().filter(pk=cart.pk).first()
                 is None

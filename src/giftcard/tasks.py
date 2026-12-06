@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 
 from django.db import connection
 from django.utils import timezone
@@ -7,7 +8,12 @@ from core import celery_app
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
 from core.retry import MAIL_TRANSIENT_ERRORS, TRANSIENT_ERRORS
+from core.store_settings import store_setting
 from emails.send import send_email, was_sent
+from giftcard.enum import GiftCardPurchaseStatus, GiftCardStatus
+from giftcard.models import GiftCard, GiftCardPurchase
+from giftcard.services import GiftCardService
+from order.models.order import Order
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +44,6 @@ def deliver_gift_card_email(self, gift_card_id: int) -> dict:
 
 
 def _deliver(gift_card_id: int) -> dict:
-    from giftcard.models import GiftCard
-
     try:
         card = GiftCard.objects.select_related("issued_to").get(id=gift_card_id)
     except GiftCard.DoesNotExist:
@@ -75,8 +79,6 @@ def deliver_scheduled_gift_cards(self) -> dict:
     Paused while gift cards are off: the recipient could not redeem the
     card, so it goes out on the first sweep after they are back on.
     """
-    from giftcard.models import GiftCard
-    from giftcard.services import GiftCardService
 
     if not GiftCardService.is_enabled():
         return {"status": "skipped", "reason": "gift cards off"}
@@ -115,8 +117,6 @@ def send_gift_card_purchase_receipt(self, purchase_id: int) -> dict:
     scope, so this is a plain purchase confirmation (the recipient
     gets the card itself via ``deliver_gift_card_email``).
     """
-    from giftcard.enum import GiftCardPurchaseStatus
-    from giftcard.models import GiftCardPurchase
 
     try:
         purchase = GiftCardPurchase.objects.select_related("buyer").get(
@@ -154,12 +154,6 @@ def send_gift_card_expiry_reminders(self) -> dict:
     ``expiry_reminder_sent_at``. Paused while gift cards are off, when
     nothing expires either.
     """
-    from datetime import timedelta
-
-    from core.store_settings import store_setting
-    from giftcard.enum import GiftCardStatus
-    from giftcard.models import GiftCard
-    from giftcard.services import GiftCardService
 
     if not GiftCardService.is_enabled():
         return {"status": "skipped", "reason": "gift cards off"}
@@ -209,7 +203,6 @@ def send_gift_card_expiry_reminders(self) -> dict:
 def sync_gift_card_pause(self) -> dict:
     """The store switched gift cards off or on: record the pause, or close
     it and move active cards' expiry forward by it."""
-    from giftcard.services import GiftCardService
 
     GiftCardService.sync_pause()
     return {"status": "success"}
@@ -225,7 +218,6 @@ def sync_gift_card_pause(self) -> dict:
 )
 def expire_gift_cards(self) -> dict:
     """Daily sweep: EXPIRE-out the remaining balance of expired cards."""
-    from giftcard.services import GiftCardService
 
     expired = GiftCardService.expire_cards()
     return {"status": "success", "expired": expired}
@@ -241,8 +233,6 @@ def expire_gift_cards(self) -> dict:
 )
 def credit_refund_to_gift_cards(self, order_id: int) -> dict:
     """Return the order's whole gift-card redemption to its source card(s)."""
-    from giftcard.services import GiftCardService
-    from order.models.order import Order
 
     try:
         order = Order.objects.get(id=order_id)

@@ -194,7 +194,9 @@ def test_the_hook_fails_the_test_that_leaves_a_mock_and_only_that_one(
     environment = {
         key: value
         for key, value in os.environ.items()
-        if key != "DJANGO_SETTINGS_MODULE"
+        # CI forces colour (PY_COLORS, FORCE_COLOR); the asserts read plain
+        # text, and --color=no below makes the inner run print it.
+        if key not in {"DJANGO_SETTINGS_MODULE", "PY_COLORS", "FORCE_COLOR"}
     }
     environment["PYTHONPATH"] = str(REPO_ROOT)
 
@@ -205,6 +207,9 @@ def test_the_hook_fails_the_test_that_leaves_a_mock_and_only_that_one(
             "pytest",
             "-p",
             "no:cacheprovider",
+            "--color=no",
+            "-o",
+            "asyncio_default_fixture_loop_scope=function",
             "--rootdir",
             str(tmp_path),
             "-rE",

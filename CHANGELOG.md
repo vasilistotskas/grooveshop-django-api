@@ -3,6 +3,69 @@
 
 
 
+## v3.292.4 (2026-12-06)
+
+### Refactoring
+
+* refactor(devtools): imports at the top of the module (#947) ([`788eedc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/788eedc490c4058f98df0c145442a1ede87af6ba))
+
+* refactor(devtools): imports at the top of the module
+
+Move all 494 function-local imports in devtools (191 in src/devtools, 303 in tests/unit/devtools) to module level and remove the devtools PLC0415 per-file ignore from pyproject.toml.
+
+Lazy imports:
+- src/devtools/anonymise/credentials.py: lazy from devtools.anonymise.engine import _require_staging — breaks the import cycle devtools.anonymise.engine -> devtools.anonymise.rules -> devtools.anonymise.credentials -> devtools.anonymise.engine (and engine -> credentials -> engine).
+- src/devtools/demo_account.py: lazy from devtools import demo_store — breaks the import cycle devtools.demo_store -> devtools.demo_account -> devtools.demo_store and keeps patches on devtools.demo_store.purge_caches reaching the consumer.
+
+Module-import seams kept patchable:
+- src/devtools/demo_account.py: import core.cache.invalidation and product.signals as modules so patches on core.cache.invalidation.mark_surface_stale and product.signals.reindex_products_by_pk continue to reach all consumers.
+
+Retargeted patches and baseline removals:
+- tests/unit/devtools/test_demo_account.py: retargeted page_config.content_pages.tenant_document_context to devtools.demo_store.tenant_document_context and devtools.demo_price_history.seed_price_history to devtools.demo_account.seed_price_history.
+- tests/unit/devtools/test_demo_store.py: retargeted django_tenants.utils.tenant_context to devtools.demo_store.tenant_context.
+- Removed those three resolved entries from _BASELINE in tests/unit/core/test_patch_targets_reach_their_consumers.py.
+
+Part of #595. ([`788eedc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/788eedc490c4058f98df0c145442a1ede87af6ba))
+
+* refactor(devtools): the staging guard in its own module
+
+credentials.py reached into engine.py for the private _require_staging,
+through a lazy import that only broke an engine -> rules -> credentials
+-> engine cycle. The guard, NotStaging and STAGING_ENV now live in
+devtools.anonymise.guard, which both import: no cycle, no private name
+crossing modules.
+
+Part of #595. ([`788eedc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/788eedc490c4058f98df0c145442a1ede87af6ba))
+
+### Testing
+
+* test(devtools): the multi-tenant anonymiser test raises the guard's NotStaging ([`788eedc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/788eedc490c4058f98df0c145442a1ede87af6ba))
+
+### Unknown
+
+* hint: if you need to wait for this pull request to be reviewed, merged, or closed before continuing, use this instead of polling:
+    gh event listen --resource https://github.com/vasilistotskas/grooveshop-django-api/pull/945 --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1
+  - It prints the first event as a JSON line on stdout and exits; run it again to wait for the next one.
+  - Add `--timeout` to stop waiting after a while, for example `--timeout 30m`; it then exits with status 8.
+  - Events carry no details; read the pull request to see what changed.
+  - It misses changes made before it starts, so read the pull request once it is running.
+  - See `gh event listen --help` for other event types.
+  - Event subscriptions are in preview and may not be enabled for your account.
+refactor(admin): imports at the top of the module (#945)
+
+Move all 273 function-local imports in admin (77 in src/admin, 99 in tests/integration/admin, 97 in tests/unit/admin) to module level and remove the admin PLC0415 per-file-ignores line from pyproject.toml.
+
+Cycles broken: none.
+
+Lazy imports:
+- src/admin/mixins.py: lazy from djstripe.admin.views import ConfirmCustomAction — breaks the import-time cycle admin.admin -> admin.mixins -> djstripe.admin.views -> djstripe.admin.__init__ -> djstripe.admin.admin -> @admin.register(...) -> django.contrib.admin.site._setup() -> import_string('admin.admin.MyAdminSite') while admin.admin is still initialising.
+
+Patching seams:
+- src/admin/admin.py and src/admin/platform_site.py import tenant.auth_backends as a module and call auth_backends.is_platform_staff_session(...) so existing tenant tests patching tenant.auth_backends.is_platform_staff_session continue to reach both sites.
+- tests/unit/admin/test_last_login_signal.py: retargeted patch from django.contrib.auth.models.update_last_login to admin.signals.update_last_login.
+
+Part of #595. ([`61d141f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/61d141fd08402d150cd8ada2b813b68b25c1eb73))
+
 ## v3.292.3 (2026-12-06)
 
 ### Refactoring

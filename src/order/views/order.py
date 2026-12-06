@@ -75,6 +75,7 @@ from order.enum.create_error import (
     TOTAL_CHANGED_CODE,
     OrderCreateErrorType,
 )
+from order.enum.payment_start import PaymentRefusal
 from order.enum.status import (
     SETTLED_PAYMENT_STATUSES,
     OrderStatus,
@@ -83,6 +84,7 @@ from order.enum.status import (
 from order.exceptions import (
     CartHasUnpaidOrderError,
     CartNotReadyError,
+    CheckoutSessionFailedError,
     CourierUnreachableError,
     InsufficientStockError,
     InvalidCouponError,
@@ -91,10 +93,16 @@ from order.exceptions import (
     InvalidStatusTransitionError,
     OrderCancellationError,
     OrderCartChangedError,
+    OrderChangedDuringPaymentError,
+    OrderNotPayableError,
     OrderTotalChangedError,
     ParcelWithCourierError,
     PaymentInProgressError,
+    PaymentMethodNotOnlineError,
     PaymentStatusUnavailableError,
+    PaymentWindowExpiredError,
+    PayWayNotFoundError,
+    PayWayUnavailableError,
     PickupPointUnfitError,
     RefundOutstandingError,
     StockReservationError,
@@ -104,23 +112,22 @@ from order.filters import OrderFilter
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.order import Order
-from order.payments import payment_hold, settlement
+from order.payments import settlement
 from order.payments.cart_clear import (
     lock_cart_for_order_id,
 )
 from order.payments.payment import (
-    OpenPayment,
     StripePaymentProvider,
     VivaWalletPaymentProvider,
     get_payment_provider,
     provider_supports,
     registered_provider_codes,
 )
-from order.payments.payment_binding import PaymentPurpose
 from order.payments.service import (
     SETTLED_BY_PAYMENT,
     PaymentSettlementService,
 )
+from order.payments.start import PaymentStartService
 from order.serializers.invoice import InvoiceDownloadResponseSerializer
 from order.serializers.order import (
     AddTrackingSerializer,
@@ -672,147 +679,27 @@ class OrderViewSet(BaseModelViewSet):
                 code="order_not_found",
             ) from e
 
-    def _validate_pay_way_for_order(self, pay_way, validated_data):
-        """Refuse a pay way checkout would not have offered for the order.
-
-        Order creation resolves the pay way by bare PK, so a direct API
-        call or a stale client can name one the shopper was never shown.
-        It is accepted exactly when the quote lists it for this delivery:
-        ``OrderQuoteService.offered_pay_ways`` is the one rule behind
-        the quote's ``payWays``, the pay way a quote accepts
-        (``CartViewSet._offered_pay_way``), and this check, so the three
-        never disagree. That rule
-        is: active; through a provider the store holds credentials for
-        (``StripePaymentProvider``/``VivaWalletPaymentProvider`` would
-        otherwise raise ``ImproperlyConfigured`` deep inside order
-        creation); and not excluded for the delivery, by an
-        admin-managed ``PayWayShippingExclusion`` row or by a settlement
-        the carrier cannot perform. A home delivery that names no carrier
-        is judged by every carrier that could take it.
-        """
-        shipping = ShippingChoice.of(validated_data)
-        offered = OrderQuoteService.offered_pay_ways(shipping)
-        if offered.filter(id=pay_way.id).exists():
-            return
-
-        # Logged so "why can't the customer place this order?" is
-        # answerable: the pay way is switched off, its provider has no
-        # credentials, or the delivery excludes it.
-        logger.info(
-            "Order create rejected: pay_way=%s (provider=%s, active=%s) "
-            "not offered for shipping_provider_code=%s shipping_kind=%s",
-            pay_way.id,
-            pay_way.provider_code,
-            pay_way.active,
-            shipping.provider_code,
-            shipping.kind,
-        )
-        raise ValidationError(
-            {
-                "pay_way_id": [
-                    _(
-                        "The selected payment method is not available "
-                        "for this order."
-                    )
-                ]
-            },
-            code="pay_way_unavailable",
-        )
-
     def _payment_start_refusal(self, order) -> Response | None:
-        """Why a payment cannot be started for *order*, or ``None``.
-
-        Only an unpaid order still waiting for its payment may be
-        charged. A canceled order carries a CANCELED payment too
-        (``Order.settle_unpaid_payment``) and has released its stock;
-        charging it would take money for goods that will never ship.
-        """
-        if order.is_paid:
-            detail = _("This order has already been paid.")
-        elif order.status != OrderStatus.PENDING:
-            detail = _("This order is no longer open for payment.")
-        elif payment_hold.window_closed(order):
-            return self._payment_window_expired()
-        else:
+        """The response refusing a payment on *order*
+        (``PaymentStartService.refusal``), or ``None``."""
+        refusal = PaymentStartService.refusal(order)
+        if refusal is None:
             return None
+        return self._refusal_response(refusal)
+
+    def _refusal_response(self, refusal: PaymentRefusal) -> Response:
+        """400 for a payment that cannot start. The gateway branches on
+        ``order_not_payable`` and ``payment_window_expired``."""
+        if refusal == PaymentRefusal.WINDOW_EXPIRED:
+            return self._payment_window_expired()
+        if refusal == PaymentRefusal.ALREADY_PAID:
+            detail = _("This order has already been paid.")
+        else:
+            detail = _("This order is no longer open for payment.")
         return Response(
             {"detail": detail, "code": "order_not_payable"},
             status=status.HTTP_400_BAD_REQUEST,
         )
-
-    @staticmethod
-    def _close_open_intent(order, provider) -> bool:
-        """End the order's open client-confirmed payment (an agent's
-        delegated card still awaiting its confirmation) before a hosted
-        link opens, so the two are never payable together; ``False``
-        when it may still land. An order with none has nothing open."""
-        if not (order.payment_id and provider.supports_payment_intent):
-            return True
-        try:
-            return provider.close_payment(order)
-        except Exception as e:
-            logger.exception(
-                "Could not close the open payment of order %s", order.id
-            )
-            raise PaymentStatusUnavailableError(order.payment_id) from e
-
-    def _checkout_session_answer(self, order, provider, live) -> Response:
-        """The answer of ``create_checkout_session`` for a session that is
-        still payable: its own link and its own expiry."""
-        amount = order.calculate_order_total_amount()
-        response_serializer = self.get_response_serializer()(
-            data={
-                "session_id": live.session_id,
-                "checkout_url": live.checkout_url,
-                "status": "open",
-                "amount": str(amount.amount),
-                "currency": str(amount.currency),
-                "provider": provider.code,
-                "expires_at": live.expires_at,
-            }
-        )
-        response_serializer.is_valid(raise_exception=True)
-        return Response(response_serializer.validated_data)
-
-    def _concurrent_session_answer(
-        self, order, provider, session_id: str, observed: OpenPayment
-    ) -> Response:
-        """End the session this request opened, which nobody was given,
-        and answer with the one a concurrent request recorded. When what
-        changed meanwhile is not a session (an intent was opened, the
-        order was paid or canceled), no link is the answer."""
-        order.refresh_from_db()
-        try:
-            provider.discard_checkout_session(session_id)
-        except Exception:
-            logger.exception(
-                "Checkout session %s of order %s lost a concurrent request "
-                "and could not be ended",
-                session_id,
-                order.id,
-            )
-        current = OpenPayment.of(order, provider)
-        if (
-            current.payment_id != observed.payment_id
-            or current.status != observed.status
-            or current.payment_status != observed.payment_status
-        ):
-            return self._order_changed_during_payment(order)
-        try:
-            live = provider.live_checkout_session(order)
-        except PaymentInProgressError:
-            return self._payment_in_progress()
-        except Exception:
-            logger.exception(
-                "Checkout session %s of order %s lost a concurrent "
-                "request, and the recorded session could not be read",
-                session_id,
-                order.id,
-            )
-            return self._payment_provider_unavailable()
-        if live is None:
-            return self._payment_provider_unavailable()
-        return self._checkout_session_answer(order, provider, live)
 
     @staticmethod
     def _payment_in_progress() -> Response:
@@ -875,16 +762,12 @@ class OrderViewSet(BaseModelViewSet):
         )
 
     @staticmethod
-    def _order_changed_during_payment(order) -> Response:
+    def _order_changed_during_payment() -> Response:
         """409 for a payment whose order changed during the provider call.
 
         The payment just opened is left unconfirmed: its client secret
         is not returned, so the customer can never be charged for it.
         """
-        logger.warning(
-            "Payment not opened: order=%s changed during the provider call",
-            order.id,
-        )
         return Response(
             {
                 "detail": _(
@@ -1266,8 +1149,10 @@ class OrderViewSet(BaseModelViewSet):
         pay_way_id = validated_data["pay_way_id"]
 
         try:
-            pay_way = PayWay.objects.get(id=pay_way_id)
-        except PayWay.DoesNotExist:
+            pay_way = OrderQuoteService.offered_pay_way(
+                pay_way_id, ShippingChoice.of(validated_data)
+            )
+        except PayWayNotFoundError as e:
             raise ValidationError(
                 {
                     "pay_way_id": [
@@ -1277,9 +1162,19 @@ class OrderViewSet(BaseModelViewSet):
                     ]
                 },
                 code="pay_way_not_found",
-            )
-
-        self._validate_pay_way_for_order(pay_way, validated_data)
+            ) from e
+        except PayWayUnavailableError as e:
+            raise ValidationError(
+                {
+                    "pay_way_id": [
+                        _(
+                            "The selected payment method is not available "
+                            "for this order."
+                        )
+                    ]
+                },
+                code="pay_way_unavailable",
+            ) from e
 
         return self._create_order(
             request,
@@ -1585,19 +1480,13 @@ class OrderViewSet(BaseModelViewSet):
         """Create a hosted checkout session for an order."""
         order = self.get_object()
 
-        if refusal := self._payment_start_refusal(order):
-            return refusal
-
-        if not order.pay_way or not provider_supports(
-            order.pay_way.provider_code, "supports_hosted_checkout"
-        ):
-            logger.info(
-                "Checkout session refused: order=%s pay_way=%s "
-                "provider=%s does not support a hosted checkout session",
-                order.id,
-                order.pay_way_id,
-                getattr(order.pay_way, "provider_code", None),
-            )
+        # The gates answer before the body is read: an order that cannot
+        # be paid says so, whatever the body holds.
+        try:
+            provider = PaymentStartService.hosted_checkout_provider(order)
+        except OrderNotPayableError as e:
+            return self._refusal_response(e.refusal)
+        except PaymentMethodNotOnlineError:
             return Response(
                 {
                     "detail": _(
@@ -1607,15 +1496,7 @@ class OrderViewSet(BaseModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # Availability gate: the shopper-facing pay-way list already
-        # hides unconfigured providers, but a stale client (or a key
-        # removed mid-session) could still submit one — refuse before
-        # the provider constructor raises ImproperlyConfigured.
-
-        if not PayWayService.is_provider_configured(
-            order.pay_way.provider_code
-        ):
+        except PayWayUnavailableError:
             return Response(
                 {
                     "detail": _(
@@ -1632,118 +1513,52 @@ class OrderViewSet(BaseModelViewSet):
 
         validated_data = request_serializer.validated_data
 
-        checkout_params = {
-            "success_url": validated_data["success_url"],
-            "cancel_url": validated_data["cancel_url"],
-            "customer_email": validated_data.get("customer_email", order.email),
-            "description": validated_data.get(
-                "description", f"Payment for Order #{order.id}"
-            ),
-        }
-
-        if request.user.is_authenticated:
-            checkout_params["subscriber_id"] = request.user.id
-
-        provider_code = order.pay_way.provider_code
-        provider = get_payment_provider(provider_code)
-
-        # Charge what the customer actually owes — line items + extras
-        # minus any loyalty redemption. Reading order.total_price here
-        # billed the UNDISCOUNTED figure while the shopper's points had
-        # already been burnt and the sidebar showed the discounted one.
-        # Stripe also receives shipping_price separately for a proper
-        # line-item breakdown on the checkout page.
-        amount = order.calculate_order_total_amount()
-
-        # Asking for a link is idempotent (#643): while one is payable it
-        # is the answer, and a paid one whose webhook has not landed is
-        # never followed by a second link. The provider is read with no
-        # row locked; a link is never minted blind.
-        # A live session is the answer, whatever is left of the window.
-        # Only a new one needs the provider's minimum lifetime, and only
-        # a request that opens one, or reuses one, closes an open
-        # client-confirmed intent: the two are never payable together,
-        # and a refused request closes nothing.
-        observed = OpenPayment.of(order, provider)
         try:
-            live = provider.live_checkout_session(order)
-            if live is None and payment_hold.window_closed(
-                order, provider.min_hosted_session
-            ):
-                # A hosted link the provider cannot open for what is left
-                # of the window is refused, never stretched past it.
-                return self._payment_window_expired()
-            if not self._close_open_intent(order, provider):
-                raise PaymentInProgressError(
-                    f"the open payment of order {order.id} may still land"
-                )
+            checkout = PaymentStartService.open_hosted_checkout(
+                order,
+                provider,
+                success_url=validated_data["success_url"],
+                cancel_url=validated_data["cancel_url"],
+                customer_email=validated_data.get(
+                    "customer_email", order.email
+                ),
+                description=validated_data.get(
+                    "description", f"Payment for Order #{order.id}"
+                ),
+                subscriber_id=(
+                    request.user.id if request.user.is_authenticated else None
+                ),
+            )
+        except PaymentWindowExpiredError:
+            return self._payment_window_expired()
         except PaymentInProgressError:
             return self._payment_in_progress()
         except PaymentStatusUnavailableError:
             return self._payment_provider_unavailable()
-        if live is not None:
-            return self._checkout_session_answer(order, provider, live)
-
-        # Provider-specific extras come from the provider, not from a
-        # branch here that every future PSP would have to find.
-        checkout_params.update(provider.checkout_session_params(order))
-
-        success, checkout_response = provider.create_checkout_session(
-            amount=amount,
-            order_id=str(order.id),
-            order_uuid=str(order.uuid),
-            purpose=PaymentPurpose.ORDER,
-            subject=str(order.uuid),
-            # The link stops being payable when the stock hold ends.
-            expires_at=payment_hold.deadline(order),
-            **checkout_params,
-        )
-
-        if not success:
+        except CheckoutSessionFailedError as e:
             return Response(
                 {
                     "detail": _("Failed to create checkout session."),
-                    "error": checkout_response,
+                    "error": e.provider_error,
                     "code": "checkout_session_failed",
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # Persist the provider session reference under a row lock so a
-        # concurrent checkout-session creation (double-click, retry)
-        # can't lose-update the metadata JSON. For Viva every issued
-        # orderCode must survive: the shopper may complete payment on any
-        # session, and both the webhook and the return endpoint resolve
-        # the order by whichever code was actually paid, from the one
-        # list (see viva_order_code_q).
-        #
-        # Compare and set: when a concurrent request recorded a session
-        # after this one read the order, that session is the answer. This
-        # one's link reached nobody, so nobody can pay it: it is not
-        # recorded, the hold does not move, and it is ended where the
-        # provider can end one (a Stripe session; Viva documents its
-        # cancel too thinly to build on).
-        session_id = str(checkout_response["session_id"])
-        with transaction.atomic():
-            locked = observed.lock_unchanged(order, provider)
-            if locked is not None:
-                metadata = locked.metadata or {}
-                provider.record_checkout_session(metadata, session_id)
-                locked.metadata = metadata
-                # The expiry the provider applied: the stock is held
-                # until exactly then, and not past it.
-                locked.payment_hold_expires_at = checkout_response["expires_at"]
-                locked.save(
-                    update_fields=["metadata", "payment_hold_expires_at"]
-                )
-                order = locked
-        if locked is None:
-            return self._concurrent_session_answer(
-                order, provider, session_id, observed
-            )
+        except OrderChangedDuringPaymentError:
+            return self._order_changed_during_payment()
 
         response_serializer_class = self.get_response_serializer()
-        response_serializer = response_serializer_class(data=checkout_response)
+        response_serializer = response_serializer_class(
+            data={
+                "session_id": checkout.session_id,
+                "checkout_url": checkout.checkout_url,
+                "status": checkout.status,
+                "amount": str(checkout.amount.amount),
+                "currency": str(checkout.amount.currency),
+                "provider": checkout.provider,
+                "expires_at": checkout.expires_at,
+            }
+        )
         response_serializer.is_valid(raise_exception=True)
 
         return Response(response_serializer.validated_data)
@@ -1987,20 +1802,10 @@ class OrderViewSet(BaseModelViewSet):
 
         user = request.user
 
+        # Who may cancel is decided by ``get_object`` above
+        # (``check_object_permissions``): staff, the owner, or a guest who
+        # holds the order's uuid. Store staff cancel and refund regardless.
         is_admin = is_store_staff(user)
-        is_owner = (
-            user
-            and user.is_authenticated
-            and order.user
-            and order.user.id == user.id
-        )
-        is_guest_order = order.served_as_guest
-
-        if not (is_admin or is_owner or is_guest_order):
-            raise PermissionDenied(
-                _("You do not have permission to cancel this order"),
-                code="order_cancel_denied",
-            )
 
         request_serializer_class = self.get_request_serializer()
         request_serializer = request_serializer_class(

@@ -19,11 +19,17 @@ from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
+from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.management.base import CommandError
 from django.test import TestCase
 from django.utils import timezone
+from django_tenants.utils import get_public_schema_name, schema_context
+from djmoney.money import Money
+from extra_settings.models import Setting
 
 from contact.models import FeedbackCategory
 from devtools import demo_reviews, demo_store
@@ -36,11 +42,37 @@ from devtools.demo_catalogue import (
     specs_for,
     view_count,
 )
+from devtools.demo_media import LOCK_PATH
 from devtools.management.commands import seed_demo_store
+from order.models.order import Order
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
+from pay_way.models import PayWay
+from product.enum.category import CategoryImageTypeEnum
 from product.enum.review import RateEnum
-from product.models import Product
-from tenant.validators import validate_business_hours_setting
+from product.factories import ProductFactory
+from product.models import (
+    Product,
+    ProductAttribute,
+    ProductCategory,
+    ProductReview,
+    ProductVariantGroup,
+)
+from product.models.price_spell import ProductPriceSpell
+from product.pricing.constants import (
+    PROGRESSIVE_REDUCTION_WINDOW,
+    REFERENCE_WINDOW,
+)
+from product.pricing.evaluation import announced_discount_percent
+from tenant.models import Tenant, TenantDomain
+from tenant.validators import (
+    validate_auth_panel_setting,
+    validate_business_hours_setting,
+)
+from tests.utils.staff import bind_store_tenant, unbind_store_tenant
+from vat.constants import STANDARD_VAT_RATE
 from vat.factories import VatFactory
+from vat.models import Vat
 
 
 def _has_greek(value: object) -> bool:
@@ -122,10 +154,8 @@ class TestAuthPanelSeed(TestCase):
         assert demo_store.AUTH_PANEL_IMAGE in lock
 
     def test_the_value_passes_the_settings_validator(self):
-        from tenant.validators import validate_auth_panel_setting
 
         self._seed_settings()
-        from extra_settings.models import Setting
 
         value = Setting.objects.get(name="AUTH_PANEL").value
         assert validate_auth_panel_setting(value)
@@ -136,7 +166,6 @@ class TestAuthPanelSeed(TestCase):
         }
 
     def test_a_second_run_changes_nothing(self):
-        from extra_settings.models import Setting
 
         self._seed_settings()
         first = Setting.objects.get(name="AUTH_PANEL").value
@@ -220,7 +249,6 @@ class TestCatalogueIntegrity(TestCase):
         The keys point into ``devtools/demo_assets``; a typo here is a
         broken image on a product page.
         """
-        from devtools.demo_media import LOCK_PATH
 
         assert LOCK_PATH.exists(), "run `manage.py build_demo_assets`"
         known = set(json.loads(LOCK_PATH.read_text(encoding="utf-8")))
@@ -305,7 +333,6 @@ class TestRicherCatalogue(TestCase):
                 assert child.banner, f"{child.slug} has no banner"
 
     def test_banners_are_committed_assets(self):
-        from devtools.demo_media import LOCK_PATH
 
         known = set(json.loads(LOCK_PATH.read_text(encoding="utf-8")))
         for row in demo_store.CATEGORIES:
@@ -408,7 +435,6 @@ class TestRicherCatalogueSeed:
         return demo_store.seed_products()
 
     def test_every_product_has_five_or_six_attributes(self, seeded):
-        from product.models import Product
 
         assert Product.objects.filter(slug__startswith="demo-").count() == len(
             demo_store.PRODUCTS
@@ -418,8 +444,6 @@ class TestRicherCatalogueSeed:
             assert 5 <= count <= 6, f"{product.slug}: {count}"
 
     def test_every_product_carries_the_standard_vat_rate(self, seeded):
-        from product.models import Product
-        from vat.constants import STANDARD_VAT_RATE
 
         rates = set(
             Product.objects.filter(slug__startswith="demo-").values_list(
@@ -434,7 +458,6 @@ class TestRicherCatalogueSeed:
         """The dataset is code: a product staff deleted (a soft delete) is
         restored by the next run, or the offers that target it stop the
         seed at the promotions step."""
-        from product.models import Product
 
         slug = demo_store.PRODUCTS[0].slug
         Product.objects.filter(slug=slug).delete()
@@ -448,8 +471,6 @@ class TestRicherCatalogueSeed:
     def test_a_store_without_the_standard_row_is_not_seeded(
         self, demo_tenant, monkeypatch
     ):
-        from product.models import Product
-        from vat.models import Vat
 
         monkeypatch.setattr(demo_store, "ensure_assets", lambda keys: {})
         Product.objects.filter(slug__startswith="demo-").hard_delete()
@@ -461,7 +482,6 @@ class TestRicherCatalogueSeed:
         assert not Product.objects.filter(slug__startswith="demo-").exists()
 
     def test_the_power_bank_family_is_one_variant_group(self, seeded):
-        from product.models import Product
 
         slugs = [
             row.slug
@@ -477,9 +497,6 @@ class TestRicherCatalogueSeed:
         assert len(slugs) >= 9
 
     def test_products_arrive_on_staggered_dates_with_views(self, seeded):
-        from django.utils import timezone
-
-        from product.models import Product
 
         created = list(
             Product.objects.filter(slug__startswith="demo-").values_list(
@@ -492,7 +509,6 @@ class TestRicherCatalogueSeed:
         assert newest.created_at < timezone.now()
 
     def test_a_second_run_writes_nothing(self, demo_tenant, seeded):
-        from product.models import ProductAttribute
 
         before = ProductAttribute.objects.count()
         report = demo_store.seed_products()
@@ -502,7 +518,6 @@ class TestRicherCatalogueSeed:
         assert ProductAttribute.objects.count() == before
 
     def test_a_changed_spec_replaces_the_old_value(self, demo_tenant, seeded):
-        from product.models import Product
 
         product = Product.objects.get(slug="demo-charger-gan-100w")
         stale = demo_store._attribute_value("Θύρες", "Ports", "9", "9")
@@ -514,8 +529,6 @@ class TestRicherCatalogueSeed:
         assert product.product_attributes.count() == 6
 
     def test_the_subcategories_get_a_main_image_and_a_banner(self, seeded):
-        from product.enum.category import CategoryImageTypeEnum
-        from product.models import ProductCategory
 
         demo_store.seed_category_images()
         for slug in ("demo-earbuds", "demo-speakers", "demo-car-mounts"):
@@ -690,9 +703,6 @@ class TestReviewSeed:
 
     @pytest.fixture
     def seeded(self, demo_tenant, monkeypatch):
-        from pay_way.enum.settlement import PaySettlement
-        from pay_way.factories import PayWayFactory
-        from pay_way.models import PayWay
 
         monkeypatch.setattr(demo_store, "ensure_assets", lambda keys: {})
         monkeypatch.setattr(
@@ -705,7 +715,6 @@ class TestReviewSeed:
         return demo_store.seed_reviews()
 
     def test_every_planned_review_is_written_and_verified(self, seeded):
-        from product.models import ProductReview
 
         plan = demo_reviews.build_plan()
         assert seeded["reviews_created"] == len(plan.reviews)
@@ -718,7 +727,6 @@ class TestReviewSeed:
         assert not reviews.filter(is_published=False).exists()
 
     def test_the_reviews_carry_both_languages(self, seeded):
-        from product.models import ProductReview
 
         review = (
             ProductReview.objects.filter(translations__comment__gt="")
@@ -730,10 +738,6 @@ class TestReviewSeed:
         assert review.get_translation("en").comment
 
     def test_reviews_and_orders_are_dated_in_the_past(self, seeded):
-        from django.utils import timezone
-
-        from order.models.order import Order
-        from product.models import ProductReview
 
         now = timezone.now()
         assert not ProductReview.objects.filter(created_at__gt=now).exists()
@@ -745,7 +749,6 @@ class TestReviewSeed:
         assert orders.filter(created_at__lt=now - timedelta(days=100)).exists()
 
     def test_the_orders_total_what_the_shopper_owed(self, seeded):
-        from order.models.order import Order
 
         for order in Order.objects.filter(metadata__has_key="demo_review_seed")[
             :25
@@ -756,8 +759,6 @@ class TestReviewSeed:
             assert order.pay_way_key
 
     def test_a_second_run_changes_nothing(self, seeded):
-        from order.models.order import Order
-        from product.models import ProductReview
 
         before = (
             ProductReview.objects.count(),
@@ -781,9 +782,6 @@ class TestReviewSeed:
     def test_an_edited_review_is_put_back_and_a_foreign_one_is_left(
         self, seeded
     ):
-        from django.contrib.auth import get_user_model
-
-        from product.models import Product, ProductReview
 
         mine = ProductReview.objects.filter(
             user__email__startswith="demo-reviewer-"
@@ -810,9 +808,6 @@ class TestReviewSeed:
         assert ProductReview.objects.filter(pk=theirs.pk).exists()
 
     def test_a_review_the_plan_no_longer_holds_is_removed(self, seeded):
-        from django.contrib.auth import get_user_model
-
-        from product.models import Product, ProductReview
 
         product = Product.objects.get(slug="demo-cable-usbc-1m-black")
         planned = {
@@ -842,9 +837,6 @@ class TestReviewSeed:
         settings,
         django_capture_on_commit_callbacks,
     ):
-        from unittest import mock
-
-        from django.core import mail
 
         monkeypatch.setattr(demo_store, "ensure_assets", lambda keys: {})
         monkeypatch.setattr(
@@ -852,9 +844,6 @@ class TestReviewSeed:
         )
         demo_store.seed_categories()
         demo_store.seed_products()
-        from pay_way.enum.settlement import PaySettlement
-        from pay_way.factories import PayWayFactory
-        from pay_way.models import PayWay
 
         if not PayWay.objects.filter(settlement=PaySettlement.ONLINE).exists():
             PayWayFactory.create_online_payment()
@@ -872,8 +861,6 @@ class TestReviewSeed:
     def test_reviews_are_still_written_without_an_online_pay_way(
         self, demo_tenant, monkeypatch
     ):
-        from pay_way.models import PayWay
-        from product.models import ProductReview
 
         monkeypatch.setattr(demo_store, "ensure_assets", lambda keys: {})
         monkeypatch.setattr(
@@ -1257,7 +1244,6 @@ class TestCachePurge(TestCase):
         being pinned. The schema name it reads is whatever the test
         database reports, and the lookup that uses it is mocked anyway.
         """
-        from unittest import mock
 
         entered = []
 
@@ -1273,7 +1259,7 @@ class TestCachePurge(TestCase):
         with (
             mock.patch("tenant.models.Tenant.objects.filter") as tenant_filter,
             mock.patch(
-                "django_tenants.utils.tenant_context", return_value=_Ctx()
+                "devtools.demo_store.tenant_context", return_value=_Ctx()
             ) as tenant_ctx,
             mock.patch(
                 "core.cache.service.CacheService.purge_all",
@@ -1303,8 +1289,6 @@ class TestCachePurge(TestCase):
 
 @pytest.fixture
 def demo_tenant(db):
-    from tenant.models import Tenant, TenantDomain
-    from tests.utils.staff import bind_store_tenant, unbind_store_tenant
 
     tenant = Tenant(
         schema_name="seed_demo",
@@ -1342,7 +1326,6 @@ class TestBranding:
     def _favicon_url(tenant) -> str:
         # Tenant rows live in the public schema; the test is bound to the
         # tenant's, exactly as the seeder runs.
-        from django_tenants.utils import get_public_schema_name, schema_context
 
         with schema_context(get_public_schema_name()):
             return type(tenant).objects.get(pk=tenant.pk).favicon_url
@@ -1356,7 +1339,6 @@ class TestBranding:
         )
 
     def test_points_both_logos_at_the_primary_domain(self, demo_tenant):
-        from django_tenants.utils import get_public_schema_name, schema_context
 
         demo_store.seed_branding()
 
@@ -1370,7 +1352,6 @@ class TestBranding:
         )
 
     def test_gives_the_store_its_line(self, demo_tenant):
-        from django_tenants.utils import get_public_schema_name, schema_context
 
         demo_store.seed_branding()
 
@@ -1408,7 +1389,6 @@ class TestCategoryTree:
 
     @staticmethod
     def _roots():
-        from product.models import ProductCategory
 
         return set(
             ProductCategory.objects.filter(
@@ -1418,7 +1398,6 @@ class TestCategoryTree:
 
     def _seed_the_old_umbrella_tree(self):
         """What a demo tenant seeded before this change looks like."""
-        from product.models import ProductCategory
 
         demo_store.seed_categories()
         umbrella = ProductCategory(slug="demo-accessories", active=True)
@@ -1442,7 +1421,6 @@ class TestCategoryTree:
     def test_a_rerun_lifts_the_children_and_removes_the_umbrella(
         self, demo_tenant
     ):
-        from product.models import ProductCategory
 
         self._seed_the_old_umbrella_tree()
         assert "demo-accessories" in self._roots()
@@ -1469,8 +1447,6 @@ class TestCategoryTree:
     def test_an_umbrella_that_still_holds_a_product_is_retired_not_deleted(
         self, demo_tenant
     ):
-        from product.factories import ProductFactory
-        from product.models import ProductCategory
 
         umbrella = self._seed_the_old_umbrella_tree()
         ProductFactory(category=umbrella, num_images=0, num_reviews=0)
@@ -1503,7 +1479,6 @@ class TestProductVariantGroups:
 
     @staticmethod
     def _group(key):
-        from product.models import ProductVariantGroup
 
         group = ProductVariantGroup(active=True)
         group.set_current_language("el")
@@ -1516,7 +1491,6 @@ class TestProductVariantGroups:
         return {row.variant_group for row in demo_store.PRODUCTS} - {None}
 
     def test_a_reseed_reuses_the_groups(self, seed):
-        from product.models import ProductVariantGroup
 
         seed()
         first = set(ProductVariantGroup.objects.values_list("pk", flat=True))
@@ -1529,7 +1503,6 @@ class TestProductVariantGroups:
         assert len(first) == len(self._catalogue_groups())
 
     def test_groups_carry_the_public_names_in_both_languages(self, seed):
-        from product.models import ProductVariantGroup
 
         seed()
 
@@ -1542,7 +1515,6 @@ class TestProductVariantGroups:
             assert group.get_translation("en").name == name_en
 
     def test_groups_earlier_runs_left_empty_are_removed(self, seed):
-        from product.models import ProductVariantGroup
 
         orphan = self._group("usbc-black")
 
@@ -1553,7 +1525,6 @@ class TestProductVariantGroups:
 
     def test_a_product_that_left_its_group_no_longer_offers_it(self, seed):
         """The 20W white charger's only sibling left the catalogue."""
-        from product.models import Product, ProductVariantGroup
 
         old = self._group("charger-20w")
         for slug in ("demo-charger-20w-white", "demo-charger-20w-mint"):
@@ -1581,13 +1552,11 @@ class TestPayWays:
     @pytest.fixture(autouse=True)
     def _no_migration_seeded_pay_ways(self, db):
         """Migrations seed a cash-on-delivery row of their own."""
-        from pay_way.models import PayWay
 
         PayWay.objects.all().delete()
 
     @staticmethod
     def _pay_way(key, cost, provider_code):
-        from pay_way.models import PayWay
 
         pay_way = PayWay(cost=cost, provider_code=provider_code, key=key)
         pay_way.save()
@@ -1610,7 +1579,6 @@ class TestPayWays:
     def test_corrects_a_foreign_currency_even_at_the_right_amount(
         self, demo_tenant, amount
     ):
-        from djmoney.money import Money
 
         cod = self._pay_way(
             "PAY_ON_DELIVERY", Money(amount, "USD"), "cash_on_delivery"
@@ -1657,13 +1625,11 @@ class TestPriceHistory:
 
     @staticmethod
     def _marked_down():
-        from product.models import Product
 
         slugs = [r.slug for r in demo_store.PRODUCTS if Decimal(r.discount) > 0]
         return Product.objects.filter(slug__in=slugs)
 
     def test_marked_down_products_announce_their_markdown(self, seeded):
-        from product.pricing.evaluation import announced_discount_percent
 
         assert seeded["rebuilt"] == self._marked_down().count() > 0
         for product in self._marked_down():
@@ -1680,10 +1646,6 @@ class TestPriceHistory:
             assert announced == int(product.discount_percent), product.slug
 
     def test_history_is_lawful_and_inside_the_windows(self, seeded):
-        from product.pricing.constants import (
-            PROGRESSIVE_REDUCTION_WINDOW,
-            REFERENCE_WINDOW,
-        )
 
         for product in self._marked_down():
             full, current = product.price_spells.order_by("valid_from")
@@ -1693,7 +1655,6 @@ class TestPriceHistory:
             assert timezone.now() - started < PROGRESSIVE_REDUCTION_WINDOW
 
     def test_a_second_run_stacks_nothing(self, seeded):
-        from product.models.price_spell import ProductPriceSpell
 
         before = list(
             ProductPriceSpell.objects.order_by("id").values_list(
@@ -1714,7 +1675,6 @@ class TestPriceHistory:
             assert product.prior_price is not None
 
     def test_an_unmarked_product_announces_nothing(self, seeded):
-        from product.models import Product
 
         slugs = [
             r.slug for r in demo_store.PRODUCTS if Decimal(r.discount) == 0

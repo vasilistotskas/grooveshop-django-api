@@ -13,12 +13,23 @@ from django.apps import AppConfig, apps
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
-from django.db import IntegrityError, models, transaction
+from django.db import (
+    IntegrityError,
+    models,
+    transaction,
+)
+from django.db import connection as db_connection
 from django.db.models import Model
+from django_tenants.utils import schema_context
 
-from devtools.factories import CustomDjangoModelFactory, TranslationUtilities
+from devtools.factories import (
+    CustomDjangoModelFactory,
+    SeedingStrategyRegistry,
+    TranslationUtilities,
+)
 from devtools.utils.dependencies import DependencyAnalyzer, FactoryOrchestrator
 from devtools.utils.profiler import FactoryProfiler
+from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -664,14 +675,8 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         """Main command handler"""
-        from django.core.management.base import CommandError
-
         schema = options.get("schema")
         if schema:
-            from django_tenants.utils import schema_context
-
-            from tenant.models import Tenant
-
             if not Tenant.objects.filter(schema_name=schema).exists():
                 raise CommandError(f"Tenant schema {schema!r} not found.")
             with schema_context(schema):
@@ -683,10 +688,6 @@ class Command(BaseCommand):
         # TENANT_APPS model, so a bare run fills the PUBLIC copies of
         # those tables — where no request is ever served from, so the
         # work is invisible. Refuse rather than guess.
-        from django.db import connection as db_connection
-
-        from tenant.models import Tenant
-
         current = getattr(db_connection, "schema_name", "public")
         if current == "public":
             tenants = list(
@@ -915,8 +916,6 @@ class Command(BaseCommand):
         ):
             return True
 
-        from devtools.factories import SeedingStrategyRegistry
-
         return bool(
             SeedingStrategyRegistry.has_strategy(factory_class.__name__)
         )
@@ -959,8 +958,6 @@ class Command(BaseCommand):
                     )
 
             else:
-                from devtools.factories import SeedingStrategyRegistry
-
                 strategy = SeedingStrategyRegistry.get_strategy(
                     factory_class.__name__
                 )

@@ -60,6 +60,8 @@ from order.exceptions import (
     InvalidGiftCardError,
     InvalidOrderDataError,
     LoyaltyRedemptionError,
+    PayWayNotFoundError,
+    PayWayUnavailableError,
     PickupPointUnfitError,
     ShippingRefusedError,
     StockReservationError,
@@ -846,15 +848,13 @@ class CartViewSet(BaseModelViewSet):
         """The pay way a checkout call names, or the response refusing it.
 
         Accepted exactly when the quote would list it
-        (``OrderQuoteService.offered_pay_ways``): active, through a
-        provider the store can charge with, and not excluded for the
-        chosen delivery, a home delivery that names no carrier included.
-        Order creation refuses the rest by the same rule
-        (``OrderViewSet._validate_pay_way_for_order``).
+        (``OrderQuoteService.offered_pay_way``); order creation refuses
+        the rest by the same call and words it its own way
+        (``OrderViewSet._validate_and_create``).
         """
-        pay_way = PayWay.objects.filter(id=pay_way_id).first()
-        if pay_way is None:
-            logger.error("Payment method with ID %s not found", pay_way_id)
+        try:
+            return OrderQuoteService.offered_pay_way(pay_way_id, shipping)
+        except PayWayNotFoundError:
             return Response(
                 {
                     "detail": f"Payment method with ID {pay_way_id} not found",
@@ -862,18 +862,7 @@ class CartViewSet(BaseModelViewSet):
                 },
                 status=status.HTTP_404_NOT_FOUND,
             )
-
-        allowed = OrderQuoteService.offered_pay_ways(shipping)
-        if not allowed.filter(id=pay_way.id).exists():
-            logger.info(
-                "Pay way refused: pay_way=%s (provider=%s, active=%s) not "
-                "offered for shipping_provider_code=%s shipping_kind=%s",
-                pay_way.id,
-                pay_way.provider_code,
-                pay_way.active,
-                shipping.provider_code if shipping else None,
-                shipping.kind if shipping else None,
-            )
+        except PayWayUnavailableError:
             return Response(
                 {
                     "detail": _(
@@ -885,7 +874,6 @@ class CartViewSet(BaseModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        return pay_way
 
     def _quote(
         self,

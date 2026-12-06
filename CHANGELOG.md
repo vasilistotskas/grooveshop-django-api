@@ -3,6 +3,58 @@
 
 
 
+## v3.291.0 (2026-12-06)
+
+### Bug fixes
+
+* fix(builder): the brand guide admin is view only without the history admin, whose history page warns on a model with no foreign keys ([`4325b40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4325b40574550c2ca4952c73e6b7c914910e4b22))
+
+* fix(builder): the brand guide's If-Match and response describe it exactly, and its races and refusals are tested ([`4325b40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4325b40574550c2ca4952c73e6b7c914910e4b22))
+
+* fix(builder): the brand guide refuses text Postgres cannot store, keeps unknown keys out of the error envelope, and restores on the change permission ([`4325b40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4325b40574550c2ca4952c73e6b7c914910e4b22))
+
+* fix(devtools): the staging anonymiser finds phone numbers in any written form (#913) ([`7c3c854`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c3c8543d4f5e310ccbb6f6d11b635605996b296))
+
+* fix(devtools): the staging anonymiser finds phone numbers in any written form ([`7c3c854`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c3c8543d4f5e310ccbb6f6d11b635605996b296))
+
+* fix(devtools): find each phone's span ourselves, so a phone beside a date or joined to another is still rewritten ([`7c3c854`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c3c8543d4f5e310ccbb6f6d11b635605996b296))
+
+* fix(devtools): find phones written in pairs, with slashes or Unicode dashes, and keep the text and brackets around them ([`7c3c854`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c3c8543d4f5e310ccbb6f6d11b635605996b296))
+
+### Chores
+
+* chore(deps): filelock release that clears the open advisories (#916) ([`553bff0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/553bff020b77ec86fa54eee26c6f24307cfb7a2c))
+
+### Documentation
+
+* docs(devtools): say what the phone matcher replaces and why ([`7c3c854`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c3c8543d4f5e310ccbb6f6d11b635605996b296))
+
+### Features
+
+* feat(builder): a brand guide per store that the AI tools will read (#915) ([`4325b40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4325b40574550c2ca4952c73e6b7c914910e4b22))
+
+* feat(builder): a brand guide per store that the AI tools will read ([`4325b40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4325b40574550c2ca4952c73e6b7c914910e4b22))
+
+### Testing
+
+* test(builder): the brand guide admin is exempt from the row-growth check, as a singleton ([`4325b40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4325b40574550c2ca4952c73e6b7c914910e4b22))
+
+* test(imports): guard module-level imports and test patches before the PEP 810 conversion (#914) ([`6962e12`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6962e1249997d035b77ecf031b59949fa5c361f0))
+
+* test(imports): guard module-level imports and test patches before the PEP 810 conversion
+
+Turn PLC0415 on and list each app that still has function-local imports in per-file-ignores (source and tests, one line per app, deleted by that app's conversion). AppConfig.ready() imports keep a permanent src/*/apps.py ignore.
+
+Three guards: a mock left in a first-party module fails the test that left it, a patch at a name's source that a module-level from-import makes useless fails unless it is in a frozen, shrink-only baseline, and every lazy import must resolve in a process started the way production starts one.
+
+The five bare noqa on the signals imports in blog, contact, notification, product and user hid F401 (product also I001): they become explicit. ([`6962e12`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6962e1249997d035b77ecf031b59949fa5c361f0))
+
+* test(imports): the skill examples import at the top; note guard B's per-file granularity ([`6962e12`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6962e1249997d035b77ecf031b59949fa5c361f0))
+
+* test(imports): the leak guard's own test reads plain output when CI forces colour ([`6962e12`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6962e1249997d035b77ecf031b59949fa5c361f0))
+
+* test(imports): a mock a wider-scoped fixture holds on purpose is reported only after that fixture ends ([`6962e12`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6962e1249997d035b77ecf031b59949fa5c361f0))
+
 ## v3.290.1 (2026-12-06)
 
 ### Bug fixes

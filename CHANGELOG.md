@@ -3,6 +3,54 @@
 
 
 
+## v3.292.11 (2026-12-06)
+
+### Refactoring
+
+* refactor(order): remove confirm_agent_payment, which no client calls (#955) ([`873fbeb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/873fbeb973105c041182c415c3c8c357571eb645))
+
+* refactor(order): remove confirm_agent_payment, which no client calls
+
+POST /api/v1/order/{id}/confirm_agent_payment has no client: the agent
+gateway refuses every delegated instrument on purpose and the storefront
+never calls it. It also overwrote payment_id on its non-paid branch
+without re-checking state, never closed a live hosted link, booked under
+a hard-coded Stripe code, and read connection.tenant directly beside an
+env enable-all switch. Delegated payment, when the gateway builds it,
+comes back on the one-payable-instrument rule.
+
+Removed:
+- OrderViewSet.confirm_agent_payment, its ActionConfig, its entry in
+  GUEST_UUID_QUERY_ACTIONS, the order-confirm-agent-payment route and the
+  ConfirmAgentPayment request and response serializers
+- OrderViewSet._payment_start_refusal (its only caller was that action;
+  PaymentStartService.refusal stays, create_checkout_session uses it)
+- StripePaymentProvider.confirm_delegated_payment and the
+  supports_delegated_payment capability on the base class and on Stripe
+- the AGENT_STRIPE_DELEGATED_ENABLED setting and its .env.example entry
+- Tenant.agent_stripe_delegated_enabled, its admin field, the
+  agentStripeDelegatedEnabled field of the tenant resolve response and
+  its mention in the self-editable fields note
+- the tests that exercised only that code, and the parametrisations that
+  named it
+- every mention in docs/order and in code comments
+
+The tenant column leaves Django's state only (tenant 0083): tenant and
+historicaltenant first get db_default=False so the previous release's
+INSERTs keep working while it runs, then SeparateDatabaseAndState drops
+the fields from the state. The column is dropped in the next release.
+
+schema.yml is regenerated: the path, its two schemas and the response
+field are gone.
+
+Closes #927. ([`873fbeb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/873fbeb973105c041182c415c3c8c357571eb645))
+
+* refactor(order): drop what only the delegated agent payment used: SETTLED_BY_PAYMENT and the delegated_charge_failed code ([`873fbeb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/873fbeb973105c041182c415c3c8c357571eb645))
+
+### Testing
+
+* test(imports): drop the baseline lines of the removed agent payment tests ([`873fbeb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/873fbeb973105c041182c415c3c8c357571eb645))
+
 ## v3.292.10 (2026-12-06)
 
 ### Code style

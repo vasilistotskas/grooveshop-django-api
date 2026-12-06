@@ -18,12 +18,14 @@ from threading import Lock
 from typing import Any
 
 from django.conf import settings
-from facebook_business.adobjects.adspixel import AdsPixel
-from facebook_business.adobjects.serverside.event import Event
-from facebook_business.adobjects.serverside.event_request import EventRequest
-from facebook_business.api import FacebookAdsApi
-from facebook_business.exceptions import FacebookRequestError
-from facebook_business.session import FacebookSession
+lazy from facebook_business.adobjects.adspixel import AdsPixel
+lazy from facebook_business.adobjects.serverside.event import Event
+lazy from facebook_business.adobjects.serverside.event_request import (
+    EventRequest,
+)
+lazy from facebook_business.api import FacebookAdsApi
+lazy from facebook_business.exceptions import FacebookRequestError
+lazy from facebook_business.session import FacebookSession
 
 from meta_capi.exceptions import (
     MetaCapiConfigError,

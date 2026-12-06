@@ -21,11 +21,13 @@ from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
-from facebook_business.adobjects.serverside.action_source import ActionSource
-from facebook_business.adobjects.serverside.content import Content
-from facebook_business.adobjects.serverside.custom_data import CustomData
-from facebook_business.adobjects.serverside.event import Event
-from facebook_business.adobjects.serverside.user_data import UserData
+lazy from facebook_business.adobjects.serverside.action_source import (
+    ActionSource,
+)
+lazy from facebook_business.adobjects.serverside.content import Content
+lazy from facebook_business.adobjects.serverside.custom_data import CustomData
+lazy from facebook_business.adobjects.serverside.event import Event
+lazy from facebook_business.adobjects.serverside.user_data import UserData
 
 from core.store_settings import store_setting
 from core.utils.i18n import get_order_language

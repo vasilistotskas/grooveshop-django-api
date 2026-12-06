@@ -982,8 +982,8 @@ class StripePaymentProvider(PaymentProvider):
                 ),
                 # Stripe saves an idempotent result only once the endpoint
                 # starts executing (docs.stripe.com/api/idempotent_requests):
-                # a request refused before that (a concurrent request under
-                # the same key, a rate limit, a key rotated or revoked) made
+                # a request refused before that (a key reused with other
+                # parameters, a rate limit, a key rotated or revoked) made
                 # nothing and says nothing about an earlier one.
                 "not_sent": isinstance(
                     e,

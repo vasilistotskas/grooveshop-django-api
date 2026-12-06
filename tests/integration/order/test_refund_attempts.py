@@ -317,17 +317,22 @@ class TestARepeatReusesTheAttempt:
             ):
                 RefundService.refund_order(order, amount=_eur("40.00"))
 
-        with FakeStripeRefunds(fail_with=stripe.RateLimitError("slow")):
+            stripe_api.fail_with = stripe.RateLimitError("slow")
             limited = RefundService.refund_order(order, amount=_eur("40.00"))
 
-        assert limited.declined["outcome_unknown"] is True
-        assert order.refund_attempts.get().status == RefundAttemptStatus.PENDING
+            assert limited.declined["outcome_unknown"] is True
+            assert (
+                order.refund_attempts.get().status
+                == RefundAttemptStatus.PENDING
+            )
 
-        with FakeStripeRefunds() as retried:
+            stripe_api.fail_with = None
             result = RefundService.refund_order(order, amount=_eur("40.00"))
 
         assert result.refunded == _eur("40.00")
-        assert len(stripe_api.created) + len(retried.created) == 2
+        assert len(stripe_api.created) == 1
+        assert len(stripe_api.calls) == 3
+        assert len({call["idempotency_key"] for call in stripe_api.calls}) == 1
         assert _rows(order).count() == 1
 
     def test_a_first_stripe_request_refused_before_it_ran_is_declined(self):

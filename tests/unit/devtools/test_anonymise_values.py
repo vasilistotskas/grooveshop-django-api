@@ -144,6 +144,7 @@ def test_text_redaction_rewrites_phones_but_not_dates():
         "0030 6941234567",
         "+30 694 123 4567",
         "+357 99 123456",
+        "(210) 123-4567",
     ],
 )
 def test_text_redaction_rewrites_phone_formats(raw_phone: str):
@@ -164,6 +165,12 @@ def test_text_redaction_rewrites_phone_formats(raw_phone: str):
         "1234567 EUR",
         "invoice 2101234",
         "SKU 210123456789",
+        "on 2026-10-17 12:30:00",
+        "21/10/2026 15:30",
+        "17-10-2026 12:00",
+        "voucher 7401573174",
+        "IBAN GR16 0110 1250 0000 0001 2300 695",
+        "AFM 123456789",
     ],
 )
 def test_text_redaction_leaves_non_phone_numbers_unchanged(text: str):
@@ -296,3 +303,19 @@ def test_a_phone_under_an_unlisted_json_key_is_still_rewritten():
 
     assert out["contact"] == subject.person.phone
     assert out["ref"] == "7123456789"
+
+
+def test_two_phones_joined_by_a_hyphen_are_both_rewritten():
+    subject = _subject()
+
+    out = redaction.redact_text("6944123456-2101234567", subject)
+
+    assert out == f"{subject.person.phone}-{subject.person.phone}"
+
+
+def test_a_phone_beside_a_slash_date_is_rewritten_and_the_date_kept():
+    subject = _subject()
+
+    out = redaction.redact_text("2101234567 12/05/2026", subject)
+
+    assert out == f"{subject.person.phone} 12/05/2026"

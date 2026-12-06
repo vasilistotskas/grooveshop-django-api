@@ -8,8 +8,8 @@ name, phone and address under keys nobody listed in advance. Two layers:
   fake, whatever the document's shape;
 * **by value** — every string, keyed or not, has the row's own known
   originals (its e-mail, phone, full name) swapped for their fakes, and
-  any e-mail address or phone number found in it (via
-  ``phonenumbers.PhoneNumberMatcher``) rewritten.
+  any e-mail address or phone number found in it (in any written form,
+  validated by libphonenumber: ``_phone_spans``) rewritten.
 
 Neither layer is the guarantee: ``scan.py`` is. This only makes the scan
 find nothing.
@@ -128,29 +128,76 @@ def _fake_for(kind: Kind, subject: Any) -> str:
             return fakes.sentence(subject.person.key)
 
 
-def _replace_phones(text: str, replacement: str) -> str:
-    """``text`` with every phone number libphonenumber finds replaced.
+#: A date, never part of a phone number: ``12/05/2026``, ``17.10.26``,
+#: ``2026-10-17``. Masked before the runs are read, so a phone next to a
+#: date is still found and the date is left as it is.
+_DATE_RE = re.compile(
+    r"(?<!\d)(?:\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})|\d{4}-\d{1,2}-\d{1,2})"
+    r"(?!\d)"
+)
+#: A run of digit groups joined by the separators a phone is written with.
+_RUN_RE = re.compile(r"[(+]?\d[\d\s().-]*\d|[(+]?\d")
+#: One group of a run, with the ``+`` or ``(`` it may start with.
+_GROUP_RE = re.compile(r"[(+]*\d+")
+#: The most groups one phone number is written in (``+30 69 4 123 45 67``).
+_MAX_GROUPS = 6
 
-    ``Leniency.VALID`` finds a number in any written form (spaces,
-    dashes, ``+30``, ``0030``, or any country's international form) and
-    leaves dates, prices and order numbers alone. It errs towards privacy:
-    any string that is a valid number of the store's default region is
-    replaced, including a Greek personal number (``70…``). ACS vouchers
-    (``72…`` to ``79…``) are not valid numbers, so they are left as they are.
+
+def _is_phone(candidate: str) -> bool:
+    try:
+        number = phonenumbers.parse(
+            candidate, settings.PHONENUMBER_DEFAULT_REGION
+        )
+    except phonenumbers.NumberParseException:
+        return False
+    return phonenumbers.is_valid_number(number)
+
+
+def _phone_spans(text: str) -> list[tuple[int, int]]:
+    """``(start, end)`` of every phone number written in ``text``.
+
+    libphonenumber decides what a phone number is (``is_valid_number`` in
+    the store's default region, or any country's international form);
+    finding the spans is done here. Its ``PhoneNumberMatcher`` drops a
+    whole candidate that looks like a date (``2101234567 12/05/2026``) and
+    does not split two numbers joined by a hyphen
+    (``6944123456-2101234567``), and both would stay in the staging copy.
+    So dates are masked first, and in each run of digit groups the longest
+    window of groups that is a valid number is taken, left to right.
+
+    It errs towards privacy: any digits that form a valid number of the
+    region are replaced, a Greek personal number (``70…``) included. Dates,
+    prices, order numbers, SKUs and ACS vouchers (``72…`` to ``79…``) are not
+    valid numbers, so they are left as they are.
     """
-    matcher = phonenumbers.PhoneNumberMatcher(
-        text,
-        settings.PHONENUMBER_DEFAULT_REGION,
-        leniency=phonenumbers.Leniency.VALID,
-    )
+    masked = _DATE_RE.sub(lambda match: "\0" * len(match.group()), text)
+    spans: list[tuple[int, int]] = []
+    for run in _RUN_RE.finditer(masked):
+        groups = [
+            (run.start() + group.start(), run.start() + group.end())
+            for group in _GROUP_RE.finditer(run.group())
+        ]
+        index = 0
+        while index < len(groups):
+            for stop in range(min(len(groups), index + _MAX_GROUPS), index, -1):
+                start, end = groups[index][0], groups[stop - 1][1]
+                if _is_phone(text[start:end]):
+                    spans.append((start, end))
+                    index = stop
+                    break
+            else:
+                index += 1
+    return spans
+
+
+def _replace_phones(text: str, replacement: str) -> str:
+    """``text`` with every phone number in it replaced (``_phone_spans``)."""
     parts: list[str] = []
     cursor = 0
-    for match in matcher:
-        parts.append(text[cursor : match.start])
+    for start, end in _phone_spans(text):
+        parts.append(text[cursor:start])
         parts.append(replacement)
-        cursor = match.end
-    if not parts:
-        return text
+        cursor = end
     parts.append(text[cursor:])
     return "".join(parts)
 

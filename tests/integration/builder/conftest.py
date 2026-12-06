@@ -30,7 +30,7 @@ def catalogue(settings):
 
 @pytest.fixture
 def tenant():
-    tenant = store_tenant("builder_store")
+    tenant = store_tenant("builder_store", available_locales=["el", "en"])
     previous = bind_store_tenant(tenant)
     yield tenant
     unbind_store_tenant(previous)

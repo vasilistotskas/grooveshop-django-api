@@ -3,6 +3,39 @@
 
 
 
+## v3.292.7 (2026-12-06)
+
+### Bug fixes
+
+* fix(builder): builder reads fall back to the store's default language (#954)
+
+Closes #946 ([`1a94279`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1a942794c3f87abe3aad21b02f872cb60233b2a6))
+
+## v3.292.6 (2026-12-06)
+
+### Refactoring
+
+* refactor(shipping_acs): imports at the top of the module (#952) ([`e041939`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e041939d49c0f68be119092d64c63c3cca9bfed1))
+
+* refactor(shipping_acs): imports at the top of the module
+
+Move all 422 function-local imports (163 in src/shipping_acs, 259 in shipping_acs tests) and 5 TYPE_CHECKING blocks in shipping_acs to module level, and remove its PLC0415 per-file ignore from pyproject.toml.
+
+Cycles broken: none (no inverted dependency directions found).
+
+Lazy imports:
+- src/shipping_acs/carrier.py: lazy from shipping_acs.admin import AcsShipmentOrderInline — carrier.py is imported from ShippingAcsConfig.ready(), before admin autodiscovery, so importing shipping_acs.admin eagerly would register ModelAdmins during app startup.
+- src/shipping_acs/services.py: lazy from shipping_acs import tasks as acs_tasks — breaks the import-time cycle shipping_acs.services -> shipping_acs.tasks -> shipping_acs.services while keeping module-attribute lookup for create_acs_voucher_for_order and acs_send_arrival_notification so patches on shipping_acs.tasks.* reach the consumer without PEP 810 mock leaks.
+
+Module-import seams, patch targets, and baseline:
+- Keep module-attribute lookup for shipping_acs.client (carrier, views/address_validation), shipping_acs.config (management/commands/reconcile_acs_cod, carrier, services, tasks), shipping_acs.tasks (admin, carrier, services), tenant.credentials (client, config, services), tenant.celery (carrier), core.store_settings (carrier), django.core.cache (carrier, tasks), and shipping.alerts (tasks).
+- Retargeted shipping_acs.management.commands.reconcile_acs_cod.is_configured to shipping_acs.config.is_configured in tests/unit/shipping_acs/test_reconcile_cod_command.py.
+- Removed 14 obsolete shipping_acs.config.is_configured entries from _BASELINE in tests/unit/core/test_patch_targets_reach_their_consumers.py.
+
+Part of #595. ([`e041939`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e041939d49c0f68be119092d64c63c3cca9bfed1))
+
+* refactor(shipping_acs): drop a comment the import move made stale ([`e041939`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e041939d49c0f68be119092d64c63c3cca9bfed1))
+
 ## v3.292.5 (2026-12-06)
 
 ### Bug fixes

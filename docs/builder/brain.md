@@ -75,7 +75,7 @@ touching Meilisearch.
 |---|---|
 | `q` | Required, stripped, at most 200 characters (`400 invalid_brain_search`, `param: "q"`). Shorter than `BUILDER_BRAIN_SEARCH_MIN_CHARS` (2) returns empty results without calling Meilisearch. |
 | `kinds` | Optional comma-separated subset of `product`, `blogPost`, `page`, `contentPage` (duplicates collapsed; unknown value is `400 invalid_brain_search`, `param: "kinds"`). All when omitted. |
-| `locale` | Optional, via `builder.localization.requested_locale`. Unknown or omitted falls back to the platform default language (`PARLER_DEFAULT_LANGUAGE_CODE`), not the store's own default (#946). |
+| `locale` | Optional, via `builder.localization.requested_locale`. Must be one the store serves (`Tenant.served_locales`); missing, blank, unknown or unserved falls back to the store's `default_locale`. |
 | `limit` | Optional integer `1..BUILDER_BRAIN_SEARCH_MAX_LIMIT` (default 5, max 10; invalid is `400 invalid_brain_search`, `param: "limit"`). |
 
 Response: `{kinds: [...], results: [{kind, ref: {kind, id}, title, snippet, locale, source?}]}`
@@ -115,7 +115,7 @@ switched off.
 |---|---|
 | `product` | Optional positive product id (`400 invalid_review_summary`, `param: "product"`). A product outside `references.VISIBLE[PRODUCT]` answers `404`. |
 | `q` | Optional case-insensitive substring of the comment, 2–200 characters (`400 invalid_review_summary`, `param: "q"`). Queries containing a phone number or email address (`core.utils.redaction.contains_contact_details`) are refused with `400 invalid_review_summary`, `param: "q"`. |
-| `locale` | Optional language code filtering both totals and excerpts, matched after trimming and lower-casing. Must be one the store serves (`Tenant.served_locales`: `available_locales`, or the default language alone); anything else is `400 invalid_review_summary`, `param: "locale"`. Not `resolve_locale`: here `locale` is a filter, and its fall-back to the default language would answer `locale=de` with Greek-only totals presented as German. Omitted or blank means every language. |
+| `locale` | Optional language code filtering both totals and excerpts, matched after trimming and lower-casing. Must be one the store serves (`Tenant.served_locales`: `available_locales`, or the default language alone); anything else is `400 invalid_review_summary`, `param: "locale"`. Not `resolve_locale`: here `locale` is a filter, and its fall-back to the store's default language would answer `locale=de` with default-language totals presented as German. Omitted or blank means every language. |
 
 Response: `{count, average, distribution: {"1": n, ..., "5": n}, excerpts: [{rating, text, locale, month, product: {kind: "product", id}}]}`.
 `average` is on the five-star scale (`Avg("rate") / 2`, rounded to 1 decimal,

@@ -593,7 +593,7 @@ class TestFetchLabelBytes:
 
         with (
             patch("shipping_boxnow.services.BoxNowClient") as client,
-            patch("shipping_boxnow.services.cache") as label_cache,
+            patch("shipping_boxnow.services.django_cache.cache") as label_cache,
             pytest.raises(BoxNowError, match="before the parcel is created"),
         ):
             BoxNowService.fetch_label_bytes(shipment)

@@ -11,7 +11,6 @@ from typing import Any, NamedTuple, NoReturn
 
 from django.conf import settings
 from django.core import cache as django_cache
-from django.core.cache import cache
 from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
@@ -3102,7 +3101,7 @@ class BoxNowService:
                 "Cannot fetch a label before the parcel is created."
             )
         cache_key = f"boxnow:label:{shipment.parcel_id}"
-        cached: bytes | None = cache.get(cache_key)
+        cached: bytes | None = django_cache.cache.get(cache_key)
         if cached is not None:
             return cached
 
@@ -3114,7 +3113,7 @@ class BoxNowService:
         label_bytes: bytes = BoxNowClient().fetch_parcel_label(
             shipment.parcel_id
         )
-        cache.set(cache_key, label_bytes, timeout=_LABEL_CACHE_TTL)
+        django_cache.cache.set(cache_key, label_bytes, timeout=_LABEL_CACHE_TTL)
         return label_bytes
 
     @staticmethod

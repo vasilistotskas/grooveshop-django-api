@@ -25,6 +25,7 @@ from admin.environment import (
     environment_callback,
     environment_title_prefix_callback,
 )
+from tests.utils.staff import stamp_platform_identity
 
 SRC_DIR = Path(__file__).resolve().parents[3] / "src"
 SETTINGS_PACKAGE = SRC_DIR / "settings"
@@ -68,8 +69,6 @@ def test_a_stores_own_staff_still_see_staging():
 
 
 def _platform_superuser():
-    from tests.utils.staff import stamp_platform_identity
-
     return stamp_platform_identity(SimpleNamespace(is_superuser=True))
 
 

@@ -5,6 +5,8 @@ Applied from ``MyAdminConfig.ready()`` after admin autodiscovery.
 
 from __future__ import annotations
 
+from djstripe.admin import admin as djstripe_admin
+
 
 def patch_djstripe_search_fields() -> None:
     """Repair stale ``search_fields`` on dj-stripe 2.11.0 admins.
@@ -24,8 +26,6 @@ def patch_djstripe_search_fields() -> None:
     ``tests/unit/admin/test_smoke.py::test_search_fields_resolve``;
     drop once upstream ships a release fixing this (> 2.11.0).
     """
-    from djstripe.admin import admin as djstripe_admin
-
     djstripe_admin.AccountAdmin.search_fields = ("stripe_data",)
     djstripe_admin.CustomerAdmin.search_fields = ("email", "stripe_data")
     djstripe_admin.SessionAdmin.search_fields = ("customer__id", "stripe_data")

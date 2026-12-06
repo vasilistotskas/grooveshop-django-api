@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory, TestCase
+from unfold.sites import UnfoldAdminSite
 
 from admin.admin import MyAdminSite
 from core.cache.service import PurgeReport, SurfaceResult
@@ -23,8 +24,6 @@ class MyAdminSiteUrlsTests(TestCase):
         self.admin_site = MyAdminSite()
 
     def test_admin_site_inherits_unfold(self):
-        from unfold.sites import UnfoldAdminSite
-
         self.assertIsInstance(self.admin_site, UnfoldAdminSite)
 
     def test_get_urls_includes_custom_routes(self):

@@ -20,6 +20,8 @@ from unfold.components import register_component
 
 from admin.dashboard.base import DashboardWidget
 from admin.displays import format_dt, link_cell, money
+from emails import figures, setup
+from emails.models import EmailLog
 from tenant.admin_labels import plan_badge, status_badge
 
 
@@ -43,9 +45,6 @@ class PlatformAlerts(DashboardWidget):
         """The platform's own emails (billing notices, the staff password
         reset, the health and backup alerts) that did not arrive in the last
         7 days: read from the ``public`` log, which this page is in."""
-        from emails import figures
-        from emails.models import EmailLog
-
         failing = EmailLog.objects.filter(figures.failing_since()).count()
         if not failing:
             return []
@@ -73,8 +72,6 @@ class PlatformAlerts(DashboardWidget):
         ]
 
     def shape(self, data: None) -> dict[str, Any]:
-        from emails import setup
-
         alerts = self._failing_platform_emails()
         stores = setup.stores_lacking_resend_key()
         if not stores:

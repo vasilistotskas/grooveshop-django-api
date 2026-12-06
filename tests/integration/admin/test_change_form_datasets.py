@@ -14,6 +14,7 @@ from admin.datasets import RelatedDatasetAdmin
 from giftcard.enum import GiftCardTransactionKind
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction
+from order.enum.status import OrderStatus
 from order.factories import OrderFactory
 from order.models.stock_log import StockLog
 from product.admin.stock_history import StockLogDatasetAdmin
@@ -127,8 +128,6 @@ def test_no_view_permission_means_no_rows():
 
 
 def test_the_order_page_opens_with_its_summary(client):
-    from order.enum.status import OrderStatus
-
     customer = UserAccountFactory()
     order = OrderFactory(user=customer, status=OrderStatus.PROCESSING)
 

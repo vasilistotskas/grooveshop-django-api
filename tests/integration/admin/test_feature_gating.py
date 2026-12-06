@@ -12,6 +12,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.apps import apps
 from django.contrib import admin
 from django.contrib.admin.utils import flatten_fieldsets
 from django.core.exceptions import PermissionDenied
@@ -30,6 +31,7 @@ from admin.mixins import FeatureGatedModelAdmin, FeatureInline
 from admin.navigation import store_sidebar
 from giftcard.factories import GiftCardFactory
 from loyalty.factories.transaction import PointsTransactionFactory
+from order.admin.order import WholesaleOrderFilter
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice
@@ -89,8 +91,6 @@ def _superuser():
 
 
 def _model_admin(label: str):
-    from django.apps import apps
-
     return admin.site._registry[apps.get_model(label)]
 
 
@@ -423,8 +423,6 @@ class TestAnOrdersTabs:
     def test_the_wholesale_filter_goes_while_no_order_was_priced_that_way(
         self, store
     ):
-        from order.admin.order import WholesaleOrderFilter
-
         store(b2b_enabled=False)
         switch_store_settings(B2B_INVOICING_ENABLED=False)
         # The factory draws a random document type; an invoice would be a

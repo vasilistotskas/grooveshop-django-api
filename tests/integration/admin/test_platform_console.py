@@ -20,9 +20,16 @@ from __future__ import annotations
 
 import re
 
+from django.conf import settings
 from django.contrib.auth import REDIRECT_FIELD_NAME
 from django.test import RequestFactory, TestCase, override_settings
 from django_tenants.utils import get_public_schema_name
+
+from admin.navigation import platform_sidebar, store_sidebar
+from admin.platform_site import platform_admin_site
+from tests.utils.staff import stamp_platform_identity
+from user.factories.account import UserAccountFactory
+from user.models import UserAccount
 
 #: The hidden field the login form posts ``next`` in.
 NEXT_FIELD = re.compile(r'<input type="hidden" name="next" value="([^"]*)">')
@@ -46,11 +53,6 @@ class TestPlatformBranding(TestCase):
     """The control plane's identity has one source: ``UNFOLD_PLATFORM``."""
 
     def _context(self):
-        from django.conf import settings
-
-        from admin.platform_site import platform_admin_site
-        from user.models import UserAccount
-
         request = _request(schema=get_public_schema_name())
         request.user = UserAccount(
             email="probe@example.com",
@@ -98,8 +100,6 @@ class TestAdminLoginLandsInTheAdmin(TestCase):
         assert self._next_field("/admin/login/") == "/admin/"
 
     def test_next_is_never_the_storefront(self):
-        from django.conf import settings
-
         assert settings.LOGIN_REDIRECT_URL not in self._next_field(
             "/admin/login/"
         )
@@ -167,12 +167,6 @@ class TestPlatformOnlySectionsLiveOnTheControlPlane(TestCase):
     def test_the_store_sidebar_links_none_of_them(self):
         """Built per request: asked as a platform superuser, who may
         open every page, so nothing is hidden by permissions."""
-        from django.test import RequestFactory
-
-        from admin.navigation import store_sidebar
-        from tests.utils.staff import stamp_platform_identity
-        from user.factories.account import UserAccountFactory
-
         request = RequestFactory().get("/admin/")
         request.user = stamp_platform_identity(UserAccountFactory(admin=True))
         linked = self._linked(store_sidebar(request))
@@ -183,9 +177,6 @@ class TestPlatformOnlySectionsLiveOnTheControlPlane(TestCase):
 
     @override_settings(ROOT_URLCONF="tenant.urls_public")
     def test_the_platform_sidebar_links_every_model_of_them(self):
-        from admin.navigation import platform_sidebar
-        from admin.platform_site import platform_admin_site
-
         registered = {
             (model._meta.app_label, model._meta.model_name)
             for model in platform_admin_site._registry

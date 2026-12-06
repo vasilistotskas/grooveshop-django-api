@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import gettext
 from djmoney.money import Money
+from openpyxl import load_workbook
 
 from admin.displays import money
 from admin.reports import XLSX_CONTENT_TYPE
@@ -268,8 +269,6 @@ def test_the_csv_of_a_breakdown_is_one_row_per_period_and_group(tenant, sale):
 
 
 def test_the_xlsx_holds_numbers_not_text(tenant, sale):
-    from openpyxl import load_workbook
-
     response = _client(tenant, TenantMembershipRole.OWNER).get(
         reverse("admin:turnover-xlsx"), {**YEAR, "group": "vat_rate"}
     )

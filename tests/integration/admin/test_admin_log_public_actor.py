@@ -37,10 +37,18 @@ from unittest.mock import MagicMock
 
 import pytest
 from django.contrib.admin.models import ADDITION, LogEntry
+from django.contrib.admin.options import ModelAdmin
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.db import migrations
+from django_tenants.utils import get_public_schema_name
 
-from admin.log_actors import UnknownActor, bind_public_actors
+from admin import log_actors
+from admin.log_actors import (
+    UnknownActor,
+    bind_public_actors,
+    patch_admin_history_actors,
+)
 
 User = get_user_model()
 
@@ -105,8 +113,6 @@ class TestConstraintDropDecision:
 
     def test_reverse_is_a_noop(self):
         """Re-adding would fail on exactly the tenants this supports."""
-        from django.db import migrations
-
         module = importlib.import_module(MIGRATION)
         operation = module.Migration.operations[0]
         assert operation.reverse_code is migrations.RunPython.noop
@@ -180,10 +186,6 @@ class TestActorBinding:
         This is the misattribution guard: resolving locally is what
         would credit a shopper who happens to share the actor's pk.
         """
-        from django_tenants.utils import get_public_schema_name
-
-        from admin import log_actors
-
         entered: list[str] = []
         original = log_actors.schema_context
 
@@ -216,8 +218,6 @@ class TestHistoryViewIsPatched:
     """
 
     def test_model_admin_history_view_binds_actors(self):
-        from django.contrib.admin.options import ModelAdmin
-
         assert getattr(
             ModelAdmin.history_view, "_binds_public_actors", False
         ), (
@@ -226,10 +226,6 @@ class TestHistoryViewIsPatched:
         )
 
     def test_patch_is_not_applied_twice(self):
-        from django.contrib.admin.options import ModelAdmin
-
-        from admin.log_actors import patch_admin_history_actors
-
         before = ModelAdmin.history_view
         patch_admin_history_actors()
         assert ModelAdmin.history_view is before

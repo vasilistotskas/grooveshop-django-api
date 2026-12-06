@@ -1,12 +1,16 @@
 """Length, width and height in the product admin, next to weight."""
 
+import csv
+import io
 from unittest.mock import Mock
 
 import pytest
 from django.contrib.admin.sites import AdminSite
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory
 from measurement.measures import Distance
 
+from admin.export import ExportActionMixin
 from core.forms.measurement import MeasurementWidget
 from core.measurement import DistanceUnits
 from product.admin.product import ProductAdmin
@@ -88,13 +92,6 @@ def test_a_product_without_dimensions_is_valid_and_they_persist():
 
 @pytest.mark.django_db
 def test_csv_export_carries_the_three_dimensions(product_admin, admin_request):
-    import csv
-    import io
-
-    from django.contrib.messages.storage.fallback import FallbackStorage
-
-    from admin.export import ExportActionMixin
-
     admin_request.session = {}
     admin_request._messages = FallbackStorage(admin_request)
     measured = ProductFactory(num_images=0, num_reviews=0)

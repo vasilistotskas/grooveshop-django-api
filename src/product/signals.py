@@ -11,8 +11,11 @@ from django.db.models.signals import (
 from django.dispatch import receiver
 from simple_history.signals import post_create_historical_record
 
+from meili import _client as _meili_client
+from meili import tasks as meili_tasks
 from meili.batching import collect_if_active, queue_documents
 from order.enum.stock_log_reason import StockLogReason
+from order.models.stock_log import StockLog
 from product.enum.search_text import SearchTextSource
 from product.models.attribute import Attribute
 from product.models.attribute_value import AttributeValue
@@ -22,6 +25,7 @@ from product.models.product import Product, ProductTranslation
 from product.models.product_attribute import ProductAttribute
 from tenant.celery import dispatch_on_commit
 from vat.models import Vat
+lazy from product import tasks as product_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +42,6 @@ product_back_in_stock = django.dispatch.Signal()
 def post_create_historical_record_callback(
     sender, instance, history_instance, **kwargs
 ):
-    from order.models.stock_log import StockLog
-
     prev_record = getattr(history_instance, "prev_record", None)
     if prev_record is None:
         return
@@ -199,12 +201,6 @@ def reindex_product_translations(sender, instance, **kwargs):
     if update_fields and set(update_fields) <= {"view_count"}:
         return
 
-    # No import guard: celery is a hard runtime dependency and ``meili``
-    # is an installed app, so this import cannot fail. Guarding it meant
-    # a genuine breakage would have degraded silently to synchronous
-    # indexing instead of surfacing.
-    from meili.tasks import index_document_task
-
     use_async = not settings.DEBUG and settings.MEILISEARCH.get(
         "ASYNC_INDEXING", True
     )
@@ -227,7 +223,7 @@ def reindex_product_translations(sender, instance, **kwargs):
             return
         for pk in translation_pks:
             dispatch_on_commit(
-                index_document_task,
+                meili_tasks.index_document_task,
                 kwargs={
                     "app_label": "product",
                     "model_name": "producttranslation",
@@ -244,8 +240,6 @@ def reindex_product_translations(sender, instance, **kwargs):
             return
         logger.debug("Reindexing ProductTranslation Sync")
         # Synchronous reindexing for DEBUG mode
-        from meili._client import client as _client
-
         for translation in translations:
             try:
                 if not translation.meili_filter():
@@ -260,13 +254,13 @@ def reindex_product_translations(sender, instance, **kwargs):
                     "pk": pk,
                 }
 
-                task = _client.get_index(
+                task = _meili_client.client.get_index(
                     type(translation).get_meili_index_name()
                 ).add_documents([document])
 
                 if settings.DEBUG:
                     try:
-                        finished = _client.client.wait_for_task(
+                        finished = _meili_client.client.client.wait_for_task(
                             task.task_uid, timeout_in_ms=30000
                         )
                         if finished.status == "failed":
@@ -292,17 +286,12 @@ def reindex_product_translations(sender, instance, **kwargs):
 def notify_product_price_lowered(
     sender, instance, old_price, new_price, **kwargs
 ):
-    from product.tasks import (
-        send_price_drop_notifications,
-        send_product_alert_price_drop,
-    )
-
     product_id = instance.id
     old_price_f = float(old_price)
     new_price_f = float(new_price)
 
     dispatch_on_commit(
-        send_price_drop_notifications,
+        product_tasks.send_price_drop_notifications,
         kwargs={
             "product_id": product_id,
             "old_price": old_price_f,
@@ -310,7 +299,7 @@ def notify_product_price_lowered(
         },
     )
     dispatch_on_commit(
-        send_product_alert_price_drop,
+        product_tasks.send_product_alert_price_drop,
         kwargs={"product_id": product_id, "new_price": new_price_f},
     )
 
@@ -320,20 +309,17 @@ def notify_product_price_lowered(
     dispatch_uid="product.notify_product_back_in_stock",
 )
 def notify_product_back_in_stock(sender, instance, **kwargs):
-    from product.tasks import (
-        notify_back_in_stock_favourites_live,
-        send_product_alert_restock,
-    )
-
     product_id = instance.id
 
     # Explicit opt-in subscribers get an email (ProductAlert RESTOCK).
     dispatch_on_commit(
-        send_product_alert_restock, kwargs={"product_id": product_id}
+        product_tasks.send_product_alert_restock,
+        kwargs={"product_id": product_id},
     )
     # Implicit interest (favouriters) gets a live in-app notification.
     dispatch_on_commit(
-        notify_back_in_stock_favourites_live, kwargs={"product_id": product_id}
+        product_tasks.notify_back_in_stock_favourites_live,
+        kwargs={"product_id": product_id},
     )
 
 
@@ -352,12 +338,6 @@ def update_product_search_index_on_attribute_change(sender, instance, **kwargs):
     """
     if settings.MEILISEARCH.get("OFFLINE", False):
         return
-
-    # No import guard: celery is a hard runtime dependency and ``meili``
-    # is an installed app, so this import cannot fail. Guarding it meant
-    # a genuine breakage would have degraded silently to synchronous
-    # indexing instead of surfacing.
-    from meili.tasks import index_document_task
 
     use_async = not settings.DEBUG and settings.MEILISEARCH.get(
         "ASYNC_INDEXING", True
@@ -381,7 +361,7 @@ def update_product_search_index_on_attribute_change(sender, instance, **kwargs):
             return
         for pk in translation_pks:
             dispatch_on_commit(
-                index_document_task,
+                meili_tasks.index_document_task,
                 kwargs={
                     "app_label": "product",
                     "model_name": "producttranslation",
@@ -399,8 +379,6 @@ def update_product_search_index_on_attribute_change(sender, instance, **kwargs):
             f"Reindexing ProductTranslation Sync due to ProductAttribute change for product {instance.product_id}"
         )
         # Synchronous reindexing for DEBUG mode
-        from meili._client import client as _client
-
         for translation in translations:
             try:
                 if not translation.meili_filter():
@@ -415,13 +393,13 @@ def update_product_search_index_on_attribute_change(sender, instance, **kwargs):
                     "pk": pk,
                 }
 
-                task = _client.get_index(
+                task = _meili_client.client.get_index(
                     type(translation).get_meili_index_name()
                 ).add_documents([document])
 
                 if settings.DEBUG:
                     try:
-                        finished = _client.client.wait_for_task(
+                        finished = _meili_client.client.client.wait_for_task(
                             task.task_uid, timeout_in_ms=30000
                         )
                         if finished.status == "failed":
@@ -453,8 +431,6 @@ def sync_prices_on_vat_change(sender, instance, created, raw=False, **kwargs):
     the price records and the index documents of a large catalogue are
     refreshed in batches.
     """
-    from product.tasks import sync_price_records
-
     if raw or created:
         return
     product_ids = list(
@@ -462,7 +438,8 @@ def sync_prices_on_vat_change(sender, instance, created, raw=False, **kwargs):
     )
     if product_ids:
         dispatch_on_commit(
-            sync_price_records, kwargs={"product_ids": product_ids}
+            product_tasks.sync_price_records,
+            kwargs={"product_ids": product_ids},
         )
 
 
@@ -498,10 +475,8 @@ def _watch_search_text(
         if settings.MEILISEARCH.get("OFFLINE", False):
             return
 
-        from product.tasks import reindex_products_for_search_text
-
         dispatch_on_commit(
-            reindex_products_for_search_text,
+            product_tasks.reindex_products_for_search_text,
             kwargs={
                 "source": source.value,
                 "pk": getattr(instance, "master_id", None) or instance.pk,

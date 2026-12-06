@@ -11,10 +11,12 @@ last and the page builder's lists read the same product data.
 from __future__ import annotations
 
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
 from django.db import connection
+from django.db.models import F
 from django.test.utils import CaptureQueriesContext
 
 from core.cache import invalidation
@@ -133,17 +135,11 @@ class TestAStockThatIsNotANumber:
     save, and when it cannot tell, over-purging once is the safe answer."""
 
     def test_an_expression_counts_as_a_flip(self):
-        from types import SimpleNamespace
-
-        from django.db.models import F
-
         saved = SimpleNamespace(_stored_stock=5, stock=F("stock") - 1)
 
         assert availability.availability_flipped(saved) is True
 
     def test_a_save_with_an_expression_that_sells_out_purges(self, stale):
-        from django.db.models import F
-
         item = product(stock=1)
         stale.reset_mock()
 
@@ -155,8 +151,6 @@ class TestAStockThatIsNotANumber:
     def test_a_save_with_an_expression_that_stays_in_stock_purges_nothing(
         self, stale
     ):
-        from django.db.models import F
-
         item = product(stock=5)
         stale.reset_mock()
 

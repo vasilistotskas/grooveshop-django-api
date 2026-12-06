@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db.models import Prefetch
 
 from core.managers import OptimizedManager, OptimizedQuerySet
-
-if TYPE_CHECKING:
-    from typing import Self
+lazy from product.models.product import Product
 
 
 class FavouriteQuerySet(OptimizedQuerySet):
@@ -32,8 +30,6 @@ class FavouriteQuerySet(OptimizedQuerySet):
         ``Product.objects.for_detail()`` to avoid coupling to its
         deleted/active filtering; a favourite can point at any product.
         """
-        from product.models.product import Product
-
         product_qs = (
             Product.objects.with_translations()
             .with_category()

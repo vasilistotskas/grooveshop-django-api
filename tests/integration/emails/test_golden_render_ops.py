@@ -20,10 +20,14 @@ from uuid import UUID
 import pytest
 from django.core import mail
 from django.core.cache import cache
+from django.db import connection
 from django.utils import translation
 from django.utils.translation import gettext
 from djmoney.money import Money
 
+from builder import scheduling, services
+from builder.models import BuilderScheduledPublish
+from builder.storefront import clear_catalogue_cache
 from emails.send import send_email
 from giftcard.emails import GiftCardReversal
 from giftcard.enum import GiftCardPurchaseStatus
@@ -52,10 +56,12 @@ from shipping_acs.tasks import (
     alert_unremitted_cod_payouts,
     check_stale_acs_shipments,
 )
-from tests.utils.builder import reviewed_now
+from tenant.enum import TenantMembershipRole
+from tests.utils.builder import FakeCatalogue, document, hero, reviewed_now
 from tests.utils.golden import assert_golden, snapshot
 from tests.utils.staff import (
     bind_store_tenant,
+    store_staff,
     store_tenant,
     unbind_store_tenant,
 )
@@ -364,15 +370,6 @@ class TestReviewAlert:
 
 class TestBuilderAlerts:
     def test_schedule_failed(self, language, settings):
-        from django.db import connection
-
-        from builder import scheduling, services
-        from builder.models import BuilderScheduledPublish
-        from builder.storefront import clear_catalogue_cache
-        from tenant.enum import TenantMembershipRole
-        from tests.utils.builder import FakeCatalogue, document, hero
-        from tests.utils.staff import store_staff
-
         settings.NUXT_INTERNAL_BASE_URL = "http://storefront.test"
         clear_catalogue_cache()
         admin = store_staff(connection.tenant, role=TenantMembershipRole.ADMIN)

@@ -38,9 +38,12 @@ from django_tenants.utils import schema_context
 
 from core.cache.invalidation import mark_surface_stale
 from core.sweeps import advance_sweep, sweep_start
+from product import signals as product_signals
+from product.pricing.service import sync_product_prices
 from promotion.models import Promotion
 from promotion.offers import scope_product_ids
 from tenant.celery import dispatch_on_commit
+lazy from promotion.tasks import reindex_offer_products_task
 
 logger = logging.getLogger(__name__)
 
@@ -81,9 +84,7 @@ def queue_refresh(
 def _enqueue(
     schema_name: str, promotions: list[str], products: list[str]
 ) -> None:
-    # Imported here: ``promotion.tasks`` imports this module.
-    from promotion.tasks import reindex_offer_products_task
-
+    # ``promotion.tasks`` imports this module, so its import is lazy.
     try:
         with schema_context(schema_name):
             _add_marks(promotions, products)
@@ -158,12 +159,10 @@ def refresh_products(product_ids: Iterable[int]) -> int:
     ``prior_price`` and ``announced_discount_percent``, which the records
     decide. Returns the number of index documents dispatched.
     """
-    from product.pricing.service import sync_product_prices
-    from product.signals import reindex_products_by_pk
 
     ids = set(product_ids)
     sync_product_prices(ids)
-    return reindex_products_by_pk(ids)
+    return product_signals.reindex_products_by_pk(ids)
 
 
 def refresh_window_changes(now: datetime | None = None) -> set[int]:

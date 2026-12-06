@@ -11,14 +11,17 @@ import pytest
 from django.conf import settings
 
 from core.net.safe_fetch import FetchedResponse, FetchTemporaryError
+from shipping_boxnow import tasks
 from shipping_boxnow.catalogue import (
     CatalogueError,
     apply_catalogues,
+    apply_remembered_catalogues,
     fetch_catalogues,
     parse_catalogue,
 )
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowLocker
+from tests.utils.redis import private_cache
 
 pytestmark = pytest.mark.django_db
 
@@ -162,15 +165,13 @@ def test_a_catalogue_row_the_partner_does_not_hold_is_ignored():
 
 
 def test_the_beat_task_fetches_once_and_hands_the_copy_to_every_store():
-    from shipping_boxnow import tasks
-
     catalogue = {"GR": {"1": [[1], 1.0]}}
     with (
         patch(
             "shipping_boxnow.catalogue.fetch_catalogues",
             return_value=catalogue,
         ) as fetch,
-        patch("tenant.celery.run_for_all_tenants") as fan_out,
+        patch("shipping_boxnow.tasks.run_for_all_tenants") as fan_out,
     ):
         tasks.sync_boxnow_locker_catalogue()
 
@@ -182,11 +183,9 @@ def test_the_beat_task_fetches_once_and_hands_the_copy_to_every_store():
 
 
 def test_the_beat_task_dispatches_nothing_when_no_catalogue_was_read():
-    from shipping_boxnow import tasks
-
     with (
         patch("shipping_boxnow.catalogue.fetch_catalogues", return_value={}),
-        patch("tenant.celery.run_for_all_tenants") as fan_out,
+        patch("shipping_boxnow.tasks.run_for_all_tenants") as fan_out,
     ):
         assert tasks.sync_boxnow_locker_catalogue() == []
 
@@ -194,8 +193,6 @@ def test_the_beat_task_dispatches_nothing_when_no_catalogue_was_read():
 
 
 def test_a_store_without_boxnow_skips_the_application():
-    from shipping_boxnow import tasks
-
     with patch(
         "shipping_boxnow.tasks._skip_if_boxnow_unconfigured",
         return_value=True,
@@ -285,8 +282,6 @@ def test_a_stage_store_with_nothing_sized_writes_nothing(
 
 @pytest.fixture
 def store_cache():
-    from tests.utils.redis import private_cache
-
     with patch("django.core.cache.cache", private_cache()):
         yield
 
@@ -295,9 +290,6 @@ def store_cache():
 def test_a_locker_the_partner_sync_creates_is_sized_from_the_kept_catalogue():
     """The hourly task keeps what it applied; a locker the daily sync or
     an order's resync creates later is sized from it at once."""
-    from shipping_boxnow import tasks
-    from shipping_boxnow.catalogue import apply_remembered_catalogues
-
     catalogue = {"GR": {"1": [[1, 2], 0.9], "new": [[3], 0.5]}}
     # The task runs under its store's schema, where production reads the
     # store's row; the stand-in tenant is bound on this connection only.
@@ -322,8 +314,6 @@ def test_a_locker_the_partner_sync_creates_is_sized_from_the_kept_catalogue():
 
 @pytest.mark.usefixtures("boxnow_live_network", "store_cache")
 def test_nothing_is_applied_when_no_catalogue_is_kept():
-    from shipping_boxnow.catalogue import apply_remembered_catalogues
-
     BoxNowLockerFactory(external_id="new", compartment_sizes=[])
 
     assert apply_remembered_catalogues() is None
@@ -335,8 +325,6 @@ def test_a_refused_catalogue_leaves_the_kept_copy_as_it_was():
     """A truncated file is refused for the sizes (minimum fraction), and
     for the kept copy too: a locker a later sync creates is still sized
     from the last good one."""
-    from shipping_boxnow.catalogue import apply_remembered_catalogues
-
     for external_id in ("1", "2", "3"):
         BoxNowLockerFactory(external_id=external_id, compartment_sizes=[])
     good = {"GR": {i: [[2], 1.0] for i in ("1", "2", "3", "new")}}

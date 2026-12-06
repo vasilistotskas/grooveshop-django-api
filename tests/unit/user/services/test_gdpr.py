@@ -8,11 +8,28 @@ voucher/parcel request payload (name, address, phone) outside the order row.
 from __future__ import annotations
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.utils import timezone
 
-from shipping_acs.factories import AcsShipmentFactory
-from shipping_boxnow.factories import BoxNowShipmentFactory
+from cart.factories.cart import CartFactory
+from cart.factories.item import CartItemFactory
+from contact.models import Contact, ContactAttachment
+from order.factories.order import OrderFactory
+from order.models.order import Order
+from product.factories.product import ProductFactory
+from product.models.alert import ProductAlert, ProductAlertKind
+from search.models import SearchQuery
+from shipping_acs.factories import (
+    AcsShipmentFactory,
+    AcsTrackingEventFactory,
+)
+from shipping_acs.models import AcsCodPayout
+from shipping_boxnow.factories import (
+    BoxNowParcelEventFactory,
+    BoxNowShipmentFactory,
+)
 from user.factories.account import UserAccountFactory
+from user.factories.address import UserAddressFactory
 from user.services.gdpr import (
     anonymise_and_delete_user,
     compile_user_data,
@@ -93,10 +110,6 @@ class TestCompileUserDataCompleteness:
     def test_export_includes_search_history_and_cart(self):
         """Right-of-access must include the user's search history and their
         current cart — both are personal data linked to the subject."""
-        from cart.factories.cart import CartFactory
-        from cart.factories.item import CartItemFactory
-        from search.models import SearchQuery
-
         user = UserAccountFactory()
 
         SearchQuery.objects.create(
@@ -130,9 +143,6 @@ class TestCompileUserDataCompleteness:
         """The export lists an order's ``Order.PERSONAL_FIELDS`` (contact,
         address, the customer's note, the invoice's counterparty) and its
         ``Order.PERSONAL_METADATA``, the same definition erasure clears."""
-        from order.factories.order import OrderFactory
-        from order.models.order import Order
-
         user = UserAccountFactory()
         meta = {"client_ip_address": "203.0.113.7", "fbp": "fb.1.2.3"}
         OrderFactory(
@@ -163,9 +173,6 @@ class TestCompileUserDataCompleteness:
     def test_a_soft_deleted_order_is_exported(self):
         """Deleting an order in the admin only hides it: its data is still
         the subject's, so the export lists it."""
-        from order.factories.order import OrderFactory
-        from order.models.order import Order
-
         user = UserAccountFactory()
         order = OrderFactory(user=user)
         Order.objects.filter(pk=order.pk).delete()
@@ -178,17 +185,6 @@ class TestCompileUserDataCompleteness:
         """What the carriers wrote about the recipient (who took delivery,
         a COD receiver, BOX NOW's event text), which erasure clears, is
         exported with its order."""
-        from order.factories.order import OrderFactory
-        from shipping_acs.factories import (
-            AcsShipmentFactory,
-            AcsTrackingEventFactory,
-        )
-        from shipping_acs.models import AcsCodPayout
-        from shipping_boxnow.factories import (
-            BoxNowParcelEventFactory,
-            BoxNowShipmentFactory,
-        )
-
         user = UserAccountFactory()
         by_acs = OrderFactory(user=user)
         acs = AcsShipmentFactory(order=by_acs, voucher_no="7400000009")
@@ -220,8 +216,6 @@ class TestCompileUserDataCompleteness:
         }
 
     def test_a_saved_address_exports_its_address_line_2(self):
-        from user.factories.address import UserAddressFactory
-
         user = UserAccountFactory(num_addresses=0)
         UserAddressFactory(user=user, address_line_2="Διαμ. 3")
 
@@ -245,17 +239,12 @@ class TestCompileUserDataAlertsAndContacts:
 
     @staticmethod
     def _verified(user, email):
-        from allauth.account.models import EmailAddress
-
         EmailAddress.objects.filter(user=user).delete()
         EmailAddress.objects.create(
             user=user, email=email, verified=True, primary=True
         )
 
     def test_export_includes_the_users_product_alerts(self):
-        from product.factories.product import ProductFactory
-        from product.models.alert import ProductAlert, ProductAlertKind
-
         user = UserAccountFactory()
         other = UserAccountFactory()
         product = ProductFactory(num_images=0, num_reviews=0)
@@ -272,9 +261,6 @@ class TestCompileUserDataAlertsAndContacts:
         assert alerts[0]["kind"] == ProductAlertKind.RESTOCK
 
     def test_export_includes_guest_alerts_on_a_verified_address(self):
-        from product.factories.product import ProductFactory
-        from product.models.alert import ProductAlert, ProductAlertKind
-
         user = UserAccountFactory()
         self._verified(user, "me@example.com")
         product = ProductFactory(num_images=0, num_reviews=0)
@@ -294,8 +280,6 @@ class TestCompileUserDataAlertsAndContacts:
         assert [a["email"] for a in alerts] == ["ME@example.com"]
 
     def test_export_includes_contact_messages_from_a_verified_address(self):
-        from contact.models import Contact
-
         user = UserAccountFactory()
         self._verified(user, "me@example.com")
         Contact.objects.create(
@@ -310,10 +294,6 @@ class TestCompileUserDataAlertsAndContacts:
         assert [m["message"] for m in messages] == ["Where is my order?"]
 
     def test_unverified_address_exports_no_contact_messages(self):
-        from allauth.account.models import EmailAddress
-
-        from contact.models import Contact
-
         user = UserAccountFactory()
         EmailAddress.objects.filter(user=user).delete()
         EmailAddress.objects.create(
@@ -339,8 +319,6 @@ class TestErasureMatchesTheExport:
 
     @staticmethod
     def _verified(user, email, *, verified=True):
-        from allauth.account.models import EmailAddress
-
         EmailAddress.objects.filter(user=user).delete()
         EmailAddress.objects.create(
             user=user, email=email, verified=verified, primary=True
@@ -348,9 +326,6 @@ class TestErasureMatchesTheExport:
 
     @staticmethod
     def _alert(**kwargs):
-        from product.factories.product import ProductFactory
-        from product.models.alert import ProductAlert, ProductAlertKind
-
         return ProductAlert.objects.create(
             product=ProductFactory(num_images=0, num_reviews=0),
             kind=ProductAlertKind.RESTOCK,
@@ -358,8 +333,6 @@ class TestErasureMatchesTheExport:
         )
 
     def test_guest_alerts_on_a_verified_address_are_erased(self):
-        from product.models.alert import ProductAlert
-
         user = UserAccountFactory()
         self._verified(user, "me@example.com")
         own = self._alert(user=user)
@@ -375,8 +348,6 @@ class TestErasureMatchesTheExport:
         assert ProductAlert.objects.filter(pk=stranger.pk).exists()
 
     def test_contact_messages_from_a_verified_address_are_erased(self):
-        from contact.models import Contact
-
         user = UserAccountFactory()
         self._verified(user, "me@example.com")
         mine = Contact.objects.create(
@@ -393,8 +364,6 @@ class TestErasureMatchesTheExport:
         assert Contact.objects.filter(pk=stranger.pk).exists()
 
     def test_their_attachments_go_with_the_message(self):
-        from contact.models import Contact, ContactAttachment
-
         user = UserAccountFactory()
         self._verified(user, "me@example.com")
         contact = Contact.objects.create(
@@ -415,9 +384,6 @@ class TestErasureMatchesTheExport:
         assert not ContactAttachment.objects.filter(pk=attachment.pk).exists()
 
     def test_an_unverified_address_erases_nothing_of_a_stranger(self):
-        from contact.models import Contact
-        from product.models.alert import ProductAlert
-
         user = UserAccountFactory()
         self._verified(user, "me@example.com", verified=False)
         alert = self._alert(email="me@example.com")
@@ -432,8 +398,6 @@ class TestErasureMatchesTheExport:
         assert Contact.objects.filter(pk=contact.pk).exists()
 
     def test_the_export_and_the_erasure_find_the_same_rows(self):
-        from contact.models import Contact
-
         user = UserAccountFactory()
         self._verified(user, "me@example.com")
         self._alert(user=user)

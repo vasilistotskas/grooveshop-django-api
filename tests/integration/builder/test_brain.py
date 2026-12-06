@@ -363,6 +363,11 @@ def test_reviews_404_while_product_reviews_are_off(staff, store_schema):
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
+def _serve(tenant, *codes: str) -> None:
+    tenant.available_locales = list(codes)
+    tenant.save(update_fields=["available_locales"])
+
+
 def _make_review(
     product,
     user,
@@ -693,9 +698,10 @@ def test_reviews_of_inactive_products_are_excluded_from_totals_and_excerpts(
 
 
 def test_review_locale_narrows_totals_and_excerpts_without_q(
-    staff, store_schema
+    staff, tenant, store_schema
 ):
     switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
+    _serve(tenant, "el", "en")
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
 
     _make_review(
@@ -722,6 +728,81 @@ def test_review_locale_narrows_totals_and_excerpts_without_q(
     assert body["distribution"] == {"1": 0, "2": 0, "3": 0, "4": 0, "5": 1}
     assert [e["text"] for e in body["excerpts"]] == ["Great product in English"]
     assert [e["locale"] for e in body["excerpts"]] == ["en"]
+
+
+@pytest.mark.parametrize("locale", ["de", "en-US", "el_GR", "xx"])
+def test_review_locale_the_platform_does_not_know_is_refused(
+    staff, store_schema, locale: str
+):
+    switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
+    product = ProductFactory(active=True, num_images=0, num_reviews=0)
+    _make_review(
+        product, UserAccountFactory(), rate=10, comment="Ελληνικό", locale="el"
+    )
+
+    response = api_as(staff).get(_reviews_url(), {"locale": locale})
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    body = response.json()
+    assert body["code"] == "invalid_review_summary"
+    assert body["param"] == "locale"
+
+
+def test_review_locale_the_store_does_not_serve_is_refused(
+    staff, tenant, store_schema
+):
+    """``en`` is a platform language, but this store serves ``el`` only: its
+    reviews hold nothing in ``en``, so a totals-of-nothing answer would
+    read as "no English reviews" about a language the store never offers."""
+    switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
+    _serve(tenant, "el")
+    product = ProductFactory(active=True, num_images=0, num_reviews=0)
+    _make_review(
+        product, UserAccountFactory(), rate=10, comment="Ελληνικό", locale="el"
+    )
+    client = api_as(staff)
+
+    refused = client.get(_reviews_url(), {"locale": "en"})
+    served = client.get(_reviews_url(), {"locale": "el"})
+
+    assert refused.status_code == status.HTTP_400_BAD_REQUEST
+    assert refused.json()["param"] == "locale"
+    assert served.status_code == status.HTTP_200_OK
+    assert served.json()["count"] == 1
+
+
+def test_review_locale_is_matched_case_and_space_insensitively(
+    staff, store_schema
+):
+    switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
+    product = ProductFactory(active=True, num_images=0, num_reviews=0)
+    _make_review(
+        product, UserAccountFactory(), rate=10, comment="Ελληνικό", locale="el"
+    )
+
+    response = api_as(staff).get(_reviews_url(), {"locale": " EL "})
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["count"] == 1
+
+
+@pytest.mark.parametrize("params", [{}, {"locale": ""}, {"locale": "  "}])
+def test_review_locale_omitted_or_blank_means_every_language(
+    staff, store_schema, params: dict[str, str]
+):
+    switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
+    product = ProductFactory(active=True, num_images=0, num_reviews=0)
+    _make_review(
+        product, UserAccountFactory(), rate=4, comment="Ελληνικό", locale="el"
+    )
+    _make_review(
+        product, UserAccountFactory(), rate=10, comment="English", locale="en"
+    )
+
+    response = api_as(staff).get(_reviews_url(), params)
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json()["count"] == 2
 
 
 @pytest.mark.parametrize(

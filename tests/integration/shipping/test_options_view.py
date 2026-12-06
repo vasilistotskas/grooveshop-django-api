@@ -9,15 +9,27 @@ rates`` writes in production.
 
 from __future__ import annotations
 
+import uuid
+from unittest.mock import patch
+
 import pytest
 from django.urls import reverse
+from measurement.measures import Distance
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from cart.factories.cart import CartFactory
+from cart.factories.item import CartItemFactory
 from country.factories import CountryFactory
+from pay_way.enum.pay_way import PayWayEnum
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
+from pay_way.models import PayWay
+from product.factories.product import ProductFactory
 from shipping.enum import ShippingKind
 from shipping.factories import ShippingRateFactory
 from shipping.models import ShippingProvider
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -98,7 +110,6 @@ def test_options_forwards_weight_grams_to_adapter(acs_configured_tenant):
     into the carrier adapter's ``live_quote``. Without this thread the
     ACS live quote would always price at the 0.5 kg floor, no matter
     how heavy the cart was."""
-    from unittest.mock import patch
 
     ShippingProvider.objects.filter(code="acs").update(is_active=True)
 
@@ -230,12 +241,6 @@ class TestParcelSize:
 
     @staticmethod
     def _cart(*, dimensions):
-        from measurement.measures import Distance
-
-        from cart.factories.cart import CartFactory
-        from cart.factories.item import CartItemFactory
-        from product.factories.product import ProductFactory
-
         product = ProductFactory(
             active=True, stock=20, num_images=0, num_reviews=0
         )
@@ -271,8 +276,6 @@ class TestParcelSize:
         assert option["exceedsParcelSize"] is True
 
     def test_the_signed_in_users_cart_is_found_without_a_header(self):
-        from user.factories.account import UserAccountFactory
-
         cart = self._cart(dimensions=(80, 50, 40))
         user = UserAccountFactory(num_addresses=0)
         cart.user = user
@@ -283,8 +286,6 @@ class TestParcelSize:
         assert self._boxnow(client)["exceedsParcelSize"] is True
 
     def test_an_unknown_cart_behaves_as_no_cart(self):
-        import uuid
-
         option = self._boxnow(APIClient(), HTTP_X_CART_ID=str(uuid.uuid4()))
         assert option["exceedsParcelSize"] is False
 
@@ -311,7 +312,6 @@ def _name_it(pay_way, enum_value: str):
     The factory's Iterator assigns an arbitrary key, so every assertion
     here must overwrite it first or the test lies.
     """
-    from pay_way.models import PayWay
 
     PayWay.objects.filter(pk=pay_way.pk).update(key=enum_value)
     return PayWay.objects.get(pk=pay_way.pk)
@@ -334,10 +334,6 @@ class TestPayWaysPerOption:
     def test_each_option_lists_the_pay_ways_it_can_settle(
         self, boxnow_configured_tenant
     ):
-        from pay_way.enum.pay_way import PayWayEnum
-        from pay_way.enum.settlement import PaySettlement
-        from pay_way.factories import PayWayFactory
-
         potg = PayWayFactory(
             active=True,
             provider_code="boxnow_pay_on_the_go",
@@ -368,9 +364,6 @@ class TestPayWaysPerOption:
         a BoxNow locker cannot take cash from a courier who is never
         there. If this ever passes, the delivery card is advertising a
         combination the payment step refuses."""
-        from pay_way.enum.pay_way import PayWayEnum
-        from pay_way.enum.settlement import PaySettlement
-        from pay_way.factories import PayWayFactory
 
         cod = PayWayFactory(
             active=True,
@@ -397,10 +390,6 @@ class TestPayWaysPerOption:
     def test_an_inactive_pay_way_is_never_advertised(
         self, boxnow_configured_tenant
     ):
-        from pay_way.enum.pay_way import PayWayEnum
-        from pay_way.enum.settlement import PaySettlement
-        from pay_way.factories import PayWayFactory
-
         hidden = PayWayFactory(
             active=False,
             provider_code="boxnow_pay_on_the_go",
@@ -440,7 +429,6 @@ def test_a_pay_way_lookup_failure_still_lists_every_option(
     """The pay-way list is advertising copy on the delivery card: if
     resolving it raises, the shopper still gets every shipping option,
     each advertising no pay way rather than a 500."""
-    from unittest.mock import patch
 
     ShippingProvider.objects.filter(code="boxnow").update(is_active=True)
     client = APIClient()

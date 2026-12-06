@@ -20,6 +20,7 @@ from unittest.mock import patch
 import pytest
 from django.apps import apps
 from django.conf import settings
+from django.contrib.admin.sites import site
 from django.contrib.auth.models import AnonymousUser
 from django.core import mail
 from django.db import connection
@@ -30,6 +31,7 @@ from django.utils import timezone, translation
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from admin.displays import REVIEW_STATUS_VARIANT
 from emails.models import EmailSwitch
 from order.enum.status import OrderStatus
 from order.factories.item import OrderItemFactory
@@ -40,6 +42,13 @@ from product.factories.review import ProductReviewFactory
 from product.models.product import Product
 from product.models.review import ProductReview
 from product.tasks import send_review_pending_alert
+from tenant.enum import TenantMembershipRole
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_staff,
+    store_tenant,
+    unbind_store_tenant,
+)
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -77,14 +86,6 @@ def product():
 
 @pytest.fixture
 def staff_api():
-    from tenant.enum import TenantMembershipRole
-    from tests.utils.staff import (
-        bind_store_tenant,
-        store_staff,
-        store_tenant,
-        unbind_store_tenant,
-    )
-
     tenant = store_tenant("review_staff")
     previous = bind_store_tenant(tenant)
     try:
@@ -609,8 +610,6 @@ class TestTheAdmin:
         assert "Waiting for approval" in response.content.decode()
 
     def test_the_status_badge_is_coloured(self):
-        from admin.displays import REVIEW_STATUS_VARIANT
-
         assert REVIEW_STATUS_VARIANT[ReviewStatus.NEW] == "info"
         assert REVIEW_STATUS_VARIANT[ReviewStatus.TRUE] == "success"
         assert REVIEW_STATUS_VARIANT[ReviewStatus.FALSE] == "danger"
@@ -644,8 +643,6 @@ class TestTheAdmin:
         )
 
     def test_the_actions_are_on_both_the_list_and_the_change_page(self):
-        from django.contrib.admin.sites import site
-
         model_admin = site._registry[ProductReview]
 
         assert {"approve_reviews", "reject_reviews"} <= set(model_admin.actions)

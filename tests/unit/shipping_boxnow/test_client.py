@@ -13,6 +13,7 @@ from uuid import uuid4
 
 import pytest
 import requests
+from django.core import cache as django_cache
 from django.core.cache.backends.locmem import LocMemCache
 
 from shipping_boxnow.client import BoxNowClient
@@ -104,10 +105,8 @@ class TestAuthenticate:
     @pytest.mark.django_db
     def test_authenticate_success(self):
         """Happy path: POST /auth-sessions returns token; client caches it."""
-        from django.core.cache import cache
-
         client = _make_client()
-        cache.delete(self._token_cache_key(client))
+        django_cache.cache.delete(self._token_cache_key(client))
         auth_resp = _make_response(
             200,
             {
@@ -121,7 +120,7 @@ class TestAuthenticate:
         token = client._get_access_token()
 
         assert token == "abc123"
-        cached = cache.get(self._token_cache_key(client))
+        cached = django_cache.cache.get(self._token_cache_key(client))
         assert cached == "abc123"
         client._session.post.assert_called_once()
         call_kwargs = client._session.post.call_args
@@ -130,10 +129,10 @@ class TestAuthenticate:
     @pytest.mark.django_db
     def test_authenticate_uses_cache(self):
         """When a valid token is cached, no HTTP call should be made."""
-        from django.core.cache import cache
-
         client = _make_client()
-        cache.set(self._token_cache_key(client), "cached-token", 60)
+        django_cache.cache.set(
+            self._token_cache_key(client), "cached-token", 60
+        )
 
         token = client._get_access_token()
 
@@ -143,10 +142,8 @@ class TestAuthenticate:
     @pytest.mark.django_db
     def test_authenticate_force_refresh(self):
         """force_refresh=True bypasses cache and fetches a fresh token."""
-        from django.core.cache import cache
-
         client = _make_client()
-        cache.set(self._token_cache_key(client), "old-token", 3600)
+        django_cache.cache.set(self._token_cache_key(client), "old-token", 3600)
         auth_resp = _make_response(
             200,
             {
@@ -193,10 +190,8 @@ class TestRequest:
     @pytest.mark.django_db
     def test_request_401_refreshes_token_and_retries(self):
         """On 401 response, client refreshes token once and retries."""
-        from django.core.cache import cache
-
         client = _make_client()
-        cache.delete(client._token_cache_key)
+        django_cache.cache.delete(client._token_cache_key)
         auth_resp_1 = _make_response(
             200, {"access_token": "old-tok", "expires_in": 3600}
         )
@@ -276,10 +271,8 @@ class TestRequest:
 
     @pytest.mark.django_db
     def test_token_fetch_read_timeout_raises_retryable_error(self):
-        from django.core.cache import cache
-
         client = _make_client()
-        cache.delete(client._token_cache_key)
+        django_cache.cache.delete(client._token_cache_key)
         client._session.post.side_effect = requests.ReadTimeout("slow")
 
         with pytest.raises(BoxNowRetryableError):

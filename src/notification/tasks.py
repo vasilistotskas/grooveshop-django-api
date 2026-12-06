@@ -8,6 +8,7 @@ from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
 from notification.groups import send_to_user_group
+from notification.models.user import NotificationUser
 
 logger = logging.getLogger(__name__)
 
@@ -35,8 +36,6 @@ def send_notification_task(self, data: dict, *args, **kwargs):
     that dies between the claim and the push loses that toast; the
     notification itself stays in the user's list.
     """
-    from notification.models.user import NotificationUser
-
     user_id = data.get("user_id")
     row_id = data.get("id")
     if not user_id or not row_id:

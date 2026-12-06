@@ -15,9 +15,17 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from threading import Lock
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.conf import settings
+lazy from facebook_business.adobjects.adspixel import AdsPixel
+lazy from facebook_business.adobjects.serverside.event import Event
+lazy from facebook_business.adobjects.serverside.event_request import (
+    EventRequest,
+)
+lazy from facebook_business.api import FacebookAdsApi
+lazy from facebook_business.exceptions import FacebookRequestError
+lazy from facebook_business.session import FacebookSession
 
 from meta_capi.exceptions import (
     MetaCapiConfigError,
@@ -28,9 +36,6 @@ from tenant.credentials import (
     tenant_meta_capi_access_token,
     tenant_meta_pixel_id,
 )
-
-if TYPE_CHECKING:
-    from facebook_business.adobjects.serverside.event import Event
 
 logger = logging.getLogger(__name__)
 
@@ -62,10 +67,6 @@ def _get_api(access_token: str, api_version: str) -> Any:
         cached = _api_cache.get(cache_key)
         if cached is not None:
             return cached
-        from facebook_business.api import FacebookAdsApi
-        from facebook_business.session import (
-            FacebookSession,
-        )
 
         # Direct construction — NOT FacebookAdsApi.init(), which would
         # also stamp this token onto the process-global default. The SDK's
@@ -136,16 +137,6 @@ class MetaCapiClient:
             )
 
         self._ensure_configured()
-
-        # Lazy imports — keep module import cheap (no SDK side effects
-        # at Django boot) and the SDK out of the unit-test fast path.
-        from facebook_business.adobjects.adspixel import (
-            AdsPixel,
-        )
-        from facebook_business.adobjects.serverside.event_request import (
-            EventRequest,
-        )
-        from facebook_business.exceptions import FacebookRequestError
 
         # Resolve THIS tenant's own api instance (see ``_get_api``).
         api = _get_api(self.access_token, self.api_version)

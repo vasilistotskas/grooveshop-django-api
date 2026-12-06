@@ -4,22 +4,17 @@ rest is ``shipping.demo``)."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from hashlib import sha1
-from typing import TYPE_CHECKING
 
 from django.db.models import F
+from djmoney.money import Money
 
+from order.models.order import Order
 from shipping.demo import FINAL_STATES, ShipmentRow, event_times
 from shipping_boxnow.enum.compartment_size import BoxNowCompartmentSize
 from shipping_boxnow.enum.payment_mode import BoxNowPaymentMode
 from shipping_boxnow.models import BoxNowParcelEvent, BoxNowShipment
-
-if TYPE_CHECKING:
-    from datetime import datetime
-
-    from djmoney.money import Money
-
-    from order.models.order import Order
 
 # BoxNow: (event type, parcelState on the wire, where, note).
 _BOXNOW_STAGES: tuple[tuple[str, str, str], ...] = (

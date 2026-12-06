@@ -37,7 +37,9 @@ from core.utils.tenant_urls import get_tenant_frontend_url
 from emails import optout
 from emails.registry import registry
 from product.models.alert import ProductAlert, ProductAlertKind
+from user.models.account import UserAccount
 from user.models.subscription import CONFIRMATION_TTL, ConfirmOutcome
+from user.services.subscription import set_marketing_preferences
 
 logger = logging.getLogger(__name__)
 
@@ -216,9 +218,6 @@ def confirm_guest_alert(
     opt-out of THIS alert's type, and only that one (a ``*`` row is split,
     the customer's other refusals stand).
     """
-    from user.models.account import UserAccount
-    from user.services.subscription import set_marketing_preferences
-
     outcome, alert_uuid = _read_token(token)
     if outcome is not ConfirmOutcome.CONFIRMED:
         return outcome, None

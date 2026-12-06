@@ -15,8 +15,29 @@ from core.retry import (
 )
 from core.utils.tenant_urls import storefront_path
 from emails.send import Status, send_email, was_sent
+from notification.enum import (
+    NotificationCategoryEnum,
+    NotificationKindEnum,
+    NotificationTypeEnum,
+)
+from notification.services import create_user_notification
+from product import signals as product_signals
+from product.alerts import (
+    purge_unconfirmed_guest_alerts as _purge_unconfirmed_guest_alerts,
+)
+from product.alerts import request_guest_alert
 from product.emails import ALERTS_GATE, LowStock, PriceDrop
+from product.enum.review import ReviewStatus
+from product.enum.search_text import SearchTextSource
 from product.enum.stock import RESTOCK_STATES, StockState
+from product.models.alert import ProductAlert, ProductAlertKind
+from product.models.favourite import ProductFavourite
+from product.models.product import Product
+from product.models.review import ProductReview
+from product.pricing.service import sync_product_prices
+from promotion import offer_sync
+from tenant import features as tenant_features
+from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
 
@@ -38,19 +59,8 @@ def notify_back_in_stock_favourites_live(product_id: int) -> dict:
     who are in both sets will see the live notification + receive the
     email; the two channels are intentionally independent.
     """
-    from tenant.features import feature_on
-
-    if not feature_on("favourites"):
+    if not tenant_features.feature_on("favourites"):
         return {"status": "skipped", "reason": "favourites_disabled"}
-
-    from notification.enum import (
-        NotificationCategoryEnum,
-        NotificationKindEnum,
-        NotificationTypeEnum,
-    )
-    from notification.services import create_user_notification
-    from product.models.favourite import ProductFavourite
-    from product.models.product import Product
 
     try:
         product = Product.objects.get(id=product_id)
@@ -134,19 +144,8 @@ def send_price_drop_notifications(
     Processes favourite users in batches via iterator() to avoid loading
     the full queryset into memory, and dispatches one notification per user.
     """
-    from tenant.features import feature_on
-
-    if not feature_on("favourites"):
+    if not tenant_features.feature_on("favourites"):
         return {"status": "skipped", "reason": "favourites_disabled"}
-
-    from notification.enum import (
-        NotificationCategoryEnum,
-        NotificationKindEnum,
-        NotificationTypeEnum,
-    )
-    from notification.services import create_user_notification
-    from product.models.favourite import ProductFavourite
-    from product.models.product import Product
 
     try:
         product = Product.objects.get(id=product_id)
@@ -236,8 +235,6 @@ def check_low_stock_products() -> dict:
       clears the flag once it is back in stock.
     - Respects `low_stock_threshold=0` as "disabled for this product".
     """
-    from product.models.product import Product
-
     with held_across_calls(f"product.low_stock_alert:{connection.schema_name}"):
         # Auto-clear the flag on products back in stock. Runs on every
         # invocation regardless of whether an alert will be sent this time.
@@ -313,8 +310,6 @@ def _notify_alerts(
     closed, or the store switched it off) handles nothing and leaves every
     alert armed.
     """
-    from product.models.alert import ProductAlert
-
     sent = 0
     for alert in alerts:
         with held_across_calls(
@@ -364,9 +359,6 @@ def send_product_alert_restock(product_id: int) -> dict:
     if not ALERTS_GATE.is_open():
         return {"status": "skipped", "reason": "product_alerts_disabled"}
 
-    from product.models.alert import ProductAlert, ProductAlertKind
-    from product.models.product import Product
-
     try:
         product = Product.objects.get(id=product_id)
     except Product.DoesNotExist:
@@ -398,9 +390,6 @@ def send_product_alert_price_drop(product_id: int, new_price: float) -> dict:
     """Notify PRICE_DROP subscribers whose target_price is >= new_price."""
     if not ALERTS_GATE.is_open():
         return {"status": "skipped", "reason": "product_alerts_disabled"}
-
-    from product.models.alert import ProductAlert, ProductAlertKind
-    from product.models.product import Product
 
     try:
         product = Product.objects.get(id=product_id)
@@ -449,9 +438,6 @@ def request_guest_product_alert_task(
     (re-)arming with the cooldown, the insert race, and queuing the
     confirmation email (which carries its own retry policy).
     """
-    from product.alerts import request_guest_alert
-    from tenant.celery import dispatch_on_commit
-
     alert = request_guest_alert(
         product_id=product_id,
         kind=kind,
@@ -478,8 +464,6 @@ def request_guest_product_alert_task(
 def send_product_alert_confirmation(alert_id: int) -> dict:
     """Email the double opt-in link of a guest's pending alert. A no-op
     once the alert is confirmed or gone, so a retry is safe."""
-    from product.models.alert import ProductAlert
-
     alert = (
         ProductAlert.objects.select_related("product")
         .filter(pk=alert_id)
@@ -496,9 +480,7 @@ def send_product_alert_confirmation(alert_id: int) -> dict:
 def purge_unconfirmed_guest_alerts() -> dict:
     """Delete guest alerts never confirmed within their link's week.
     Registered as a periodic beat task, fanned out per tenant."""
-    from product.alerts import purge_unconfirmed_guest_alerts as purge
-
-    deleted = purge()
+    deleted = _purge_unconfirmed_guest_alerts()
     logger.info("purge_unconfirmed_guest_alerts: deleted %s row(s)", deleted)
     return {"status": "success", "deleted": deleted}
 
@@ -516,9 +498,7 @@ def sync_price_records(product_ids: list[int]) -> dict[str, int]:
     Queued when something that is not a Product save moves their price:
     a VAT rate changed or was deleted.
     """
-    from promotion.offer_sync import refresh_products
-
-    documents = refresh_products(product_ids)
+    documents = offer_sync.refresh_products(product_ids)
     return {"products": len(product_ids), "documents": documents}
 
 
@@ -537,17 +517,13 @@ def reindex_products_for_search_text(source: str, pk: int) -> dict[str, int]:
     thousands of products, so finding them and queueing a document each
     happens here, never in the request that saved the rename.
     """
-    from product.enum.search_text import SearchTextSource
-    from product.models.product import Product
-    from product.signals import reindex_products_by_pk
-
     lookup = SearchTextSource(source).product_lookup
     product_ids = list(
         Product.objects.filter(**{lookup: pk})
         .values_list("pk", flat=True)
         .distinct()
     )
-    documents = reindex_products_by_pk(product_ids)
+    documents = product_signals.reindex_products_by_pk(product_ids)
     return {"products": len(product_ids), "documents": documents}
 
 
@@ -568,14 +544,10 @@ def reevaluate_price_episodes() -> dict[str, int]:
     release that predates the records. A product already in line costs
     one comparison and writes nothing.
     """
-    from product.models.product import Product
-    from product.pricing.service import sync_product_prices
-    from product.signals import reindex_products_by_pk
-
     changed = sync_product_prices(
         Product._base_manager.values_list("pk", flat=True)
     )
-    reindex_products_by_pk(changed)
+    product_signals.reindex_products_by_pk(changed)
     logger.info("Price episode sweep: %s products changed", len(changed))
     return {"products": len(changed)}
 
@@ -597,9 +569,6 @@ def send_review_pending_alert(review_id: int) -> dict:
     approve. The pipeline renders it in the store's own language, not the
     customer's, because staff read it.
     """
-    from product.enum.review import ReviewStatus
-    from product.models.review import ProductReview
-
     review = (
         ProductReview.objects.with_translations()
         .with_user()

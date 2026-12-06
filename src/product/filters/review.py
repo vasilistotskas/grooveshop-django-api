@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.db import models
-from django.db.models import Exists, OuterRef
+from django.db.models import Avg, Count, Exists, OuterRef
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
@@ -10,6 +10,8 @@ from core.filters.camel_case_filters import (
     CamelCasePublishableTimeStampFilterSet,
 )
 from core.filters.core import UUIDFilterMixin
+from order.enum.status import OrderStatus
+from order.models.item import OrderItem
 from product.enum.review import RateEnum, ReviewStatus
 from product.models.review import ProductReview
 
@@ -188,9 +190,6 @@ class ProductReviewFilter(
         A verified purchase means the reviewer has at least one COMPLETED
         order containing the same product.
         """
-        from order.enum.status import OrderStatus
-        from order.models.item import OrderItem
-
         completed_purchase = OrderItem.objects.filter(
             order__user=OuterRef("user"),
             order__status=OrderStatus.COMPLETED,
@@ -205,8 +204,6 @@ class ProductReviewFilter(
     def filter_user_review_count_min(self, queryset, name, value):
         """Filter users with minimum number of reviews"""
         if value and value > 0:
-            from django.db.models import Count
-
             users_with_min_reviews = (
                 ProductReview.objects.values("user_id")
                 .annotate(review_count=Count("id"))
@@ -220,8 +217,6 @@ class ProductReviewFilter(
     def filter_product_avg_rating_min(self, queryset, name, value):
         """Filter products with minimum average rating"""
         if value and value > 0:
-            from django.db.models import Avg
-
             products_with_min_avg = (
                 ProductReview.objects.values("product_id")
                 .annotate(avg_rating=Avg("rate"))
@@ -235,8 +230,6 @@ class ProductReviewFilter(
     def filter_product_avg_rating_max(self, queryset, name, value):
         """Filter products with maximum average rating"""
         if value and value > 0:
-            from django.db.models import Avg
-
             products_with_max_avg = (
                 ProductReview.objects.values("product_id")
                 .annotate(avg_rating=Avg("rate"))

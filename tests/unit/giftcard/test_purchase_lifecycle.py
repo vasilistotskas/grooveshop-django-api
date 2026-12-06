@@ -17,6 +17,10 @@ from giftcard.enum import (
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from giftcard.models import GiftCardTransaction
 from giftcard.services import GiftCardService
+from giftcard.tasks import send_gift_card_expiry_reminders
+from order.enum.status import PaymentStatus
+from order.models.viva_webhook_event import VivaWebhookEvent
+from order.webhooks.viva import _process_gift_card_purchase_event
 from tests.utils.viva import (
     REVERSAL_CREATED_EVENT,
     FakeVivaApi,
@@ -77,8 +81,6 @@ class TestPurchaseReversal:
 
 class TestExpiryReminders:
     def test_reminder_sent_once_within_window(self, enable_gift_cards):
-        from giftcard.tasks import send_gift_card_expiry_reminders
-
         card = GiftCardFactory(
             initial_value=Money(Decimal(30), "EUR"),
             recipient_email="soon@example.com",
@@ -110,7 +112,6 @@ class TestExpiryReminders:
     def test_no_reminders_while_gift_cards_are_off(self):
         """Nothing expires while gift cards are off, so nothing is
         announced either."""
-        from giftcard.tasks import send_gift_card_expiry_reminders
 
         def _get(key, default=None):
             return {
@@ -124,8 +125,6 @@ class TestExpiryReminders:
         assert result == {"status": "skipped", "reason": "gift cards off"}
 
     def test_zero_setting_disables_reminders(self, enable_gift_cards):
-        from giftcard.tasks import send_gift_card_expiry_reminders
-
         GiftCardFactory(
             recipient_email="soon@example.com",
             expires_at=timezone.now() + timezone.timedelta(days=5),
@@ -145,10 +144,6 @@ class TestExpiryReminders:
 
 class TestVivaPurchaseWebhookBranch:
     def _event(self, purchase, event_type_id, status_id="F"):
-        from order.webhooks.viva import (
-            _process_gift_card_purchase_event,
-        )
-
         return _process_gift_card_purchase_event(
             purchase=purchase,
             event_type_id=event_type_id,
@@ -159,8 +154,6 @@ class TestVivaPurchaseWebhookBranch:
         )
 
     def test_payment_created_completes_purchase(self, enable_gift_cards):
-        from order.enum.status import PaymentStatus
-
         purchase = GiftCardPurchaseFactory(
             amount=Money(Decimal(40), "EUR"),
             provider_code="viva_wallet",
@@ -188,8 +181,6 @@ class TestVivaPurchaseWebhookBranch:
         assert purchase.gift_cards.count() == 1
 
     def test_amount_mismatch_refuses_completion(self, enable_gift_cards):
-        from order.enum.status import PaymentStatus
-
         purchase = GiftCardPurchaseFactory(
             amount=Money(Decimal(40), "EUR"),
             provider_code="viva_wallet",
@@ -247,9 +238,6 @@ class TestVivaPurchaseWebhookBranch:
 
     def _reversal(self, purchase, refund_id=None):
         """Viva's documented 1797 for a refund of this purchase's payment."""
-        from order.webhooks.viva import (
-            _process_gift_card_purchase_event,
-        )
 
         refund_id = refund_id or f"refund-{purchase.pk}"
         body = reversal_created_event(
@@ -289,10 +277,6 @@ class TestVivaPurchaseWebhookBranch:
     def test_reversal_without_a_transaction_id_voids_nothing(
         self, enable_gift_cards
     ):
-        from order.webhooks.viva import (
-            _process_gift_card_purchase_event,
-        )
-
         purchase, card = self._paid_purchase("6234567890123456")
 
         response = _process_gift_card_purchase_event(
@@ -334,7 +318,6 @@ class TestVivaPurchaseWebhookBranch:
         """The card is the whole purchase; a goodwill refund of EUR 5 of
         EUR 40 must not destroy the other EUR 35. It is booked, though:
         the next refunds add to it."""
-        from order.models.viva_webhook_event import VivaWebhookEvent
 
         purchase, card = self._paid_purchase("9034567890123456")
         refund = retrieve_refund(
@@ -446,7 +429,6 @@ class TestVivaPurchaseWebhookBranch:
     def test_payment_failed_needs_a_verified_failure(self, enable_gift_cards):
         """A 1798 whose transaction actually succeeded must not flip a
         purchase to FAILED under the buyer's feet."""
-        from order.enum.status import PaymentStatus
 
         purchase = GiftCardPurchaseFactory(provider_code="viva_wallet")
         purchase.payment_id = "9234567890123456"
@@ -463,8 +445,6 @@ class TestVivaPurchaseWebhookBranch:
         assert purchase.status == GiftCardPurchaseStatus.PENDING
 
     def test_payment_failed_marks_failed(self, enable_gift_cards):
-        from order.enum.status import PaymentStatus
-
         purchase = GiftCardPurchaseFactory(provider_code="viva_wallet")
         purchase.payment_id = "4234567890123456"
         purchase.save(update_fields=["payment_id"])

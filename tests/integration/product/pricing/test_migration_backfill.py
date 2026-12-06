@@ -12,6 +12,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from importlib import import_module
 
 from django.db import connection
 from django.test import TestCase
@@ -134,8 +135,6 @@ class TestBackfillMigration(TestCase):
             vat_id=vat_id,
         )
         after = migrate_to(AFTER)
-        from importlib import import_module
-
         module = import_module("product.migrations.0050_backfill_price_spells")
 
         module.backfill_price_spells(after, None)
@@ -251,8 +250,6 @@ class TestRepriceMigration(TestCase):
             spell_price=Decimal("34.20"),
         )
         after = migrate_to(REPRICE_AFTER)
-        from importlib import import_module
-
         import_module(
             "product.migrations.0051_reprice_discounted_products"
         ).reprice(after, None)

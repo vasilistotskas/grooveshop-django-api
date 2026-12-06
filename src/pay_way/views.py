@@ -18,6 +18,7 @@ from pay_way.serializers import (
     PayWaySerializer,
     PayWayWriteSerializer,
 )
+from pay_way.services import PayWayService
 from tenant.membership import is_store_staff
 
 serializers_config: SerializersConfig = {
@@ -83,7 +84,5 @@ class PayWayViewSet(BaseModelViewSet):
         # via the DRF API as well as Django admin.
         user = getattr(self.request, "user", None)
         if self.action in {"list", "retrieve"} and not is_store_staff(user):
-            from pay_way.services import PayWayService
-
             qs = PayWayService.shopper_facing(qs)
         return qs

@@ -22,6 +22,7 @@ from django.test import TestCase
 from django_tenants.utils import get_public_schema_name
 
 from page_config.models import ContentPage, ContentPageTranslation
+from tenant.models import Tenant, TenantDomain
 
 migration_module = importlib.import_module(
     "page_config.migrations.0022_correct_legal_document_identity"
@@ -63,8 +64,6 @@ def _make_tenant() -> None:
     is meant to guard — which is exactly how the first version of this
     file mutation-tested green.
     """
-    from tenant.models import Tenant, TenantDomain
-
     tenant = Tenant(schema_name=SCHEMA, name=STORE, store_name=STORE)
     # django-tenants CREATES A POSTGRES SCHEMA and runs every tenant
     # migration on save. This test only needs the row the migration reads

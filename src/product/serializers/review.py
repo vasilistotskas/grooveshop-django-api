@@ -6,6 +6,7 @@ from rest_framework import serializers
 
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
+from product import tasks as product_tasks
 from product.enum.review import RateEnum, ReviewStatus
 from product.models.product import Product
 from product.models.review import COMMENT_MAX_LENGTH, ProductReview
@@ -195,10 +196,8 @@ class ProductReviewWriteSerializer(
             kwargs["status"] = ReviewStatus.NEW
         review = super().save(**kwargs)
         if created or resubmitted:
-            from product.tasks import send_review_pending_alert
-
             dispatch_on_commit(
-                send_review_pending_alert,
+                product_tasks.send_review_pending_alert,
                 kwargs={"review_id": review.pk},
             )
         return review

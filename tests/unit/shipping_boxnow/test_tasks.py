@@ -5,7 +5,9 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from celery.exceptions import Retry
 
+from shipping_boxnow.exceptions import BoxNowRetryableError
 from shipping_boxnow.tasks import process_boxnow_webhook_event
 
 
@@ -40,10 +42,6 @@ def test_webhook_retryable_error_is_not_swallowed():
     """A retryable error must propagate to Celery's autoretry, never hit
     the alert path (which is for permanent/malformed failures only). In
     eager mode Celery surfaces the retry as ``celery.exceptions.Retry``."""
-    from celery.exceptions import Retry
-
-    from shipping_boxnow.exceptions import BoxNowRetryableError
-
     envelope = {"id": "msg-retry", "data": {"parcelId": "p1"}}
 
     with (

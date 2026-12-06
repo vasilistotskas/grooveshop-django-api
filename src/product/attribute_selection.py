@@ -14,19 +14,15 @@ black OR 2 m long.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
+from django.db.models import QuerySet
+
+from meili.querysets import IndexQuerySet
 from product.models.attribute_value import AttributeValue
+from product.models.product import Product, ProductTranslation
 from product.models.product_attribute import ProductAttribute
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-    from django.db.models import QuerySet
-
-    from meili.querysets import IndexQuerySet
-    from product.models.product import Product, ProductTranslation
 
 # The product index field that lists every attribute value of a product.
 ATTRIBUTE_VALUES_FIELD = "attribute_values"

@@ -3,6 +3,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.contrib import admin
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import User
 from django.test import RequestFactory, TestCase, override_settings
@@ -537,8 +538,6 @@ class TestContactAdminIntegration(TestCase):
         self.assertEqual(self.admin.list_filter, expected_filters)
 
     def test_admin_registered(self):
-        from django.contrib import admin
-
         self.assertIn(Contact, admin.site._registry)
 
         registered_admin = admin.site._registry[Contact]

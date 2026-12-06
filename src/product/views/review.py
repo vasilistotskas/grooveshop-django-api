@@ -27,6 +27,7 @@ from product.serializers.review import (
     ProductReviewSerializer,
     ProductReviewWriteSerializer,
 )
+from tenant.features import feature_gates
 
 serializers_config: SerializersConfig = {
     **crud_config(
@@ -106,8 +107,6 @@ class ProductReviewViewSet(BaseModelViewSet):
         return queryset.visible_to(self.request.user)
 
     def get_permissions(self):
-        from tenant.features import feature_gates
-
         if self.action in [
             "create",
             "update",

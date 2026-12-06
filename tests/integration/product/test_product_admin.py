@@ -5,7 +5,7 @@ import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory
-from django.utils import translation
+from django.utils import timezone, translation
 
 from admin.filters import LikesCountFilter
 from product.admin.category import (
@@ -302,8 +302,6 @@ class TestCategoryAdmin:
         assert result == 2
 
     def test_created_display(self, category_admin):
-        from django.utils import timezone
-
         category = ProductCategoryFactory()
 
         result = category_admin.created_display(category)
@@ -359,8 +357,6 @@ class TestProductAdmin:
         assert result[0] == "out_of_stock"
 
     def test_created_display(self, product_admin):
-        from django.utils import timezone
-
         product = ProductFactory()
 
         result = product_admin.created_display(product)
@@ -495,8 +491,6 @@ class TestReviewAdmin:
         assert result[1] == "Waiting for approval"
 
     def test_created_display(self, review_admin):
-        from django.utils import timezone
-
         review = ProductReviewFactory()
 
         result = review_admin.created_display(review)
@@ -556,8 +550,6 @@ class TestFavouriteAdmin:
         )
 
     def test_created_display(self, favourite_admin):
-        from django.utils import timezone
-
         favourite = ProductFavouriteFactory()
 
         result = favourite_admin.created_display(favourite)

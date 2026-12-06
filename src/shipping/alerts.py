@@ -24,6 +24,8 @@ from __future__ import annotations
 import logging
 
 from emails.send import send_email, was_sent
+from order.models.history import OrderHistory
+from order.models.order import Order
 from shipping.emails import ShipmentRejected, WebhookFailed
 
 logger = logging.getLogger(__name__)
@@ -31,8 +33,6 @@ logger = logging.getLogger(__name__)
 
 def _note_on_order(order_id: int, note: str) -> None:
     """Best-effort ``OrderHistory`` note for an order-scoped alert."""
-    from order.models.history import OrderHistory
-    from order.models.order import Order
 
     try:
         order = Order.objects.filter(pk=order_id).first()

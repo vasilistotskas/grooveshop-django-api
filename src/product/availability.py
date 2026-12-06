@@ -19,6 +19,7 @@ from django.conf import settings
 from django.db.models.signals import pre_save
 
 from core.cache.invalidation import register_significant_save
+from product.models.product import Product
 
 _UID = "product:availability:remember-stored"
 
@@ -66,7 +67,6 @@ def connect(*, force: bool = False) -> None:
     cached, so nothing reads it); ``force`` is for the tests."""
     if getattr(settings, "DISABLE_CACHE", False) and not force:
         return
-    from product.models.product import Product
 
     pre_save.connect(
         _remember_stored, sender=Product, dispatch_uid=_UID, weak=False
@@ -75,6 +75,4 @@ def connect(*, force: bool = False) -> None:
 
 def disconnect() -> None:
     """Undo :func:`connect`, for the tests that wire it with ``force``."""
-    from product.models.product import Product
-
     pre_save.disconnect(sender=Product, dispatch_uid=_UID)

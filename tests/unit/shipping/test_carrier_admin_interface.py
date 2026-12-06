@@ -13,10 +13,12 @@ from datetime import datetime
 from typing import Any, ClassVar
 
 import pytest
+from django.core.cache import cache
 from django.test import RequestFactory
 from django.utils import timezone, translation
 
 from admin import displays
+from admin.dashboard.cache import keys_depending_on
 from admin.dashboard.store import queries
 from admin.features import StoreFeatures
 from admin.navigation import store_sidebar
@@ -31,6 +33,8 @@ from shipping.interfaces import (
     registered_providers,
 )
 from shipping.models import ShippingProvider
+from shipping_acs.models import AcsVoucherHold
+from shipping_boxnow.factories import BoxNowShipmentFactory
 from tests.utils.staff import (
     bind_store_tenant,
     stamp_platform_identity,
@@ -242,8 +246,6 @@ class TestAttention:
         assert counts["acs_voucher_holds"] == 0
 
     def test_a_carriers_models_clear_the_cached_counts(self, fake_carrier):
-        from admin.dashboard.cache import keys_depending_on
-
         assert keys_depending_on("shipping.ShippingRate") == [
             "admin:dashboard:store:attention:v4"
         ]
@@ -260,20 +262,14 @@ class TestCachedCountsAfterTheRealStartup:
 
     @pytest.fixture(autouse=True)
     def _fresh_cache(self):
-        from django.core.cache import cache
-
         cache.clear()
 
     def _cached(self) -> bool:
-        from django.core.cache import cache
-
         return cache.get(queries.attention_counts.key()) is not None
 
     def test_an_acs_write_clears_the_cached_counts(
         self, django_capture_on_commit_callbacks
     ):
-        from shipping_acs.models import AcsVoucherHold
-
         queries.attention_counts.get()
         assert self._cached()
 
@@ -288,8 +284,6 @@ class TestCachedCountsAfterTheRealStartup:
     def test_a_boxnow_write_clears_the_cached_counts(
         self, django_capture_on_commit_callbacks
     ):
-        from shipping_boxnow.factories import BoxNowShipmentFactory
-
         # The factory writes an order too; only the shipment's own write
         # is under test, so it is made before the counts are cached.
         shipment = BoxNowShipmentFactory()

@@ -20,7 +20,12 @@ from emails.types import Owner
 from order.factories import OrderFactory
 from tenant.enum import TenantMembershipRole
 from tests.integration.texts.conftest import staff_client
-from tests.utils.staff import store_staff, store_tenant
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_staff,
+    store_tenant,
+    unbind_store_tenant,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -51,8 +56,6 @@ def post(client: Client, **data):
 
 @pytest.fixture
 def tenant():
-    from tests.utils.staff import bind_store_tenant, unbind_store_tenant
-
     row = store_tenant("emails_preview_store")
     previous = bind_store_tenant(row)
     yield row

@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import logging
 from datetime import timedelta
-from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
@@ -128,12 +127,7 @@ class TestCreateVoucherSetsMintStartedAtBeforeApiCall:
 
         monkeypatch.setattr(services, "AcsClient", _TrackingClient)
 
-        # ``get_channel_layer`` is imported lazily inside
-        # ``user.signals._broadcast_force_logout`` (and any other helper
-        # that pushes WS events), so the patch must target its source
-        # module rather than ``user.signals``.
-        with patch("channels.layers.get_channel_layer", return_value=None):
-            AcsService.create_voucher_for_order(order)
+        AcsService.create_voucher_for_order(order)
 
         assert "mint_started_at_already_set" in call_order, (
             "mint_started_at must be persisted before ACS API is called. "

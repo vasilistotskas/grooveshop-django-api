@@ -18,7 +18,6 @@ from builder.errors import InvalidBrainSearch, InvalidReviewSummary
 from builder.localization import (
     LOCALE_PARAM,
     requested_locale,
-    resolve_locale,
 )
 from builder.models import ReferenceKind
 from builder.schema import (
@@ -36,6 +35,7 @@ from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from core.utils.redaction import contains_contact_details
 from tenant.features import feature_gates
+from tenant.membership import bound_tenant
 
 
 class BrainSearchView(StaffView):
@@ -193,7 +193,9 @@ class BrainReviewsView(StaffView):
                 type=str,
                 description=(
                     "Optional language code to filter review totals and "
-                    "excerpts. Omitted means every language."
+                    "excerpts, one the store serves (otherwise `400 "
+                    "invalid_review_summary`, `param: locale`). Omitted "
+                    "means every language."
                 ),
             ),
         ],
@@ -264,7 +266,23 @@ class BrainReviewsView(StaffView):
 
     @staticmethod
     def _locale(request: Request) -> str | None:
+        """The language to filter by, or None for every language.
+
+        Here ``locale`` is a FILTER, not "the language to answer in", so
+        ``resolve_locale``'s fall-back to the default language would be
+        wrong: ``locale=de`` would return Greek-only totals presented as
+        German. A code the store does not serve has no reviews to count, so
+        it is refused instead, naming the languages that do exist.
+        """
         raw = request.query_params.get(LOCALE_PARAM)
         if raw is None or not raw.strip():
             return None
-        return resolve_locale(raw)
+        code = raw.strip().lower()
+        served = bound_tenant().served_locales
+        if code not in served:
+            raise InvalidReviewSummary(
+                _("locale must be one of: %(served)s.")
+                % {"served": ", ".join(served)},
+                param=LOCALE_PARAM,
+            )
+        return code

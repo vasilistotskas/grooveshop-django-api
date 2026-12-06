@@ -11,6 +11,8 @@ from __future__ import annotations
 import importlib
 
 import pytest
+from django.apps import apps
+from extra_settings.models import Setting
 
 from shipping.models import ShippingProvider
 
@@ -25,16 +27,12 @@ class _SchemaEditor:
 
 
 def _drop():
-    from django.apps import apps
-
     importlib.import_module(MIGRATION).drop_legacy_shipping_settings(
         apps, _SchemaEditor
     )
 
 
 def _set_decimal_setting(name: str, value: str) -> None:
-    from extra_settings.models import Setting
-
     Setting.objects.update_or_create(
         name=name,
         defaults={"value_type": Setting.TYPE_DECIMAL, "value_decimal": value},
@@ -42,8 +40,6 @@ def _set_decimal_setting(name: str, value: str) -> None:
 
 
 def test_the_legacy_price_settings_are_deleted_and_the_rest_kept():
-    from extra_settings.models import Setting
-
     legacy = importlib.import_module(MIGRATION).LEGACY_SETTINGS
     for name in legacy:
         _set_decimal_setting(name, "4.20")

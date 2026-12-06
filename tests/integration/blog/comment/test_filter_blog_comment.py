@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -10,8 +11,12 @@ from blog.factories.author import BlogAuthorFactory
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.comment import BlogCommentFactory
 from blog.factories.post import BlogPostFactory
+from blog.models.author import BlogAuthor
+from blog.models.category import BlogCategory
 from blog.models.comment import BlogComment
+from blog.models.post import BlogPost
 from user.factories.account import UserAccountFactory
+from user.models.account import UserAccount
 
 
 class BlogCommentFilterTest(APITestCase):
@@ -20,12 +25,6 @@ class BlogCommentFilterTest(APITestCase):
         super().setUpClass()
 
     def setUp(self):
-        from blog.models.author import BlogAuthor
-        from blog.models.category import BlogCategory
-        from blog.models.comment import BlogComment
-        from blog.models.post import BlogPost
-        from user.models.account import UserAccount
-
         BlogComment.objects.all().delete()
         BlogPost.objects.all().delete()
         BlogAuthor.objects.all().delete()
@@ -33,8 +32,6 @@ class BlogCommentFilterTest(APITestCase):
         UserAccount.objects.filter(email__contains="@example.com").delete()
 
         self.now = timezone.now()
-
-        import uuid
 
         unique_id = str(uuid.uuid4())[:8]
 

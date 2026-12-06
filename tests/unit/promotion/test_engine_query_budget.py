@@ -15,9 +15,12 @@ from decimal import Decimal
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from djmoney.money import Money
 
+from product.factories.category import ProductCategoryFactory
+from product.factories.product import ProductFactory
 from promotion.engine.evaluation import PromotionEngine
-from promotion.enum import PromotionTrigger
+from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories.promotion import PromotionFactory
 
 pytestmark = pytest.mark.django_db
@@ -59,10 +62,6 @@ def test_cost_does_not_grow_with_the_number_of_live_promotions(
 
 def _live_gift_promotions(count):
     """Eligible FREE_GIFT promotions, each with its own gift product."""
-    from djmoney.money import Money
-
-    from product.factories.product import ProductFactory
-    from promotion.enum import BenefitType
 
     for _ in range(count):
         promotion = PromotionFactory(
@@ -110,8 +109,6 @@ def _category_promotions(count):
     hide the cost, and the real catalogue has one promotion per
     department rather than many sharing a set.
     """
-    from product.factories.category import ProductCategoryFactory
-    from promotion.enum import TargetScope
 
     for _ in range(count):
         promotion = PromotionFactory(

@@ -21,7 +21,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def export_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(
-        "user.views.data_export.get_export_location", lambda: str(tmp_path)
+        "user.services.gdpr.get_export_location", lambda: str(tmp_path)
     )
     return tmp_path
 

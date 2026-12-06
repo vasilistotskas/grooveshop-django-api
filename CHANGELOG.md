@@ -3,6 +3,12 @@
 
 
 
+## v3.292.12 (2026-12-06)
+
+### Refactoring
+
+* refactor(tenant): drop the agent_stripe_delegated_enabled columns (#964) ([`e5a9778`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e5a977894da288c568906a1178f6a52a46c83cbf))
+
 ## v3.292.11 (2026-12-06)
 
 ### Refactoring

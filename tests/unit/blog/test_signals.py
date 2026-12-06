@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db.models.signals import m2m_changed
 from django.test import TestCase
 
 from blog.models import BlogComment, BlogPost
@@ -30,7 +31,7 @@ class TestNotifyCommentLikedReceiver(TestCase):
         )
 
     def test_receiver_wrong_action(self):
-        with patch("blog.tasks.notify_comment_liked_task") as mock_task:
+        with patch("blog.signals.notify_comment_liked_task") as mock_task:
             notify_comment_liked_receiver(
                 sender=BlogComment.likes.through,
                 instance=self.comment,
@@ -41,7 +42,7 @@ class TestNotifyCommentLikedReceiver(TestCase):
             mock_task.apply_async.assert_not_called()
 
     def test_receiver_reverse_action(self):
-        with patch("blog.tasks.notify_comment_liked_task") as mock_task:
+        with patch("blog.signals.notify_comment_liked_task") as mock_task:
             notify_comment_liked_receiver(
                 sender=BlogComment.likes.through,
                 instance=self.comment,
@@ -52,7 +53,7 @@ class TestNotifyCommentLikedReceiver(TestCase):
             mock_task.apply_async.assert_not_called()
 
     def test_receiver_empty_pk_set(self):
-        with patch("blog.tasks.notify_comment_liked_task") as mock_task:
+        with patch("blog.signals.notify_comment_liked_task") as mock_task:
             notify_comment_liked_receiver(
                 sender=BlogComment.likes.through,
                 instance=self.comment,
@@ -63,7 +64,7 @@ class TestNotifyCommentLikedReceiver(TestCase):
             mock_task.apply_async.assert_not_called()
 
     def test_receiver_none_pk_set(self):
-        with patch("blog.tasks.notify_comment_liked_task") as mock_task:
+        with patch("blog.signals.notify_comment_liked_task") as mock_task:
             notify_comment_liked_receiver(
                 sender=BlogComment.likes.through,
                 instance=self.comment,
@@ -74,7 +75,7 @@ class TestNotifyCommentLikedReceiver(TestCase):
             mock_task.apply_async.assert_not_called()
 
     def test_receiver_dispatches_task(self):
-        with patch("blog.tasks.notify_comment_liked_task") as mock_task:
+        with patch("blog.signals.notify_comment_liked_task") as mock_task:
             notify_comment_liked_receiver(
                 sender=BlogComment.likes.through,
                 instance=self.comment,
@@ -89,7 +90,7 @@ class TestNotifyCommentLikedReceiver(TestCase):
         comment_no_user = BlogComment.objects.create(
             post=self.blog_post, user=None, approved=True
         )
-        with patch("blog.tasks.notify_comment_liked_task") as mock_task:
+        with patch("blog.signals.notify_comment_liked_task") as mock_task:
             notify_comment_liked_receiver(
                 sender=BlogComment.likes.through,
                 instance=comment_no_user,
@@ -104,7 +105,7 @@ class TestNotifyCommentLikedReceiver(TestCase):
         comment_no_post = BlogComment(
             post=None, user=self.comment_user, approved=True
         )
-        with patch("blog.tasks.notify_comment_liked_task") as mock_task:
+        with patch("blog.signals.notify_comment_liked_task") as mock_task:
             notify_comment_liked_receiver(
                 sender=BlogComment.likes.through,
                 instance=comment_no_post,
@@ -116,7 +117,7 @@ class TestNotifyCommentLikedReceiver(TestCase):
 
     def test_receiver_task_called_with_correct_args(self):
         """Receiver passes correct arguments to the Celery task."""
-        with patch("blog.tasks.notify_comment_liked_task") as mock_task:
+        with patch("blog.signals.notify_comment_liked_task") as mock_task:
             notify_comment_liked_receiver(
                 sender=BlogComment.likes.through,
                 instance=self.comment,
@@ -141,8 +142,6 @@ class TestBlogSignalsRegistration(TestCase):
         )
 
     def test_signal_registration(self):
-        from django.db.models.signals import m2m_changed
-
         all_receivers = [
             r
             for sublist in m2m_changed._live_receivers(

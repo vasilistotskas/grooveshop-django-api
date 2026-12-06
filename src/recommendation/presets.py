@@ -24,14 +24,12 @@ cart suggestion at all.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from recommendation.enum import StrategyCode as S
 from recommendation.enum import Surface
+from recommendation.models import RecommendationSlot
 from tenant.enum import StoreVertical
-
-if TYPE_CHECKING:
-    from recommendation.models import RecommendationSlot
 
 _FREE_CHAIN = [S.CURATED, S.VARIANT_GROUP, S.CATEGORY, S.POPULAR]
 
@@ -206,8 +204,6 @@ def seed_recommendation_slots(vertical: str) -> int:
     the merchant has edited is theirs — ``reset_slot_to_preset`` is the
     explicit way back.
     """
-    from recommendation.models import RecommendationSlot
-
     created = 0
     for surface in Surface.values:
         _, was_created = RecommendationSlot.objects.get_or_create(

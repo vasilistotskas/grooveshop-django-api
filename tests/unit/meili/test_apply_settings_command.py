@@ -7,9 +7,17 @@ pipeline's prepare hook.
 
 from contextlib import contextmanager
 from dataclasses import dataclass
-from unittest.mock import patch
+from unittest.mock import MagicMock, call, patch
 
+import pytest
 from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import connection
+
+from core.management.tenant_mixin import NO_ACTIVE_TENANTS_RETURNCODE
+from meili.management.commands import meilisearch_apply_settings
+from product.models.product import ProductTranslation
+from tenant.models import Tenant
 
 
 @dataclass
@@ -34,8 +42,6 @@ def _fake_tenant_context(tenant):
     these tests is patched, so nothing re-enters a real context manager
     and strands the value; it is restored either way.
     """
-    from django.db import connection
-
     previous = connection.schema_name
     connection.schema_name = tenant.schema_name
     try:
@@ -49,10 +55,6 @@ def test_update_meili_settings_ensures_index_with_primary_key_first():
     task auto-creates a missing index WITHOUT a primaryKey, after which
     every document addition fails. This is the exact order of events on
     a brand-new tenant (PreSync apply_settings before any sync)."""
-    from unittest.mock import MagicMock, call, patch
-
-    from product.models.product import ProductTranslation
-
     with patch("meili.models._client") as mock_client:
         manager = MagicMock()
         manager.attach_mock(mock_client.create_index, "create_index")
@@ -171,11 +173,6 @@ def test_a_failing_tenant_does_not_stop_the_remaining_ones():
     once tenant A had failed, tenant B raised on A's entry even if B
     itself succeeded.
     """
-    import pytest
-    from django.core.management.base import CommandError
-
-    from meili.management.commands import meilisearch_apply_settings
-
     with (
         patch.object(
             meilisearch_apply_settings.Command,
@@ -207,11 +204,6 @@ def test_a_failing_tenant_does_not_stop_the_remaining_ones():
 
 def test_the_failure_names_the_schema_that_is_still_drifted():
     """An entry naming only the index does not say which store to fix."""
-    import pytest
-    from django.core.management.base import CommandError
-
-    from meili.management.commands import meilisearch_apply_settings
-
     with (
         patch.object(
             meilisearch_apply_settings.Command,
@@ -239,9 +231,6 @@ def test_the_failure_names_the_schema_that_is_still_drifted():
 
 def test_an_unknown_index_argument_fails_the_command():
     """It used to print "Unknown index" and then exit 0, applying nothing."""
-    import pytest
-    from django.core.management.base import CommandError
-
     with (
         patch(
             "product.models.product.ProductTranslation.update_meili_settings"
@@ -268,12 +257,6 @@ def test_no_active_tenants_exits_with_its_own_returncode(db):
     real errors. Pinned here because the consumer is in another repo and
     cannot fail this suite.
     """
-    import pytest
-    from django.core.management.base import CommandError
-
-    from core.management.tenant_mixin import NO_ACTIVE_TENANTS_RETURNCODE
-    from tenant.models import Tenant
-
     # ESTABLISH the precondition; do not assert it. Asserting it is what
     # failed on CI run 34046677730: this test DB is seeded with an active
     # tenant, and a local DB that predated that seed passed happily.
@@ -303,11 +286,6 @@ def test_no_active_tenants_exits_with_its_own_returncode(db):
 def test_genuine_failure_keeps_the_default_returncode(db):
     """The other half of the contract: a real failure must NOT borrow
     the no-tenants code, or the PreSync job would swallow it."""
-    import pytest
-    from django.core.management.base import CommandError
-
-    from core.management.tenant_mixin import NO_ACTIVE_TENANTS_RETURNCODE
-
     with (
         patch(
             "product.models.product.ProductTranslation.update_meili_settings",

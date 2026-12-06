@@ -28,6 +28,7 @@ from unfold.decorators import action, display
 
 from admin.base import BaseModelAdmin
 from admin.displays import choice_label
+from recommendation import presets
 from recommendation.context import current_vertical
 from recommendation.enum import AttachMatch, EventKind, StrategyCode, Surface
 from recommendation.models import (
@@ -35,10 +36,7 @@ from recommendation.models import (
     RecommendationEvent,
     RecommendationSlot,
 )
-from recommendation.presets import (
-    reset_slot_to_preset,
-    seed_recommendation_slots,
-)
+from recommendation.presets import reset_slot_to_preset
 from tenant.enum import StoreVertical
 
 SURFACE_VARIANT: dict[str, str] = {
@@ -138,7 +136,7 @@ class RecommendationSlotAdmin(BaseModelAdmin):
     )
     def reset_all_to_preset(self, request: HttpRequest, form) -> HttpResponse:
         vertical = current_vertical()
-        seed_recommendation_slots(vertical)
+        presets.seed_recommendation_slots(vertical)
         for slot in RecommendationSlot.objects.all():
             reset_slot_to_preset(slot, vertical)
         self.message_user(

@@ -32,36 +32,8 @@ Async Tasks:
     reindex_model_task.delay("product", "product")
 """
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from meili.models import IndexMixin
-    from meili.querysets import IndexQuerySet
-
-# Lazy imports to avoid AppRegistryNotReady errors during Django startup
-_LAZY_IMPORTS = {
-    "IndexMixin": "meili.models",
-    "IndexQuerySet": "meili.querysets",
-}
-
-
-def __getattr__(name: str):
-    """Lazy import attributes to avoid Django app registry issues."""
-    if name in _LAZY_IMPORTS:
-        module_path = _LAZY_IMPORTS[name]
-        import importlib
-
-        module = importlib.import_module(module_path)
-        return getattr(module, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
-def __dir__():
-    """Return available attributes for autocomplete."""
-    return list(_LAZY_IMPORTS.keys())
-
+lazy from meili.models import IndexMixin
+lazy from meili.querysets import IndexQuerySet
 
 __all__ = [
     "IndexMixin",

@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import TypedDict, cast
 
+from django.conf import settings
+
 
 class MeiliSettings(TypedDict):
     HTTPS: bool
@@ -29,8 +31,6 @@ class _MeiliSettings:
 
     @classmethod
     def from_settings(cls) -> _MeiliSettings:
-        from django.conf import settings
-
         meili_settings = cast("MeiliSettings", settings.MEILISEARCH)
 
         master_key = meili_settings.get("MASTER_KEY")

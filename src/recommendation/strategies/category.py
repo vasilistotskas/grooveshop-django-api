@@ -25,6 +25,7 @@ from collections.abc import Sequence
 
 from django.db.models import Q
 
+from product.models import Product, ProductCategory
 from recommendation.enum import StrategyCode
 from recommendation.strategies.base import (
     Candidate,
@@ -51,8 +52,6 @@ class CategoryStrategy(RecommendationStrategy):
     def candidates_for(
         self, seed_ids: Sequence[int], limit: int
     ) -> dict[int, list[Candidate]]:
-        from product.models import Product, ProductCategory
-
         seeds = list(seed_ids)
 
         # Query 1: each seed's category and the bounds of the subtree

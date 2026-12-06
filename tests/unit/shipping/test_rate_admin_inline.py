@@ -13,7 +13,7 @@ from shipping.admin import (
     ShippingZoneAdmin,
 )
 from shipping.factories import ShippingProviderFactory, ShippingRateFactory
-from shipping.models import ShippingProvider, ShippingZone
+from shipping.models import ShippingProvider, ShippingRate, ShippingZone
 
 pytestmark = pytest.mark.django_db
 
@@ -43,8 +43,6 @@ class TestShippingRateInline:
         )
 
     def test_model_is_shipping_rate(self):
-        from shipping.models import ShippingRate
-
         assert ShippingRateInline.model is ShippingRate
 
     def test_registered_on_the_zone_admin_only(self, admin_instance):

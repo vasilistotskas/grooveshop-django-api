@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Sum
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
@@ -19,6 +20,7 @@ from core.api.action_config import (
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
+from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import GiftCard, GiftCardPurchase
 from giftcard.providers import DEFAULT_GIFT_CARD_PROVIDER
 from giftcard.serializers import (
@@ -32,9 +34,10 @@ from giftcard.serializers import (
 )
 from giftcard.services import GiftCardError, GiftCardService
 from giftcard.throttles import GiftCardCheckThrottle
-from order.payments.payment import provider_supports
+from order.payments import payment
 from order.payments.payment_binding import PaymentPurpose
 from order.throttles import PaymentAttemptAnonThrottle, PaymentAttemptThrottle
+from pay_way.services import PayWayService
 from tenant.permissions import (
     IsCatalogueEnabled,
     IsGiftCardsEnabled,
@@ -199,8 +202,6 @@ class GiftCardViewSet(BaseModelViewSet):
         completed by the Viva webhook's gift-card branch). Offline
         payment makes no sense for an email-delivered voucher.
         """
-        from order.payments.payment import get_payment_provider
-        from pay_way.services import PayWayService
 
         if not GiftCardService.is_enabled():
             return Response(
@@ -269,7 +270,7 @@ class GiftCardViewSet(BaseModelViewSet):
             provider_code=provider_code,
         )
 
-        provider = get_payment_provider(provider_code)
+        provider = payment.get_payment_provider(provider_code)
         response_payload = {
             "purchase_uuid": purchase.uuid,
             "provider": provider_code,
@@ -282,7 +283,9 @@ class GiftCardViewSet(BaseModelViewSet):
         # browser confirms. Asking the
         # capability rather than the vendor name means a new PSP picks
         # the right branch by declaring what it does.
-        if not provider_supports(provider_code, "supports_payment_intent"):
+        if not payment.provider_supports(
+            provider_code, "supports_payment_intent"
+        ):
             # Hosted redirect: mint a Smart Checkout order. Its
             # orderCode is stored as payment_id — that is how BOTH the
             # webhook's gift-card branch and the viva_return resolver
@@ -318,8 +321,6 @@ class GiftCardViewSet(BaseModelViewSet):
                 ]
 
         if not success:
-            from giftcard.enum import GiftCardPurchaseStatus
-
             purchase.status = GiftCardPurchaseStatus.FAILED
             purchase.save(update_fields=["status"])
             logger.error(
@@ -354,9 +355,6 @@ class GiftCardViewSet(BaseModelViewSet):
                 {"detail": _("Missing uuid."), "code": "uuid_required"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        from django.core.exceptions import (
-            ValidationError as DjangoValidationError,
-        )
 
         try:
             purchase = GiftCardPurchase.objects.get(uuid=purchase_uuid)

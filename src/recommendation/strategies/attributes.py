@@ -31,6 +31,7 @@ from collections.abc import Sequence
 from django.conf import settings
 from django.db.models import Count
 
+from product.models import Product, ProductAttribute
 from recommendation.enum import StrategyCode
 from recommendation.strategies.base import (
     Candidate,
@@ -38,6 +39,7 @@ from recommendation.strategies.base import (
     TenantContext,
     register_strategy,
 )
+from tag.models.tagged_item import TaggedItem
 from tenant.enum import TenantPlan
 
 # One feature: its kind and the id of the attribute value, tag or brand.
@@ -111,9 +113,6 @@ class AttributesStrategy(RecommendationStrategy):
 
 
 def _product_tags():
-    from product.models import Product
-    from tag.models.tagged_item import TaggedItem
-
     # Joined rather than ``ContentType.objects.get_for_model``, for the
     # reason ``src/recommendation/context.py`` gives: a constant query count.
     opts = Product._meta
@@ -125,8 +124,6 @@ def _product_tags():
 
 
 def _product_values():
-    from product.models import ProductAttribute
-
     return ProductAttribute.objects.filter(
         attribute_value__active=True,
         attribute_value__attribute__active=True,
@@ -135,8 +132,6 @@ def _product_values():
 
 def _features_of(product_ids: Sequence[int]) -> dict[int, set[Feature]]:
     """Each product's full feature set; products with none are absent."""
-    from product.models import Product
-
     features: dict[int, set[Feature]] = defaultdict(set)
     for product_id, value_id in (
         _product_values()
@@ -168,8 +163,6 @@ def _ids(features: set[Feature], kind: str) -> list[int]:
 def _informative(features: set[Feature]) -> set[Feature]:
     """The features carried by few enough active products to be worth
     looking candidates up by."""
-    from product.models import Product
-
     cap = settings.RECOMMENDATION_ATTRIBUTES_MAX_FEATURE_PRODUCTS
     counts: dict[Feature, int] = {}
     for value_id, n in (
@@ -206,8 +199,6 @@ def _informative(features: set[Feature]) -> set[Feature]:
 
 def _holders(features: set[Feature]) -> dict[Feature, list[int]]:
     """The active products carrying each feature."""
-    from product.models import Product
-
     holders: dict[Feature, list[int]] = defaultdict(list)
     value_ids = _ids(features, _VALUE)
     tag_ids = _ids(features, _TAG)
@@ -246,8 +237,6 @@ def _holders(features: set[Feature]) -> dict[Feature, list[int]]:
 def _feature_counts(product_ids: set[int]) -> dict[int, int]:
     """How many features each product carries — the ``|B|`` of the
     Jaccard denominator."""
-    from product.models import Product
-
     if not product_ids:
         return {}
     counts: dict[int, int] = defaultdict(int)

@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 from djmoney.money import Money
 
-from product.factories import ProductFactory
+from product.factories import ProductCategoryFactory, ProductFactory
 from promotion.engine.evaluation import PromotionEngine
 from promotion.enum import (
     BenefitType,
@@ -41,8 +41,6 @@ class TestExclusions:
     def test_excluded_categories_include_descendants(
         self, enable_promotions, make_cart
     ):
-        from product.factories import ProductCategoryFactory
-
         parent = ProductCategoryFactory()
         child = ProductCategoryFactory(parent=parent)
         unrelated = ProductCategoryFactory()
@@ -179,8 +177,6 @@ class TestBxgy:
 
 class TestFreeGift:
     def test_gift_entitlement_and_usage_row(self, enable_promotions, make_cart):
-        from product.factories import ProductFactory
-
         gift_product = ProductFactory(
             price=Money(Decimal(15), "EUR"),
             discount_percent=Decimal(0),

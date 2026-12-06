@@ -18,6 +18,7 @@ Django happens to pick the right carrier.
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 from unittest.mock import patch
 
 from django.test import TestCase
@@ -70,7 +71,6 @@ class FilterByShippingKindTests(TestCase):
         without this the tests would assert against a landscape with no
         candidates at all and pass for the wrong reason.
         """
-        from contextlib import ExitStack
 
         stack = ExitStack()
         stack.enter_context(

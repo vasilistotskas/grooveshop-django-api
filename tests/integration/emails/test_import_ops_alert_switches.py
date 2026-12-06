@@ -21,7 +21,8 @@ from django.db import connection
 from extra_settings.models import Setting
 
 from emails.models import EmailSwitch
-from emails.send import Status, send_email
+from emails.registry import registry
+from emails.send import Status, send_email, switched_off_keys
 from emails.services import set_switch
 from shipping.emails import WebhookFailed
 from tests.utils.staff import store_staff
@@ -74,8 +75,6 @@ class TestTheImport:
         assert switched_off() == {key}
 
     def test_every_setting_maps_to_a_registered_switchable_type(self):
-        from emails.registry import registry
-
         for key in SETTINGS_TO_TYPES.values():
             assert registry.get(key).switchable
 
@@ -120,8 +119,6 @@ class TestTheImport:
     def test_the_stores_cached_switches_move_on(self, tenant):
         """The pipeline caches a store's switches per cache generation; a
         bulk insert fires no signal, so the migration moves it itself."""
-        from emails.send import switched_off_keys
-
         assert switched_off_keys() == frozenset()
         setting("OPS_ALERT_WEBHOOK_FAILED_ENABLED", enabled=False)
         before = type(tenant).objects.get(pk=tenant.pk).cache_generation

@@ -27,6 +27,8 @@ from django.utils.deprecation import MiddlewareMixin
 
 from core.client_ip import client_ip_or_peer
 from core.sessions import persisted_session_key
+from search.tasks import save_search_query
+from tenant.celery import publish_or_drop
 
 logger = logging.getLogger(__name__)
 
@@ -184,8 +186,6 @@ class SearchAnalyticsMiddleware(MiddlewareMixin):
 
             # Fire and forget: no transaction.on_commit() wrapper needed
             # (it would be a no-op in autocommit mode anyway).
-            from search.tasks import save_search_query
-            from tenant.celery import publish_or_drop
 
             publish_or_drop(
                 save_search_query,

@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db.models import Count, Exists, OuterRef, Q
+from django.utils import timezone
 
 from core.managers import TreeTranslatableManager, TreeTranslatableQuerySet
-
-if TYPE_CHECKING:
-    from typing import Self
+lazy from blog.models.category import BlogCategory
 
 
 class BlogCategoryQuerySet(TreeTranslatableQuerySet):
@@ -46,10 +45,6 @@ class BlogCategoryQuerySet(TreeTranslatableQuerySet):
         ``is_published`` alone counted future-dated posts that the posts
         listing itself hides, so the badge disagreed with the page.
         """
-        from django.utils import timezone
-
-        from blog.models.category import BlogCategory
-
         children_subquery = BlogCategory.objects.filter(
             parent=OuterRef("pk")
         ).values("pk")[:1]

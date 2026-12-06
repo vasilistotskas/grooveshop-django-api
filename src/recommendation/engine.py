@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import NamedTuple
 
+from product.models import Product
 from recommendation.context import current_vertical, tenant_context
 from recommendation.enum import SEEDLESS_SURFACES, StrategyCode, Surface
 from recommendation.models import RecommendationCandidate, RecommendationSlot
@@ -244,8 +245,6 @@ def suggest(ctx: SuggestionContext) -> list[Suggestion]:
         entry.score += BASKET_BONUS * (len(entry.seeds_hit) - 1)
 
     # ---- guard: live facts about the candidates and the seeds -------
-    from product.models import Product
-
     ids = list(merged) + list(ctx.seed_ids)
     facts = {
         row["id"]: row

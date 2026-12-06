@@ -8,6 +8,9 @@ from unittest.mock import patch
 
 import pytest
 
+from order.factories.order import OrderFactory
+from order.models.order import Order
+from order.signals import order_confirmed
 from product.factories.product import ProductFactory
 from product.models import ProductRelation
 
@@ -40,10 +43,6 @@ def test_visit_counters_do_not():
 
 
 def test_a_confirmed_order_schedules_attach_attribution():
-    from order.factories.order import OrderFactory
-    from order.models.order import Order
-    from order.signals import order_confirmed
-
     order = OrderFactory(num_order_items=0)
 
     with patch("recommendation.signals.dispatch_on_commit") as dispatch:

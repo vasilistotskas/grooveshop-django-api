@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db.models import OuterRef
 
@@ -9,9 +9,7 @@ from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
-
-if TYPE_CHECKING:
-    from typing import Self
+lazy from blog.models.post import BlogPost
 
 
 class BlogAuthorQuerySet(TranslatableOptimizedQuerySet):
@@ -47,8 +45,6 @@ class BlogAuthorQuerySet(TranslatableOptimizedQuerySet):
         read, so a list never ranks or filters by a number it does not
         display.
         """
-        from blog.models.post import BlogPost
-
         published = BlogPost.objects.published()
         return self.annotate(
             number_of_posts=subquery_count(

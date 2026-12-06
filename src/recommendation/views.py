@@ -53,6 +53,7 @@ from recommendation.serializers import (
     RecommendationQuerySerializer,
     RecommendationResponseSerializer,
 )
+from recommendation.tasks import record_recommendation_event
 from recommendation.throttles import RecommendationEventThrottle
 from tenant.celery import publish_or_drop
 from tenant.permissions import (
@@ -162,8 +163,6 @@ def recommendation_event(request):
     serializer = RecommendationEventRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     data = serializer.validated_data
-
-    from recommendation.tasks import record_recommendation_event
 
     # The cart is the identity an ``attach`` is later matched on: the
     # storefront proxy forwards the same X-Cart-Id the basket uses.

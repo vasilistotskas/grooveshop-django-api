@@ -9,8 +9,10 @@ a browser rendering an anonymous stranger's file in a staff session.
 from __future__ import annotations
 
 import hashlib
+import uuid as uuid_module
 
 import pytest
+from django.contrib import admin as django_admin
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
@@ -29,8 +31,6 @@ pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
 @pytest.fixture
 def contact_admin():
-    from django.contrib import admin as django_admin
-
     return ContactAdmin(Contact, django_admin.site)
 
 
@@ -131,8 +131,6 @@ class TestAttachmentDownloadView:
             )
 
     def test_an_unknown_id_is_a_404(self, contact_admin, private_tree):
-        import uuid as uuid_module
-
         with pytest.raises(Http404):
             contact_admin.attachment_download_view(
                 _request(_reader(can_view=True)), uuid_module.uuid4()

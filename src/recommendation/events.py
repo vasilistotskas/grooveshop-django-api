@@ -21,6 +21,7 @@ from typing import Any
 from django.conf import settings
 from django.db.models import Q
 
+from order.models.order import Order
 from recommendation.enum import AttachMatch, EventKind, StrategyCode, Surface
 from recommendation.models import RecommendationEvent
 
@@ -135,8 +136,6 @@ def record_attach_events(order_id: int) -> int:
     Idempotent: the unique constraint on (order, product, impression)
     makes a retried task a no-op. Returns the number of rows written.
     """
-    from order.models.order import Order
-
     # A full row, not ``.only()``: ``Order.__init__`` reads ``status`` to
     # track transitions, and a deferred field there re-fetches.
     order = Order.objects.filter(pk=order_id).first()

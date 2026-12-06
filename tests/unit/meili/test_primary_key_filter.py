@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pathlib
+import re
 from unittest.mock import MagicMock
 
 import pytest
@@ -108,9 +110,6 @@ def test_the_client_deletes_by_filter_never_by_ids():
 
 
 def test_no_code_deletes_by_ids():
-    import pathlib
-    import re
-
     root = pathlib.Path(__file__).resolve().parents[3]
     pattern = re.compile(r"delete_documents\(\s*+(?!filter=)\S")
     offenders = [

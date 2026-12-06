@@ -5,6 +5,7 @@ from __future__ import annotations
 from core import celery_app
 from core.cache.invalidation import mark_model_stale
 from core.monitored_task import MonitoredTask
+from shipping.models import ShippingProvider
 
 
 @celery_app.task(base=MonitoredTask)
@@ -18,6 +19,5 @@ def purge_carrier_gate_surfaces() -> None:
     ``ShippingProvider`` row's switch, so the surfaces that declare that
     row are the ones made stale.
     """
-    from shipping.models import ShippingProvider
 
     mark_model_stale(ShippingProvider)

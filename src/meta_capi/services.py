@@ -18,36 +18,34 @@ from __future__ import annotations
 import logging
 import time
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.conf import settings
+lazy from facebook_business.adobjects.serverside.action_source import (
+    ActionSource,
+)
+lazy from facebook_business.adobjects.serverside.content import Content
+lazy from facebook_business.adobjects.serverside.custom_data import CustomData
+lazy from facebook_business.adobjects.serverside.event import Event
+lazy from facebook_business.adobjects.serverside.user_data import UserData
 
 from core.store_settings import store_setting
 from core.utils.i18n import get_order_language
 from core.utils.tenant_urls import get_tenant_base_url, get_tenant_frontend_url
 from meta_capi.events import META_EVENT_ID_KEYS, ContentType, StandardEvent
+from order.models.order import Order
 from tenant.credentials import (
     tenant_meta_capi_access_token,
     tenant_meta_pixel_id,
 )
 from tenant.membership import bound_tenant
-
-if TYPE_CHECKING:
-    from facebook_business.adobjects.serverside.event import Event
-
-    from order.models.order import Order
-    from user.models.account import UserAccount
+from user.models.account import UserAccount
 
 logger = logging.getLogger(__name__)
 
 
 def _action_source_website():
     """Return the ``ActionSource.WEBSITE`` enum value.
-
-    Why a function and not a module-level constant: the SDK module
-    pulls in ``facebook_business`` which is a non-trivial import,
-    and we want ``services`` importable in test environments that
-    stub the SDK. Imported lazily inside ``_new_event``.
 
     Why an enum and not the string ``"website"``: ``facebook_business``
     25.0.1 tightened ``Event.action_source`` to require an
@@ -61,11 +59,6 @@ def _action_source_website():
     ``SYSTEM_GENERATED`` only for fully autonomous events with no
     user interaction (e.g. a renewal we triggered ourselves).
     """
-
-    from facebook_business.adobjects.serverside.action_source import (
-        ActionSource,
-    )
-
     return ActionSource.WEBSITE
 
 
@@ -161,8 +154,6 @@ def _build_user_data(order: Order) -> Any:
     so we pass raw values. fbp/fbc/UA/IP pass through unhashed —
     correct per Meta spec; hashing them would break attribution.
     """
-    from facebook_business.adobjects.serverside.user_data import UserData
-
     ctx = _meta_context(order)
 
     country_code = None
@@ -202,8 +193,6 @@ def _build_user_data(order: Order) -> Any:
 
 
 def _content_for_order_item(item: Any) -> Any:
-    from facebook_business.adobjects.serverside.content import Content
-
     return Content(
         product_id=str(item.product_id) if item.product_id else None,
         quantity=int(item.quantity or 0),
@@ -214,8 +203,6 @@ def _content_for_order_item(item: Any) -> Any:
 
 
 def _build_purchase_custom_data(order: Order) -> Any:
-    from facebook_business.adobjects.serverside.custom_data import CustomData
-
     items = list(order.items.all())
     contents = [_content_for_order_item(item) for item in items]
     content_ids = [str(item.product_id) for item in items if item.product_id]
@@ -243,8 +230,6 @@ def _build_purchase_custom_data(order: Order) -> Any:
 
 
 def _build_initiate_checkout_custom_data(order: Order) -> Any:
-    from facebook_business.adobjects.serverside.custom_data import CustomData
-
     items = list(order.items.all())
     contents = [_content_for_order_item(item) for item in items]
     content_ids = [str(item.product_id) for item in items if item.product_id]
@@ -300,8 +285,6 @@ def _build_initiate_checkout_custom_data(order: Order) -> Any:
 
 
 def _build_refund_custom_data(order: Order, amount: Decimal | None) -> Any:
-    from facebook_business.adobjects.serverside.custom_data import CustomData
-
     due = order.amount_due
     fallback = (
         _decimal_to_float(due.amount)
@@ -351,8 +334,6 @@ def _new_event(
     custom_data: Any | None,
     event_source_url: str,
 ) -> Event:
-    from facebook_business.adobjects.serverside.event import Event
-
     return Event(
         event_name=str(name),
         event_time=int(time.time()),
@@ -457,8 +438,6 @@ def build_complete_registration_event(
     pull from — the allauth signal handler is responsible for
     reading the request cookies/headers and passing them in.
     """
-    from facebook_business.adobjects.serverside.user_data import UserData
-
     user_data = UserData(
         email=(user.email or "").strip().lower() or None,
         external_id=str(user.id),

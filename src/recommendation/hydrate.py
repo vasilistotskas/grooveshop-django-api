@@ -15,6 +15,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from product.models import Product
+from product.serializers.product import ProductSerializer
 from recommendation.engine import Suggestion
 
 
@@ -29,9 +31,6 @@ def hydrate_pairs(
     """
     if not suggestions:
         return []
-
-    from product.models import Product
-    from product.serializers.product import ProductSerializer
 
     ids = [s.product_id for s in suggestions]
     by_id = {

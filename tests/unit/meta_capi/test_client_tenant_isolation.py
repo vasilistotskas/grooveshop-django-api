@@ -17,8 +17,6 @@ whichever tenant last dispatched.
 
 from __future__ import annotations
 
-import sys
-import types
 from unittest import mock
 
 import pytest
@@ -71,28 +69,19 @@ class _FakeEventRequest:
 
 @pytest.fixture
 def sdk_stubs(monkeypatch):
-    """Install fake facebook_business modules so the client's lazy
-    imports resolve to recording stubs, and clear the api cache."""
+    """Point the client's SDK names at recording stubs, and clear the
+    api cache."""
     _RecordingPixel.calls = []
     client_module._api_cache.clear()
 
-    def _install(path: str, **attrs):
-        mod = types.ModuleType(path)
-        for name, value in attrs.items():
-            setattr(mod, name, value)
-        monkeypatch.setitem(sys.modules, path, mod)
-        return mod
-
-    _install("facebook_business.api", FacebookAdsApi=_FakeApi)
-    _install("facebook_business.session", FacebookSession=_FakeSession)
-    _install("facebook_business.adobjects.adspixel", AdsPixel=_RecordingPixel)
-    _install(
-        "facebook_business.adobjects.serverside.event_request",
-        EventRequest=_FakeEventRequest,
-    )
-    _install(
-        "facebook_business.exceptions",
-        FacebookRequestError=type("FacebookRequestError", (Exception,), {}),
+    monkeypatch.setattr(client_module, "FacebookAdsApi", _FakeApi)
+    monkeypatch.setattr(client_module, "FacebookSession", _FakeSession)
+    monkeypatch.setattr(client_module, "AdsPixel", _RecordingPixel)
+    monkeypatch.setattr(client_module, "EventRequest", _FakeEventRequest)
+    monkeypatch.setattr(
+        client_module,
+        "FacebookRequestError",
+        type("FacebookRequestError", (Exception,), {}),
     )
     yield
 

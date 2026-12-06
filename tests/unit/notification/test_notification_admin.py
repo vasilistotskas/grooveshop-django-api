@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from unittest.mock import Mock
 
@@ -359,8 +360,6 @@ class NotificationAdminTestCase(TestCase):
         result = self.admin.timing_info(self.notification)
 
         self.assertTrue(len(result) > 0)
-        import re
-
         self.assertTrue(re.search(r"\d{2}/\d{2}", result))
 
         self.notification.expiry_date = timezone.now() - timedelta(days=1)

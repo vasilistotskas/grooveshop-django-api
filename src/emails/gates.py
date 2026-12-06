@@ -16,6 +16,8 @@ from django.core.exceptions import ImproperlyConfigured
 from django_stubs_ext import StrOrPromise
 
 from core.store_settings import declared_default, store_setting
+from scheduler.models import PeriodicTask
+from shipping.models import ShippingProvider
 from tenant.features import STORE_FEATURES, feature_on
 
 
@@ -67,8 +69,6 @@ class CarrierGate(Gate):
     carrier: str
 
     def is_open(self) -> bool:
-        from shipping.models import ShippingProvider
-
         return ShippingProvider.objects.filter(
             code=self.carrier, is_active=True
         ).exists()
@@ -82,6 +82,4 @@ class ScheduleGate(Gate):
     entry: str
 
     def is_open(self) -> bool:
-        from scheduler.models import PeriodicTask
-
         return PeriodicTask.objects.is_on(self.entry)

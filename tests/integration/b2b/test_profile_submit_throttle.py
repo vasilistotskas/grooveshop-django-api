@@ -15,6 +15,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 import pytest
+from django.core.cache import cache as default_cache
 from django.core.cache.backends.locmem import LocMemCache
 from django.urls import reverse
 from rest_framework import status
@@ -131,7 +132,6 @@ def test_budget_survives_a_foreign_cache_clear(
     up only in full runs and never on a rerun of the file, so the guard
     has to be explicit rather than left to scheduling luck.
     """
-    from django.core.cache import cache as default_cache
 
     client = APIClient()
     client.force_authenticate(user=UserAccountFactory())

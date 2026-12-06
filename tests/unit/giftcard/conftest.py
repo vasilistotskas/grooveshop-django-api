@@ -4,6 +4,14 @@ from unittest.mock import patch
 import pytest
 from djmoney.money import Money
 
+from giftcard.factories import GiftCardFactory
+from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
+from order.factories.item import OrderItemFactory
+from order.factories.order import OrderFactory
+from order.models.order import Order
+from product.factories.product import ProductFactory
+from vat.factories import VatFactory
+
 GIFT_CARD_SETTINGS = {
     "GIFT_CARDS_ENABLED": True,
     "GIFT_CARD_VALIDITY_DAYS": 1825,
@@ -30,11 +38,6 @@ def _order_of(total: str, *, gift_card: str):
     which *gift_card* was paid by gift card. The factory's random lines
     and shipping made the receipt hold less than a refund of the card
     value on some runs, and #530 rightly refuses that refund."""
-    from order.factories.item import OrderItemFactory
-    from order.factories.order import OrderFactory
-    from order.models.order import Order
-    from product.factories.product import ProductFactory
-    from vat.factories import VatFactory
 
     order = OrderFactory(num_order_items=0, gift_card_amount=_eur(gift_card))
     Order.objects.filter(pk=order.pk).update(
@@ -54,8 +57,6 @@ def _order_of(total: str, *, gift_card: str):
 @pytest.fixture
 def giftcard_order_settled_with_one_card(db):
     """A EUR 100 order that consumed EUR 60 of a single gift card."""
-    from giftcard.factories import GiftCardFactory
-    from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 
     order = _order_of("100.00", gift_card="60.00")
     card = GiftCardFactory(initial_value=Money(Decimal("60.00"), "EUR"))
@@ -72,8 +73,6 @@ def giftcard_order_settled_with_one_card(db):
 @pytest.fixture
 def giftcard_order_settled_with_two_cards(db):
     """EUR 40 of a EUR 100 order settled by two cards: EUR 30 and EUR 10."""
-    from giftcard.factories import GiftCardFactory
-    from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 
     order = _order_of("100.00", gift_card="40.00")
     first = GiftCardFactory(initial_value=Money(Decimal("30.00"), "EUR"))

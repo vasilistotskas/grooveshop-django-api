@@ -5,6 +5,11 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from contact.models import Contact, ContactAttachment, Feedback
+from contact.tasks import (
+    send_contact_notification_email_task,
+    send_feedback_notification_email_task,
+)
+from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +35,6 @@ def send_email_notification(sender, instance, created, **kwargs):
     if not created:
         return
 
-    from contact.tasks import send_contact_notification_email_task
-    from tenant.celery import dispatch_on_commit
-
     dispatch_on_commit(send_contact_notification_email_task, [instance.id])
 
 
@@ -52,9 +54,6 @@ def send_feedback_email_notification(sender, instance, created, **kwargs):
     """
     if not created:
         return
-
-    from contact.tasks import send_feedback_notification_email_task
-    from tenant.celery import dispatch_on_commit
 
     dispatch_on_commit(send_feedback_notification_email_task, [instance.id])
 

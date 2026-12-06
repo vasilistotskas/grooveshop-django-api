@@ -1,7 +1,10 @@
+import time
 from collections.abc import Iterable
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 from typing import Self
 
+from django.conf import settings as django_settings
+from django.db import connection
 from meilisearch.client import Client as _Client
 from meilisearch.models.task import Task
 from meilisearch.task import TaskInfo
@@ -73,18 +76,12 @@ class Client:
         # OFFLINE mode (tests/CI without a live engine): minting a
         # tenant token needs a key-metadata round trip — serve the
         # unscoped client instead of dialing a server that isn't there.
-        from django.conf import settings as django_settings
-
         if django_settings.MEILISEARCH.get("OFFLINE", False):
             return self.search_client
-
-        import time
 
         cached = self._tenant_search_clients.get(schema_name)
         if cached is not None and cached[1] > time.monotonic():
             return cached[0]
-
-        from datetime import datetime, timedelta
 
         if self._search_key_uid is None:
             # The /keys/{key} endpoint accepts the key value itself and
@@ -222,8 +219,6 @@ class Client:
         Every public search reads through it, so a store's queries run
         on a token that can only see that store's indexes.
         """
-        from django.db import connection
-
         return self.search_client_for_schema(
             getattr(connection, "schema_name", "public")
         )
@@ -256,8 +251,6 @@ class Client:
     def _task_timeout_ms(timeout_in_ms: int | None) -> int:
         if timeout_in_ms is not None:
             return timeout_in_ms
-        from django.conf import settings as django_settings
-
         return django_settings.MEILISEARCH["TASK_TIMEOUT_MS"]
 
     def get_indexes(self) -> list:
@@ -349,8 +342,6 @@ class Client:
     def _settings_task_timeout_ms() -> int:
         """How long a settings task may take: a filterable or sortable
         change reindexes every document of the index."""
-        from django.conf import settings as django_settings
-
         return django_settings.MEILISEARCH["SETTINGS_TASK_TIMEOUT_MS"]
 
     def _handle_sync(

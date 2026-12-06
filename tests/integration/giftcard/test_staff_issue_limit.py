@@ -13,6 +13,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
 from django.contrib.admin.models import LogEntry
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages import get_messages
@@ -151,8 +152,6 @@ class TestWhoMayExceedTheLimit:
             assert not GiftCardService.over_staff_limit(user, Decimal(100000))
 
     def test_the_default_is_declared_for_every_store(self):
-        from django.conf import settings
-
         [entry] = [
             e for e in settings.EXTRA_SETTINGS_DEFAULTS if e["name"] == SETTING
         ]

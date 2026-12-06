@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.conf import settings as django_settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -9,6 +10,7 @@ from simple_history.models import HistoricalRecords
 
 from core.models import TimeStampMixinModel
 from shipping.enum import ShippingKind
+from tenant.membership import bound_tenant
 from tenant.staff_actors import history_user_getter, history_user_setter
 
 
@@ -177,10 +179,6 @@ class ShippingRate(TimeStampMixinModel):
             errors.setdefault("price", []).append(
                 str(_("Price cannot be negative."))
             )
-
-        from django.conf import settings as django_settings
-
-        from tenant.membership import bound_tenant
 
         tenant_currency = getattr(
             bound_tenant(), "default_currency", None

@@ -23,6 +23,7 @@ from recommendation.tasks import (
     recompute_all_candidates,
     recompute_candidates_for_product,
 )
+from tenant import tasks as tenant_tasks
 from tests.utils.store_settings import switch_store_settings
 
 pytestmark = pytest.mark.django_db
@@ -116,8 +117,6 @@ def test_nothing_is_computed_while_the_store_shows_no_suggestions():
 
 
 def test_the_nightly_pass_is_scheduled_for_every_store():
-    from tenant import tasks as tenant_tasks
-
     entry = settings.CELERY_BEAT_SCHEDULE["recompute-recommendation-candidates"]
     assert (
         entry["task"]

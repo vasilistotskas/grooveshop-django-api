@@ -9,6 +9,7 @@ from simple_history.models import HistoricalRecords
 
 from core.models import TimeStampMixinModel
 from tenant.staff_actors import history_user_getter, history_user_setter
+lazy from shipping.zones import zone_errors
 
 if TYPE_CHECKING:
     from region.models import Region
@@ -123,7 +124,6 @@ class ShippingZone(TimeStampMixinModel):
         (``shipping.zones.zone_errors``): emptied, the zone would be a
         second base zone of its country.
         """
-        from shipping.zones import zone_errors
 
         regions = list(regions)
         if errors := zone_errors(

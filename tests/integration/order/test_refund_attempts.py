@@ -243,9 +243,9 @@ class TestARepeatReusesTheAttempt:
         assert len(stripe_api.created) == 1
         assert order.refund_attempts.count() == 1
 
-    def test_a_provider_without_idempotency_is_never_asked_twice(self):
-        """Viva takes no idempotency key: a lost answer cannot be told from
-        a refund never made, so the retry waits for the 1797 webhook."""
+    def test_a_viva_refund_whose_answer_was_lost_resumes_under_its_key(self):
+        """Viva honours ``idempotencyKey``: the retry asks again under the
+        attempt's key, gets the refund already made, and books it once."""
         order = _viva_order()
         api = FakeVivaApi(captured=100.0)
         with (
@@ -257,16 +257,16 @@ class TestARepeatReusesTheAttempt:
             with pytest.raises(RuntimeError):
                 RefundService.refund_order(order, amount=_eur("40.00"))
 
-        def cancels() -> int:
-            return sum(1 for r in api.sent if r.method == "DELETE")
+        with api:
+            result = RefundService.refund_order(order, amount=_eur("40.00"))
 
-        assert cancels() == 1
-
-        with api, pytest.raises(PaymentError) as excinfo:
-            RefundService.refund_order(order, amount=_eur("40.00"))
-
-        assert "result is not known yet" in str(excinfo.value)
-        assert cancels() == 1
+        keys = [api.query(d)["idempotencyKey"] for d in api.deletes]
+        assert len(keys) == 2
+        assert keys[0] == keys[1]
+        assert len(api.refunds_made) == 1
+        assert result.refunded == _eur("40.00")
+        assert order.refund_attempts.count() == 1
+        assert _rows(order).count() == 1
 
 
 class TestTheWebhookBeatsTheRecord:

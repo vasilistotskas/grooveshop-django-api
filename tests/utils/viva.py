@@ -283,6 +283,10 @@ class FakeVivaApi:
         by_order_code: dict[str, tuple[int, Any]] | None = None,
     ):
         self.cancel = cancel
+        #: What Cancel Transaction answered each ``idempotencyKey``: Viva
+        #: answers a repeated key with its first answer and makes no second
+        #: reversal (measured in its demo environment, 2026-12-06).
+        self.refunds_made: dict[str, tuple[int, Any]] = {}
         #: ``GET /api/transactions/?ordercode=`` answers, per order code.
         self.by_order_code = by_order_code or {}
         self.retrieve = retrieve or (
@@ -342,7 +346,10 @@ class FakeVivaApi:
                 ),
             )
         if request.method == "DELETE" and path.startswith("/api/transactions/"):
-            return _response(request, *self.cancel)
+            [key] = self.query(request)["idempotencyKey"]
+            return _response(
+                request, *self.refunds_made.setdefault(key, self.cancel)
+            )
         raise AssertionError(
             f"Unexpected Viva request: {request.method} {path}"
         )

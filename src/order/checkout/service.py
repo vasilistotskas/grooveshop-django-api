@@ -68,7 +68,6 @@ from order.models.order import (
     Order,
 )
 from order.models.stock_reservation import StockReservation
-from order.payments.service import PaymentSettlementService
 from order.vat_snapshot import write_vat_lines
 from pay_way.enum.settlement import PaySettlement
 from promotion.coupons import CouponService
@@ -1281,7 +1280,7 @@ class CheckoutService:
                 PaySettlement(pay_way.settlement) != PaySettlement.ONLINE
                 or fully_covered
             ):
-                PaymentSettlementService._dispatch_shipment_creation_task(order)
+                ShippingService.dispatch_create_shipment_task(order)
 
             # Step 9: Return order in PENDING status
             logger.info(

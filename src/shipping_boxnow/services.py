@@ -30,7 +30,7 @@ from order.exceptions import InvalidStatusTransitionError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.order import Order
-from order.payments.service import PaymentSettlementService
+from order.payments.offline_settlement import OfflineSettlementService
 from order.signals import order_paid
 from order.storefront_links import account_order_path
 from shipping import alerts as shipping_alerts
@@ -3361,7 +3361,7 @@ class BoxNowService:
         # The status flip and the ledger row are one atomic step under the
         # order lock (``settle_cod_payment``); ``order_paid`` is only sent
         # by the call that settled it.
-        if not PaymentSettlementService.settle_cod_payment(
+        if not OfflineSettlementService.settle_cod_payment(
             order,
             amount=shipment.amount_to_be_collected,
             provider=_COD_PAYMENT_METHOD,

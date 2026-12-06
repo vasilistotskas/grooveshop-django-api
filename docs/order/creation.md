@@ -498,9 +498,9 @@ caller:
     earlier order in the same step (supersede) waits for a verified way to
     close its payment link first.
 - For **COD/offline**: dispatches courier task via
-  `_dispatch_shipment_creation_task` immediately. The
+  `ShippingService.dispatch_create_shipment_task` immediately. The
   dispatch is wrapped in `transaction.on_commit` inside
-  `ShippingService.dispatch_create_shipment_task` so the worker
+  that method so the worker
   only sees the order after the create transaction commits.
 - For **online (Viva, Stripe)**: skips the immediate dispatch — the
   provider's webhook handler does it after the payment confirms.

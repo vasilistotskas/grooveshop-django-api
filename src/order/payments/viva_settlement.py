@@ -191,11 +191,11 @@ def flag_amount_mismatch(
 ) -> None:
     """Record a verified transaction that cannot be booked (no currency, no
     readable positive amount), and page staff
-    (``PaymentSettlementService.flag_payment_mismatch``)."""
+    (``PaymentReviewService.flag_payment_mismatch``)."""
     from order.payments.payment import VivaWalletPaymentProvider
-    from order.payments.service import PaymentSettlementService
+    from order.payments.payment_review import PaymentReviewService
 
-    PaymentSettlementService.flag_payment_mismatch(
+    PaymentReviewService.flag_payment_mismatch(
         order,
         payment_id=str(transaction_id),
         provider=VivaWalletPaymentProvider.code,
@@ -675,13 +675,13 @@ def _flag_for_review(order: Order, charge: LandedCharge) -> None:
     """Put *order* on the store's review worklist for *charge*, a payment
     Viva took that settled nothing (refunded or disputed before any
     webhook reached the order, or refused by the payment checks): what is
-    held is the store's to reconcile (``PaymentSettlementService.flag_payment_mismatch``,
+    held is the store's to reconcile (``PaymentReviewService.flag_payment_mismatch``,
     which flags a payment once). Under the order's lock: an order paid or
     moved on meanwhile is left as it is."""
     from djmoney.money import Money
 
     from order.payments.payment import VivaWalletPaymentProvider
-    from order.payments.service import PaymentSettlementService
+    from order.payments.payment_review import PaymentReviewService
 
     with transaction.atomic():
         locked = Order.objects.select_for_update().get(pk=order.pk)
@@ -691,7 +691,7 @@ def _flag_for_review(order: Order, charge: LandedCharge) -> None:
         ):
             return
         expected = locked.calculate_order_total_amount()
-        PaymentSettlementService.flag_payment_mismatch(
+        PaymentReviewService.flag_payment_mismatch(
             locked,
             payment_id=charge.transaction_id,
             provider=VivaWalletPaymentProvider.code,

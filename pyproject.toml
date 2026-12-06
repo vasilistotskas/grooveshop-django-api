@@ -793,6 +793,10 @@ source_modules = [
     "order.checkout.legal_acceptance",
     "order.checkout.service",
     "order.lifecycle.service",
+    "order.lifecycle.tracking",
+    "order.payments.offline_settlement",
+    "order.payments.payment_poll",
+    "order.payments.payment_review",
     "order.payments.service",
     "order.refunds.service",
 ]

@@ -27,7 +27,7 @@ from emails.models import EmailSwitch
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
-from order.payments.service import PaymentSettlementService
+from order.payments.payment_review import PaymentReviewService
 from pay_way.factories import PayWayFactory
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
@@ -297,7 +297,7 @@ class TestCanceledStillPaid:
         assert _counts()["canceled_still_paid"] == 0
 
         EmailSwitch.objects.create(type_key="ops.payment_after_cancel")
-        PaymentSettlementService.record_payment_after_cancel(
+        PaymentReviewService.record_payment_after_cancel(
             order, payment_id="pi_late", payment_method="stripe"
         )
 

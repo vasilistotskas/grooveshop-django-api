@@ -33,6 +33,7 @@ from order.models.payment_transaction import PaymentTransaction
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.payment_poll import PaymentPollService
 from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_checkout_session
 from order.payments.viva_settlement import (
@@ -395,7 +396,7 @@ class TestAPaidOrderLeftUnconfirmedHealsItself:
                 return_value=provider,
             ):
                 for _ in range(2):
-                    PaymentSettlementService.get_payment_status(
+                    PaymentPollService.get_payment_status(
                         Order.objects.get(pk=order.pk)
                     )
 

@@ -4400,7 +4400,9 @@ class AcsService:
         accounting matches the lifecycle.
         """
         from order.lifecycle.service import OrderLifecycleService
-        from order.payments.service import PaymentSettlementService
+        from order.payments.offline_settlement import (
+            OfflineSettlementService,
+        )
         from order.signals import order_paid
 
         order = getattr(shipment, "order", None)
@@ -4409,7 +4411,7 @@ class AcsService:
         # The status flip and the ledger row are one atomic step under the
         # order lock (``settle_cod_payment``); what follows is only run by
         # the call that settled it.
-        if not PaymentSettlementService.settle_cod_payment(
+        if not OfflineSettlementService.settle_cod_payment(
             order,
             amount=shipment.cod_amount,
             provider=_COD_PAYMENT_METHOD,

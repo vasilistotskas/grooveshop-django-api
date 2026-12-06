@@ -1595,9 +1595,7 @@ class OrderViewSet(BaseModelViewSet):
         is_admin = is_store_staff(user)
 
         request_serializer_class = self.get_request_serializer()
-        request_serializer = request_serializer_class(
-            data=request.data if request.data else {}
-        )
+        request_serializer = request_serializer_class(data=request.data)
         request_serializer.is_valid(raise_exception=True)
 
         validated_data = request_serializer.validated_data
@@ -2291,9 +2289,7 @@ class OrderViewSet(BaseModelViewSet):
         order = self.get_object()
 
         request_serializer_class = self.get_request_serializer()
-        request_serializer = request_serializer_class(
-            data=request.data if request.data else {}
-        )
+        request_serializer = request_serializer_class(data=request.data)
         request_serializer.is_valid(raise_exception=True)
         reason: str = request_serializer.validated_data.get("reason", "")
 

@@ -3,6 +3,138 @@
 
 
 
+## v3.292.2 (2026-12-06)
+
+### Bug fixes
+
+* fix(builder): the review summary refuses a language the store does not serve (#943) ([`55b9a85`](https://github.com/vasilistotskas/grooveshop-django-api/commit/55b9a859b9a9583824037c86eaf6574d45b232f5))
+
+* fix(builder): the review summary refuses a language the store does not serve
+
+A locale filter on the review summary resolved through resolve_locale, which turns any unknown code into the default language, so locale=de or en-US answered Greek-only totals as if they were that language. The route now answers 400 invalid_review_summary with param locale for a code the store does not serve (Tenant.served_locales); omitted or blank still means every language. ([`55b9a85`](https://github.com/vasilistotskas/grooveshop-django-api/commit/55b9a859b9a9583824037c86eaf6574d45b232f5))
+
+### Documentation
+
+* docs(builder): the brain search falls back to the platform language
+
+The locale row claimed the store's default language; the code uses
+PARLER_DEFAULT_LANGUAGE_CODE. Correct the page and link the issue that
+moves every builder read to the store's own default (#946). ([`55b9a85`](https://github.com/vasilistotskas/grooveshop-django-api/commit/55b9a859b9a9583824037c86eaf6574d45b232f5))
+
+### Refactoring
+
+* refactor(giftcard,promotion,b2b,meili,recommendation,page_config,notification,blog,contact,emails,meta_capi,shipping,search,pay_way): imports at the top of the module (#941) ([`8ac1add`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac1addf3ec62efde9075b8346d69ee7010da158))
+
+* refactor(giftcard,promotion,b2b): imports at the top of the module
+
+Move every function-local import in giftcard, promotion and b2b (source and tests) to module level and remove the three apps' PLC0415 per-file ignores from pyproject.toml. apps.py keeps its ready() imports and its own ignore.
+
+Cycles broken (all at import time only, the direction is right):
+- giftcard.services -> giftcard.tasks -> giftcard.services: a service dispatches the tasks, a task calls the service.
+- promotion.offer_sync -> promotion.tasks -> promotion.offer_sync: the sync queues the reindex task, the task drains the sync.
+
+Lazy imports:
+- src/giftcard/services.py: lazy from giftcard import tasks (the cycle above).
+- src/promotion/offer_sync.py: lazy from promotion.tasks import reindex_offer_products_task (the cycle above).
+- src/promotion/engine/benefits.py: lazy from product.models.product import Product (was under TYPE_CHECKING, annotation only).
+- src/promotion/engine/results.py: lazy from product.models.product import Product (was under TYPE_CHECKING; dataclass annotation only, strings under PEP 563).
+- src/promotion/engine/evaluation.py: lazy from cart.models import CartItem (was under TYPE_CHECKING, annotation only).
+The other TYPE_CHECKING blocks in these apps (b2b.emails, giftcard.emails) became eager imports: their names are now used at runtime.
+
+Consumers that call through a module so a patch of the source reaches them: giftcard.services (emails.send), giftcard.views (order.payments.payment), giftcard.admin (giftcard.tasks), promotion.tasks (promotion.offer_sync), promotion.offer_sync (product.signals).
+
+Part of #595. ([`8ac1add`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac1addf3ec62efde9075b8346d69ee7010da158))
+
+* refactor(meili,recommendation,page_config,notification): imports at the top of the module
+
+Move all 113 function-local imports (PLC0415) and 7 TYPE_CHECKING blocks in meili, recommendation, page_config, and notification (source and tests) to module level, and remove their PLC0415 per-file ignores from pyproject.toml.
+
+Cycles broken:
+- src/recommendation/models.py: import get_strategy from recommendation.strategies.base instead of recommendation.strategies so loading models does not eagerly import all concrete strategies and their product/order models during Django startup.
+
+Lazy imports:
+- src/meili/__init__.py: lazy from meili.models import IndexMixin and lazy from meili.querysets import IndexQuerySet (replaces _LAZY_IMPORTS/__getattr__) — avoids AppRegistryNotReady when Django imports meili before apps are ready.
+- src/meili/querysets.py: lazy from meili.models import IndexMixin — breaks the import-time cycle meili.models -> meili.querysets -> meili.models.
+
+Patch-seam adjustments and baseline:
+- src/meili/tasks.py: import the meili._client module and access _client.client so existing patches on meili._client.client continue to reach tasks.
+- src/recommendation/admin.py and src/recommendation/management/commands/backfill_recommendation_slots.py: import the recommendation.presets module and call presets.seed_recommendation_slots so patches on recommendation.presets.seed_recommendation_slots reach their consumers; removed the obsolete baseline entry for tests/unit/core/management/test_backfills_reach_suspended_stores.py from tests/unit/core/test_patch_targets_reach_their_consumers.py.
+
+Part of #595. ([`8ac1add`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac1addf3ec62efde9075b8346d69ee7010da158))
+
+* refactor(shipping,search,pay_way): imports at the top of the module
+
+Move all 157 function-local imports in shipping, search and pay_way
+(source and tests) to module level and delete their PLC0415 per-file
+ignores from pyproject.toml.
+
+Cycles: one, shipping.models.zone -> shipping.zones -> shipping.models.
+
+Lazy imports:
+- src/shipping/models/zone.py: lazy from shipping.zones import
+  zone_errors. ShippingZone.set_regions calls the zone rules that live
+  beside the zone resolution in shipping.zones, which imports the
+  models at its top; the cycle bites only while the modules import.
+
+Retargeted patches: none (the patch-target guard passed with no new
+offenders and no obsolete baseline entries).
+
+Part of #595. ([`8ac1add`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac1addf3ec62efde9075b8346d69ee7010da158))
+
+* refactor(blog,contact,emails,meta_capi): imports at the top of the module
+
+Move all 126 function-local imports and the TYPE_CHECKING blocks in blog,
+contact, emails and meta_capi (source and tests) to module level, and remove
+their PLC0415 per-file ignores from pyproject.toml.
+
+Cycles broken: none (no inverted dependency directions found).
+
+Lazy imports:
+- src/blog/managers/{author,category,comment,post,tag}.py: lazy from
+  blog.models.<module> import <Model> - breaks the import-time cycle
+  blog.models.<module> -> blog.managers.<module> -> blog.models.<module>.
+- src/blog/serializers/author.py: lazy from blog.serializers.post import
+  BlogPostSerializer - breaks the import-time cycle between the author and
+  post serializers (post embeds the author detail, the author lists posts).
+- src/contact/storage.py: lazy from contact.models import ContactAttachment -
+  replaces the TYPE_CHECKING block (annotation only) and breaks the cycle
+  contact.models -> contact.storage -> contact.models.
+
+Module-import seams:
+- src/blog/signals.py: from meili import tasks as meili_tasks - keeps
+  module-attribute lookup so patches on meili.tasks.index_document_task
+  (product tests) still reach this consumer.
+
+Retargeted patches:
+- tests/unit/blog/test_signals.py: blog.tasks.notify_comment_liked_task ->
+  blog.signals.notify_comment_liked_task.
+- tests/unit/contact/test_attachment_tasks.py: contact.scanners.get_scanner ->
+  contact.tasks.get_scanner.
+- tests/unit/contact/test_attachment_api.py: tenant.celery.dispatch_on_commit ->
+  contact.signals.dispatch_on_commit (baseline entry removed).
+- tests/unit/meta_capi/test_client_tenant_isolation.py: the facebook_business
+  stubs are set on meta_capi.client instead of sys.modules.
+
+The facebook_business SDK is now imported at module level in meta_capi.client
+and meta_capi.services (about 60 ms at first import).
+
+Part of #595. ([`8ac1add`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac1addf3ec62efde9075b8346d69ee7010da158))
+
+* refactor(meta_capi): load the Meta SDK on first use ([`8ac1add`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac1addf3ec62efde9075b8346d69ee7010da158))
+
+* refactor(shipping): read the cache through its module, as the pickup tests replace it ([`8ac1add`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac1addf3ec62efde9075b8346d69ee7010da158))
+
+### Testing
+
+* test(promotion): patch the plan check where the engine looks it up
+
+The gift parcel fixture patched tenant.membership.tenant_plan_allows,
+which promotion.engine.evaluation now imports at module level, so the
+patch no longer reached it. Patch the consumer instead and drop the
+guard baseline entry it fixes.
+
+Part of #595. ([`8ac1add`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac1addf3ec62efde9075b8346d69ee7010da158))
+
 ## v3.292.1 (2026-12-06)
 
 ### Bug fixes

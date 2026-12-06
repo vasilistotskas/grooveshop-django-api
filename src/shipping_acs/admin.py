@@ -523,6 +523,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
     actions_row = ["repoll_tracking", "issue_voucher_now"]
     actions_detail = [
         "adopt_voucher",
+        "replace_voucher",
         "request_voucher_again",
         "close_voucher_request",
         "record_cod_received_outside_acs",
@@ -924,6 +925,61 @@ class AcsShipmentAdmin(BaseModelAdmin):
                 request,
                 _("Voucher %(voucher)s adopted.")
                 % {"voucher": form.cleaned_data["voucher_no"]},
+                messages.SUCCESS,
+            )
+        return self._back_to_shipment(object_id)
+
+    @action(
+        description=_("Replace with a portal voucher"),
+        permissions=["change"],
+        icon="swap_horiz",
+        dialog=ActionDialog(
+            title=_("Replace with a portal voucher"),
+            description=_(
+                "Use when staff shipped the parcel under a voucher made in "
+                "the ACS portal instead of the voucher this shipment holds. "
+                "The shipment switches to the portal voucher and asks ACS to "
+                "delete our unused voucher; if ACS does not, it is listed "
+                "among the vouchers matching no order. Allowed only while our "
+                "voucher is unused (on no pickup list and with no tracking "
+                "movement yet)."
+            ),
+            form_class=AdoptVoucherForm,
+        ),
+    )
+    def replace_voucher(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        from shipping_acs.exceptions import AcsError
+        from shipping_acs.services import AcsService
+
+        shipment = AcsShipment.objects.get(pk=object_id)
+        try:
+            replaced = AcsService.replace_voucher(
+                shipment,
+                form.cleaned_data["voucher_no"],
+                user=request.user,
+                confirmed_by_hand=form.cleaned_data["confirmed_by_hand"],
+            )
+        except AcsError as exc:
+            self.message_user(request, str(exc), messages.ERROR)
+        else:
+            replaced_history = (replaced.metadata or {}).get(
+                "replaced_vouchers"
+            ) or []
+            last_replaced = (
+                replaced_history[-1]
+                if replaced_history and isinstance(replaced_history[-1], dict)
+                else {}
+            )
+            old_voucher = last_replaced.get("voucher_no") or ""
+            self.message_user(
+                request,
+                _("Voucher %(old)s replaced with %(new)s.")
+                % {
+                    "old": old_voucher,
+                    "new": replaced.voucher_no,
+                },
                 messages.SUCCESS,
             )
         return self._back_to_shipment(object_id)

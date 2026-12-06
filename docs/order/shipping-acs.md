@@ -218,7 +218,10 @@ and says which file holds each § number used here.
 - Polling: `poll_shipment_tracking` runs in two phases (read,
   no lock; API call, no transaction; persist under the order's and the
   shipment's row locks) — survives slow ACS responses without
-  losing `last_polled_at`. The persist writes the order (a status
+  losing `last_polled_at`. If `voucher_no` changed while the ACS calls
+  were in flight (a replace, a re-mint), the persist skips the write and
+  returns the fresh row so an old voucher's answer never lands on the new
+  one. The persist writes the order (a status
   change, or the cancel of an order whose shipment was canceled before
   it left), so it locks the order first
   (`shipping.locks.lock_with_order`, [§5](shipping.md)): locking the
@@ -243,6 +246,65 @@ and says which file holds each § number used here.
   shipment's lock, `ACS_Delete_Voucher` with no transaction, save) and
   locks the shipment alone. An order cancel calls it after its own
   transaction has committed ([§7.1.2](cancel.md)).
+- **Replace with a portal voucher** (`AcsService.replace_voucher`, admin
+  detail action **Replace with a portal voucher**): use when store staff
+  shipped an order under a voucher they made by hand in the ACS portal
+  while the shipment already holds our unused voucher. Unlike **Cancel ACS
+  voucher**, it keeps the shipment live so tracking, delivery and COD
+  payout matching follow the portal voucher; unlike **Adopt ACS voucher**,
+  it serves a shipment that already has a voucher rather than a request of
+  unknown outcome.
+  - **Checks** (run before any ACS call and repeated under
+    `lock_with_order`): the shipment has a `voucher_no`, is not `CANCELED`,
+    is on no pickup list (`can_cancel_voucher`), and is still unused
+    (`shipment_state` is `NEW` and `last_event_at` is `None`, so a parcel
+    collected under a portal pickup list that moved at ACS is refused); the
+    order still needs a voucher (`needs_no_voucher` is false); no mint claim
+    (`mint_started_at`) or cancel claim (`cancel_started_at`) is in flight
+    (reusing `_MINT_CLAIM_TTL_SECONDS`); the portal number differs from
+    the shipment's own, was not already retired by this shipment
+    (`metadata["orphan_vouchers"]` or `metadata["replaced_vouchers"]`), and
+    belongs to no other shipment (`_refuse_a_voucher_held_elsewhere`); and
+    `_confirm_voucher_at_acs` confirms it as this order's (by ACS tracking
+    summary recipient match with no other waiting or unpicked `NEW` /
+    `PENDING_CREATION` shipment sharing that recipient, or by staff's
+    written hand confirmation).
+  - **Order of steps and why (swap first, then delete)**:
+    1. Run the checks, then outside any transaction call
+       `_confirm_voucher_at_acs` and fetch multipart children when
+       `item_quantity > 1`.
+    2. Under `lock_with_order`, refuse if `voucher_no` changed since step 1,
+       repeat every check, switch `voucher_no` (and `multipart_vouchers`)
+       to the portal number with state `NEW`, reset `last_polled_at`,
+       `next_poll_at`, `tracking_unknown_since` (`None`) and
+       `stale_alert_sent` (`False`) so the new voucher starts on a fresh
+       poll schedule with its stale alert armed, append our replaced number
+       to `metadata["orphan_vouchers"]`, append a record to
+       `metadata["replaced_vouchers"]` (`voucher_no`, its
+       `multipart_vouchers`, `replaced_at`, `replaced_by_id`,
+       `confirmed_by`), settle open unrecognised rows for the portal number
+       and its children as `ADOPTED`, write an `OrderHistory` note naming
+       both numbers (and any hand confirmation), call
+       `Order.add_tracking_info(portal_number, "acs")`, and commit
+       (catching `IntegrityError` as the same refusal).
+    3. After the commit, ask ACS to delete our replaced voucher through
+       `_delete_unused_voucher` (passing the replaced voucher's
+       `Pickup_Date` from `metadata["create_request"]`, today if absent).
+       Swapping first keeps every ACS call outside a database transaction
+       and ensures the shipment records the parcel's real voucher even if
+       ACS refuses the delete.
+  - **Concurrent pickup-list linking**: `_link_pickup_list` re-checks under
+    `select_for_update` both `pickup_list__isnull=True` and (when ACS
+    reported the manifest's vouchers) `voucher_no__in=listed_vouchers`, so
+    a replace that lands after candidate IDs are picked cannot leave the
+    shipment linked to the old voucher's manifest.
+  - **When ACS refuses the delete**: the replacement still stands, our
+    replaced number stays on `metadata["orphan_vouchers"]`, and
+    `_delete_unused_voucher` records it as an open `AcsUnrecognisedVoucher`
+    with source `REFUSED_DELETE` tied to the shipment for staff to clear
+    (reopening a row previously resolved as `CHECKED` or `ADOPTED`).
+    When ACS deletes it, our number comes off `orphan_vouchers` and stays
+    recorded in `metadata["replaced_vouchers"]`.
 - COD: `reconcile_cod_payouts` runs daily, upserts `AcsCodPayout`
   rows from the ACS COD beneficiary endpoint, and flips
   `Order.payment_status` for matched vouchers. **Wire schema**: the

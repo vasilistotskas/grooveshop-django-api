@@ -406,6 +406,7 @@ class TestStoreStaffStillWorkTheirShipments:
         "name",
         [
             "adopt_voucher",
+            "replace_voucher",
             "request_voucher_again",
             "close_voucher_request",
             "record_cod_received_outside_acs",
@@ -423,6 +424,69 @@ class TestStoreStaffStillWorkTheirShipments:
         )
 
         assert response.status_code == 200
+
+    def test_staff_replace_voucher_dialog_success_and_error(self, store):
+        shipment = AcsShipmentFactory(voucher_no="7000000010")
+        client = _signed_in(store_staff(store))
+        url = reverse(
+            "admin:shipping_acs_acsshipment_replace_voucher",
+            args=[shipment.pk],
+        )
+        replaced = AcsShipmentFactory.build(
+            voucher_no="7000000011",
+            metadata={"replaced_vouchers": [{"voucher_no": "7000000010"}]},
+        )
+
+        with patch(
+            "shipping_acs.services.AcsService.replace_voucher",
+            return_value=replaced,
+        ) as replace:
+            response = client.post(
+                url,
+                DIALOG
+                | {
+                    "voucher_no": "7000000011",
+                    "confirmed_by_hand": "Portal check",
+                },
+            )
+
+        assert response.status_code == 200
+        assert response["HX-Redirect"].endswith(
+            f"/shipping_acs/acsshipment/{shipment.pk}/change/"
+        )
+        replace.assert_called_once()
+        assert replace.call_args.args[1] == "7000000011"
+        assert replace.call_args.kwargs["confirmed_by_hand"] == "Portal check"
+        success_msgs = [
+            (m.level, str(m))
+            for m in messages.get_messages(response.wsgi_request)
+        ]
+        with translation.override(response.wsgi_request.LANGUAGE_CODE):
+            expected_success = translation.gettext(
+                "Voucher %(old)s replaced with %(new)s."
+            ) % {"old": "7000000010", "new": "7000000011"}
+        assert success_msgs == [(messages.SUCCESS, expected_success)]
+
+        from shipping_acs.exceptions import AcsVoucherResolutionError
+
+        with patch(
+            "shipping_acs.services.AcsService.replace_voucher",
+            side_effect=AcsVoucherResolutionError("Refused by rule"),
+        ):
+            error_response = client.post(
+                url,
+                DIALOG | {"voucher_no": "7000000011", "confirmed_by_hand": ""},
+            )
+
+        assert error_response.status_code == 200
+        assert error_response["HX-Redirect"].endswith(
+            f"/shipping_acs/acsshipment/{shipment.pk}/change/"
+        )
+        error_msgs = [
+            (m.level, str(m))
+            for m in messages.get_messages(error_response.wsgi_request)
+        ]
+        assert error_msgs[-1] == (messages.ERROR, "Refused by rule")
 
     def test_staff_retire_a_shipment(self, store):
         shipment = AcsShipmentFactory(voucher_no="7000000002")

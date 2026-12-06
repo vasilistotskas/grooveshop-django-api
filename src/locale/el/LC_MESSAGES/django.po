@@ -1078,6 +1078,9 @@ msgstr "Ένα αίτημα voucher για την παραγγελία #%(order_
 msgid "A voucher request is in progress and voucher %(voucher)s may be its answer. Try again in a few minutes."
 msgstr "Ένα αίτημα voucher βρίσκεται σε εξέλιξη και το voucher %(voucher)s μπορεί να είναι η απάντησή του. Δοκιμάστε ξανά σε λίγα λεπτά."
 
+msgid "A voucher request or cancellation for this shipment is already in progress. Try again in a few minutes."
+msgstr "Βρίσκεται ήδη σε εξέλιξη αίτημα ή ακύρωση voucher για αυτή την αποστολή. Δοκιμάστε ξανά σε λίγα λεπτά."
+
 msgid "A zone with no regions covers the whole country. A zone with regions covers only those, and its rates replace the whole-country zone's there: give the islands their own price, or no home-delivery rate to stop delivering there. Pickup-point rates belong to the whole-country zone: a pickup point has no region."
 msgstr "Μια ζώνη χωρίς περιφέρειες καλύπτει ολόκληρη τη χώρα. Μια ζώνη με περιφέρειες καλύπτει μόνο αυτές, και οι τιμές της αντικαθιστούν εκεί τις τιμές της ζώνης όλης της χώρας: δώστε στα νησιά δική τους τιμή, ή καμία τιμή παράδοσης στο σπίτι για να σταματήσετε τις αποστολές εκεί. Οι τιμές για σημεία παραλαβής ανήκουν στη ζώνη όλης της χώρας: ένα σημείο παραλαβής δεν έχει περιφέρεια."
 
@@ -1221,8 +1224,8 @@ msgid "ACS failure"
 msgstr "Σφάλμα της ACS"
 
 #, python-format
-msgid "ACS gives no recipient for voucher %(voucher)s, so nothing ties it to this order. If you checked in the ACS portal that it is this order's parcel, adopt it again and write how you confirmed it."
-msgstr "Η ACS δεν δίνει παραλήπτη για το voucher %(voucher)s, οπότε τίποτα δεν το συνδέει με αυτή την παραγγελία. Αν επιβεβαιώσατε στην πύλη της ACS ότι είναι το δέμα αυτής της παραγγελίας, υιοθετήστε το ξανά και γράψτε πώς το επιβεβαιώσατε."
+msgid "ACS gives no recipient for voucher %(voucher)s, so nothing ties it to this order. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
+msgstr "Η ACS δεν δίνει παραλήπτη για το voucher %(voucher)s, οπότε τίποτα δεν το συνδέει με αυτή την παραγγελία. Αν επιβεβαιώσατε στην πύλη της ACS ότι είναι το δέμα αυτής της παραγγελίας, δοκιμάστε ξανά και γράψτε πώς το επιβεβαιώσατε."
 
 msgid "ACS is asked again after"
 msgstr "Νέος έλεγχος της ACS μετά τις"
@@ -1261,8 +1264,8 @@ msgid "ACS refused"
 msgstr "Απόρριψη από την ACS"
 
 #, python-format
-msgid "ACS reports voucher %(voucher)s for “%(recipient)s”, which does not match the recipient the voucher request sent. If you checked in the ACS portal that it is this order's parcel, adopt it again and write how you confirmed it."
-msgstr "Η ACS αναφέρει το voucher %(voucher)s για «%(recipient)s», που δεν ταιριάζει με τον παραλήπτη που έστειλε το αίτημα voucher. Αν επιβεβαιώσατε στην πύλη της ACS ότι είναι το δέμα αυτής της παραγγελίας, υιοθετήστε το ξανά και γράψτε πώς το επιβεβαιώσατε."
+msgid "ACS reports voucher %(voucher)s for “%(recipient)s”, which does not match the recipient the voucher request sent. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
+msgstr "Η ACS αναφέρει το voucher %(voucher)s για «%(recipient)s», που δεν ταιριάζει με τον παραλήπτη που έστειλε το αίτημα voucher. Αν επιβεβαιώσατε στην πύλη της ACS ότι είναι το δέμα αυτής της παραγγελίας, δοκιμάστε ξανά και γράψτε πώς το επιβεβαιώσατε."
 
 msgid "ACS shipment"
 msgstr "Αποστολή ACS"
@@ -5008,6 +5011,9 @@ msgstr "Εισαγάγετε το όνομα host χωρίς τελεία στο
 
 msgid "Enter the model ID exactly as the provider names it, without spaces or a URL."
 msgstr "Εισαγάγετε το αναγνωριστικό του μοντέλου ακριβώς όπως το ονομάζει ο πάροχος, χωρίς κενά ή διεύθυνση URL."
+
+msgid "Enter the portal voucher number."
+msgstr "Εισαγάγετε τον αριθμό του voucher από την πύλη της ACS."
 
 msgid "Enter the provider's reference of the refund, or, for cash paid back, how it was paid back."
 msgstr "Εισαγάγετε την αναφορά της επιστροφής από τον πάροχο ή, για μετρητά που επιστράφηκαν, τον τρόπο επιστροφής."
@@ -10074,6 +10080,10 @@ msgid "Order #%(order)s is canceled or its payment was refunded in full — a vo
 msgstr "Η παραγγελία #%(order)s είναι ακυρωμένη ή η πληρωμή της επιστράφηκε ολόκληρη — ένα voucher θα έστελνε παραγγελία που δεν πληρώνει κανείς."
 
 #, python-format
+msgid "Order #%(order)s no longer needs a voucher (the order is canceled or refunded). Cancel the existing voucher instead."
+msgstr "Η παραγγελία #%(order)s δεν χρειάζεται πλέον voucher (η παραγγελία έχει ακυρωθεί ή επιστραφεί). Ακυρώστε το υπάρχον voucher αντ' αυτού."
+
+#, python-format
 msgid "Order #%(order)s no longer needs a voucher (the order or its shipment is canceled). Use “No voucher needed: close”; if ACS holds the lost voucher, delete it there."
 msgstr "Η παραγγελία #%(order)s δεν χρειάζεται πλέον voucher (η παραγγελία ή η αποστολή της έχει ακυρωθεί). Χρησιμοποιήστε την ενέργεια «Δεν χρειάζεται voucher: κλείσιμο»· αν η ACS έχει το χαμένο voucher, διαγράψτε το εκεί."
 
@@ -10252,8 +10262,8 @@ msgid "Order %(order_id)s: unexpected error (%(error)s) — check logs"
 msgstr "Παραγγελία %(order_id)s: μη αναμενόμενο σφάλμα (%(error)s) — ελέγξτε τα logs"
 
 #, python-format
-msgid "Order %(orders)s also waits for a voucher for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, adopt it again and write how you confirmed it."
-msgstr "Και η παραγγελία %(orders)s περιμένει voucher για τον ίδιο παραλήπτη, οπότε το όνομα δεν δείχνει σε ποια παραγγελία ανήκει το voucher %(voucher)s. Αν επιβεβαιώσατε στην πύλη της ACS ότι είναι το δέμα αυτής της παραγγελίας, υιοθετήστε το ξανά και γράψτε πώς το επιβεβαιώσατε."
+msgid "Order %(orders)s also has a shipment for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
+msgstr "Και η παραγγελία %(orders)s έχει αποστολή για τον ίδιο παραλήπτη, οπότε το όνομα δεν δείχνει σε ποια παραγγελία ανήκει το voucher %(voucher)s. Αν επιβεβαιώσατε στην πύλη της ACS ότι είναι το δέμα αυτής της παραγγελίας, δοκιμάστε ξανά και γράψτε πώς το επιβεβαιώσατε."
 
 msgid "Order & Locker"
 msgstr "Παραγγελία & Locker"
@@ -12493,6 +12503,9 @@ msgstr "Αναδιάταξη κατηγοριών"
 
 msgid "Reorder the items from a past order"
 msgstr "Επανάληψη παραγγελίας των ειδών από προηγούμενη παραγγελία"
+
+msgid "Replace with a portal voucher"
+msgstr "Αντικατάσταση με voucher της πύλης"
 
 msgid "Replacement for"
 msgstr "Αντικατάσταση για"
@@ -15574,6 +15587,9 @@ msgstr "Το κλειδί αποστολής της δικής σας ομάδα
 msgid "The shipment whose voucher request returned this voucher after another one was saved or the check was resolved, when ACS would not delete it."
 msgstr "Η αποστολή της οποίας το αίτημα voucher επέστρεψε αυτό το voucher αφού είχε αποθηκευτεί άλλο ή είχε διευθετηθεί ο έλεγχος, όταν η ACS δεν το διέγραψε."
 
+msgid "The shipment's voucher changed while you were replacing it; reload the page and try again."
+msgstr "Το voucher της αποστολής άλλαξε όσο το αντικαθιστούσατε· ανανεώστε τη σελίδα και δοκιμάστε ξανά."
+
 msgid "The shipping of this order was already refunded."
 msgstr "Τα μεταφορικά αυτής της παραγγελίας έχουν ήδη επιστραφεί."
 
@@ -15986,11 +16002,17 @@ msgstr "Αυτή η ρύθμιση είναι ίδια σε όλες τις γλ
 msgid "This shipment already has a BoxNow parcel."
 msgstr "Αυτή η αποστολή έχει ήδη δέμα BoxNow."
 
+msgid "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
+msgstr "Αυτή η αποστολή δεν έχει ακόμη voucher προς αντικατάσταση. Περιμένετε να εκδοθεί το voucher ή χρησιμοποιήστε την ενέργεια «Υιοθέτηση voucher ACS» αν το αίτημά του έχει άγνωστη έκβαση."
+
 msgid "This shipment is already being worked on. Try again in a few minutes."
 msgstr "Γίνεται ήδη εργασία σε αυτή την αποστολή. Δοκίμασε ξανά σε λίγα λεπτά."
 
 msgid "This shipment is already recorded as received outside ACS."
 msgstr "Αυτή η αποστολή έχει ήδη καταγραφεί ως εισπραγμένη εκτός ACS."
+
+msgid "This shipment is canceled, so its voucher cannot be replaced. Use “Issue ACS voucher now” if the order still needs a voucher."
+msgstr "Αυτή η αποστολή έχει ακυρωθεί, οπότε το voucher της δεν μπορεί να αντικατασταθεί. Χρησιμοποιήστε την ενέργεια «Έκδοση voucher ACS τώρα» αν η παραγγελία χρειάζεται ακόμη voucher."
 
 msgid "This shipping method does not deliver to the selected region."
 msgstr "Αυτή η μέθοδος αποστολής δεν παραδίδει στην επιλεγμένη περιφέρεια."
@@ -16761,6 +16783,9 @@ msgstr "Χρησιμοποιήστε τον κωδικό κατά την ολο�
 msgid "Use the original"
 msgstr "Χρήση του αρχικού"
 
+msgid "Use when staff shipped the parcel under a voucher made in the ACS portal instead of the voucher this shipment holds. The shipment switches to the portal voucher and asks ACS to delete our unused voucher; if ACS does not, it is listed among the vouchers matching no order. Allowed only while our voucher is unused (on no pickup list and with no tracking movement yet)."
+msgstr "Χρησιμοποιήστε το όταν το προσωπικό έστειλε το δέμα με voucher που εκδόθηκε στην πύλη της ACS αντί για το voucher αυτής της αποστολής. Η αποστολή αλλάζει στο voucher της πύλης και ζητά από την ACS να διαγράψει το αχρησιμοποίητο voucher μας· αν η ACS δεν το διαγράψει, εμφανίζεται στα voucher χωρίς αντίστοιχη παραγγελία. Επιτρέπεται μόνο όσο το voucher μας είναι αχρησιμοποίητο (δεν βρίσκεται σε λίστα παραλαβής και δεν έχει ακόμη κίνηση εντοπισμού)."
+
 msgid "Used Tags"
 msgstr "Χρησιμοποιημένες ετικέτες"
 
@@ -17169,6 +17194,10 @@ msgid "Voucher"
 msgstr "Voucher"
 
 #, python-format
+msgid "Voucher %(old)s replaced with %(new)s."
+msgstr "Το voucher %(old)s αντικαταστάθηκε με το %(new)s."
+
+#, python-format
 msgid "Voucher %(voucher)s adopted."
 msgstr "Το voucher %(voucher)s υιοθετήθηκε."
 
@@ -17177,12 +17206,24 @@ msgid "Voucher %(voucher)s already belongs to another shipment."
 msgstr "Το voucher %(voucher)s ανήκει ήδη σε άλλη αποστολή."
 
 #, python-format
+msgid "Voucher %(voucher)s has already moved at ACS, so it cannot be replaced. Contact ACS support if the parcel left under another voucher."
+msgstr "Το voucher %(voucher)s έχει ήδη κινηθεί στην ACS, οπότε δεν μπορεί να αντικατασταθεί. Επικοινωνήστε με την υποστήριξη της ACS αν το δέμα έφυγε με άλλο voucher."
+
+#, python-format
+msgid "Voucher %(voucher)s is already on a pickup list, so ACS can no longer delete it. Contact ACS support if the parcel left under another voucher."
+msgstr "Το voucher %(voucher)s βρίσκεται ήδη σε λίστα παραλαβής, οπότε η ACS δεν μπορεί πλέον να το διαγράψει. Επικοινωνήστε με την υποστήριξη της ACS αν το δέμα έφυγε με άλλο voucher."
+
+#, python-format
+msgid "Voucher %(voucher)s is already on this shipment. Enter the portal voucher number instead."
+msgstr "Το voucher %(voucher)s βρίσκεται ήδη σε αυτή την αποστολή. Εισαγάγετε τον αριθμό του voucher από την πύλη αντ' αυτού."
+
+#, python-format
 msgid "Voucher %(voucher)s is already resolved."
 msgstr "Το voucher %(voucher)s έχει ήδη διευθετηθεί."
 
 #, python-format
-msgid "Voucher %(voucher)s is our own unused voucher for this order that ACS would not delete, and ACS's tracking has nothing to compare. If the ACS portal shows it for this order, adopt it again and write how you confirmed it."
-msgstr "Το voucher %(voucher)s είναι δικό μας αχρησιμοποίητο voucher για αυτή την παραγγελία που η ACS δεν διέγραψε, και η παρακολούθηση της ACS δεν δίνει τίποτα για σύγκριση. Αν η πύλη της ACS το δείχνει για αυτή την παραγγελία, υιοθετήστε το ξανά και γράψτε πώς το επιβεβαιώσατε."
+msgid "Voucher %(voucher)s is our own unused voucher for this order that ACS would not delete, and ACS's tracking has nothing to compare. If the ACS portal shows it for this order, try again and write how you confirmed it."
+msgstr "Το voucher %(voucher)s είναι δικό μας αχρησιμοποίητο voucher για αυτή την παραγγελία που η ACS δεν διέγραψε, και η παρακολούθηση της ACS δεν δίνει τίποτα για σύγκριση. Αν η πύλη της ACS το δείχνει για αυτή την παραγγελία, δοκιμάστε ξανά και γράψτε πώς το επιβεβαιώσατε."
 
 #, python-format
 msgid "Voucher %(voucher)s marked as checked."
@@ -17195,6 +17236,10 @@ msgstr "Το voucher %(voucher)s μπορεί να είναι το χαμένο 
 #, python-format
 msgid "Voucher %(voucher)s now belongs to a shipment: cancel it from that shipment instead."
 msgstr "Το voucher %(voucher)s ανήκει πλέον σε αποστολή: ακυρώστε το από εκείνη την αποστολή."
+
+#, python-format
+msgid "Voucher %(voucher)s was already retired from this shipment and cannot be used again."
+msgstr "Το voucher %(voucher)s έχει ήδη αποσυρθεί από αυτή την αποστολή και δεν μπορεί να χρησιμοποιηθεί ξανά."
 
 #, python-format
 msgid "Voucher %(voucher)s was deleted at ACS."

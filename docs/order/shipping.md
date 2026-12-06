@@ -75,8 +75,8 @@ Rules both carriers share:
   inserts a row that references it) takes them through
   `shipping.locks.lock_with_order`, and nowhere else: the voucher and
   parcel creation's claim and save, the tracking poll, the BoxNow webhook
-  and settle sweep, ACS's adopt / request again / close and "COD received
-  outside ACS". A joined `select_for_update().select_related("order")`
+  and settle sweep, ACS's adopt / replace / request again / close and "COD
+  received outside ACS". A joined `select_for_update().select_related("order")`
   locks the shipment's row first, the opposite order, and two
   transactions that take the same rows in opposite orders wait on each
   other until PostgreSQL aborts one (#613: an ACS poll and a staff
@@ -101,6 +101,13 @@ Rules both carriers share:
   touched; ACS refuses a voucher already on an issued pickup list and the
   refusal is shown. "Issue ACS voucher now" then mints a fresh one
   (`reset_shipment_for_remint`).
+- **Replacing an ACS voucher with a portal voucher**: the voucher detail
+  page has "Replace with a portal voucher"
+  (`AcsShipmentAdmin.replace_voucher` → `AcsService.replace_voucher`). Use
+  when staff shipped the parcel under a voucher created in the ACS portal
+  while our unused voucher is still on no pickup list; it switches the
+  shipment to the portal voucher and then deletes our unused voucher at
+  ACS ([§5.1](shipping-acs.md)).
 
 ### 5.0 Shipping pricing: `ShippingRate`
 

@@ -1207,8 +1207,9 @@ def _order_vouchers(order_ids: list[int]) -> dict[int, set[str]]:
     """Every ACS voucher number each order ever had: the live one, its
     multipart children, those replaced by a re-mint
     (``previous_vouchers``), the unused ones of a lost answer
-    (``orphan_vouchers``) and one staff adopted (``adopted_voucher``). A
-    shipment not yet minted has none."""
+    (``orphan_vouchers``), one staff adopted (``adopted_voucher``) and
+    every one replaced with a portal voucher (``replaced_vouchers``, each
+    with its children). A shipment not yet minted has none."""
     from shipping_acs.models import AcsShipment
 
     vouchers: dict[int, set[str]] = {}
@@ -1228,6 +1229,14 @@ def _order_vouchers(order_ids: list[int]) -> dict[int, set[str]]:
         adopted = metadata.get("adopted_voucher")
         if isinstance(adopted, dict):
             numbers.append(adopted.get("voucher_no"))
+        replaced = metadata.get("replaced_vouchers")
+        if isinstance(replaced, list):
+            for entry in replaced:
+                if isinstance(entry, dict):
+                    numbers.append(entry.get("voucher_no"))
+                    children = entry.get("multipart_vouchers")
+                    if isinstance(children, list):
+                        numbers.extend(children)
         vouchers.setdefault(order_id, set()).update(
             str(number) for number in numbers if number
         )
@@ -1257,12 +1266,22 @@ def _orders_of_vouchers(vouchers: set[str]) -> set[int]:
         live.add(voucher)
     rest = sorted(vouchers - live)
     if rest:
+        replaced_q = Q()
+        for number in rest:
+            replaced_q |= Q(
+                metadata__replaced_vouchers__contains=[{"voucher_no": number}]
+            ) | Q(
+                metadata__replaced_vouchers__contains=[
+                    {"multipart_vouchers": [number]}
+                ]
+            )
         orders |= set(
             AcsShipment.objects.filter(
                 Q(metadata__multipart_vouchers__has_any_keys=rest)
                 | Q(metadata__previous_vouchers__has_any_keys=rest)
                 | Q(metadata__orphan_vouchers__has_any_keys=rest)
                 | Q(metadata__adopted_voucher__voucher_no__in=rest)
+                | replaced_q
             )
             .values_list("order_id", flat=True)
             .distinct()

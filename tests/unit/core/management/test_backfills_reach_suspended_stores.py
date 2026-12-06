@@ -108,6 +108,9 @@ INCLUDE_SUSPENDED_STORES = {
     "heal_discount_allocation": True,
     "normalise_rich_text": True,
     "persist_block_upgrades": True,
+    # Its rows are the store's own data: activation re-syncs the indexes
+    # from them, so a store suspended through the backfill needs them.
+    "rebuild_page_text": True,
     # Meilisearch is a service called per store.
     "meilisearch_apply_settings": False,
     "meilisearch_drop": False,

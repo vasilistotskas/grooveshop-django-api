@@ -21,6 +21,9 @@ class Command(TenantCommandMixin, BaseCommand):
         "Rebuild BuilderPageText rows for each store from its current release."
     )
     require_tenant_scope = True
+    # The rows are the store's own data, and activating a suspended store
+    # re-syncs its indexes from them (tenant.lifecycle.activate_tenant).
+    include_suspended_stores = True
 
     def add_arguments(self, parser):
         self.add_tenant_arguments(parser)

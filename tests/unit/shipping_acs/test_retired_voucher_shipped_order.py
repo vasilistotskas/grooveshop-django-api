@@ -19,14 +19,13 @@ from order.exceptions import OrderCancellationError
 from order.factories.order import OrderFactory
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
+from shipping_acs.management.commands import reconcile_acs_order_status
 from shipping_acs.services import AcsService
 
 pytestmark = pytest.mark.django_db
 
 
 def _run_replay(**options):
-    from shipping_acs.management.commands import reconcile_acs_order_status
-
     with patch.object(
         reconcile_acs_order_status.Command,
         "get_target_tenants",

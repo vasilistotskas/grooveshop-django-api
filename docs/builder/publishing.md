@@ -260,7 +260,8 @@ render a page without saving or publishing it.
   problem with its `document`; references are not checked, as on a save; no
   copies need no catalogue). At most `BUILDER_PREVIEW_MAX_DOCUMENTS` copies
   (`too_many_documents`). A page that neither a copy nor the release has is
-  `404 page_not_published`. An unknown or missing `locale` is the default one.
+  `404 page_not_published`. A missing, unknown or unserved `locale` falls back
+  to the store's default language.
 - Nothing is stored and nothing is cached: `Cache-Control: private,
   no-store`. Allowed to every store role (`builder.view_builderdocument`), so
   the read-only editor of a STAFF member previews too. A map of document keys

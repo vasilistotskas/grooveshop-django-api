@@ -20,6 +20,9 @@ from unittest.mock import patch
 import pytest
 from django.utils import timezone
 
+from order.enum.status import OrderStatus
+from order.factories.order import OrderFactory
+from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.tasks import poll_acs_tracking_batch
 
 pytestmark = pytest.mark.django_db
@@ -82,9 +85,6 @@ def _dispatched_ids():
 def test_batch_polls_what_falls_due_before_the_next_run(acs_configured_tenant):
     """Never polled first, then what is due before the next run; a voucher
     ACS does not know yet waits out its backoff (django #897)."""
-    from order.enum.status import OrderStatus
-    from order.factories.order import OrderFactory
-    from shipping_acs.factories import AcsShipmentFactory
 
     def open_shipment(**kwargs):
         return AcsShipmentFactory(
@@ -108,10 +108,6 @@ def test_batch_skips_never_progressed_shipment_of_finished_order(
     """Prod order 56 (2026-10-28): COMPLETED since May, shipment still
     ``new`` with no tracking events, polled every 30 minutes for ever.
     A finished order has nothing left to track."""
-    from order.enum.status import OrderStatus
-    from order.factories.order import OrderFactory
-    from shipping_acs.factories import AcsShipmentFactory
-
     open_shipment = AcsShipmentFactory(
         with_voucher=True,
         order=OrderFactory(status=OrderStatus.PROCESSING),

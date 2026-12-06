@@ -10,6 +10,7 @@ reconciliation.
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -20,6 +21,11 @@ from djmoney.money import Money
 
 from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
+from order.models.order import Order
+from order.signals import order_shipment_dispatched
+from shipping_acs import services
+from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.carrier import _order_vouchers, _orders_of_vouchers
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
@@ -31,6 +37,7 @@ from shipping_acs.models import (
     AcsCodPayout,
     AcsPickupList,
     AcsShipment,
+    AcsTrackingEvent,
     AcsUnrecognisedVoucher,
 )
 from shipping_acs.models.unrecognised_voucher import (
@@ -38,6 +45,7 @@ from shipping_acs.models.unrecognised_voucher import (
     AcsUnrecognisedVoucherSource,
 )
 from shipping_acs.services import AcsService
+from shipping_acs.tasks import poll_acs_tracking_batch
 from tests.utils.orders import courier_cash_order
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -88,8 +96,6 @@ class _Acs:
 
 @pytest.fixture
 def acs(monkeypatch):
-    from shipping_acs import services
-
     _Acs.summaries = {}
     _Acs.summary_calls = []
     _Acs.details = {}
@@ -104,8 +110,6 @@ def acs(monkeypatch):
 
 
 def _as_acs_prints_it(order) -> str:
-    import unicodedata
-
     name = f"{order.first_name} {order.last_name}".upper()
     return "".join(
         c
@@ -207,8 +211,6 @@ class TestReplaceWithPortalVoucher:
         # Deleting our main voucher at ACS deletes its children too, but
         # until it does (or when ACS refuses) they are ours and this
         # order's: the order's voucher lookups must still find them.
-        from shipping_acs.carrier import _order_vouchers, _orders_of_vouchers
-
         old_child = "7401573102"
         shipment = _minted_shipment(
             item_quantity=2,
@@ -602,8 +604,6 @@ class TestCodPayoutMatchesReplacedShipment:
 
 class TestReviewFollowups:
     def test_replace_dialog_does_not_promise_acs_delete(self):
-        from shipping_acs.admin import AcsShipmentAdmin
-
         dialog = AcsShipmentAdmin.replace_voucher.dialog
         description = str(dialog["description"])
         assert "is deleted at ACS" not in description
@@ -736,8 +736,6 @@ class TestReviewFollowups:
     def test_replace_resets_poll_schedule_and_rearms_stale_alert(
         self, acs, acs_configured_tenant
     ):
-        from shipping_acs.tasks import poll_acs_tracking_batch
-
         now = timezone.now()
         shipment = _minted_shipment(
             last_polled_at=now - timedelta(hours=1),
@@ -803,8 +801,6 @@ class TestReviewFollowups:
     def test_second_replace_keeps_both_replaced_vouchers_and_their_children(
         self, acs
     ):
-        from shipping_acs.carrier import _order_vouchers, _orders_of_vouchers
-
         old_child = "7401573102"
         shipment = _minted_shipment(
             item_quantity=2,
@@ -848,8 +844,6 @@ class TestReviewFollowups:
     def test_poll_skips_write_when_voucher_changes_during_acs_call(
         self, acs, monkeypatch
     ):
-        from shipping_acs.models import AcsTrackingEvent
-
         shipment = _minted_shipment()
 
         def summary_while_voucher_changes(self, voucher_no):
@@ -925,9 +919,6 @@ class TestReviewFollowups:
     def test_tracking_number_and_note_commit_with_swap_before_acs_delete(
         self, acs, monkeypatch
     ):
-        from order.models.order import Order
-        from order.signals import order_shipment_dispatched
-
         shipment = _minted_shipment()
         acs.summaries[PORTAL] = {
             "voucher_no": PORTAL,
@@ -964,8 +955,6 @@ class TestReviewFollowups:
     def test_adopt_voucher_rolls_back_swap_if_tracking_update_fails(
         self, acs, monkeypatch
     ):
-        from order.models.order import Order
-
         shipment = _minted_shipment(
             voucher_no=None,
             shipment_state=AcsShipmentState.PENDING_CREATION,

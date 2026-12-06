@@ -354,14 +354,17 @@ extend-select = [
     # already keyword-only. PLR0917 counts POSITIONAL parameters, which
     # is the thing that actually goes wrong silently.
     "PLR0917", # too many POSITIONAL arguments
+    # An import inside a function hides a module's dependencies from
+    # import-linter's readers and from patching (a test that patches a
+    # name at its source misses, or leaks into, a consumer that binds it
+    # lazily). Imports go at module level; where one has to be deferred
+    # it is a PEP 810 `lazy` import. Apps not yet converted are listed
+    # in per-file-ignores below (django#595).
+    "PLC0415", # import outside top-level of module
     "T20",  # print / pprint left in the tree
     "TID",  # banned and relative imports
 ]
 ignore = [
-    # Lazy imports are the house pattern: modules import inside
-    # functions to stay importable before the app registry is ready and
-    # to break circular imports between apps. 1744 of them.
-    "PLC0415",
     # Django and DRF declare mutable class attributes by design —
     # `Meta.indexes`, `serializers_config`, `fields`. 661 of them.
     "RUF012",
@@ -450,6 +453,55 @@ ignore = [
 # the order of its imports is the order the settings are evaluated in,
 # which sorting them would change (I001).
 "src/settings/__init__.py" = ["F403", "F405", "I001"]
+# PLC0415 (import inside a function), django#595. Each app's conversion PR
+# deletes exactly its own line; the apps are sorted, and a key covers the
+# app's source and both its test folders. `{a,b}` alternation is globset
+# syntax, which ruff's file patterns use. A new app starts converted: it
+# gets no line.
+# `AppConfig.ready()` imports stay inside `ready()` for good (the app
+# registry is not ready when the module loads), so this line is permanent.
+"src/*/apps.py" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/admin/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/agent/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/b2b/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/blog/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/builder/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/cart/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/contact/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/core/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/country/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/devtools/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/emails/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/giftcard/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/indexnow/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/loyalty/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/meili/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/meta_capi/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/notification/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/order/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/page_config/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/pay_way/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/product/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/promotion/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/recommendation/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/region/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/search/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/shipping/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/shipping_acs/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/shipping_boxnow/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/tag/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/tenant/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/texts/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/user/**" = ["PLC0415"]
+"{src,tests/unit,tests/integration}/vat/**" = ["PLC0415"]
+# Shared files no app owns: the final django#595 PR converts them and
+# deletes these lines (`manage.py` keeps Django's stock import guard until
+# then).
+"manage.py" = ["PLC0415"]
+"tests/conftest.py" = ["PLC0415"]
+"tests/utils/**" = ["PLC0415"]
+"tests/unit/config/**" = ["PLC0415"]
+"tests_mt/*.py" = ["PLC0415"]
 
 [tool.ruff.lint.pylint]
 max-positional-args = 6

@@ -14,7 +14,8 @@ class ProductConfig(AppConfig):
     verbose_name = _("Products")
 
     def ready(self):
-        from . import signals  # noqa
         from product import availability
+
+        from . import signals  # noqa: F401  — register receivers
 
         availability.connect()

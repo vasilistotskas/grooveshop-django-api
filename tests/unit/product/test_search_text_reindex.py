@@ -24,7 +24,9 @@ from product.factories.brand import BrandFactory
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from product.models.product import ProductTranslation
+from product.models.product_attribute import ProductAttribute
 from product.signals import _watch_search_text
+from product.tasks import reindex_products_for_search_text
 
 TASK = "product.tasks.reindex_products_for_search_text.apply_async"
 
@@ -186,9 +188,6 @@ def test_nothing_is_dispatched_while_the_engine_is_offline(
 
 @pytest.mark.django_db
 def test_the_task_reindexes_exactly_the_products_that_use_the_row():
-    from product.models.product_attribute import ProductAttribute
-    from product.tasks import reindex_products_for_search_text
-
     value = AttributeValueFactory()
     brand = BrandFactory()
     category = ProductCategoryFactory()

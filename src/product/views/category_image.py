@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from django.conf import settings
+from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_view
 from rest_framework import status
@@ -29,9 +28,6 @@ from product.serializers.category_image import (
     ProductCategoryImageWriteSerializer,
 )
 from tenant.permissions import IsCatalogueEnabled
-
-if TYPE_CHECKING:
-    from django.db.models import QuerySet
 
 serializers_config: SerializersConfig = {
     **crud_config(

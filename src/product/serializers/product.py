@@ -1,5 +1,5 @@
 from functools import cached_property
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.db import connection
 from django.db.models import Count
@@ -21,6 +21,7 @@ from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
 from core.api.serializers import MeasurementSerializerField
 from core.utils.serializers import TranslatedFieldExtended
+from loyalty.services import LoyaltyService, PointsRates
 from product.enum.review import RateEnum
 from product.models.brand import Brand
 from product.models.category import ProductCategory
@@ -29,9 +30,6 @@ from product.serializers.product_attribute import ProductAttributeSerializer
 from promotion.enum import OfferKind
 from tenant.features import feature_on
 from vat.models import Vat
-
-if TYPE_CHECKING:
-    from loyalty.services import PointsRates
 
 
 @extend_schema_field(generate_schema_multi_lang(Product))
@@ -137,14 +135,10 @@ class PotentialPointsMixin(serializers.Serializer):
     def points_rates(self) -> PointsRates | None:
         # One read per response, like ``reviews_visible``: a list prices
         # every card with the same rates. None while loyalty is off.
-        from loyalty.services import LoyaltyService
-
         return LoyaltyService.active_points_rates()
 
     @extend_schema_field(serializers.IntegerField(min_value=0))
     def get_potential_points(self, obj: Product) -> int:
-        from loyalty.services import LoyaltyService
-
         rates = self.points_rates
         if rates is None:
             return 0

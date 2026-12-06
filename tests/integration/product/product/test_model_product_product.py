@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.db.models import Avg
 from django.test import TestCase
 from django.utils.html import conditional_escape
@@ -19,6 +20,7 @@ from product.models.product import Product
 from product.models.review import ProductReview
 from user.factories.account import UserAccountFactory
 from vat.factories import VatFactory
+from vat.models import Vat
 
 languages = [
     lang["code"] for lang in settings.PARLER_LANGUAGES[settings.SITE_ID]
@@ -119,8 +121,6 @@ class ProductModelTestCase(TestCase):
         # precision into price_at_add comparisons and cart totals while
         # the DB numeric(11,2) columns rounded independently ("Cart price
         # drift at checkout" warnings for identical displayed prices).
-        from vat.models import Vat
-
         vat_24, _ = Vat.objects.get_or_create(value=Decimal(24))
         product = ProductFactory(
             category=self.category,
@@ -187,8 +187,6 @@ class ProductModelTestCase(TestCase):
         self.assertEqual(product.tags.count(), 3)
 
     def test_main_image_path(self):
-        from django.db import connection
-
         main_image = self.product.images.filter(is_main=True).first()
         expected_filename = (
             f"media/{connection.schema_name}/uploads/products/"

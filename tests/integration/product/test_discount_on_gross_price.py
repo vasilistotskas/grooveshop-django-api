@@ -14,7 +14,7 @@ import pytest
 from djmoney.money import Money
 
 from product.factories import ProductFactory
-from product.models.product import Product
+from product.models.product import Product, ProductTranslation
 from vat.factories import VatFactory
 from vat.models import Vat
 
@@ -78,8 +78,6 @@ class TestFormula:
         assert annotated.discount_value_annotation == Decimal("3.00")
 
     def test_the_indexed_price_is_the_same_figure(self, vat):
-        from product.models.product import ProductTranslation
-
         product = make(vat)
         translation = ProductTranslation.get_meilisearch_queryset().get(
             master=product, language_code="en"

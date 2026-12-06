@@ -9,7 +9,7 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import Avg
+from django.db.models import Avg, Prefetch
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -38,8 +38,11 @@ from core.weight import zero_weight
 from meili.models import IndexMixin
 from product.enum.stock import StockState
 from product.managers.image import ORDERED_IMAGES
-from product.managers.product import ProductManager
+from product.managers.product import ProductManager, likes_count_expression
 from product.models.image import ProductImage
+from product.pricing.evaluation import (
+    announced_discount_percent as _announced_discount_percent,
+)
 from product.validators import validate_gtin
 from search.transliteration import (
     greeklish_shadow,
@@ -53,6 +56,8 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from product.pricing import service
+lazy from promotion.offers import offer_kind_expression
 
 DISCOUNT_PERCENT_MIN = Decimal("0.0")
 DISCOUNT_PERCENT_MAX = Decimal("100.0")
@@ -417,10 +422,6 @@ class Product(
             )
             self.slug = unique_slugify(config)
 
-        # Imported here: the service loads the promotion engine, which
-        # needs every model registered.
-        from product.pricing import service
-
         update_fields = kwargs.get("update_fields")
         if update_fields is not None:
             # Read twice below: an iterator would be spent after the first.
@@ -536,9 +537,7 @@ class Product(
         if "announced_discount_percent" in self.__dict__:
             return self.__dict__["announced_discount_percent"]
 
-        from product.pricing.evaluation import announced_discount_percent
-
-        return announced_discount_percent(
+        return _announced_discount_percent(
             self.prior_price, self.effective_price
         )
 
@@ -739,9 +738,6 @@ class ProductTranslation(
     @classmethod
     def get_meilisearch_queryset(cls):
         """Return optimized queryset for bulk indexing."""
-        from product.managers.product import likes_count_expression
-        from promotion.offers import offer_kind_expression
-
         return (
             cls.objects.select_related(
                 "master", "master__category", "master__vat", "master__brand"
@@ -772,8 +768,6 @@ class ProductTranslation(
         The category and its translations are prefetched: two queries for
         the whole page of hits, however many hits share a category.
         """
-        from django.db.models import Prefetch
-
         master_qs = (
             Product.objects.select_related("vat", "brand")
             .with_counts()

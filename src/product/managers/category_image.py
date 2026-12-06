@@ -1,15 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
 from product.enum.category import CategoryImageTypeEnum
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 class CategoryImageQuerySet(TranslatableOptimizedQuerySet):

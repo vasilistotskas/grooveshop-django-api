@@ -18,12 +18,15 @@ refuses, a copy held or not. The rule of ``texts.storefront``.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
 from typing import Any
 
 import requests
@@ -37,6 +40,28 @@ from builder.models import ReferenceKind
 from core.storefront import StorefrontUnavailable, base_url
 
 logger = logging.getLogger(__name__)
+
+#: The storefront's catalogue as each design is served it (pinned):
+#: ``<design>.json`` for schemas the storefront names a design for, and
+#: ``default.json`` for every other store.
+PINNED_CATALOGUES = Path(__file__).parent / "catalogues"
+
+
+@cache
+def _load_pinned_catalogue(path: Path) -> Catalogue:
+    return parse_catalogue(json.loads(path.read_text(encoding="utf-8")))
+
+
+def pinned_catalogue(schema: str) -> Catalogue:
+    """The pinned catalogue for store *schema* (``<schema>.json`` when it
+    exists, else ``default.json``). Cached per file; never calls the
+    storefront."""
+    candidate = PINNED_CATALOGUES / f"{schema}.json"
+    path = (
+        candidate if candidate.is_file() else PINNED_CATALOGUES / "default.json"
+    )
+    return _load_pinned_catalogue(path)
+
 
 #: Where a section or a block may be placed.
 KIND_SECTION = "section"

@@ -80,10 +80,84 @@ def test_apply_settings_command_exists_and_updates_both_indexes():
         patch(
             "blog.models.post.BlogPostTranslation.update_meili_settings"
         ) as blog_update,
+        patch(
+            "builder.models.BuilderPageText.update_meili_settings"
+        ) as page_update,
+        patch(
+            "page_config.models.ContentPageTranslation.update_meili_settings"
+        ) as content_update,
     ):
         call_command("meilisearch_apply_settings")
     assert product_update.called
     assert blog_update.called
+    assert page_update.called
+    assert content_update.called
+
+
+def test_apply_settings_updates_every_indexed_model():
+    with (
+        patch(
+            "product.models.product.ProductTranslation.update_meili_settings"
+        ) as product_update,
+        patch(
+            "blog.models.post.BlogPostTranslation.update_meili_settings"
+        ) as blog_update,
+        patch(
+            "builder.models.BuilderPageText.update_meili_settings"
+        ) as page_update,
+        patch(
+            "page_config.models.ContentPageTranslation.update_meili_settings"
+        ) as content_update,
+    ):
+        call_command("meilisearch_apply_settings")
+    assert product_update.call_count == 1
+    assert blog_update.call_count == 1
+    assert page_update.call_count == 1
+    assert content_update.call_count == 1
+
+
+def test_index_argument_takes_any_indexed_model_name():
+    with (
+        patch(
+            "product.models.product.ProductTranslation.update_meili_settings"
+        ) as product_update,
+        patch(
+            "blog.models.post.BlogPostTranslation.update_meili_settings"
+        ) as blog_update,
+        patch(
+            "builder.models.BuilderPageText.update_meili_settings"
+        ) as page_update,
+        patch(
+            "page_config.models.ContentPageTranslation.update_meili_settings"
+        ) as content_update,
+    ):
+        call_command("meilisearch_apply_settings", "--index", "BuilderPageText")
+    assert page_update.call_count == 1
+    assert not product_update.called
+    assert not blog_update.called
+    assert not content_update.called
+
+    with (
+        patch(
+            "product.models.product.ProductTranslation.update_meili_settings"
+        ) as product_update,
+        patch(
+            "blog.models.post.BlogPostTranslation.update_meili_settings"
+        ) as blog_update,
+        patch(
+            "builder.models.BuilderPageText.update_meili_settings"
+        ) as page_update,
+        patch(
+            "page_config.models.ContentPageTranslation.update_meili_settings"
+        ) as content_update,
+    ):
+        call_command(
+            "meilisearch_apply_settings", "--index", "ContentPageTranslation"
+        )
+    assert content_update.call_count == 1
+    assert not product_update.called
+    assert not blog_update.called
+    assert not page_update.called
 
 
 def test_a_failing_tenant_does_not_stop_the_remaining_ones():
@@ -116,6 +190,10 @@ def test_a_failing_tenant_does_not_stop_the_remaining_ones():
         patch(
             "blog.models.post.BlogPostTranslation.update_meili_settings"
         ) as blog_update,
+        patch("builder.models.BuilderPageText.update_meili_settings"),
+        patch(
+            "page_config.models.ContentPageTranslation.update_meili_settings"
+        ),
         pytest.raises(CommandError) as excinfo,
     ):
         call_command("meilisearch_apply_settings")
@@ -146,6 +224,10 @@ def test_the_failure_names_the_schema_that_is_still_drifted():
             side_effect=RuntimeError("boom"),
         ),
         patch("blog.models.post.BlogPostTranslation.update_meili_settings"),
+        patch("builder.models.BuilderPageText.update_meili_settings"),
+        patch(
+            "page_config.models.ContentPageTranslation.update_meili_settings"
+        ),
         pytest.raises(CommandError) as excinfo,
     ):
         call_command("meilisearch_apply_settings")
@@ -233,6 +315,10 @@ def test_genuine_failure_keeps_the_default_returncode(db):
         ),
         patch(
             "blog.models.post.BlogPostTranslation.update_meili_settings",
+        ),
+        patch("builder.models.BuilderPageText.update_meili_settings"),
+        patch(
+            "page_config.models.ContentPageTranslation.update_meili_settings"
         ),
         pytest.raises(CommandError) as excinfo,
     ):

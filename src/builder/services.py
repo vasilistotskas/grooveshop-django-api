@@ -22,6 +22,7 @@ from django.db.models import Max, Q
 from django.utils.translation import gettext as _
 
 from builder import (
+    page_text,
     presence,
     published,
     references,
@@ -737,6 +738,7 @@ def _create_release(
         rolled_back_from=rolled_back_from,
     )
     references.rebuild_index(versions)
+    page_text.rebuild(versions)
     return release
 
 

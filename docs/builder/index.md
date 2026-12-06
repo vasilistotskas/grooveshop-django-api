@@ -4,7 +4,8 @@ A store's theme, section groups (header, footer, ...), templates and pages
 are **documents**: versioned JSON that the store's staff edit in the
 storefront's visual editor and publish together. Source: `src/builder/`
 (`models.py`, `services.py`, `validation.py`, `storefront.py`,
-`references.py`, `published.py`, `views/` (one module per resource), `rendering.py`,
+`references.py`, `published.py`, `page_text.py`, `brain.py`,
+`views/` (one module per resource), `rendering.py`,
 `media_services.py`, `media_api.py`), the
 `builder` cache surface in `src/builder/cache_surfaces.py`,
 `src/tenant/role_scopes.py`. The code wins over this page.
@@ -24,6 +25,7 @@ the file for what you are changing. The headings keep their names.
 | [`publishing.md`](publishing.md) | writes, what a release moves, the API and its declared refusals, the live preview, the editor's link pickers, share-preview links, presence, the feature switches, scheduled publishing |
 | [`media.md`](media.md) | the media library, importing an image the store already shows, resolving media for a draft, a rewrite in place and the way back |
 | [`brand-guide.md`](brand-guide.md) | the store's brand guide (tone, form of address, never-translate terms), its caps, staff API, history, restore and AI-app rules |
+| [`brain.md`](brain.md) | store brain retrieval: `BuilderPageText` extraction, the four Meilisearch indexes, federated `brain/search` and redacted `brain/reviews` |
 | [`sign-in-and-defaults.md`](sign-in-and-defaults.md) | signing in to the editor, what is copied from the storefront, default documents for a new store, the demo store's pages |
 
 Keep each file well under 40,000 characters. A file that outgrows the

@@ -59,9 +59,10 @@ Prints index settings, statistics and configuration.
 
 ## `meilisearch_apply_settings`
 
-Re-applies each model's `MeiliMeta` settings (filterable / searchable / sortable
-attributes, ranking rules, synonyms, typo tolerance, facet search, faceting,
-pagination) without re-sending documents. The Argo CD
+Discovers every concrete `IndexMixin` model and re-applies its `MeiliMeta`
+settings (filterable / searchable / sortable attributes, ranking rules,
+synonyms, typo tolerance, facet search, faceting, pagination) without
+re-sending documents. The Argo CD
 PreSync hook runs it with `--all-tenants` on every deploy; it attempts every tenant and
 exits non-zero if any failed. Each settings task is awaited for
 `MEILISEARCH["SETTINGS_TASK_TIMEOUT_MS"]` (`MEILI_SETTINGS_TASK_TIMEOUT_MS`, 10 minutes by
@@ -72,7 +73,7 @@ Every other wait for an index task (the document additions of `meilisearch_sync_
 
 | Option | Description |
 |---|---|
-| `--index {ProductTranslation,BlogPostTranslation}` | Limit to one index |
+| `--index <ModelName>` | Limit to one `IndexMixin` model by class name (e.g. `ProductTranslation`, `BuilderPageText`) |
 
 ## Batched index tasks
 

@@ -35,7 +35,9 @@ refused like any missing field. The keys travel as written
 (`src/builder/cache_surfaces.py`: the storefront's `builderPage` and
 `builderChrome` handlers, its cached builder functions, every cached route, `invalidates_tenant_config=True`, so the Cloudflare edge purge
 follows) and `src/tenant/signals.py: bump_generation_on_builder_release` moves
-`Tenant.cache_generation` in the release's own transaction. A draft save or
+`Tenant.cache_generation` in the release's own transaction. Each release also
+rebuilds `BuilderPageText` from the pinned catalogue and queues changed page
+documents for Meilisearch (`docs/builder/brain.md`). A draft save or
 a checkpoint purges nothing: no public read touches a draft.
 
 ## The API

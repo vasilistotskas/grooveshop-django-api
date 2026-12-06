@@ -27,6 +27,9 @@
 - `BuilderReference`: what the CURRENT release points at (kind, target,
   document, node path), rebuilt on every release, so the product, category
   and page admins can say where a thing is used.
+- `BuilderPageText`: plain text of each released page or template per served
+  language, rebuilt on every release from the pinned catalogue and indexed in
+  Meilisearch for store brain search (`docs/builder/brain.md`).
 
 A person's autosaves never create versions; an AI app's draft saves do, and
 so does a person's save of a change kept from the editor's assistant

@@ -1,8 +1,9 @@
 """
 Management command to apply index settings updates without reindexing.
 
-This command updates Meilisearch index settings for ProductTranslation and
-BlogPostTranslation indexes based on their MeiliMeta configuration.
+This command discovers every concrete model inheriting from ``IndexMixin`` and
+updates its Meilisearch index settings based on its ``MeiliMeta``
+configuration.
 
 CROSS-REPO CONSUMER - do not delete: the grooveshop-infrastructure
 prepare-helm PreSync job runs this on EVERY deploy
@@ -12,12 +13,22 @@ drift from the live indexes. A drifted sortable field once made every
 ``?sort=`` product query 500.
 """
 
+from __future__ import annotations
+
+from django.apps import apps
 from django.core.management.base import BaseCommand, CommandError
+from django.db import connection
 from django.utils.translation import gettext as _
 
-from blog.models.post import BlogPostTranslation
 from core.management.tenant_mixin import TenantCommandMixin
-from product.models.product import ProductTranslation
+from meili.models import IndexMixin
+
+
+def _discover_indexable_models() -> list[type[IndexMixin]]:
+    models = [
+        model for model in apps.get_models() if IndexMixin in model.__mro__
+    ]
+    return sorted(models, key=lambda model: model._meta.label)
 
 
 class Command(TenantCommandMixin, BaseCommand):
@@ -28,7 +39,7 @@ class Command(TenantCommandMixin, BaseCommand):
             "--index",
             type=str,
             help=_(
-                "Specific index to update (ProductTranslation or BlogPostTranslation)"
+                "Specific index model name to update (e.g. ProductTranslation)"
             ),
             required=False,
         )
@@ -57,26 +68,24 @@ class Command(TenantCommandMixin, BaseCommand):
         )
 
     def _handle_for_schema(self, *args, **options):
+        models = _discover_indexable_models()
+        by_name = {model.__name__: model for model in models}
         index_name = options.get("index")
 
         if index_name:
-            # Update specific index
-            if index_name == "ProductTranslation":
-                self._update_product_index()
-            elif index_name == "BlogPostTranslation":
-                self._update_blog_index()
-            else:
+            model = by_name.get(index_name)
+            if model is None:
                 # A CommandError, not an error line and exit 0: a typo in
                 # --index otherwise reported "unknown" and then still
                 # succeeded, having applied nothing.
+                valid = ", ".join(by_name)
                 raise CommandError(
-                    f"Unknown index: {index_name}. "
-                    "Valid options: ProductTranslation, BlogPostTranslation"
+                    f"Unknown index: {index_name}. Valid options: {valid}"
                 )
+            self._update_index(model)
         else:
-            # Update all indexes
-            self._update_product_index()
-            self._update_blog_index()
+            for model in models:
+                self._update_index(model)
 
     def _record_failure(self, index_name: str, exc: Exception) -> None:
         """Record a failure against the schema it happened in.
@@ -86,8 +95,6 @@ class Command(TenantCommandMixin, BaseCommand):
         ``connection.schema_name`` is read here rather than threaded
         through because every caller runs inside ``tenant_context``.
         """
-        from django.db import connection
-
         self._failures.append(f"{connection.schema_name}/{index_name}: {exc!s}")
 
     def _describe(self, model) -> None:
@@ -105,42 +112,19 @@ class Command(TenantCommandMixin, BaseCommand):
         self.stdout.write(f"  - faceting: {applied.faceting}")
         self.stdout.write(f"  - pagination: {applied.pagination}")
 
-    def _update_product_index(self):
-        """Update ProductTranslation index settings."""
-        self.stdout.write("\nUpdating ProductTranslation index settings...")
+    def _update_index(self, model: type[IndexMixin]) -> None:
+        """Update one IndexMixin model's index settings."""
+        name = model.__name__
+        self.stdout.write(f"\nUpdating {name} index settings...")
 
         try:
-            ProductTranslation.update_meili_settings()
+            model.update_meili_settings()
             self.stdout.write(
-                self.style.SUCCESS(
-                    "✓ ProductTranslation settings updated successfully"
-                )
+                self.style.SUCCESS(f"✓ {name} settings updated successfully")
             )
-            self._describe(ProductTranslation)
+            self._describe(model)
         except Exception as e:
             self.stdout.write(
-                self.style.ERROR(
-                    f"✗ Failed to update ProductTranslation settings: {e!s}"
-                )
+                self.style.ERROR(f"✗ Failed to update {name} settings: {e!s}")
             )
-            self._record_failure("ProductTranslation", e)
-
-    def _update_blog_index(self):
-        """Update BlogPostTranslation index settings."""
-        self.stdout.write("\nUpdating BlogPostTranslation index settings...")
-
-        try:
-            BlogPostTranslation.update_meili_settings()
-            self.stdout.write(
-                self.style.SUCCESS(
-                    "✓ BlogPostTranslation settings updated successfully"
-                )
-            )
-            self._describe(BlogPostTranslation)
-        except Exception as e:
-            self.stdout.write(
-                self.style.ERROR(
-                    f"✗ Failed to update BlogPostTranslation settings: {e!s}"
-                )
-            )
-            self._record_failure("BlogPostTranslation", e)
+            self._record_failure(name, e)

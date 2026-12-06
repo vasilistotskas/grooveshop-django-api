@@ -45,6 +45,9 @@ _KEPT = {
     "order.Order.pay_way_key": (
         "the slug of the payment method the order used, not a credential"
     ),
+    "builder.BuilderPageText.document_key": (
+        "a builder document key (page:<slug> or template:<name>), not a credential"
+    ),
 }
 _SECRET_NAME = ("_key", "_secret", "_token", "_password")
 

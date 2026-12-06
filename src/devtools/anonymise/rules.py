@@ -533,6 +533,7 @@ NOT_PERSONAL: dict[str, str] = {
         "builder.BuilderVersion",
         "builder.BuilderRelease",
         "builder.BuilderReference",
+        "builder.BuilderPageText",
         "builder.MediaAsset",
         "builder.MediaAssetTranslation",
         "builder.BuilderScheduledPublish",

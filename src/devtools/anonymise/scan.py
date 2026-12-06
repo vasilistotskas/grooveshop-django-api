@@ -27,7 +27,8 @@ from itertools import pairwise
 
 from django.db import connection
 
-from devtools.anonymise.redaction import EMAIL_RE, PHONE_SEPARATORS
+from core.utils.redaction import PHONE_SEPARATORS
+from devtools.anonymise.redaction import EMAIL_RE
 
 _IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 _DIGIT_RUN_RE = re.compile(rf"\+?\d(?:[\d{PHONE_SEPARATORS}]{{6,}}\d)")

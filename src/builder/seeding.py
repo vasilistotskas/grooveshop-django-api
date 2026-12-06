@@ -56,7 +56,7 @@ SEEDS = Path(__file__).parent / "seeds"
 #: ``<design>.json`` is what ``GET /api/builder/catalogue?schema=<design>``
 #: answers, one file per tenant schema the storefront names a design for,
 #: and ``default.json`` what every other store is served.
-CATALOGUES = Path(__file__).parent / "catalogues"
+CATALOGUES = storefront.PINNED_CATALOGUES
 #: What the seeds are derived against: the default design's catalogue. The
 #: seeds go to every new store, so they may name only what every design
 #: draws, and that is what the default holds; a named design's catalogue

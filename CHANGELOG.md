@@ -3,6 +3,62 @@
 
 
 
+## v3.292.9 (2026-12-06)
+
+### Bug fixes
+
+* fix(order): a delivery refused under the cart lock answers invalid_shipping_address with its field errors (#961) ([`fbf23eb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/fbf23eb34d257dd78defa6c31e95f45b3f6e92ff))
+
+* fix(order): a delivery refused under the cart lock answers invalid_shipping_address with its field errors
+
+Closes #928 ([`fbf23eb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/fbf23eb34d257dd78defa6c31e95f45b3f6e92ff))
+
+* fix(order): restocking keeps every restock note and answers a real error (#959) ([`016c7df`](https://github.com/vasilistotskas/grooveshop-django-api/commit/016c7df9de4b0a5316134b5fc52de6400088fd32))
+
+* fix(order): restocking keeps every restock note and answers a real error
+
+Append "Restock reason: <reason>" to OrderItem.notes on the locked row inside OrderItem.refund() in the same update_fields save as refunded_quantity/is_refunded, keeping the in-memory instance in sync. Remove the unlocked post-commit note write from OrderItemViewSet.restock so concurrent restocks cannot drop each other's notes.
+
+The admin restock path (OrderAdmin._restock) calls OrderItem.refund(..., reason=...) too, so it now records the restock note the same way: one rule for both paths.
+
+Remove the blanket except Exception handler in OrderItemViewSet.restock so unexpected errors propagate to Django as logged 500 responses instead of 400. Keep the ValidationError -> DRFValidationError mapping, move the logger to module level, and log refused restocks at INFO with %-style arguments.
+
+Closes #933 ([`016c7df`](https://github.com/vasilistotskas/grooveshop-django-api/commit/016c7df9de4b0a5316134b5fc52de6400088fd32))
+
+### Documentation
+
+* docs(order): the restock reason is kept on the line's notes on every path ([`016c7df`](https://github.com/vasilistotskas/grooveshop-django-api/commit/016c7df9de4b0a5316134b5fc52de6400088fd32))
+
+### Refactoring
+
+* refactor(core): imports at the top of the module (#958)
+
+Move all 280 function-local imports (112 in src/core, 56 in tests/integration/core, 112 in tests/unit/core) and 9 TYPE_CHECKING blocks in core to module level, and remove the core PLC0415 per-file ignore from pyproject.toml.
+
+Lazy imports:
+- src/core/api/throttling.py: lazy from cart.agent_token import existing_gateway_subject — DEFAULT_THROTTLE_CLASSES imports this module while rest_framework.views is still loading, and cart.agent_token reaches drf-spectacular (APIView), causing a startup cycle if eager.
+- src/core/cache/edge.py: lazy from core import tasks as core_tasks — breaks the two-way cycle core.tasks -> core.cache.edge -> core.tasks while keeping patches on core.tasks.purge_edge_cache_task reaching the consumer.
+- src/core/cache/edge.py: lazy from tenant.models import Tenant — avoids importing models during early core.cache setup.
+- src/core/cache/invalidation.py: lazy from core import tasks as core_tasks — breaks the two-way cycle core.tasks -> core.cache.invalidation -> core.tasks while keeping patches on core.tasks.invalidate_cache_surfaces_task reaching the consumer.
+- src/core/cache/invalidation.py: lazy from core.cache.service import CacheService — core.cache.invalidation is imported from AppConfig.ready(), while CacheService reaches the cache backend and Nuxt client at import time.
+- src/core/cache/invalidation.py: lazy from tenant.models import Tenant — avoids importing models during AppConfig.ready() / early app setup.
+- src/core/cache/service.py: lazy from builder import data_purge, lazy from core.cache.models import CachePurgeLog — avoids pulling in domain/model modules at import time.
+- src/core/cache/service.py: lazy from django.contrib.auth.models import AbstractBaseUser — replaces TYPE_CHECKING block (annotation only).
+- src/core/cart_id.py: lazy from django.http import HttpRequest, lazy from rest_framework.request import Request — replaces TYPE_CHECKING block (annotations only).
+- src/core/celery.py: lazy from core.rosetta_storage import TRANSLATION_VERSION_CACHE_KEY, _reload_translations, apply_db_overlay — core.celery is imported by core.__init__ before the Django app registry is ready, and rosetta_storage imports core.models.Translation.
+- src/core/filters/translations.py: lazy from parler.models import TranslatableModel — replaces TYPE_CHECKING block (annotation only).
+- src/core/forms/image.py: lazy from django.core.files import File — replaces TYPE_CHECKING block (annotation only).
+- src/core/uploads.py: lazy from django.core.files import File — replaces TYPE_CHECKING block (annotation only).
+- src/core/validators/address.py: lazy from django_stubs_ext import StrOrPromise, lazy from country.models import Country, lazy from region.models import Region — replaces TYPE_CHECKING block and defers model imports until runtime.
+
+Retargeted patches and baseline removals:
+- tests/unit/core/test_views.py: retargeted 2 patches from core.forms.ImageUploadForm to core.views.ImageUploadForm.
+- tests/unit/core/cache/test_nuxt_purge.py: retargeted tenant.membership.bound_tenant to core.cache.nuxt.bound_tenant and removed its entry from _BASELINE in tests/unit/core/test_patch_targets_reach_their_consumers.py.
+
+Part of #595. ([`9442b43`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9442b4386658fa68ffe9baf055c2cdeeab6322e4))
+
+* refactor(order): drop the address refusal's fallbacks for a case validate_shipping_address never raises ([`fbf23eb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/fbf23eb34d257dd78defa6c31e95f45b3f6e92ff))
+
 ## v3.292.8 (2026-12-06)
 
 ### Bug fixes

@@ -8,11 +8,14 @@ global (no host).
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
+from django.db import DEFAULT_DB_ALIAS, OperationalError, connections
 
 from core.cache import nuxt as nuxt_client
+from tenant.models import Tenant, TenantDomain
 
 pytestmark = pytest.mark.django_db
 
@@ -25,10 +28,6 @@ def _configured(settings):
 
 @pytest.fixture
 def bound_tenant(db, monkeypatch):
-    from django.db import DEFAULT_DB_ALIAS, connections
-
-    from tenant.models import Tenant, TenantDomain
-
     tenant = Tenant(
         schema_name="purge_scope_tenant",
         name="Purge Scope Tenant",
@@ -54,8 +53,6 @@ class TestCurrentTenantHost:
         assert nuxt_client._current_tenant_host() == "purge-scope.example"
 
     def test_none_without_a_tenant(self, monkeypatch):
-        from django.db import DEFAULT_DB_ALIAS, connections
-
         monkeypatch.setattr(
             connections[DEFAULT_DB_ALIAS], "tenant", None, raising=False
         )
@@ -95,12 +92,10 @@ class TestStoreWithoutAPrimaryDomain:
     def test_a_database_error_in_the_lookup_is_a_refusal_not_a_raise(
         self, _configured, bound_tenant, caplog
     ):
-        from django.db import OperationalError
-
         with (
             caplog.at_level("ERROR", logger="core.cache.nuxt"),
             mock.patch(
-                "tenant.membership.bound_tenant",
+                "core.cache.nuxt.bound_tenant",
                 side_effect=OperationalError("connection lost"),
             ),
             mock.patch("core.cache.nuxt.requests.post") as post,
@@ -125,10 +120,6 @@ class TestStoreWithoutAPrimaryDomain:
     def test_the_public_schema_purge_stays_platform_wide(
         self, _configured, monkeypatch
     ):
-        from types import SimpleNamespace
-
-        from django.db import DEFAULT_DB_ALIAS, connections
-
         monkeypatch.setattr(
             connections[DEFAULT_DB_ALIAS],
             "tenant",
@@ -163,8 +154,6 @@ class TestRequestPurgeHostScoping:
         assert posted["json"]["host"] == "purge-scope.example"
 
     def test_platform_purge_sends_no_host(self, _configured, monkeypatch):
-        from django.db import DEFAULT_DB_ALIAS, connections
-
         monkeypatch.setattr(
             connections[DEFAULT_DB_ALIAS], "tenant", None, raising=False
         )

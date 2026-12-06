@@ -7,9 +7,14 @@ batch bounds both. The batch size is ``settings.RETENTION_PURGE_BATCH_SIZE``.
 
 from __future__ import annotations
 
+from allauth.idp.oidc.models import Token
+from allauth.usersessions.models import UserSession
 from django.conf import settings
-from django.db import transaction
+from django.contrib.sessions.models import Session
+from django.db import connection, transaction
 from django.db.models import QuerySet
+from django.utils import timezone
+from knox.models import get_token_model
 
 
 def delete_in_batches(stale: QuerySet) -> int:
@@ -51,9 +56,6 @@ def purge_orphaned_user_sessions() -> int:
     truth, so a row without one is, by allauth's own rule, dead. Needs no
     age setting.
     """
-    from allauth.usersessions.models import UserSession
-    from django.contrib.sessions.models import Session
-
     return delete_in_batches(
         UserSession.objects.exclude(
             session_key__in=Session.objects.values("session_key")
@@ -72,11 +74,6 @@ def purge_expired_auth_tokens() -> int:
     there is no setting. Knox lives in the store schemas only: a schema
     without its table (public) has none to purge.
     """
-    from allauth.idp.oidc.models import Token
-    from django.db import connection
-    from django.utils import timezone
-    from knox.models import get_token_model
-
     deleted = delete_in_batches(Token.objects.expired())
     token_model = get_token_model()
     if token_model._meta.db_table in connection.introspection.table_names():

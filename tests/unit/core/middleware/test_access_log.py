@@ -23,6 +23,7 @@ from django.test import RequestFactory, override_settings
 from django.test.utils import CaptureQueriesContext
 from rest_framework.response import Response
 
+import settings as project_settings
 from core import db_cost
 from core.logging import (
     CorrelationIdFilter,
@@ -385,8 +386,6 @@ class TestPlacementInMiddleware:
         """The tenant routing middleware is stripped from the unit-test
         settings, so read the declared order from the settings module
         itself rather than ``settings.MIDDLEWARE``."""
-        import settings as project_settings
-
         order = project_settings.MIDDLEWARE
         tenant = order.index("tenant.middleware.PlatformTenantMainMiddleware")
         access = order.index("core.middleware.access_log.AccessLogMiddleware")

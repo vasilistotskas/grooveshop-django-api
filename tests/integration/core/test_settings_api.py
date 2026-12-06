@@ -13,8 +13,12 @@ Covers:
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
+from django.conf import settings as dj_settings
 from django.urls import reverse
+from extra_settings.models import Setting
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -75,8 +79,6 @@ def test_storefront_feature_toggles_ship_enabled():
     Read from EXTRA_SETTINGS_DEFAULTS, the config the rows are seeded
     from.
     """
-    from django.conf import settings as dj_settings
-
     defaults = {s["name"]: s for s in dj_settings.EXTRA_SETTINGS_DEFAULTS}
     for key in STOREFRONT_FEATURE_TOGGLES:
         assert key in defaults, f"{key} missing from EXTRA_SETTINGS_DEFAULTS"
@@ -221,10 +223,6 @@ class TestSettingValueIsolation:
     """
 
     def test_setting_get_reflects_db_write(self):
-        from decimal import Decimal
-
-        from extra_settings.models import Setting
-
         setting = Setting.objects.get(name="GIFT_CARD_MIN_AMOUNT")
         setting.value_decimal = Decimal("99.99")
         setting.save(update_fields=["value_decimal"])
@@ -233,6 +231,4 @@ class TestSettingValueIsolation:
 
     def test_contact_email_default_is_empty_string(self):
         """CONTACT_EMAIL default is '' so callers fall back gracefully."""
-        from extra_settings.models import Setting
-
         assert Setting.get("CONTACT_EMAIL", default=None) == ""

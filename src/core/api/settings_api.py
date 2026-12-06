@@ -9,6 +9,7 @@ from drf_spectacular.utils import (
     OpenApiParameter,
     extend_schema,
 )
+from extra_settings.models import Setting
 from rest_framework import status
 from rest_framework.decorators import (
     api_view,
@@ -16,6 +17,8 @@ from rest_framework.decorators import (
 )
 from rest_framework.response import Response
 
+from contact.attachments import parse_attachment_types
+from core import store_settings
 from core.api.permissions import IsStoreStaff
 from core.api.serializers import (
     ErrorResponseSerializer,
@@ -23,7 +26,11 @@ from core.api.serializers import (
     SettingDetailSerializer,
     SettingSerializer,
 )
-from core.store_settings import PUBLIC_SETTING_KEYS
+from core.store_setting_shapes import (
+    public_scalar_values,
+    public_structured_values,
+)
+from core.store_settings import DECLARED_DEFAULTS, PUBLIC_SETTING_KEYS
 from tenant.membership import is_store_staff
 
 logger = logging.getLogger(__name__)
@@ -49,8 +56,6 @@ logger = logging.getLogger(__name__)
 def list_settings(request):
     """List all available settings with their values."""
     try:
-        from extra_settings.models import Setting
-
         settings_list = []
         all_settings = Setting.objects.all()
 
@@ -62,8 +67,6 @@ def list_settings(request):
                     "type": setting.value_type,
                 }
             )
-
-        from core.api.serializers import SettingSerializer
 
         serializer = SettingSerializer(settings_list, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -107,8 +110,6 @@ def get_setting_by_key(request):
     All other keys require admin access.
     """
     try:
-        from core.store_settings import DECLARED_DEFAULTS, store_setting
-
         key = request.query_params.get("key")
 
         if not key:
@@ -151,7 +152,9 @@ def get_setting_by_key(request):
         serializer = SettingDetailSerializer(
             {
                 "name": key,
-                "value": _serialize_setting_value(store_setting(key)),
+                "value": _serialize_setting_value(
+                    store_settings.store_setting(key)
+                ),
             }
         )
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -206,14 +209,7 @@ def get_public_settings(request):
     own that can drift from the declared one.
     """
     try:
-        from contact.attachments import parse_attachment_types
-        from core.store_setting_shapes import (
-            public_scalar_values,
-            public_structured_values,
-        )
-        from core.store_settings import store_settings
-
-        raw = store_settings(PUBLIC_SETTING_KEYS)
+        raw = store_settings.store_settings(PUBLIC_SETTING_KEYS)
         typed = public_structured_values(raw)
         serializer = PublicSettingsSerializer(
             {

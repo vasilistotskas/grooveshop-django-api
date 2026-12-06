@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from django.conf import settings
-from django.db import models
+from django.db import connection, models
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
+from django_tenants.utils import get_public_schema_name
 
 
 class CachePurgeLogQuerySet(models.QuerySet):
@@ -18,9 +19,6 @@ class CachePurgeLogQuerySet(models.QuerySet):
         them is not recoverable, and guessing would put another store's
         activity on a merchant's page, so they stay on the control plane.
         """
-        from django.db import connection
-        from django_tenants.utils import get_public_schema_name
-
         schema = getattr(connection, "schema_name", get_public_schema_name())
         if schema == get_public_schema_name():
             return self

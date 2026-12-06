@@ -3,12 +3,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
 # The default backend is core.cache_backend.CustomCache (see CACHES) —
 # the proxy delegates its raw-key helpers (keys/delete_raw_keys/
 # clear_by_prefixes) to it.
 from django.core.cache import cache as cache_instance
+from django.db import connection
+lazy from django.contrib.auth.models import AbstractBaseUser
 
 from core.cache import edge as edge_cache
 from core.cache import gateway as gateway_client
@@ -21,9 +22,8 @@ from core.cache.registry import (
     iter_surfaces,
 )
 from core.cache.surfaces import NUXT_ROUTE_PREFIX
-
-if TYPE_CHECKING:
-    from django.contrib.auth.models import AbstractBaseUser
+lazy from builder import data_purge
+lazy from core.cache.models import CachePurgeLog
 
 logger = logging.getLogger(__name__)
 
@@ -230,8 +230,6 @@ class CacheService:
                 result.nuxt_error = nuxt_result.error
 
         if surface.purges_builder_documents and not dry_run:
-            from builder import data_purge
-
             for batch in data_purge.batches(data_purge.claim()):
                 documents_result = nuxt_client.request_purge(
                     [], builder_documents=batch
@@ -273,10 +271,6 @@ class CacheService:
     def _log_audit(
         report: PurgeReport, *, actor: AbstractBaseUser | None
     ) -> None:
-        from django.db import connection
-
-        from core.cache.models import CachePurgeLog
-
         resolved_actor = actor if actor and actor.is_authenticated else None
         try:
             CachePurgeLog.objects.create(

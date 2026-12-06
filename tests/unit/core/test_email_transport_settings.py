@@ -13,6 +13,8 @@ import importlib
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
+import settings.email as settings_module
+
 SMTP = "django.core.mail.backends.smtp.EmailBackend"
 
 
@@ -20,8 +22,6 @@ def _reload_settings(monkeypatch, **env):
     env.setdefault("EMAIL_BACKEND", SMTP)
     for key, value in env.items():
         monkeypatch.setenv(key, value)
-    import settings.email as settings_module
-
     return importlib.reload(settings_module)
 
 

@@ -19,6 +19,10 @@ failed" without parsing stderr.
 from contextlib import nullcontext
 
 from django.core.management.base import CommandError
+from django.db import connection
+from django_tenants import utils as tenant_utils
+
+from tenant.models import Tenant
 
 #: Exit code for ``--all-tenants`` matching no store.
 #:
@@ -58,8 +62,6 @@ class TenantCommandMixin:
 
     def target_stores(self):
         """The stores ``--all-tenants`` reaches."""
-        from tenant.models import Tenant
-
         if self.include_suspended_stores:
             return Tenant.objects.stores()
         return Tenant.objects.active()
@@ -111,8 +113,6 @@ class TenantCommandMixin:
         context — the Celery fanout tasks ``call_command`` under
         ``TenantTask`` — and re-entering would be redundant.
         """
-        from django_tenants.utils import tenant_context
-
         for tenant in self.get_target_tenants(options):
             if tenant is None:
                 yield nullcontext()
@@ -122,7 +122,7 @@ class TenantCommandMixin:
                     f"\n>>> Tenant: {tenant.schema_name}"
                 )
             )
-            yield tenant_context(tenant)
+            yield tenant_utils.tenant_context(tenant)
 
     def get_target_tenants(self, options):
         """Return the ``Tenant`` rows to act on, or ``[None]``.
@@ -130,8 +130,6 @@ class TenantCommandMixin:
         ``[None]`` means "use the connection context the caller already
         established" — see ``iter_tenant_contexts``.
         """
-        from tenant.models import Tenant
-
         if options.get("all_tenants"):
             tenants = list(self.target_stores())
             if not tenants:
@@ -151,11 +149,8 @@ class TenantCommandMixin:
             return [tenant]
 
         if self.require_tenant_scope:
-            from django.db import connection
-            from django_tenants.utils import get_public_schema_name
-
             current = getattr(connection, "schema_name", None)
-            if not current or current == get_public_schema_name():
+            if not current or current == tenant_utils.get_public_schema_name():
                 raise CommandError(
                     "This command operates on tenant-schema data and was "
                     "invoked from the public schema context. Pass "

@@ -30,6 +30,7 @@ from celery.exceptions import Retry
 from django.core.exceptions import ImproperlyConfigured
 from kombu.transport.pyamqp import Transport
 
+import settings.celery as celery_settings_module
 from core import broker, celery_app
 from core.broker import PROBE_ROUTING_KEY, BrokerBlocked
 from core.celery import GrooveShopCelery
@@ -600,16 +601,14 @@ def test_a_task_retry_during_a_block_waits_and_is_published_once(
 
 @pytest.fixture
 def settings_module(monkeypatch) -> Iterator[Callable[..., object]]:
-    import settings.celery as module
-
     def reload(**env: str) -> object:
         for key, value in env.items():
             monkeypatch.setenv(key, value)
-        return importlib.reload(module)
+        return importlib.reload(celery_settings_module)
 
     yield reload
     monkeypatch.undo()
-    importlib.reload(module)
+    importlib.reload(celery_settings_module)
 
 
 @pytest.mark.parametrize("hold", ["0", "-1", "nan", "inf"])

@@ -21,6 +21,9 @@ from django.core.management import (
 from django.db import connection
 
 from core.management.tenant_mixin import TenantCommandMixin
+from meili.management.commands.meilisearch_apply_settings import Command
+from tenant.enum import SuspendedReason
+from tenant.lifecycle import suspend_tenant
 from tests.utils.staff import store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -28,9 +31,6 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def stores():
-    from tenant.enum import SuspendedReason
-    from tenant.lifecycle import suspend_tenant
-
     active = store_tenant("backfill_active")
     suspended = store_tenant("backfill_suspended")
     with patch("tenant.tasks.flush_tenant_media_task.apply_async"):
@@ -78,8 +78,6 @@ def test_extra_settings_are_backfilled_in_a_suspended_store(stores):
 
 
 def test_index_settings_reach_only_the_active_stores(stores):
-    from meili.management.commands.meilisearch_apply_settings import Command
-
     active, suspended = stores
 
     targets = {

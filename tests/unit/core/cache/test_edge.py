@@ -18,6 +18,8 @@ from django.core.management.base import CommandError
 
 from core.cache import edge
 from core.cache.service import CacheService
+from core.db.encrypted_fields import decrypt_value, encrypt_value
+from tenant.models import Tenant, TenantDomain
 from tenant.models.tenant_rules import validate_cloudflare_credentials
 
 pytestmark = pytest.mark.django_db
@@ -34,8 +36,6 @@ def _platform(settings):
 
 
 def _tenant(schema, domains, **credentials):
-    from tenant.models import Tenant, TenantDomain
-
     tenant = Tenant(
         schema_name=schema,
         name=schema,
@@ -249,16 +249,12 @@ class TestCacheServiceHook:
 
 class TestCredentials:
     def test_zone_and_token_must_be_set_together(self):
-        from tenant.models import Tenant
-
         tenant = Tenant(schema_name="edge_half", cloudflare_zone_id=OWN_ZONE)
         with pytest.raises(ValidationError) as raised:
             validate_cloudflare_credentials(tenant)
         assert "cloudflare_api_token" in raised.value.message_dict
 
     def test_the_token_never_reaches_the_history_table(self):
-        from tenant.models import Tenant
-
         history_fields = {
             f.name for f in Tenant.history.model._meta.get_fields()
         }
@@ -346,8 +342,6 @@ class TestTenantMediaPurges:
             cloudflare_zone_id=OWN_ZONE,
             cloudflare_api_token="own-token",
         )
-        from core.db.encrypted_fields import decrypt_value
-
         purges = edge.tenant_media_purges(tenant)
 
         assert purges[0] == {
@@ -424,8 +418,6 @@ class TestPurgePrefixes:
 
 
 def _own_purge(token="own-token"):
-    from core.db.encrypted_fields import encrypt_value
-
     return {
         "zone_id": OWN_ZONE,
         "prefixes": ["b/m/acme/"],

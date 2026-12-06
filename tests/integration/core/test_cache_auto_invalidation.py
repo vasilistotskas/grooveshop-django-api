@@ -27,14 +27,25 @@ from __future__ import annotations
 from unittest import mock
 
 import pytest
+from django.apps import apps
+from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models.signals import post_save
 
+from core.cache import invalidation
 from core.cache.invalidation import (
     _pending_codes,
     connect_surface_invalidation,
     disconnect_surface_invalidation,
 )
+from core.cache.registry import (
+    expand_with_related,
+    get_surface,
+    iter_surfaces,
+)
+from core.cache.surfaces import ACCOUNT_BOOKKEEPING_FIELDS
 from pay_way.models import PayWay
+from user.serializers.account import UserPublicSerializer
 
 real_commits = pytest.mark.django_db(transaction=True)
 
@@ -118,8 +129,6 @@ class TestWritesInvalidate:
         # importable from ``pay_way.models`` — the app registry is the
         # only handle, which is also why the surface names it as a
         # ``"app_label.ModelName"`` string.
-        from django.apps import apps
-
         translation_model = apps.get_model("pay_way", "PayWayTranslation")
 
         pay_way = PayWay.objects.create(provider_code="test_provider")
@@ -228,16 +237,12 @@ class TestWiring:
         under the ``shipping`` surface. ``CacheService.purge`` expands
         ``related`` itself, so assert the declaration rather than
         re-testing the expansion."""
-        from core.cache.registry import expand_with_related, get_surface
-
         assert "shipping" in get_surface("pay_way").related
         assert "shipping" in expand_with_related(["pay_way"])
 
     def test_the_pay_way_surface_declares_its_models(self):
         """A surface with no ``invalidated_by`` is purge-on-demand only
         — the exact bug this closes."""
-        from core.cache.registry import get_surface
-
         surface = get_surface("pay_way")
 
         assert "pay_way.PayWay" in surface.invalidated_by
@@ -247,8 +252,6 @@ class TestWiring:
         """Nothing is cached, so nothing needs invalidating — and
         connecting anyway would make every factory-built row in the rest
         of the suite reach for a Redis client that is not there."""
-        from django.db.models.signals import post_save
-
         disconnect_surface_invalidation()
         before = len(post_save.receivers)
 
@@ -261,8 +264,6 @@ class TestWiring:
 
     def test_connecting_twice_does_not_duplicate_receivers(self):
         """``AppConfig.ready()`` can run more than once."""
-        from django.db.models.signals import post_save
-
         connect_surface_invalidation(force=True)
         after_first = len(post_save.receivers)
         connect_surface_invalidation(force=True)
@@ -272,10 +273,6 @@ class TestWiring:
     def test_every_declared_model_resolves(self):
         """A typo in a model label silently disables invalidation for
         that surface, with nothing but a warning at boot."""
-        from django.apps import apps
-
-        from core.cache.registry import iter_surfaces
-
         for surface in iter_surfaces():
             for label in surface.invalidated_by:
                 apps.get_model(label)  # raises LookupError on a typo
@@ -291,8 +288,6 @@ class TestBatching:
     def test_commits_in_separate_transactions_share_one_queued_purge(
         self, purge
     ):
-        from core.cache import invalidation
-
         with mock.patch(
             "core.tasks.invalidate_cache_surfaces_task.apply_async"
         ) as queue:
@@ -310,8 +305,6 @@ class TestBatching:
         assert _codes(purge) == ["pay_way"]
 
     def test_the_task_takes_the_whole_set_once(self, purge):
-        from core.cache import invalidation
-
         with mock.patch(
             "core.tasks.invalidate_cache_surfaces_task.apply_async"
         ):
@@ -325,8 +318,6 @@ class TestBatching:
     def test_a_commit_while_the_task_runs_queues_the_next_one(self, purge):
         """The flag is cleared before the set is taken, so an edit landing
         during a purge schedules another instead of being dropped."""
-        from core.cache import invalidation
-
         with mock.patch(
             "core.tasks.invalidate_cache_surfaces_task.apply_async"
         ) as queue:
@@ -357,8 +348,6 @@ class TestIgnoredUpdateFields:
     store's product cache on each sale."""
 
     def test_a_stock_only_save_leaves_the_product_surface_alone(self):
-        from core.cache import invalidation
-
         with mock.patch.object(invalidation, "_mark_stale") as mark:
             receiver = invalidation._make_receiver(
                 "products",
@@ -372,8 +361,6 @@ class TestIgnoredUpdateFields:
         mark.assert_not_called()
 
     def test_any_other_field_or_a_full_save_invalidates(self):
-        from core.cache import invalidation
-
         with mock.patch.object(invalidation, "_mark_stale") as mark:
             receiver = invalidation._make_receiver(
                 "products",
@@ -385,8 +372,6 @@ class TestIgnoredUpdateFields:
         assert mark.call_count == 2
 
     def test_the_surfaces_that_ignore_a_sale_declare_the_stock_fields(self):
-        from core.cache.registry import get_surface
-
         for code in ("products", "sitemap_seo", "recommendations"):
             assert get_surface(code).ignored_update_fields >= frozenset(
                 {"stock", "updated_at"}
@@ -400,19 +385,11 @@ class TestAccountIdentity:
 
     @pytest.mark.parametrize("code", ["blog", "products"])
     def test_the_surfaces_showing_it_declare_the_account(self, code):
-        from core.cache.registry import get_surface
-        from core.cache.surfaces import ACCOUNT_BOOKKEEPING_FIELDS
-
         surface = get_surface(code)
         assert "user.UserAccount" in surface.invalidated_by
         assert surface.ignored_update_fields >= ACCOUNT_BOOKKEEPING_FIELDS
 
     def test_bookkeeping_fields_are_account_fields_outside_the_identity(self):
-        from django.contrib.auth import get_user_model
-
-        from core.cache.surfaces import ACCOUNT_BOOKKEEPING_FIELDS
-        from user.serializers.account import UserPublicSerializer
-
         model = get_user_model()
         names = {f.name for f in model._meta.concrete_fields}
         identity = set(UserPublicSerializer.Meta.fields) | {
@@ -424,9 +401,6 @@ class TestAccountIdentity:
         assert not identity & ACCOUNT_BOOKKEEPING_FIELDS
 
     def test_a_sign_in_marks_nothing_and_an_avatar_change_marks(self):
-        from core.cache import invalidation
-        from core.cache.surfaces import ACCOUNT_BOOKKEEPING_FIELDS
-
         with (
             mock.patch.object(
                 invalidation, "_in_public_schema", return_value=False
@@ -452,8 +426,6 @@ class TestPublicSchemaWrites:
     shared-only model (a row every store reads) purges in every schema."""
 
     def test_a_store_model_written_in_public_marks_nothing(self):
-        from core.cache import invalidation
-
         with (
             mock.patch.object(
                 invalidation, "_in_public_schema", return_value=True
@@ -466,8 +438,6 @@ class TestPublicSchemaWrites:
         mark.assert_not_called()
 
     def test_a_store_model_written_in_a_store_schema_marks_the_surface(self):
-        from core.cache import invalidation
-
         with (
             mock.patch.object(
                 invalidation, "_in_public_schema", return_value=False
@@ -480,8 +450,6 @@ class TestPublicSchemaWrites:
         mark.assert_called_once_with("settings")
 
     def test_a_shared_model_marks_the_surface_in_every_schema(self):
-        from core.cache import invalidation
-
         with (
             mock.patch.object(
                 invalidation, "_in_public_schema", return_value=True
@@ -501,10 +469,6 @@ class TestPublicSchemaWrites:
         mark.assert_not_called()
 
     def test_only_models_of_shared_apps_alone_are_shared(self):
-        from django.apps import apps
-
-        from core.cache import invalidation
-
         assert invalidation._is_shared(apps.get_model("region.Region"))
         assert invalidation._is_shared(apps.get_model("country.Country"))
         assert not invalidation._is_shared(
@@ -513,10 +477,6 @@ class TestPublicSchemaWrites:
         assert not invalidation._is_shared(apps.get_model("pay_way.PayWay"))
 
     def test_only_shared_and_per_store_apps_have_platform_rows(self):
-        from django.apps import apps
-
-        from core.cache import invalidation
-
         assert invalidation._has_platform_rows(
             apps.get_model("extra_settings.Setting")
         )
@@ -551,13 +511,9 @@ class TestPageSurfacesAreWired:
         ],
     )
     def test_declares(self, code, label):
-        from core.cache.registry import get_surface
-
         assert label in get_surface(code).invalidated_by
 
     def test_user_generated_rows_stay_out(self):
-        from core.cache.registry import iter_surfaces
-
         declared = {
             label for s in iter_surfaces() for label in s.invalidated_by
         }
@@ -585,8 +541,6 @@ class TestClaimedSurfacesSurviveCancellation:
                 PayWay.objects.create(provider_code="edit")
 
     def test_a_task_killed_between_claim_and_purge_is_redone(self, purge):
-        from core.cache import invalidation
-
         self._edit()
         purge.side_effect = SystemExit("worker terminated")
         with pytest.raises(SystemExit):
@@ -600,8 +554,6 @@ class TestClaimedSurfacesSurviveCancellation:
         assert invalidation.run_queued_purge() == []
 
     def test_an_edit_during_the_purge_is_not_lost(self, purge):
-        from core.cache import invalidation
-
         self._edit()
 
         edits = iter([True])

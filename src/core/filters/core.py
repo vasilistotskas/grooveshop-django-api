@@ -36,6 +36,8 @@ Deleted rather than repaired, because the layer cannot express them:
   zero references outside this module, measured before removal.
 """
 
+import json
+
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
@@ -147,7 +149,6 @@ class MetaDataFilterMixin(filters.FilterSet):
     def filter_metadata_contains(self, queryset, name, value):
         if not value:
             return queryset
-        import json
 
         try:
             json_data = json.loads(value)

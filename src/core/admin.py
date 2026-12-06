@@ -1,6 +1,8 @@
 import logging
 
 from django.contrib import admin
+from django.contrib.admin.exceptions import NotRegistered
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 from django_celery_results.admin import (
@@ -21,8 +23,12 @@ from admin.mixins import (
     StripeMirrorModelAdmin,
     WithheldOnTenantHostModelAdmin,
 )
+from admin.platform_site import platform_admin_site
+from core.cache.models import CachePurgeLog
+from core.forms.settings import SettingAdminForm
 from core.result_backend import ran_in_store, ran_on_platform, store_of
 from core.store_settings import DECLARED_DEFAULTS
+from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -44,10 +50,6 @@ def _resync_platform_site(model, admin_class):
     yet, the model is simply absent here and the copy picks up the
     already-overridden class.
     """
-    from django.contrib.admin.exceptions import NotRegistered
-
-    from admin.platform_site import platform_admin_site
-
     if model not in platform_admin_site._registry:
         return
     try:
@@ -64,8 +66,6 @@ def override_third_party_admins():
     because SHARED_APPS/TENANT_APPS ordering means third-party
     admin modules may not have been imported yet during autodiscover.
     """
-    from django.contrib.admin.exceptions import NotRegistered
-
     for model_class, admin_class in [
         (Setting, SettingAdmin),
         (TaskResult, TaskResultAdmin),
@@ -215,8 +215,6 @@ class SettingCategoryFilter(DropdownFilter):
         value = self.value()
         if not value:
             return queryset
-        from django.db.models import Q
-
         prefix_map = dict(SETTING_CATEGORIES)
         if value == "Other":
             # Everything NO category prefix matches.
@@ -235,8 +233,6 @@ class SettingCategoryFilter(DropdownFilter):
 
 
 class SettingAdmin(BaseModelAdmin):
-    from core.forms.settings import SettingAdminForm
-
     form = SettingAdminForm
     list_fullwidth = False
     ordering = ["name"]
@@ -353,8 +349,6 @@ class TaskResultStoreFilter(DropdownFilter):
     PLATFORM = "platform"
 
     def lookups(self, request, model_admin):
-        from tenant.models import Tenant
-
         return [
             (self.PLATFORM, _("Platform")),
             *(
@@ -399,8 +393,6 @@ class TaskResultAdmin(BaseTaskResultAdmin, BaseModelAdmin):
         response = super().changelist_view(request, extra_context)
         changelist = (getattr(response, "context_data", None) or {}).get("cl")
         if changelist is not None:
-            from tenant.models import Tenant
-
             # One query for the names, not one per row.
             names = dict(Tenant.objects.values_list("schema_name", "name"))
             for row in changelist.result_list:
@@ -419,9 +411,6 @@ class TaskResultAdmin(BaseTaskResultAdmin, BaseModelAdmin):
 
 class GroupResultAdmin(BaseGroupResultAdmin, BaseModelAdmin):
     pass
-
-
-from core.cache.models import CachePurgeLog  # noqa: E402
 
 
 @admin.register(CachePurgeLog)

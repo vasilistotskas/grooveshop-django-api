@@ -31,6 +31,7 @@ from django.dispatch import Signal
 from django.utils import timezone
 
 from core.cache.invalidation import surfaces_invalidated_by
+from core.cache.service import CacheService
 from core.models import PublishableModel
 from core.sweeps import advance_sweep, sweep_start
 
@@ -72,8 +73,6 @@ def release_due_publications(now: datetime | None = None) -> int:
 
     Returns how many rows went live.
     """
-
-    from core.cache.service import CacheService
 
     now = now or timezone.now()
     cursor = sweep_start(SWEEP_NAME, now, FIRST_WINDOW)

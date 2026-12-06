@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from django.conf import settings
+from django.contrib.admin.models import LogEntry
 from django.core import management
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
@@ -14,11 +15,16 @@ from django.utils import timezone
 from core import celery_app
 from core.cache import edge as edge_cache
 from core.cache import invalidation as cache_invalidation
+from core.cache import nuxt as nuxt_client
 from core.cache.edge import EdgePurgeError
+from core.cache.models import CachePurgeLog
+from core.cache.service import CacheService
+from core.cache.surfaces import SITEMAP_SEO_SURFACE, STORE_PAGES_SURFACE
 from core.exceptions import (
     StorePagesPurgeFailed,
 )
 from core.monitored_task import MonitoredTask
+from core.publication import release_due_publications
 from core.retention import (
     delete_in_batches,
     purge_expired_auth_tokens,
@@ -94,8 +100,6 @@ def release_due_publications_task():
     cursor moves only after a run succeeds, so the next minute's run
     repeats the window.
     """
-    from core.publication import release_due_publications
-
     return {"released": release_due_publications()}
 
 
@@ -119,12 +123,6 @@ def purge_store_pages_task():
     An endpoint that is not configured is reported by ``CacheService``
     and not retried, since nothing would change.
     """
-    # Imported here: ``CacheService`` reaches the cache backend and the
-    # Nuxt client at import time.
-    from core.cache import nuxt as nuxt_client
-    from core.cache.service import CacheService
-    from core.cache.surfaces import STORE_PAGES_SURFACE
-
     report = CacheService.purge([STORE_PAGES_SURFACE], include_related=False)
     failed = [s.code for s in report.failed_surfaces]
     if failed and nuxt_client.is_configured():
@@ -148,10 +146,6 @@ def purge_store_locales_task():
     lists each language's URLs, so both surfaces go. Retried like
     ``purge_store_pages_task``: one change queues one purge.
     """
-    from core.cache import nuxt as nuxt_client
-    from core.cache.service import CacheService
-    from core.cache.surfaces import SITEMAP_SEO_SURFACE, STORE_PAGES_SURFACE
-
     report = CacheService.purge(
         [STORE_PAGES_SURFACE, SITEMAP_SEO_SURFACE], include_related=False
     )
@@ -326,8 +320,6 @@ def purge_expired_admin_log_entries() -> dict[str, int]:
     store's setting, the platform's own in public with the setting
     stored there. ``0`` keeps every row.
     """
-    from django.contrib.admin.models import LogEntry
-
     days = int(store_setting("ADMIN_LOG_RETENTION_DAYS"))
     if days <= 0:
         return {"deleted": 0}
@@ -354,8 +346,6 @@ def purge_expired_cache_purge_logs() -> dict[str, int]:
     schema only and holds every store's purges (tagged by
     ``schema_name``), so this runs once from beat, not per tenant.
     """
-    from core.cache.models import CachePurgeLog
-
     cutoff = timezone.now() - timedelta(
         days=settings.CACHE_PURGE_LOG_RETENTION_DAYS
     )

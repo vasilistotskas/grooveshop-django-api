@@ -7,6 +7,7 @@ mixin classes work correctly and provide the expected optimization patterns.
 
 import pytest
 from django.db import models
+from parler.managers import TranslatableManager, TranslatableQuerySet
 
 from core.managers import (
     OptimizedManager,
@@ -90,8 +91,6 @@ class TestTranslatableOptimizedQuerySet:
 
     def test_inherits_from_translatable_queryset(self):
         """Should inherit from Parler's TranslatableQuerySet."""
-        from parler.managers import TranslatableQuerySet
-
         assert issubclass(TranslatableOptimizedQuerySet, TranslatableQuerySet)
 
     def test_has_for_list_method(self):
@@ -112,8 +111,6 @@ class TestTranslatableOptimizedManager:
 
     def test_inherits_from_translatable_manager(self):
         """Should inherit from Parler's TranslatableManager."""
-        from parler.managers import TranslatableManager
-
         assert issubclass(TranslatableOptimizedManager, TranslatableManager)
 
     def test_queryset_class_default(self):

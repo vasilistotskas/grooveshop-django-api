@@ -52,7 +52,10 @@ class TestTheRequestAlwaysCarriesAnAmount:
 
         assert success is True
         [delete] = fake.deletes
-        assert fake.query(delete) == {"amount": [cents]}
+        assert fake.query(delete) == {
+            "amount": [cents],
+            "idempotencyKey": [IDEMPOTENCY_KEY],
+        }
         assert delete.url.startswith(
             f"https://demo.vivapayments.com/api/transactions/{PAYMENT_ID}?"
         )
@@ -65,17 +68,20 @@ class TestTheRequestAlwaysCarriesAnAmount:
 
         assert all(r.method != "GET" for r in fake.sent)
 
-    def test_the_idempotency_key_is_not_sent(self):
-        """``DELETE /api/transactions/{id}`` has no such parameter (Viva's
-        ``idempotencyKey`` belongs to ``/acquiring/v1/transactions/{id}``),
-        so a key that went out would only be an unknown query parameter."""
+    def test_a_repeat_under_the_same_key_returns_the_first_refund(self):
+        """Viva answers a repeated key with the refund it already made
+        (measured in its demo environment), so a retry is safe."""
         fake = FakeVivaApi()
 
-        _refund(fake)
+        first = _refund(fake)
+        second = _refund(fake)
 
-        [delete] = fake.deletes
-        assert "idempotencyKey" not in fake.query(delete)
-        assert IDEMPOTENCY_KEY not in (delete.url or "")
+        assert [fake.query(d)["idempotencyKey"] for d in fake.deletes] == [
+            [IDEMPOTENCY_KEY],
+            [IDEMPOTENCY_KEY],
+        ]
+        assert first == second
+        assert len(fake.refunds_made) == 1
 
 
 class TestOnlyADocumentedSuccessCounts:

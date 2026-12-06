@@ -164,12 +164,6 @@ class PaymentProvider(ABC):
     #: implement ``confirm_delegated_payment``.
     supports_delegated_payment: ClassVar[bool] = False
 
-    #: ``refund_payment`` honours its ``idempotency_key``: asked again with
-    #: the same key it returns the refund it already made. A provider that
-    #: does not is never asked twice for one refund, because an answer that
-    #: was lost cannot be told from a refund that was never made.
-    idempotent_refunds: ClassVar[bool] = False
-
     #: ``find_refunds`` identifies a refund by the attempt it was made for.
     #: A provider that cannot (Viva sends no reference) can only say which
     #: refunds of that amount exist on the payment, so a refund the ledger
@@ -269,15 +263,19 @@ class PaymentProvider(ABC):
     ) -> tuple[bool, dict[str, Any]]:
         """Refund ``amount`` of ``payment_id``.
 
-        ``idempotency_key`` names this one refund attempt: asking again
-        with the same key must not refund twice. A provider whose refund
-        call cannot honour one does not send it.
+        ``idempotency_key`` names this one refund attempt and is sent to
+        the provider, which must hand back the refund it already made when
+        asked again with the same key: a refund whose answer was lost is
+        retried under its key (``RefundService``), never as a new refund.
 
         True only for a refund the provider accepted. The data then carries
         ``refund_id`` and ``amount``, the decimal string it paid back; a
         refusal carries ``error``. A failure that does not say whether the
         refund was made (a timeout, a connection error, a 5xx) also carries
-        ``outcome_unknown``: the caller must not treat it as a refusal.
+        ``outcome_unknown``: the caller must not treat it as a refusal. A
+        request that never left (no credentials, no connection made)
+        carries ``not_sent``: it says nothing about an earlier request
+        under the same key.
         """
 
     @abstractmethod
@@ -359,7 +357,6 @@ class StripePaymentProvider(PaymentProvider):
     supports_payment_intent: ClassVar[bool] = True
     supports_hosted_checkout: ClassVar[bool] = True
     supports_delegated_payment: ClassVar[bool] = True
-    idempotent_refunds: ClassVar[bool] = True
     refunds_carry_attempt: ClassVar[bool] = True
 
     @classmethod
@@ -982,6 +979,18 @@ class StripePaymentProvider(PaymentProvider):
                 # refused.
                 "outcome_unknown": isinstance(
                     e, stripe.APIConnectionError | stripe.APIError
+                ),
+                # Stripe saves an idempotent result only once the endpoint
+                # starts executing (docs.stripe.com/api/idempotent_requests):
+                # a request refused before that (a key reused with other
+                # parameters, a rate limit, a key rotated or revoked) made
+                # nothing and says nothing about an earlier one.
+                "not_sent": isinstance(
+                    e,
+                    stripe.IdempotencyError
+                    | stripe.RateLimitError
+                    | stripe.AuthenticationError
+                    | stripe.PermissionError,
                 ),
             }
         except Exception as e:
@@ -1832,16 +1841,24 @@ class VivaWalletPaymentProvider(PaymentProvider):
         with ``Success`` true and ``ErrorCode`` 0 counts, and its
         ``TransactionId`` (the refund transaction) is the refund id.
 
-        ``idempotency_key`` is not sent: ``DELETE /api/transactions/{id}``
-        has no such parameter (Viva's ``idempotencyKey`` belongs to the
-        ``/acquiring/v1/transactions/{id}`` route). Viva refuses a refund
-        above what is left on the payment, which is what stops a repeated
-        call from refunding twice, and the ledger's unique constraint on
-        the refund transaction id stops it being recorded twice.
+        ``idempotency_key`` goes out as ``idempotencyKey`` ("idempotent
+        behaviour for all calls with the same key", Viva's payment-api.yaml).
+        Measured in Viva's demo environment on 2026-12-06: a second call
+        with the same key answered the first refund's ``TransactionId``
+        and made no second reversal; another key, or none, made a new one.
+        Viva replays a refusal under its key too, which is harmless: a
+        refused attempt is never called again, and a new request gets a new
+        key. How long Viva keeps a key is not documented, so an overdue
+        attempt is looked up instead of called again
+        (``RefundAttempt.is_overdue``). Viva also refuses a refund above
+        what is left on the payment, and the ledger's unique constraint on
+        the refund transaction id keeps a refund from being recorded twice.
 
         Only a request that may have reached Viva has an unknown outcome.
         One that was never sent (the store has no Merchant ID and API Key,
-        or no connection was made) is a refusal: nothing can have moved.
+        or no connection was made) carries ``not_sent``: nothing moved on
+        this call, which refuses a first attempt; a retry's earlier request
+        may still have refunded (``RefundService._unsent_on_resume``).
         """
         import requests
 
@@ -1850,7 +1867,10 @@ class VivaWalletPaymentProvider(PaymentProvider):
                 "Viva Wallet refund not sent: no Merchant ID and API Key",
                 extra={"payment_id": payment_id},
             )
-            return False, {"error": VIVA_REFUND_NEEDS_BASIC_PAIR}
+            return False, {
+                "error": VIVA_REFUND_NEEDS_BASIC_PAIR,
+                "not_sent": True,
+            }
         authorization = self._get_basic_auth_header()
 
         refund_amount = amount.amount
@@ -1862,7 +1882,10 @@ class VivaWalletPaymentProvider(PaymentProvider):
             response = requests.delete(
                 f"{self.transactions_url}/api/transactions/{payment_id}",
                 headers={"Authorization": authorization},
-                params={"amount": round(refund_amount * 100)},
+                params={
+                    "amount": round(refund_amount * 100),
+                    "idempotencyKey": idempotency_key,
+                },
                 timeout=30,
             )
             response.raise_for_status()
@@ -1917,6 +1940,7 @@ class VivaWalletPaymentProvider(PaymentProvider):
             return False, {
                 "error": "Not sent: Viva Wallet could not be reached.",
                 "viva_error": True,
+                "not_sent": True,
             }
         except requests.HTTPError as e:
             error_body = ""

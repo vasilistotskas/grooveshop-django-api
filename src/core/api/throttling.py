@@ -54,6 +54,12 @@ from rest_framework.throttling import (
 from core.cache_backend import REDIS_UNAVAILABLE, STRICT_NAMESPACE, BurstLogger
 from core.client_ip import client_ip_or_peer
 
+# Lazy: ``DEFAULT_THROTTLE_CLASSES`` names this module, so DRF imports it
+# while ``rest_framework.views`` is still loading, and ``cart.agent_token``
+# reaches drf-spectacular, which needs ``APIView`` (a circular import at
+# start-up).
+lazy from cart.agent_token import existing_gateway_subject
+
 logger = logging.getLogger(__name__)
 
 _denied_while_unavailable = BurstLogger(
@@ -150,12 +156,6 @@ def _gateway_ident(request, *, order: bool = False) -> str | None:
     if settled is None:
         settled = request._gateway_idents = {}
     if order not in settled:
-        # Imported here, not at the top: ``DEFAULT_THROTTLE_CLASSES`` names
-        # this module, so DRF imports it while ``rest_framework.views`` is
-        # still loading, and ``cart.agent_token`` reaches drf-spectacular,
-        # which needs ``APIView`` (a circular import at start-up).
-        from cart.agent_token import existing_gateway_subject
-
         settled[order] = existing_gateway_subject(request, order=order)
     return settled[order]
 

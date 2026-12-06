@@ -6,6 +6,7 @@ with actual database models that use the SoftDeleteModel base class.
 """
 
 import pytest
+from django.db.models.signals import post_save
 from django.utils import timezone
 
 from product.factories.product import ProductFactory
@@ -158,8 +159,6 @@ class TestBulkDeleteIsSoftForEverySoftDeleteModel:
         """The receivers a single delete runs (cache purge, search
         reindex, IndexNow) run for a bulk delete too: one UPDATE would
         have sent no signal and left the search index serving them."""
-        from django.db.models.signals import post_save
-
         products = [
             ProductFactory(num_images=0, num_reviews=0) for _ in range(2)
         ]

@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 import requests
 from django.conf import settings
+from django.db import connection
 
 logger = logging.getLogger(__name__)
 
@@ -60,8 +61,6 @@ def invalidate_feeds(
     gateway requires it explicitly rather than inferring anything —
     guessing would drop another tenant's feeds.
     """
-    from django.db import connection
-
     schema = schema_name or getattr(connection, "schema_name", None)
     if not schema:
         return GatewayPurgeResult(removed=0, error="no active schema")

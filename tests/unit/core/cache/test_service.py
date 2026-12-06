@@ -6,6 +6,7 @@ import pytest
 
 from core.cache.registry import CacheSurface, _reset_for_tests, register_surface
 from core.cache.service import CacheService
+from core.cache.surfaces import register_default_surfaces
 
 
 @pytest.fixture
@@ -13,8 +14,6 @@ def isolated_registry():
     _reset_for_tests()
     yield
     _reset_for_tests()
-    from core.cache.surfaces import register_default_surfaces
-
     register_default_surfaces()
 
 

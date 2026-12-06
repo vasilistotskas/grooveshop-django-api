@@ -33,13 +33,10 @@ Example:
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any, Self
 
 from django.db import models
 from parler.managers import TranslatableManager, TranslatableQuerySet
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 class OptimizedQuerySet(models.QuerySet):

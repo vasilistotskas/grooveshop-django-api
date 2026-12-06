@@ -5,6 +5,10 @@ from dataclasses import dataclass
 
 import requests
 from django.conf import settings
+from django.db import DatabaseError, connection
+from django_tenants.utils import get_public_schema_name
+
+from tenant.membership import bound_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -56,11 +60,6 @@ def _current_tenant_host() -> str | None:
     :class:`StoreHostUnresolvedError` instead, as it does when the lookup
     itself fails with a database error (``request_purge`` never raises).
     """
-    from django.db import DatabaseError, connection
-    from django_tenants.utils import get_public_schema_name
-
-    from tenant.membership import bound_tenant
-
     current = getattr(connection, "tenant", None)
     schema_name = getattr(current, "schema_name", None)
     if current is None or schema_name == get_public_schema_name():

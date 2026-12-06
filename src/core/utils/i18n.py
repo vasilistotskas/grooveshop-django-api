@@ -3,6 +3,8 @@ from __future__ import annotations
 from django.conf import settings
 from django.utils.translation import get_language
 
+from tenant import membership
+
 
 def available_language_codes() -> frozenset[str]:
     """Every language code this deployment serves content in.
@@ -40,10 +42,9 @@ def store_language() -> str:
     message uses when its reader stated no language of their own: a
     guest, an account that recorded none, and the store's own staff.
     """
-    from tenant.membership import bound_tenant
-
     return (
-        getattr(bound_tenant(), "default_locale", "") or settings.LANGUAGE_CODE
+        getattr(membership.bound_tenant(), "default_locale", "")
+        or settings.LANGUAGE_CODE
     )
 
 

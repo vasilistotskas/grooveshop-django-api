@@ -18,9 +18,14 @@ that matters across deploys.
 
 from __future__ import annotations
 
+import gettext
 import logging
 
+from django.conf import settings
+from django.utils.translation import trans_real
 from rosetta.storage import CacheRosettaStorage
+
+from core.models import Translation
 
 logger = logging.getLogger(__name__)
 
@@ -49,10 +54,6 @@ def _reload_translations() -> None:
     the stale stdlib GNUTranslations and serves pre-save strings until
     the process restarts.
     """
-    import gettext
-
-    from django.utils.translation import trans_real
-
     if hasattr(trans_real, "_translations"):
         trans_real._translations = {}
     if hasattr(trans_real, "_default"):
@@ -62,8 +63,6 @@ def _reload_translations() -> None:
 
 
 def _configured_languages() -> list[str]:
-    from django.conf import settings
-
     return [code for code, _name in getattr(settings, "LANGUAGES", [])]
 
 
@@ -74,8 +73,6 @@ def _overlay_rows(language_code: str) -> list[tuple[str, str, int, str]]:
     migrate not yet run), the DB is unreachable, or a test harness
     (e.g. pytest-django) is actively blocking database access.
     """
-    from core.models import Translation
-
     try:
         return list(
             Translation.objects.filter(language_code=language_code)
@@ -152,8 +149,6 @@ def apply_db_overlay(language_code: str | None = None) -> None:
     `migrate` before the Translation table exists, plus any broader
     DB-access errors raised by test harnesses (pytest-django).
     """
-    from django.utils.translation import trans_real
-
     languages = [language_code] if language_code else _configured_languages()
 
     for lang in languages:

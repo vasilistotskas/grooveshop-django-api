@@ -44,7 +44,9 @@ from django.core.cache import cache as cache_instance
 from django.core.management.base import BaseCommand, CommandError
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from core.cache.registry import iter_surfaces
 from core.cache.service import CacheService
+from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -133,8 +135,6 @@ class Command(BaseCommand):
         names a tenant that does not exist — the old behaviour's real
         failure mode was reporting success having matched no keys.
         """
-        from tenant.models import Tenant
-
         public = get_public_schema_name()
 
         if options["public_only"]:
@@ -237,8 +237,6 @@ class Command(BaseCommand):
             )
 
     def _list_surfaces(self) -> None:
-        from core.cache.registry import iter_surfaces
-
         self.stdout.write("Available cache surfaces:")
         for surface in iter_surfaces():
             danger = " [Heavy]" if surface.danger else ""

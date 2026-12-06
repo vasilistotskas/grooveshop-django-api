@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from blog.factories.post import BlogPostFactory
+from blog.models.post import BlogPostTranslation
 from core.utils.html_text import visible_text
 from product.factories.product import ProductFactory
 
@@ -34,8 +35,6 @@ def test_none_and_empty():
 
 @pytest.mark.django_db
 def test_the_blog_index_holds_the_words_of_the_body():
-    from blog.models.post import BlogPostTranslation
-
     post = BlogPostFactory(
         slug="index-text",
         body=(

@@ -461,7 +461,6 @@ ignore = [
 # `AppConfig.ready()` imports stay inside `ready()` for good (the app
 # registry is not ready when the module loads), so this line is permanent.
 "src/*/apps.py" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/core/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/order/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/shipping_acs/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/tenant/**" = ["PLC0415"]

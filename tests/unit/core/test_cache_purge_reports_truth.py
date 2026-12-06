@@ -25,8 +25,10 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.core.cache import cache
 
 from core.cache import service as cache_service
+from core.cache.registry import iter_surfaces
 from core.cache.service import CacheService, PurgeReport, SurfaceResult
 from core.cache_backend import CustomCache
 
@@ -37,8 +39,6 @@ class _Boom(Exception):
 
 @pytest.fixture
 def a_surface():
-    from core.cache.registry import iter_surfaces
-
     for surface in iter_surfaces():
         if surface.django_patterns and not surface.nuxt_patterns:
             return surface.code
@@ -46,8 +46,6 @@ def a_surface():
 
 
 def test_a_scan_failure_is_raised_not_reported_as_an_empty_match():
-    from django.core.cache import cache
-
     with (
         patch.object(CustomCache, "_make_pattern", side_effect=_Boom("redis")),
         pytest.raises(_Boom),
@@ -121,8 +119,6 @@ def test_a_real_run_still_reports_what_it_deleted(a_surface):
         ),
     ):
         report = CacheService.purge([a_surface], include_related=False)
-
-    from core.cache.registry import iter_surfaces
 
     patterns = next(
         len(surface.django_patterns)

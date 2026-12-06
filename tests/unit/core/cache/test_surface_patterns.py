@@ -13,9 +13,13 @@ pinned here against the layout observed in the live keyspace:
 
 from __future__ import annotations
 
+import ast
+import os
+import re
 from functools import lru_cache
+from pathlib import Path
 
-from core.cache.registry import get_surface
+from core.cache.registry import get_surface, iter_surfaces
 from core.cache.surfaces import (
     _escaped_pathname,
     nuxt_functions,
@@ -56,8 +60,6 @@ class TestPatternBuilders:
 
     def test_route_pattern_matches_every_page_in_the_family(self):
         """One pattern clears a whole family; the endpoint globs it."""
-        import re
-
         (pattern,) = nuxt_routes("/blog")
         # Mirror the purge endpoint's mid-glob handling.
         regex = re.compile(
@@ -237,9 +239,6 @@ def _project_python_files(root):
     run, which pytest-timeout ends by killing the worker ("node down:
     Not properly terminated").
     """
-    import os
-    from pathlib import Path
-
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [
             d
@@ -282,9 +281,6 @@ class TestNoDeadDjangoPatterns:
         methods in place and leaves no marker on the class, so there is
         nothing to detect at runtime.
         """
-        import ast
-        from pathlib import Path
-
         root = Path(__file__).resolve().parents[4]
         names: set[str] = set()
         # ``src`` is not a package, so the walk from the root stops
@@ -316,10 +312,6 @@ class TestNoDeadDjangoPatterns:
         return frozenset(names)
 
     def test_every_viewset_pattern_names_a_decorated_class(self):
-        import re
-
-        from core.cache.registry import iter_surfaces
-
         decorated = self._decorated_class_names()
         # Sanity: the scan itself must work, or this test passes
         # vacuously for the worst possible reason.
@@ -345,10 +337,6 @@ class TestNoDeadDjangoPatterns:
         keeps serving stale data for the full DEFAULT_CACHE_TTL with no
         operator recourse.
         """
-        import re
-
-        from core.cache.registry import iter_surfaces
-
         covered = set()
         for surface in iter_surfaces():
             for pattern in surface.django_patterns:
@@ -367,8 +355,6 @@ class TestNoDeadDjangoPatterns:
 
 def _endpoint_regex(pattern: str):
     """The purge endpoint's mid-glob matcher (``purge.post.ts``)."""
-    import re
-
     return re.compile(
         "^" + ".*".join(re.escape(part) for part in pattern.split("*")) + "$"
     )

@@ -29,7 +29,10 @@ from product.factories.product import ProductFactory
 from product.factories.product_attribute import ProductAttributeFactory
 from product.models.product import ProductTranslation
 from product.models.product_attribute import ProductAttribute
-from product.signals import reindex_products_by_pk
+from product.signals import (
+    reindex_products_by_pk,
+    update_product_search_index_on_attribute_change,
+)
 from promotion import offer_sync
 from promotion.tasks import reindex_offer_products_task
 from tenant.models import DeferredDispatch
@@ -139,8 +142,6 @@ def test_a_tier_up_notification_is_kept_with_the_schema_of_the_change():
 
 
 def test_an_attribute_change_keeps_every_document_when_the_broker_is_down():
-    from product.signals import update_product_search_index_on_attribute_change
-
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
     expected = set(
         ProductTranslation.objects.filter(master=product).values_list(

@@ -1,6 +1,7 @@
 from allauth.mfa.adapter import DefaultMFAAdapter
 from django.conf import settings
 
+from core.demo_account import is_demo_account
 from tenant.credentials import tenant_site_name, tenant_totp_issuer
 from tenant.membership import bound_tenant
 
@@ -61,8 +62,6 @@ class MFAAdapter(DefaultMFAAdapter):
         False for nobody else: ``demo_account_emails()`` is empty unless
         the store publishes a demo login.
         """
-        from core.demo_account import is_demo_account
-
         if is_demo_account(user):
             return False
         return super().is_mfa_enabled(user, types=types)

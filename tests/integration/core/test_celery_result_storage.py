@@ -42,6 +42,7 @@ from celery.app.trace import build_tracer
 from celery.contrib.testing.mocks import TaskMessage
 from celery.exceptions import Retry
 from celery.worker.request import Request
+from django.apps import apps
 from django.db import OperationalError
 
 from core.celery import celery_app
@@ -101,8 +102,6 @@ def _run_like_a_worker(task) -> str:
 
 @pytest.fixture
 def task_results():
-    from django.apps import apps
-
     return apps.get_model("django_celery_results", "TaskResult").objects
 
 

@@ -32,6 +32,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.template.loader import render_to_string
 
+from builder import seeding
 from builder.factories import (
     BuilderDocumentFactory,
     BuilderReleaseFactory,
@@ -189,8 +190,6 @@ FYTEIA_600, FYTEIA_700 = "#7f8a6c", "#676d58"
 
 def _default_primary_scale() -> dict[str, str]:
     """The scale every new store's theme starts with."""
-    from builder import seeding
-
     defaults = seeding.seed_catalogue().roots["theme"].defaults
     return dict(defaults["colors"]["light"]["primary"]["scale"])
 

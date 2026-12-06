@@ -11,11 +11,16 @@ import os
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from PIL import ExifTags, Image, ImageCms, features
+from PIL import ExifTags, Image, ImageCms, PngImagePlugin, features
+from rest_framework import serializers
 
 from core import uploads
+from core.api.image_field import ServableImageField
+from core.forms import ImageUploadForm
+from core.forms.image import ImageAndSvgField
 from core.uploads import prepare_servable_image
 from core.utils.image_size import displayed_size
+from product.models.image import ProductImage
 
 GPS = {
     1: "N",
@@ -277,8 +282,6 @@ class TestPositionIsAlwaysRemoved:
 
 
 def _xmp_info(xmp: bytes):
-    from PIL import PngImagePlugin
-
     info = PngImagePlugin.PngInfo()
     info.add_itxt("XML:com.adobe.xmp", xmp.decode())
     return info
@@ -314,23 +317,17 @@ class TestEveryUploadPathNormalises:
         caps(png=self.cap)
 
     def test_the_admin_form_field(self):
-        from core.forms.image import ImageAndSvgField
-
         cleaned = ImageAndSvgField().clean(upload(self.source, "a.png"))
 
         assert cleaned.size <= self.cap
 
     def test_the_tinymce_form(self):
-        from core.forms import ImageUploadForm
-
         form = ImageUploadForm({}, {"file": upload(self.source, "a.png")})
 
         assert form.is_valid(), form.errors
         assert form.cleaned_data["file"].size <= self.cap
 
     def test_the_serializer_field(self):
-        from core.api.image_field import ServableImageField
-
         value = ServableImageField().to_internal_value(
             upload(self.source, "a.png")
         )
@@ -338,10 +335,6 @@ class TestEveryUploadPathNormalises:
         assert value.size <= self.cap
 
     def test_a_model_serializer_image_field_is_the_same_field(self):
-        from rest_framework import serializers
-
-        from product.models.image import ProductImage
-
         class Whole(serializers.ModelSerializer):
             class Meta:
                 model = ProductImage

@@ -254,6 +254,29 @@ class OrderServiceTestCase(TestCase):
         self.assertEqual(updated_order.shipping_carrier, "DHL")
         self.assertEqual(updated_order.status, OrderStatus.SHIPPED)
 
+    def test_add_tracking_info_decides_from_the_locked_row_not_a_stale_copy(
+        self,
+    ):
+        """A carrier sync shipped the order after the caller read it as
+        PENDING: the tracking is kept and nothing tries PENDING ->
+        PROCESSING on a SHIPPED order."""
+        stale = OrderFactory(status=OrderStatus.PENDING, num_order_items=0)
+        type(stale).objects.filter(pk=stale.pk).update(
+            status=OrderStatus.SHIPPED
+        )
+
+        updated_order = add_tracking_info(
+            order=stale,
+            tracking_number="TRACK456",
+            shipping_carrier="acs",
+            auto_update_status=True,
+        )
+
+        self.assertEqual(updated_order.status, OrderStatus.SHIPPED)
+        stale.refresh_from_db()
+        self.assertEqual(stale.tracking_number, "TRACK456")
+        self.assertEqual(stale.shipping_carrier, "acs")
+
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(

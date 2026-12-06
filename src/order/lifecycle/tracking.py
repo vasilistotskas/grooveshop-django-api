@@ -1,6 +1,8 @@
 """Tracking: a courier's tracking number lands on an order.
 
-``add_tracking_info`` records it and advances the order to SHIPPED.
+``add_tracking_info`` records it and advances the order to SHIPPED. It
+reads the order under its row lock and decides from that row: a caller's
+copy can be stale (a carrier sync may have shipped the order since).
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ def add_tracking_info(
     *,
     auto_update_status: bool = True,
 ) -> Order:
+    order = Order.objects.select_for_update().get(pk=order.pk)
     order.add_tracking_info(tracking_number, shipping_carrier)
 
     if not auto_update_status:

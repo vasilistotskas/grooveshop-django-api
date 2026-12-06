@@ -17,6 +17,7 @@ import pytest
 from django.utils import timezone
 
 from order.enum.status import OrderStatus
+from shipping_acs import services
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError, AcsVoucherResolutionError
 from shipping_acs.factories import AcsShipmentFactory
@@ -62,8 +63,6 @@ class _Acs:
 
 @pytest.fixture
 def acs(monkeypatch):
-    from shipping_acs import services
-
     _Acs.named = [OURS, CHILD, FOREIGN]
     _Acs.deleted = []
     _Acs.delete_error = None

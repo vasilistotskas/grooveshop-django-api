@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
-import pytest
+from decimal import Decimal
+from unittest.mock import patch
 
+import pytest
+from extra_settings.models import Setting
+from rest_framework.fields import empty
+
+from order.factories.order import OrderFactory
+from order.serializers.order import OrderCreateFromCartSerializer
 from shipping.enum import ShippingKind
 from shipping.interfaces import get_provider, is_registered
+from shipping_acs.carrier import AcsCarrier
+from shipping_acs.enum.charge_type import AcsChargeType
+from shipping_acs.models import AcsShipment
 
 
 def test_acs_adapter_registers_under_code_acs():
@@ -59,12 +69,6 @@ def test_live_quote_uses_the_live_api_when_dynamic_pricing_enabled():
     ``(amount, currency)`` tuple becomes a bare ``Decimal`` amount —
     ``ShippingService`` supplies the currency from the order itself.
     """
-    from decimal import Decimal
-    from unittest.mock import patch
-
-    from extra_settings.models import Setting
-
-    from shipping_acs.carrier import AcsCarrier
 
     Setting.objects.update_or_create(
         name="ACS_DYNAMIC_PRICING_ENABLED",
@@ -88,11 +92,6 @@ def test_live_quote_uses_the_live_api_when_dynamic_pricing_enabled():
 def test_live_quote_falls_back_to_none_when_the_live_call_fails():
     """A transient ACS outage must never block checkout — the stored
     rate price is used instead, not an exception."""
-    from unittest.mock import patch
-
-    from extra_settings.models import Setting
-
-    from shipping_acs.carrier import AcsCarrier
 
     Setting.objects.update_or_create(
         name="ACS_DYNAMIC_PRICING_ENABLED",
@@ -124,9 +123,6 @@ def test_create_shipment_row_defaults_to_cod_charge_type():
     contract here so the regression can't sneak back in via a stray
     serializer default.
     """
-    from order.factories.order import OrderFactory
-    from shipping_acs.enum.charge_type import AcsChargeType
-    from shipping_acs.models import AcsShipment
 
     order = OrderFactory(shipping_kind=ShippingKind.HOME_DELIVERY.value)
     adapter = get_provider("acs")
@@ -153,9 +149,6 @@ def test_create_shipment_row_explicit_acs_charge_type_overrides():
     ``create_shipment_row`` still respects the payload's explicit
     value even though COD is the platform default.
     """
-    from order.factories.order import OrderFactory
-    from shipping_acs.enum.charge_type import AcsChargeType
-    from shipping_acs.models import AcsShipment
 
     order = OrderFactory(shipping_kind=ShippingKind.HOME_DELIVERY.value)
     adapter = get_provider("acs")
@@ -179,7 +172,6 @@ def test_order_create_serializer_omits_acs_charge_type_by_default():
     serializer's default would leak past the carrier-level COD
     default again and ACS would silently reject every voucher.
     """
-    from order.serializers.order import OrderCreateFromCartSerializer
 
     serializer = OrderCreateFromCartSerializer(data={})
     # We're not validating the whole order body here — just asserting
@@ -187,7 +179,6 @@ def test_order_create_serializer_omits_acs_charge_type_by_default():
     field = serializer.fields["acs_charge_type"]
     assert field.required is False
     # ``serializers.empty`` is DRF's sentinel for "no default set".
-    from rest_framework.fields import empty
 
     assert field.default is empty, (
         "OrderCreateFromCartSerializer.acs_charge_type must not have "
@@ -213,8 +204,6 @@ def test_create_shipment_row_item_quantity_defaults_to_one():
     (here we pass a fake 5-line ``items`` iterable), the resulting
     AcsShipment row carries ``item_quantity=1``.
     """
-    from order.factories.order import OrderFactory
-    from shipping_acs.models import AcsShipment
 
     order = OrderFactory(shipping_kind=ShippingKind.HOME_DELIVERY.value)
     adapter = get_provider("acs")
@@ -244,8 +233,6 @@ def test_create_shipment_row_item_quantity_admin_override():
     order in multiple boxes. The default stays 1 (see above);
     explicit override must still win.
     """
-    from order.factories.order import OrderFactory
-    from shipping_acs.models import AcsShipment
 
     order = OrderFactory(shipping_kind=ShippingKind.HOME_DELIVERY.value)
     adapter = get_provider("acs")
@@ -267,9 +254,6 @@ def test_order_create_serializer_omits_acs_item_quantity_by_default():
     fallback. Tested explicitly so the PREPAID-leak pattern (commit
     ``c20af461``) can't recur for this field either.
     """
-    from rest_framework.fields import empty
-
-    from order.serializers.order import OrderCreateFromCartSerializer
 
     field = OrderCreateFromCartSerializer().fields["acs_item_quantity"]
     assert field.required is False
@@ -292,8 +276,6 @@ def test_acs_shipment_model_default_is_cod():
     migration, or an integration test) still yields a row whose
     voucher mint ACS will accept.
     """
-    from shipping_acs.enum.charge_type import AcsChargeType
-    from shipping_acs.models import AcsShipment
 
     field = AcsShipment._meta.get_field("charge_type")
     assert field.default == AcsChargeType.COD, (
@@ -323,7 +305,6 @@ def test_validated_data_omits_acs_charge_type_when_absent_from_body():
     (e.g. via ``DEFAULT_FIELD_DEFAULTS`` overrides or a parent
     serializer mixin).
     """
-    from order.serializers.order import OrderCreateFromCartSerializer
 
     # Minimal-but-realistic body for the offline-payment create-from-
     # cart endpoint. ``acsChargeType`` deliberately absent — this is

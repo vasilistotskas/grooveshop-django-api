@@ -67,16 +67,8 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "django.utils.timezone.now",
         ),
         (
-            "tests/integration/emails/test_golden_render_ops.py",
-            "shipping_acs.config.is_configured",
-        ),
-        (
             "tests/integration/emails/test_golden_render_platform.py",
             "django.urls.reverse",
-        ),
-        (
-            "tests/integration/emails/test_ops_alerts.py",
-            "shipping_acs.config.is_configured",
         ),
         (
             "tests/integration/giftcard/test_giftcard_views.py",
@@ -191,10 +183,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "django.core.cache.cache",
         ),
         (
-            "tests/integration/order/test_pickup_order_address.py",
-            "shipping_acs.config.is_configured",
-        ),
-        (
             "tests/integration/order/test_refund_attempts.py",
             "order.payments.payment.get_payment_provider",
         ),
@@ -265,18 +253,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
         (
             "tests/integration/order/test_viva_webhook_verification.py",
             "emails.send.send_email",
-        ),
-        (
-            "tests/integration/pay_way/test_exclusion_country.py",
-            "shipping_acs.config.is_configured",
-        ),
-        (
-            "tests/integration/pay_way/test_filter_by_shipping_kind.py",
-            "shipping_acs.config.is_configured",
-        ),
-        (
-            "tests/integration/pay_way/test_filter_endpoint_kind_only.py",
-            "shipping_acs.config.is_configured",
         ),
         (
             "tests/integration/product/pricing/test_api.py",
@@ -351,10 +327,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "tenant.celery.dispatch_on_commit",
         ),
         (
-            "tests/unit/admin/dashboard/test_alert_counters.py",
-            "shipping_acs.config.is_configured",
-        ),
-        (
             "tests/unit/b2b/test_services.py",
             "tenant.membership.tenant_plan_allows",
         ),
@@ -373,10 +345,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
         (
             "tests/unit/devtools/test_demo_account.py",
             "page_config.content_pages.tenant_document_context",
-        ),
-        (
-            "tests/unit/devtools/test_demo_account.py",
-            "shipping_acs.config.is_configured",
         ),
         (
             "tests/unit/devtools/test_demo_store.py",
@@ -426,32 +394,12 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "core.cache.invalidation.mark_surface_stale",
         ),
         (
-            "tests/unit/shipping_acs/test_cod_received_outside_acs.py",
-            "shipping_acs.config.is_configured",
-        ),
-        (
-            "tests/unit/shipping_acs/test_cod_remittance_visibility.py",
-            "shipping_acs.config.is_configured",
-        ),
-        (
             "tests/unit/shipping_acs/test_dynamic_pricing.py",
             "django.core.cache.cache",
         ),
         (
             "tests/unit/shipping_acs/test_dynamic_pricing.py",
             "shipping_acs.client.AcsClient",
-        ),
-        (
-            "tests/unit/shipping_acs/test_payout_reconciliation.py",
-            "shipping_acs.config.is_configured",
-        ),
-        (
-            "tests/unit/shipping_acs/test_retired_voucher_shipped_order.py",
-            "shipping_acs.config.is_configured",
-        ),
-        (
-            "tests/unit/shipping_acs/test_voucher_hold.py",
-            "shipping_acs.config.is_configured",
         ),
         (
             "tests/unit/shipping_boxnow/test_client.py",
@@ -505,10 +453,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
         (
             "tests/utils/stripe_refunds.py",
             "tenant.credentials.stripe_credentials",
-        ),
-        (
-            "tests_mt/test_acs_voucher_hold_isolation.py",
-            "shipping_acs.config.is_configured",
         ),
     }
 )

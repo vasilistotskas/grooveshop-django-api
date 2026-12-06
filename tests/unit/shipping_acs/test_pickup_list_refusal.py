@@ -15,10 +15,13 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from django.utils import timezone
 
+from order.models.history import OrderHistory
+from shipping_acs import services
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError, AcsUnprintedVouchersError
-from shipping_acs.factories import AcsShipmentFactory
+from shipping_acs.factories import AcsPickupListFactory, AcsShipmentFactory
 from shipping_acs.tasks import issue_daily_acs_pickup_list
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -26,8 +29,6 @@ pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
 def _candidate(voucher_no, *, printed=False):
     """A NEW shipment with a voucher and no pickup list."""
-    from django.utils import timezone
-
     return AcsShipmentFactory(
         voucher_no=voucher_no,
         shipment_state=AcsShipmentState.NEW,
@@ -48,8 +49,6 @@ def _refusal(vouchers):
 
 
 def _pickup_list_notes(order_id):
-    from order.models.history import OrderHistory
-
     return [
         h.new_value["note"]
         for h in OrderHistory.objects.filter(
@@ -119,8 +118,6 @@ class TestPickupListRefusal:
     def test_a_successful_issue_sends_nothing(
         self, acs_configured_tenant, mailoutbox
     ):
-        from shipping_acs.factories import AcsPickupListFactory
-
         pickup_list = AcsPickupListFactory()
         with patch(
             "shipping_acs.services.AcsService.issue_daily_pickup_list",
@@ -191,8 +188,6 @@ class TestSilentRefusalEndToEnd:
 
     @staticmethod
     def _silent_client(monkeypatch):
-        from shipping_acs import services
-
         class _Client:
             billing_code = "TEST_BILLING"
 

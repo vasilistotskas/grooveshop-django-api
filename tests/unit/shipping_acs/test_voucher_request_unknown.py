@@ -14,14 +14,28 @@ or state that there is none and request again.
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.contrib.admin.sites import AdminSite
+from django.contrib.auth import get_user_model
+from django.db import DatabaseError, transaction
+from django.test import RequestFactory
 from django.utils import timezone
 
+from devtools.anonymise import rules
+from devtools.anonymise.redaction import key_kind
+from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
-from shipping_acs import voucher_hold
+from order.models.order import Order
+from shipping_acs import services, voucher_hold
+from shipping_acs.admin import AcsShipmentAdmin, voucher_check_message
+from shipping_acs.attention import (
+    unrecognised_vouchers,
+    voucher_requests_unknown,
+)
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
     AcsAPIError,
@@ -39,6 +53,7 @@ from shipping_acs.models import (
 )
 from shipping_acs.models.unrecognised_voucher import (
     AcsUnrecognisedVoucherResolution,
+    AcsUnrecognisedVoucherSource,
 )
 from shipping_acs.services import AcsService
 from shipping_acs.tasks import create_acs_voucher_for_order
@@ -90,7 +105,6 @@ class _Acs:
 
 @pytest.fixture
 def acs(monkeypatch):
-    from shipping_acs import services
 
     _Acs.creates = []
     _Acs.first_error = _lost_answer()
@@ -113,7 +127,6 @@ def _types(sent) -> list[str]:
 
 
 def _shipment(**kwargs):
-    from order.enum.status import OrderStatus
 
     return AcsShipmentFactory(
         # A status that needs a voucher: the factory picks one at random,
@@ -159,11 +172,6 @@ class TestTheTracedSequence:
     def test_one_create_across_retries_redispatch_and_the_admin_button(
         self, acs, sent
     ):
-        from django.contrib.admin.sites import AdminSite
-        from django.contrib.auth import get_user_model
-        from django.test import RequestFactory
-
-        from shipping_acs.admin import AcsShipmentAdmin
 
         shipment = _shipment()
         order_id = shipment.order_id
@@ -331,7 +339,6 @@ class TestACrashBeforeTheSave:
 def _as_acs_prints_it(order) -> str:
     """The recipient as ACS's tracking summary spells it: upper case,
     without accents (manual p. 19 shows only masked upper-case values)."""
-    import unicodedata
 
     name = f"{order.first_name} {order.last_name}".upper()
     return "".join(
@@ -344,7 +351,6 @@ def _as_acs_prints_it(order) -> str:
 def _worker_b_finds_the_claim_expired(shipment) -> None:
     """Another worker records the outcome of the request holding the
     claim as unknown, through the code that does it."""
-    from django.db import transaction
 
     with transaction.atomic():
         locked = AcsShipment.objects.select_for_update().get(pk=shipment.pk)
@@ -775,11 +781,6 @@ class TestIssueVoucherNowFollowsTheRule:
     can actually resolve the shipment."""
 
     def _press(self, shipment):
-        from django.contrib.admin.sites import AdminSite
-        from django.contrib.auth import get_user_model
-        from django.test import RequestFactory
-
-        from shipping_acs.admin import AcsShipmentAdmin
 
         request = RequestFactory().post("/", {"_form_submitted": "on"})
         request.user = get_user_model()(
@@ -896,7 +897,6 @@ class TestALateAnswerAfterStaffResolvedTheCheck:
     @staticmethod
     def _mint_c_claims(shipment) -> str:
         """Mint C's Phase 1, through the code that stamps the claim."""
-        from django.db import transaction
 
         with transaction.atomic():
             locked = (
@@ -1007,10 +1007,6 @@ class TestALateAnswerAfterStaffResolvedTheCheck:
         voucher where staff look (the list and its dashboard counter). A
         later pickup-list naming finds the same row, and staff can delete
         it from there."""
-        from shipping_acs.attention import unrecognised_vouchers
-        from shipping_acs.models.unrecognised_voucher import (
-            AcsUnrecognisedVoucherSource,
-        )
 
         acs.delete_error = AcsAPIError(
             alias="ACS_Delete_Voucher", error_message="temporarily refused"
@@ -1041,8 +1037,6 @@ class TestALateAnswerAfterStaffResolvedTheCheck:
     ):
         """Staff deleted V1 in the portal, then closed the check for the
         canceled order: ACS refuses the delete of a dead voucher."""
-        from order.enum.status import OrderStatus
-        from order.models.order import Order
 
         acs.delete_error = AcsAPIError(
             alias="ACS_Delete_Voucher", error_message="not found"
@@ -1119,8 +1113,6 @@ class TestTheUnknownStateBelongsToARequest:
 
     @pytest.mark.parametrize("resolve", ["request_again", "close", "adopt"])
     def test_resolving_the_check_forgets_whose_it_was(self, acs, sent, resolve):
-        from order.enum.status import OrderStatus
-        from order.models.order import Order
 
         shipment = _unknown_shipment(acs)
         if resolve == "request_again":
@@ -1167,9 +1159,6 @@ class TestTheUnknownStateBelongsToARequest:
     ):
         """A row WE recorded because ACS refused our delete says nothing
         about what ACS holds; only a row ACS named on a pickup list does."""
-        from shipping_acs.models.unrecognised_voucher import (
-            AcsUnrecognisedVoucherSource,
-        )
 
         shipment = _unknown_shipment(acs)
         AcsUnrecognisedVoucher.objects.create(
@@ -1391,9 +1380,6 @@ class TestAdoptingOurOwnUndeletableVoucher:
     leave them no way forward."""
 
     def _recorded(self, shipment, **fields):
-        from shipping_acs.models.unrecognised_voucher import (
-            AcsUnrecognisedVoucherSource,
-        )
 
         AcsUnrecognisedVoucher.objects.create(
             voucher_no=V1,
@@ -1470,9 +1456,6 @@ class TestARefusedDeleteMeetsAnExistingRow:
     def test_a_row_the_pickup_list_made_first_learns_where_it_came_from(
         self, acs, sent, monkeypatch
     ):
-        from shipping_acs.models.unrecognised_voucher import (
-            AcsUnrecognisedVoucherSource,
-        )
 
         row = self._named_first()
 
@@ -1522,7 +1505,6 @@ class TestARefusedDeleteMeetsAnExistingRow:
     ):
         """Phase 3 has committed by then: the record is best effort, and
         its failure is logged at ERROR with the voucher number."""
-        from django.db import DatabaseError
 
         def broken(*args, **kwargs):
             raise DatabaseError("connection lost")
@@ -1607,11 +1589,6 @@ class TestAResetWhileAMintIsInFlight:
     ):
         """The admin used to flash "minting a fresh voucher" and queue a
         task the mint then refused. It now shows the guard's guidance."""
-        from django.contrib.admin.sites import AdminSite
-        from django.contrib.auth import get_user_model
-        from django.test import RequestFactory
-
-        from shipping_acs.admin import AcsShipmentAdmin, voucher_check_message
 
         stale = timezone.now() - timedelta(
             seconds=AcsService._MINT_CLAIM_TTL_SECONDS + 1
@@ -1684,8 +1661,6 @@ class TestAnOrderThatNoLongerNeedsAVoucher:
 
     @pytest.fixture(params=["retired", "order-canceled"])
     def dead(self, request, acs, sent):
-        from order.enum.status import OrderStatus
-        from order.models.order import Order
 
         shipment = _unknown_shipment(acs)
         if request.param == "retired":
@@ -1700,7 +1675,6 @@ class TestAnOrderThatNoLongerNeedsAVoucher:
         return shipment
 
     def test_it_stays_counted_until_closed(self, dead):
-        from shipping_acs.attention import voucher_requests_unknown
 
         assert list(voucher_requests_unknown()) == [dead]
 
@@ -1794,7 +1768,6 @@ class TestTypedNotesReachStagingReplaced:
     TYPED = "Spoke to Maria Papadopoulou, she has the parcel"
 
     def test_the_resolution_note_of_a_voucher_matching_no_order(self):
-        from devtools.anonymise import rules
 
         rule = rules.REGISTRY["shipping_acs.AcsUnrecognisedVoucher"]
 
@@ -1804,8 +1777,6 @@ class TestTypedNotesReachStagingReplaced:
     def test_a_resolution_note_stays_out_of_the_shipment_history(
         self, acs, sent, action
     ):
-        from devtools.anonymise import rules
-        from devtools.anonymise.redaction import key_kind
 
         shipment = _unknown_shipment(acs)
         if action == "close":

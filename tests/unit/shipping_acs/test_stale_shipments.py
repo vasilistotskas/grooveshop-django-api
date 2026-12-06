@@ -19,9 +19,11 @@ import pytest
 from django.core import mail
 from django.utils import timezone
 
+from shipping_acs import services
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
+from shipping_acs.services import AcsService
 from shipping_acs.tasks import check_stale_acs_shipments
 from tests.utils.orders import courier_cash_order
 
@@ -160,9 +162,6 @@ class TestCheckStaleAcsShipments:
 class TestStaleFlagRearm:
     def test_poll_clears_flag_when_new_event_arrives(self, monkeypatch):
         """A fresh tracking event re-arms the staleness alert."""
-        from shipping_acs import services
-        from shipping_acs.services import AcsService
-
         event_time = timezone.now().replace(microsecond=0)
 
         class _MovingClient:

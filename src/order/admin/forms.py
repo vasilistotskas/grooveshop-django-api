@@ -185,9 +185,9 @@ class ReturnOrderForm(BaseDialogForm):
         if self.pending is None:
             del self.fields["retry_pending"]
             return
-        # Offered only where the locked path would resume it: a provider
-        # that forgets keys, an overdue attempt and cash are never called
-        # again, so staff are pointed to the reason instead.
+        # Offered only where the locked path would resume it: an overdue
+        # attempt and cash are never called again, so staff are pointed to
+        # the reason instead.
         why = RefundService.unresumable_reason(self.pending.shares)
         retry = self.fields["retry_pending"]
         if why is not None:

@@ -1,0 +1,13 @@
+- generic [active] [ref=e1]:
+  - main [ref=e5]:
+    - generic [ref=e9]:
+      - progressbar [ref=e10]
+      - generic [ref=e17]:
+        - alert [ref=e18]
+        - alert [ref=e20]
+      - alert [ref=e24]
+      - alert [ref=e29]
+  - iframe [ref=e33]:
+    - generic [ref=f2e6]:
+      - text: protected by
+      - strong [ref=f2e7]: reCAPTCHA

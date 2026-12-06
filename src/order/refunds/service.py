@@ -395,10 +395,10 @@ class RefundService:
            follows from the ledger's sums (``PaymentLedger.record_refund``).
 
         A request that matches an attempt still pending (a double click, a
-        retry after a crash or a timeout) reuses it, key included, so a
-        provider that honours keys returns the refund it already made. A
-        provider that does not (Viva) is never called a second time for it:
-        the answer is lost, and its webhook books the refund.
+        retry after a crash or a timeout) reuses it, key included, so the
+        provider returns the refund it already made. An overdue attempt is
+        never called again: the provider may have forgotten its key, so the
+        reconciliation looks the refund up instead.
 
         Returns what was paid back. A refund split across payments can be
         declined part-way: the shares already made stay recorded and are
@@ -410,7 +410,7 @@ class RefundService:
         """
         reference = repayment_reference.strip()
         reason = cls.reason_text(reason_code, reason)
-        attempts, declined = cls._claim_refund(
+        attempts, declined, resumed = cls._claim_refund(
             order,
             amount,
             reason,
@@ -430,7 +430,9 @@ class RefundService:
         refund_ids: list[str] = []
         declined = None
         for attempt in attempts:
-            share = cls._make_refund(order, attempt, reason, reference)
+            share = cls._make_refund(
+                order, attempt, reason, reference, resumed=resumed
+            )
             if isinstance(share, _ShareDeclined):
                 declined = share.declined
                 break
@@ -490,9 +492,10 @@ class RefundService:
         include_shipping: bool,
         reason_code: str,
         retry_request_id: UUID | None,
-    ) -> tuple[list[RefundAttempt], dict[str, Any] | None]:
+    ) -> tuple[list[RefundAttempt], dict[str, Any] | None, bool]:
         """Step 1 of :meth:`refund_order`: the attempts to make, or the
-        provider-less refusal to report as declined."""
+        provider-less refusal to report as declined, and whether the
+        attempts are resumed (they may already have been sent)."""
         from django.core.exceptions import ImproperlyConfigured
 
         # Lock before anything is read from the ledger: the remainder, the
@@ -553,7 +556,7 @@ class RefundService:
                         )
                     }
                     cls._note_refund_declined(order, provider_code, declined)
-                    return [], declined
+                    return [], declined, False
 
         if PaymentLedger.dispute_open(order, locked["metadata"]):
             raise DisputeOpenError(
@@ -577,11 +580,15 @@ class RefundService:
                         "lines, shipping or amount with it."
                     )
                 )
-            return cls._pending_request_shares(order, retry_request_id), None
+            return (
+                cls._pending_request_shares(order, retry_request_id),
+                None,
+                True,
+            )
         resumed = [] if by_lines else cls._attempts_to_resume(order, amount)
         if resumed:
             cls._require_resumable(resumed)
-            return resumed, None
+            return resumed, None, True
 
         pieces: list[credit_allocation.Piece] = []
         if by_lines:
@@ -682,7 +689,7 @@ class RefundService:
                 )
             )
         cls._allocate_claim(order, attempts, pieces)
-        return attempts, None
+        return attempts, None, False
 
     @staticmethod
     def _waiting_error(
@@ -1036,8 +1043,15 @@ class RefundService:
         attempt: RefundAttempt,
         reason: str,
         reference: str,
+        *,
+        resumed: bool,
     ) -> _SharePaid | _StoredReturned | _ShareDeclined:
-        """Steps 2 and 3 of :meth:`refund_order` for one share."""
+        """Steps 2 and 3 of :meth:`refund_order` for one share.
+
+        A request that never left (``not_sent``: no credentials, no
+        connection) refuses a first attempt: nothing can have moved. For a
+        *resumed* attempt it says nothing about the earlier request, which
+        may have refunded, so the attempt stays pending and keeps its hold."""
         from django.core.exceptions import ImproperlyConfigured
 
         from order.payments.payment import get_payment_provider
@@ -1058,12 +1072,16 @@ class RefundService:
                     order,
                     attempt,
                     charge.provider,
-                    {
-                        "error": (
-                            f"No credentials for {charge.provider} on this "
-                            "store."
-                        )
-                    },
+                    cls._unsent_on_resume(
+                        {
+                            "error": (
+                                f"No credentials for {charge.provider} on "
+                                "this store."
+                            ),
+                            "not_sent": True,
+                        },
+                        resumed=resumed,
+                    ),
                 )
             # No transaction is open here: nothing is held while the
             # provider answers.
@@ -1088,7 +1106,12 @@ class RefundService:
                     },
                 )
             if not success:
-                return cls._decline(order, attempt, charge.provider, response)
+                return cls._decline(
+                    order,
+                    attempt,
+                    charge.provider,
+                    cls._unsent_on_resume(response, resumed=resumed),
+                )
             paid_back = Money(
                 Decimal(str(response["amount"])), attempt.amount.currency
             )
@@ -1244,6 +1267,17 @@ class RefundService:
                 points,
             )
         return _StoredReturned(attempt.pk, returned)
+
+    @staticmethod
+    def _unsent_on_resume(
+        response: dict[str, Any], *, resumed: bool
+    ) -> dict[str, Any]:
+        """*response* as the outcome of an attempt: a request that never
+        left is a refusal of a first attempt, and an unknown outcome of a
+        resumed one, whose earlier request may have refunded."""
+        if resumed and response.get("not_sent"):
+            return {**response, "outcome_unknown": True}
+        return response
 
     @classmethod
     def _decline(

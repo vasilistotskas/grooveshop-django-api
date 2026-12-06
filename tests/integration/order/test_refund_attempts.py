@@ -268,6 +268,42 @@ class TestARepeatReusesTheAttempt:
         assert order.refund_attempts.count() == 1
         assert _rows(order).count() == 1
 
+    def test_a_retry_that_never_reaches_viva_keeps_the_attempt_pending(self):
+        """The first call's answer was lost, so Viva may have refunded. A
+        retry that cannot connect proves nothing about that call: the
+        attempt keeps its hold, and the next retry books the refund once."""
+        import requests
+
+        order = _viva_order()
+        api = FakeVivaApi(captured=100.0)
+        with (
+            api,
+            mock.patch.object(
+                PaymentLedger, "record_refund", side_effect=RuntimeError("db")
+            ),
+        ):
+            with pytest.raises(RuntimeError):
+                RefundService.refund_order(order, amount=_eur("40.00"))
+
+        with (
+            api,
+            mock.patch("requests.delete", side_effect=requests.ConnectTimeout),
+        ):
+            unsent = RefundService.refund_order(order, amount=_eur("40.00"))
+
+        attempt = order.refund_attempts.get()
+        assert unsent.declined["outcome_unknown"] is True
+        assert attempt.status == RefundAttemptStatus.PENDING
+        assert PaymentLedger.refundable(order) == Decimal("60.00")
+
+        with api:
+            result = RefundService.refund_order(order, amount=_eur("40.00"))
+
+        assert result.refunded == _eur("40.00")
+        assert len(api.refunds_made) == 1
+        assert order.refund_attempts.count() == 1
+        assert _rows(order).count() == 1
+
 
 class TestTheWebhookBeatsTheRecord:
     def test_a_refund_the_webhook_booked_mid_call_is_not_booked_twice(
@@ -420,6 +456,7 @@ class TestOnlyARequestThatMayHaveReachedVivaIsUnknown:
 
         assert success is False
         assert not response.get("outcome_unknown")
+        assert response["not_sent"] is True
 
     def test_an_answer_that_never_came_stays_unknown(self):
         import requests

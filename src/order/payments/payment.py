@@ -272,7 +272,10 @@ class PaymentProvider(ABC):
         ``refund_id`` and ``amount``, the decimal string it paid back; a
         refusal carries ``error``. A failure that does not say whether the
         refund was made (a timeout, a connection error, a 5xx) also carries
-        ``outcome_unknown``: the caller must not treat it as a refusal.
+        ``outcome_unknown``: the caller must not treat it as a refusal. A
+        request that never left (no credentials, no connection made)
+        carries ``not_sent``: it says nothing about an earlier request
+        under the same key.
         """
 
     @abstractmethod
@@ -1841,7 +1844,9 @@ class VivaWalletPaymentProvider(PaymentProvider):
 
         Only a request that may have reached Viva has an unknown outcome.
         One that was never sent (the store has no Merchant ID and API Key,
-        or no connection was made) is a refusal: nothing can have moved.
+        or no connection was made) carries ``not_sent``: nothing moved on
+        this call, which refuses a first attempt; a retry's earlier request
+        may still have refunded (``RefundService._unsent_on_resume``).
         """
         import requests
 
@@ -1850,7 +1855,10 @@ class VivaWalletPaymentProvider(PaymentProvider):
                 "Viva Wallet refund not sent: no Merchant ID and API Key",
                 extra={"payment_id": payment_id},
             )
-            return False, {"error": VIVA_REFUND_NEEDS_BASIC_PAIR}
+            return False, {
+                "error": VIVA_REFUND_NEEDS_BASIC_PAIR,
+                "not_sent": True,
+            }
         authorization = self._get_basic_auth_header()
 
         refund_amount = amount.amount
@@ -1920,6 +1928,7 @@ class VivaWalletPaymentProvider(PaymentProvider):
             return False, {
                 "error": "Not sent: Viva Wallet could not be reached.",
                 "viva_error": True,
+                "not_sent": True,
             }
         except requests.HTTPError as e:
             error_body = ""

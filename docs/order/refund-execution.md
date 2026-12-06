@@ -81,7 +81,9 @@ refusal (`success` false without `outcome_unknown`: Stripe 4xx,
 `Success: false` from Viva, or a request never sent: a Viva store without the
 Merchant ID and API Key, which `VivaWalletPaymentProvider.has_basic_credentials`
 checks before sending, or a connection that timed out before it was made) marks
-it `DECLINED` and frees its amount; an **unknown outcome** (`outcome_unknown` in
+it `DECLINED` and frees its amount. A request never sent (`not_sent`) refuses
+only a first attempt: on a resumed one the earlier request may have refunded,
+so it counts as an unknown outcome (`RefundService._unsent_on_resume`); an **unknown outcome** (`outcome_unknown` in
 the answer, only for a request that may have reached the provider: a read
 timeout, a dropped connection, a 5xx, or Viva accepting without a `TransactionId`, which cannot be
 booked under an id the 1797 would not repeat) keeps it `PENDING`, because the

@@ -19,7 +19,7 @@ from functools import reduce
 from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
-from django.core.cache import cache
+from django.core import cache as django_cache
 from django.db import connection, transaction
 from django.db.models import Q, QuerySet
 from django_tenants.utils import schema_context
@@ -242,7 +242,7 @@ class ShippingService:
             ) from e
         guard = f"shipping:pickup-point-resync:{provider_code}"
         try:
-            acquired = cache.add(
+            acquired = django_cache.cache.add(
                 guard, 1, timeout=PICKUP_POINT_RESYNC_GUARD_SECONDS
             )
         except REDIS_UNAVAILABLE as e:

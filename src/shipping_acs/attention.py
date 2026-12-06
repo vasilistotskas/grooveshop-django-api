@@ -10,10 +10,9 @@ same parcels or payouts stay counted until someone handles them.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
 
 from django.conf import settings
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from order.managers.order import awaiting_online_payment_q, ships_nothing_q
@@ -26,9 +25,6 @@ from shipping_acs.models import (
     AcsVoucherHold,
 )
 from shipping_acs.models.voucher_hold import IN_FORCE
-
-if TYPE_CHECKING:
-    from django.db.models import QuerySet
 
 # A shipment still ``pending_creation`` after this long means the voucher
 # mint failed for good or was lost: minting normally takes seconds.

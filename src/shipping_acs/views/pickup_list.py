@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 from core.api.permissions import StoreStaffModelPermissions
 from shipping_acs.models import AcsPickupList
 from shipping_acs.serializers import AcsPickupListSerializer
+from shipping_acs.services import AcsService
 
 logger = logging.getLogger(__name__)
 
@@ -57,8 +58,6 @@ class AcsPickupListIssueView(APIView):
         tags=["ACS pickup lists"],
     )
     def post(self, request: Request) -> Response:
-        from shipping_acs.services import AcsService
-
         pickup_list = AcsService.issue_daily_pickup_list(
             issued_by_id=request.user.id
             if request.user.is_authenticated
@@ -100,8 +99,6 @@ class AcsPickupListManifestView(APIView):
         },
     )
     def get(self, request: Request, pickup_list_no: str) -> FileResponse:
-        from shipping_acs.services import AcsService
-
         try:
             pickup_list = AcsPickupList.objects.get(
                 pickup_list_no=pickup_list_no

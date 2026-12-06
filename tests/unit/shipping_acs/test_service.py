@@ -2,11 +2,26 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
 
+from country.factories import CountryFactory
+from order.enum.status import OrderStatus, PaymentStatus
+from order.models.order import Order, status_update_reservation_key
+from pay_way.factories import PayWayFactory
+from shipping.interfaces import get_provider
+from shipping.services import (
+    DELIVERY_NOTES_MAX_LEN,
+    DELIVERY_NOTES_SEPARATOR,
+    CourierNotes,
+    sanitize_delivery_notes,
+)
+from shipping_acs import services
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
     AcsAPIError,
@@ -19,7 +34,7 @@ from shipping_acs.factories import (
     AcsPickupListFactory,
     AcsShipmentFactory,
 )
-from shipping_acs.models import AcsShipment, AcsTrackingEvent
+from shipping_acs.models import AcsPickupList, AcsShipment, AcsTrackingEvent
 from shipping_acs.services import (
     AcsService,
     _kg_from_grams,
@@ -61,7 +76,6 @@ class TestKgFromGrams:
 @pytest.fixture
 def acs_client_mock(monkeypatch):
     """Patch shipping_acs.services.AcsClient so no real HTTP fires."""
-    from shipping_acs import services
 
     class _DummyClient:
         billing_code = "TEST_BILLING"
@@ -91,7 +105,6 @@ def acs_client_mock(monkeypatch):
             return []
 
         def get_pickup_list_vouchers(self, *, pickup_list_no, pickup_date):
-            from shipping_acs.models import AcsShipment
 
             return list(
                 AcsShipment.objects.filter(
@@ -122,7 +135,6 @@ def acs_client_mock(monkeypatch):
 
 class TestCreateVoucherForOrder:
     def test_idempotent_when_voucher_already_set(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -135,7 +147,6 @@ class TestCreateVoucherForOrder:
         assert acs_client_mock.last_create_payload is None
 
     def test_persists_voucher_no_and_advances_state(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -149,7 +160,6 @@ class TestCreateVoucherForOrder:
     def test_persists_multipart_children_when_quantity_gt_one(
         self, acs_client_mock
     ):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -164,7 +174,6 @@ class TestCreateVoucherForOrder:
         assert acs_client_mock.last_multipart_call == "7227891234"
 
     def test_writes_tracking_info_on_order(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -177,8 +186,6 @@ class TestCreateVoucherForOrder:
         assert order.shipping_carrier == "acs"
 
     def test_raises_when_no_voucher_returned(self, monkeypatch):
-        from order.enum.status import OrderStatus, PaymentStatus
-        from shipping_acs import services
 
         class _BadClient:
             billing_code = "X"
@@ -204,7 +211,6 @@ class TestCreateVoucherForOrder:
 
 class TestCancelVoucher:
     def test_blocks_when_pickup_list_already_issued(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -221,7 +227,6 @@ class TestCancelVoucher:
             AcsService.cancel_voucher(shipment, reason="customer changed mind")
 
     def test_calls_delete_when_eligible(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -238,7 +243,6 @@ class TestCancelVoucher:
         assert acs_client_mock.last_delete_call == "7227891234"
 
     def test_idempotent_for_already_canceled(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -274,7 +278,6 @@ class TestCanCancelVoucher:
         assert AcsService.can_cancel_voucher(shipment) is True
 
     def test_the_carrier_adapter_answers_with_the_same_rule(self):
-        from shipping.interfaces import get_provider
 
         shipment = AcsShipmentFactory(
             with_voucher=True, pickup_list=AcsPickupListFactory()
@@ -284,7 +287,6 @@ class TestCanCancelVoucher:
 
 class TestResetShipmentForRemint:
     def test_reset_clears_voucher_and_preserves_history(self):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -303,7 +305,6 @@ class TestResetShipmentForRemint:
         assert shipment.metadata["previous_vouchers"] == ["7227891234"]
 
     def test_reset_refuses_non_canceled(self):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -324,7 +325,6 @@ class TestResetShipmentForRemint:
         # End-to-end: after reset, create_voucher_for_order no longer
         # short-circuits on the stale voucher — it mints a fresh one,
         # closing the cancel dead-end.
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -349,7 +349,6 @@ class TestResetShipmentForRemint:
 
 class TestPollShipmentTracking:
     def test_inserts_event_with_fingerprint(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -366,7 +365,6 @@ class TestPollShipmentTracking:
         assert AcsTrackingEvent.objects.filter(shipment=shipment).count() == 1
 
     def test_idempotent_on_repoll(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -399,7 +397,6 @@ class TestPollShipmentTracking:
     def test_an_unknown_voucher_backs_off_from_its_first_unknown_answer(
         self, monkeypatch
     ):
-        from shipping_acs import services
 
         class _UnknownVoucherClient:
             def tracking_summary(self, voucher_no):
@@ -444,7 +441,6 @@ def acs_client_mock_delivered(monkeypatch):
     ``delivery_date`` so the post-delivery branches in
     ``poll_shipment_tracking`` exercise.
     """
-    from shipping_acs import services
 
     class _DeliveredClient:
         billing_code = "TEST_BILLING"
@@ -485,7 +481,6 @@ class TestPollShipmentDeliveryTransitions:
     def test_paid_order_auto_completes_on_delivered(
         self, acs_client_mock_delivered
     ):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.SHIPPED,
@@ -512,8 +507,6 @@ class TestPollShipmentDeliveryTransitions:
         carrier path, the customer must not get back-to-back DELIVERED
         + COMPLETED emails or toasts. The DELIVERED transition fires
         normally; COMPLETED is suppressed."""
-        from order.enum.status import OrderStatus, PaymentStatus
-        from order.models.order import status_update_reservation_key
 
         order = courier_cash_order(
             status=OrderStatus.SHIPPED,
@@ -557,7 +550,6 @@ class TestPollShipmentDeliveryTransitions:
     def test_unpaid_cod_order_pauses_at_delivered(
         self, acs_client_mock_delivered
     ):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.SHIPPED,
@@ -591,7 +583,6 @@ class TestPollShipmentDeliveryTransitions:
         Regression guard for prod order 73 (2026-05-23): shipment_state
         flipped to delivered but order stayed PROCESSING two days.
         """
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PROCESSING,
@@ -619,7 +610,6 @@ class TestPollShipmentDeliveryTransitions:
         forward-only guard in OrderLifecycleService.update_order_status filters
         backwards moves and ``_apply_order_status_transition`` early-
         returns when ``current_status in TERMINAL_ORDER_STATUSES``."""
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.COMPLETED,
@@ -642,7 +632,6 @@ class TestPollShipmentDeliveryTransitions:
 
 def _acs_client_with_tracking(monkeypatch, *, summary, details):
     """A poll-only client double answering with the given ACS payloads."""
-    from shipping_acs import services
 
     class _Client:
         def tracking_summary(self, voucher_no):
@@ -697,7 +686,6 @@ class TestPollShippedInference:
     """
 
     def test_attempted_bridges_processing_to_shipped(self, monkeypatch):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         _acs_client_with_tracking(
             monkeypatch,
@@ -727,7 +715,6 @@ class TestPollShippedInference:
         assert order.status == OrderStatus.SHIPPED
 
     def test_a_pickup_scan_lifts_new_to_in_transit(self, monkeypatch):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         _acs_client_with_tracking(
             monkeypatch,
@@ -762,7 +749,6 @@ class TestPollShippedInference:
     def test_print_checkpoints_alone_keep_the_parcel_new(self, monkeypatch):
         """Prod order 83: label and pickup-list printed, never handed
         over, 121 days later still exactly these two checkpoints."""
-        from order.enum.status import OrderStatus, PaymentStatus
 
         _acs_client_with_tracking(
             monkeypatch,
@@ -828,7 +814,6 @@ def acs_client_mock_returned(monkeypatch):
     the sender) — ``from_tracking_summary`` must classify that as
     RETURNED, not DELIVERED.
     """
-    from shipping_acs import services
 
     class _ReturnedClient:
         billing_code = "TEST_BILLING"
@@ -868,8 +853,6 @@ class TestPollShipmentReturnTransitions:
     def test_returned_walks_through_shipped_when_processing(
         self, acs_client_mock_returned
     ):
-        from order.enum.status import OrderStatus, PaymentStatus
-        from order.models.order import status_update_reservation_key
 
         order = courier_cash_order(
             status=OrderStatus.PROCESSING,
@@ -907,7 +890,6 @@ class TestPollShipmentReturnTransitions:
     def test_returned_direct_from_shipped_needs_no_bridge(
         self, acs_client_mock_returned
     ):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.SHIPPED,
@@ -943,7 +925,6 @@ class TestIssueDailyPickupList:
         assert result is None
 
     def test_creates_pickup_list_and_links_shipments(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order_a = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -1005,7 +986,6 @@ class TestIssueDailyPickupList:
         # A transient failure of the membership call must not be read as
         # "the manifest is empty" — that would leave a real manifest with
         # nothing attached.
-        from shipping_acs import services
 
         shipment = self._candidate("7227891111")
 
@@ -1034,7 +1014,6 @@ class TestIssueDailyPickupList:
         # lock, issue is skipped (returns None) and the unlocked body —
         # which makes the ACS_Issue_Pickup_List call — never runs, so the
         # manifest is not double-issued.
-        from unittest.mock import patch
 
         with (
             patch(
@@ -1063,7 +1042,6 @@ class TestIssueDailyPickupList:
         vouchers=None,
         lists_error=False,
     ):
-        from shipping_acs import services
 
         class _RefusingClient:
             billing_code = "TEST_BILLING"
@@ -1082,7 +1060,6 @@ class TestIssueDailyPickupList:
         monkeypatch.setattr(services, "AcsClient", _RefusingClient)
 
     def _candidate(self, voucher_no, printed_at=None):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -1123,7 +1100,6 @@ class TestIssueDailyPickupList:
         production. The voucher and its order are right there in the
         query the method already ran.
         """
-        import logging
 
         shipment = self._candidate("7227891111", printed_at=timezone.now())
         self._client_returning(
@@ -1165,7 +1141,6 @@ class TestIssueDailyPickupList:
     def test_silent_shape_with_every_candidate_unprinted_is_the_refusal(
         self, monkeypatch, caplog
     ):
-        import logging
 
         a = self._candidate("7227891111")
         b = self._candidate("7227892222")
@@ -1197,7 +1172,6 @@ class TestIssueDailyPickupList:
     def test_silent_shape_with_one_printed_candidate_stays_loud(
         self, monkeypatch, caplog
     ):
-        import logging
 
         self._candidate("7227891111")
         self._candidate("7227892222", printed_at=timezone.now())
@@ -1249,7 +1223,6 @@ class TestIssueDailyPickupList:
         over a parcel that did not exist. ``check_stale_acs_shipments``
         already owns dead rows like it.
         """
-        import logging
 
         dead = self._candidate("9803334192", printed_at=timezone.now())
         AcsShipment.objects.filter(pk=dead.pk).update(
@@ -1387,7 +1360,6 @@ class TestIssueDailyPickupList:
         assert not isinstance(exc_info.value, AcsUnprintedVouchersError)
 
     def test_no_pickup_list_row_is_created_on_refusal(self, monkeypatch):
-        from shipping_acs.models import AcsPickupList
 
         shipment = self._candidate("7227891111")
         self._client_returning(
@@ -1405,7 +1377,6 @@ class TestIssueDailyPickupList:
     def test_warns_which_candidates_are_unprinted_before_calling_acs(
         self, monkeypatch, caplog
     ):
-        import logging
 
         self._candidate("7227891111")
         self._candidate("7227891222", printed_at=timezone.now())
@@ -1443,7 +1414,6 @@ class TestIssueDailyPickupList:
     def test_adopts_a_manifest_acs_created_but_did_not_report(
         self, monkeypatch
     ):
-        from shipping_acs.models import AcsPickupList
 
         listed = self._candidate("7227891111")
         untouched = self._candidate("7227899999")
@@ -1468,7 +1438,6 @@ class TestIssueDailyPickupList:
         assert untouched.pickup_list_id is None
 
     def test_adoption_is_idempotent_across_runs(self, monkeypatch):
-        from shipping_acs.models import AcsPickupList
 
         self._candidate("7227891111")
         self._client_returning(
@@ -1527,7 +1496,6 @@ class TestIssueDailyPickupList:
 class TestFetchLabelBytes:
     @staticmethod
     def _client(monkeypatch, calls):
-        from shipping_acs import services
 
         class _PrintingClient:
             billing_code = "TEST_BILLING"
@@ -1539,7 +1507,6 @@ class TestFetchLabelBytes:
         monkeypatch.setattr(services, "AcsClient", _PrintingClient)
 
     def _shipment(self):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
@@ -1611,7 +1578,6 @@ class TestZipcodeForAcs:
 
     @staticmethod
     def _country(pattern=r"\d{3} ?\d{2}"):
-        from country.factories import CountryFactory
 
         # Written after creation: the factory get-or-creates on
         # ``alpha_2``, which would ignore a pattern passed as a default.
@@ -1622,7 +1588,6 @@ class TestZipcodeForAcs:
 
     @classmethod
     def _order(cls, zipcode, *, pattern=r"\d{3} ?\d{2}"):
-        from types import SimpleNamespace
 
         return SimpleNamespace(
             id=316, country=cls._country(pattern), zipcode=zipcode
@@ -1657,8 +1622,6 @@ class TestZipcodeForAcs:
     ):
         """Refused before any ACS call: the row must be ready for
         "Issue ACS voucher now" the moment the order is corrected."""
-        from order.enum.status import OrderStatus, PaymentStatus
-        from pay_way.factories import PayWayFactory
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
@@ -1721,8 +1684,6 @@ class TestLastErrorPersisted:
     def test_writes_request_and_error_to_metadata_when_voucher_no_empty(
         self, monkeypatch
     ):
-        from order.enum.status import OrderStatus, PaymentStatus
-        from shipping_acs import services
 
         class _BadClient:
             billing_code = "X"
@@ -1758,8 +1719,6 @@ class TestLastErrorPersisted:
         """A connection never made (``AcsRetryableError``, not its
         unknown-outcome subclass): nothing reached ACS, so the claim is
         released for the retry."""
-        from order.enum.status import OrderStatus, PaymentStatus
-        from shipping_acs import services
 
         class _UnreachableClient:
             billing_code = "X"
@@ -1795,8 +1754,6 @@ class TestLastErrorPersisted:
         exception the client does not classify escaped after the request
         may have left: the error is recorded and the request has an
         unknown outcome."""
-        from order.enum.status import OrderStatus, PaymentStatus
-        from shipping_acs import services
 
         class _ExplodingClient:
             billing_code = "X"
@@ -1834,7 +1791,6 @@ class TestBuildCreateVoucherParamsNormalizes:
     def test_normalizes_zipcode_and_phone_in_outgoing_payload(
         self, acs_client_mock
     ):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
@@ -1858,7 +1814,6 @@ class TestBuildCreateVoucherParamsNormalizes:
         here means pre-migration data (the FK is SET_NULL) — refused,
         never silently shipped as Greek. ACS is Greece-only today, but
         that must never be hardcoded here."""
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
@@ -1886,7 +1841,6 @@ class TestBuildCreateVoucherParamsNormalizes:
 
 class TestSanitizeDeliveryNotes:
     def test_collapses_whitespace_runs(self):
-        from shipping.services import sanitize_delivery_notes
 
         assert (
             sanitize_delivery_notes("Ring   twice.\n\n  Leave\twith porter.")
@@ -1894,16 +1848,11 @@ class TestSanitizeDeliveryNotes:
         )
 
     def test_blank_returns_empty(self):
-        from shipping.services import sanitize_delivery_notes
 
         assert sanitize_delivery_notes("") == ""
         assert sanitize_delivery_notes(None) == ""
 
     def test_truncates_to_500_chars(self):
-        from shipping.services import (
-            DELIVERY_NOTES_MAX_LEN,
-            sanitize_delivery_notes,
-        )
 
         long_note = "α" * 800
         assert len(sanitize_delivery_notes(long_note)) == DELIVERY_NOTES_MAX_LEN
@@ -1913,7 +1862,6 @@ class TestCourierNotes:
     """The address line 2 rides first in the notes, never cut (#641)."""
 
     def test_the_address_line_comes_first(self):
-        from shipping.services import CourierNotes
 
         assert (
             CourierNotes(
@@ -1924,7 +1872,6 @@ class TestCourierNotes:
         )
 
     def test_the_floor_comes_before_the_address_line(self):
-        from shipping.services import CourierNotes
 
         assert (
             CourierNotes(
@@ -1936,10 +1883,6 @@ class TestCourierNotes:
         )
 
     def test_the_floor_and_the_line_are_never_cut(self):
-        from shipping.services import (
-            DELIVERY_NOTES_MAX_LEN,
-            CourierNotes,
-        )
 
         sent = CourierNotes(
             floor="6ος όροφος +",
@@ -1951,7 +1894,6 @@ class TestCourierNotes:
         assert sent.startswith("6ος όροφος + | " + "β" * 255 + " | ")
 
     def test_either_alone_is_sent_alone(self):
-        from shipping.services import CourierNotes
 
         assert (
             CourierNotes(address_line_2="Διαμ. 3", customer_notes="").sent
@@ -1964,11 +1906,6 @@ class TestCourierNotes:
         assert CourierNotes(address_line_2="", customer_notes="").sent == ""
 
     def test_the_customer_note_is_cut_first_to_the_limit(self):
-        from shipping.services import (
-            DELIVERY_NOTES_MAX_LEN,
-            DELIVERY_NOTES_SEPARATOR,
-            CourierNotes,
-        )
 
         line = "β" * 255
         sent = CourierNotes(address_line_2=line, customer_notes="α" * 800).sent
@@ -1978,11 +1915,6 @@ class TestCourierNotes:
         assert sent.endswith("α")
 
     def test_a_note_that_fits_is_kept_whole(self):
-        from shipping.services import (
-            DELIVERY_NOTES_MAX_LEN,
-            DELIVERY_NOTES_SEPARATOR,
-            CourierNotes,
-        )
 
         line = "β" * 100
         room = (
@@ -1997,7 +1929,6 @@ class TestCourierNotes:
     def test_the_customer_part_is_the_note_as_it_was_cut(self):
         """The customer's note as cut for the courier: what reached ACS,
         not a longer note cut again."""
-        from shipping.services import DELIVERY_NOTES_SEPARATOR, CourierNotes
 
         notes = CourierNotes(
             floor="2ος όροφος",
@@ -2010,7 +1941,6 @@ class TestCourierNotes:
         assert len(sent_note) < 480
 
     def test_the_customer_part_of_a_note_alone_is_what_was_sent(self):
-        from shipping.services import CourierNotes
 
         notes = CourierNotes(address_line_2="", customer_notes="Θυρωρός")
 
@@ -2019,7 +1949,6 @@ class TestCourierNotes:
 
 class TestDeliveryNotesInPayload:
     def test_customer_notes_lands_in_Delivery_Notes(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
@@ -2038,7 +1967,6 @@ class TestDeliveryNotesInPayload:
         )
 
     def test_the_address_line_2_rides_ahead_of_the_notes(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
@@ -2076,7 +2004,6 @@ class TestDeliveryNotesInPayload:
         """Until ``Recipient_Floor``'s format is known (an ACS stage
         voucher), the floor's label leads the free-text notes, whatever
         the voucher's language."""
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
@@ -2094,7 +2021,6 @@ class TestDeliveryNotesInPayload:
         assert "Recipient_Floor" not in sent
 
     def test_empty_customer_notes_sends_empty_string(self, acs_client_mock):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
@@ -2115,7 +2041,6 @@ class TestDeliveryNotesInPayload:
         of the ACS payload so future "did we send X?" audits don't
         need to re-run the builder. Also locks the PII exclusion —
         recipient name/address/phone/email MUST NOT be on the row."""
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
@@ -2158,7 +2083,6 @@ class TestDeliveryNotesInPayload:
         """The voucher's notes carry the floor and the address line 2; the
         audit copy on ``shipment.metadata`` holds neither, as it holds no
         recipient address. It keeps the customer's note."""
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
@@ -2184,8 +2108,6 @@ class TestDeliveryNotesInPayload:
     ):
         """A note cut to make room for the floor and the address line is
         recorded as ACS received it, not cut again for the shorter copy."""
-        from order.enum.status import OrderStatus, PaymentStatus
-        from shipping.services import DELIVERY_NOTES_SEPARATOR
 
         line = "β" * 120
         order = courier_cash_order(
@@ -2209,14 +2131,12 @@ class TestDeliveryNotesInPayload:
     def test_a_floor_outside_the_choices_issues_the_voucher(
         self, acs_client_mock
     ):
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,
             payment_status=PaymentStatus.PENDING,
             customer_notes="Θυρωρός.",
         )
-        from order.models.order import Order
 
         Order.objects.filter(pk=order.pk).update(floor="ROOF")
         order.refresh_from_db()
@@ -2232,7 +2152,6 @@ class TestDeliveryNotesInPayload:
         """A retry after a prior failed mint must wipe ``last_error`` so
         ops looking at the row don't mistake a stale error for the
         current state. Mirrors the BoxNow success path."""
-        from order.enum.status import OrderStatus, PaymentStatus
 
         order = courier_cash_order(
             status=OrderStatus.PENDING,

@@ -5,16 +5,28 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Any, ClassVar
 from urllib.parse import urlencode
 
+from django.core import cache as django_cache
+from django.db.models import Q, TextField
+from django.db.models.functions import Cast
 from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
+from djmoney.money import Money
 from rest_framework import serializers
 
+from core import store_settings
+from core.utils.json_paths import drop_paths
+from core.utils.redaction import redact
+from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
+from shipping.demo import ShipmentRow
 from shipping.enum import ShippingKind
+from shipping.exceptions import ShippingLivePriceUnresolvedError
 from shipping.interfaces import (
     AdminPage,
     AdminPages,
@@ -26,18 +38,28 @@ from shipping.interfaces import (
     ShippingCarrierInterface,
     register_provider,
 )
+from shipping.models import ShippingRate
+from shipping.utils import compute_total_weight_grams
+from shipping_acs import attention
+from shipping_acs import client as acs_client
+from shipping_acs import config as acs_config
+from shipping_acs import tasks as acs_tasks
+from shipping_acs.demo import create_demo_shipment
+from shipping_acs.enum.charge_type import AcsChargeType
+from shipping_acs.enum.cod_payment_way import AcsCodPaymentWay
 from shipping_acs.enum.shipment_state import AcsShipmentState
-
-if TYPE_CHECKING:
-    from datetime import datetime
-
-    from django_stubs_ext import StrOrPromise
-    from djmoney.money import Money
-
-    from order.models.order import Order
-    from shipping.demo import ShipmentRow
-    from shipping.models import ShippingRate
-    from shipping_acs.models import AcsShipment
+from shipping_acs.exceptions import AcsAPIError, AcsConfigError
+from shipping_acs.models import (
+    AcsApiCall,
+    AcsCodPayout,
+    AcsShipment,
+    AcsStation,
+    AcsTrackingEvent,
+)
+from shipping_acs.serializers.shipment import AcsShipmentDetailSerializer
+from shipping_acs.services import AcsService, _kg_from_grams
+from tenant import celery as tenant_celery
+lazy from shipping_acs.admin import AcsShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 
@@ -97,17 +119,14 @@ class AcsCarrier(ShippingCarrierInterface):
         kind: ShippingKind,
         payload: dict[str, Any] | None = None,
     ) -> AcsShipment:
-        from shipping_acs.services import AcsService
 
         return AcsService.create_voucher_for_order(order)
 
     def cancel_shipment(self, shipment: Any, *, reason: str = "") -> None:
-        from shipping_acs.services import AcsService
 
         AcsService.cancel_voucher(shipment, reason=reason)
 
     def can_cancel_shipment(self, shipment: Any) -> bool:
-        from shipping_acs.services import AcsService
 
         return AcsService.can_cancel_voucher(shipment)
 
@@ -115,7 +134,6 @@ class AcsCarrier(ShippingCarrierInterface):
         return bool(shipment.voucher_no)
 
     def fetch_label_bytes(self, shipment: Any) -> bytes:
-        from shipping_acs.services import AcsService
 
         return AcsService.fetch_label_bytes(shipment)
 
@@ -157,7 +175,6 @@ class AcsCarrier(ShippingCarrierInterface):
     def refresh_pickup_points(self, *, country_code: str) -> None:
         """``sync_acs_stations`` for the order's country, now: ACS lists
         its stations per country and kind, with no lookup of one by id."""
-        from shipping_acs.services import AcsService
 
         AcsService.sync_stations(country=country_code)
 
@@ -188,7 +205,6 @@ class AcsCarrier(ShippingCarrierInterface):
 
     @staticmethod
     def _station(location: Mapping[str, str]):
-        from shipping_acs.models import AcsStation
 
         return AcsStation.objects.filter(
             external_id=location.get("acs_station_external_id") or "",
@@ -235,18 +251,6 @@ class AcsCarrier(ShippingCarrierInterface):
         Run again for orders already erased (``order.privacy``), it clears
         what arrived since.
         """
-        from django.db.models import Q, TextField
-        from django.db.models.functions import Cast
-
-        from core.utils.json_paths import drop_paths
-        from core.utils.redaction import redact
-        from shipping_acs.models import (
-            AcsApiCall,
-            AcsCodPayout,
-            AcsShipment,
-            AcsTrackingEvent,
-        )
-
         by_order = _order_vouchers(order_ids)
         vouchers = set().union(*by_order.values()) if by_order else set()
         scrubbed = 0
@@ -360,13 +364,6 @@ class AcsCarrier(ShippingCarrierInterface):
         one of its vouchers. Read from the rows written since then (each
         table's ``created_at``/``updated_at`` index), and a voucher back to
         its order through :func:`_orders_of_vouchers`."""
-        from shipping_acs.models import (
-            AcsApiCall,
-            AcsCodPayout,
-            AcsShipment,
-            AcsTrackingEvent,
-        )
-
         written = set(
             AcsShipment.objects.filter(updated_at__gte=since).values_list(
                 "order_id", flat=True
@@ -404,8 +401,6 @@ class AcsCarrier(ShippingCarrierInterface):
         """What ACS reported about the recipient of each order, for a data
         export: the tracking checkpoints' notes and the receiver a COD
         payout names (what :meth:`erase_recipient_data` clears)."""
-        from shipping_acs.models import AcsCodPayout, AcsTrackingEvent
-
         data: dict[int, dict] = {}
         for order_id, notes in (
             AcsTrackingEvent.objects.filter(shipment__order_id__in=order_ids)
@@ -434,7 +429,6 @@ class AcsCarrier(ShippingCarrierInterface):
         collect: Money,
         weight_grams: int,
     ) -> Any:
-        from shipping_acs.demo import create_demo_shipment
 
         return create_demo_shipment(
             order,
@@ -448,10 +442,6 @@ class AcsCarrier(ShippingCarrierInterface):
     def serialize_shipment(
         self, shipment: Any, *, context: Mapping[str, Any]
     ) -> dict | None:
-        from shipping_acs.serializers.shipment import (
-            AcsShipmentDetailSerializer,
-        )
-
         return AcsShipmentDetailSerializer(shipment, context=context).data
 
     def checkout_fields(self) -> dict[str, serializers.Field]:
@@ -511,10 +501,6 @@ class AcsCarrier(ShippingCarrierInterface):
         }
 
     def order_shipment_field(self) -> OrderShipmentField:
-        from shipping_acs.serializers.shipment import (
-            AcsShipmentDetailSerializer,
-        )
-
         return OrderShipmentField(
             name="acs_shipment",
             serializer=AcsShipmentDetailSerializer,
@@ -525,8 +511,6 @@ class AcsCarrier(ShippingCarrierInterface):
         )
 
     def admin_order_inline(self):
-        from shipping_acs.admin import AcsShipmentOrderInline
-
         return AcsShipmentOrderInline
 
     # ------------------------------------------------------------------
@@ -612,8 +596,6 @@ class AcsCarrier(ShippingCarrierInterface):
         instead of being dropped, and a pay way ACS would refuse is never
         offered on the strength of not knowing the country.
         """
-        from shipping_acs import config as acs_config
-
         if country_code is not None:
             return country_code.upper() in self.kind_enabled_countries(
                 kind, [country_code]
@@ -622,8 +604,6 @@ class AcsCarrier(ShippingCarrierInterface):
             return False
         if kind != ShippingKind.PICKUP_POINT:
             return True
-
-        from shipping_acs.models import AcsStation
 
         return AcsStation.objects.filter(
             is_active=True, shop_kind__in=acs_config.all_locker_kinds()
@@ -635,15 +615,11 @@ class AcsCarrier(ShippingCarrierInterface):
         """:meth:`is_kind_enabled` for a set of countries in one query of
         the stations (and one of the carrier's locker kinds per country).
         """
-        from shipping_acs import config as acs_config
-
         codes = {code.upper() for code in country_codes}
         if not codes or not acs_config.is_configured():
             return frozenset()
         if kind != ShippingKind.PICKUP_POINT:
             return frozenset(codes)
-
-        from shipping_acs.models import AcsStation
 
         kinds = acs_config.shop_kinds_by_country(codes)
         found = (
@@ -702,7 +678,6 @@ class AcsCarrier(ShippingCarrierInterface):
         return SHIPMENT_STATE_VARIANT
 
     def attention_counts(self, now: datetime) -> dict[str, int]:
-        from shipping_acs import attention
 
         return {
             "stale_shipments": attention.stale_shipments(now).count(),
@@ -804,7 +779,6 @@ class AcsCarrier(ShippingCarrierInterface):
     @staticmethod
     def _voucher_held_since() -> datetime | None:
         """Since when the store's ACS voucher requests are held, or None."""
-        from shipping_acs import attention
 
         return (
             attention.voucher_holds_holding_requests()
@@ -843,11 +817,6 @@ class AcsCarrier(ShippingCarrierInterface):
         Idempotent — re-runs are no-ops because the order already has
         a row at that point.
         """
-        from shipping.utils import compute_total_weight_grams
-        from shipping_acs.enum.charge_type import AcsChargeType
-        from shipping_acs.enum.cod_payment_way import AcsCodPaymentWay
-        from shipping_acs.models import AcsShipment, AcsStation
-
         if AcsShipment.objects.filter(order=order).exists():
             return
 
@@ -941,8 +910,6 @@ class AcsCarrier(ShippingCarrierInterface):
         self, order: Order, *, schema_name: str | None = None
     ) -> None:
         """Enqueue the ACS create-voucher Celery task for ``order``."""
-        from shipping_acs.tasks import create_acs_voucher_for_order
-
         logger.info(
             "ACS dispatch: queued voucher mint for order=%s",
             order.id,
@@ -953,10 +920,10 @@ class AcsCarrier(ShippingCarrierInterface):
         # request's schema context (see the base method's contract). A
         # broker failure is kept as a ``DeferredDispatch`` instead of
         # leaving a paid order with no voucher.
-        from tenant.celery import dispatch_on_commit
-
-        dispatch_on_commit(
-            create_acs_voucher_for_order, [order.id], schema_name=schema_name
+        tenant_celery.dispatch_on_commit(
+            acs_tasks.create_acs_voucher_for_order,
+            [order.id],
+            schema_name=schema_name,
         )
 
     # ------------------------------------------------------------------
@@ -984,9 +951,9 @@ class AcsCarrier(ShippingCarrierInterface):
         price, or the remembered "no live price"), and raises
         ``ShippingLivePriceUnresolvedError`` when the cache holds neither.
         """
-        from core.store_settings import store_setting
-
-        if not bool(store_setting("ACS_DYNAMIC_PRICING_ENABLED")):
+        if not bool(
+            store_settings.store_setting("ACS_DYNAMIC_PRICING_ENABLED")
+        ):
             return None
 
         quote = self._fetch_live_quote(
@@ -1068,11 +1035,6 @@ class AcsCarrier(ShippingCarrierInterface):
         Cache key: (country, region, weight bucket). 5-minute TTL so
         an admin tariff change propagates without a cache flush.
         """
-        from django.core.cache import cache
-
-        from shipping.exceptions import ShippingLivePriceUnresolvedError
-        from shipping_acs import config as acs_config
-
         # ACS_Price_Calculation requires both Origin and Destination
         # station codes. Empty/missing values return
         # ``Άγνωστο κατάστημα παραλαβής``. The merchant pickup branch
@@ -1098,7 +1060,7 @@ class AcsCarrier(ShippingCarrierInterface):
             f"{cls._QUOTE_KEY_PREFIX}:{country_id or '-'}:{region_id or '-'}"
             f":{bucketed_grams}:{origin}:{destination}"
         )
-        cached = cache.get(cache_key)
+        cached = django_cache.cache.get(cache_key)
         if cached == cls._NO_QUOTE:
             return None
         if cached is not None:
@@ -1108,11 +1070,13 @@ class AcsCarrier(ShippingCarrierInterface):
 
         amount = cls._ask_live_quote(origin, destination, bucketed_grams)
         if amount is None:
-            cache.set(
+            django_cache.cache.set(
                 cache_key, cls._NO_QUOTE, timeout=cls._NO_QUOTE_TTL_SECONDS
             )
             return None
-        cache.set(cache_key, amount, timeout=cls._QUOTE_TTL_SECONDS)
+        django_cache.cache.set(
+            cache_key, amount, timeout=cls._QUOTE_TTL_SECONDS
+        )
         return (amount, currency)
 
     @classmethod
@@ -1121,14 +1085,8 @@ class AcsCarrier(ShippingCarrierInterface):
     ) -> float | None:
         """One ``ACS_Price_Calculation`` call; ``None`` for any failure
         (logged), which the caller answers with the stored rate."""
-        from django.utils import timezone
-
-        from shipping_acs.client import AcsClient
-        from shipping_acs.exceptions import AcsAPIError, AcsConfigError
-        from shipping_acs.services import _kg_from_grams
-
         try:
-            client = AcsClient()
+            client = acs_client.AcsClient()
             response = client.price_calculation(
                 {
                     "Billing_Category": 2,
@@ -1210,8 +1168,6 @@ def _order_vouchers(order_ids: list[int]) -> dict[int, set[str]]:
     (``orphan_vouchers``), one staff adopted (``adopted_voucher``) and
     every one replaced with a portal voucher (``replaced_vouchers``, each
     with its children). A shipment not yet minted has none."""
-    from shipping_acs.models import AcsShipment
-
     vouchers: dict[int, set[str]] = {}
     for order_id, voucher_no, metadata in AcsShipment.objects.filter(
         order_id__in=order_ids
@@ -1249,10 +1205,6 @@ def _orders_of_vouchers(vouchers: set[str]) -> set[int]:
     first (indexed), and only the vouchers it does not hold (children,
     replaced, orphaned, adopted, usually none) are looked up in the
     metadata, with one "any of" test per list."""
-    from django.db.models import Q
-
-    from shipping_acs.models import AcsShipment
-
     if not vouchers:
         return set()
     orders: set[int] = set()

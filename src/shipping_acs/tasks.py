@@ -27,23 +27,42 @@ from typing import Any
 
 from celery import shared_task
 from django.conf import settings
-from django.db import transaction
-from django.db.models import F
+from django.core import cache as django_cache
+from django.db import connection, transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from core.retention import delete_in_batches
 from core.retry import MAIL_TRANSIENT_ERRORS
 from emails.send import send_email, was_sent
+from notification.enum import (
+    NotificationCategoryEnum,
+    NotificationKindEnum,
+    NotificationPriorityEnum,
+    NotificationTypeEnum,
+)
+from notification.services import create_user_notification
+from order.models.history import OrderHistory
+from order.models.order import Order
 from order.storefront_links import account_order_path
+from shipping import alerts as shipping_alerts
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
 )
+from shipping.models import ShippingRate
+from shipping_acs import config as acs_config
 from shipping_acs import poll_schedule, voucher_hold
-from shipping_acs.attention import voucher_requests_held
+from shipping_acs.attention import (
+    cod_remittance_days,
+    stale_shipment_q,
+    stale_threshold_days,
+    unremitted_cod_shipments,
+    voucher_requests_held,
+)
 from shipping_acs.client import TRACKING_ALIASES
 from shipping_acs.emails import StaleShipments, UnremittedCod
-from shipping_acs.enum.shipment_state import TERMINAL_STATES
+from shipping_acs.enum.shipment_state import TERMINAL_STATES, AcsShipmentState
 from shipping_acs.exceptions import (
     AcsAPIError,
     AcsConfigError,
@@ -53,8 +72,9 @@ from shipping_acs.exceptions import (
     AcsVoucherRequestHeldError,
     AcsVoucherRequestUnknownError,
 )
-from shipping_acs.models import AcsShipment
-from shipping_acs.services import AcsService
+from shipping_acs.models import AcsApiCall, AcsShipment, AcsTrackingEvent
+from shipping_acs.models.api_call import AcsApiCallOutcome
+from shipping_acs.services import TERMINAL_ORDER_STATUSES, AcsService
 from tenant.celery import TenantTask, run_for_all_tenants
 
 logger = logging.getLogger(__name__)
@@ -69,9 +89,6 @@ def _skip_if_acs_unconfigured(task_name: str) -> bool:
     letting ``AcsClient.__init__`` blow up with ``AcsConfigError``
     partway through the task.
     """
-    from django.db import connection
-
-    from shipping_acs import config as acs_config
 
     if acs_config.is_configured():
         return False
@@ -94,9 +111,6 @@ def _skip_if_acs_unconfigured(task_name: str) -> bool:
 )
 def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
     """Issue an ACS voucher for ``order_id``."""
-    from order.models.order import Order
-    from shipping_acs.services import AcsService
-
     try:
         order = Order.objects.get(id=order_id)
     except Order.DoesNotExist as exc:
@@ -154,7 +168,6 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
         # so alert loudly and stop. This is the failure mode a tenant
         # hits when payment credentials were backfilled but carrier ones
         # were not.
-        from shipping.alerts import alert_admins_shipment_creation_failed
 
         logger.error(
             "ACS not configured for this tenant — order %s has no "
@@ -163,7 +176,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             exc,
             extra={"order_id": order_id},
         )
-        alert_admins_shipment_creation_failed(
+        shipping_alerts.alert_admins_shipment_creation_failed(
             order_id=order_id,
             carrier="ACS",
             error=f"ACS credentials missing for this tenant: {exc}",
@@ -237,7 +250,6 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
         # Nothing sends any other order again by itself (one that was
         # not held, or was held with no hold in force any more), so
         # staff are told, and not to fix an address that nobody refused.
-        from shipping.alerts import alert_admins_shipment_creation_failed
 
         logger.error(
             "ACS voucher request for order %s was answered by something "
@@ -246,7 +258,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             exc,
             extra={"order_id": order_id, "http_status": exc.http_status},
         )
-        alert_admins_shipment_creation_failed(
+        shipping_alerts.alert_admins_shipment_creation_failed(
             order_id=order_id,
             carrier="ACS",
             error=str(exc),
@@ -266,7 +278,6 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
         # station, …) — permanent, no retry. Tell a human immediately:
         # the customer has checked out and is waiting (prod order 143
         # stranded invisibly for 10 days on exactly this path).
-        from shipping.alerts import alert_admins_shipment_creation_failed
 
         logger.error(
             "ACS business error for order %s: %s",
@@ -278,7 +289,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
                 "http_status": exc.http_status,
             },
         )
-        alert_admins_shipment_creation_failed(
+        shipping_alerts.alert_admins_shipment_creation_failed(
             order_id=order_id,
             carrier="ACS",
             error=str(exc),
@@ -403,9 +414,6 @@ def sync_acs_stations(self) -> dict[str, int]:
     if _skip_if_acs_unconfigured("sync_acs_stations"):
         return {"upserted": 0, "deactivated": 0}
 
-    from shipping.models import ShippingRate
-    from shipping_acs.services import AcsService
-
     # ``.order_by()`` clears ``ShippingRate.Meta.ordering`` — without
     # it, Postgres' ``SELECT DISTINCT`` must include every ``ORDER BY``
     # column, so a country with rates under two different kinds would
@@ -432,9 +440,6 @@ def _unprinted_rows(voucher_numbers: list[str] | None = None) -> list[dict]:
     named in a rejection; without it the local ``label_printed_at``
     mirror decides. ACS is authoritative, so its list wins when present.
     """
-    from shipping_acs.enum.shipment_state import AcsShipmentState
-    from shipping_acs.models import AcsShipment
-
     queryset = AcsShipment.objects.real().filter(
         voucher_no__isnull=False,
         pickup_list__isnull=True,
@@ -459,9 +464,6 @@ def _note_unprinted_on_orders(rows: list[dict], *, acs_message: str) -> None:
     parcel whether or not a manifest was issued, so a refused list is
     bookkeeping, not an incident.
     """
-    from order.models.history import OrderHistory
-    from order.models.order import Order
-
     orders = Order.objects.in_bulk([row["order_id"] for row in rows])
     for row in rows:
         order = orders.get(row["order_id"])
@@ -484,7 +486,6 @@ def _unremitted_cod_rows(older_than_days: int) -> list[dict]:
     rows the alert lists. The rule is
     :func:`shipping_acs.attention.unremitted_cod_shipments`, shared with
     the dashboard counter."""
-    from shipping_acs.attention import unremitted_cod_shipments
 
     return [
         {
@@ -515,8 +516,6 @@ def alert_unremitted_cod_payouts(self) -> dict[str, Any]:
     """
     if _skip_if_acs_unconfigured("alert_unremitted_cod_payouts"):
         return {"status": "skipped_unconfigured"}
-
-    from shipping_acs.attention import cod_remittance_days
 
     older_than_days = cod_remittance_days()
     rows = _unremitted_cod_rows(older_than_days)
@@ -573,8 +572,6 @@ def issue_daily_acs_pickup_list(self) -> dict[str, Any]:
     """Issue the day's pickup list via ACS_Issue_Pickup_List."""
     if _skip_if_acs_unconfigured("issue_daily_acs_pickup_list"):
         return {"status": "skipped_unconfigured"}
-
-    from shipping_acs.services import AcsService
 
     try:
         pickup_list = AcsService.issue_daily_pickup_list()
@@ -660,16 +657,11 @@ def poll_acs_tracking_batch(self) -> dict[str, int]:
     if _skip_if_acs_unconfigured("poll_acs_tracking_batch"):
         return {"dispatched": 0, "skipped": True}
 
-    from django.core.cache import cache
-    from django.db.models import Q
-
-    from shipping_acs.enum.shipment_state import AcsShipmentState
-    from shipping_acs.models import AcsShipment
-    from shipping_acs.services import TERMINAL_ORDER_STATUSES
-
     # ``cache.add`` is atomic on Redis (SET NX with TTL) — only one
     # worker per cluster wins the lock per beat tick.
-    if not cache.add(_POLL_BATCH_LOCK_KEY, 1, _POLL_BATCH_LOCK_TTL):
+    if not django_cache.cache.add(
+        _POLL_BATCH_LOCK_KEY, 1, _POLL_BATCH_LOCK_TTL
+    ):
         logger.info(
             "poll_acs_tracking_batch: another worker holds the lock — "
             "skipping this tick."
@@ -722,7 +714,7 @@ def poll_acs_tracking_batch(self) -> dict[str, int]:
             )
         return {"dispatched": len(candidates)}
     finally:
-        cache.delete(_POLL_BATCH_LOCK_KEY)
+        django_cache.cache.delete(_POLL_BATCH_LOCK_KEY)
 
 
 @shared_task(base=TenantTask)
@@ -734,9 +726,6 @@ def poll_acs_tracking_one(shipment_id: int) -> dict[str, Any]:
     shipment again. A Celery retry would only add to the next run's
     polls and queue for the same slots.
     """
-    from shipping_acs.models import AcsShipment
-    from shipping_acs.services import AcsService
-
     try:
         shipment = AcsShipment.objects.select_related("order").get(
             id=shipment_id
@@ -784,8 +773,6 @@ def purge_expired_acs_api_calls() -> dict[str, int]:
     Runs per tenant through ``tenant.tasks.fanout_purge_expired_acs_api_calls``;
     the history holds recipient details, so it is not kept indefinitely.
     """
-    from shipping_acs.models import AcsApiCall
-    from shipping_acs.models.api_call import AcsApiCallOutcome
 
     now = timezone.now()
     polls = delete_in_batches(
@@ -821,7 +808,6 @@ def purge_expired_acs_tracking_events() -> dict[str, int]:
     ``CARRIER_TRACKING_EVENT_RETENTION_DAYS`` counts from the day the
     event was recorded.
     """
-    from shipping_acs.models import AcsTrackingEvent
 
     cutoff = timezone.now() - timedelta(
         days=settings.CARRIER_TRACKING_EVENT_RETENTION_DAYS
@@ -875,9 +861,6 @@ def check_stale_acs_shipments(self) -> dict[str, Any]:
     ``ops.stale_shipments`` gets no email and keeps no claim, and keeps
     the count.
     """
-    from shipping_acs.attention import stale_shipment_q, stale_threshold_days
-    from shipping_acs.models import AcsShipment
-
     threshold_days = stale_threshold_days()
     now = timezone.now()
 
@@ -967,12 +950,6 @@ def reconcile_acs_cod_payouts(self) -> dict[str, int]:
     if _skip_if_acs_unconfigured("reconcile_acs_cod_payouts"):
         return {"upserted": 0, "linked": 0, "skipped": 0}
 
-    from datetime import timedelta
-
-    from django.utils import timezone
-
-    from shipping_acs.services import AcsService
-
     yesterday = (timezone.localtime() - timedelta(days=1)).date()
     # silent_for_customer: the payment-flip and DELIVERED → COMPLETED
     # advance are internal bookkeeping — the customer already received
@@ -1015,19 +992,6 @@ def acs_send_arrival_notification(self, shipment_id: int) -> dict[str, Any]:
     task — both calls are idempotent enough for duplicate delivery to
     be acceptable.
     """
-    # Heavy imports are deferred so the task module imports cleanly at
-    # worker start without pulling in the full ORM graph for
-    # shipping_acs, order and notification apps.
-    from emails.send import send_email, was_sent
-    from notification.enum import (
-        NotificationCategoryEnum,
-        NotificationKindEnum,
-        NotificationPriorityEnum,
-        NotificationTypeEnum,
-    )
-    from notification.services import create_user_notification
-    from shipping_acs.models import AcsShipment
-
     try:
         shipment = AcsShipment.objects.select_related("order").get(
             id=shipment_id

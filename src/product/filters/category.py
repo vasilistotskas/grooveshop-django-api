@@ -6,6 +6,7 @@ from core.filters.core import (
     UUIDFilterMixin,
 )
 from product.models.category import ProductCategory
+from product.models.product import Product
 
 
 class ProductCategoryFilter(
@@ -135,8 +136,6 @@ class ProductCategoryFilter(
         if not value or value <= 0:
             return queryset
 
-        from product.models.product import Product
-
         category_ids = []
         for category in queryset:
             descendants = category.get_descendants(include_self=True)
@@ -153,8 +152,6 @@ class ProductCategoryFilter(
         if not value or value < 0:
             return queryset
 
-        from product.models.product import Product
-
         category_ids = []
         for category in queryset:
             descendants = category.get_descendants(include_self=True)
@@ -168,8 +165,6 @@ class ProductCategoryFilter(
 
     def filter_has_products(self, queryset, name, value):
         """Filter categories that have products (recursive)"""
-        from product.models.product import Product
-
         category_ids = []
         for category in queryset:
             descendants = category.get_descendants(include_self=True)

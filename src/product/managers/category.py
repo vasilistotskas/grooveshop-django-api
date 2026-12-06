@@ -1,11 +1,16 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
+
+from django.db.models import Count, Exists, OuterRef, Prefetch, Subquery, Value
+from django.db.models.functions import Coalesce
 
 from core.managers import TreeTranslatableManager, TreeTranslatableQuerySet
-
-if TYPE_CHECKING:
-    from typing import Self
+from product.enum.category import CategoryImageTypeEnum
+from tenant.membership import is_store_staff
+lazy from product.models.category import ProductCategory
+lazy from product.models.category_image import ProductCategoryImage
+lazy from product.models.product import Product
 
 
 class CategoryQuerySet(TreeTranslatableQuerySet):
@@ -41,18 +46,12 @@ class CategoryQuerySet(TreeTranslatableQuerySet):
         MPTT containment check — same tree, ``lft`` before and ``rght``
         after — which is one correlated EXISTS rather than a walk.
         """
-        from tenant.membership import is_store_staff
-
         if is_store_staff(user):
             return self
         return self.active_branch()
 
     def active_branch(self) -> Self:
         """Active rows that have no inactive ancestor."""
-        from django.db.models import Exists, OuterRef
-
-        from product.models.category import ProductCategory
-
         inactive_ancestors = ProductCategory.objects.filter(
             active=False,
             tree_id=OuterRef("tree_id"),
@@ -63,8 +62,6 @@ class CategoryQuerySet(TreeTranslatableQuerySet):
 
     def with_products_count(self) -> Self:
         """Annotate with products count."""
-        from django.db.models import Count
-
         return self.annotate(_products_count=Count("products", distinct=True))
 
     def with_recursive_product_count(self) -> Self:
@@ -76,11 +73,6 @@ class CategoryQuerySet(TreeTranslatableQuerySet):
         One correlated COUNT using the MPTT containment test (same tree,
         ``lft``/``rght`` inside the row's), not a query per row.
         """
-        from django.db.models import Count, OuterRef, Subquery, Value
-        from django.db.models.functions import Coalesce
-
-        from product.models.product import Product
-
         in_subtree = (
             Product.objects.active()
             .filter(
@@ -107,11 +99,6 @@ class CategoryQuerySet(TreeTranslatableQuerySet):
         MAIN and active — or the prefetched list would disagree with the
         non-prefetched fallback.
         """
-        from django.db.models import Prefetch
-
-        from product.enum.category import CategoryImageTypeEnum
-        from product.models.category_image import ProductCategoryImage
-
         return self.prefetch_related(
             Prefetch(
                 "images",

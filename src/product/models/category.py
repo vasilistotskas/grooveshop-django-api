@@ -15,6 +15,7 @@ from core.models import (
 )
 from core.utils.generators import SlugifyConfig, unique_slugify
 from product.managers.category import CategoryManager
+from product.models.category_image import ProductCategoryImage
 
 
 class ProductCategory(
@@ -107,8 +108,6 @@ class ProductCategory(
 
     @property
     def main_image(self):
-        from product.models.category_image import ProductCategoryImage
-
         # Use the prefetched main image when the queryset supplied one
         # (CategoryQuerySet.with_main_image, mirroring Product) — without
         # it, serializing a category LIST costs one query per row.

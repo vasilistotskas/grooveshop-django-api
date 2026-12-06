@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.conf import settings
 from django.urls import reverse
@@ -33,12 +33,11 @@ from emails.gates import FeatureGate
 from emails.recipients import Recipient
 from emails.types import RenderEnv
 from product.alerts import confirmation_url
+from product.models import Product
+from product.models.alert import ProductAlert
+from product.models.review import ProductReview
 from tenant.credentials import tenant_site_name
-
-if TYPE_CHECKING:
-    from product.models import Product
-    from product.models.alert import ProductAlert
-    from product.models.review import ProductReview
+from user.models.account import UserAccount
 
 TEMPLATE_DIR = "emails/product_alerts"
 
@@ -147,8 +146,6 @@ def _recipient_of(alert: ProductAlert) -> list[Recipient]:
 
 
 def _sample_product(env: RenderEnv, name: str, **fields: Any) -> Product:
-    from product.models import Product
-
     product = Product(id=SAMPLE_PRODUCT_ID, slug="sample-product", **fields)
     for code, _label in settings.LANGUAGES:
         product.set_current_language(code)
@@ -158,8 +155,6 @@ def _sample_product(env: RenderEnv, name: str, **fields: Any) -> Product:
 
 
 def _sample_alert(env: RenderEnv, kind: str) -> ProductAlert:
-    from product.models.alert import ProductAlert
-
     return ProductAlert(
         kind=kind,
         product=_sample_product(env, "Wireless headphones"),
@@ -207,9 +202,6 @@ def _review_pending(review: ProductReview, env: RenderEnv) -> dict[str, Any]:
 
 
 def _sample_review(env: RenderEnv) -> ProductReview:
-    from product.models.review import ProductReview
-    from user.models.account import UserAccount
-
     review = ProductReview(
         id=SAMPLE_REVIEW_ID,
         product=_sample_product(env, "Wireless headphones"),

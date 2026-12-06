@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import reduce
 from operator import or_
-from typing import TYPE_CHECKING, cast
+from typing import Self, cast
 
 from django.db.models import (
     Case,
@@ -28,16 +28,17 @@ from core.mixins import SoftDeleteQuerySetMixin
 from product.enum.review import ReviewStatus
 from product.enum.stock import StockState
 from product.managers.image import ORDERED_IMAGES
-
-if TYPE_CHECKING:
-    from typing import Self
+lazy from order.models.stock_reservation import StockReservation
+lazy from product.models.favourite import ProductFavourite
+lazy from product.models.highlight import ProductHighlight
+lazy from product.models.image import ProductImage
+lazy from product.models.review import ProductReview
+lazy from promotion.offers import offer_kind_expression
 
 
 def main_image_prefetch() -> Prefetch:
     """The products' main image, where ``Product.main_image`` reads it:
     one query for any number of products."""
-    from product.models.image import ProductImage
-
     return Prefetch(
         "images",
         queryset=ProductImage.objects.filter(is_main=True),
@@ -57,8 +58,6 @@ def likes_count_expression(product: str = "pk") -> Coalesce:
     favourite x review row instead of once per product (a listing of 12
     products took 1.9 s against 0.15 s without the offer).
     """
-    from product.models.favourite import ProductFavourite
-
     return Coalesce(
         Subquery(
             ProductFavourite._base_manager.filter(product=OuterRef(product))
@@ -79,8 +78,6 @@ def active_reserved_quantity_expression(product: str = "pk") -> Coalesce:
     subquery, like ``likes_count_expression``, so it adds no join to a
     changelist that already filters on other relations.
     """
-    from order.models.stock_reservation import StockReservation
-
     return Coalesce(
         Subquery(
             StockReservation.objects.active()
@@ -95,8 +92,6 @@ def active_reserved_quantity_expression(product: str = "pk") -> Coalesce:
 
 
 def _approved_reviews(product: str):
-    from product.models.review import ProductReview
-
     return ProductReview._base_manager.filter(
         product=OuterRef(product), status=ReviewStatus.TRUE
     ).order_by()
@@ -207,8 +202,6 @@ class ProductQuerySet(
         Feeds ``Product.image_paths`` and ``Product.main_image_path``
         from one query, so a serializer that shows both stays O(1).
         """
-        from product.models.image import ProductImage
-
         return self.prefetch_related(
             Prefetch(
                 "images",
@@ -220,8 +213,6 @@ class ProductQuerySet(
     def with_highlights(self) -> Self:
         """Prefetch the highlights in the merchant's order, with every
         translation, for ``ProductFeedSerializer.highlights``."""
-        from product.models.highlight import ProductHighlight
-
         return self.prefetch_related(
             Prefetch("highlights", queryset=ProductHighlight.objects.for_list())
         )
@@ -330,8 +321,6 @@ class ProductQuerySet(
         Opt-in rather than part of ``for_list()``: only the surfaces that
         render the offer badge pay for the promotion subquery.
         """
-        from promotion.offers import offer_kind_expression
-
         return self.annotate(offer_kind_annotation=offer_kind_expression())
 
     def with_counts(self) -> Self:

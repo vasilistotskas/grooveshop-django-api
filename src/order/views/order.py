@@ -147,6 +147,7 @@ from order.serializers.order import (
     PaymentProviderErrorSerializer,
     PaymentStatusResponseSerializer,
     ReorderResponseSerializer,
+    ShipmentCancelRequestSerializer,
     UpdateStatusSerializer,
     VivaReturnGiftCardPurchaseResponseSerializer,
     VivaReturnOrderResponseSerializer,
@@ -472,6 +473,7 @@ serializers_config: SerializersConfig = {
         tags=["Orders"],
     ),
     "shipment_cancel": ActionConfig(
+        request=ShipmentCancelRequestSerializer,
         response=OrderDetailSerializer,
         operation_id="cancelShipmentForOrder",
         summary=_("Cancel the carrier shipment for an order"),
@@ -2503,6 +2505,13 @@ class OrderViewSet(BaseModelViewSet):
 
         order = self.get_object()
 
+        request_serializer_class = self.get_request_serializer()
+        request_serializer = request_serializer_class(
+            data=request.data if request.data else {}
+        )
+        request_serializer.is_valid(raise_exception=True)
+        reason: str = request_serializer.validated_data.get("reason", "")
+
         adapter = ShippingService.adapter_for_order(order)
         if adapter is None:
             raise NotFound(
@@ -2516,7 +2525,6 @@ class OrderViewSet(BaseModelViewSet):
                 code="shipment_missing",
             )
 
-        reason: str = request.data.get("reason", "")
         try:
             adapter.cancel_shipment(shipment, reason=reason)
         except CarrierUnavailableError as exc:

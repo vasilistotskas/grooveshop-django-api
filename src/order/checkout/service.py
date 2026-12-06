@@ -68,6 +68,7 @@ from order.models.order import (
     Order,
 )
 from order.models.stock_reservation import StockReservation
+from order.payments.cart_clear import clear_locked_cart_for_order
 from order.payments.service import PaymentSettlementService
 from order.vat_snapshot import write_vat_lines
 from pay_way.enum.settlement import PaySettlement
@@ -889,12 +890,7 @@ class CheckoutService:
                 ).select_related("product")
             )
 
-            # Validate we have reservations for all cart items.
-            # Materialize the queryset eagerly: the order_created signal
-            # handler schedules ``cart.delete()`` via ``transaction.on_commit``;
-            # if anything causes that callback to fire before this loop
-            # executes, the lazy queryset would resolve to zero rows.
-            # Also lock the CartItem rows within the same transaction to
+            # Lock the CartItem rows within the same transaction to
             # prevent concurrent mutations while we process them.
             # ``of=("self",)``: without it the join also locked every
             # product row, in this cart's line order, and two carts that
@@ -1269,7 +1265,7 @@ class CheckoutService:
                     order.id,
                 )
             else:
-                cart.items.all().delete()
+                clear_locked_cart_for_order(order, cart)
                 logger.info("Cleared cart %s after order creation", cart.uuid)
 
             # Step 8: Dispatch shipment creation for true offline payments

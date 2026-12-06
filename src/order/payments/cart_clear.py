@@ -208,9 +208,8 @@ def clear_locked_cart_for_order(order: Order, cart: Cart | None) -> None:
 def clear_cart_for_order(order: Order) -> None:
     """Lock *order*'s cart and remove *order*'s lines from it.
 
-    Used outside an online payment settlement (the post-commit empty-cart
-    drop of offline orders in ``handle_order_created``, and direct tests).
-    Online settlement paths lock the cart before the order and call
+    Used in direct tests; checkout (``CheckoutService._create_order_locked``)
+    and online settlement paths lock the cart before the order and call
     :func:`clear_locked_cart_for_order` inside their own transaction.
     """
     with transaction.atomic():

@@ -9,6 +9,7 @@ from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
 from rest_framework.relations import PrimaryKeyRelatedField
 
+from b2b.validators import normalise_greek_vat
 from core.api.url_field import WebURLField
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from core.utils.email import is_disposable_domain
@@ -43,6 +44,7 @@ from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from region.models import Region
+from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
 from shipping.enum import ShippingKind
 from shipping.interfaces import (
     PICKUP_POINT_IN_ANOTHER_COUNTRY,
@@ -1507,25 +1509,7 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         """
         if not value:
             return ""
-        cleaned = value.strip().upper()
-        if cleaned.startswith(("EL", "GR")):
-            cleaned = cleaned[2:].strip()
-        if not cleaned.isdigit() or len(cleaned) != 9:
-            raise serializers.ValidationError(
-                _(
-                    "Greek ΑΦΜ must be exactly 9 digits "
-                    "(optionally prefixed with EL or GR)."
-                ),
-                code="vat_id_invalid_format",
-            )
-        from b2b.validators import is_valid_greek_vat
-
-        if not is_valid_greek_vat(cleaned):
-            raise serializers.ValidationError(
-                _("Enter a valid Greek VAT number (ΑΦΜ)."),
-                code="vat_id_invalid",
-            )
-        return cleaned
+        return normalise_greek_vat(value)
 
     def validate_billing_country(self, value: str) -> str:
         """Normalise to uppercase ISO-alpha2; allow empty."""
@@ -1701,12 +1685,7 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         # cache can omit the code.
         if shipping_kind == "pickup_point" and not provider_code:
             raise serializers.ValidationError(
-                {
-                    "shipping_provider_code": _(
-                        "A shipping provider is required for locker / "
-                        "pickup-point delivery."
-                    )
-                },
+                {"shipping_provider_code": SHIPPING_PROVIDER_REQUIRED_MESSAGE},
                 code="shipping_provider_required",
             )
 
@@ -2171,6 +2150,16 @@ class CancelOrderRequestSerializer(serializers.Serializer):
     refund_payment = serializers.BooleanField(
         default=True,
         help_text="Whether to automatically refund the payment if the order is paid",
+    )
+
+
+class ShipmentCancelRequestSerializer(serializers.Serializer):
+    reason = serializers.CharField(
+        max_length=500,
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text=_("Optional reason for canceling the shipment."),
     )
 
 

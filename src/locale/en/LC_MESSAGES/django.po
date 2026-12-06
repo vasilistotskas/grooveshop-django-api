@@ -7655,11 +7655,8 @@ msgstr "ISO 3166-1 alpha-2 country code"
 msgid "ISO 3166-1 alpha-2 country code (e.g. 'GR'). Required — a ``ShippingRate`` belongs to a zone of one country, so there is no destination-agnostic matrix of options to return."
 msgstr "ISO 3166-1 alpha-2 country code (e.g. 'GR'). Required — a ``ShippingRate`` belongs to a zone of one country, so there is no destination-agnostic matrix of options to return."
 
-msgid "ISO 3166-1 alpha-2 country code for the buyer's tax identity. Defaults to the order country when blank."
-msgstr "ISO 3166-1 alpha-2 country code for the buyer's tax identity. Defaults to the order country when blank."
-
-msgid "ISO 3166-1 alpha-2 country code of the buyer for tax purposes. Pairs with ``billing_vat_id``; determines which AADE invoice type (1.1 domestic, 1.2 intra-EU, 1.3 third-country) applies."
-msgstr "ISO 3166-1 alpha-2 country code of the buyer for tax purposes. Pairs with ``billing_vat_id``; determines which AADE invoice type (1.1 domestic, 1.2 intra-EU, 1.3 third-country) applies."
+msgid "ISO 3166-1 alpha-2 country code for the buyer's tax identity. A blank value means the buyer did not state one (informational, for staff who issue the invoice)."
+msgstr "ISO 3166-1 alpha-2 country code for the buyer's tax identity. A blank value means the buyer did not state one (informational, for staff who issue the invoice)."
 
 msgid "ISO 3166-1 alpha-2 country code."
 msgstr "ISO 3166-1 alpha-2 country code."
@@ -10118,6 +10115,9 @@ msgstr "Optional pickup-point-specific logo (e.g. a locker illustration distinct
 
 msgid "Optional prefix, e.g. VIP- (uppercased)"
 msgstr "Optional prefix, e.g. VIP- (uppercased)"
+
+msgid "Optional reason for canceling the shipment."
+msgstr "Optional reason for canceling the shipment."
 
 msgid "Optional reason for the return"
 msgstr "Optional reason for the return"
@@ -18008,9 +18008,6 @@ msgstr "You do not have permission to access this object."
 msgid "You do not have permission to access this order."
 msgstr "You do not have permission to access this order."
 
-msgid "You do not have permission to cancel this order"
-msgstr "You do not have permission to cancel this order"
-
 msgid "You do not have permission to delete this cart item."
 msgstr "You do not have permission to delete this cart item."
 
@@ -18714,9 +18711,6 @@ msgstr "sha256 of data+i18n"
 msgid "sha256 of the content the run stored. A restore puts back only a row that still holds it."
 msgstr "sha256 of the content the run stored. A restore puts back only a row that still holds it."
 
-msgid "shipping_provider_code is required for pickup_point."
-msgstr "shipping_provider_code is required for pickup_point."
-
 msgid "start_date must not be after end_date."
 msgstr "start_date must not be after end_date."
 
@@ -19184,6 +19178,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "ID of the selected PayWay (must be online Stripe)."
 #~ msgstr "ID of the selected PayWay (must be online Stripe)."
+
+#~ msgid "ISO 3166-1 alpha-2 country code of the buyer for tax purposes. Pairs with ``billing_vat_id``; determines which AADE invoice type (1.1 domestic, 1.2 intra-EU, 1.3 third-country) applies."
+#~ msgstr "ISO 3166-1 alpha-2 country code of the buyer for tax purposes. Pairs with ``billing_vat_id``; determines which AADE invoice type (1.1 domestic, 1.2 intra-EU, 1.3 third-country) applies."
 
 #~ msgid "ISO 3166-1 alpha-2 country code — required because a ``ShippingRate`` is per-country, so there is no priceable shipping option without a destination. Match what the order-create body will carry."
 #~ msgstr "ISO 3166-1 alpha-2 country code — required because a ``ShippingRate`` is per-country, so there is no priceable shipping option without a destination. Match what the order-create body will carry."
@@ -19875,6 +19872,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "You can view your order status by logging into your account on our website."
 #~ msgstr "You can view your order status by logging into your account on our website."
 
+#~ msgid "You do not have permission to cancel this order"
+#~ msgstr "You do not have permission to cancel this order"
+
 #, python-format
 #~ msgid "You're receiving this email because user %(user_display)s has given your email address to register an account on %(site_name)s."
 #~ msgstr "You're receiving this email because user %(user_display)s has given your email address to register an account on %(site_name)s."
@@ -19888,3 +19888,6 @@ msgstr "…and {count} more lines with errors."
 #, python-brace-format
 #~ msgid "payment intent is in an invalid state: {status}"
 #~ msgstr "payment intent is in an invalid state: {status}"
+
+#~ msgid "shipping_provider_code is required for pickup_point."
+#~ msgstr "shipping_provider_code is required for pickup_point."

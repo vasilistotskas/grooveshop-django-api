@@ -214,6 +214,80 @@ def test_shipment_cancel_dispatches_to_boxnow_adapter_for_admin():
     )
 
 
+def test_shipment_cancel_accepts_empty_body():
+    """#935 Imp3: reason is optional and defaults to empty string."""
+    admin = UserAccountFactory(is_staff=True, is_superuser=True)
+    order = OrderFactory(user=admin, num_order_items=0)
+    shipment = _attach_boxnow_shipment(order, parcel_id="9200005633")
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    with patch(
+        "shipping_boxnow.services.BoxNowService.cancel_shipment"
+    ) as mock_cancel:
+        response = client.post(
+            reverse("order-shipment-cancel", kwargs={"pk": order.id})
+        )
+
+    assert response.status_code == status.HTTP_200_OK
+    mock_cancel.assert_called_once_with(shipment, reason="")
+
+
+@pytest.mark.parametrize(
+    "bad_reason",
+    [["not", "a", "string"], {"nested": "dict"}, True],
+)
+def test_shipment_cancel_rejects_non_string_reason(bad_reason):
+    """#935 Imp3: a non-string reason answers 400 with field errors."""
+    admin = UserAccountFactory(is_staff=True, is_superuser=True)
+    order = OrderFactory(user=admin, num_order_items=0)
+    _attach_boxnow_shipment(order, parcel_id="9200005634")
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    with patch(
+        "shipping_boxnow.services.BoxNowService.cancel_shipment"
+    ) as mock_cancel:
+        response = client.post(
+            reverse("order-shipment-cancel", kwargs={"pk": order.id}),
+            {"reason": bad_reason},
+            format="json",
+        )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    body = response.json()
+    assert body["code"] == "invalid"
+    assert body["fields"]["reason"][0]["code"] == "invalid"
+    mock_cancel.assert_not_called()
+
+
+def test_shipment_cancel_rejects_reason_exceeding_max_length():
+    """#935 Imp3: reason is bounded to 500 characters."""
+    admin = UserAccountFactory(is_staff=True, is_superuser=True)
+    order = OrderFactory(user=admin, num_order_items=0)
+    _attach_boxnow_shipment(order, parcel_id="9200005635")
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+
+    with patch(
+        "shipping_boxnow.services.BoxNowService.cancel_shipment"
+    ) as mock_cancel:
+        response = client.post(
+            reverse("order-shipment-cancel", kwargs={"pk": order.id}),
+            {"reason": "x" * 501},
+            format="json",
+        )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    body = response.json()
+    assert body["code"] == "max_length"
+    assert body["fields"]["reason"][0]["code"] == "max_length"
+    mock_cancel.assert_not_called()
+
+
 @pytest.mark.parametrize(
     ("method", "action"),
     [

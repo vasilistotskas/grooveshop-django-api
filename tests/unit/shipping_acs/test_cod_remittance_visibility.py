@@ -32,9 +32,13 @@ from djmoney.money import Money
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from order.inventory.stock import StockManager
+from order.models import OrderItem
+from product.factories import ProductFactory
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
+from shipping_acs.management.commands import reconcile_acs_order_status
 from shipping_acs.models import AcsCodPayout
 from shipping_acs.services import AcsService
 from shipping_acs.tasks import (
@@ -65,8 +69,6 @@ def _run_replay(**options):
     because ``require_tenant_scope`` rejects the public schema and the
     plain ``tests/`` lane deliberately runs there.
     """
-    from shipping_acs.management.commands import reconcile_acs_order_status
-
     with patch.object(
         reconcile_acs_order_status.Command,
         "get_target_tenants",
@@ -414,10 +416,6 @@ def test_a_retired_voucher_cancels_the_order_properly(capsys):
     handed over; the order sat at PROCESSING with its unit still counted
     as sold. The replay must run the real cancel — stock back, payment
     settled, cancellation recorded — not a bare status flip."""
-    from order.inventory.stock import StockManager
-    from order.models import OrderItem
-    from product.factories import ProductFactory
-
     product = ProductFactory(stock=10)
     order = OrderFactory(
         status=OrderStatus.PROCESSING,

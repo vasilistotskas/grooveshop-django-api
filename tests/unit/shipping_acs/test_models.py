@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from django.db import IntegrityError
 
+from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import (
@@ -23,8 +24,6 @@ def test_voucher_no_unique_allows_multiple_pending_creation_rows():
     Verifies the null=True UNIQUE constraint pattern (Postgres treats
     NULL as distinct), matching BoxNow's idempotency model.
     """
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order_a = OrderFactory(
         status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
     )
@@ -39,8 +38,6 @@ def test_voucher_no_unique_allows_multiple_pending_creation_rows():
 
 
 def test_voucher_no_unique_rejects_duplicate_assigned_numbers():
-    from order.enum.status import OrderStatus, PaymentStatus
-
     order_a = OrderFactory(
         status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
     )

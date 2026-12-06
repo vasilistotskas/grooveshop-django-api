@@ -5,10 +5,12 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests as requests_lib
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from shipping_acs.client import AcsClient as RealAcsClient
 from shipping_acs.exceptions import AcsAPIError, AcsConfigError
 
 pytestmark = pytest.mark.django_db
@@ -93,10 +95,6 @@ def test_acs_read_timeout_returns_503_not_500():
     ``AcsOutcomeUnknownError`` (a ``CarrierUnavailableError``), which this
     view answers with a clean 503 ``carrier_unavailable`` (#650; a 502
     carrying the exception text before)."""
-    import requests as requests_lib
-
-    from shipping_acs.client import AcsClient as RealAcsClient
-
     client = APIClient()
     session = MagicMock()
     session.post.side_effect = requests_lib.ReadTimeout("read timed out")

@@ -3,6 +3,54 @@
 
 
 
+## v3.292.5 (2026-12-06)
+
+### Bug fixes
+
+* fix(order): an unknown pay way is a client mistake, not a server error ([`6d5f44d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d5f44d5034233639882aefa08a208cbf1f9c7ef))
+
+### Refactoring
+
+* refactor(order): payment start and pay-way rules into services (#953) ([`6d5f44d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d5f44d5034233639882aefa08a208cbf1f9c7ef))
+
+* refactor(order): payment start and pay-way rules into services
+
+- Pay-way eligibility: OrderQuoteService.offered_pay_way replaces
+  OrderViewSet._validate_pay_way_for_order and CartViewSet's lookup, and
+  raises PayWayNotFoundError / PayWayUnavailableError (OrderServiceError,
+  not InvalidOrderDataError, which create() answers as invalid_order_data).
+  Order create and the cart quote keep their own response shapes.
+- Payment-start refusal: PaymentStartService.refusal and the PaymentRefusal
+  enum (already paid, not open, window expired, checked in that order) in
+  the new order/payments/start.py. The view maps each value to today's
+  response; confirm_agent_payment keeps calling it through the view.
+- create_checkout_session: PaymentStartService.hosted_checkout_provider
+  (the gates, before the body is read) and open_hosted_checkout (live
+  session reuse, window check, closing an open intent, the provider call,
+  the one locked compare-and-set, the concurrent loser's answer) return a
+  HostedCheckout or raise a PaymentError the view maps. No transaction
+  spans a provider call.
+- Cancel: delete the unreachable order_cancel_denied check; get_object's
+  object permissions already decide who may cancel.
+
+Tests that patched order.views.order.get_payment_provider for the moved
+code now patch order.payments.start.get_payment_provider.
+
+Part of #578. ([`6d5f44d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d5f44d5034233639882aefa08a208cbf1f9c7ef))
+
+### Testing
+
+* test(order): pin every payment-start refusal
+
+Pins the whole body and headers of each create_checkout_session refusal
+(order_not_payable twice, payment_window_expired, order_not_online_payment,
+pay_way_unavailable, payment_in_progress and payment_provider_unavailable
+with Retry-After, checkout_session_failed with the provider error,
+order_changed_during_payment), and the 403 a signed-in non-owner gets
+cancelling another customer's order.
+
+Part of #578. ([`6d5f44d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6d5f44d5034233639882aefa08a208cbf1f9c7ef))
+
 ## v3.292.4 (2026-12-06)
 
 ### Refactoring

@@ -19,7 +19,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -29,13 +29,11 @@ from emails.declare import staff_email
 from emails.gates import CarrierGate
 from emails.types import RenderEnv
 from order.emails import shipment_email
+from order.models import Order
 from order.storefront_links import order_page_url
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
 from tenant.credentials import tenant_site_name
-
-if TYPE_CHECKING:
-    from order.models import Order
 
 TEMPLATE_DIR = "emails/shipping_acs"
 

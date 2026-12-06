@@ -15,6 +15,7 @@ from django.test import RequestFactory
 
 from admin.base import BaseModelAdmin
 from admin.platform_site import platform_admin_site
+from user.models import UserAccount
 
 LARGE_MODELS = frozenset(
     {
@@ -79,8 +80,6 @@ def _admins():
 @pytest.mark.django_db
 def test_no_form_lists_a_large_table():
     request = RequestFactory().get("/admin/")
-    from user.models import UserAccount
-
     request.user = UserAccount(is_staff=True, is_superuser=True)
     offending = sorted(
         {

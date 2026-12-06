@@ -35,14 +35,24 @@ from decimal import Decimal
 from hashlib import sha1
 from typing import Any
 
+from django.contrib.auth import get_user_model
+from django.utils import timezone
 from djmoney.money import Money
 
+from country.models import Country
 from devtools.demo_catalogue import (
     PRODUCTS,
     ProductRow,
     arrival_days_ago,
     stable_number,
 )
+from devtools.demo_orders import FixtureLine, FixtureOrder, create_orders
+from order.models.order import Order
+from pay_way.enum.settlement import PaySettlement
+from pay_way.models import PayWay
+from product.enum.review import ReviewStatus
+from product.models import Product, ProductReview
+from shipping.models.provider import ShippingProvider
 
 logger = logging.getLogger(__name__)
 
@@ -626,8 +636,6 @@ def ensure_reviewers() -> tuple[list[Any], int]:
     The blog's likes and comments draw on the same accounts, so the pool
     is made here rather than in either seeder, and either can run alone.
     """
-    from django.contrib.auth import get_user_model
-
     user_model = get_user_model()
     users = []
     created_count = 0
@@ -657,17 +665,6 @@ def seed_reviews() -> dict[str, int]:
     ``status=TRUE`` is what makes a review public: the viewset filters
     on it for anonymous callers.
     """
-    from django.utils import timezone
-
-    from country.models import Country
-    from devtools.demo_orders import FixtureLine, FixtureOrder, create_orders
-    from order.models.order import Order
-    from pay_way.enum.settlement import PaySettlement
-    from pay_way.models import PayWay
-    from product.enum.review import ReviewStatus
-    from product.models import Product, ProductReview
-    from shipping.models.provider import ShippingProvider
-
     report: dict[str, int] = {}
     plan = build_plan()
     anchor = timezone.localtime().replace(

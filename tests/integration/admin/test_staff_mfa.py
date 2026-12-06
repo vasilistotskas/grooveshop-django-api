@@ -13,6 +13,7 @@ from io import StringIO
 
 import pytest
 from allauth.mfa.models import Authenticator
+from allauth.mfa.totp.internal import auth as totp_auth
 from django.contrib.auth import SESSION_KEY
 from django.core.cache import cache
 from django.core.management import call_command
@@ -23,6 +24,8 @@ from django.urls import reverse
 from admin import staff_mfa
 from admin.forms import PlatformAdminAuthenticationForm
 from admin.staff_mfa import Step
+from tenant.staff_login_limits import StaffLoginUnavailable
+from tests.utils.redis import stopped_cache
 from tests.utils.totp import (
     frozen_totp_clock,
     totp_code,
@@ -647,11 +650,6 @@ class TestCacheDown:
         """allauth records a used TOTP code in a strict cache key: with Redis
         down the check raises, and the sign-in gets its own refusal, not an
         uncoded 500."""
-        from allauth.mfa.totp.internal import auth as totp_auth
-
-        from tenant.staff_login_limits import StaffLoginUnavailable
-        from tests.utils.redis import stopped_cache
-
         user = _superuser()
         secret, _codes = _enrol(user)
         monkeypatch.setattr(totp_auth, "cache", stopped_cache())

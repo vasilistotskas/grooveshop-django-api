@@ -24,12 +24,16 @@ is removed.
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import connection
+from django.utils import timezone
 
+from admin.admin import _purge_log_table
+from core.admin import CachePurgeLogAdmin
 from core.cache.models import CachePurgeLog
 from core.cache.service import CacheService, SurfaceResult
 
@@ -137,13 +141,6 @@ class TestDisplayNeverResolvesTheForeignKey:
     def test_the_page_shows_actor_email_not_the_actor(self):
         """Rendering the FK resolves it against the READING schema, which
         is how a customer came to be credited with an operator's purge."""
-        from types import SimpleNamespace
-        from unittest.mock import MagicMock
-
-        from django.utils import timezone
-
-        from admin.admin import _purge_log_table
-
         actor = MagicMock()
         actor.__str__.return_value = "resolved-from-the-fk"
         log = SimpleNamespace(
@@ -163,8 +160,6 @@ class TestDisplayNeverResolvesTheForeignKey:
         assert not any("resolved-from-the-fk" in str(cell) for cell in row)
 
     def test_the_changelist_lists_the_stored_address(self):
-        from core.admin import CachePurgeLogAdmin
-
         assert "actor_email" in CachePurgeLogAdmin.list_display
         assert "schema_name" in CachePurgeLogAdmin.list_display
         assert "actor" not in CachePurgeLogAdmin.list_display

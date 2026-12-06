@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import uuid
+
 import phonenumbers
 import pytest
+from django.apps import apps
 
-from devtools.anonymise import fakes, redaction, scan
+from devtools.anonymise import engine, fakes, redaction, rules, scan
 from devtools.anonymise.engine import Subject
 from devtools.anonymise.rules import Kind
 
@@ -322,10 +325,6 @@ def test_a_three_word_name_is_found_by_its_adjacent_pair():
 
 
 def test_every_fake_fits_the_column_it_replaces():
-    from django.apps import apps
-
-    from devtools.anonymise import engine, rules
-
     too_long = []
     for label, rule in rules.REGISTRY.items():
         if not isinstance(rule, rules.Scrub):
@@ -362,8 +361,6 @@ def test_every_fake_fits_the_column_it_replaces():
 
 
 def test_bearer_twins_differ_from_production_values_and_are_stable():
-    import uuid
-
     original = uuid.uuid4()
     twin = fakes.remap_uuid(original)
 
@@ -378,8 +375,6 @@ def test_bearer_twins_differ_from_production_values_and_are_stable():
 
 
 def test_bearer_keys_in_json_are_replaced_with_the_rows_twin():
-    import uuid
-
     cart = str(uuid.uuid4())
     out = redaction.redact_json(
         {"cart_snapshot": {"cart_uuid": cart}, "gift_card_code": "SECRET1"},

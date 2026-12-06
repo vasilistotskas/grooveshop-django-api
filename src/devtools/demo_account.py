@@ -53,14 +53,64 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
+import phonenumbers
+from allauth.account.models import EmailAddress
+from allauth.mfa.models import Authenticator
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import F, Sum
+from django.utils import timezone
+from djmoney.money import Money
+from knox.models import AuthToken
+
+from b2b.enum import BusinessProfileStatus, ViesStatus
+from b2b.models import BusinessProfile, CustomerGroup
+from b2b.services import B2BPricingService
+from blog.models.comment import BlogComment
+from builder import data_purge
+from cart.models import Cart
+from core.cache import invalidation
 from core.enum import FloorChoicesEnum
+from country.models import Country
+from devtools.demo_catalogue import PRODUCTS
+from devtools.demo_orders import FixtureLine, FixtureOrder, create_orders
+from devtools.demo_price_history import seed_price_history
+from giftcard.enum import GiftCardStatus, GiftCardTransactionKind
+from giftcard.models import GiftCard, GiftCardTransaction
+from giftcard.services import GiftCardService
+from loyalty.models.transaction import PointsTransaction
+from loyalty.services import LoyaltyService
 from notification.enum import (
     NotificationCategoryEnum,
     NotificationKindEnum,
     NotificationTypeEnum,
 )
+from notification.models import Notification, NotificationUser
+from order.enum.payment_transaction import PaymentTransactionKind
+from order.exceptions import StockReservationError
+from order.inventory.stock import StockManager
+from order.models.invoice import Invoice
+from order.models.order import Order
+from order.models.payment_transaction import PaymentTransaction
+from order.models.retail_credit import RetailCredit
+from order.models.stock_log import StockLog
+from order.models.stock_reservation import StockReservation
+from order.storefront_links import account_order_path
+from pay_way.enum.settlement import PaySettlement
+from pay_way.models import PayWay
+from product import signals as product_signals
+from product.models import Product
+from product.models.favourite import ProductFavourite
+from product.models.review import ProductReview
+from promotion.models.code import PromotionCode
+from promotion.models.redemption import PromotionRedemption
+from region.models import Region
 from shipping.demo import ShipmentRow
 from shipping.enum import ShippingKind
+from shipping.interfaces import get_provider
+from shipping.models.provider import ShippingProvider
+from user.models.address import UserAddress
+lazy from devtools import demo_store
 
 logger = logging.getLogger(__name__)
 
@@ -607,9 +657,6 @@ def _ensure_user(email: str, password: str, first: str, last: str):
     ``set_password`` here is the MODEL method, which is deliberately not
     the adapter's: the adapter refuses a change on this very account.
     """
-    from allauth.account.models import EmailAddress
-    from django.contrib.auth import get_user_model
-
     user_model = get_user_model()
     user, created = user_model.objects.get_or_create(
         email=email,
@@ -637,8 +684,6 @@ def _demo_phone(alpha_2: str) -> str:
     """libphonenumber's example mobile number for the country: valid for
     the checkout's phone check, and reserved for examples, so it rings
     nobody."""
-    import phonenumbers
-
     number = phonenumbers.example_number_for_type(
         alpha_2, phonenumbers.PhoneNumberType.MOBILE
     )
@@ -655,10 +700,6 @@ def _seed_addresses(user, rows: Sequence[AddressRow] = ADDRESSES) -> int:
     renders neither field, so «Continue to delivery» did nothing for
     either demo account (owner review, 2026-10-16).
     """
-    from country.models import Country
-    from region.models import Region
-    from user.models.address import UserAddress
-
     countries = {
         country.alpha_2: country
         for country in Country.objects.filter(
@@ -695,9 +736,6 @@ def _seed_addresses(user, rows: Sequence[AddressRow] = ADDRESSES) -> int:
 
 
 def _seed_favourites(user) -> int:
-    from product.models import Product
-    from product.models.favourite import ProductFavourite
-
     written = 0
     for slug in FAVOURITE_SLUGS:
         product = Product.objects.filter(slug=slug).first()
@@ -724,10 +762,6 @@ def _coupon(row: OrderRow, subtotal: Decimal):
     than with one nothing backs. A code the fixture cannot price raises —
     that is a mistake in the dataset, not in the store.
     """
-    from djmoney.money import Money
-
-    from promotion.models.code import PromotionCode
-
     if not row.promotion_code:
         return None
     code = (
@@ -769,17 +803,6 @@ def _seed_orders(
     group's price list, as a wholesale cart does, and the order carries
     the buyer's company details and an invoice document type.
     """
-    from django.utils import timezone
-    from djmoney.money import Money
-
-    from country.models import Country
-    from devtools.demo_orders import FixtureLine, FixtureOrder, create_orders
-    from giftcard.models import GiftCard
-    from order.models.order import Order
-    from pay_way.models import PayWay
-    from product.models import Product
-    from shipping.models.provider import ShippingProvider
-
     now = timezone.now()
     existing = {
         order.metadata["demo_seed"]: order
@@ -803,7 +826,6 @@ def _seed_orders(
     card_exists = GiftCard.objects.filter(code=GIFT_CARD_CODE).exists()
 
     if profile is not None:
-        from b2b.services import B2BPricingService
 
         def unit_price(product):
             return B2BPricingService.resolve_single(
@@ -940,11 +962,6 @@ def _seed_orders(
 def _seed_shipment(row: OrderRow, order, now) -> bool:
     """The parcel the order shipped under, written by its carrier
     (``create_demo_shipment``)."""
-    from djmoney.money import Money
-
-    from pay_way.enum.settlement import PaySettlement
-    from shipping.interfaces import get_provider
-
     shipment = row.shipment
     if shipment is None:
         return False
@@ -981,9 +998,6 @@ def _seed_refund(order) -> bool:
     ``PaymentLedger.record_refund``: that saves the order, and a seeded
     order must stay out of its signals (``devtools.demo_orders``).
     """
-    from order.enum.payment_transaction import PaymentTransactionKind
-    from order.models.payment_transaction import PaymentTransaction
-
     if order.payment_status != "REFUNDED" or order.amount_due.amount <= 0:
         return False
     provider = order.pay_way.provider_code
@@ -1019,11 +1033,6 @@ def _seed_refund(order) -> bool:
 
 def _seed_redemption(order, user) -> bool:
     """The coupon the order redeemed, as the usage-limit ledger sees it."""
-    from djmoney.money import Money
-
-    from promotion.models.code import PromotionCode
-    from promotion.models.redemption import PromotionRedemption
-
     written = False
     for entry in order.metadata.get("promotions", []):
         code = (
@@ -1060,9 +1069,6 @@ def _seed_gift_spend(order) -> bool:
     instead would put a REDEEM and a compensating ADJUST per night onto a
     ledger that is append-only by design.
     """
-    from giftcard.enum import GiftCardTransactionKind
-    from giftcard.models import GiftCard, GiftCardTransaction
-
     card = GiftCard.objects.filter(code=GIFT_CARD_CODE).first()
     if card is None or not order.gift_card_amount:
         return False
@@ -1096,11 +1102,6 @@ def _seed_points(user, orders: dict[int, Any]) -> int:
     ``loyalty_tier_changed``, which pushes a live "you are now Silver"
     notification the prospect never earned in this session.
     """
-    from django.utils import timezone
-
-    from loyalty.models.transaction import PointsTransaction
-    from loyalty.services import LoyaltyService
-
     now = timezone.now()
     written = 0
     for row in POINTS:
@@ -1139,11 +1140,6 @@ def _seed_notifications(user, orders: dict[int, Any]) -> int:
     row queues the live WebSocket push, and a fixture must not announce
     itself to whoever is signed in.
     """
-    from django.utils import timezone
-
-    from notification.models import Notification, NotificationUser
-    from order.storefront_links import account_order_path
-
     now = timezone.now()
     written = 0
     for row in NOTIFICATIONS:
@@ -1201,11 +1197,6 @@ def _seed_gift_card(user) -> bool:
     is renamed afterwards, which keeps the issue ledger the service
     writes rather than hand-rolling a card around it.
     """
-    from djmoney.money import Money
-
-    from giftcard.models import GiftCard
-    from giftcard.services import GiftCardService
-
     if GiftCard.objects.filter(code=GIFT_CARD_CODE).exists():
         return False
     try:
@@ -1229,13 +1220,7 @@ def _seed_business_profile(user):
     emails the applicant, and the profile is a fixture. In the group the
     wholesale step already priced, so the account sees group prices.
     """
-    from django.utils import timezone
-
-    from b2b.enum import BusinessProfileStatus, ViesStatus
-    from b2b.models import BusinessProfile, CustomerGroup
-    from devtools.demo_store import CUSTOMER_GROUPS
-
-    name, discount, minimum = CUSTOMER_GROUPS[0]
+    name, discount, minimum = demo_store.CUSTOMER_GROUPS[0]
     group, _created = CustomerGroup.objects.get_or_create(
         name=name,
         defaults={
@@ -1273,8 +1258,6 @@ def _seed_account_history(user, pairs, *, with_extras: bool) -> dict[str, int]:
     Invoices go last: they render a PDF, the one step that can fail for
     a reason of its own, and everything before it should still stand.
     """
-    from django.utils import timezone
-
     now = timezone.now()
     report: dict[str, int] = {}
     for row, order in pairs:
@@ -1319,13 +1302,6 @@ def _restore_gift_card() -> int:
     ``code`` is unique, while every other card carries a code
     ``generate_code`` drew.
     """
-    from django.db import transaction
-    from django.db.models import Sum
-
-    from giftcard.enum import GiftCardStatus, GiftCardTransactionKind
-    from giftcard.models import GiftCard, GiftCardTransaction
-    from giftcard.services import GiftCardService
-
     with transaction.atomic():
         card = (
             GiftCard.objects.select_for_update()
@@ -1417,17 +1393,12 @@ def reset_demo_account() -> dict[str, int]:
     API, but a reset that could not restore it would be one bug away
     from a store nobody can sign into.
     """
-    from django.contrib.auth import get_user_model
-    from django.utils import timezone
-
-    from devtools.demo_store import _current_tenant_is_demo
-
     # The wipe below deletes customer orders. The fanout only ever sends
     # ``is_demo`` schemas here (``src/tenant/tasks.py``), but a reset that
     # ran against a real merchant — a hand-run task, a wrong schema —
     # would delete that merchant's guest checkouts, so the store is
     # checked again at the point of deletion.
-    if not _current_tenant_is_demo():
+    if not demo_store._current_tenant_is_demo():
         return {"skipped_not_a_demo_tenant": 1}
 
     # Everything a visitor placed BEFORE this run; nothing that lands
@@ -1469,12 +1440,9 @@ def _restore_price_history() -> dict[str, int]:
     has broken. A rebuild changes what product pages show, hence the
     purge.
     """
-    from devtools.demo_price_history import seed_price_history
-    from devtools.demo_store import purge_caches
-
     report = seed_price_history()
     if report.get("rebuilt"):
-        for key, value in purge_caches().items():
+        for key, value in demo_store.purge_caches().items():
             report[f"purged_{key}"] = value
     return report
 
@@ -1516,17 +1484,6 @@ def _wipe_guest_checkouts(*, before) -> dict[str, int]:
     are deleted so the demo coupons' usage limits refill, and an invoice
     is removed first because ``Invoice.order`` is ``PROTECT``.
     """
-    from django.db import transaction
-    from django.db.models import F, Sum
-
-    from order.exceptions import StockReservationError
-    from order.inventory.stock import StockManager
-    from order.models.order import Order
-    from order.models.stock_log import StockLog
-    from order.models.stock_reservation import StockReservation
-    from product.models import Product
-    from promotion.models.redemption import PromotionRedemption
-
     guests = Order.objects.all_with_deleted().filter(
         user__isnull=True, created_at__lt=before
     )
@@ -1606,8 +1563,6 @@ def _delete_payment_ledgers(order_ids) -> int:
     delivery today, so this is normally empty, but a demo order that ever
     took a provider payment must not abort the nightly reset.
     """
-    from order.models.payment_transaction import PaymentTransaction
-
     return PaymentTransaction.objects.filter(order_id__in=order_ids).delete()[0]
 
 
@@ -1626,9 +1581,6 @@ def _delete_invoices(order_ids) -> int:
     refund ledger, so the credits go first of all. Prod demo CRD-2026-
     000001..3 aborted every nightly reset from 2026-10-14 on.
     """
-    from order.models.invoice import Invoice
-    from order.models.retail_credit import RetailCredit
-
     documents = [
         *RetailCredit.objects.filter(order_id__in=order_ids),
         *Invoice.objects.filter(order_id__in=order_ids),
@@ -1643,17 +1595,6 @@ def _delete_invoices(order_ids) -> int:
 
 def _wipe_visitor_data(user) -> int:
     """Delete what a visitor could have created under this account."""
-    from allauth.mfa.models import Authenticator
-    from knox.models import AuthToken
-
-    from blog.models.comment import BlogComment
-    from cart.models import Cart
-    from loyalty.models.transaction import PointsTransaction
-    from notification.models import Notification, NotificationUser
-    from order.models.order import Order
-    from product.models.review import ProductReview
-    from promotion.models.redemption import PromotionRedemption
-
     removed = 0
     orders = Order.objects.all_with_deleted().filter(user=user)
     # Rows that point at the orders go first. Invoices are ``PROTECT``;
@@ -1702,9 +1643,6 @@ def _restore_demo_stock() -> int:
     ``_wipe_guest_checkouts`` gives; ``_refresh_restocked`` then does
     what the save would have done for the storefront.
     """
-    from devtools.demo_catalogue import PRODUCTS
-    from product.models import Product
-
     restocked: list[int] = []
     for row in PRODUCTS:
         changed = list(
@@ -1730,20 +1668,12 @@ def _refresh_restocked(product_ids) -> None:
     page builder's documents that show them. Nothing else a save runs:
     no ``product_back_in_stock`` and no recommendation recompute.
     """
-    from builder import data_purge
-    from core.cache.invalidation import (
-        mark_surface_stale,
-        surfaces_invalidated_by,
-    )
-    from product.models import Product
-    from product.signals import reindex_products_by_pk
-
     ids = sorted(set(product_ids))
     if not ids:
         return
-    reindex_products_by_pk(ids)
-    for code in surfaces_invalidated_by(Product):
-        mark_surface_stale(code)
+    product_signals.reindex_products_by_pk(ids)
+    for code in invalidation.surfaces_invalidated_by(Product):
+        invalidation.mark_surface_stale(code)
     data_purge.record_products(ids)
 
 

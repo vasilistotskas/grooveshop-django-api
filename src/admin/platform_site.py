@@ -27,6 +27,8 @@ fields and inlines change.
 
 from __future__ import annotations
 
+from django.contrib import admin as django_admin
+from django.urls import path
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext_lazy as _
 from unfold.sites import UnfoldAdminSite
@@ -34,7 +36,9 @@ from unfold.sites import UnfoldAdminSite
 from admin.forms import PlatformAdminAuthenticationForm
 from admin.mixins import AdminFooterMixin
 from admin.password_reset import StaffPasswordResetMixin
+from admin.platform_billing import PlanBillingView
 from admin.search import CommandSearchMixin
+from tenant import auth_backends
 
 # Apps whose models belong on the control plane. Anything outside this
 # set is per-store and lives in the tenant's own admin.
@@ -129,14 +133,7 @@ class PlatformAdminSite(
         Prepended, not appended: ``AdminSite.get_urls`` ends with the
         ``<app_label>/`` catch-all, which would swallow ``plan-billing/``
         and answer 404 before our pattern is ever tried.
-
-        The view import is local so this module keeps importing before
-        the app registry is ready (it is pulled in from AppConfig).
         """
-        from django.urls import path
-
-        from admin.platform_billing import PlanBillingView
-
         return [
             path(
                 "plan-billing/",
@@ -158,11 +155,7 @@ class PlatformAdminSite(
         if not super().has_permission(request):
             return False
 
-        from tenant.auth_backends import (
-            is_platform_staff_session,
-        )
-
-        if not is_platform_staff_session(request):
+        if not auth_backends.is_platform_staff_session(request):
             return False
 
         # Superuser, not merely is_staff.
@@ -199,8 +192,6 @@ def register_platform_models() -> None:
     because ``AppConfig.ready()`` can run more than once under the
     autoreloader.
     """
-    from django.contrib import admin as django_admin
-
     for model, model_admin in list(django_admin.site._registry.items()):
         if model._meta.app_label not in PLATFORM_APP_LABELS:
             continue

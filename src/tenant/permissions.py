@@ -92,6 +92,8 @@ class IsTenantFeatureEnabled(BasePermission):
     """
 
     feature_flag: str = ""
+    #: A gate never asks who the caller is.
+    admits_anonymous = True
 
     def has_permission(self, request, view) -> bool:
         # get_current_tenant() — not connection.tenant — because the
@@ -174,6 +176,8 @@ class IsSettingEnabled(BasePermission):
     """
 
     setting_key: str = ""
+    #: A gate never asks who the caller is.
+    admits_anonymous = True
 
     def has_permission(self, request, view) -> bool:
         # drf-spectacular introspects endpoints through mocked views

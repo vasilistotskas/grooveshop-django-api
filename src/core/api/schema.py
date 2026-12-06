@@ -6,6 +6,8 @@ from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.openapi import AutoSchema as SpectacularAutoSchema
 
+from core.api.permissions import admits_anonymous
+
 
 class AutoSchema(SpectacularAutoSchema):
     """Custom AutoSchema that respects @action-level pagination_class overrides.
@@ -35,6 +37,22 @@ class AutoSchema(SpectacularAutoSchema):
                         return None
                     return pagination_class()
         return super()._get_paginator()
+
+    def get_auth(self):
+        """List ``{}``, the anonymous alternative, for every operation an
+        unauthenticated caller can use.
+
+        drf-spectacular adds it only for ``AllowAny`` (or
+        ``IsAuthenticatedOrReadOnly`` on a safe method), so a view that
+        admits a guest through a permission of ours (a feature gate alone,
+        ``IsOwnerOrAdminOrGuest``) was documented as needing a sign-in.
+        ``core.api.permissions.admits_anonymous`` says which views those
+        are; the answer is only ever appended to the parent's.
+        """
+        auths = super().get_auth()
+        if {} not in auths and admits_anonymous(self.view.get_permissions()):
+            auths.append({})
+        return auths
 
 
 def generate_schema_multi_lang(

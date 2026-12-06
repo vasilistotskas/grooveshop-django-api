@@ -101,7 +101,7 @@ Every app, the settings package (`src/settings/`) and the `asgi` package live in
 - All API endpoints are under `api/v1/` with DRF ViewSets
 - Request/response bodies use **camelCase** (auto-converted from snake_case via `djangorestframework-camel-case`)
 - Authentication: Knox token auth (`Bearer` prefix, 7-day TTL, auto-refresh after 1 day) + Django Allauth (account management, social providers: Google/Facebook/GitHub/Discord, MFA/WebAuthn/Passkeys) + Django session auth
-- `DEFAULT_PERMISSION_CLASSES` is `IsAuthenticatedOrReadOnly`. Any endpoint that requires anonymous POST access (e.g. guest checkout) must explicitly set `permission_classes = [AllowAny]`.
+- `DEFAULT_PERMISSION_CLASSES` is `IsAuthenticatedOrReadOnly`. Any endpoint that requires anonymous POST access (e.g. guest checkout) must explicitly set `permission_classes = [AllowAny]`, never an empty list: drf-spectacular lists the no-sign-in alternative (`{}`) in an operation's `security` only for `AllowAny`, plus any class that sets `admits_anonymous = True` (`core.api.schema.AutoSchema.get_auth`; `tests/integration/core/test_public_endpoints_documented.py`).
 - Payments: Viva Wallet (primary) and Stripe via dj-stripe (secondary), plus cash on delivery; per-tenant credentials via `src/tenant/credentials.py`
 - Default pagination: 12 items per page, max 100
 - OpenAPI docs at `/api/v1/schema/swagger-ui` and `/api/v1/schema/redoc`

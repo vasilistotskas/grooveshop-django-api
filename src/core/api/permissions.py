@@ -1,10 +1,36 @@
+from collections.abc import Sequence
+
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
-from rest_framework.permissions import BasePermission, DjangoModelPermissions
+from rest_framework.permissions import (
+    AllowAny,
+    BasePermission,
+    DjangoModelPermissions,
+)
 
 from tenant.membership import is_platform_superuser, is_store_staff
 
 User = get_user_model()
+
+
+def admits_anonymous(permissions: Sequence[object]) -> bool:
+    """Whether a caller who is not signed in can pass every one of
+    ``permissions`` (the view's instances for one action).
+
+    DRF asks every class, so a request passes only when each one lets an
+    anonymous caller through: ``AllowAny``, or a class that sets
+    ``admits_anonymous = True`` because its ``has_permission`` can answer
+    True without a signed-in user. An empty list passes too in DRF, but no
+    view may have one: spell it ``[AllowAny]``
+    (``tests/integration/core/test_public_endpoints_documented.py``).
+    The OpenAPI document reads this (``core.api.schema.AutoSchema.get_auth``)
+    to list ``{}``, the no-credentials alternative, beside the token.
+    """
+    return bool(permissions) and all(
+        isinstance(permission, AllowAny)
+        or getattr(permission, "admits_anonymous", False)
+        for permission in permissions
+    )
 
 
 class IsPlatformSuperuser(BasePermission):
@@ -175,6 +201,8 @@ class IsOwnerOrAdmin(IsOwnerMixin, BasePermission):
 
 class IsOwnerOrAdminOrGuest(IsOwnerMixin, BasePermission):
     message = _("You do not have permission to access this object.")
+    #: A guest opens an order by its uuid, in ``has_object_permission``.
+    admits_anonymous = True
 
     def has_permission(self, request, view):
         return True

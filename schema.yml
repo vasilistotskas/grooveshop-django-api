@@ -3974,6 +3974,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -4113,6 +4114,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '401':
           content:
@@ -4361,6 +4363,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -4888,6 +4891,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -5415,6 +5419,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -12162,6 +12167,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -12230,6 +12236,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -12306,6 +12313,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -13848,6 +13856,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '201':
           content:
@@ -15729,6 +15738,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '201':
           content:
@@ -18270,6 +18280,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19453,6 +19464,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19542,6 +19554,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19629,6 +19642,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19716,6 +19730,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19787,6 +19802,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19856,6 +19872,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -20134,6 +20151,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -20284,6 +20302,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -21081,6 +21100,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -21154,6 +21174,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -23600,6 +23621,8 @@ paths:
         required: true
       tags:
       - Product Alerts
+      security:
+      - {}
       responses:
         '200':
           content:
@@ -23820,6 +23843,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -23947,6 +23971,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '401':
           content:
@@ -24361,6 +24386,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -24488,6 +24514,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '401':
           content:
@@ -30167,6 +30194,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -30676,6 +30704,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -30705,6 +30734,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -31200,6 +31230,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -35979,6 +36010,8 @@ paths:
         required: true
       tags:
       - User Subscriptions
+      security:
+      - {}
       responses:
         '200':
           content:

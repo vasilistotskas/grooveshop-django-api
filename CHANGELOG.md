@@ -3,6 +3,38 @@
 
 
 
+## v3.292.0 (2026-12-06)
+
+### Bug fixes
+
+* fix(builder): the page text rebuild reaches suspended stores, whose activation re-syncs the indexes from its rows ([`ae83b10`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae83b10fafe7cf7d320c5c992119e51c8ca9befb))
+
+* fix(builder): the review summary counts visible products in the asked language, refuses personal data as a search term, and a live test proves the federated search ([`ae83b10`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae83b10fafe7cf7d320c5c992119e51c8ca9befb))
+
+* fix(core): the email and phone matchers read a long run of address or plus characters once ([`ae83b10`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae83b10fafe7cf7d320c5c992119e51c8ca9befb))
+
+### Features
+
+* feat(builder): store brain retrieval for the AI tools (#920) ([`ae83b10`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae83b10fafe7cf7d320c5c992119e51c8ca9befb))
+
+* feat(builder): store brain retrieval, one search over products, posts and pages and a review summary without personal data
+
+- BuilderPageText, rebuilt on every release from the pinned catalogue
+  (HTML stripped), and ContentPageTranslation, both indexed per store
+  with the shared typo tolerance; meilisearch_apply_settings now applies
+  every IndexMixin model's settings.
+- GET builder/brain/search: one federated query over this store's
+  indexes only, ReferenceKind refs a link setting accepts, blog and
+  catalogue kinds omitted while their feature is off.
+- GET builder/brain/reviews: approved reviews only, no author, text
+  redacted of the reviewer's own name, username and email and of any
+  email or phone; behind product reviews.
+- The libphonenumber phone matcher moves from devtools to
+  core.utils.redaction; devtools imports it from there.
+- rebuild_page_text fills the page index once after deploy.
+
+Refs #844 ([`ae83b10`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae83b10fafe7cf7d320c5c992119e51c8ca9befb))
+
 ## v3.291.1 (2026-12-06)
 
 ### Bug fixes

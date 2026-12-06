@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.sites import UnfoldAdminSite
 
 from admin.displays import format_dt, label_cell
+from admin.features import store_features
 from admin.forms import (
     CachePurgeForm,
     PlatformAdminAuthenticationForm,
@@ -20,10 +21,20 @@ from admin.forms import (
 from admin.mixins import AdminFooterMixin
 from admin.password_reset import StaffPasswordResetMixin
 from admin.permissions import opens_changelist
+from admin.profit import ProfitCsvView, ProfitView, ProfitXlsxView
 from admin.search import CommandSearchMixin
+from admin.turnover import (
+    TurnoverCsvView,
+    TurnoverView,
+    TurnoverXlsxView,
+)
+from builder.admin_views import edit_storefront
 from core.cache import CacheService
+from core.cache.models import CachePurgeLog
 from core.cache.nuxt import is_configured as nuxt_purge_configured
 from core.cache.registry import GROUP_LABELS, iter_surfaces
+from tenant import auth_backends
+from tenant.membership import get_current_tenant, get_membership
 
 logger = logging.getLogger(__name__)
 
@@ -108,21 +119,12 @@ class MyAdminSite(
         if not super().has_permission(request):
             return False
 
-        from tenant.auth_backends import (
-            is_platform_staff_session,
-        )
-
-        if not is_platform_staff_session(request):
+        if not auth_backends.is_platform_staff_session(request):
             return False
 
         user = request.user
         if user.is_superuser:
             return True
-
-        from tenant.membership import (
-            get_current_tenant,
-            get_membership,
-        )
 
         tenant = get_current_tenant()
         if tenant is None:
@@ -133,8 +135,6 @@ class MyAdminSite(
     def command_hidden(self, request) -> frozenset[str]:
         """The ⌘K palette leaves out what this store does not have or
         has switched off, as its sidebar does."""
-        from admin.features import store_features
-
         return store_features(request).inactive_carrier_apps()
 
     def get_tabs_list(self, request):
@@ -202,8 +202,6 @@ class MyAdminSite(
         its storefront's domain beneath and a link to it in the header.
         """
         context = super().each_context(request)
-        from tenant.membership import get_current_tenant
-
         tenant = get_current_tenant()
         if tenant is not None:
             name = tenant.store_name or tenant.name
@@ -216,14 +214,6 @@ class MyAdminSite(
         return context
 
     def get_urls(self):
-        from admin.profit import ProfitCsvView, ProfitView, ProfitXlsxView
-        from admin.turnover import (
-            TurnoverCsvView,
-            TurnoverView,
-            TurnoverXlsxView,
-        )
-        from builder.admin_views import edit_storefront
-
         urls = super().get_urls()
         custom_urls = [
             path(
@@ -273,8 +263,6 @@ class MyAdminSite(
         _require_purge_permission(request)
         if request.method == "POST":
             return self._handle_purge(request)
-
-        from core.cache.models import CachePurgeLog
 
         surfaces = iter_surfaces()
         try:

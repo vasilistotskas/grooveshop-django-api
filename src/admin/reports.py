@@ -42,6 +42,7 @@ from order.reporting.turnover import (
     first_year,
 )
 from pay_way.enum.pay_way import PayWayEnum
+from product.models import Product, ProductCategory
 
 # A spreadsheet opens a UTF-8 file without a byte-order mark as Latin-1,
 # which turns the Greek headings into noise.
@@ -203,8 +204,6 @@ def period_key(period: date, bucket: Bucket) -> str:
 
 def group_labels(group_by: GroupBy, keys: set[GroupKey]) -> dict[GroupKey, str]:
     """The names of the groups a breakdown found."""
-    from product.models import Product, ProductCategory
-
     match group_by:
         case GroupBy.PAYMENT_METHOD:
             return {

@@ -23,12 +23,18 @@ the code. It is answered here, against the live registry.
 from __future__ import annotations
 
 from django.contrib import admin as django_admin
+from django.contrib.sites.models import Site
 from django.test import RequestFactory, TestCase
 from django_tenants.utils import get_public_schema_name
 
 from admin.mixins import STORE_SELF_SERVICE_APP_LABELS
+from order.models import Order
 from tenant.app_labels import shared_only_app_labels, tenant_only_app_labels
+from tenant.auth_backends import _permissions_for_role
+from tenant.enum import TenantMembershipRole
+from tenant.models import Tenant
 from tenant.role_scopes import REFERENCE_DATA_APP_LABELS
+from user.models import UserAccount
 
 
 class _Schema:
@@ -122,8 +128,6 @@ class TestEveryPlatformModelIsWithheld(TestCase):
 
 class TestWithholdingIsPositiveKnowledgeOnly(TestCase):
     def _site_admin(self):
-        from django.contrib.sites.models import Site
-
         return django_admin.site._registry[Site]
 
     def test_a_tenant_request_withholds(self):
@@ -140,8 +144,6 @@ class TestWithholdingIsPositiveKnowledgeOnly(TestCase):
         assert not self._site_admin()._withheld_on_tenant_host(_request(None))
 
     def test_a_store_model_is_never_withheld(self):
-        from order.models import Order
-
         order_admin = django_admin.site._registry[Order]
         assert not order_admin._withheld_on_tenant_host(_request("webside"))
 
@@ -160,8 +162,6 @@ class TestMerchantSelfServiceSurvives(TestCase):
         ``TenantAdmin`` extends unfold's ``ModelAdmin`` directly and so
         does not carry the mixin at all. The exemption has to hold
         whichever way the class is built."""
-        from tenant.models import Tenant
-
         assert Tenant not in {model for model, _ in _withheld_models()}
 
 
@@ -179,8 +179,6 @@ class TestReferenceDataIsReadOnlyOnAStore(TestCase):
         ]
 
     def test_readable_but_not_listed_or_editable(self):
-        from user.models import UserAccount
-
         request = _request("webside")
         request.user = UserAccount(
             email="ref@example.com", is_staff=True, is_superuser=True
@@ -195,9 +193,6 @@ class TestReferenceDataIsReadOnlyOnAStore(TestCase):
             assert not admin.has_delete_permission(request)
 
     def test_every_store_role_may_view_it(self):
-        from tenant.auth_backends import _permissions_for_role
-        from tenant.enum import TenantMembershipRole
-
         for role in (
             TenantMembershipRole.STAFF,
             TenantMembershipRole.ADMIN,

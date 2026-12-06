@@ -19,11 +19,14 @@ tenant resolution under this harness.
 from __future__ import annotations
 
 import pytest
+from django.contrib.sessions.backends.cache import SessionStore
 from django.core.management import call_command
-from django.test import Client
+from django.test import Client, RequestFactory
 from django.urls import reverse
 from django_tenants.utils import get_public_schema_name
+from unfold.widgets import BASE_INPUT_CLASSES
 
+from admin.forms import PlatformAdminAuthenticationForm
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, UserTenantMembership
 from tests.utils.staff import enrol_staff_mfa, store_tenant
@@ -363,12 +366,6 @@ def test_the_login_inputs_carry_unfolds_input_styling():
     """The form must build on ``unfold.forms.AuthenticationForm``: Django's
     own leaves the username and password inputs unstyled, and Unfold's CSS
     then draws them with no border at all (seen on production)."""
-    from django.contrib.sessions.backends.cache import SessionStore
-    from django.test import RequestFactory
-    from unfold.widgets import BASE_INPUT_CLASSES
-
-    from admin.forms import PlatformAdminAuthenticationForm
-
     request = RequestFactory().get("/admin/login/")
     request.session = SessionStore()
     form = PlatformAdminAuthenticationForm(request=request)

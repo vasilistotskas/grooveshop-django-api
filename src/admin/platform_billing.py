@@ -24,9 +24,21 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from django.apps import apps
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import TemplateView
+from django_tenants.utils import get_public_schema_name
 from unfold.views import UnfoldSiteViewMixin
+
+from tenant.admin_labels import (
+    BILLING_BADGES,
+    billing_badge,
+    plan_badge,
+    plan_badges,
+)
 
 # Classification lives in src/tenant/billing.py — the same ``billing_state``
 # the daily dunning task acts on, so this page can never disagree with
@@ -36,9 +48,6 @@ from tenant.billing import billing_config, billing_state
 
 def _billing_rows(today: date) -> list[dict[str, Any]]:
     """One row per store (the public schema is the platform, not a store)."""
-    from django.apps import apps
-    from django_tenants.utils import get_public_schema_name
-
     Tenant = apps.get_model("tenant", "Tenant")
     rows: list[dict[str, Any]] = []
     for tenant in (
@@ -67,10 +76,6 @@ def _billing_table(rows: list[dict[str, Any]]) -> dict[str, Any]:
     vocabulary as the Tenants list); tenant-supplied names/domains stay
     plain strings so the component escapes them.
     """
-    from django.utils.formats import date_format
-
-    from tenant.admin_labels import billing_badge, plan_badge
-
     table_rows = [
         [
             row["name"],
@@ -109,13 +114,7 @@ class PlanBillingView(UnfoldSiteViewMixin, TemplateView):
     template_name = "admin/platform_billing.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        from django.utils import timezone
-
         context = super().get_context_data(**kwargs)
-
-        from django.urls import reverse
-
-        from tenant.admin_labels import BILLING_BADGES, plan_badges
 
         today = timezone.localdate()
         rows = _billing_rows(today)

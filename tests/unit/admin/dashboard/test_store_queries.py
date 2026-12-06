@@ -7,7 +7,7 @@ period's key.
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from django.conf import settings
@@ -15,11 +15,23 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from admin.dashboard.store import queries
+from cart.factories.cart import CartFactory
+from contact.factories import ContactFactory
+from contact.models import Contact
+from order.enum.attribution import OrderSourceType
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.factories import OrderAttributionFactory
+from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from order.factories.payment_transaction import PaymentTransactionFactory
+from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
 from product.factories.product import ProductFactory
+from search.models import SearchClick, SearchQuery
 from tests.utils.turnover import snapshot_sale
+from user.factories.account import UserAccountFactory
+from user.models.account import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -102,13 +114,9 @@ class TestPeriods:
         """Athens leaves summer time on 25 Oct 2026: a 7-day period from
         26 Oct is compared with a span that crosses the change. Wall-clock
         arithmetic made that span an hour longer."""
-        from datetime import UTC
-
-        from django.utils import timezone as django_timezone
-
         fixed = datetime(2026, 11, 1, 10, 0, tzinfo=UTC)
-        monkeypatch.setattr(django_timezone, "now", lambda: fixed)
-        with django_timezone.override("Europe/Athens"):
+        monkeypatch.setattr(timezone, "now", lambda: fixed)
+        with timezone.override("Europe/Athens"):
             prior_start, start, now = queries.PERIODS_BY_KEY["7d"].window()
 
         assert start - prior_start == now - start
@@ -131,11 +139,6 @@ class TestOverview:
     def test_revenue_is_the_turnover_not_the_amount_that_landed(self):
         """A refunded order stays in its month and the refund comes out of
         the month it was made: one definition with the turnover report."""
-        from order.enum.payment_transaction import PaymentTransactionKind
-        from order.factories.payment_transaction import (
-            PaymentTransactionFactory,
-        )
-
         order = _order(paid=100, days_ago=2)
         Order.objects.filter(pk=order.pk).update(
             payment_status=PaymentStatus.PARTIALLY_REFUNDED
@@ -176,8 +179,6 @@ class TestOverview:
         assert data["paid"] == 1
 
     def test_repeat_customers_count_people_with_two_paid_orders(self):
-        from user.factories.account import UserAccountFactory
-
         loyal, once = UserAccountFactory.create_batch(2)
         _order(paid=10, user=loyal)
         _order(paid=10, user=loyal)
@@ -189,9 +190,6 @@ class TestOverview:
         assert (data["paying_customers"], data["repeat_customers"]) == (2, 1)
 
     def test_new_customers_are_accounts_created_in_the_period(self):
-        from user.factories.account import UserAccountFactory
-        from user.models.account import UserAccount
-
         before = queries.overview.compute("7d")["new_customers"]
         old = UserAccountFactory()
         UserAccount.objects.filter(pk=old.pk).update(
@@ -246,8 +244,6 @@ class TestSalesSeries:
 
 class TestBestSellers:
     def _sold(self, product, quantity, *, paid=True, refunded=0):
-        from order.factories.item import OrderItemFactory
-
         order = _order(paid=10 if paid else None, with_line=False)
         Order.objects.filter(pk=order.pk).update(
             shipped_at=order.created_at if paid else None
@@ -262,8 +258,6 @@ class TestBestSellers:
         )
 
     def test_units_that_shipped_net_of_refunds(self):
-        from product.factories.product import ProductFactory
-
         mug, bag, candle = ProductFactory.create_batch(3)
         self._sold(mug, 2)
         self._sold(mug, 3, refunded=1)
@@ -278,8 +272,6 @@ class TestBestSellers:
         ]
 
     def test_at_most_the_top_few(self):
-        from product.factories.product import ProductFactory
-
         for product in ProductFactory.create_batch(queries.BEST_SELLERS + 2):
             self._sold(product, 1)
 
@@ -288,8 +280,6 @@ class TestBestSellers:
 
 class TestOrderSources:
     def _attributed(self, source: str, source_type: str, *, days_ago: int = 0):
-        from order.factories import OrderAttributionFactory
-
         attribution = OrderAttributionFactory(
             source=source, source_type=source_type
         )
@@ -298,8 +288,6 @@ class TestOrderSources:
         )
 
     def test_counts_per_source_in_the_period(self):
-        from order.enum.attribution import OrderSourceType
-
         self._attributed("instagram", OrderSourceType.SOCIAL)
         self._attributed("instagram", OrderSourceType.CAMPAIGN)
         self._attributed("google", OrderSourceType.SEARCH)
@@ -315,8 +303,6 @@ class TestOrderSources:
         assert (data["other"], data["total"]) == (0, 3)
 
     def test_sources_past_the_top_fold_into_other(self):
-        from order.enum.attribution import OrderSourceType
-
         for index in range(queries.ORDER_SOURCE_TOP_N + 2):
             self._attributed(
                 f"site{index}.example.org", OrderSourceType.REFERRAL
@@ -328,8 +314,6 @@ class TestOrderSources:
         assert data["other"] == 2
 
     def test_a_tie_is_ordered_by_source_name(self):
-        from order.enum.attribution import OrderSourceType
-
         self._attributed("zeta.example.org", OrderSourceType.REFERRAL)
         self._attributed("alpha.example.org", OrderSourceType.REFERRAL)
 
@@ -341,8 +325,6 @@ class TestOrderSources:
         ]
 
     def test_two_queries_however_many_sources(self, django_assert_num_queries):
-        from order.enum.attribution import OrderSourceType
-
         for index in range(queries.ORDER_SOURCE_TOP_N * 3):
             self._attributed(
                 f"site{index}.example.org", OrderSourceType.REFERRAL
@@ -356,9 +338,6 @@ class TestFunnel:
     def test_counts_orders_and_open_carts_as_started(self):
         """Placing an order deletes its cart, so the open carts are the
         ones that did not convert; an empty cart is not a start."""
-        from cart.factories.cart import CartFactory
-        from user.factories.account import UserAccountFactory
-
         _order(paid=10)
         _order(paid=None)
         users = UserAccountFactory.create_batch(3)
@@ -378,8 +357,6 @@ class TestSearch:
     rows, per-keystroke fragments ("P", "Po") and greeklish queries."""
 
     def _query(self, query, results_count=5, days_ago=0):
-        from search.models import SearchQuery
-
         row = SearchQuery.objects.create(
             query=query,
             language_code="el",
@@ -428,8 +405,6 @@ class TestSearch:
         assert queries.search.compute("12m")["searches"] == 1
 
     def test_clicks_are_none_until_any_click_is_recorded(self):
-        from search.models import SearchClick
-
         row = self._query("power bank")
         assert queries.search.compute("30d")["clicks"] is None
 
@@ -447,9 +422,6 @@ class TestAttentionCounts:
         assert queries.attention_counts.compute()["pending_orders"] == 1
 
     def test_new_messages_are_the_last_seven_days(self):
-        from contact.factories import ContactFactory
-        from contact.models import Contact
-
         ContactFactory()
         old = ContactFactory()
         Contact.objects.filter(pk=old.pk).update(
@@ -461,8 +433,6 @@ class TestAttentionCounts:
     def test_a_rejected_receipt_counts_until_someone_handles_it(self):
         """REJECTED is terminal until a resend or a cancel changes it, so
         a month-old rejection is still waiting work."""
-        from order.models.invoice import Invoice, MyDataStatus
-
         old = Invoice.objects.create(
             order=OrderFactory(num_order_items=0),
             invoice_number="INV-2026-000903",
@@ -480,8 +450,6 @@ class TestAttentionCounts:
         assert queries.attention_counts.compute()["mydata_rejected"] == 1
 
     def test_low_stock_is_the_warning_band_only(self):
-        from product.factories.product import ProductFactory
-
         ProductFactory(stock=0, active=True)
         ProductFactory(stock=5, active=True)
         ProductFactory(stock=15, active=True)

@@ -14,6 +14,12 @@ branding, sidebar and dashboard. Verified against django-unfold 0.108.0.
 
 from __future__ import annotations
 
+from importlib import import_module
+
+from django.apps import apps
+from django.conf import settings
+from django.contrib import admin as django_admin
+from django.contrib.auth import BACKEND_SESSION_KEY
 from django.test import (
     RequestFactory,
     SimpleTestCase,
@@ -22,13 +28,22 @@ from django.test import (
 )
 from django.urls import Resolver404, resolve
 from django.utils import translation
+from django.utils.module_loading import import_string
+from unfold.settings import get_config
 
 from admin.platform_site import (
+    PLATFORM_ADMIN_CLASSES,
     PLATFORM_APP_LABELS,
     PlatformAdminSite,
     platform_admin_site,
 )
+from tenant.app_labels import tenant_only_app_labels
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.enum import TenantMembershipRole
+from tenant.models import UserTenantMembership
 from tests.utils.staff import store_tenant
+from user.admin import PlatformUserAdmin
+from user.models import UserAccount
 
 
 class TestPlatformSiteConfiguration(SimpleTestCase):
@@ -38,14 +53,10 @@ class TestPlatformSiteConfiguration(SimpleTestCase):
         assert PlatformAdminSite.settings_name != "UNFOLD"
 
     def test_that_config_block_exists(self):
-        from django.conf import settings
-
         assert hasattr(settings, "UNFOLD_PLATFORM")
 
     def test_unfold_resolves_the_platform_block(self):
         """The mechanism the whole design rests on."""
-        from unfold.settings import get_config
-
         config = get_config(platform_admin_site.settings_name)
         assert config["SITE_HEADER"] == "GrooveShop Platform"
         assert "Webside" not in str(config["SITE_HEADER"])
@@ -53,8 +64,6 @@ class TestPlatformSiteConfiguration(SimpleTestCase):
 
     def test_defaults_are_merged_in(self):
         """Only differences are declared; the rest falls back."""
-        from unfold.settings import get_config
-
         config = get_config(platform_admin_site.settings_name)
         assert "COLORS" in config
         assert "LOGIN" in config
@@ -78,8 +87,6 @@ class TestPlatformSiteRegistry(SimpleTestCase):
 
     def test_no_per_store_model_is_registered(self):
         """Per-store models must be ABSENT, not merely 403."""
-        from tenant.app_labels import tenant_only_app_labels
-
         tenant_only = set(tenant_only_app_labels())
         labels = {
             model._meta.app_label for model in platform_admin_site._registry
@@ -121,10 +128,6 @@ class TestPlatformSiteRegistry(SimpleTestCase):
         raw list_editable grid, and Scheduled Tasks / Task Results /
         Sites / User Sessions were un-wrapped (2026-08-26).
         """
-        from django.contrib import admin as django_admin
-        from django.utils.module_loading import import_string
-
-        from admin.platform_site import PLATFORM_ADMIN_CLASSES
 
         def expected(model, default):
             declared = PLATFORM_ADMIN_CLASSES.get(model._meta.label)
@@ -143,9 +146,6 @@ class TestPlatformSiteRegistry(SimpleTestCase):
     def test_the_platform_account_admin_reads_no_store_table(self):
         """Its own class, not the store's copy: the store's reads loyalty,
         orders and addresses, which the public schema does not have."""
-        from user.admin import PlatformUserAdmin
-        from user.models import UserAccount
-
         platform_admin = platform_admin_site._registry[UserAccount]
 
         assert type(platform_admin) is PlatformUserAdmin
@@ -160,9 +160,6 @@ class TestPlatformSiteRegistry(SimpleTestCase):
 
     def test_reuses_the_shared_model_admin_classes(self):
         """Copied from the default registry so the two cannot drift."""
-        from django.apps import apps
-        from django.contrib import admin as django_admin
-
         Tenant = apps.get_model("tenant", "Tenant")
         shared = type(django_admin.site._registry[Tenant])
         platform = type(platform_admin_site._registry[Tenant])
@@ -214,10 +211,6 @@ class TestControlPlaneIsSuperuserOnly(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        from tenant.enum import TenantMembershipRole
-        from tenant.models import UserTenantMembership
-        from user.models import UserAccount
-
         cls.tenant = store_tenant(
             "controlplane_gate_tenant", name="Control Plane Gate Tenant"
         )
@@ -245,13 +238,6 @@ class TestControlPlaneIsSuperuserOnly(TestCase):
         )
 
     def _request(self, user):
-        from importlib import import_module
-
-        from django.conf import settings
-        from django.contrib.auth import BACKEND_SESSION_KEY
-
-        from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-
         session_store = import_module(settings.SESSION_ENGINE).SessionStore
         request = RequestFactory().get("/admin/")
         request.urlconf = "tenant.urls_public"
@@ -299,8 +285,6 @@ class TestPlatformDashboardPage(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        from user.models import UserAccount
-
         cls.user = UserAccount.objects.create_superuser(
             email="platform-dashboard@example.com",
             username="platformdashboard",
@@ -324,13 +308,6 @@ class TestPlatformDashboardPage(TestCase):
         page silently falls back to the auto-generated app list and the
         curated navigation is never exercised.
         """
-        from importlib import import_module
-
-        from django.conf import settings
-        from django.contrib.auth import BACKEND_SESSION_KEY
-
-        from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-
         session_store = import_module(settings.SESSION_ENGINE).SessionStore
 
         request = RequestFactory().get("/admin/")
@@ -421,8 +398,6 @@ class TestCommandPalette(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        from user.models import UserAccount
-
         cls.operator = UserAccount.objects.create_superuser(
             email="palette-operator@example.com",
             username="paletteoperator",
@@ -433,13 +408,6 @@ class TestCommandPalette(TestCase):
         )
 
     def _search(self, term: str):
-        from importlib import import_module
-
-        from django.conf import settings
-        from django.contrib.auth import BACKEND_SESSION_KEY
-
-        from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-
         session_store = import_module(settings.SESSION_ENGINE).SessionStore
         request = RequestFactory().get("/admin/search/", {"s": term})
         request.urlconf = "tenant.urls_public"
@@ -466,9 +434,6 @@ class TestCommandPalette(TestCase):
         """The palette searches every model this site registers, on the
         public schema. A model of a store-only app has no table there:
         each keystroke would answer 500 (ProgrammingError)."""
-        from django.apps import apps
-        from django.conf import settings
-
         # An entry names the app's module or its AppConfig class.
         shared = {
             config.label

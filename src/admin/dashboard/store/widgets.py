@@ -23,6 +23,7 @@ from datetime import timedelta
 from typing import Any
 from urllib.parse import urlencode
 
+from django.db.models import Max, Min
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.text import Truncator
@@ -43,9 +44,36 @@ from admin.dashboard.store.queries import PERIODS, PERIODS_BY_KEY, Period
 from admin.displays import ORDER_STATUS_VARIANT, label_cell, link_cell, money
 from admin.features import RETAIL_DOCUMENTS, store_features
 from admin.navigation import changelist_link
+from builder.models import BuilderScheduledPublish, document_label
+from builder.services import PUBLISH_PERMISSION
+from core.store_settings import store_setting
+from emails import setup
+from order.accounting.credit_allocation import (
+    beyond_receipt_orders,
+    describe_blockers,
+    reversed_credits,
+    understated_orders,
+)
+from order.accounting.movement import loading_address
+from order.accounting.mydata.config import (
+    CREDENTIALS,
+    MyDataRequirement,
+    load_config,
+)
+from order.checkout.attribution import source_label
 from order.enum.status import OrderStatus
+from order.models import Order
+from order.models.invoice import Invoice, MyDataStatus
+from order.models.refund_attempt import RefundAttempt
+from page_config.content_pages import pending_legal_reviews
 from product.enum.stock import StockState
 from shipping.interfaces import registered_providers
+from tenant.legal_identity import (
+    merchant_legal_identity,
+    missing_disclosure_fields,
+    missing_tax_document_fields,
+)
+from tenant.membership import bound_tenant
 
 PERIOD_LABELS = {
     "7d": (_("7 days"), _("Last 7 days")),
@@ -301,8 +329,6 @@ class StoreAttention(DashboardWidget):
     query = queries.attention_counts
 
     def shape(self, data: dict[str, int]) -> dict[str, Any]:
-        from order.models.invoice import MyDataStatus
-
         features = store_features(self.request)
         carrier_rows = [
             (
@@ -609,8 +635,6 @@ class StoreOrderSources(StorePeriodWidget):
     query = queries.order_sources
 
     def shape(self, data: dict[str, Any]) -> dict[str, Any]:
-        from order.checkout.attribution import source_label
-
         total = data["total"]
         rows = [
             (str(source_label(row["source"], row["source_type"])), row["count"])
@@ -762,9 +786,6 @@ class StoreAlerts(DashboardWidget):
         """A store on its own domain whose email service connection the
         platform has not finished: nothing it sends reaches a customer, and
         only the platform can fix it, so the merchant is told to ask."""
-        from emails import setup
-        from tenant.membership import bound_tenant
-
         tenant = bound_tenant()
         if tenant is None or not setup.lacks_resend_key(tenant):
             return []
@@ -786,8 +807,6 @@ class StoreAlerts(DashboardWidget):
     def _legal_updates(self) -> list[dict[str, Any]]:
         if not self.request.user.has_perm("page_config.change_contentpage"):
             return []
-        from page_config.content_pages import pending_legal_reviews
-
         pages = {page.pk: page for page, _update in pending_legal_reviews()}
         if not pages:
             return []
@@ -814,9 +833,6 @@ class StoreAlerts(DashboardWidget):
         """Scheduled publishes that failed and that nobody has
         acknowledged yet, for whoever may publish. Acknowledging in the
         list takes the alert away."""
-        from builder.models import BuilderScheduledPublish, document_label
-        from builder.services import PUBLISH_PERMISSION
-
         if not self.request.user.has_perm(PUBLISH_PERMISSION):
             return []
         failed = list(
@@ -864,13 +880,6 @@ class StoreAlerts(DashboardWidget):
         )
 
     def _legal_identity(self) -> list[dict[str, Any]]:
-        from core.store_settings import store_setting
-        from tenant.legal_identity import (
-            merchant_legal_identity,
-            missing_disclosure_fields,
-            missing_tax_document_fields,
-        )
-
         identity = merchant_legal_identity()
         alerts = []
         # A compliance gap, not an outage: calm, and always shown.
@@ -913,8 +922,6 @@ class StoreAlerts(DashboardWidget):
         failed. The document stands (it records what was sent to AADE), so
         an accountant has to decide whether to cancel it; cancelling takes
         the alert away."""
-        from order.accounting.credit_allocation import reversed_credits
-
         documents = list(reversed_credits().select_related("order")[:5])
         if not documents:
             return []
@@ -948,10 +955,6 @@ class StoreAlerts(DashboardWidget):
         credit: the part past the receipt has no credit document (a credit
         for it would exceed the receipt, and AADE cannot check that), so an
         accountant has to look at each. The order's history says how much."""
-        from django.db.models import Max
-
-        from order.accounting.credit_allocation import beyond_receipt_orders
-
         order_ids = [
             row["order_id"]
             for row in beyond_receipt_orders()
@@ -989,10 +992,6 @@ class StoreAlerts(DashboardWidget):
         receipt was issued net of was reported failed by the provider
         afterwards. There is no credit document to cancel; an accountant
         has to correct the receipt."""
-        from django.db.models import Max
-
-        from order.accounting.credit_allocation import understated_orders
-
         order_ids = [
             row["order_id"]
             for row in understated_orders()
@@ -1030,10 +1029,6 @@ class StoreAlerts(DashboardWidget):
         asks a provider about them and no outcome is recorded: repeating the
         refund of the same amount finishes them. Until then each holds its
         money, keeps the order's receipt waiting and refuses a new refund."""
-        from django.db.models import Min
-
-        from order.models.refund_attempt import RefundAttempt
-
         # One entry per order, the one stalled longest first: grouped before
         # the limit, or an order with several would fill the whole list.
         orders = list(
@@ -1073,9 +1068,6 @@ class StoreAlerts(DashboardWidget):
         (``order.accounting.invoicing.ReceiptDeferred``). A receipt is due when the
         goods are dispatched, so each order is listed with what it waits
         for."""
-        from order.accounting.credit_allocation import describe_blockers
-        from order.models import Order
-
         waiting = list(Order.objects.receipt_deferred().order_by("-pk")[:5])
         if not waiting:
             return []
@@ -1110,8 +1102,6 @@ class StoreAlerts(DashboardWidget):
         resolved, so the store is told: staff check the provider's
         dashboard and record the outcome on the order. Recording it takes
         the refund away."""
-        from order.models.refund_attempt import RefundAttempt
-
         overdue = RefundAttempt.objects.awaiting_staff()
         count = overdue.count()
         if not count:
@@ -1153,14 +1143,6 @@ class StoreAlerts(DashboardWidget):
         ]
 
     def _mydata(self) -> list[dict[str, Any]]:
-        from order.accounting.movement import loading_address
-        from order.accounting.mydata.config import (
-            CREDENTIALS,
-            MyDataRequirement,
-            load_config,
-        )
-        from order.models.invoice import Invoice
-
         # The request already knows whether myDATA is on; the rest of the
         # config is read only for a store that switched it on.
         if not store_features(self.request).live(RETAIL_DOCUMENTS):

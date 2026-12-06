@@ -18,6 +18,7 @@ from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
 from user.admin import UserAdmin
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
+from user.services.subscription import opt_out_of_marketing
 
 pytestmark = pytest.mark.django_db
 
@@ -85,8 +86,6 @@ def test_a_save_that_cannot_change_the_field_keeps_the_row():
 
 class TestTheOneWriter:
     def test_it_sets_the_row_and_the_account_flag_together(self):
-        from user.services.subscription import opt_out_of_marketing
-
         user = UserAccountFactory(num_addresses=0)
 
         recorded = opt_out_of_marketing(
@@ -101,8 +100,6 @@ class TestTheOneWriter:
         assert EmailOptOut.objects.get().type_key == EVERY_MARKETING_TYPE
 
     def test_a_guest_has_a_row_and_no_account(self):
-        from user.services.subscription import opt_out_of_marketing
-
         recorded = opt_out_of_marketing(
             optout.address_hash("guest@example.test"),
             account_pk=None,
@@ -115,8 +112,6 @@ class TestTheOneWriter:
         )
 
     def test_the_second_call_keeps_the_first_time(self):
-        from user.services.subscription import opt_out_of_marketing
-
         user = UserAccountFactory(num_addresses=0)
         opt_out_of_marketing(
             optout.address_hash(user.email),

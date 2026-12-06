@@ -17,12 +17,17 @@ from django.core.cache.backends.locmem import LocMemCache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from extra_settings.models import Setting
+from kombu.exceptions import OperationalError
+from rest_framework import serializers as drf
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from contact.attachments import INTAKE_WINDOW_HOURS, AttachmentPolicy
 from contact.models import Contact, ContactAttachment
+from contact.serializers import ContactWriteSerializer
+from contact.tasks import scan_contact_attachment
 from contact.throttles import ContactAttachmentThrottle
+from tenant.models import DeferredDispatch
 from tests.unit.contact.conftest import DWG_HEAD, ZIP_HEAD, pdf_bytes
 
 pytestmark = pytest.mark.django_db
@@ -84,11 +89,6 @@ class TestTheGate:
         """The file and the row are committed before the scan is queued, so
         an unreachable broker must not turn them into a 500: the dispatch is
         kept and published again, and the row waits PENDING for its scan."""
-        from kombu.exceptions import OperationalError
-
-        from contact.tasks import scan_contact_attachment
-        from tenant.models import DeferredDispatch
-
         with mock.patch.object(
             scan_contact_attachment,
             "apply_async",
@@ -290,16 +290,12 @@ class TestTheClaim:
             name="First", email="first@example.com", message="x" * 20
         )
 
-        from contact.serializers import ContactWriteSerializer
-
         serializer = ContactWriteSerializer(
             data={**ENQUIRY, "attachment_ids": ids}
         )
         assert serializer.is_valid(), serializer.errors
         # Somebody else claims it after validation passed.
         ContactAttachment.objects.update(contact=other)
-
-        from rest_framework import serializers as drf
 
         with pytest.raises(drf.ValidationError):
             serializer.save()
@@ -321,7 +317,7 @@ class TestTheClaim:
         deferral buys cannot be observed here.)
         """
         ids = self._uploaded(client)
-        with mock.patch("tenant.celery.dispatch_on_commit") as queued:
+        with mock.patch("contact.signals.dispatch_on_commit") as queued:
             client.post(
                 CONTACT_URL, {**ENQUIRY, "attachmentIds": ids}, format="json"
             )

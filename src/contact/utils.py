@@ -3,6 +3,7 @@ from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 
+from core.store_settings import store_setting
 from core.utils.email import is_disposable_domain
 
 
@@ -127,6 +128,4 @@ def validate_feedback_content(
 
 def contact_retention_days() -> int:
     """Days the active store keeps enquiries and feedback; 0 keeps all."""
-    from core.store_settings import store_setting
-
     return int(store_setting("CONTACT_RETENTION_DAYS"))

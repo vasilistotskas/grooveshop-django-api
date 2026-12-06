@@ -2,6 +2,7 @@ import os
 
 from django.conf import settings
 from django.core.files.storage import default_storage
+from django.db import connection
 from django.test import TestCase
 
 from blog.factories.category import BlogCategoryFactory
@@ -36,8 +37,6 @@ class BlogCategoryModelTestCase(TestCase):
         self.assertEqual(self.category.post_count, 0)
 
     def test_main_image_path(self):
-        from django.db import connection
-
         expected_filename = (
             f"media/{connection.schema_name}/uploads/blog/"
             f"{os.path.basename(self.category.image.name)}"

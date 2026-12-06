@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 from django.conf import settings
+from django.db import connection
 from django.urls import reverse
 from django.utils import translation
 from rest_framework import status
@@ -140,8 +141,6 @@ def test_the_block_keeps_the_order_the_strategies_found():
 def test_the_text_search_configurations_exist():
     """A configuration named in the settings must exist in Postgres, or
     every related-posts request in that language fails."""
-    from django.db import connection
-
     names = {
         *settings.TEXT_SEARCH_CONFIGS.values(),
         settings.TEXT_SEARCH_DEFAULT_CONFIG,

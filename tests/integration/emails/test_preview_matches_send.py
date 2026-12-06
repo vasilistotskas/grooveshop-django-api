@@ -11,8 +11,10 @@ order, and compares what a customer would read.
 from __future__ import annotations
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
+from django.conf import settings
 from django.core import mail
 from djmoney.money import Money
 
@@ -197,10 +199,6 @@ class TestThePreviewRendersTheRealContext:
     def test_every_order_email_template_is_sent_by_a_registered_type(self):
         """A template added to ``emails/order/`` is previewable only through
         the type that sends it (the registry refuses one no type names)."""
-        from pathlib import Path
-
-        from django.conf import settings
-
         on_disk = {
             path.stem
             for path in (

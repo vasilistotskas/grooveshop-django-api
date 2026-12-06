@@ -15,6 +15,7 @@ from core.api.schema import generate_schema_multi_lang
 from core.api.url_field import WebURLField
 from core.utils.serializers import TranslatedFieldExtended
 from user.serializers.account import UserPublicSerializer
+lazy from blog.serializers.post import BlogPostSerializer
 
 
 @extend_schema_field(generate_schema_multi_lang(BlogAuthor))
@@ -110,8 +111,6 @@ class BlogAuthorDetailSerializer(BlogAuthorSerializer):
         lazy_serializer("blog.serializers.post.BlogPostSerializer")(many=True)
     )
     def get_recent_posts(self, obj: BlogAuthor):
-        from blog.serializers.post import BlogPostSerializer
-
         recent_posts = self._visible_posts(obj).order_by("-created_at")[:3]
         return BlogPostSerializer(
             recent_posts, many=True, context=self.context
@@ -121,8 +120,6 @@ class BlogAuthorDetailSerializer(BlogAuthorSerializer):
         lazy_serializer("blog.serializers.post.BlogPostSerializer")(many=True)
     )
     def get_top_posts(self, obj: BlogAuthor):
-        from blog.serializers.post import BlogPostSerializer
-
         top_posts = self._visible_posts(obj).order_by(
             "-view_count", "-likes_count"
         )[:3]

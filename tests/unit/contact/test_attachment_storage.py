@@ -16,6 +16,7 @@ import uuid
 from unittest import mock
 
 import pytest
+from django.conf import settings
 from django.db import connection
 from django.utils import timezone
 
@@ -52,8 +53,6 @@ class TestPrivateAttachmentStorage:
 
     def test_the_private_root_is_not_inside_the_public_one(self):
         """A private file under MEDIA_ROOT would be a public file."""
-        from django.conf import settings
-
         private = private_media_root().replace("\\", "/").rstrip("/")
         public = settings.MEDIA_ROOT.replace("\\", "/").rstrip("/")
         assert not private.startswith(public + "/")

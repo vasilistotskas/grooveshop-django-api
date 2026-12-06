@@ -24,12 +24,12 @@ this module, so they are stated here rather than left to be inferred:
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Any
+from typing import Any
+
+from django.utils import timezone
 
 from tenant.storage import TenantPrivateFileSystemStorage
-
-if TYPE_CHECKING:  # pragma: no cover
-    from contact.models import ContactAttachment
+lazy from contact.models import ContactAttachment
 
 
 def private_attachment_storage() -> Any:
@@ -61,8 +61,6 @@ def attachment_upload_to(instance: ContactAttachment, filename: str) -> str:
     (nothing on the server ever dispatches on it) but it makes the
     private tree readable to a human operator.
     """
-    from django.utils import timezone
-
     stamp = instance.created_at or timezone.now()
     suffix = instance.extension()
     return os.path.join(

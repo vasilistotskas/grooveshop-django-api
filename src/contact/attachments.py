@@ -24,6 +24,7 @@ from django.conf import settings
 from django.db.models import Q, Sum
 from django.utils import timezone
 
+from contact.models import ContactAttachment
 from core.store_settings import store_setting
 
 logger = logging.getLogger(__name__)
@@ -205,8 +206,6 @@ def storage_pressure(incoming: int) -> str | None:
     stopped, and an operator has to see that rather than infer it from
     a support ticket.
     """
-    from contact.models import ContactAttachment
-
     unclaimed_budget = _operator_bytes(
         "CONTACT_ATTACHMENTS_UNCLAIMED_BUDGET_MB", 512
     )

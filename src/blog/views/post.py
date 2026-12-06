@@ -3,7 +3,6 @@ from __future__ import annotations
 from datetime import timedelta
 from functools import cached_property
 from importlib import import_module
-from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.db.models import F
@@ -31,6 +30,7 @@ from blog.serializers.post import (
     BlogPostSerializer,
     BlogPostWriteSerializer,
 )
+from blog.strategies.related_posts_strategy import RelatedPostsStrategy
 from blog.strategies.weighted_related_posts_strategy import (
     WeightedRelatedPostsStrategy,
 )
@@ -49,9 +49,6 @@ from core.utils.views import cache_methods
 from tenant.features import feature_gates
 from tenant.membership import is_store_staff
 from tenant.permissions import IsBlogEnabled
-
-if TYPE_CHECKING:
-    from blog.strategies.related_posts_strategy import RelatedPostsStrategy
 
 serializers_config: SerializersConfig = {
     **crud_config(

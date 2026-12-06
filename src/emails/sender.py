@@ -7,6 +7,7 @@ the platform's sender there.
 
 from __future__ import annotations
 
+from email.utils import formataddr
 from typing import Any
 
 from django.conf import settings
@@ -70,8 +71,6 @@ def from_address() -> str:
     ``TENANT_SELF_EDITABLE_FIELDS``, so a store operator can propose a
     ``from_email`` but cannot certify it.
     """
-    from email.utils import formataddr
-
     address = own_sender() or getattr(settings, "DEFAULT_FROM_EMAIL", "") or ""
 
     if not address:

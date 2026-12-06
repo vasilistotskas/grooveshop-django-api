@@ -4,6 +4,7 @@ from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_view
 from rest_framework.decorators import action
+from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny
 
 from blog.filters.author import BlogAuthorFilter
@@ -88,8 +89,6 @@ class BlogAuthorViewSet(BaseModelViewSet):
 
     def get_queryset(self):
         if self.action == "posts":
-            from rest_framework.generics import get_object_or_404
-
             # Schema generation builds this view without a pk.
             if getattr(self, "swagger_fake_view", False):
                 return BlogPost.objects.none()

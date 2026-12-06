@@ -10,19 +10,17 @@ boot; ``contact.tasks`` chooses WHEN to send.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
+from contact.models import Contact, Feedback, FeedbackCategory
 from emails.declare import staff_email
 from emails.gates import FeatureGate
 from emails.types import RenderEnv
-
-if TYPE_CHECKING:
-    from contact.models import Contact, Feedback
 
 logger = logging.getLogger(__name__)
 
@@ -76,8 +74,6 @@ def _feedback(feedback: Feedback, env: RenderEnv) -> dict[str, Any]:
 
 
 def _sample_contact(env: RenderEnv) -> Contact:
-    from contact.models import Contact
-
     return Contact(
         name="Nikos Georgiou",
         email="customer@example.com",
@@ -89,8 +85,6 @@ def _sample_contact(env: RenderEnv) -> Contact:
 
 
 def _sample_feedback(env: RenderEnv) -> Feedback:
-    from contact.models import Feedback, FeedbackCategory
-
     return Feedback(
         name="Nikos Georgiou",
         email="customer@example.com",

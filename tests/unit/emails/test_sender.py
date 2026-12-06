@@ -7,7 +7,9 @@
 
 from __future__ import annotations
 
+from django.core.mail import EmailMultiAlternatives
 from django.db import DEFAULT_DB_ALIAS, connections
+from extra_settings.models import Setting
 
 from emails.recipients import store_operator_addresses
 from emails.sender import from_address, store_reply_to
@@ -105,9 +107,6 @@ class TestStoreReplyTo:
         # ``EmailMessage`` joins the list verbatim, so ``[""]`` would put
         # a literal empty ``Reply-To:`` header on the wire; ``[]`` emits
         # none at all.
-        from django.core.mail import EmailMultiAlternatives
-        from extra_settings.models import Setting
-
         tenant = store_tenant("reply_to_2")
         tenant.contact_email = ""
         tenant.save()

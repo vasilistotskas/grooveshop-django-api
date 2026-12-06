@@ -2,7 +2,7 @@ from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
-from blog.models import BlogPost
+from blog.models import BlogAuthor, BlogCategory, BlogPost, BlogTag
 from core.filters.camel_case_filters import (
     CamelCasePublishableTimeStampFilterSet,
 )
@@ -99,7 +99,6 @@ class BlogPostFilter(
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from blog.models import BlogAuthor, BlogCategory, BlogTag
 
         self.filters["category"].queryset = BlogCategory.objects.all()
         self.filters["author"].queryset = BlogAuthor.objects.all()

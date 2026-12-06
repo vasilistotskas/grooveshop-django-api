@@ -7,6 +7,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from parler.models import TranslatableModel, TranslatedFields
 
 from blog.managers.author import BlogAuthorManager
+from blog.models.post import BlogPost
 from core.fields.rich_text import RichTextField
 from core.fields.url import WebURLField
 from core.models import TimeStampMixinModel, UUIDModel
@@ -84,8 +85,6 @@ class BlogAuthor(TranslatableModel, TimeStampMixinModel, UUIDModel):
         serialized on an ``AllowAny`` endpoint, so they must not count
         drafts.
         """
-        from blog.models.post import BlogPost
-
         return BlogPost.objects.filter(author=self).published()
 
     # Both read the ``BlogAuthorQuerySet.with_engagement`` annotation
@@ -104,7 +103,6 @@ class BlogAuthor(TranslatableModel, TimeStampMixinModel, UUIDModel):
     def total_likes_received(self) -> int:
         if "total_likes_received" in self.__dict__:
             return self.__dict__["total_likes_received"]
-        from blog.models.post import BlogPost
 
         return BlogPost.likes.through.objects.filter(
             blogpost__in=self.published_posts

@@ -14,6 +14,9 @@ from blog.models.author import BlogAuthor
 from blog.models.category import BlogCategory
 from blog.models.post import BlogPost
 from blog.models.tag import BlogTag
+from blog.serializers.author import BlogAuthorDetailSerializer
+from blog.serializers.category import BlogCategoryDetailSerializer
+from blog.serializers.tag import BlogTagDetailSerializer
 from blog.utils import calculate_reading_time
 from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
@@ -209,8 +212,6 @@ class BlogPostDetailSerializer(BlogPostSerializer):
         lazy_serializer("blog.serializers.author.BlogAuthorDetailSerializer")()
     )
     def get_author(self, obj: BlogPost):
-        from blog.serializers.author import BlogAuthorDetailSerializer
-
         return BlogAuthorDetailSerializer(obj.author, context=self.context).data
 
     @extend_schema_field(
@@ -219,8 +220,6 @@ class BlogPostDetailSerializer(BlogPostSerializer):
         )()
     )
     def get_category(self, obj: BlogPost):
-        from blog.serializers.category import BlogCategoryDetailSerializer
-
         return BlogCategoryDetailSerializer(
             obj.category, context=self.context
         ).data
@@ -231,8 +230,6 @@ class BlogPostDetailSerializer(BlogPostSerializer):
         )
     )
     def get_tags(self, obj: BlogPost):
-        from blog.serializers.tag import BlogTagDetailSerializer
-
         return BlogTagDetailSerializer(
             obj.tags.all(), many=True, context=self.context
         ).data

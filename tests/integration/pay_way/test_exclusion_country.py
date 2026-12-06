@@ -17,13 +17,13 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
 from cart.factories.cart import CartFactory
 from country.factories import CountryFactory
 from country.models import Country
-from order.views.order import OrderViewSet
+from order.checkout.quote import OrderQuoteService, ShippingChoice
+from order.exceptions import PayWayUnavailableError
 from pay_way.factories import PayWayFactory, PayWayShippingExclusionFactory
 from pay_way.models import PayWay, PayWayShippingExclusion
 from pay_way.services import PayWayService
@@ -238,25 +238,28 @@ class ExclusionCountryCallerTests(APITestCase):
         self.assertIn(self.potg.id, self._ids(bare))
 
     def test_order_create_refuses_the_method_for_a_cyprus_address(self):
-        view = OrderViewSet()
         submitted = {
             "shipping_provider_code": "boxnow",
             "shipping_kind": LOCKER,
             "country_id": "CY",
         }
-        with self.assertRaises(ValidationError) as caught:
-            view._validate_pay_way_for_order(self.potg, submitted)
-        self.assertIn("pay_way_id", caught.exception.detail)
+        with self.assertRaises(PayWayUnavailableError) as caught:
+            OrderQuoteService.offered_pay_way(
+                self.potg.id, ShippingChoice.of(submitted)
+            )
+        self.assertEqual(caught.exception.pay_way_id, self.potg.id)
 
         # Greece is unaffected, and card stays valid in Cyprus.
-        view._validate_pay_way_for_order(
-            self.potg, {**submitted, "country_id": "GR"}
+        OrderQuoteService.offered_pay_way(
+            self.potg.id, ShippingChoice.of({**submitted, "country_id": "GR"})
         )
         with patch(
             "pay_way.services.PayWayService.is_provider_configured",
             return_value=True,
         ):
-            view._validate_pay_way_for_order(self.card, submitted)
+            OrderQuoteService.offered_pay_way(
+                self.card.id, ShippingChoice.of(submitted)
+            )
 
     def test_the_quote_refuses_the_method_for_a_cyprus_address(self):
         user = UserAccountFactory(num_addresses=0)

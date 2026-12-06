@@ -48,7 +48,12 @@ from order.checkout.quote import (
     ShippingChoice,
 )
 from order.checkout.service import CheckoutService
-from order.exceptions import InvalidOrderDataError, OrderTotalChangedError
+from order.exceptions import (
+    InvalidOrderDataError,
+    OrderTotalChangedError,
+    PayWayNotFoundError,
+    PayWayUnavailableError,
+)
 from order.models import OrderVatLine
 from order.models.order import Order
 from order.serializers.quote import CheckoutQuoteSerializer
@@ -809,6 +814,53 @@ def _excluded_in_another_country(checkout):
 
 def _refusal_code(response) -> str:
     return response.json()["code"]
+
+
+class TestOfferedPayWay:
+    """``OrderQuoteService.offered_pay_way``: the pay way a call names,
+    or the reason the quote would not offer it. The quote and order
+    creation map the two refusals to their own responses."""
+
+    def test_order_quote_service_offered_pay_way_returns_an_offered_pay_way(
+        self,
+    ):
+        checkout = _checkout()
+
+        offered = OrderQuoteService.offered_pay_way(
+            checkout.pay_way.id, ShippingChoice.of(_choices(checkout))
+        )
+
+        assert offered == checkout.pay_way
+
+    def test_order_quote_service_offered_pay_way_refuses_an_unknown_id(self):
+        missing = PayWayFactory().id + 1000
+
+        with pytest.raises(PayWayNotFoundError) as caught:
+            OrderQuoteService.offered_pay_way(missing, None)
+
+        assert caught.value.pay_way_id == missing
+
+    def test_order_quote_service_offered_pay_way_refuses_one_excluded_for_the_delivery(
+        self,
+    ):
+        checkout = _checkout()
+        excluded = _excluded_for_home_delivery(checkout)
+
+        with pytest.raises(PayWayUnavailableError) as caught:
+            OrderQuoteService.offered_pay_way(
+                excluded.id, ShippingChoice.of(_choices(checkout))
+            )
+
+        assert caught.value.pay_way_id == excluded.id
+
+    def test_order_quote_service_offered_pay_way_refuses_one_without_credentials(
+        self,
+    ):
+        checkout = _checkout()
+        keyless = _without_credentials(checkout)
+
+        with pytest.raises(PayWayUnavailableError):
+            OrderQuoteService.offered_pay_way(keyless.id, None)
 
 
 class TestPayWaysAreJudgedOnce:

@@ -17,7 +17,8 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   `Order.opens_for_guest`; on a store without customer accounts every order
   is a guest's, `Order.served_as_guest`): `POST /api/v1/order/{id}/cancel` →
   `OrderLifecycleService.cancel_order(order, reason, refund_payment=True, customer_initiated=True)`.
-  The courier is asked first, see §7.1.1.
+  The courier is asked first, see §7.1.1. Who may cancel is decided by the
+  object permissions of `get_object` alone (the view checks nothing more).
 - **Agent gateway:** `GET /api/v1/agent/internal/order/{uuid}`, with its shared
   secret in `X-Internal-Token`, reads an order an agent placed
   (`OrderAttribution` source type `agent`; any other order answers 404),
@@ -187,7 +188,7 @@ locks stock.
     sweep reads it before it cancels anything); one Stripe will not cancel
     (processing) leaves the order open for its webhook, and the sweep reports
     `skipped_open`. A hosted link opened for such an order closes the intent
-    first the same way (`OrderViewSet._close_open_intent`), so the two are
+    first the same way (`PaymentStartService.open_hosted_checkout`), so the two are
     never payable together.
 - **The expiry actually applied is the one stored.** The provider returns
   `expires_at` (Stripe's own value; for Viva, the reply time plus the timeout,

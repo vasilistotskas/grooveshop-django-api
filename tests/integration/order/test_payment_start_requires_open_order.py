@@ -73,7 +73,8 @@ def test_a_canceled_order_cannot_start_a_payment(canceled_order, route):
             "pay_way.services.PayWayService.is_provider_configured",
             return_value=True,
         ),
-        patch("order.views.order.get_payment_provider") as provider,
+        patch("order.views.order.get_payment_provider") as agent_provider,
+        patch("order.payments.start.get_payment_provider") as start_provider,
     ):
         response = client.post(
             reverse(route, kwargs={"pk": canceled_order.pk}), {}, format="json"
@@ -81,7 +82,8 @@ def test_a_canceled_order_cannot_start_a_payment(canceled_order, route):
 
     assert response.status_code == 400, response.data
     assert response.json()["detail"] == REFUSAL
-    provider.assert_not_called()
+    agent_provider.assert_not_called()
+    start_provider.assert_not_called()
     canceled_order.refresh_from_db()
     assert canceled_order.payment_status == PaymentStatus.CANCELED
     assert canceled_order.payment_id == "pi_before_cancel"
@@ -124,7 +126,10 @@ def test_a_cancel_during_the_provider_call_is_not_overwritten():
             "pay_way.services.PayWayService.is_provider_configured",
             return_value=True,
         ),
-        patch("order.views.order.get_payment_provider", return_value=provider),
+        patch(
+            "order.payments.start.get_payment_provider",
+            return_value=provider,
+        ),
     ):
         response = client.post(
             reverse("order-create-checkout-session", kwargs={"pk": order.pk}),
@@ -194,7 +199,7 @@ def _ask_for_a_session(order, provider=None, *, configured=True):
             return_value=configured,
         ),
         patch(
-            "order.views.order.get_payment_provider",
+            "order.payments.start.get_payment_provider",
             return_value=provider or _provider(),
         ),
     ):

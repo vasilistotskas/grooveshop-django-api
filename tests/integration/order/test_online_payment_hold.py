@@ -250,7 +250,8 @@ class TestEveryCreationPathCarriesTheExpiry:
         with (
             self._configured(),
             patch(
-                "order.views.order.get_payment_provider", return_value=provider
+                "order.payments.start.get_payment_provider",
+                return_value=provider,
             ),
         ):
             return self._client(user).post(
@@ -809,7 +810,7 @@ class TestTheTotalHoldIsBounded:
                 return_value=True,
             ),
             patch(
-                "order.views.order.get_payment_provider",
+                "order.payments.start.get_payment_provider",
                 return_value=provider,
             ),
         )

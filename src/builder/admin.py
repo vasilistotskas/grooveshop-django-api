@@ -9,13 +9,16 @@ releases, and where a thing is used. Every write goes through
 from __future__ import annotations
 
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
+from simple_history.admin import SimpleHistoryAdmin
 from unfold.decorators import action
 
 from admin.base import BaseModelAdmin
 from builder import scheduling
 from builder.models import (
+    BrandGuide,
     BuilderDocument,
     BuilderReference,
     BuilderRelease,
@@ -128,3 +131,34 @@ class BuilderScheduledPublishAdmin(ReadOnlyAdmin):
             messages.SUCCESS,
         )
         return redirect(request.get_full_path())
+
+
+@admin.register(BrandGuide)
+class BrandGuideAdmin(SimpleHistoryAdmin, ReadOnlyAdmin):
+    """The store's brand guide and its change history, view only.
+
+    The editor is the storefront's (``/_builder``); every write goes through
+    ``builder.brand_guide``. ``history_form_view`` refuses POST so a direct
+    submit cannot revert bypassing validation.
+    """
+
+    list_display = ("form_of_address", "revision", "updated_at")
+    readonly_fields = (
+        "form_of_address",
+        "never_translate",
+        "languages",
+        "revision",
+        "updated_by_staff",
+        "created_at",
+        "updated_at",
+    )
+    exclude = ("updated_by_staff_id",)
+
+    def history_form_view(
+        self, request, object_id, version_id, extra_context=None
+    ):
+        if request.method == "POST":
+            raise PermissionDenied
+        return super().history_form_view(
+            request, object_id, version_id, extra_context=extra_context
+        )

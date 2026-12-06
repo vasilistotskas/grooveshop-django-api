@@ -9252,6 +9252,232 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/builder/brand-guide:
+    get:
+      operationId: api_v1_builder_brand_guide_retrieve
+      description: 'Read the store''s brand guide, its served languages and field
+        caps. When no guide has been saved yet, returns defaults with `revision: 0`.'
+      tags:
+      - Builder
+      security:
+      - staffAgentAuth: []
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandGuide'
+          description: ''
+    put:
+      operationId: api_v1_builder_brand_guide_update
+      description: Replace the store's brand guide. Only a store admin or owner may
+        save it; AI apps are refused with 403 `agent_cannot_publish`.
+      parameters:
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        description: The draft revision this change is made against, as read from
+          the document (`draftRevision`, or the ETag). `0` creates a document that
+          does not exist. A stale revision answers 409 `revision_conflict` with the
+          current one and who saved it.
+        required: true
+      tags:
+      - Builder
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandGuideWriteRequest'
+        required: true
+      security:
+      - staffAgentAuth: []
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandGuide'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuilderRevisionConflict'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/builder/brand-guide/history:
+    get:
+      operationId: api_v1_builder_brand_guide_history_list
+      description: History of the store's brand guide, newest first, paginated.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+      - name: pageSize
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - Builder
+      security:
+      - staffAgentAuth: []
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBrandGuideHistoryEntryList'
+          description: ''
+  /api/v1/builder/brand-guide/history/{history_id}:
+    get:
+      operationId: api_v1_builder_brand_guide_history_retrieve
+      description: One historical snapshot of the store's brand guide, in the same
+        shape as `GET builder/brand-guide`.
+      parameters:
+      - in: path
+        name: history_id
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        required: true
+      tags:
+      - Builder
+      security:
+      - staffAgentAuth: []
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandGuide'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/builder/brand-guide/history/{history_id}/restore:
+    post:
+      operationId: api_v1_builder_brand_guide_history_restore_create
+      description: Restore a historical brand guide snapshot as a new revision. The
+        snapshot is validated against today's served languages before anything is
+        written. AI apps are refused with 403 `agent_cannot_publish`.
+      parameters:
+      - in: header
+        name: If-Match
+        schema:
+          type: string
+        description: The draft revision this change is made against, as read from
+          the document (`draftRevision`, or the ETag). `0` creates a document that
+          does not exist. A stale revision answers 409 `revision_conflict` with the
+          current one and who saved it.
+        required: true
+      - in: path
+        name: history_id
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        required: true
+      tags:
+      - Builder
+      security:
+      - staffAgentAuth: []
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandGuide'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuilderRevisionConflict'
+          description: ''
+        '428':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/builder/catalogue:
     get:
       operationId: api_v1_builder_catalogue_retrieve
@@ -19899,11 +20125,12 @@ paths:
   /api/v1/order/lookup:
     post:
       operationId: lookupOrder
-      description: Where an order stands, opened by its number and the email it was
-        placed with, for an order served as a guest's and for as long as a guest's
-        link opens it. A signed-in shopper's X-Cart-Token opens their own orders without
-        the email. Every number and email that open nothing answer the same 404.
-      summary: Look up an order by its number
+      description: Η κατάσταση μιας παραγγελίας, που ανοίγει με τον αριθμό της και
+        το email με το οποίο έγινε, για παραγγελία που εξυπηρετείται ως επισκέπτη
+        και για όσο καιρό την ανοίγει ο σύνδεσμος του επισκέπτη. Το X-Cart-Token ενός
+        συνδεδεμένου αγοραστή ανοίγει τις δικές του παραγγελίες χωρίς το email. Κάθε
+        αριθμός και email που δεν ανοίγουν τίποτα απαντούν με το ίδιο 404.
+      summary: Αναζήτηση παραγγελίας με τον αριθμό της
       parameters:
       - in: header
         name: X-Cart-Token
@@ -36837,8 +37064,7 @@ components:
           readOnly: true
           nullable: true
           title: Τελευταία ανάκτηση
-          description: Χρησιμοποιείται από το poll_acs_tracking_batch για κατανομή
-            φορτίου και παράλειψη αποστολών που ελέγχθηκαν τα τελευταία 15 λεπτά.
+          description: Πότε ρωτήθηκε τελευταία φορά η ACS για αυτή την αποστολή.
         deliveryDate:
           type: string
           format: date-time
@@ -40055,6 +40281,138 @@ components:
       required:
       - id
       - name
+    BrandGuide:
+      type: object
+      properties:
+        revision:
+          type: integer
+        formOfAddress:
+          $ref: '#/components/schemas/FormOfAddressEnum'
+        neverTranslate:
+          type: array
+          items:
+            type: string
+        languages:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/BrandGuideLanguage'
+        servedLanguages:
+          type: array
+          items:
+            type: string
+        limits:
+          $ref: '#/components/schemas/BrandGuideLimits'
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedBy:
+          allOf:
+          - $ref: '#/components/schemas/Staff'
+          nullable: true
+      required:
+      - formOfAddress
+      - languages
+      - limits
+      - neverTranslate
+      - revision
+      - servedLanguages
+      - updatedAt
+      - updatedBy
+    BrandGuideHistoryEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        revision:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          allOf:
+          - $ref: '#/components/schemas/Staff'
+          nullable: true
+          readOnly: true
+      required:
+      - id
+      - revision
+      - updatedAt
+      - updatedBy
+    BrandGuideLanguage:
+      type: object
+      properties:
+        about:
+          type: string
+          default: ''
+        tone:
+          type: string
+          default: ''
+        avoid:
+          type: string
+          default: ''
+        examples:
+          type: array
+          items:
+            type: string
+    BrandGuideLanguageRequest:
+      type: object
+      properties:
+        about:
+          type: string
+          default: ''
+        tone:
+          type: string
+          default: ''
+        avoid:
+          type: string
+          default: ''
+        examples:
+          type: array
+          items:
+            type: string
+    BrandGuideLimits:
+      type: object
+      properties:
+        maxAboutLength:
+          type: integer
+        maxToneLength:
+          type: integer
+        maxAvoidLength:
+          type: integer
+        maxExamples:
+          type: integer
+        maxExampleLength:
+          type: integer
+        maxNeverTranslate:
+          type: integer
+        maxNeverTranslateLength:
+          type: integer
+      required:
+      - maxAboutLength
+      - maxAvoidLength
+      - maxExampleLength
+      - maxExamples
+      - maxNeverTranslate
+      - maxNeverTranslateLength
+      - maxToneLength
+    BrandGuideWriteRequest:
+      type: object
+      properties:
+        formOfAddress:
+          $ref: '#/components/schemas/FormOfAddressEnum'
+        neverTranslate:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        languages:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/BrandGuideLanguageRequest'
+      required:
+      - formOfAddress
+      - languages
     BuilderCatalogue:
       type: object
       description: |-
@@ -42863,6 +43221,14 @@ components:
         * `FOURTH_FLOOR` - 4ος όροφος
         * `FIFTH_FLOOR` - 5ος όροφος
         * `SIXTH_FLOOR_PLUS` - 6ος όροφος +
+    FormOfAddressEnum:
+      enum:
+      - formal
+      - informal
+      type: string
+      description: |-
+        * `formal` - Επίσημος (εσείς)
+        * `informal` - Φιλικός (εσύ)
     FreeShippingInfo:
       type: object
       description: Response payload for the free-shipping-info endpoint.
@@ -45824,13 +46190,13 @@ components:
         orderId:
           type: integer
           minimum: 1
-          description: The order number the shopper was given.
+          description: Ο αριθμός παραγγελίας που δόθηκε στον αγοραστή.
         email:
           type: string
           format: email
           minLength: 1
-          description: The email the order was placed with. Required unless the request
-            carries the signed-in shopper's X-Cart-Token.
+          description: Το email με το οποίο έγινε η παραγγελία. Απαιτείται, εκτός
+            αν το αίτημα φέρει το X-Cart-Token του συνδεδεμένου αγοραστή.
           maxLength: 255
       required:
       - orderId
@@ -46470,6 +46836,44 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BoxNowLocker'
+    PaginatedBrandGuideHistoryEntryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        links:
+          type: object
+          properties:
+            next:
+              type: string
+              nullable: true
+              format: uri
+              example: http://api.example.org/accounts/?page=4
+            previous:
+              type: string
+              nullable: true
+              format: uri
+              example: http://api.example.org/accounts/?page=2
+        count:
+          type: integer
+          example: 123
+        totalPages:
+          type: integer
+          example: 123
+        pageSize:
+          type: integer
+          example: 123
+        pageTotalResults:
+          type: integer
+          example: 123
+        page:
+          type: integer
+          example: 123
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BrandGuideHistoryEntry'
     PaginatedBrandList:
       type: object
       required:

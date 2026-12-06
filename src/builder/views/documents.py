@@ -110,7 +110,7 @@ class DocumentView(StaffView):
                     context={"published_numbers": services.published_numbers()},
                 ).data
             ),
-            document,
+            document.draft_revision,
         )
 
     @extend_schema(
@@ -167,7 +167,8 @@ class DraftView(StaffView):
             assistant=body.validated_data["assistant"],
         )
         return etagged(
-            Response(DocumentDetailSerializer(document).data), document
+            Response(DocumentDetailSerializer(document).data),
+            document.draft_revision,
         )
 
 
@@ -188,7 +189,8 @@ class DiscardView(StaffView):
             request.user, key=key, expected_revision=expected_revision(request)
         )
         return etagged(
-            Response(DocumentDetailSerializer(document).data), document
+            Response(DocumentDetailSerializer(document).data),
+            document.draft_revision,
         )
 
 
@@ -273,5 +275,6 @@ class RestoreView(StaffView):
             expected_revision=expected_revision(request),
         )
         return etagged(
-            Response(DocumentDetailSerializer(document).data), document
+            Response(DocumentDetailSerializer(document).data),
+            document.draft_revision,
         )

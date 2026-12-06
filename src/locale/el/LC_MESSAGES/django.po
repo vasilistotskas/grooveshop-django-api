@@ -2582,6 +2582,15 @@ msgstr "Μάρκα"
 msgid "Brand assets shown on the storefront's checkout shipping picker and the order summary. ``Logo`` is used for home-delivery rows and as the fallback for pickup-point rows. ``Pickup-point logo`` is optional — set it only when you want the locker card to look different from the home-delivery card for the same carrier (e.g. an ACS Smartpoint locker illustration vs the ACS courier mark). PNG/JPG/SVG. When both are blank the storefront renders its bundled default for the carrier."
 msgstr "Στοιχεία επωνυμίας που εμφανίζονται στον επιλογέα αποστολής στην ολοκλήρωση αγοράς του καταστήματος και στη σύνοψη της παραγγελίας. Το ``Logo`` χρησιμοποιείται για τις γραμμές παράδοσης κατ' οίκον και ως εφεδρικό για τις γραμμές σημείων παραλαβής. Το ``Λογότυπο σημείου παραλαβής`` είναι προαιρετικό — ορίστε το μόνο όταν θέλετε η κάρτα του locker να φαίνεται διαφορετική από την κάρτα παράδοσης κατ' οίκον για τον ίδιο μεταφορέα (π.χ. εικόνα locker ACS Smartpoint έναντι του σήματος ταχυμεταφορών ACS). PNG/JPG/SVG. Όταν και τα δύο είναι κενά, το κατάστημα εμφανίζει το ενσωματωμένο προεπιλεγμένο για τον μεταφορέα."
 
+msgid "Brand guide"
+msgstr "Οδηγός επωνυμίας"
+
+msgid "Brand guide payload must be an object."
+msgstr "Τα δεδομένα του οδηγού επωνυμίας πρέπει να είναι αντικείμενο."
+
+msgid "Brand guides"
+msgstr "Οδηγοί επωνυμίας"
+
 msgid "Branding"
 msgstr "Ταυτότητα"
 
@@ -4701,6 +4710,9 @@ msgstr "Διπλότυπο συνημμένο."
 msgid "Duplicate category IDs are not allowed."
 msgstr "Δεν επιτρέπονται διπλότυπα ID κατηγοριών."
 
+msgid "Duplicate never-translate term."
+msgstr "Διπλότυπος όρος που δεν μεταφράζεται."
+
 msgid "Duplicate the promotion"
 msgstr "Αντιγραφή της προσφοράς"
 
@@ -4719,6 +4731,20 @@ msgstr "Κάθε κωδικός ισχύει μία φορά και δεν θα 
 
 msgid "Each email type may appear once."
 msgstr "Κάθε τύπος email μπορεί να εμφανίζεται μία φορά."
+
+#, python-format
+msgid "Each example may be at most %(limit)s characters."
+msgstr "Κάθε παράδειγμα μπορεί να έχει το πολύ %(limit)s χαρακτήρες."
+
+msgid "Each example must be text."
+msgstr "Κάθε παράδειγμα πρέπει να είναι κείμενο."
+
+#, python-format
+msgid "Each never-translate term may be at most %(limit)s characters."
+msgstr "Κάθε όρος που δεν μεταφράζεται μπορεί να έχει το πολύ %(limit)s χαρακτήρες."
+
+msgid "Each never-translate term must be text."
+msgstr "Κάθε όρος που δεν μεταφράζεται πρέπει να είναι κείμενο."
 
 msgid "Each part of a domain is 1 to 63 letters, digits or hyphens and neither starts nor ends with a hyphen."
 msgstr "Κάθε τμήμα ενός domain έχει 1 έως 63 γράμματα, ψηφία ή παύλες και δεν αρχίζει ούτε τελειώνει με παύλα."
@@ -5148,6 +5174,9 @@ msgstr "Κάθε τύπος@έκδοση που χρησιμοποιείται, 
 
 msgid "Exactly what the order costs."
 msgstr "Ακριβώς όσο κοστίζει η παραγγελία."
+
+msgid "Examples must be a list of strings."
+msgstr "Τα παραδείγματα πρέπει να είναι λίστα κειμένων."
 
 msgid "Exciting new features based on user feedback"
 msgstr "Συναρπαστικές νέες λειτουργίες βάσει των σχολίων σας"
@@ -6640,6 +6669,16 @@ msgstr "Μόνο για το προσωπικό σας, δεν εμφανίζε�
 msgid "Forgotten your password or username?"
 msgstr "Ξεχάσατε τον κωδικό πρόσβασης ή το όνομα χρήστη;"
 
+msgid "Form of address"
+msgstr "Τρόπος προσφώνησης"
+
+#, python-format
+msgid "Form of address must be one of: %(choices)s."
+msgstr "Ο τρόπος προσφώνησης πρέπει να είναι ένας από: %(choices)s."
+
+msgid "Formal"
+msgstr "Επίσημος (εσείς)"
+
 msgid "Format"
 msgstr "Μορφή"
 
@@ -7662,6 +7701,9 @@ msgstr "Αναγνωριστικό του μέλους του προσωπικο
 msgid "Id of the platform staff member who last saved the draft (public schema, not a store user)."
 msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που αποθήκευσε τελευταίο το πρόχειρο (public schema, όχι χρήστης του καταστήματος)."
 
+msgid "Id of the platform staff member who last saved this guide (public schema, not a store user). Read it through ``updated_by_staff``."
+msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που αποθήκευσε τελευταίο αυτόν τον οδηγό (public schema, όχι χρήστης του καταστήματος). Διαβάζεται μέσω του ``updated_by_staff``."
+
 msgid "Id of the platform staff member who last saved this text (public schema, not a store user). Read it through ``updated_by_staff``."
 msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που αποθήκευσε τελευταίο αυτό το κείμενο (public schema, όχι χρήστης του καταστήματος)."
 
@@ -7872,6 +7914,9 @@ msgstr "Μολυσμένο"
 
 msgid "Info"
 msgstr "Πληροφορία"
+
+msgid "Informal"
+msgstr "Φιλικός (εσύ)"
 
 msgid "Informational only — the line values are already net of the allocation, so this never enters the total arithmetic."
 msgstr "Μόνο πληροφοριακό — οι αξίες των γραμμών είναι ήδη μειωμένες κατά την κατανομή, οπότε δεν συμμετέχει ποτέ στον υπολογισμό του συνόλου."
@@ -8179,11 +8224,20 @@ msgstr "Κωδικός γλώσσας για μεταφράσεις (el, en)"
 msgid "Language code to filter results (e.g., 'en', 'el'). If not provided, searches all languages."
 msgstr "Κωδικός γλώσσας για φιλτράρισμα αποτελεσμάτων (π.χ. 'en', 'el'). Αν δεν δοθεί, αναζητά σε όλες τις γλώσσες."
 
+msgid "Language guidance must be an object."
+msgstr "Οι οδηγίες γλώσσας πρέπει να είναι αντικείμενο."
+
 msgid "Language the subscription was made in; its emails use it."
 msgstr "Η γλώσσα στην οποία έγινε η εγγραφή· τη χρησιμοποιούν τα email της."
 
 msgid "Language-independent identifier of the payment method. The storefront resolves its label from this key, so it never depends on which languages the store has translated."
 msgstr "Αναγνωριστικό του τρόπου πληρωμής ανεξάρτητο από τη γλώσσα. Το storefront παίρνει την ετικέτα του από αυτό το κλειδί, ώστε να μην εξαρτάται ποτέ από το ποιες γλώσσες έχει μεταφράσει το κατάστημα."
+
+msgid "Languages"
+msgstr "Γλώσσες"
+
+msgid "Languages must be an object keyed by language code."
+msgstr "Οι γλώσσες πρέπει να είναι αντικείμενο με κλειδί τον κωδικό γλώσσας."
 
 msgid "Last 12 months"
 msgstr "Τελευταίοι 12 μήνες"
@@ -8894,6 +8948,10 @@ msgstr "Μέγιστα συνολικά αποτελέσματα για σελι
 msgid "Maximum values per facet (maxValuesPerFacet)"
 msgstr "Μέγιστες τιμές ανά facet (maxValuesPerFacet)"
 
+#, python-format
+msgid "May be at most %(limit)s characters."
+msgstr "Μπορεί να έχει το πολύ %(limit)s χαρακτήρες."
+
 msgid "Media"
 msgstr "Πολυμέσα"
 
@@ -9117,6 +9175,9 @@ msgstr "Διακίνηση αποθεμάτων"
 msgid "Moves with every change of the draft; a save names the revision it was made against (If-Match)."
 msgstr "Αλλάζει με κάθε αλλαγή του πρόχειρου· κάθε αποθήκευση δηλώνει την αναθεώρηση πάνω στην οποία έγινε (If-Match)."
 
+msgid "Moves with every change; a save or restore names the revision it was made against (If-Match)."
+msgstr "Αλλάζει με κάθε αλλαγή· κάθε αποθήκευση ή επαναφορά δηλώνει την αναθεώρηση πάνω στην οποία έγινε (If-Match)."
+
 msgid "Multipart child voucher numbers, last create-voucher response, last error envelope, cached POD URL."
 msgstr "Αριθμοί θυγατρικών vouchers πολλαπλών δεμάτων, τελευταία απόκριση δημιουργίας voucher, τελευταίος φάκελος σφάλματος, URL POD σε cache."
 
@@ -9248,6 +9309,15 @@ msgstr "Δεν υπολογίζονται ούτε λαμβάνουν έκπτω
 
 msgid "Never suspend, reactivate or destroy this tenant through admin actions, the platform API or automation."
 msgstr "Να μη γίνεται ποτέ αναστολή, επανενεργοποίηση ή διαγραφή αυτού του καταστήματος μέσω ενεργειών διαχείρισης, του API της πλατφόρμας ή αυτοματισμών."
+
+msgid "Never translate"
+msgstr "Όροι που δεν μεταφράζονται"
+
+msgid "Never-translate terms may not be empty."
+msgstr "Οι όροι που δεν μεταφράζονται δεν μπορούν να είναι κενοί."
+
+msgid "Never-translate terms must be a list of strings."
+msgstr "Οι όροι που δεν μεταφράζονται πρέπει να είναι λίστα κειμένων."
 
 msgid "New"
 msgstr "Νέο"
@@ -11001,6 +11071,9 @@ msgstr "Σε αναμονή υποβολής"
 msgid "Per-customer Usage Limit"
 msgstr "Όριο χρήσης ανά πελάτη"
 
+msgid "Per-language guidance: {lang: {about, tone, avoid, examples}}."
+msgstr "Οδηγίες ανά γλώσσα: {lang: {about, tone, avoid, examples}}."
+
 msgid "Per-promotion breakdown of promotion_discount: one entry per offer that actually took money off, with the coupon code that earned it when there was one. The storefront needs this to tell the shopper WHICH offers applied, and to show a coupon its OWN amount instead of the cart total."
 msgstr "Ανάλυση του promotion_discount ανά προσφορά: μία εγγραφή για κάθε προσφορά που πράγματι μείωσε το ποσό, με τον κωδικό κουπονιού που την ενεργοποίησε, όταν υπήρχε. Το storefront τη χρειάζεται για να δείξει στον αγοραστή ΠΟΙΕΣ προσφορές εφαρμόστηκαν και να εμφανίσει σε κάθε κουπόνι το ΔΙΚΟ του ποσό αντί για το σύνολο του καλαθιού."
 
@@ -12671,6 +12744,10 @@ msgstr "Επαναφέρθηκε"
 msgid "Restored from"
 msgstr "Επαναφορά από"
 
+#, python-format
+msgid "Restored from revision %(revision)s"
+msgstr "Επαναφορά από την αναθεώρηση %(revision)s"
+
 msgid "Restored."
 msgstr "Επαναφέρθηκε."
 
@@ -12877,6 +12954,9 @@ msgstr "Κριτικές"
 
 msgid "Reviews to approve"
 msgstr "Κριτικές προς έγκριση"
+
+msgid "Revision"
+msgstr "Αναθεώρηση"
 
 msgid "Revisions"
 msgstr "Αναθεωρήσεις"
@@ -13952,6 +14032,9 @@ msgstr "Κάποια από όσα χρειάζονται αυτά τα ποσά
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."
 msgstr "Κάποιος ζήτησε επαναφορά του κωδικού πρόσβασης του λογαριασμού προσωπικού σας. Ανοίξτε τον παρακάτω σύνδεσμο για να επιλέξετε νέο. Λειτουργεί μία φορά και λήγει σε %(valid_minutes)s λεπτά."
 
+msgid "Someone else changed the brand guide since you opened it."
+msgstr "Κάποιος άλλος άλλαξε τον οδηγό επωνυμίας αφότου τον άνοιξες."
+
 msgid "Someone else changed this document since you opened it."
 msgstr "Κάποιος άλλος άλλαξε αυτό το έγγραφο αφότου το άνοιξες."
 
@@ -14768,6 +14851,9 @@ msgstr "Καταστήματα"
 
 msgid "Term ended"
 msgstr "Λήξη περιόδου"
+
+msgid "Terms (brand names, product lines) kept verbatim across languages."
+msgstr "Όροι (επωνυμίες, σειρές προϊόντων) που διατηρούνται αυτούσιοι σε όλες τις γλώσσες."
 
 msgid "Test send"
 msgstr "Δοκιμαστική αποστολή"
@@ -15747,6 +15833,9 @@ msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επισ
 msgid "There is no store here."
 msgstr "Δεν υπάρχει κατάστημα εδώ."
 
+msgid "There is no such brand guide version."
+msgstr "Δεν υπάρχει τέτοια έκδοση του οδηγού επωνυμίας."
+
 msgid "There is no such document."
 msgstr "Δεν υπάρχει τέτοιο έγγραφο."
 
@@ -15854,6 +15943,9 @@ msgstr "Η εξαγωγή έχει λήξει."
 
 msgid "This field is required"
 msgstr "Αυτό το πεδίο είναι υποχρεωτικό"
+
+msgid "This field must be text."
+msgstr "Αυτό το πεδίο πρέπει να είναι κείμενο."
 
 msgid "This file cannot be used."
 msgstr "Αυτό το αρχείο δεν μπορεί να χρησιμοποιηθεί."
@@ -16238,6 +16330,9 @@ msgstr "Το token έχει υπερβεί τη μέγιστη διάρκεια 
 msgid "Token hash"
 msgstr "Αποτύπωμα κωδικού"
 
+msgid "Tone is required for every language the store serves."
+msgstr "Ο τόνος είναι υποχρεωτικός για κάθε γλώσσα που υποστηρίζει το κατάστημα."
+
 msgid "Too many failed sign-in attempts. Try again later."
 msgstr "Πάρα πολλές αποτυχημένες προσπάθειες σύνδεσης. Δοκιμάστε ξανά αργότερα."
 
@@ -16547,6 +16642,9 @@ msgstr "Άγνωστη επιφάνεια cache: %(code)s"
 msgid "Unknown carrier"
 msgstr "Άγνωστος μεταφορέας"
 
+msgid "Unknown field."
+msgstr "Άγνωστο πεδίο."
+
 msgid "Unknown gift card code."
 msgstr "Άγνωστος κωδικός δωροκάρτας."
 
@@ -16702,6 +16800,9 @@ msgstr "Ενημέρωση της κατάστασης υπάρχουσας πα
 
 msgid "Update the status of an order"
 msgstr "Ενημέρωση κατάστασης παραγγελίας"
+
+msgid "Updated"
+msgstr "Ενημερώθηκε"
 
 msgid "Updated At"
 msgstr "Ενημερώθηκε στις"
@@ -17599,6 +17700,9 @@ msgstr "Πού χρησιμοποιούνται"
 msgid "Where you looked for a voucher of this order at ACS. Kept on the order."
 msgstr "Πού αναζητήσατε voucher αυτής της παραγγελίας στην ACS. Φυλάσσεται στην παραγγελία."
 
+msgid "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
+msgstr "Αν τα ελληνικά κείμενα απευθύνονται στους πελάτες στον πληθυντικό ευγενείας (εσείς) ή στον ενικό (εσύ)."
+
 msgid "Whether a live promotion waives the shipping cost"
 msgstr "Αν μια ενεργή προσφορά μηδενίζει το κόστος αποστολής"
 
@@ -17898,6 +18002,14 @@ msgstr "Χρησιμοποιήσατε όλες τις δοκιμαστικές 
 
 msgid "You left something behind"
 msgstr "Ξεχάσατε κάτι στο καλάθι σας"
+
+#, python-format
+msgid "You may list at most %(limit)s never-translate terms."
+msgstr "Μπορείτε να καταχωρίσετε το πολύ %(limit)s όρους που δεν μεταφράζονται."
+
+#, python-format
+msgid "You may provide at most %(limit)s examples."
+msgstr "Μπορείτε να προσθέσετε το πολύ %(limit)s παραδείγματα."
 
 msgid "You might also like"
 msgstr "Μπορεί να σας ενδιαφέρουν"
@@ -20522,9 +20634,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "admin/email-templates/"
 #~ msgstr "admin/email-templates/"
-
-#~ msgid "allowed_csp_sources must be a list of strings."
-#~ msgstr "Το allowed_csp_sources πρέπει να είναι λίστα από strings."
 
 #~ msgid "made a 2nd purchase"
 #~ msgstr "έκαναν 2η αγορά"

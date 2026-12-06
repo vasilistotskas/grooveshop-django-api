@@ -2,6 +2,12 @@ from django.urls import path
 
 from builder import media_api, session_api
 from builder.views.assistant import AssistantView
+from builder.views.brand_guide import (
+    BrandGuideHistoryDetailView,
+    BrandGuideHistoryListView,
+    BrandGuideRestoreView,
+    BrandGuideView,
+)
 from builder.views.catalogue import CatalogueView
 from builder.views.documents import (
     CheckpointView,
@@ -190,6 +196,26 @@ urlpatterns = [
         "builder/assistant",
         AssistantView.as_view(),
         name="assistant",
+    ),
+    path(
+        "builder/brand-guide",
+        BrandGuideView.as_view(),
+        name="brand-guide",
+    ),
+    path(
+        "builder/brand-guide/history",
+        BrandGuideHistoryListView.as_view(),
+        name="brand-guide-history",
+    ),
+    path(
+        "builder/brand-guide/history/<int:history_id>",
+        BrandGuideHistoryDetailView.as_view(),
+        name="brand-guide-history-detail",
+    ),
+    path(
+        "builder/brand-guide/history/<int:history_id>/restore",
+        BrandGuideRestoreView.as_view(),
+        name="brand-guide-history-restore",
     ),
     path(
         "builder/link-targets",

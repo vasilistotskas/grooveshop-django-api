@@ -42,8 +42,8 @@ def expected_revision(request: Request) -> int:
     return int(value)
 
 
-def etagged(response: Response, document: BuilderDocument) -> Response:
-    response["ETag"] = f'"{document.draft_revision}"'
+def etagged(response: Response, revision: int) -> Response:
+    response["ETag"] = f'"{revision}"'
     return response
 
 

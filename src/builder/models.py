@@ -30,6 +30,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from parler.models import TranslatableModel, TranslatedFields
+from simple_history.models import HistoricalRecords
 
 from core.models import (
     SoftDeleteManager,
@@ -37,7 +38,11 @@ from core.models import (
     TimeStampMixinModel,
 )
 from core.utils.files import sanitize_filename
-from tenant.staff_actors import StaffActor
+from tenant.staff_actors import (
+    StaffActor,
+    history_user_getter,
+    history_user_setter,
+)
 
 
 class DocumentKind(models.TextChoices):
@@ -707,3 +712,89 @@ class MediaAsset(TranslatableModel, TimeStampMixinModel):
 
     def __str__(self) -> str:
         return self.file.name.rsplit("/", 1)[-1]
+
+
+class FormOfAddress(models.TextChoices):
+    FORMAL = "formal", _("Formal")
+    INFORMAL = "informal", _("Informal")
+
+
+class BrandGuide(TimeStampMixinModel):
+    """The store's brand voice and wording rules, one row per store schema.
+
+    Read by the editor assistant and ``/mcp/admin`` tools so generated copy
+    matches the store's tone, form of address and protected terminology.
+    One row holds every language in ``languages`` so a single history entry
+    versions the whole guide and a restore is atomic. Written only through
+    ``builder.brand_guide``.
+    """
+
+    form_of_address = models.CharField(
+        _("Form of address"),
+        max_length=16,
+        choices=FormOfAddress.choices,
+        default=FormOfAddress.FORMAL,
+        db_default=FormOfAddress.FORMAL,
+        help_text=_(
+            "Whether Greek copy addresses shoppers formally (εσείς) or "
+            "informally (εσύ)."
+        ),
+    )
+    never_translate = models.JSONField(
+        _("Never translate"),
+        default=list,
+        db_default=[],
+        blank=True,
+        help_text=_(
+            "Terms (brand names, product lines) kept verbatim across languages."
+        ),
+    )
+    languages = models.JSONField(
+        _("Languages"),
+        default=dict,
+        db_default={},
+        blank=True,
+        help_text=_(
+            "Per-language guidance: {lang: {about, tone, avoid, examples}}."
+        ),
+    )
+    revision = models.PositiveIntegerField(
+        _("Revision"),
+        default=1,
+        db_default=1,
+        help_text=_(
+            "Moves with every change; a save or restore names the revision "
+            "it was made against (If-Match)."
+        ),
+    )
+    updated_by_staff_id = models.BigIntegerField(
+        _("Updated by (staff)"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Id of the platform staff member who last saved this guide "
+            "(public schema, not a store user). Read it through "
+            "``updated_by_staff``."
+        ),
+    )
+    updated_by_staff = StaffActor()
+
+    history = HistoricalRecords(
+        history_user_id_field=models.BigIntegerField(null=True),
+        history_user_getter=history_user_getter,
+        history_user_setter=history_user_setter,
+    )
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Brand guide")
+        verbose_name_plural = _("Brand guides")
+        constraints = [
+            models.UniqueConstraint(
+                models.Value(1),
+                name="builder_brand_guide_singleton",
+            ),
+        ]
+        indexes = [*TimeStampMixinModel.Meta.indexes]
+
+    def __str__(self) -> str:
+        return f"Brand guide (rev {self.revision})"

@@ -9,6 +9,7 @@ from typing import Any
 
 import requests
 from django.conf import settings
+from django.core import cache as django_cache
 
 from shipping.carrier_http import carrier_session
 from shipping_boxnow.exceptions import (
@@ -17,6 +18,7 @@ from shipping_boxnow.exceptions import (
     BoxNowConfigError,
     BoxNowRetryableError,
 )
+from tenant import credentials as tenant_credentials
 
 logger = logging.getLogger("shipping_boxnow.client")
 
@@ -109,9 +111,7 @@ class BoxNowClient:
         timeout: int | None = None,
         session: requests.Session | None = None,
     ) -> None:
-        from tenant.credentials import box_now_credentials
-
-        creds = box_now_credentials()
+        creds = tenant_credentials.box_now_credentials()
         self.client_id = client_id or creds["client_id"]
         self.client_secret = client_secret or creds["client_secret"]
         self.partner_id = str(partner_id or creds["partner_id"])
@@ -180,10 +180,8 @@ class BoxNowClient:
             BoxNowAuthError: Any other non-200 response: BoxNow refused the
                 credentials.
         """
-        from django.core.cache import cache
-
         if not force_refresh:
-            cached = cache.get(self._token_cache_key)
+            cached = django_cache.cache.get(self._token_cache_key)
             if cached:
                 return cached
 
@@ -240,7 +238,7 @@ class BoxNowClient:
         expires_in: int = data.get("expires_in", 3600)
         ttl = max(expires_in - 60, 60)
 
-        cache.set(self._token_cache_key, token, timeout=ttl)
+        django_cache.cache.set(self._token_cache_key, token, timeout=ttl)
         return token
 
     # ------------------------------------------------------------------
@@ -387,15 +385,13 @@ class BoxNowClient:
         (the tracking poll, the settle sweep) reads it through
         :meth:`rate_limited_for` and waits instead of adding calls.
         """
-        from django.core.cache import cache
-
         wait = min(
             retry_after
             if retry_after is not None
             else float(settings.BOXNOW_RATE_LIMIT_DEFAULT_SECONDS),
             float(settings.BOXNOW_RETRY_AFTER_MAX_SECONDS),
         )
-        cache.set(
+        django_cache.cache.set(
             _RATE_LIMIT_KEY, time.time() + wait, timeout=max(1, ceil(wait))
         )
         return wait
@@ -403,9 +399,7 @@ class BoxNowClient:
     @staticmethod
     def rate_limited_for() -> float | None:
         """Seconds BoxNow still rate-limits this store for, or None."""
-        from django.core.cache import cache
-
-        until = cache.get(_RATE_LIMIT_KEY)
+        until = django_cache.cache.get(_RATE_LIMIT_KEY)
         if until is None:
             return None
         remaining = float(until) - time.time()

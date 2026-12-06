@@ -18,8 +18,11 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
-from django.test import override_settings
+from django.contrib.admin.sites import AdminSite
+from django.contrib.auth import get_user_model
+from django.test import RequestFactory, override_settings
 
+from product.admin.product import ProductAdmin
 from product.factories.product import ProductFactory
 from product.models.product import Product, ProductTranslation
 from product.signals import reindex_products_by_pk
@@ -86,12 +89,6 @@ def test_offline_dispatches_nothing():
 def test_the_admin_action_reindexes_what_it_deactivated():
     """Through the action: it saves each row, so the post_save receiver
     queues the reindex (no explicit helper call is needed)."""
-    from django.contrib.admin.sites import AdminSite
-    from django.contrib.auth import get_user_model
-    from django.test import RequestFactory
-
-    from product.admin.product import ProductAdmin
-
     products = [
         ProductFactory(active=True, num_images=0, num_reviews=0)
         for _ in range(2)

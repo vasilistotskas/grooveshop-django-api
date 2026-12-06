@@ -1,3 +1,5 @@
+from django.contrib.postgres.search import SearchVector
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
@@ -124,8 +126,6 @@ class UserAccountFilter(
             return queryset.filter(birth_date__isnull=True)
 
     def filter_has_social_links(self, queryset, name, value):
-        from django.db.models import Q
-
         social_fields = (
             Q(twitter__gt="")
             | Q(linkedin__gt="")
@@ -142,8 +142,6 @@ class UserAccountFilter(
             return queryset.exclude(social_fields)
 
     def filter_full_name(self, queryset, name, value):
-        from django.contrib.postgres.search import SearchVector
-
         if value:
             return queryset.annotate(
                 full_name_search=SearchVector("first_name", "last_name")

@@ -24,6 +24,7 @@ from product.serializers.favourite import (
     ProductFavouriteSerializer,
     ProductFavouriteWriteSerializer,
 )
+from tenant.features import feature_gates
 from tenant.membership import is_store_staff
 
 serializers_config: SerializersConfig = {
@@ -81,8 +82,6 @@ class ProductFavouriteViewSet(BaseModelViewSet):
     filterset_class = ProductFavouriteFilter
 
     def get_permissions(self):
-        from tenant.features import feature_gates
-
         # Merchant feature gates always fire first (404 when disabled).
         return [
             *(gate() for gate in feature_gates("favourites")),

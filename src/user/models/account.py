@@ -15,6 +15,9 @@ from phonenumber_field.modelfields import PhoneNumberField
 from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.url import WebURLField
 from core.models import TimeStampMixinModel, UUIDModel
+from core.store_settings import store_setting
+from core.utils.image_paths import image_to_media_path
+from tenant.membership import is_platform_identity
 from user.managers.account import UserAccountManager
 from user.models.subscription import UserSubscription
 from user.validators import ExtendedUnicodeUsernameValidator
@@ -252,34 +255,24 @@ class UserAccount(
     # and the admin alike. Platform identities resolve through the role
     # backend (``tenant.auth_backends``) as before.
     def has_perm(self, perm, obj=None):
-        from tenant.membership import is_platform_identity
-
         return is_platform_identity(self) and super().has_perm(perm, obj)
 
     def has_module_perms(self, app_label):
-        from tenant.membership import is_platform_identity
-
         return is_platform_identity(self) and super().has_module_perms(
             app_label
         )
 
     def get_all_permissions(self, obj=None):
-        from tenant.membership import is_platform_identity
-
         if not is_platform_identity(self):
             return set()
         return super().get_all_permissions(obj)
 
     def get_user_permissions(self, obj=None):
-        from tenant.membership import is_platform_identity
-
         if not is_platform_identity(self):
             return set()
         return super().get_user_permissions(obj)
 
     def get_group_permissions(self, obj=None):
-        from tenant.membership import is_platform_identity
-
         if not is_platform_identity(self):
             return set()
         return super().get_group_permissions(obj)
@@ -301,8 +294,6 @@ class UserAccount(
 
     @property
     def loyalty_level(self) -> int:
-        from core.store_settings import store_setting
-
         xp_per_level = store_setting("LOYALTY_XP_PER_LEVEL")
         if xp_per_level <= 0:
             return 1
@@ -318,6 +309,4 @@ class UserAccount(
         # (``media/{schema}/uploads/users/…``). The hardcoded
         # ``media/uploads/users/…`` literal always returned the legacy
         # pre-multi-tenant flat path and 404'd on every tenant.
-        from core.utils.image_paths import image_to_media_path
-
         return image_to_media_path(self.image)

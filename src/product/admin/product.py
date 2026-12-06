@@ -39,6 +39,8 @@ from admin.filters import (
 from admin.responses import hx_redirect
 from core.forms.measurement import MeasurementWidget
 from core.measurement import DistanceUnits, WeightUnits
+from order.models.stock_log import StockLog
+from order.models.stock_reservation import StockReservation
 from product.admin.filters import (
     DiscountStatusFilter,
     PopularityFilter,
@@ -525,9 +527,6 @@ class ProductAdmin(
     def stock_reservation_summary(self, obj):
         """Active reservations + last-7-days stock ops, with a link to
         the full stock-history chart (``stock_history_view``)."""
-        from order.models.stock_log import StockLog
-        from order.models.stock_reservation import StockReservation
-
         now = timezone.now()
 
         active_reservations = StockReservation.objects.active().filter(

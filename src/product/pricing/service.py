@@ -24,7 +24,6 @@ from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING
 
 from django.conf import settings
 from django.db import transaction
@@ -45,10 +44,8 @@ from product.pricing.evaluation import (
     evaluate_reduction,
 )
 from promotion.engine.evaluation import PromotionEngine
+from promotion.models import Promotion
 from promotion.offers import load_price_reducing_promotions
-
-if TYPE_CHECKING:
-    from promotion.models import Promotion
 
 logger = logging.getLogger(__name__)
 

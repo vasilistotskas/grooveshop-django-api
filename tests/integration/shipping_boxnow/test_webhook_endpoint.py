@@ -23,12 +23,14 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from shipping_boxnow.factories import BoxNowShipmentFactory
+from shipping_boxnow.models import BoxNowParcelEvent
 from tenant.models import Tenant
 
 # ---------------------------------------------------------------------------
@@ -120,8 +122,6 @@ def _noop_tenant_context(tenant):
     A pure no-op (like ``_noop_schema``) would leave ``connection.
     tenant`` unset and every credential read empty.
     """
-    from django.db import connection
-
     previous = getattr(connection, "tenant", None)
     # `set_tenant()` keeps `schema_name` in step with `tenant`;
     # assigning the attribute alone strands `schema_name` on this
@@ -270,8 +270,6 @@ class TestWebhookEndpoint:
 
     def test_valid_signature_returns_200_and_creates_event(self):
         """Valid signature with known shipment → 200 + BoxNowParcelEvent."""
-        from shipping_boxnow.models import BoxNowParcelEvent
-
         shipment = BoxNowShipmentFactory(with_parcel=True)
         message_id = f"valid-msg-{shipment.parcel_id}"
         raw = _build_raw_body(
@@ -302,8 +300,6 @@ class TestWebhookEndpoint:
         on a duplicate-key body. The worker must process the signed (first)
         object, not the attacker's unsigned second one (forgery).
         """
-        from shipping_boxnow.models import BoxNowParcelEvent
-
         shipment = BoxNowShipmentFactory(with_parcel=True)
         message_id = f"forge-msg-{shipment.parcel_id}"
 
@@ -360,8 +356,6 @@ class TestWebhookEndpoint:
 
     def test_duplicate_message_id_returns_200_no_duplicate_event(self):
         """Sending the same message_id twice → 200 both times, one event row."""
-        from shipping_boxnow.models import BoxNowParcelEvent
-
         shipment = BoxNowShipmentFactory(with_parcel=True)
         message_id = f"dup-msg-{shipment.parcel_id}"
         raw = _build_raw_body(

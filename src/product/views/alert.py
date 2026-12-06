@@ -18,6 +18,7 @@ from core.api.views import BaseModelViewSet
 from core.utils.i18n import stated_request_language
 from emails import optout
 from emails.registry import registry
+from product import tasks as product_tasks
 from product.alerts import (
     ALERT_EMAIL_TYPES,
     arm_customer_alert,
@@ -27,7 +28,12 @@ from product.models.alert import ProductAlert, ProductAlertKind
 from product.models.product import Product
 from product.serializers.alert import ProductAlertSerializer
 from product.throttles import ProductAlertCreateThrottle
+from tenant.celery import dispatch_on_commit
 from tenant.membership import is_store_staff
+from tenant.permissions import (
+    IsCatalogueEnabled,
+    IsProductAlertsEnabled,
+)
 from user.models.subscription import ConfirmOutcome
 
 serializers_config: SerializersConfig = {
@@ -77,11 +83,6 @@ class ProductAlertViewSet(BaseModelViewSet):
     ordering = ["-created_at"]
 
     def get_permissions(self):
-        from tenant.permissions import (
-            IsCatalogueEnabled,
-            IsProductAlertsEnabled,
-        )
-
         # Merchant feature gates always fire first (404 when disabled).
         gates = [IsCatalogueEnabled(), IsProductAlertsEnabled()]
         if self.action == "create":
@@ -217,12 +218,9 @@ class ProductAlertViewSet(BaseModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        from product.tasks import request_guest_product_alert_task
-        from tenant.celery import dispatch_on_commit
-
         target_price = validated.get("target_price")
         dispatch_on_commit(
-            request_guest_product_alert_task,
+            product_tasks.request_guest_product_alert_task,
             kwargs={
                 "product_id": validated["product"].pk,
                 "kind": validated["kind"],

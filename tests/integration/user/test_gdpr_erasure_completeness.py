@@ -20,12 +20,68 @@ tokens synchronously, broadcasts a force-logout, and answers
 
 from __future__ import annotations
 
-import pytest
-from django.contrib.auth import get_user_model
-from django.db import connection
-from django.utils import timezone
+from datetime import timedelta
+from unittest.mock import patch
 
-from user.services.gdpr import anonymise_and_delete_user
+import pytest
+from allauth.account.models import EmailAddress
+from django.contrib.auth import get_user_model
+from django.db import OperationalError, connection
+from django.utils import timezone
+from djmoney.money import Money
+
+from blog.factories.author import BlogAuthorFactory
+from blog.factories.post import BlogPostFactory
+from blog.models.post import BlogPost
+from cart.factories.cart import CartFactory
+from cart.models import CartAttribution
+from giftcard.factories import GiftCardFactory
+from giftcard.models import GiftCard
+from meta_capi.models import MetaCapiEventLog
+from order import privacy
+from order.enum.attribution import OrderSourceType
+from order.factories import (
+    OrderAttributionFactory,
+    OrderFactory,
+    PaymentTransactionFactory,
+)
+from order.inventory.stock import StockManager
+from order.lifecycle.service import OrderLifecycleService
+from order.models import OrderItem
+from order.models.attribution import OrderAttribution
+from order.models.history import OrderHistory
+from order.models.order import Order
+from order.models.stock_log import StockLog
+from pay_way.factories import PayWayFactory
+from product.factories import ProductFactory
+from promotion.factories.promotion import PromotionFactory
+from promotion.models.redemption import PromotionRedemption
+from search.models import SearchQuery
+from shipping.models import ShippingProvider
+from shipping_acs.enum.shipment_state import AcsShipmentState
+from shipping_acs.factories import (
+    AcsShipmentFactory,
+    AcsTrackingEventFactory,
+)
+from shipping_acs.models import (
+    AcsApiCall,
+    AcsCodPayout,
+    AcsShipment,
+    AcsTrackingEvent,
+)
+from shipping_acs.services import _audit_envelope, _delivery_notes
+from shipping_boxnow.factories import (
+    BoxNowParcelEventFactory,
+    BoxNowShipmentFactory,
+)
+from shipping_boxnow.models import BoxNowShipment
+from shipping_boxnow.models.parcel_event import BoxNowParcelEvent
+from tests.utils.orders import courier_cash_order
+from tests.utils.stripe_refunds import FakeStripeRefunds
+from user.factories.account import UserAccountFactory
+from user.models.data_export import UserDataExport
+from user.services.gdpr import anonymise_and_delete_user, compile_user_data
+from user.tasks import erase_late_carrier_data
 
 User = get_user_model()
 
@@ -42,10 +98,6 @@ def subject(db):
 
 
 def test_an_account_that_authored_a_post_can_be_erased(subject):
-    from blog.factories.author import BlogAuthorFactory
-    from blog.factories.post import BlogPostFactory
-    from blog.models.post import BlogPost
-
     author = BlogAuthorFactory(user=subject)
     post = BlogPostFactory(author=author)
 
@@ -62,8 +114,6 @@ def test_an_account_that_authored_a_post_can_be_erased(subject):
 
 
 def test_search_history_does_not_survive_the_account(subject):
-    from search.models import SearchQuery
-
     SearchQuery.objects.create(
         user=subject,
         query="something they would not want kept",
@@ -82,9 +132,6 @@ def test_search_history_does_not_survive_the_account(subject):
 
 
 def test_promotion_and_giftcard_addresses_are_scrubbed(subject):
-    from giftcard.factories import GiftCardFactory
-    from giftcard.models import GiftCard
-
     card = GiftCardFactory(
         issued_to=subject,
         recipient_email=subject.email,
@@ -103,9 +150,6 @@ def test_promotion_and_giftcard_addresses_are_scrubbed(subject):
 
 
 def test_order_history_keeps_the_row_but_not_the_network_identity(subject):
-    from order.factories.order import OrderFactory
-    from order.models.history import OrderHistory
-
     order = OrderFactory(user=subject)
     entry = OrderHistory.objects.create(
         order=order,
@@ -128,13 +172,6 @@ def test_the_cart_source_goes_with_the_cart_and_the_order_keeps_its_own(
     owns. The order keeps its attribution row, checkout source and cart
     source alike, as the order itself is kept (tax law): erasure does not
     scrub either."""
-    from cart.factories.cart import CartFactory
-    from cart.models import CartAttribution
-    from order.enum.attribution import OrderSourceType
-    from order.factories import OrderAttributionFactory
-    from order.factories.order import OrderFactory
-    from order.models.attribution import OrderAttribution
-
     cart = CartFactory(user=subject, num_cart_items=0)
     CartAttribution.objects.create(
         cart=cart,
@@ -168,7 +205,6 @@ def test_a_failing_purge_is_not_reported_as_a_completed_erasure(
     not — so a failure to remove the subject's email addresses still
     logged "GDPR deletion complete" and returned a tally.
     """
-    from allauth.account.models import EmailAddress
 
     class _Boom(Exception):
         pass
@@ -196,10 +232,6 @@ def test_export_bundles_do_not_outlive_the_account(subject, tmp_path):
     nothing pointing at it; the expiry sweep walks rows, so it would
     never see the file again.
     """
-    from unittest.mock import patch
-
-    from user.models.data_export import UserDataExport
-
     bundle = tmp_path / "export.json"
     bundle.write_text('{"email": "subject@example.gr"}', encoding="utf-8")
     UserDataExport.objects.create(
@@ -228,10 +260,6 @@ def test_a_bundle_that_will_not_delete_aborts_the_whole_erasure(
     idempotent — a file already removed on the failed attempt is simply
     not there the next time.
     """
-    from unittest.mock import patch
-
-    from user.models.data_export import UserDataExport
-
     bundle = tmp_path / "export.json"
     bundle.write_text("{}", encoding="utf-8")
     UserDataExport.objects.create(
@@ -310,27 +338,6 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
     (one restocks a line and refunds its payment, both cancel their
     parcel), and the carriers' records carry what each carrier writes.
     A third order is soft-deleted, as an admin delete leaves it."""
-    from order.factories import OrderFactory, PaymentTransactionFactory
-    from order.inventory.stock import StockManager
-    from order.lifecycle.service import OrderLifecycleService
-    from order.models import OrderItem
-    from order.models.order import Order
-    from pay_way.factories import PayWayFactory
-    from product.factories import ProductFactory
-    from shipping.models import ShippingProvider
-    from shipping_acs.factories import (
-        AcsShipmentFactory,
-        AcsTrackingEventFactory,
-    )
-    from shipping_acs.models import AcsApiCall, AcsCodPayout, AcsShipment
-    from shipping_acs.services import _audit_envelope, _delivery_notes
-    from shipping_boxnow.factories import (
-        BoxNowParcelEventFactory,
-        BoxNowShipmentFactory,
-    )
-    from tests.utils.orders import courier_cash_order
-    from tests.utils.stripe_refunds import FakeStripeRefunds
-
     monkeypatch.setattr("shipping_acs.services.AcsClient", _Couriers())
     monkeypatch.setattr("shipping_boxnow.services.BoxNowClient", _Couriers())
 
@@ -566,8 +573,6 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
 def test_the_billing_of_an_issued_invoice_stays(subject):
     """The counterparty of an invoice issued in timologio is kept with it
     (tax law); the rest of the order is erased."""
-    from order.factories import OrderFactory
-
     order = OrderFactory(
         user=subject,
         billing_vat_id="998877665",
@@ -597,8 +602,6 @@ def test_the_billing_of_an_owed_invoice_stays(
 ):
     """An INVOICE order staff have yet to issue in timologio needs its
     counterparty; a canceled one or a receipt does not."""
-    from order.factories import OrderFactory
-
     order = OrderFactory(
         user=subject,
         document_type=document_type,
@@ -618,14 +621,6 @@ def test_a_guest_order_with_a_verified_address_is_the_subjects(subject):
     """A guest order placed with an address the account verified is the
     subject's, as every other guest record is: erased (and exported). One
     placed with an address the account never proved is not."""
-    from allauth.account.models import EmailAddress
-    from djmoney.money import Money
-
-    from meta_capi.models import MetaCapiEventLog
-    from order.factories import OrderFactory
-    from promotion.factories.promotion import PromotionFactory
-    from promotion.models.redemption import PromotionRedemption
-
     EmailAddress.objects.create(
         user=subject, email=subject.email, verified=True, primary=True
     )
@@ -660,11 +655,6 @@ def test_a_guest_order_under_an_unverified_address_of_the_account_stays(
 ):
     """An address the account holds but never verified may be anyone's:
     a guest order placed with it is neither erased nor exported."""
-    from allauth.account.models import EmailAddress
-
-    from order.factories import OrderFactory
-    from user.services.gdpr import compile_user_data
-
     EmailAddress.objects.create(
         user=subject, email=subject.email, verified=True, primary=True
     )
@@ -691,30 +681,6 @@ def test_carrier_data_that_arrives_later_is_erased_by_the_sweep(subject):
     order on its own (no shipment row was touched). An order nothing was
     written about within ``ERASURE_CARRIER_SWEEP_LOOKBACK_DAYS`` is not
     read."""
-    from datetime import timedelta
-
-    from django.utils import timezone
-
-    from order.factories import OrderFactory
-    from order.models.order import Order
-    from shipping_acs.enum.shipment_state import AcsShipmentState
-    from shipping_acs.factories import (
-        AcsShipmentFactory,
-        AcsTrackingEventFactory,
-    )
-    from shipping_acs.models import (
-        AcsApiCall,
-        AcsCodPayout,
-        AcsShipment,
-        AcsTrackingEvent,
-    )
-    from shipping_boxnow.factories import (
-        BoxNowParcelEventFactory,
-        BoxNowShipmentFactory,
-    )
-    from shipping_boxnow.models import BoxNowShipment
-    from shipping_boxnow.models.parcel_event import BoxNowParcelEvent
-    from user.tasks import erase_late_carrier_data
 
     def acs_shipment(voucher, **metadata):
         return AcsShipmentFactory(
@@ -790,10 +756,6 @@ def test_a_canceled_owed_invoice_loses_its_billing_at_the_sweep(subject):
     """An INVOICE order erased while an invoice was owed keeps its
     counterparty; once the order is canceled no invoice is owed, and the
     next sweep clears it."""
-    from order.factories import OrderFactory
-    from order.models.order import Order
-    from user.tasks import erase_late_carrier_data
-
     order = OrderFactory(
         user=subject,
         document_type="INVOICE",
@@ -818,15 +780,6 @@ def test_finishing_an_earlier_erasure_stamps_only_what_it_cleared(
     is rolled back (its carrier records and history stay as they were, to
     be cleared with it next time) and left unstamped, and the next batch
     still runs."""
-    from django.db import OperationalError
-
-    from order import privacy
-    from order.factories import OrderFactory
-    from order.models.history import OrderHistory
-    from shipping_acs.factories import (
-        AcsShipmentFactory,
-        AcsTrackingEventFactory,
-    )
 
     def old_way(voucher):
         order = OrderFactory(
@@ -869,11 +822,6 @@ def test_finishing_an_earlier_erasure_stamps_only_what_it_cleared(
 def test_a_namesake_keeps_their_acs_calls(subject):
     """ACS calls are found by the subject's own vouchers, never by a name
     or a phone: another customer with the same name keeps theirs."""
-    from order.factories import OrderFactory
-    from shipping_acs.factories import AcsShipmentFactory
-    from shipping_acs.models import AcsApiCall
-    from user.factories.account import UserAccountFactory
-
     order = OrderFactory(
         user=subject, first_name="Γιώργος", last_name="Παπαδόπουλος"
     )
@@ -914,9 +862,6 @@ def test_a_namesake_keeps_their_acs_calls(subject):
 def test_an_order_whose_voucher_was_never_minted_is_erased(subject):
     """A shipment with no voucher yet (``voucher_no`` is ``None``) is part
     of the erasure like any other, and stops nothing."""
-    from order.factories import OrderFactory
-    from shipping_acs.factories import AcsShipmentFactory
-
     order = OrderFactory(user=subject, first_name="Ζηνοβία")
     shipment = AcsShipmentFactory(
         order=order,
@@ -938,20 +883,6 @@ def test_an_order_erased_the_old_way_is_finished_by_the_next_sweep(subject):
     the cancel reason, the reason's copies, the email addresses in its
     history, and its carrier records, in the same run. A stamped order is
     not matched again."""
-    from datetime import timedelta
-
-    from order.factories import OrderFactory
-    from order.inventory.stock import StockManager
-    from order.models.history import OrderHistory
-    from order.models.order import Order
-    from order.models.stock_log import StockLog
-    from product.factories import ProductFactory
-    from shipping_acs.factories import (
-        AcsShipmentFactory,
-        AcsTrackingEventFactory,
-    )
-    from user.tasks import erase_late_carrier_data
-
     reason = "Μετακομίζω στη Λάρισα οριστικά"
     order = OrderFactory(
         user=None,

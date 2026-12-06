@@ -15,6 +15,7 @@ import logging
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import NotFound
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -25,8 +26,10 @@ from core.api.permissions import (
 )
 from shipping.api_errors import unanswered
 from shipping.exceptions import CarrierUnavailableError
+from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.serializers import BoxNowShipmentSerializer
+from shipping_boxnow.services import BoxNowService
 
 logger = logging.getLogger(__name__)
 
@@ -66,15 +69,11 @@ class BoxNowLabelView(APIView):
     )
     def get(self, request: Request, parcel_id: str) -> FileResponse:
         """Return the label PDF for ``parcel_id``."""
-        from shipping_boxnow.services import BoxNowService
-
         try:
             shipment = BoxNowShipment.objects.select_related("order").get(
                 parcel_id=parcel_id
             )
         except BoxNowShipment.DoesNotExist:
-            from rest_framework.exceptions import NotFound
-
             raise NotFound(
                 f"No shipment found with parcel ID {parcel_id!r}.",
                 code="shipment_not_found",
@@ -133,16 +132,11 @@ class BoxNowCancelView(APIView):
     )
     def post(self, request: Request, parcel_id: str) -> Response:
         """Cancel the parcel identified by ``parcel_id``."""
-        from shipping_boxnow.exceptions import BoxNowAPIError
-        from shipping_boxnow.services import BoxNowService
-
         try:
             shipment = BoxNowShipment.objects.select_related("order").get(
                 parcel_id=parcel_id
             )
         except BoxNowShipment.DoesNotExist:
-            from rest_framework.exceptions import NotFound
-
             raise NotFound(
                 f"No shipment found with parcel ID {parcel_id!r}.",
                 code="shipment_not_found",

@@ -27,12 +27,15 @@ from unittest.mock import patch
 import pytest
 from django.contrib.admin import helpers
 from django.contrib.admin.sites import AdminSite
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.db.models.signals import post_save
 from django.test import RequestFactory
+from django.urls import reverse
 
 from product.admin.product import ProductAdmin
 from product.factories.product import ProductFactory
 from product.models.product import Product
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -45,16 +48,12 @@ def product_admin():
 @pytest.fixture
 def operator(db):
     """A real user: the admin actions check model permissions."""
-    from user.factories.account import UserAccountFactory
-
     return UserAccountFactory(num_addresses=0, is_staff=True, is_superuser=True)
 
 
 def _with_messages(request):
     """`duplicate_product_row` uses the module-level `messages` API,
     which needs a storage backend the RequestFactory does not attach."""
-    from django.contrib.messages.storage.fallback import FallbackStorage
-
     request.session = getattr(request, "session", {})
     request._messages = FallbackStorage(request)
     return request
@@ -187,8 +186,6 @@ def test_clearing_a_discount_also_fires(
 
 
 def test_the_discount_page_renders_for_the_selection(client, operator):
-    from django.urls import reverse
-
     chosen = _make_product(active=True)
     _make_product(active=False)
     client.force_login(

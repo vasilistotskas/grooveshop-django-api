@@ -51,6 +51,7 @@ from emails.models import EmailOptOut
 from loyalty.enum import TransactionType
 from loyalty.models.transaction import PointsTransaction
 from loyalty.services import LoyaltyService
+from order.models import Order
 from tenant.deletion import PublicSchemaDeletionMixin
 from tenant.membership import is_platform_superuser
 from tenant.models import UserTenantMembership
@@ -60,7 +61,10 @@ from user.models import UserAccount
 from user.models.address import UserAddress
 from user.models.data_export import UserDataExport
 from user.models.subscription import SubscriptionTopic, UserSubscription
-from user.services.subscription import opt_out_of_marketing
+from user.services.subscription import (
+    dispatch_confirmation,
+    opt_out_of_marketing,
+)
 
 admin.site.unregister(Group)
 
@@ -289,8 +293,6 @@ class CustomerOrderDatasetAdmin(RelatedDatasetAdmin):
 
 
 class CustomerOrderDataset(BaseDataset):
-    from order.models import Order
-
     model = Order
     model_admin = CustomerOrderDatasetAdmin
     title = _("Orders")
@@ -1213,8 +1215,6 @@ class UserSubscriptionAdmin(BaseModelAdmin):
         # PENDING rows only: a fresh link (the old one stops working)
         # and its email. Nothing here makes a row ACTIVE — only the
         # subscriber's click does.
-        from user.services.subscription import dispatch_confirmation
-
         sent = 0
         with transaction.atomic():
             for subscription in _locked(queryset).filter(

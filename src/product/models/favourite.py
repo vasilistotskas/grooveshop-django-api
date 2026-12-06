@@ -1,6 +1,6 @@
 from django.contrib.postgres.indexes import BTreeIndex
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import IntegrityError, models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
@@ -47,8 +47,6 @@ class ProductFavourite(TimeStampMixinModel, UUIDModel):
         return f"{self.user.email} - {product_name}"
 
     def save(self, *args, **kwargs):
-        from django.db import IntegrityError
-
         try:
             super().save(*args, **kwargs)
         except IntegrityError:

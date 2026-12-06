@@ -33,6 +33,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from shipping_boxnow import tasks as boxnow_tasks
+from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.serializers import (
     BoxNowWebhookEnvelopeSerializer,
     BoxNowWebhookResponseSerializer,
@@ -43,6 +45,8 @@ from shipping_boxnow.webhook import (
     validate_envelope,
     verify_signature,
 )
+from tenant import credentials as tenant_credentials
+from tenant.models import Tenant
 
 logger = logging.getLogger("shipping_boxnow.webhook")
 
@@ -63,9 +67,6 @@ def _resolve_tenant_for_parcel(parcel_id: str):
     """
     if not parcel_id:
         return None
-
-    from shipping_boxnow.models import BoxNowShipment
-    from tenant.models import Tenant
 
     # Skip suspended tenants — mirrors the Viva webhook resolver;
     # BoxNow retries will resolve once the operator reactivates.
@@ -230,10 +231,10 @@ class BoxNowWebhookView(APIView):
         # ------------------------------------------------------------------ #
         # 7. Verify signature inside the tenant schema (per-tenant secret).   #
         # ------------------------------------------------------------------ #
-        from tenant.credentials import box_now_credentials
-
         with tenant_context(tenant):
-            secret: str = box_now_credentials()["webhook_secret"]
+            secret: str = tenant_credentials.box_now_credentials()[
+                "webhook_secret"
+            ]
 
         if not secret:
             logger.error(
@@ -282,9 +283,7 @@ class BoxNowWebhookView(APIView):
         # 8. Dispatch to Celery with the resolved tenant schema header.       #
         # ------------------------------------------------------------------ #
         try:
-            from shipping_boxnow.tasks import process_boxnow_webhook_event
-
-            process_boxnow_webhook_event.apply_async(
+            boxnow_tasks.process_boxnow_webhook_event.apply_async(
                 args=[envelope],
                 headers={"_schema_name": tenant_schema},
             )

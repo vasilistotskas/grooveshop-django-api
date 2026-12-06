@@ -6,7 +6,7 @@ if never confirmed."""
 from __future__ import annotations
 
 from datetime import timedelta
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -17,7 +17,10 @@ from user.factories.account import UserAccountFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
 from user.services.subscription import claim_guest_subscriptions
-from user.tasks import purge_unconfirmed_guest_subscriptions
+from user.tasks import (
+    purge_unconfirmed_guest_subscriptions,
+    send_subscription_confirmation_email_task,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -209,10 +212,6 @@ class TestConfirmationRetry:
     def test_a_failed_send_is_retried_three_times_five_minutes_apart(
         self, topic
     ):
-        from unittest.mock import patch
-
-        from user.tasks import send_subscription_confirmation_email_task
-
         row = UserSubscription(topic=topic, email="retry@example.com")
         row.arm_confirmation()
         row.save()

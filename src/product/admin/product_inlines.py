@@ -10,6 +10,7 @@ from admin.base import (
 from admin.displays import (
     format_dt,
 )
+from order.models.stock_reservation import StockReservation
 from product.admin.variants import STOCK_RESERVATION_STATUS_VARIANT
 from product.models.highlight import ProductHighlight
 from product.models.image import ProductImage
@@ -98,8 +99,6 @@ class ProductPriceSpellInline(TabularInline):
 
 class StockReservationInline(TabularInline):
     """Display active stock reservations for this product."""
-
-    from order.models.stock_reservation import StockReservation
 
     model = StockReservation
     extra = 0

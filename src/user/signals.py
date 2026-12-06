@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import TYPE_CHECKING
 
 from allauth.account.models import EmailAddress
 from allauth.account.signals import (
@@ -13,6 +12,7 @@ from allauth.account.signals import (
     password_reset,
     user_signed_up,
 )
+from allauth.socialaccount.models import SocialLogin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import (
     user_logged_in,
@@ -21,12 +21,15 @@ from django.contrib.auth.signals import (
 )
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from knox.models import get_token_model
 
+from tenant.celery import dispatch_on_commit
+from user import tasks
 from user.models.subscription import SubscriptionTopic, UserSubscription
-from user.services.subscription import claim_guest_subscriptions
-
-if TYPE_CHECKING:  # pragma: no cover
-    from allauth.socialaccount.models import SocialLogin
+from user.services.subscription import (
+    claim_guest_subscriptions,
+    subscribe_account,
+)
 
 User = get_user_model()
 
@@ -102,8 +105,6 @@ def log_auth_logout(sender, request, user, **kwargs):
 
 def _revoke_knox_tokens(user) -> int:
     """Delete all Knox tokens for *user* and return the count removed."""
-    from knox.models import get_token_model
-
     result = get_token_model().objects.filter(user=user).delete()
     return result[0]
 
@@ -117,10 +118,7 @@ def _broadcast_force_logout(user) -> None:
     already revoked by the caller. ``dispatch_on_commit`` pins the schema
     active now, which the task's group name is built from.
     """
-    from tenant.celery import dispatch_on_commit
-    from user.tasks import push_force_logout
-
-    dispatch_on_commit(push_force_logout, [user.pk, time.time()])
+    dispatch_on_commit(tasks.push_force_logout, [user.pk, time.time()])
 
 
 @receiver(
@@ -220,11 +218,8 @@ def populate_profile(
         # always read the new user row.  (Social signups run inside an
         # atomic block; firing bare .delay() risks the task reading before
         # the INSERT is visible to the Celery worker's DB connection.)
-        from tenant.celery import dispatch_on_commit
-        from user.tasks import download_social_avatar_task
-
         dispatch_on_commit(
-            download_social_avatar_task,
+            tasks.download_social_avatar_task,
             kwargs={"user_id": user.pk, "picture_url": picture_url},
         )
 
@@ -243,8 +238,6 @@ def create_default_subscriptions(sender, instance, created, **kwargs):
     from the account's preferences or the storefront newsletter form.
     """
     if created:
-        from user.services.subscription import subscribe_account
-
         default_topics = SubscriptionTopic.objects.filter(
             is_active=True,
             is_default=True,

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db import models
 from django.db.models import Count
@@ -11,9 +11,7 @@ from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
-
-if TYPE_CHECKING:
-    from typing import Self
+lazy from product.models.product import Product
 
 # A product's display order: the main image first, then ``sort_order``.
 ORDERED_IMAGES = ("-is_main", "sort_order", "id")
@@ -77,17 +75,11 @@ class ProductImageQuerySet(TranslatableOptimizedQuerySet):
         return self.order_by("sort_order", "created_at")
 
     def get_products_needing_images(self, max_images=5):
-        from product.models.product import Product
-
         return Product.objects.annotate(image_count=Count("images")).filter(
             image_count__lt=max_images
         )
 
     def get_products_without_main_image(self):
-        from django.db.models import Count
-
-        from product.models.product import Product
-
         products_with_main_ids = set(
             self.main_images().values_list("product", flat=True)
         )

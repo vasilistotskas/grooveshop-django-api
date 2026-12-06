@@ -113,7 +113,7 @@ def test_shipment_label_404_until_boxnow_assigns_the_parcel():
 
     with (
         patch("shipping_boxnow.services.BoxNowClient") as boxnow_client,
-        patch("shipping_boxnow.services.cache") as label_cache,
+        patch("shipping_boxnow.services.django_cache.cache") as label_cache,
     ):
         response = _get_label(order)
 

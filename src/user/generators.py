@@ -1,14 +1,11 @@
 from __future__ import annotations
 
 import hashlib
-import importlib
 import random
-from typing import TYPE_CHECKING
 
 from django.conf import settings
 
-if TYPE_CHECKING:
-    from user.models.account import UserAccount
+lazy from user.models.account import UserAccount
 
 
 class UserNameGenerator:
@@ -163,10 +160,6 @@ class UserNameGenerator:
             >>> UserNameGenerator.generate_username("user@example.com")
             'QuickFox#a1b2c3d4'
         """
-        user_account_model: type[UserAccount] = importlib.import_module(
-            "user.models.account"
-        ).UserAccount
-
         for _attempt in range(max_attempts):
             adjective = random.choice(UserNameGenerator.ADJECTIVES)
             noun = random.choice(UserNameGenerator.NOUNS)
@@ -176,9 +169,7 @@ class UserNameGenerator:
 
             if (
                 len(username) <= max_length
-                and not user_account_model.objects.filter(
-                    username=username
-                ).exists()
+                and not UserAccount.objects.filter(username=username).exists()
             ):
                 return username
 

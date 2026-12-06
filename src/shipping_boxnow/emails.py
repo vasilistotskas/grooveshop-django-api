@@ -8,7 +8,7 @@ send.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
@@ -16,11 +16,9 @@ from django.utils.translation import gettext_noop
 from emails.gates import CarrierGate
 from emails.types import RenderEnv
 from order.emails import shipment_email
+from order.models import Order
 from order.storefront_links import order_page_url
 from shipping_boxnow.models import BoxNowLocker, BoxNowShipment
-
-if TYPE_CHECKING:
-    from order.models import Order
 
 
 def _parcel_at_locker(

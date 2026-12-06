@@ -481,7 +481,6 @@ ignore = [
 "{src,tests/unit,tests/integration}/search/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/shipping/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/shipping_acs/**" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/shipping_boxnow/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/tenant/**" = ["PLC0415"]
 "{src,tests/unit,tests/integration}/user/**" = ["PLC0415"]
 # Shared files no app owns: the final django#595 PR converts them and

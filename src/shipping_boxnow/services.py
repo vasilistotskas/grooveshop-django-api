@@ -4,27 +4,50 @@ import io
 import logging
 import time
 import zipfile
+from collections.abc import Iterable
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
-from typing import TYPE_CHECKING, Any, NamedTuple, NoReturn
+from typing import Any, NamedTuple, NoReturn
 
 from django.conf import settings
+from django.core import cache as django_cache
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from core.cache.invalidation import mark_model_stale
 from core.db.locks import LockWaitRanOut
+from emails import sender as email_sender
+from notification.enum import (
+    NotificationCategoryEnum,
+    NotificationKindEnum,
+    NotificationPriorityEnum,
+    NotificationTypeEnum,
+)
+from notification.services import create_user_notification
+from order.exceptions import InvalidStatusTransitionError
+from order.lifecycle.service import OrderLifecycleService
+from order.models.history import OrderHistory
+from order.models.order import Order
+from order.payments.service import PaymentSettlementService
+from order.signals import order_paid
+from order.storefront_links import account_order_path
+from shipping import alerts as shipping_alerts
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
 )
 from shipping.locks import lock_with_order
-from shipping.services import DELIVERY_NOTES_MAX_LEN
+from shipping.services import DELIVERY_NOTES_MAX_LEN, sanitize_delivery_notes
+from shipping_boxnow import catalogue as boxnow_catalogue
 from shipping_boxnow.client import BoxNowClient
-from shipping_boxnow.enum import BoxNowParcelState, BoxNowPaymentMode
+from shipping_boxnow.enum import (
+    BoxNowLockerType,
+    BoxNowParcelState,
+    BoxNowPaymentMode,
+)
 from shipping_boxnow.exceptions import (
     BoxNowAPIError,
     BoxNowAuthError,
@@ -40,11 +63,9 @@ from shipping_boxnow.models import (
     BoxNowParcelEvent,
     BoxNowShipment,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-    from order.models.order import Order
+from tenant import celery as tenant_celery
+from tenant import credentials as tenant_credentials
+lazy from shipping_boxnow import tasks as boxnow_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -283,9 +304,7 @@ REQUIRED_TENANT_FIELDS = (
 
 def missing_credentials() -> list[str]:
     """The required ``Tenant.box_now_*`` fields the active tenant left empty."""
-    from tenant.credentials import box_now_credentials
-
-    creds = box_now_credentials()
+    creds = tenant_credentials.box_now_credentials()
     return [field for field, key in REQUIRED_TENANT_FIELDS if not creds[key]]
 
 
@@ -501,14 +520,9 @@ class BoxNowService:
             shipment.save(update_fields=update_fields)
 
         # ---- Phase 2: API call (no transaction, no lock) -----------------
-        from tenant.credentials import (
-            box_now_credentials,
-            tenant_site_name,
-        )
-
-        bn_creds = box_now_credentials()
+        bn_creds = tenant_credentials.box_now_credentials()
         notify_phone = bn_creds["notify_phone"]
-        site_name = tenant_site_name() or "GrooveShop"
+        site_name = tenant_credentials.tenant_site_name() or "GrooveShop"
         warehouse_id = str(bn_creds["warehouse_id"])
         amount_due = getattr(order, "amount_due", None)
         invoice_value = str(amount_due.amount) if amount_due else "0.00"
@@ -516,10 +530,10 @@ class BoxNowService:
         # BoxNow API §3.4 — BoxNow sends us the success-notification +
         # PDF label here. The customer gets BoxNow's own customer-facing
         # notifications via ``destination.contactEmail`` / ``contactNumber``.
-        from emails.sender import from_address
-        from tenant.credentials import tenant_contact_email
-
-        partner_notify_email = tenant_contact_email() or from_address()
+        partner_notify_email = (
+            tenant_credentials.tenant_contact_email()
+            or email_sender.from_address()
+        )
 
         # BoxNow P408 rejects ``amountToBeCollected`` outside (0, 5000).
         # For PREPAID parcels the courier shouldn't collect anything;
@@ -562,8 +576,6 @@ class BoxNowService:
         # on the floor between Django and the carrier (reported by the
         # site owner 2026-05-16). Shared helper trims + caps to keep
         # the partner-portal box readable.
-        from shipping.services import sanitize_delivery_notes
-
         payload: dict[str, Any] = {
             "orderNumber": _order_number(order.id),
             "description": sanitize_delivery_notes(order.customer_notes),
@@ -797,17 +809,13 @@ class BoxNowService:
         the same way until the credentials are fixed, and each settles by
         itself afterwards.
         """
-        from django.core.cache import cache
-
-        from shipping.alerts import alert_admins_shipment_creation_failed
-
-        if not cache.add(
+        if not django_cache.cache.add(
             "boxnow:settle:credentials_refused",
             True,
             timeout=settings.BOXNOW_CREDENTIALS_ALERT_INTERVAL_SECONDS,
         ):
             return
-        alert_admins_shipment_creation_failed(
+        shipping_alerts.alert_admins_shipment_creation_failed(
             order_id=order_id,
             carrier="BoxNow",
             error=(
@@ -836,9 +844,6 @@ class BoxNowService:
         creation-failed email: nothing is to be created, and its remedy
         ("Create BoxNow parcel now") is the wrong one here.
         """
-        from order.models.history import OrderHistory
-        from order.models.order import Order
-
         why = "refunded in full" if refunded_in_full else "canceled"
         logger.error(
             "BoxNow did not cancel the parcel of %s order %s: %s",
@@ -972,8 +977,6 @@ class BoxNowService:
         canceled because its payment was refunded in full: a refund that
         fails or is reversed makes the order payable again, and nothing
         creates its parcel then but staff."""
-        from order.models.history import OrderHistory
-
         OrderHistory.log_note(
             order=order,
             note=(
@@ -1018,8 +1021,6 @@ class BoxNowService:
     def _settle_for_a_live_order(cls, shipment: BoxNowShipment) -> str:
         """The live-order half of :meth:`settle_uncertain_creation`; the
         caller holds the creation claim."""
-        from shipping.alerts import alert_admins_shipment_creation_failed
-
         order = shipment.order
         try:
             live = cls._live_parcels_at_boxnow(order.id)
@@ -1031,7 +1032,7 @@ class BoxNowService:
         except BoxNowAPIError as exc:
             # A refusal would be the same on every run: staff now.
             cls._end_uncertainty(shipment.pk)
-            alert_admins_shipment_creation_failed(
+            shipping_alerts.alert_admins_shipment_creation_failed(
                 order_id=order.id,
                 carrier="BoxNow",
                 error=(
@@ -1087,7 +1088,7 @@ class BoxNowService:
         match live:
             case []:
                 if not told:
-                    alert_admins_shipment_creation_failed(
+                    shipping_alerts.alert_admins_shipment_creation_failed(
                         order_id=order.id,
                         carrier="BoxNow",
                         error=(
@@ -1105,7 +1106,7 @@ class BoxNowService:
                 listed = ", ".join(
                     f"{parcel.parcel_id} ({parcel.state})" for parcel in live
                 )
-                alert_admins_shipment_creation_failed(
+                shipping_alerts.alert_admins_shipment_creation_failed(
                     order_id=order.id,
                     carrier="BoxNow",
                     error=(
@@ -2357,8 +2358,6 @@ class BoxNowService:
         # signed-content fingerprint (a replay under a forged/new id keeps
         # the same signed ``data``, so it collides here even though the id
         # differs).
-        from django.db.models import Q
-
         dedup = Q(webhook_message_id=message_id)
         if data_fingerprint:
             dedup |= Q(data_fingerprint=data_fingerprint)
@@ -2527,11 +2526,6 @@ class BoxNowService:
             # class of bug as ACS order 47 — see project memory
             # ``project_shipping_dispatch_on_commit``).
             if mapped_state == BoxNowParcelState.FINAL_DESTINATION:
-                from shipping_boxnow.tasks import (
-                    boxnow_send_arrival_notification,
-                )
-                from tenant.celery import dispatch_on_commit
-
                 # Deferred to on_commit — we're inside ``transaction.atomic``
                 # and Celery dispatched mid-transaction can deliver to a
                 # worker that races the COMMIT, causing
@@ -2539,7 +2533,9 @@ class BoxNowService:
                 # at registration for the same reason it is everywhere
                 # else: this webhook loops over tenants, so by the time the
                 # hook fires the connection may be on another one.
-                dispatch_on_commit(boxnow_send_arrival_notification, [event.id])
+                tenant_celery.dispatch_on_commit(
+                    boxnow_tasks.boxnow_send_arrival_notification, [event.id]
+                )
 
             # --- Inline WebSocket notification on parcel delivery ---------
             # No email here — the customer already gets order-status emails
@@ -2570,17 +2566,6 @@ class BoxNowService:
             return
 
         try:
-            from notification.enum import (
-                NotificationCategoryEnum,
-                NotificationKindEnum,
-                NotificationPriorityEnum,
-                NotificationTypeEnum,
-            )
-            from notification.services import (
-                create_user_notification,
-            )
-            from order.storefront_links import account_order_path
-
             translations = {
                 "el": {
                     "title": "Το πακέτο παραλήφθηκε",
@@ -2833,13 +2818,9 @@ class BoxNowService:
             cls._apply_order_status_transition(locked, mapped_state)
 
             if mapped_state == BoxNowParcelState.FINAL_DESTINATION:
-                from shipping_boxnow.tasks import (
-                    boxnow_send_arrival_notification,
-                )
-                from tenant.celery import dispatch_on_commit
-
-                dispatch_on_commit(
-                    boxnow_send_arrival_notification, [new_event.id]
+                tenant_celery.dispatch_on_commit(
+                    boxnow_tasks.boxnow_send_arrival_notification,
+                    [new_event.id],
                 )
             elif mapped_state == BoxNowParcelState.DELIVERED:
                 cls._dispatch_delivered_notification(locked)
@@ -3054,10 +3035,8 @@ class BoxNowService:
         # A locker created or reactivated here has no sizes until the
         # catalogue names it: the store's last catalogue may already, so
         # the order a resync runs for is not refused until the next run.
-        from shipping_boxnow.catalogue import apply_remembered_catalogues
-
         try:
-            apply_remembered_catalogues()
+            boxnow_catalogue.apply_remembered_catalogues()
         except LockWaitRanOut:
             # The absences above are committed: a task retry would run
             # the sync again and count them twice. The hourly catalogue
@@ -3233,10 +3212,6 @@ class BoxNowService:
             mapped_state: The ``BoxNowParcelState`` (or raw string for
                           unknown events).
         """
-        # Lazy imports avoid circular dependencies at startup.
-        from order.exceptions import InvalidStatusTransitionError
-        from order.lifecycle.service import OrderLifecycleService
-
         order: Order = shipment.order
         current_status: str = order.status
 
@@ -3383,9 +3358,6 @@ class BoxNowService:
         Meta CAPI Purchase dispatch runs (COD orders are past the
         PENDING → PROCESSING transition that normally emits it).
         """
-        from order.payments.service import PaymentSettlementService
-        from order.signals import order_paid
-
         order = shipment.order
         # The status flip and the ledger row are one atomic step under the
         # order lock (``settle_cod_payment``); ``order_paid`` is only sent
@@ -3413,12 +3385,8 @@ class BoxNowService:
         rationale — same UX guarantee for COD shoppers on the BoxNow
         path.
         """
-        from order.exceptions import InvalidStatusTransitionError
-        from order.lifecycle.service import OrderLifecycleService
-        from order.models.order import Order as _Order
-
         current_status = (
-            _Order.objects.filter(pk=order.pk)
+            Order.objects.filter(pk=order.pk)
             .values_list("status", flat=True)
             .first()
         )
@@ -3444,8 +3412,6 @@ class BoxNowService:
         BoxNow field names use camelCase; we map them to our snake_case
         columns here so ``sync_lockers`` stays readable.
         """
-        from shipping_boxnow.enum import BoxNowLockerType
-
         raw_type = dest.get("locationType", "apm")
         try:
             locker_type = BoxNowLockerType(raw_type)

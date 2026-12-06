@@ -12,24 +12,33 @@ BoxNow leg.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.db import connection
 from django.urls import reverse
 from extra_settings.models import Setting
+from measurement.measures import Distance
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from country.factories import CountryFactory
+from order.enum.status import PaymentStatus
+from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
+from shipping.models import ShippingProvider
+from shipping_boxnow.enum import BoxNowCompartmentSize
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
+from shipping_boxnow.enum.payment_mode import BoxNowPaymentMode
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowShipment
+from shipping_boxnow.services import BoxNowService
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
@@ -56,8 +65,6 @@ class TestOrderCreateWithBoxNow(APITestCase):
         # Tests that exercise the box_now_locker path need to flip it
         # on. ``boxnow`` is auto-seeded by ``shipping/migrations/
         # 0002_seed_providers.py``.
-        from shipping.models import ShippingProvider
-
         ShippingProvider.objects.filter(code="boxnow").update(is_active=True)
 
         # These tests run outside any tenant context (public schema),
@@ -167,10 +174,6 @@ class TestOrderCreateWithBoxNow(APITestCase):
         the real carrier adapter, a BoxNow pickup_point order needs one
         bound, same as the live checkout flow does.
         """
-        from types import SimpleNamespace
-
-        from django.db import connection
-
         previous = getattr(connection, "tenant", None)
         connection.tenant = SimpleNamespace(
             schema_name="test-boxnow-tenant",
@@ -209,8 +212,6 @@ class TestOrderCreateWithBoxNow(APITestCase):
         assert response.status_code == status.HTTP_201_CREATED, (
             f"Unexpected response: {response.json()}"
         )
-
-        from order.models.order import Order
 
         order = Order.objects.latest("id")
         assert order.shipping_provider is not None
@@ -252,9 +253,6 @@ class TestOrderCreateWithBoxNow(APITestCase):
         assert response.status_code == status.HTTP_201_CREATED, (
             f"Unexpected response: {response.json()}"
         )
-
-        from order.models.order import Order
-        from shipping_boxnow.enum.payment_mode import BoxNowPaymentMode
 
         order = Order.objects.latest("id")
         shipment = BoxNowShipment.objects.get(order=order)
@@ -347,8 +345,6 @@ class TestOrderCreateWithBoxNow(APITestCase):
         the request is otherwise valid — defends against a stale
         frontend cache that still surfaces the option after admin
         hides it."""
-        from shipping.models import ShippingProvider
-
         ShippingProvider.objects.filter(code="boxnow").update(is_active=False)
 
         mock_validate_cart.return_value = {
@@ -370,8 +366,6 @@ class TestOrderCreateWithBoxNow(APITestCase):
         assert "shipping" in body_str or "unavailable" in body_str
 
     def _measure_product(self, length, width, height):
-        from measurement.measures import Distance
-
         self.product.length = Distance(cm=length)
         self.product.width = Distance(cm=width)
         self.product.height = Distance(cm=height)
@@ -440,11 +434,6 @@ class TestOrderCreateWithBoxNow(APITestCase):
         assert response.status_code == status.HTTP_201_CREATED, (
             f"Unexpected response: {response.json()}"
         )
-        from order.enum.status import PaymentStatus
-        from order.models.order import Order
-        from shipping_boxnow.enum import BoxNowCompartmentSize
-        from shipping_boxnow.services import BoxNowService
-
         order = Order.objects.latest("id")
         shipment = BoxNowShipment.objects.get(order=order)
         assert shipment.compartment_size == BoxNowCompartmentSize.MEDIUM
@@ -522,8 +511,6 @@ class TestOrderCreateWithBoxNow(APITestCase):
     def test_a_locker_without_the_orders_size_is_refused(
         self, mock_validate_address, mock_validate_cart
     ):
-        from order.models.order import Order
-
         # The cart carries no dimensions: the store's default size, medium.
         _default_size(2)
         small_and_large = BoxNowLockerFactory(

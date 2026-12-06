@@ -9,10 +9,11 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
+from celery.exceptions import Retry
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
-from shipping_boxnow.exceptions import BoxNowAPIError
+from shipping_boxnow.exceptions import BoxNowAPIError, BoxNowRetryableError
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 
@@ -54,10 +55,6 @@ class TestCreateBoxNowShipmentTask:
         drives the loop to the cap and the order_not_found return
         path executes.
         """
-        from unittest.mock import patch
-
-        from celery.exceptions import Retry
-
         retry_count = [0]
 
         def fake_retry(*_args, **_kwargs):
@@ -110,10 +107,6 @@ class TestCreateBoxNowShipmentTask:
         autoretry rather than being swallowed as a permanent business error
         (it subclasses BoxNowAPIError, so the business-error handler used to
         catch it and the retry policy was dead code)."""
-        from celery.exceptions import Retry
-
-        from shipping_boxnow.exceptions import BoxNowRetryableError
-
         order = OrderFactory(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,

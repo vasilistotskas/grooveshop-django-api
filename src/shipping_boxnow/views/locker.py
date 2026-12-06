@@ -33,6 +33,8 @@ from shipping.exceptions import (
     CarrierUnavailableError,
     ShippingParcelTooLargeError,
 )
+from shipping_boxnow import client as boxnow_client
+from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.filters import BoxNowLockerFilter
 from shipping_boxnow.models import BoxNowLocker
 from shipping_boxnow.packing import resolve_compartment_size
@@ -121,9 +123,6 @@ class BoxNowLockerViewSet(BaseModelViewSet):
         with BoxNow's code; BoxNow giving no answer is a 503
         ``carrier_unavailable``.
         """
-        from shipping_boxnow.client import BoxNowClient
-        from shipping_boxnow.exceptions import BoxNowAPIError
-
         serializer = BoxNowNearestLockerRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -146,7 +145,7 @@ class BoxNowLockerViewSet(BaseModelViewSet):
                 code="parcel_too_large",
             ) from exc
         try:
-            locker = BoxNowClient().find_closest_locker(
+            locker = boxnow_client.BoxNowClient().find_closest_locker(
                 city=vd["city"],
                 street=vd["street"],
                 postal_code=vd["postal_code"],

@@ -18,6 +18,10 @@ from shipping.exceptions import (
     CarrierUnavailableError,
 )
 
+SHIPPING_PROVIDER_REQUIRED_MESSAGE = _(
+    "A shipping provider is required for locker / pickup-point delivery."
+)
+
 
 class CarrierUnavailable(APIException):
     """A 503 for a :class:`shipping.exceptions.CarrierUnavailableError`.

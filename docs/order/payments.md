@@ -33,7 +33,7 @@ accounts:
   [§5.2](shipping-boxnow.md)).
 - **Availability gate** — `PayWayService.is_provider_configured()`
   hides credential-less providers from the shopper pay-way list AND
-  refuses checkout-session/SPT creation for them.
+  refuses checkout-session creation for them.
 
 **One payable link per order.** Asking for a payment link
 (`OrderViewSet.create_checkout_session`, which asks
@@ -81,8 +81,7 @@ whose intent failed leaves the session `complete` for ever, and it is gone.
 `checkout.session.expired` never writes over the recorded session: a late
 event for an older session, or for one that lost a concurrent request, would
 make the next request mint a second payable one. A hosted session and a PaymentIntent are never
-payable together: an open intent the order holds (an agent's delegated card
-awaiting its confirmation) is closed (`close_payment`) before a session
+payable together: an open intent the order holds (an older order's client-confirmed one) is closed (`close_payment`) before a session
 opens; one that may still be paid refuses the session.
 
 One payable instrument per order is enforced where every newly opened
@@ -93,8 +92,8 @@ request reads `OpenPayment`
 provider call; when anything of it changed meanwhile, it records nothing.
 Two concurrent link requests: the second records nothing of its own, leaves
 the hold alone and answers with the first one's link. A link request that
-loses to another change of the order's payment meanwhile (an agent's
-delegated payment, a cancel, a webhook) answers 409
+loses to another change of the order's payment meanwhile (a
+cancel, a webhook) answers 409
 `order_changed_during_payment`, and its Stripe session is expired. Reusing a
 live session closes an open intent first, as minting does. Its own
 link reached nobody; a Stripe one is expired (`discard_checkout_session`),
@@ -285,13 +284,6 @@ sweep, [cancel.md](cancel.md)). A session event for an order this very
 PaymentIntent already settled (a redelivery, or the webhook arriving after the
 sweep settled it) changes nothing: no second history row, shipment request or
 confirmation.
-
-**An agent's delegated card (`confirm_agent_payment`)** settles through the
-same `settle_paid` and then calls `confirm`, which announces only a paid,
-uncanceled order. Its response says `COMPLETED` only when the result is one of
-`SETTLED_BY_PAYMENT` (the payment applied, or had already settled the order);
-for a mismatch, a payment after a cancel, a second payment or a stale one the
-money is booked and staff reconcile it, so the response says `PENDING`.
 
 ### 4.2a Stripe fee (`charge.succeeded`, `charge.updated`)
 

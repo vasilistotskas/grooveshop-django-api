@@ -211,9 +211,9 @@ def operational_app_labels() -> frozenset[str]:
 #
 # Deliberately absent (platform-controlled): schema_name, slug, plan,
 # paid_until, is_active, suspended_at, allowed_csp_sources,
-# agent_stripe_delegated_enabled, blog_enabled, loyalty_enabled,
-# owner_email — these are commercial terms, security policy, or
-# identity, none of which a merchant may set for themselves.
+# blog_enabled, loyalty_enabled, owner_email — these are commercial terms,
+# security policy, or identity, none of which a merchant may set for
+# themselves.
 TENANT_SELF_EDITABLE_FIELDS: frozenset[str] = frozenset(
     {
         # Identity / presentation

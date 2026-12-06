@@ -3,16 +3,12 @@ from __future__ import annotations
 import io
 import logging
 from collections.abc import Mapping
-from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
 from django.http import FileResponse
 from django.utils.translation import gettext_lazy as _
-from djmoney.money import Money
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -79,7 +75,6 @@ from order.enum.payment_start import PaymentRefusal
 from order.enum.status import (
     SETTLED_PAYMENT_STATUSES,
     OrderStatus,
-    PaymentStatus,
 )
 from order.exceptions import (
     CartHasUnpaidOrderError,
@@ -112,31 +107,17 @@ from order.exceptions import (
 from order.filters import OrderFilter
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.tracking import add_tracking_info
-from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments import settlement
-from order.payments.cart_clear import (
-    lock_cart_for_order_id,
-)
 from order.payments.payment import (
-    StripePaymentProvider,
     VivaWalletPaymentProvider,
-    get_payment_provider,
-    provider_supports,
-    registered_provider_codes,
 )
 from order.payments.payment_poll import PaymentPollService
-from order.payments.service import (
-    SETTLED_BY_PAYMENT,
-    PaymentSettlementService,
-)
 from order.payments.start import PaymentStartService
 from order.serializers.invoice import InvoiceDownloadResponseSerializer
 from order.serializers.order import (
     AddTrackingSerializer,
     CancelOrderRequestSerializer,
-    ConfirmAgentPaymentRequestSerializer,
-    ConfirmAgentPaymentResponseSerializer,
     CreateCheckoutSessionRequestSerializer,
     CreateCheckoutSessionResponseSerializer,
     OrderCancelErrorSerializer,
@@ -150,6 +131,7 @@ from order.serializers.order import (
     PaymentProviderErrorSerializer,
     PaymentStatusResponseSerializer,
     ReorderResponseSerializer,
+    ShipmentCancelRequestSerializer,
     UpdateStatusSerializer,
     VivaReturnGiftCardPurchaseResponseSerializer,
     VivaReturnOrderResponseSerializer,
@@ -166,7 +148,6 @@ from order.throttles import (
 )
 from page_config.models import LegalDocumentUnavailableError
 from pay_way.models import PayWay
-from pay_way.services import PayWayService
 from shipping.api_errors import PickupPointCheckUnavailable
 from shipping.exceptions import PickupPointCheckUnavailableError
 from shipping.interfaces import registered_providers
@@ -221,7 +202,6 @@ GUEST_UUID_QUERY_ACTIONS = frozenset(
         "cancel",
         "payment_status",
         "create_checkout_session",
-        "confirm_agent_payment",
         "invoice",
         "invoice_download",
         "specimen_download",
@@ -348,21 +328,6 @@ serializers_config: SerializersConfig = {
         parameters=[GUEST_ORDER_UUID_PARAMETER],
         tags=["Orders"],
     ),
-    "confirm_agent_payment": ActionConfig(
-        request=ConfirmAgentPaymentRequestSerializer,
-        response=ConfirmAgentPaymentResponseSerializer,
-        responses={400: PaymentProviderErrorSerializer},
-        operation_id="confirmAgentPaymentForOrder",
-        summary=_("Complete payment with an agent-granted Stripe token"),
-        description=_(
-            "Charge a Stripe SharedPaymentToken granted by an AI agent "
-            "platform (ACP/UCP delegated payments) for this order. "
-            "Only available when agent-delegated payments are enabled "
-            "for the store and the order's payment method is Stripe."
-        ),
-        parameters=[GUEST_ORDER_UUID_PARAMETER],
-        tags=["Orders"],
-    ),
     "payment_status": ActionConfig(
         response=PaymentStatusResponseSerializer,
         # The provider could not be asked; nothing was recorded.
@@ -475,6 +440,7 @@ serializers_config: SerializersConfig = {
         tags=["Orders"],
     ),
     "shipment_cancel": ActionConfig(
+        request=ShipmentCancelRequestSerializer,
         response=OrderDetailSerializer,
         operation_id="cancelShipmentForOrder",
         summary=_("Cancel the carrier shipment for an order"),
@@ -681,14 +647,6 @@ class OrderViewSet(BaseModelViewSet):
                 ),
                 code="order_not_found",
             ) from e
-
-    def _payment_start_refusal(self, order) -> Response | None:
-        """The response refusing a payment on *order*
-        (``PaymentStartService.refusal``), or ``None``."""
-        refusal = PaymentStartService.refusal(order)
-        if refusal is None:
-            return None
-        return self._refusal_response(refusal)
 
     def _refusal_response(self, refusal: PaymentRefusal) -> Response:
         """400 for a payment that cannot start. The gateway branches on
@@ -1572,186 +1530,6 @@ class OrderViewSet(BaseModelViewSet):
 
         return Response(response_serializer.validated_data)
 
-    @action(
-        detail=True,
-        methods=["POST"],
-        throttle_classes=[
-            AnonIpRateThrottle,
-            UserBudgetThrottle,
-            PaymentAttemptThrottle,
-            PaymentAttemptAnonThrottle,
-        ],
-    )
-    def confirm_agent_payment(self, request, *args, **kwargs):
-        """Complete payment with an agent-granted Stripe SharedPaymentToken.
-
-        The ACP/UCP delegated-payment path: the agent platform grants
-        the store a scoped ``spt_…`` token and the agent gateway calls
-        this endpoint to charge it server-side — no browser round-trip.
-        Gated by ``AGENT_STRIPE_DELEGATED_ENABLED`` (off until Stripe
-        Agentic Commerce enrollment completes).
-        """
-        # Per-store commercial capability: the Tenant flag enables the
-        # SPT flow for THIS store; the platform env stays as a legacy
-        # enable-all switch for the pre-multi-tenant deployment.
-        from django.db import connection as _connection
-
-        tenant_enabled = getattr(
-            getattr(_connection, "tenant", None),
-            "agent_stripe_delegated_enabled",
-            False,
-        )
-        if not (tenant_enabled or settings.AGENT_STRIPE_DELEGATED_ENABLED):
-            return Response(
-                {
-                    "detail": _(
-                        "Agent-delegated payments are not enabled for "
-                        "this store."
-                    ),
-                    "code": "delegated_payments_disabled",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # A Shared Payment Token is granted against a specific merchant
-        # account, so it must be confirmed with THIS tenant's own
-        # identity at the PSP that issued it.
-
-        delegated = [
-            code
-            for code in registered_provider_codes()
-            if provider_supports(code, "supports_delegated_payment")
-            and PayWayService.is_provider_configured(code)
-        ]
-        if not delegated:
-            logger.info(
-                "Delegated payment refused: no configured provider on "
-                "this tenant declares supports_delegated_payment"
-            )
-            return Response(
-                {
-                    "detail": _(
-                        "Delegated card payment is not configured for "
-                        "this store."
-                    ),
-                    "code": "delegated_card_unconfigured",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        delegated_provider_code = delegated[0]
-
-        order = self.get_object()
-
-        if refusal := self._payment_start_refusal(order):
-            return refusal
-
-        if not order.pay_way or not provider_supports(
-            order.pay_way.provider_code, "supports_payment_intent"
-        ):
-            logger.info(
-                "Agent payment refused: order=%s pay_way=%s "
-                "provider=%s cannot mint a client-confirmed intent",
-                order.id,
-                order.pay_way_id,
-                getattr(order.pay_way, "provider_code", None),
-            )
-            return Response(
-                {
-                    "detail": _(
-                        "This order is not configured for Stripe payments."
-                    ),
-                    "code": "order_not_stripe",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        request_serializer_class = self.get_request_serializer()
-        request_serializer = request_serializer_class(data=request.data)
-        request_serializer.is_valid(raise_exception=True)
-
-        previous_payment_status = order.payment_status
-        provider = get_payment_provider(delegated_provider_code)
-        # Amount owed, not the raw total — see create_checkout_session.
-        success, payment_response = provider.confirm_delegated_payment(
-            amount=order.calculate_order_total_amount(),
-            order_id=str(order.id),
-            order_uuid=str(order.uuid),
-            token=request_serializer.validated_data["shared_payment_token"],
-        )
-
-        if not success:
-            return Response(
-                {
-                    "detail": _("Failed to charge the shared payment token."),
-                    "error": payment_response,
-                    "code": "delegated_charge_failed",
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Lock the cart BEFORE the order row (same lock order as checkout,
-        # #839) when settling synchronously, so a concurrent webhook or
-        # checkout cannot lose-update or see a paid order with an uncleared
-        # cart.
-        # A synchronous "succeeded" marks the order paid inline so the
-        # agent gets a definitive answer; the payment_intent.succeeded
-        # webhook remains the idempotent backstop.
-        with transaction.atomic():
-            paid = payment_response["status"] == PaymentStatus.COMPLETED
-            cart = lock_cart_for_order_id(order.pk) if paid else None
-            locked = Order.objects.select_for_update().get(pk=order.pk)
-            if paid:
-                # The same rule every paid event goes through, so the order
-                # advances, ships and is confirmed now and the
-                # ``payment_intent.succeeded`` that follows finds it settled.
-                result = PaymentSettlementService.settle_paid(
-                    locked,
-                    provider_code=StripePaymentProvider.code,
-                    payment_method="stripe_agent_spt",
-                    payment_id=payment_response["payment_id"],
-                    captured=Money(
-                        Decimal(payment_response["amount"]),
-                        payment_response["currency"],
-                    ),
-                    cart=cart,
-                    history_details={
-                        "payment_id": payment_response["payment_id"],
-                        "agent_delegated": True,
-                    },
-                    metadata={},
-                )
-                # Self-guarded: confirms only an order that is due and not
-                # canceled, so a charge that settled nothing announces
-                # nothing.
-                OrderLifecycleService.confirm(locked)
-                if result not in SETTLED_BY_PAYMENT:
-                    # The money moved but this charge did not pay the
-                    # order (a mismatch, a cancel, a second payment, a
-                    # refunded order): staff reconcile it, so the agent is
-                    # not told the order is paid.
-                    payment_response = {
-                        **payment_response,
-                        "status": PaymentStatus.PENDING,
-                    }
-            else:
-                locked.payment_id = payment_response["payment_id"]
-                locked.save(update_fields=["payment_id"])
-                OrderHistory.log_payment_update(
-                    order=locked,
-                    previous_value={"payment_status": previous_payment_status},
-                    new_value={
-                        "payment_status": str(locked.payment_status),
-                        "payment_id": locked.payment_id or "",
-                        "agent_delegated": True,
-                    },
-                )
-            order = locked
-
-        response_serializer_class = self.get_response_serializer()
-        response_serializer = response_serializer_class(data=payment_response)
-        response_serializer.is_valid(raise_exception=True)
-        return Response(response_serializer.validated_data)
-
     @action(detail=True, methods=["GET"])
     def retrieve_by_uuid(self, request, *args, **kwargs):
         """Retrieve an order by UUID."""
@@ -1817,9 +1595,7 @@ class OrderViewSet(BaseModelViewSet):
         is_admin = is_store_staff(user)
 
         request_serializer_class = self.get_request_serializer()
-        request_serializer = request_serializer_class(
-            data=request.data if request.data else {}
-        )
+        request_serializer = request_serializer_class(data=request.data)
         request_serializer.is_valid(raise_exception=True)
 
         validated_data = request_serializer.validated_data
@@ -2505,6 +2281,11 @@ class OrderViewSet(BaseModelViewSet):
 
         order = self.get_object()
 
+        request_serializer_class = self.get_request_serializer()
+        request_serializer = request_serializer_class(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        reason: str = request_serializer.validated_data.get("reason", "")
+
         adapter = ShippingService.adapter_for_order(order)
         if adapter is None:
             raise NotFound(
@@ -2518,7 +2299,6 @@ class OrderViewSet(BaseModelViewSet):
                 code="shipment_missing",
             )
 
-        reason: str = request.data.get("reason", "")
         try:
             adapter.cancel_shipment(shipment, reason=reason)
         except CarrierUnavailableError as exc:

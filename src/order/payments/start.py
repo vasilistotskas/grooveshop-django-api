@@ -250,8 +250,8 @@ class PaymentStartService:
 
     @staticmethod
     def _close_open_intent(order: Order, provider: PaymentProvider) -> bool:
-        """End the order's open client-confirmed payment (an agent's
-        delegated card still awaiting its confirmation) before a hosted
+        """End the order's open client-confirmed payment (an older
+        order's client-confirmed intent) before a hosted
         link opens, so the two are never payable together; ``False``
         when it may still land. An order with none has nothing open."""
         if not (order.payment_id and provider.supports_payment_intent):

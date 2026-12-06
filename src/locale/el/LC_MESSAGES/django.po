@@ -1685,9 +1685,6 @@ msgstr "Επιλογή Hosted Πληρωμής από AI Πράκτορα"
 msgid "Agent Order Events"
 msgstr "Συμβάντα παραγγελιών πρακτόρων AI"
 
-msgid "Agent Stripe Delegated Payments"
-msgstr "Εξουσιοδοτημένες Πληρωμές Stripe μέσω AI Πράκτορα"
-
 msgid "Agent checkout"
 msgstr "Ολοκλήρωση αγοράς πράκτορα AI"
 
@@ -1696,9 +1693,6 @@ msgstr "Συμβάν παραγγελίας πράκτορα AI"
 
 msgid "Agent order events"
 msgstr "Συμβάντα παραγγελιών πρακτόρων AI"
-
-msgid "Agent-delegated payments are not enabled for this store."
-msgstr "Οι εξουσιοδοτημένες πληρωμές μέσω πράκτορα δεν είναι ενεργοποιημένες για αυτό το κατάστημα."
 
 msgid "Alerts when something needs a person"
 msgstr "Ειδοποιήσεις όταν κάτι χρειάζεται άνθρωπο"
@@ -1730,9 +1724,6 @@ msgstr "Όλα τα τεμάχια επέστρεψαν στο απόθεμα"
 
 msgid "All units of this item were already restocked."
 msgstr "Όλα τα τεμάχια αυτού του προϊόντος έχουν ήδη επανέλθει στο απόθεμα."
-
-msgid "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
-msgstr "Επιτρέπει σε πλατφόρμες AI agent να ολοκληρώνουν πληρωμές Stripe server-side με SharedPaymentTokens σε αυτό το κατάστημα. Απαιτεί ο λογαριασμός Stripe του καταστήματος να είναι εγγεγραμμένος στο Stripe Agentic Commerce."
 
 msgid "Allow Return"
 msgstr "Επιτρέπεται επιστροφή προϊόντων"
@@ -3236,9 +3227,6 @@ msgstr "Κανάλι"
 msgid "Charge"
 msgstr "Χρέωση"
 
-msgid "Charge a Stripe SharedPaymentToken granted by an AI agent platform (ACP/UCP delegated payments) for this order. Only available when agent-delegated payments are enabled for the store and the order's payment method is Stripe."
-msgstr "Χρέωση ενός Stripe SharedPaymentToken που παραχωρήθηκε από πλατφόρμα AI πρακτόρων (εξουσιοδοτημένες πληρωμές ACP/UCP) για αυτή την παραγγελία. Διαθέσιμο μόνο όταν οι εξουσιοδοτημένες πληρωμές μέσω πράκτορα είναι ενεργοποιημένες για το κατάστημα και η μέθοδος πληρωμής της παραγγελίας είναι Stripe."
-
 msgid "Charge type"
 msgstr "Τύπος χρέωσης"
 
@@ -3588,9 +3576,6 @@ msgstr "Πλήρες"
 
 msgid "Complete Profile"
 msgstr "Συμπλήρωση προφίλ"
-
-msgid "Complete payment with an agent-granted Stripe token"
-msgstr "Ολοκλήρωση πληρωμής με token Stripe που παραχωρήθηκε από AI πράκτορα"
 
 msgid "Completed"
 msgstr "Ολοκληρώθηκε"
@@ -4311,9 +4296,6 @@ msgstr "Αναβληθείσες αποστολές"
 
 msgid "Delayed"
 msgstr "Καθυστερημένο"
-
-msgid "Delegated card payment is not configured for this store."
-msgstr "Η εξουσιοδοτημένη πληρωμή με κάρτα δεν είναι διαμορφωμένη για αυτό το κατάστημα."
 
 #, python-format
 msgid "Delete a %(name)s"
@@ -5307,9 +5289,6 @@ msgstr "Αποτυχία ακύρωσης παραγγελίας: {error}"
 #, python-format
 msgid "Failed to cancel parcel %(parcel_id)s: %(err)s"
 msgstr "Αποτυχία ακύρωσης δέματος %(parcel_id)s: %(err)s"
-
-msgid "Failed to charge the shared payment token."
-msgstr "Αποτυχία χρέωσης του κοινόχρηστου token πληρωμής."
 
 msgid "Failed to create checkout session."
 msgstr "Αποτυχία δημιουργίας συνεδρίας ολοκλήρωσης αγοράς."
@@ -7659,11 +7638,8 @@ msgstr "ISO 3166-1 alpha-2 κωδικός χώρας"
 msgid "ISO 3166-1 alpha-2 country code (e.g. 'GR'). Required — a ``ShippingRate`` belongs to a zone of one country, so there is no destination-agnostic matrix of options to return."
 msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 (π.χ. «GR»). Υποχρεωτικός — η τιμή αποστολής (``ShippingRate``) ανήκει σε μια ζώνη αποστολής μιας χώρας, οπότε δεν υπάρχει λίστα επιλογών ανεξάρτητη από τον προορισμό."
 
-msgid "ISO 3166-1 alpha-2 country code for the buyer's tax identity. Defaults to the order country when blank."
-msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 για τη φορολογική ταυτότητα του αγοραστή. Προεπιλογή η χώρα της παραγγελίας όταν είναι κενό."
-
-msgid "ISO 3166-1 alpha-2 country code of the buyer for tax purposes. Pairs with ``billing_vat_id``; determines which AADE invoice type (1.1 domestic, 1.2 intra-EU, 1.3 third-country) applies."
-msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 του αγοραστή για φορολογικούς σκοπούς. Συνδυάζεται με το ``billing_vat_id``· καθορίζει ποιος τύπος τιμολογίου ΑΑΔΕ (1.1 εσωτερικού, 1.2 ενδοκοινοτικό, 1.3 τρίτης χώρας) εφαρμόζεται."
+msgid "ISO 3166-1 alpha-2 country code for the buyer's tax identity. A blank value means the buyer did not state one (informational, for staff who issue the invoice)."
+msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 για τη φορολογική ταυτότητα του αγοραστή. Κενή τιμή σημαίνει ότι ο αγοραστής δεν δήλωσε κάποια (πληροφοριακό, για το προσωπικό που εκδίδει το τιμολόγιο)."
 
 msgid "ISO 3166-1 alpha-2 country code."
 msgstr "ISO 3166-1 alpha-2 κωδικός χώρας."
@@ -10122,6 +10098,9 @@ msgstr "Προαιρετικό λογότυπο ειδικό για σημείο
 msgid "Optional prefix, e.g. VIP- (uppercased)"
 msgstr "Προαιρετικό πρόθεμα, π.χ. VIP- (μετατρέπεται σε κεφαλαία)"
 
+msgid "Optional reason for canceling the shipment."
+msgstr "Προαιρετικός λόγος ακύρωσης της αποστολής."
+
 msgid "Optional reason for the return"
 msgstr "Προαιρετικός λόγος επιστροφής"
 
@@ -10935,18 +10914,12 @@ msgstr "Τύπος πληρωμής"
 msgid "Payment Update"
 msgstr "Ενημέρωση πληρωμής"
 
-msgid "Payment amount"
-msgstr "Ποσό πληρωμής"
-
 msgid "Payment confirmed"
 msgstr "Η πληρωμή επιβεβαιώθηκε"
 
 #, python-brace-format
 msgid "Payment confirmed for order #{order_id}"
 msgstr "Η πληρωμή επιβεβαιώθηκε για την παραγγελία #{order_id}"
-
-msgid "Payment currency"
-msgstr "Νόμισμα πληρωμής"
 
 msgid "Payment does not match its order"
 msgstr "Η πληρωμή δεν ταιριάζει με την παραγγελία"
@@ -10986,9 +10959,6 @@ msgstr "Μέθοδοι πληρωμής"
 msgid "Payment provider"
 msgstr "Πάροχος πληρωμών"
 
-msgid "Payment provider name"
-msgstr "Όνομα παρόχου πληρωμών"
-
 msgid "Payment rails"
 msgstr "Κανάλια πληρωμών"
 
@@ -11004,9 +10974,6 @@ msgstr "Αναφορά πληρωμής"
 
 msgid "Payment review"
 msgstr "Έλεγχος πληρωμής"
-
-msgid "Payment status"
-msgstr "Κατάσταση πληρωμής"
 
 msgid "Payment that does not match its order"
 msgstr "Πληρωμή που δεν ταιριάζει με την παραγγελία της"
@@ -14117,8 +14084,8 @@ msgstr "Σταθερός κωδικός για τον λόγο απόρριψη�
 msgid "Stable error code. Branch on this, never on ``detail``, which is in the request's language."
 msgstr "Σταθερός κωδικός σφάλματος. Βασιστείτε σε αυτόν, ποτέ στο ``detail``, που είναι στη γλώσσα του αιτήματος."
 
-msgid "Stable error code: ``checkout_session_failed`` or ``delegated_charge_failed``."
-msgstr "Σταθερός κωδικός σφάλματος: ``checkout_session_failed`` ή ``delegated_charge_failed``."
+msgid "Stable error code: ``checkout_session_failed``."
+msgstr "Σταθερός κωδικός σφάλματος: ``checkout_session_failed``."
 
 msgid "Stable identifier matching the registered carrier adapter (e.g. 'acs', 'boxnow')."
 msgstr "Σταθερό αναγνωριστικό που αντιστοιχεί στον καταχωρημένο προσαρμογέα μεταφορέα (π.χ. 'acs', 'boxnow')."
@@ -14415,17 +14382,11 @@ msgstr "Πελάτες Stripe"
 msgid "Stripe Events"
 msgstr "Συμβάντα Stripe"
 
-msgid "Stripe PaymentIntent ID that charged the token"
-msgstr "ID του Stripe PaymentIntent που χρέωσε το token"
-
 msgid "Stripe PaymentIntent client secret (stripe only)"
 msgstr "Client secret του Stripe PaymentIntent (μόνο για stripe)"
 
 msgid "Stripe PaymentIntent id (stripe only)"
 msgstr "ID του Stripe PaymentIntent (μόνο για stripe)"
-
-msgid "Stripe SharedPaymentToken (spt_…) granted to this store by the agent platform, scoped to this exact purchase."
-msgstr "Stripe SharedPaymentToken (spt_…) που παραχωρήθηκε στο κατάστημα από την πλατφόρμα AI πράκτορα, δεσμευμένο σε αυτή ακριβώς την αγορά."
 
 msgid "Stripe balance transaction"
 msgstr "Συναλλαγή υπολοίπου Stripe"
@@ -16049,9 +16010,6 @@ msgstr "Αυτή η παραγγελία δεν έχει πληρωθεί ακό
 
 msgid "This order is no longer open for payment."
 msgstr "Αυτή η παραγγελία δεν δέχεται πλέον πληρωμή."
-
-msgid "This order is not configured for Stripe payments."
-msgstr "Αυτή η παραγγελία δεν είναι διαμορφωμένη για πληρωμές Stripe."
 
 msgid "This order is not configured for online payments."
 msgstr "Αυτή η παραγγελία δεν είναι διαμορφωμένη για online πληρωμές."
@@ -18007,9 +17965,6 @@ msgstr "Δεν έχετε δικαίωμα πρόσβασης σε αυτό το
 msgid "You do not have permission to access this order."
 msgstr "Δεν έχετε δικαίωμα πρόσβασης σε αυτή την παραγγελία."
 
-msgid "You do not have permission to cancel this order"
-msgstr "Δεν έχετε δικαίωμα ακύρωσης αυτής της παραγγελίας"
-
 msgid "You do not have permission to delete this cart item."
 msgstr "Δεν έχετε δικαίωμα διαγραφής αυτού του είδους καλαθιού."
 
@@ -18713,9 +18668,6 @@ msgstr "sha256 των data+i18n"
 msgid "sha256 of the content the run stored. A restore puts back only a row that still holds it."
 msgstr "Το sha256 του περιεχομένου που αποθήκευσε η εκτέλεση. Η επαναφορά αφορά μόνο γραμμή που το έχει ακόμη."
 
-msgid "shipping_provider_code is required for pickup_point."
-msgstr "Το shipping_provider_code είναι υποχρεωτικό για το pickup_point."
-
 msgid "start_date must not be after end_date."
 msgstr "Η start_date δεν μπορεί να είναι μετά την end_date."
 
@@ -19033,6 +18985,15 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "African Countries"
 #~ msgstr "Αφρικανικές χώρες"
 
+#~ msgid "Agent Stripe Delegated Payments"
+#~ msgstr "Εξουσιοδοτημένες Πληρωμές Stripe μέσω AI Πράκτορα"
+
+#~ msgid "Agent-delegated payments are not enabled for this store."
+#~ msgstr "Οι εξουσιοδοτημένες πληρωμές μέσω πράκτορα δεν είναι ενεργοποιημένες για αυτό το κατάστημα."
+
+#~ msgid "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
+#~ msgstr "Επιτρέπει σε πλατφόρμες AI agent να ολοκληρώνουν πληρωμές Stripe server-side με SharedPaymentTokens σε αυτό το κατάστημα. Απαιτεί ο λογαριασμός Stripe του καταστήματος να είναι εγγεγραμμένος στο Stripe Agentic Commerce."
+
 #~ msgid "Already unsubscribed"
 #~ msgstr "Ήδη έχει γίνει απεγγραφή"
 
@@ -19138,6 +19099,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Category Analytics"
 #~ msgstr "Αναλυτικά κατηγοριών"
 
+#~ msgid "Charge a Stripe SharedPaymentToken granted by an AI agent platform (ACP/UCP delegated payments) for this order. Only available when agent-delegated payments are enabled for the store and the order's payment method is Stripe."
+#~ msgstr "Χρέωση ενός Stripe SharedPaymentToken που παραχωρήθηκε από πλατφόρμα AI πρακτόρων (εξουσιοδοτημένες πληρωμές ACP/UCP) για αυτή την παραγγελία. Διαθέσιμο μόνο όταν οι εξουσιοδοτημένες πληρωμές μέσω πράκτορα είναι ενεργοποιημένες για το κατάστημα και η μέθοδος πληρωμής της παραγγελίας είναι Stripe."
+
 #~ msgid "Chat API Key"
 #~ msgstr "Κλειδί API Chat"
 
@@ -19184,6 +19148,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Complete Your Order"
 #~ msgstr "Ολοκληρώστε την Παραγγελία σας"
+
+#~ msgid "Complete payment with an agent-granted Stripe token"
+#~ msgstr "Ολοκλήρωση πληρωμής με token Stripe που παραχωρήθηκε από AI πράκτορα"
 
 #~ msgid "Complete your payment"
 #~ msgstr "Ολοκληρώστε την πληρωμή σας"
@@ -19273,6 +19240,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Default"
 #~ msgstr "Προεπιλογή"
 
+#~ msgid "Delegated card payment is not configured for this store."
+#~ msgstr "Η εξουσιοδοτημένη πληρωμή με κάρτα δεν είναι διαμορφωμένη για αυτό το κατάστημα."
+
 #~ msgid "Delta"
 #~ msgstr "Διαφορά"
 
@@ -19360,6 +19330,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "FEATURED ARTICLES"
 #~ msgstr "ΠΡΟΤΕΙΝΟΜΕΝΑ ΑΡΘΡΑ"
+
+#~ msgid "Failed to charge the shared payment token."
+#~ msgstr "Αποτυχία χρέωσης του κοινόχρηστου token πληρωμής."
 
 #~ msgid "Failed to create payment intent."
 #~ msgstr "Αποτυχία δημιουργίας payment intent."
@@ -19506,6 +19479,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "ISO 3166-1 alpha-2 country code (e.g. 'GR')."
 #~ msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 (π.χ. 'GR')."
+
+#~ msgid "ISO 3166-1 alpha-2 country code of the buyer for tax purposes. Pairs with ``billing_vat_id``; determines which AADE invoice type (1.1 domestic, 1.2 intra-EU, 1.3 third-country) applies."
+#~ msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 του αγοραστή για φορολογικούς σκοπούς. Συνδυάζεται με το ``billing_vat_id``· καθορίζει ποιος τύπος τιμολογίου ΑΑΔΕ (1.1 εσωτερικού, 1.2 ενδοκοινοτικό, 1.3 τρίτης χώρας) εφαρμόζεται."
 
 #~ msgid "ISO 3166-1 alpha-2 country code — required because a ``ShippingRate`` is per-country, so there is no priceable shipping option without a destination. Match what the order-create body will carry."
 #~ msgstr "Κωδικός χώρας ISO 3166-1 alpha-2 — υποχρεωτικός, επειδή η τιμή αποστολής (``ShippingRate``) ορίζεται ανά χώρα και χωρίς προορισμό δεν τιμολογείται καμία επιλογή. Πρέπει να συμφωνεί με τη χώρα του αιτήματος δημιουργίας παραγγελίας."
@@ -19966,11 +19942,17 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Payment Failed - Order #{order_id}"
 #~ msgstr "Η πληρωμή απέτυχε — Παραγγελία #{order_id}"
 
+#~ msgid "Payment amount"
+#~ msgstr "Ποσό πληρωμής"
+
 #~ msgid "Payment amount does not match order total."
 #~ msgstr "Το ποσό πληρωμής δεν αντιστοιχεί στο σύνολο της παραγγελίας."
 
 #~ msgid "Payment amount mismatch"
 #~ msgstr "Ασυμφωνία ποσού πληρωμής"
+
+#~ msgid "Payment currency"
+#~ msgstr "Νόμισμα πληρωμής"
 
 #~ msgid "Payment currency does not match order currency."
 #~ msgstr "Το νόμισμα πληρωμής δεν αντιστοιχεί στο νόμισμα της παραγγελίας."
@@ -19997,8 +19979,14 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Payment not found"
 #~ msgstr "Δεν βρέθηκε πληρωμή"
 
+#~ msgid "Payment provider name"
+#~ msgstr "Όνομα παρόχου πληρωμών"
+
 #~ msgid "Payment provider not available"
 #~ msgstr "Ο πάροχος πληρωμής δεν είναι διαθέσιμος"
+
+#~ msgid "Payment status"
+#~ msgstr "Κατάσταση πληρωμής"
 
 #~ msgid "Payment verification failed"
 #~ msgstr "Η επαλήθευση πληρωμής απέτυχε"
@@ -20366,11 +20354,17 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Street, street number, and city are required."
 #~ msgstr "Η οδός, ο αριθμός και η πόλη είναι υποχρεωτικά."
 
+#~ msgid "Stripe PaymentIntent ID that charged the token"
+#~ msgstr "ID του Stripe PaymentIntent που χρέωσε το token"
+
 #~ msgid "Stripe PaymentIntent ID to be stored on the order"
 #~ msgstr "ID του Stripe PaymentIntent προς αποθήκευση στην παραγγελία"
 
 #~ msgid "Stripe PaymentIntent client secret for frontend confirmation"
 #~ msgstr "Client secret του Stripe PaymentIntent για επιβεβαίωση στο frontend"
+
+#~ msgid "Stripe SharedPaymentToken (spt_…) granted to this store by the agent platform, scoped to this exact purchase."
+#~ msgstr "Stripe SharedPaymentToken (spt_…) που παραχωρήθηκε στο κατάστημα από την πλατφόρμα AI πράκτορα, δεσμευμένο σε αυτή ακριβώς την αγορά."
 
 #~ msgid "Subscribes an email address to the store's default newsletter topic. Always answers 202: a confirmation email is sent unless the address is already confirmed or one was sent in the last 10 minutes."
 #~ msgstr "Εγγράφει μια διεύθυνση email στο προεπιλεγμένο θέμα newsletter του καταστήματος. Απαντά πάντα 202: αποστέλλεται email επιβεβαίωσης, εκτός αν η διεύθυνση έχει ήδη επιβεβαιωθεί ή έχει ήδη σταλεί ένα τα τελευταία 10 λεπτά."
@@ -20473,6 +20467,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "This order does not have an ACS shipment."
 #~ msgstr "Αυτή η παραγγελία δεν έχει αποστολή ACS."
+
+#~ msgid "This order is not configured for Stripe payments."
+#~ msgstr "Αυτή η παραγγελία δεν είναι διαμορφωμένη για πληρωμές Stripe."
 
 #~ msgid "This order's payment status does not allow a retry."
 #~ msgstr "Η κατάσταση πληρωμής αυτής της παραγγελίας δεν επιτρέπει επανάληψη."
@@ -20668,6 +20665,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "You can view your order status by logging into your account on our website."
 #~ msgstr "Μπορείτε να δείτε την κατάσταση της παραγγελίας σας συνδέοντας στον λογαριασμό σας στην ιστοσελίδα μας."
 
+#~ msgid "You do not have permission to cancel this order"
+#~ msgstr "Δεν έχετε δικαίωμα ακύρωσης αυτής της παραγγελίας"
+
 #~ msgid "You're receiving this because you're subscribed to our newsletter."
 #~ msgstr "Λαμβάνετε αυτό το email επειδή είστε εγγεγραμμένος/η στο newsletter μας."
 
@@ -20700,6 +20700,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "shipping_provider=boxnow but no BoxNowShipment row — order created before the BoxNow integration shipped, or a service-layer bug. Inspect order.history for clues."
 #~ msgstr "shipping_provider=boxnow αλλά δεν υπάρχει εγγραφή BoxNowShipment — η παραγγελία δημιουργήθηκε πριν τεθεί σε λειτουργία η ενσωμάτωση BoxNow, ή πρόκειται για σφάλμα στο service layer. Ελέγξτε το order.history για ενδείξεις."
+
+#~ msgid "shipping_provider_code is required for pickup_point."
+#~ msgstr "Το shipping_provider_code είναι υποχρεωτικό για το pickup_point."
 
 #~ msgid "system"
 #~ msgstr "σύστημα"

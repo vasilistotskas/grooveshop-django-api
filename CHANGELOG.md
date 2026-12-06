@@ -3,6 +3,110 @@
 
 
 
+## v3.292.12 (2026-12-06)
+
+### Refactoring
+
+* refactor(tenant): drop the agent_stripe_delegated_enabled columns (#964) ([`e5a9778`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e5a977894da288c568906a1178f6a52a46c83cbf))
+
+## v3.292.11 (2026-12-06)
+
+### Refactoring
+
+* refactor(order): remove confirm_agent_payment, which no client calls (#955) ([`873fbeb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/873fbeb973105c041182c415c3c8c357571eb645))
+
+* refactor(order): remove confirm_agent_payment, which no client calls
+
+POST /api/v1/order/{id}/confirm_agent_payment has no client: the agent
+gateway refuses every delegated instrument on purpose and the storefront
+never calls it. It also overwrote payment_id on its non-paid branch
+without re-checking state, never closed a live hosted link, booked under
+a hard-coded Stripe code, and read connection.tenant directly beside an
+env enable-all switch. Delegated payment, when the gateway builds it,
+comes back on the one-payable-instrument rule.
+
+Removed:
+- OrderViewSet.confirm_agent_payment, its ActionConfig, its entry in
+  GUEST_UUID_QUERY_ACTIONS, the order-confirm-agent-payment route and the
+  ConfirmAgentPayment request and response serializers
+- OrderViewSet._payment_start_refusal (its only caller was that action;
+  PaymentStartService.refusal stays, create_checkout_session uses it)
+- StripePaymentProvider.confirm_delegated_payment and the
+  supports_delegated_payment capability on the base class and on Stripe
+- the AGENT_STRIPE_DELEGATED_ENABLED setting and its .env.example entry
+- Tenant.agent_stripe_delegated_enabled, its admin field, the
+  agentStripeDelegatedEnabled field of the tenant resolve response and
+  its mention in the self-editable fields note
+- the tests that exercised only that code, and the parametrisations that
+  named it
+- every mention in docs/order and in code comments
+
+The tenant column leaves Django's state only (tenant 0083): tenant and
+historicaltenant first get db_default=False so the previous release's
+INSERTs keep working while it runs, then SeparateDatabaseAndState drops
+the fields from the state. The column is dropped in the next release.
+
+schema.yml is regenerated: the path, its two schemas and the response
+field are gone.
+
+Closes #927. ([`873fbeb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/873fbeb973105c041182c415c3c8c357571eb645))
+
+* refactor(order): drop what only the delegated agent payment used: SETTLED_BY_PAYMENT and the delegated_charge_failed code ([`873fbeb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/873fbeb973105c041182c415c3c8c357571eb645))
+
+### Testing
+
+* test(imports): drop the baseline lines of the removed agent payment tests ([`873fbeb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/873fbeb973105c041182c415c3c8c357571eb645))
+
+## v3.292.10 (2026-12-06)
+
+### Code style
+
+* style(tests): format the regenerated guard baseline ([`f8c678e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8c678ec68b77845bd86df282b51a3a1c6a16cf3))
+
+### Refactoring
+
+* refactor(order): split payment settlement, review, polling and offline settlement into their own services (#957) ([`f8c678e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8c678ec68b77845bd86df282b51a3a1c6a16cf3))
+
+* refactor(order): split payment settlement, review, polling and offline settlement into their own services
+
+A pure move out of order/payments/service.py, with no facade, re-export
+or alias. Every import site, patch string and doc names the new home.
+
+Moved names and their new modules:
+- order.payments.payment_review.PaymentReviewService:
+  is_payment_after_cancel, record_payment_after_cancel,
+  flag_payment_mismatch, report_payment_without_order,
+  alert_payment_without_order, PAYMENT_WITHOUT_ORDER_CLAIM_KEY and
+  PAYMENT_WITHOUT_ORDER_CLAIM_TTL
+- order.payments.payment_poll.PaymentPollService: get_payment_status,
+  settle_polled_completion, _apply_polled_payment_status and
+  _POLLED_STATUS_RECORDED
+- order.payments.offline_settlement.OfflineSettlementService:
+  confirm_offline_payment, settle_cod_payment
+- order.lifecycle.tracking.add_tracking_info (a function;
+  auto_update_status is now keyword-only)
+
+order.payments.service keeps PaymentSettlementService with
+PaymentEventOutcome, SettleResult, SETTLED_BY_PAYMENT, settle_paid,
+handle_payment_succeeded, handle_payment_failed and _bound_order_uuid.
+_order_target_for_stripe_intent is now public as
+order_target_for_stripe_intent, because the Stripe webhook calls it.
+_dispatch_shipment_creation_task is deleted: settle_paid and
+CheckoutService call ShippingService.dispatch_create_shipment_task
+directly.
+
+The four new modules join the import-linter contract that keeps the
+order services away from the tasks and the refund reconciliation.
+Atomicity and lock order move unchanged.
+
+The sender of order_stripe_payment_polled is now PaymentPollService and
+that of payment_without_order_found is now PaymentReviewService. Both
+receivers ignore the sender.
+
+Part of #578. ([`f8c678e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8c678ec68b77845bd86df282b51a3a1c6a16cf3))
+
+* refactor(order): payment review reads the cache through its module, as the patch-target guard asks ([`f8c678e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8c678ec68b77845bd86df282b51a3a1c6a16cf3))
+
 ## v3.292.9 (2026-12-06)
 
 ### Bug fixes

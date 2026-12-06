@@ -9,6 +9,7 @@ from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
 from rest_framework.relations import PrimaryKeyRelatedField
 
+from b2b.validators import normalise_greek_vat
 from core.api.url_field import WebURLField
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from core.utils.email import is_disposable_domain
@@ -43,6 +44,7 @@ from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from region.models import Region
+from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
 from shipping.enum import ShippingKind
 from shipping.interfaces import (
     PICKUP_POINT_IN_ANOTHER_COUNTRY,
@@ -1145,11 +1147,8 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
     1. ``online``: the balance left after deductions (gift cards,
        promotions, loyalty points) is paid afterwards. In storefront
        checkout the shopper pays it on the provider's hosted page (Viva
-       Wallet, Stripe); an agent order with delegated Stripe payments is
-       charged it through ``POST /api/v1/order/{id}/confirm_agent_payment``
-       (``confirmAgentPaymentForOrder``). Either way, deductions that
-       cover the whole total settle the order at once, with no provider
-       charge.
+       Wallet, Stripe). Deductions that cover the whole total settle the
+       order at once, with no provider charge.
     2. Any other settlement (courier cash, carrier terminal, offline
        transfer): money is collected later.
 
@@ -1290,7 +1289,8 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         allow_blank=True,
         help_text=_(
             "ISO 3166-1 alpha-2 country code for the buyer's tax "
-            "identity. Defaults to the order country when blank."
+            "identity. A blank value means the buyer did not state one "
+            "(informational, for staff who issue the invoice)."
         ),
     )
     document_type = serializers.ChoiceField(
@@ -1506,25 +1506,7 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         """
         if not value:
             return ""
-        cleaned = value.strip().upper()
-        if cleaned.startswith(("EL", "GR")):
-            cleaned = cleaned[2:].strip()
-        if not cleaned.isdigit() or len(cleaned) != 9:
-            raise serializers.ValidationError(
-                _(
-                    "Greek ΑΦΜ must be exactly 9 digits "
-                    "(optionally prefixed with EL or GR)."
-                ),
-                code="vat_id_invalid_format",
-            )
-        from b2b.validators import is_valid_greek_vat
-
-        if not is_valid_greek_vat(cleaned):
-            raise serializers.ValidationError(
-                _("Enter a valid Greek VAT number (ΑΦΜ)."),
-                code="vat_id_invalid",
-            )
-        return cleaned
+        return normalise_greek_vat(value)
 
     def validate_billing_country(self, value: str) -> str:
         """Normalise to uppercase ISO-alpha2; allow empty."""
@@ -1700,12 +1682,7 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         # cache can omit the code.
         if shipping_kind == "pickup_point" and not provider_code:
             raise serializers.ValidationError(
-                {
-                    "shipping_provider_code": _(
-                        "A shipping provider is required for locker / "
-                        "pickup-point delivery."
-                    )
-                },
+                {"shipping_provider_code": SHIPPING_PROVIDER_REQUIRED_MESSAGE},
                 code="shipping_provider_required",
             )
 
@@ -2103,26 +2080,6 @@ class CreateCheckoutSessionResponseSerializer(serializers.Serializer):
     )
 
 
-class ConfirmAgentPaymentRequestSerializer(serializers.Serializer):
-    shared_payment_token = serializers.CharField(
-        max_length=255,
-        help_text=_(
-            "Stripe SharedPaymentToken (spt_…) granted to this store by "
-            "the agent platform, scoped to this exact purchase."
-        ),
-    )
-
-
-class ConfirmAgentPaymentResponseSerializer(serializers.Serializer):
-    payment_id = serializers.CharField(
-        help_text=_("Stripe PaymentIntent ID that charged the token")
-    )
-    status = serializers.CharField(help_text=_("Payment status"))
-    amount = serializers.CharField(help_text=_("Payment amount"))
-    currency = serializers.CharField(help_text=_("Payment currency"))
-    provider = serializers.CharField(help_text=_("Payment provider name"))
-
-
 class PaymentStatusResponseSerializer(serializers.Serializer):
     payment_id = serializers.CharField()
     status = serializers.CharField()
@@ -2173,6 +2130,16 @@ class CancelOrderRequestSerializer(serializers.Serializer):
     )
 
 
+class ShipmentCancelRequestSerializer(serializers.Serializer):
+    reason = serializers.CharField(
+        max_length=500,
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text=_("Optional reason for canceling the shipment."),
+    )
+
+
 class ReorderItemSerializer(serializers.Serializer):
     product_id = serializers.IntegerField()
     requested_quantity = serializers.IntegerField()
@@ -2213,19 +2180,17 @@ class OrderCancelErrorSerializer(serializers.Serializer):
 
 
 class PaymentProviderErrorSerializer(serializers.Serializer):
-    """The 400 body of an order action when the payment provider fails.
+    """The 400 body of creating a checkout session when the payment
+    provider fails.
 
     ``error`` is the provider call's own result (its keys vary by
-    provider). The same actions also refuse with a plain error and a
+    provider). The same action also refuses with a plain error and a
     field-error map; the schema hook adds both variants.
     """
 
     detail = serializers.CharField()
     code = serializers.CharField(
-        help_text=_(
-            "Stable error code: ``checkout_session_failed`` or "
-            "``delegated_charge_failed``."
-        ),
+        help_text=_("Stable error code: ``checkout_session_failed``."),
     )
     error = serializers.DictField(
         help_text=_("The payment provider's result for the failed call."),

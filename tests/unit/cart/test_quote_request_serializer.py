@@ -12,7 +12,10 @@ import pytest
 
 from cart.serializers.cart import CartQuoteRequestSerializer
 from country.factories import CountryFactory
+from order.serializers.order import OrderCreateFromCartSerializer
 from region.factories import RegionFactory
+from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
+from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
 
 pytestmark = pytest.mark.django_db
 
@@ -43,8 +46,42 @@ def test_pickup_point_requires_a_provider_code():
         data={"shipping_kind": "pickup_point", "country_id": "GR"}
     )
     assert not serializer.is_valid()
-    assert serializer.errors["shipping_provider_code"][0].code == (
-        "shipping_provider_required"
+    err = serializer.errors["shipping_provider_code"][0]
+    assert err.code == "shipping_provider_required"
+    assert str(err) == str(SHIPPING_PROVIDER_REQUIRED_MESSAGE)
+
+
+def test_pickup_point_missing_provider_message_matches_order_serializer():
+    """#935 Imp1: cart quote and order creation share one message for
+    ``shipping_provider_required``."""
+    country = CountryFactory(alpha_2="GR")
+    cart_serializer = CartQuoteRequestSerializer(
+        data={"shipping_kind": "pickup_point", "country_id": country.alpha_2}
+    )
+    order_serializer = OrderCreateFromCartSerializer(
+        data={
+            "pay_way_id": 1,
+            "terms_accepted": True,
+            "expected_total": UNQUOTED,
+            "expected_cart_digest": UNQUOTED_DIGEST,
+            "first_name": "Nikos",
+            "last_name": "Papadopoulos",
+            "email": "nikos@example.com",
+            "phone": "+302101234567",
+            "country_id": country.alpha_2,
+            "shipping_kind": "pickup_point",
+        }
+    )
+    assert not cart_serializer.is_valid()
+    assert not order_serializer.is_valid()
+    cart_err = cart_serializer.errors["shipping_provider_code"][0]
+    order_err = order_serializer.errors["shipping_provider_code"][0]
+    assert cart_err.code == "shipping_provider_required"
+    assert order_err.code == "shipping_provider_required"
+    assert (
+        str(cart_err)
+        == str(order_err)
+        == str(SHIPPING_PROVIDER_REQUIRED_MESSAGE)
     )
 
 

@@ -175,25 +175,23 @@ class TestTheServiceAnswersARepeatWithTheOrder:
         cart = _Cart()
         checkout = uuid4()
         cart.order(checkout, pay_way=_cod())
-        CartItem.objects.create(
-            cart=cart.cart, product=cart.product, quantity=1
-        )
+        # COD deletes its cart inside creation; a repeat from a new cart
+        # carrying the same checkout id still answers the first order.
+        again = _Cart(product=cart.product)
 
         with patch(
             "order.signals.handlers.send_admin_new_order_email.apply_async"
         ) as admin_email:
-            cart.order(checkout, pay_way=_cod())
+            again.order(checkout, pay_way=_cod())
 
         admin_email.assert_not_called()
 
     def test_another_checkout_is_another_order(self):
-        cart = _Cart()
-        first = cart.order(uuid4(), pay_way=_cod())
-        CartItem.objects.create(
-            cart=cart.cart, product=cart.product, quantity=1
-        )
+        first_cart = _Cart()
+        first = first_cart.order(uuid4(), pay_way=_cod())
+        second_cart = _Cart(product=first_cart.product)
 
-        second = cart.order(uuid4(), pay_way=_cod())
+        second = second_cart.order(uuid4(), pay_way=_cod())
 
         assert second.pk != first.pk
 

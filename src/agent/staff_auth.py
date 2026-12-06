@@ -160,6 +160,10 @@ class AgentBuilderAccess(BasePermission):
     every change to the media library (``builder.media_services``).
     """
 
+    #: A request that is not an AI app's passes untouched: this class never
+    #: refuses a person; the view's own permission judges them.
+    admits_anonymous = True
+
     def has_permission(self, request, view) -> bool:
         if agent_client(request.user) is None:
             return True

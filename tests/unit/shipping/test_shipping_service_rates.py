@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from contextlib import ExitStack
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from djmoney.money import Money
@@ -298,7 +299,6 @@ class TestQuote:
         the override path without standing up ACS's tenant-credential
         machinery.
         """
-        from unittest.mock import patch
 
         country = CountryFactory()
         ShippingRateFactory(

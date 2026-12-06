@@ -12,6 +12,7 @@ from builder.presence import _who_key
 from tenant.enum import TenantMembershipRole
 from tests.integration.builder.conftest import api_as
 from tests.utils.staff import store_staff
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -188,8 +189,6 @@ class TestWho:
         ]
 
     def test_a_shopper_and_a_visitor_may_not(self, tenant):
-        from user.factories.account import UserAccountFactory
-
         for who in (api_as(UserAccountFactory()), APIClient()):
             for call in (beat, lambda client: leave(client)):
                 response = call(who)

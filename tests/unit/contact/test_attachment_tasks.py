@@ -16,8 +16,10 @@ from unittest import mock
 
 import pytest
 from celery.exceptions import Retry
+from django.core import mail
 from django.core.files.base import ContentFile
 from django.utils import timezone
+from extra_settings.models import Setting
 
 from contact.factories import ContactFactory
 from contact.models import ContactAttachment
@@ -32,7 +34,9 @@ from contact.scanners import (
 from contact.tasks import (
     purge_expired_attachment_files,
     reap_unclaimed_attachments,
+    rescan_pending_attachments,
     scan_contact_attachment,
+    send_contact_notification_email_task,
 )
 from tests.unit.contact.conftest import pdf_bytes
 
@@ -94,7 +98,7 @@ class _Broken(AttachmentScannerInterface):
 
 
 def _with_scanner(scanner):
-    return mock.patch("contact.scanners.get_scanner", return_value=scanner)
+    return mock.patch("contact.tasks.get_scanner", return_value=scanner)
 
 
 class TestScanContactAttachment:
@@ -240,8 +244,6 @@ class TestPurgeExpiredAttachmentFiles:
         )
 
     def test_bytes_go_and_the_record_stays(self, private_tree, settings):
-        from extra_settings.models import Setting
-
         Setting.objects.filter(
             name="CONTACT_ATTACHMENTS_RETENTION_DAYS"
         ).update(value_int=30)
@@ -257,8 +259,6 @@ class TestPurgeExpiredAttachmentFiles:
         assert list(private_tree.rglob("*.pdf")) == []
 
     def test_a_file_inside_the_window_is_kept(self, private_tree):
-        from extra_settings.models import Setting
-
         Setting.objects.filter(
             name="CONTACT_ATTACHMENTS_RETENTION_DAYS"
         ).update(value_int=90)
@@ -270,8 +270,6 @@ class TestPurgeExpiredAttachmentFiles:
         assert attachment.file
 
     def test_zero_days_keeps_files_indefinitely(self, private_tree):
-        from extra_settings.models import Setting
-
         Setting.objects.filter(
             name="CONTACT_ATTACHMENTS_RETENTION_DAYS"
         ).update(value_int=0)
@@ -281,8 +279,6 @@ class TestPurgeExpiredAttachmentFiles:
     def test_an_unclaimed_upload_is_the_reapers_job_not_this_one(
         self, private_tree
     ):
-        from extra_settings.models import Setting
-
         Setting.objects.filter(
             name="CONTACT_ATTACHMENTS_RETENTION_DAYS"
         ).update(value_int=1)
@@ -290,8 +286,6 @@ class TestPurgeExpiredAttachmentFiles:
         assert purge_expired_attachment_files() == 0
 
     def test_a_row_already_purged_is_not_purged_twice(self, private_tree):
-        from extra_settings.models import Setting
-
         Setting.objects.filter(
             name="CONTACT_ATTACHMENTS_RETENTION_DAYS"
         ).update(value_int=1)
@@ -317,10 +311,6 @@ class TestTheNotificationEmail:
     def test_the_attachments_are_listed_with_their_scan_state(
         self, private_tree
     ):
-        from django.core import mail
-
-        from contact.tasks import send_contact_notification_email_task
-
         contact = ContactFactory()
         make_attachment(
             contact=contact,
@@ -347,10 +337,6 @@ class TestTheNotificationEmail:
     def test_an_enquiry_with_no_files_says_nothing_about_them(
         self, private_tree
     ):
-        from django.core import mail
-
-        from contact.tasks import send_contact_notification_email_task
-
         contact = ContactFactory()
         mail.outbox.clear()
 
@@ -364,8 +350,6 @@ class TestRescanPending:
     finds it by state."""
 
     def test_only_a_stale_pending_attachment_is_queued(self, settings):
-        from contact.tasks import rescan_pending_attachments
-
         old = timezone.now() - timedelta(
             minutes=settings.CONTACT_SCAN_PENDING_AFTER_MINUTES + 1
         )

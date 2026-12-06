@@ -12,6 +12,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from celery.schedules import crontab
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
@@ -353,8 +354,6 @@ class TestWindowSweep:
 
 
 def test_the_beat_entry_fans_out_per_tenant():
-    from celery.schedules import crontab
-
     entry = settings.CELERY_BEAT_SCHEDULE["reindex-offer-window-changes"]
 
     assert entry["task"] == "tenant.tasks.fanout_reindex_offer_window_changes"

@@ -15,6 +15,7 @@ from collections.abc import Sequence
 
 from django.db.models import Count
 
+from product.models import Product
 from recommendation.enum import StrategyCode
 from recommendation.strategies.base import (
     Candidate,
@@ -53,8 +54,6 @@ class PopularStrategy(RecommendationStrategy):
 
     @staticmethod
     def _top(*, exclude: set[int], limit: int) -> list[Candidate]:
-        from product.models import Product
-
         ids = list(
             Product.objects.active()
             .filter(stock__gt=0)

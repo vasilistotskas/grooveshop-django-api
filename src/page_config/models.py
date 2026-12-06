@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -33,9 +33,6 @@ from search.transliteration import (
     greeklish_shadow_alt,
     greeklish_variants,
 )
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 class PublishedTranslatableQuerySet(TranslatableOptimizedQuerySet):

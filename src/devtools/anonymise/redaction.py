@@ -26,6 +26,9 @@ from devtools.anonymise import fakes
 from devtools.anonymise.rules import Kind
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+#: The length of a phone number stored as a JSON number: the shortest national
+#: number the platform serves (Cyprus, 8 digits) to E.164's longest (15).
+_PHONE_DIGITS = range(8, 16)
 
 #: Pairs of (original, fake) known for the row being rewritten.
 Known = Iterable[tuple[str, str]]
@@ -158,7 +161,23 @@ def redact_json(value: Any, subject: Any, known: Known = ()) -> Any:
         return [redact_json(item, subject, known) for item in value]
     if isinstance(value, str):
         return redact_text(value, subject, known)
+    if _may_be_phone(value):
+        text = str(value)
+        redacted = redact_text(text, subject, known)
+        return value if redacted == text else redacted
     return value
+
+
+def _may_be_phone(value: Any) -> bool:
+    """A JSON number written as a phone's digits (a bool is an ``int`` too,
+    and a negative or a float is never one). The fake that replaces it is a
+    string, as for a number under a phone key (``+30…``: not an integer)."""
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and value > 0
+        and len(str(value)) in _PHONE_DIGITS
+    )
 
 
 def _redact_member(key: Any, item: Any, subject: Any, known: Known) -> Any:
@@ -174,5 +193,5 @@ def _redact_member(key: Any, item: Any, subject: Any, known: Known) -> Any:
     if kind is Kind.CODE:
         return fakes.remap_code(item)
     if isinstance(item, int | float) and kind is not Kind.PHONE:
-        return item
+        return redact_json(item, subject, known)
     return _fake_for(kind, subject)

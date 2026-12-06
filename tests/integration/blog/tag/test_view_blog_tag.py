@@ -1,3 +1,4 @@
+from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -286,8 +287,6 @@ class BlogTagViewSetTestCase(TestURLFixerMixin, APITestCase):
         BlogTag.objects.all().delete()
 
         special_tag = BlogTagFactory(active=True)
-
-        from django.apps import apps
 
         BlogTagTranslation = apps.get_model("blog", "BlogTagTranslation")
 

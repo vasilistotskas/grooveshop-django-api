@@ -7,15 +7,18 @@ and ensures that all properties hold across various search scenarios.
 
 from __future__ import annotations
 
+from io import StringIO
 from unittest.mock import Mock, patch
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import Client
 from rest_framework import status
 
 from blog.factories.post import BlogPostFactory
 from blog.models.post import BlogPostTranslation
+from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from product.models.product import ProductTranslation
 from search.models import SearchClick, SearchQuery
@@ -272,7 +275,6 @@ class TestAnalyticsMetricsCompleteness:
         """Multiple clicks on one SearchQuery row must not inflate that
         query's search count or skew its average (the multi-aggregate
         JOIN fan-out pitfall)."""
-        from search.models import SearchClick, SearchQuery
 
         rows = [
             SearchQuery.objects.create(
@@ -429,8 +431,6 @@ class TestProductSearchCategorySubtree:
         return next(f for f in filters if f.startswith("category IN"))
 
     def test_a_parent_category_matches_its_whole_subtree(self, api_client):
-        from product.factories.category import ProductCategoryFactory
-
         root = ProductCategoryFactory()
         child = ProductCategoryFactory(parent=root)
         grandchild = ProductCategoryFactory(parent=child)
@@ -441,8 +441,6 @@ class TestProductSearchCategorySubtree:
         )
 
     def test_a_leaf_category_matches_itself(self, api_client):
-        from product.factories.category import ProductCategoryFactory
-
         leaf = ProductCategoryFactory(parent=ProductCategoryFactory())
 
         assert self._category_filter(api_client, str(leaf.id)) == (
@@ -527,9 +525,6 @@ class TestManagementCommandsExecution:
         dedicated endpoints â€” never the full-payload update_settings, which
         would wipe filterable/sortable/searchable/synonyms (G0172).
         """
-        from io import StringIO
-
-        from django.core.management import call_command
 
         with patch("meili._client.client.client.index") as mock_index:
             mock_index_obj = Mock()
@@ -559,9 +554,6 @@ class TestManagementCommandsExecution:
     def test_meilisearch_update_ranking_command(self):
         """The command must update ONLY the ranking rules via the dedicated
         endpoint â€” never the full-payload update_settings (G0172)."""
-        from io import StringIO
-
-        from django.core.management import call_command
 
         with patch("meili._client.client.client.index") as mock_index:
             mock_index_obj = Mock()

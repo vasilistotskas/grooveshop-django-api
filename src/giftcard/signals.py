@@ -12,6 +12,7 @@ from typing import Any
 
 from django.dispatch import receiver
 
+from giftcard.tasks import credit_refund_to_gift_cards
 from order.models.order import Order
 from order.signals import order_canceled
 from tenant.celery import dispatch_on_commit
@@ -25,7 +26,6 @@ def _queue_refund_credit(order: Order) -> None:
     """Queue the credit of the order's whole gift-card redemption."""
     if not (order.gift_card_amount and order.gift_card_amount.amount > 0):
         return
-    from giftcard.tasks import credit_refund_to_gift_cards
 
     dispatch_on_commit(credit_refund_to_gift_cards, [order.id])
 

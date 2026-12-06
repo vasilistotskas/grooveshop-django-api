@@ -9,9 +9,17 @@ failures are automatically retried.
 import logging
 from datetime import timedelta
 
+from django.conf import settings
 from django.utils import timezone
 
-from contact.scanners import INFECTED, AttachmentScannerError
+from contact.models import Contact, ContactAttachment, Feedback
+from contact.scanners import (
+    ERROR,
+    INFECTED,
+    AttachmentScannerError,
+    get_scanner,
+)
+from contact.utils import contact_retention_days
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
@@ -20,6 +28,7 @@ from core.retry import (
     TRANSIENT_DB_ERRORS,
     TRANSIENT_ERRORS,
 )
+from core.store_settings import store_setting
 from emails.send import send_email, was_sent
 
 logger = logging.getLogger(__name__)
@@ -43,8 +52,6 @@ def send_contact_notification_email_task(contact_id: int) -> bool:
     Returns True on success, False when the contact no longer exists or
     nothing was sent (the store has no address, or switched it off).
     """
-    from contact.models import Contact
-
     try:
         contact = Contact.objects.get(id=contact_id)
     except Contact.DoesNotExist:
@@ -89,8 +96,6 @@ def send_feedback_notification_email_task(feedback_id: int) -> bool:
     Returns True on success, False when the feedback no longer exists or
     nothing was sent.
     """
-    from contact.models import Feedback
-
     try:
         feedback = Feedback.objects.get(id=feedback_id)
     except Feedback.DoesNotExist:
@@ -146,9 +151,6 @@ def scan_contact_attachment(self, attachment_id: int) -> str:
     is not a clean one — but it SAYS so, in the admin, next to the
     file.
     """
-    from contact.models import ContactAttachment
-    from contact.scanners import ERROR, get_scanner
-
     attachment = ContactAttachment.objects.filter(pk=attachment_id).first()
     if attachment is None or not attachment.file:
         # Reaped or deleted between upload and scan — not an error.
@@ -211,8 +213,6 @@ def reap_unclaimed_attachments() -> int:
     ``contact.signals.delete_attachment_file``, so this only has to
     decide WHICH rows are abandoned.
     """
-    from contact.models import ContactAttachment
-
     stale = ContactAttachment.objects.filter(
         contact__isnull=True, claim_deadline__lt=timezone.now()
     )
@@ -243,9 +243,6 @@ def purge_expired_attachment_files() -> int:
     The window is a merchant setting, so a store that must keep tender
     documents for a year says so without a deploy.
     """
-    from contact.models import ContactAttachment
-    from core.store_settings import store_setting
-
     days = int(store_setting("CONTACT_ATTACHMENTS_RETENTION_DAYS"))
     if days <= 0:
         return 0
@@ -287,9 +284,6 @@ def purge_expired_contact_records() -> dict[str, int]:
     period from the ACTIVE schema's setting, so one store's period never
     reaches another store's rows.
     """
-    from contact.models import Contact, Feedback
-    from contact.utils import contact_retention_days
-
     days = contact_retention_days()
     if days <= 0:
         return {"contacts": 0, "feedback": 0}
@@ -327,10 +321,6 @@ def rescan_pending_attachments() -> int:
     rows by it. A scan already in flight finishes long before the threshold,
     and running one twice only records the same verdict twice.
     """
-    from django.conf import settings
-
-    from contact.models import ContactAttachment
-
     cutoff = timezone.now() - timedelta(
         minutes=settings.CONTACT_SCAN_PENDING_AFTER_MINUTES
     )

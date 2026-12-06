@@ -271,7 +271,7 @@ class ConfirmProductAlertByTokenView(APIView):
     alert then waits for the feature like every other one.
     """
 
-    permission_classes = []
+    permission_classes = [AllowAny]
     authentication_classes = []
     serializer_class = ConfirmProductAlertResponseSerializer
 

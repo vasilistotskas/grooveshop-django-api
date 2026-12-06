@@ -11,6 +11,7 @@ from core.filters.core import (
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
+from pay_way.services import PayWayService
 
 
 class PayWayFilter(
@@ -141,7 +142,6 @@ class PayWayFilter(
         ``self.data`` lets us read the sibling param without binding
         the methods together at the field level.
         """
-        from pay_way.services import PayWayService
 
         # ``self.data`` is already camel-decoded by CamelCaseFilterMixin
         # so we read snake_case keys.

@@ -39,6 +39,7 @@ from order.models.order import Order
 from tenant.celery import dispatch_on_commit
 from tenant.membership import bound_tenant
 from tenant.models import Tenant
+lazy import agent.tasks as agent_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -113,9 +114,7 @@ def _record(order_id: int, event_type: AgentOrderEventType) -> None:
 
 
 def _queue_attempt(event_id: UUID) -> None:
-    from agent.tasks import deliver_agent_order_event
-
-    dispatch_on_commit(deliver_agent_order_event, [str(event_id)])
+    dispatch_on_commit(agent_tasks.deliver_agent_order_event, [str(event_id)])
 
 
 def retry_delay(attempt_number: int) -> timedelta:

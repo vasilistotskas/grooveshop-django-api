@@ -3,6 +3,128 @@
 
 
 
+## v3.292.1 (2026-12-06)
+
+### Bug fixes
+
+* fix(devtools): the staging anonymiser replaces Cypriot local numbers and phone numbers stored as JSON numbers (#926) ([`dd88eed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dd88eed89f867607efe5ca25dc8d4dbec1bb8218))
+
+* fix(devtools): the staging anonymiser replaces Cypriot local numbers and phone numbers stored as JSON numbers
+
+Free-text phones were parsed only in PHONENUMBER_DEFAULT_REGION, so a
+Cypriot number written in local form (99123456, 22123456) stayed in the
+staging copy, and the leak scan compared the last ten digits, so the
+canary +35799123456 never matched it. The phone matcher now parses each
+candidate in every region of the new PHONENUMBER_SERVED_REGIONS setting
+(env, default GR,CY), which the builder brain's review redaction shares
+through core.utils.redaction.phone_spans, and the scan compares national
+numbers.
+
+redact_json copied a JSON number such as {"a": 6941234567} unchanged, as
+it sent only strings through the phone matcher. An integer of 8 to 15
+digits is now read as its digits and replaced by the fake string when it
+is a phone, under any key (a number under a free-text key was returned
+unchanged too).
+
+Closes #917.
+Closes #918. ([`dd88eed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dd88eed89f867607efe5ca25dc8d4dbec1bb8218))
+
+* fix(devtools): the staging scan finds a phone after another digit group, and a served-regions setting that detects nothing is refused
+
+The residual scan parsed a whole digit run as one number, so a phone
+preceded by another group of digits (a street number, a date, a quantity,
+another phone) was missed. It now reads the run through the matcher's own
+grouping (core.utils.redaction.phone_spans, which takes the predicate that
+decides a match): every window of consecutive groups is compared by its
+national number, longest first, and each phone counts once.
+
+PHONENUMBER_SERVED_REGIONS, read at startup, is refused with
+ImproperlyConfigured when it is empty or holds a code libphonenumber does
+not support; either made the matcher find nothing without a sign. The
+variable is listed in .env.example. ([`dd88eed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dd88eed89f867607efe5ca25dc8d4dbec1bb8218))
+
+* fix(api): document anonymous access on public endpoints in the schema (#925) ([`5557d49`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5557d49c9486ee23409dbe9592d504b2529c02db))
+
+* fix(api): document anonymous access on public endpoints in the schema
+
+drf-spectacular lists the no-credentials alternative ({}) in an
+operation's security only for AllowAny, so views that admit a guest any
+other way were documented as needing a sign-in: empty permission lists
+(order lookup and viva_return, the newsletter and product alert
+confirmations) and permissions of ours that never ask who the caller is
+(guest checkout's feature gates, IsOwnerOrAdminOrGuest).
+
+Spell every public view [AllowAny], mark the permission classes that can
+let an anonymous caller through with admits_anonymous = True, and have
+the project AutoSchema append {} when every permission of the view's
+action admits one. A guard test holds every operation of the document to
+that rule. schema.yml gains {} on 33 operations.
+
+Closes #921. ([`5557d49`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5557d49c9486ee23409dbe9592d504b2529c02db))
+
+### Chores
+
+* chore(env): the example env names the served regions' default ([`dd88eed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dd88eed89f867607efe5ca25dc8d4dbec1bb8218))
+
+### Refactoring
+
+* refactor(order): drop the unreachable create entry from the public actions ([`5557d49`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5557d49c9486ee23409dbe9592d504b2529c02db))
+
+* refactor(builder,cart,texts,vat): imports at the top of the module (#923) ([`56e65c1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/56e65c116256456a8ebe2b616d95e58aaf3abbd4))
+
+* refactor(builder,cart,texts,vat): imports at the top of the module
+
+Move every function-local import in builder, cart, texts and vat (source and
+tests) to module level and delete their PLC0415 per-file ignores from
+pyproject.toml. Imports that duplicated one already at the top are deleted;
+the `if TYPE_CHECKING:` blocks of these apps are gone (standard library,
+Django and DRF names are eager, first-party names are eager).
+
+Cycles broken: none by direction; one is kept as a lazy import.
+
+Lazy imports:
+- src/cart/factories/cart.py: lazy from cart.factories.item import
+  CartItemFactory. cart.factories.cart and cart.factories.item each need the
+  other (a cart's items post-generation, an item's cart lookup), so an eager
+  import on both sides fails at import time with a partially initialised
+  module; the cart side only uses the name when a factory call runs.
+
+Retargeted patches: none (the patch-target guard passes with no new offender
+and no obsolete baseline entry).
+
+Part of #595. ([`56e65c1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/56e65c116256456a8ebe2b616d95e58aaf3abbd4))
+
+* refactor(builder): reach the cache surface through the invalidation module, as its other callers' tests patch it ([`56e65c1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/56e65c116256456a8ebe2b616d95e58aaf3abbd4))
+
+* refactor(loyalty,agent,indexnow): imports at the top of the module (#922)
+
+Move all 139 function-local imports and 2 TYPE_CHECKING blocks in loyalty, agent, and indexnow (source and tests) to module level, and remove their PLC0415 per-file ignores from pyproject.toml.
+
+Cycles broken: none (no inverted dependency directions found).
+
+Lazy imports:
+- src/agent/outbox.py: lazy import agent.tasks as agent_tasks — breaks the import-time cycle agent.outbox -> agent.tasks -> agent.outbox while keeping module-attribute lookup so tests patching agent.tasks.deliver_agent_order_event reach the consumer without PEP 810 mock leaks.
+- src/indexnow/service.py: lazy from tenant.models import Tenant — replaces the if TYPE_CHECKING block for the published_key type annotation.
+- src/loyalty/managers/tier.py: lazy from loyalty.models.tier import LoyaltyTier — replaces the if TYPE_CHECKING block and breaks the import-time cycle loyalty.managers.tier -> loyalty.models.tier -> loyalty.managers.tier.
+
+Module-import seams:
+- src/loyalty/signals.py: from loyalty import tasks as loyalty_tasks — keeps module-attribute lookup for process_order_points, reverse_order_points, and notify_loyalty_tier_up_live so patches on loyalty.tasks.* reach the consumer without leaks.
+
+Part of #595. ([`7e4c57d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7e4c57dc2286686a66383e5e0b6531f7932f92db))
+
+### Testing
+
+* test(api): classify every permission class the schema guard meets
+
+The guard now collects each permission class any operation runs and
+requires it to admit an anonymous caller (AllowAny or admits_anonymous),
+require a sign-in (subclasses included, so RestoreGuidePermissions and
+the allauth token permissions count), be covered by its own credential
+(IsInternalCaller) or admit a guest on reads only
+(IsAuthenticatedOrReadOnly), so a new class is a decision a person
+makes. A write through IsAuthenticatedOrReadOnly must not list the
+anonymous alternative. The docstring now says what the test holds. ([`5557d49`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5557d49c9486ee23409dbe9592d504b2529c02db))
+
 ## v3.292.0 (2026-12-06)
 
 ### Bug fixes

@@ -7,15 +7,12 @@ with support for filtering, sorting, pagination, facets, and geo-search.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal, NamedTuple, Self
+from typing import Literal, NamedTuple, Self
 
 from meili._client import client
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-    from meili.models import IndexMixin
+lazy from meili.models import IndexMixin
 
 
 class Radius(NamedTuple):

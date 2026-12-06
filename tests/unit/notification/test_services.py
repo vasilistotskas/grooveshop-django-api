@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from notification.enum import (
@@ -78,10 +79,6 @@ class CreateUserNotificationTestCase(TestCase):
         """``objects.create`` skips field validators, so the helper every
         task goes through validates the link itself — and writes nothing
         when it is wrong."""
-        from django.core.exceptions import ValidationError
-
-        from notification.models.notification import Notification
-
         before = Notification.objects.count()
         for link in (
             "https://webside.gr/account/orders/42",

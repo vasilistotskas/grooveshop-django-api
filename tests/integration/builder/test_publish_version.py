@@ -9,7 +9,12 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from builder.models import BuilderDocument, BuilderRelease
+from builder.models import (
+    BuilderDocument,
+    BuilderReference,
+    BuilderRelease,
+    BuilderVersion,
+)
 from product.factories.product import ProductFactory
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero, reviewed_now, section
@@ -135,8 +140,6 @@ class TestPublishingOneVersion:
         assert document_.published_revision == document_.draft_revision
 
     def test_the_references_index_follows_the_new_release(self, history):
-        from builder.models import BuilderReference
-
         product = ProductFactory(active=True)
         save(
             history,
@@ -177,8 +180,6 @@ class TestRefusing:
         assert BuilderRelease.objects.count() == 2
 
     def test_a_version_whose_reference_is_gone_is_refused(self, history):
-        from builder.models import BuilderVersion
-
         BuilderVersion.objects.filter(document__key=HOME, number=1).update(
             refs={"product": {"987654": ["/sections/h/settings/product"]}}
         )

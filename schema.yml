@@ -3974,6 +3974,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -4113,6 +4114,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '401':
           content:
@@ -4361,6 +4363,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -4888,6 +4891,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -5415,6 +5419,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -9263,8 +9268,9 @@ paths:
         name: locale
         schema:
           type: string
-        description: Optional language code to filter review totals and excerpts.
-          Omitted means every language.
+        description: 'Optional language code to filter review totals and excerpts,
+          one the store serves (otherwise `400 invalid_review_summary`, `param: locale`).
+          Omitted means every language.'
       - in: query
         name: product
         schema:
@@ -12162,6 +12168,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -12230,6 +12237,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -12306,6 +12314,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -13848,6 +13857,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '201':
           content:
@@ -15729,6 +15739,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '201':
           content:
@@ -18270,6 +18281,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19453,6 +19465,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19542,6 +19555,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19629,6 +19643,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19716,6 +19731,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19787,6 +19803,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -19856,6 +19873,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -20134,6 +20152,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -20284,6 +20303,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -21081,6 +21101,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -21154,6 +21175,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -23600,6 +23622,8 @@ paths:
         required: true
       tags:
       - Product Alerts
+      security:
+      - {}
       responses:
         '200':
           content:
@@ -23820,6 +23844,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -23947,6 +23972,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '401':
           content:
@@ -24361,6 +24387,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '400':
           content:
@@ -24488,6 +24515,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '401':
           content:
@@ -30167,6 +30195,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -30676,6 +30705,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -30705,6 +30735,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -31200,6 +31231,7 @@ paths:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
+      - {}
       responses:
         '200':
           content:
@@ -35979,6 +36011,8 @@ paths:
         required: true
       tags:
       - User Subscriptions
+      security:
+      - {}
       responses:
         '200':
           content:

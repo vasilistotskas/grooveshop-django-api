@@ -20,8 +20,10 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
+from cart.factories.cart import CartFactory
 from country.factories import CountryFactory
 from country.models import Country
+from order.views.order import OrderViewSet
 from pay_way.factories import PayWayFactory, PayWayShippingExclusionFactory
 from pay_way.models import PayWay, PayWayShippingExclusion
 from pay_way.services import PayWayService
@@ -29,6 +31,7 @@ from shipping.enum import ShippingKind
 from shipping.factories import ShippingRateFactory
 from shipping.models import ShippingProvider
 from shipping.services import ShippingService
+from user.factories.account import UserAccountFactory
 
 LOCKER = ShippingKind.PICKUP_POINT.value
 
@@ -235,8 +238,6 @@ class ExclusionCountryCallerTests(APITestCase):
         self.assertIn(self.potg.id, self._ids(bare))
 
     def test_order_create_refuses_the_method_for_a_cyprus_address(self):
-        from order.views.order import OrderViewSet
-
         view = OrderViewSet()
         submitted = {
             "shipping_provider_code": "boxnow",
@@ -258,9 +259,6 @@ class ExclusionCountryCallerTests(APITestCase):
             view._validate_pay_way_for_order(self.card, submitted)
 
     def test_the_quote_refuses_the_method_for_a_cyprus_address(self):
-        from cart.factories.cart import CartFactory
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory(num_addresses=0)
         CartFactory(user=user, num_cart_items=1)
         self.client.force_authenticate(user=user)

@@ -10,11 +10,24 @@ from decimal import Decimal
 from unittest.mock import ANY, patch
 
 import pytest
+from celery.exceptions import Retry
 from django.db import OperationalError
 from djmoney.money import Money
 
 from loyalty.enum import TransactionType
 from loyalty.models.transaction import PointsTransaction
+from loyalty.services import LoyaltyService
+from loyalty.signals import (
+    handle_order_canceled_loyalty,
+    handle_order_completed_loyalty,
+    handle_order_refunded_loyalty,
+)
+from loyalty.tasks import process_order_points, reverse_order_points
+from order.enum.status import PaymentStatus
+from order.models.item import OrderItem
+from order.models.order import Order
+from product.models.product import Product
+from user.factories.account import UserAccountFactory
 from vat.factories import VatFactory
 
 # ---------------------------------------------------------------------------
@@ -24,8 +37,6 @@ from vat.factories import VatFactory
 
 def _create_product(price: Decimal = Decimal("50.00")):
     """Create a real Product in the database."""
-    from product.models.product import Product
-
     return Product.objects.create(
         price=Money(price, "EUR"),
         stock=100,
@@ -38,8 +49,6 @@ def _create_product(price: Decimal = Decimal("50.00")):
 
 def _create_order(user=None):
     """Create a real Order in the database."""
-    from order.models.order import Order
-
     return Order.objects.create(
         user=user,
         email="test@example.com",
@@ -56,8 +65,6 @@ def _create_order(user=None):
 
 def _create_order_item(order, product, quantity=1):
     """Create a real OrderItem in the database."""
-    from order.models.item import OrderItem
-
     return OrderItem.objects.create(
         order=order,
         product=product,
@@ -99,9 +106,6 @@ class TestSignalHandlerExceptionIsolation:
 
     def test_completed_handler_calls_delay_on_commit(self):
         """Handler queues process_order_points via transaction.on_commit."""
-        from order.models.order import Order
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
 
@@ -112,8 +116,6 @@ class TestSignalHandlerExceptionIsolation:
                 side_effect=lambda cb, using=None, robust=False: cb(),
             ),
         ):
-            from loyalty.signals import handle_order_completed_loyalty
-
             handle_order_completed_loyalty(sender=Order, order=order)
 
             # Dispatched via apply_async with the tenant schema stamped
@@ -124,9 +126,6 @@ class TestSignalHandlerExceptionIsolation:
 
     def test_canceled_handler_calls_delay_on_commit(self):
         """Handler queues reverse_order_points via transaction.on_commit."""
-        from order.models.order import Order
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
 
@@ -137,8 +136,6 @@ class TestSignalHandlerExceptionIsolation:
                 side_effect=lambda cb, using=None, robust=False: cb(),
             ),
         ):
-            from loyalty.signals import handle_order_canceled_loyalty
-
             handle_order_canceled_loyalty(sender=Order, order=order)
 
             # Dispatched via apply_async with the tenant schema stamped
@@ -150,10 +147,6 @@ class TestSignalHandlerExceptionIsolation:
     def test_partially_refunded_handler_reverses_nothing(self):
         """The reversal is all-or-nothing and runs once per order, so a
         partial refund must not spend it."""
-        from order.enum.status import PaymentStatus
-        from order.models.order import Order
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
         order.payment_status = PaymentStatus.PARTIALLY_REFUNDED
@@ -165,18 +158,12 @@ class TestSignalHandlerExceptionIsolation:
                 side_effect=lambda cb, using=None, robust=False: cb(),
             ),
         ):
-            from loyalty.signals import handle_order_refunded_loyalty
-
             handle_order_refunded_loyalty(sender=Order, order=order)
 
             mock_task.apply_async.assert_not_called()
 
     def test_refunded_handler_calls_delay_on_commit(self):
         """Handler queues reverse_order_points via transaction.on_commit."""
-        from order.enum.status import PaymentStatus
-        from order.models.order import Order
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
         order.payment_status = PaymentStatus.REFUNDED
@@ -188,8 +175,6 @@ class TestSignalHandlerExceptionIsolation:
                 side_effect=lambda cb, using=None, robust=False: cb(),
             ),
         ):
-            from loyalty.signals import handle_order_refunded_loyalty
-
             handle_order_refunded_loyalty(sender=Order, order=order)
 
             # Dispatched via apply_async with the tenant schema stamped
@@ -200,9 +185,6 @@ class TestSignalHandlerExceptionIsolation:
 
     def test_completed_handler_does_not_raise_on_task_error(self):
         """When task.delay raises, the handler catches it and doesn't propagate."""
-        from order.models.order import Order
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
 
@@ -215,16 +197,11 @@ class TestSignalHandlerExceptionIsolation:
         ):
             mock_task.apply_async.side_effect = RuntimeError("Celery down")
 
-            from loyalty.signals import handle_order_completed_loyalty
-
             # Should NOT raise — exception is caught internally
             handle_order_completed_loyalty(sender=Order, order=order)
 
     def test_canceled_handler_does_not_raise_on_task_error(self):
         """When task.delay raises, the canceled handler catches it."""
-        from order.models.order import Order
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
 
@@ -237,23 +214,17 @@ class TestSignalHandlerExceptionIsolation:
         ):
             mock_task.apply_async.side_effect = RuntimeError("Celery down")
 
-            from loyalty.signals import handle_order_canceled_loyalty
-
             # Should NOT raise
             handle_order_canceled_loyalty(sender=Order, order=order)
 
     def test_guest_order_does_not_queue_task(self):
         """Handler skips task queueing for guest orders (user_id is None)."""
-        from order.models.order import Order
-
         order = _create_order(user=None)
 
         with (
             patch("loyalty.tasks.process_order_points") as mock_task,
             patch("loyalty.signals.transaction.on_commit") as mock_on_commit,
         ):
-            from loyalty.signals import handle_order_completed_loyalty
-
             handle_order_completed_loyalty(sender=Order, order=order)
 
             mock_on_commit.assert_not_called()
@@ -272,9 +243,6 @@ class TestTaskIdempotency:
 
     def test_duplicate_order_processing_creates_no_extra_transactions(self):
         """Second call to award_order_points for same order creates no new EARN transactions."""
-        from loyalty.services import LoyaltyService
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
         product = _create_product(price=Decimal("100.00"))
@@ -321,9 +289,6 @@ class TestTaskIdempotency:
 
     def test_task_idempotency_via_celery_task(self):
         """Calling the Celery task directly twice produces no duplicates."""
-        from loyalty.tasks import process_order_points
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
         product = _create_product(price=Decimal("75.00"))
@@ -369,11 +334,6 @@ class TestTaskRetryBehavior:
 
     def test_process_order_points_retries_on_service_error(self):
         """process_order_points calls self.retry() when LoyaltyService raises."""
-        from celery.exceptions import Retry
-
-        from loyalty.tasks import process_order_points
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
 
@@ -395,11 +355,6 @@ class TestTaskRetryBehavior:
 
     def test_reverse_order_points_retries_on_service_error(self):
         """reverse_order_points calls self.retry() when LoyaltyService raises."""
-        from celery.exceptions import Retry
-
-        from loyalty.tasks import reverse_order_points
-        from user.factories.account import UserAccountFactory
-
         user = UserAccountFactory()
         order = _create_order(user=user)
 
@@ -421,9 +376,6 @@ class TestTaskRetryBehavior:
 
     def test_a_bug_in_the_service_is_not_retried(self):
         """A deterministic error fails the task at once instead of retrying."""
-        from loyalty.tasks import process_order_points
-        from user.factories.account import UserAccountFactory
-
         order = _create_order(user=UserAccountFactory())
 
         with (

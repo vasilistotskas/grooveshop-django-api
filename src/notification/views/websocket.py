@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 
 from drf_spectacular.utils import extend_schema, inline_serializer
+from knox.models import get_token_model
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -63,8 +64,6 @@ WS_TICKET_TTL_SECONDS = 60
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_websocket_ticket(request):
-    from knox.models import get_token_model
-
     # Guard against the edge case where Knox tokens were revoked between
     # the moment the HTTP request was authenticated (DRF Knox auth) and
     # this line — e.g. a concurrent password-change request arrived first.

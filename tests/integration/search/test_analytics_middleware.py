@@ -12,9 +12,10 @@ from unittest.mock import Mock, patch
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.backends.db import SessionStore
 from django.http import HttpResponse
 from django.test import RequestFactory
-from django.urls import Resolver404, resolve
+from django.urls import Resolver404, resolve, reverse
 from kombu.exceptions import OperationalError
 
 from search.middleware import SearchAnalyticsMiddleware
@@ -458,7 +459,6 @@ class TestSearchAnalyticsMiddlewareEdgeCases:
     ):
         """``/admin/search/`` answers 200 for every palette keystroke; it
         was recorded as an empty "federated" search (2026-10-13)."""
-        from django.urls import reverse
 
         def get_response(request):
             return HttpResponse("{}", content_type="application/json")
@@ -476,8 +476,6 @@ class TestSearchAnalyticsMiddlewareEdgeCases:
     def test_in_an_outage_the_next_search_does_not_wait_for_the_broker(
         self, request_factory, middleware
     ):
-        from django.contrib.sessions.backends.db import SessionStore
-
         with patch(
             "search.tasks.save_search_query.delay",
             side_effect=OperationalError("broker unreachable"),
@@ -497,7 +495,6 @@ class TestSearchAnalyticsMiddlewareEdgeCases:
     ):
         """The raw cookie is ``session_key`` until the session loads; a
         227-character one made the insert fail (2026-10-13)."""
-        from django.contrib.sessions.backends.db import SessionStore
 
         request = request_factory.get("/api/v1/search/product", {"query": "x"})
         request.user = Mock(is_authenticated=False)
@@ -508,8 +505,6 @@ class TestSearchAnalyticsMiddlewareEdgeCases:
         assert SearchQuery.objects.latest("timestamp").session_key == ""
 
     def test_a_stored_session_is_recorded(self, request_factory, middleware):
-        from django.contrib.sessions.backends.db import SessionStore
-
         stored = SessionStore()
         stored["seen"] = True
         stored.save()

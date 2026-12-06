@@ -10,6 +10,7 @@ from django.conf import settings
 from django.db.models import Q
 from djmoney.money import Money
 
+from b2b.services import B2BPricingService, B2BService
 from promotion.engine.benefits import amount_for, gift_entitlement
 from promotion.engine.eligibility import (
     check_eligibility,
@@ -83,8 +84,6 @@ class CouponPickerService:
         # retail promotions don't stack on B2B prices the backend
         # refuses every code, so offering a picker would be a list of
         # buttons that all fail.
-        from b2b.services import B2BPricingService, B2BService
-
         if (
             B2BPricingService.cart_pricing_active(cart)
             and not B2BService.promotions_allowed()

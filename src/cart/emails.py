@@ -7,22 +7,22 @@ The reminder to a customer who reserved stock and never ordered.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
 
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
+from cart.models import Cart, CartItem
 from core.utils.tenant_urls import get_tenant_frontend_url
 from emails.declare import marketing_email
 from emails.gates import FeatureGate
 from emails.recipients import Recipient, customer_of
 from emails.types import RenderEnv
+from product.models import Product
 from tenant.credentials import tenant_site_name
-
-if TYPE_CHECKING:
-    from cart.models import Cart
+from user.models import UserAccount
 
 SAMPLE_CART_UUID = UUID("00000000-0000-4000-8000-000000000001")
 
@@ -65,10 +65,6 @@ def _owner(cart: Cart) -> list[Recipient]:
 
 
 def _sample_cart(env: RenderEnv) -> Cart:
-    from cart.models import Cart, CartItem
-    from product.models import Product
-    from user.models import UserAccount
-
     lines = []
     for name, quantity in (("Wireless headphones", 1), ("USB-C cable", 2)):
         product = Product()

@@ -17,6 +17,7 @@ from search.serializers import (
     SearchClickRequestSerializer,
     SearchClickResponseSerializer,
 )
+from search.tasks import save_search_click
 from search.throttles import SearchClickThrottle
 from tenant.celery import publish_or_drop
 
@@ -43,8 +44,6 @@ def search_click(request):
     serializer = SearchClickRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     data = serializer.validated_data
-
-    from search.tasks import save_search_click
 
     publish_or_drop(
         save_search_click,

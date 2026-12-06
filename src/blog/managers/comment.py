@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db.models import OuterRef
 
 from core.db.aggregates import subquery_count
 from core.managers import TreeTranslatableManager, TreeTranslatableQuerySet
-
-if TYPE_CHECKING:
-    from typing import Self
+lazy from blog.models.comment import BlogComment
 
 
 class BlogCommentQuerySet(TreeTranslatableQuerySet):
@@ -51,8 +49,6 @@ class BlogCommentQuerySet(TreeTranslatableQuerySet):
         """Annotate ``likes_count`` and ``replies_count`` (approved
         replies) — read by ``BlogComment``'s properties of those names
         and by ``?ordering=``."""
-        from blog.models.comment import BlogComment
-
         return self.annotate(
             likes_count=subquery_count(
                 BlogComment.likes.through.objects.filter(

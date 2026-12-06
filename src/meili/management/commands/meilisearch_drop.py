@@ -1,5 +1,6 @@
 from django.apps import apps
 from django.core.management.base import BaseCommand
+from django.db import connection
 
 from core.management.tenant_mixin import TenantCommandMixin
 from meili._client import client as _client
@@ -38,8 +39,6 @@ class Command(TenantCommandMixin, BaseCommand):
                 return
 
         try:
-            from django.db import connection
-
             # Scope deletion to the ACTIVE schema's indexes: tenant
             # schemas own ``{schema}__*``, the public schema owns the
             # unprefixed names. Deleting the raw instance-wide listing

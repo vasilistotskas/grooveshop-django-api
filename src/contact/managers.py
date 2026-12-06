@@ -1,11 +1,8 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from core.managers import OptimizedManager, OptimizedQuerySet
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 class ContactQuerySet(OptimizedQuerySet):

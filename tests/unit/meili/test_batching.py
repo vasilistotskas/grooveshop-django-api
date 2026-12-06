@@ -9,12 +9,14 @@ touches and queues them once on exit.
 from __future__ import annotations
 
 import math
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.test import override_settings
 
-from meili.batching import collect_reindex
+from meili.batching import collect_if_active, collect_reindex
+from meili.exceptions import MeiliTaskFailed
 from meili.tasks import index_documents_task
 from product.factories.product import ProductFactory
 from product.models.product import ProductTranslation
@@ -221,8 +223,6 @@ class TestIndexDocumentsTask:
         mock_client.delete_documents_by_primary_key.assert_not_called()
 
     def test_a_failed_engine_task_is_not_retried(self):
-        from meili.exceptions import MeiliTaskFailed
-
         product = ProductFactory(active=True, num_images=0, num_reviews=0)
         pks = list(
             ProductTranslation.objects.filter(master=product).values_list(
@@ -248,8 +248,6 @@ class TestIndexDocumentsTask:
         ],
     )
     def test_the_delete_is_submitted_even_when_the_add_fails(self, add_failure):
-        from meili.exceptions import MeiliTaskFailed
-
         live = ProductFactory(active=True, num_images=0, num_reviews=0)
         dead = ProductFactory(active=False, num_images=0, num_reviews=0)
         pks = list(
@@ -279,10 +277,6 @@ class TestIndexDocumentsTask:
 
 
 def test_documents_are_queued_in_the_schema_they_were_collected_in():
-    from contextlib import contextmanager
-
-    from meili.batching import collect_if_active
-
     active: list[str] = []
     queued: list[tuple[str | None, list[int]]] = []
 

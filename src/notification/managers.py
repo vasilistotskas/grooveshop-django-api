@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import Any, Self
 
 from django.db import models
 from django.db.models import Q
@@ -16,9 +16,6 @@ from notification.enum import (
     NotificationKindEnum,
     NotificationPriorityEnum,
 )
-
-if TYPE_CHECKING:
-    from typing import Any, Self
 
 
 class NotificationQuerySet(TranslatableOptimizedQuerySet):

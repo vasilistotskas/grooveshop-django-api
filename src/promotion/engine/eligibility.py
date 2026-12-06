@@ -8,6 +8,7 @@ from decimal import Decimal
 from django.db.models import Q
 from django.utils import timezone
 
+from order.models.order import Order
 from promotion.engine.scope import attach_category_scopes, matching_items
 from promotion.enum import CouponRejectionReason
 from promotion.models import (
@@ -138,8 +139,6 @@ def check_eligibility(
             return str(CouponRejectionReason.MINIMUM_NOT_MET)
 
     if promotion.first_order_only:
-        from order.models.order import Order
-
         identity = _identity_q(user, email)
         if identity is not None:
             has_orders = Order.objects.filter(identity).exists()

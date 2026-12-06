@@ -23,6 +23,7 @@ from core.cache.invalidation import (
     run_queued_purge,
 )
 from core.cache.registry import get_surface
+from core.cache.service import CacheService
 from tenant.models import Tenant
 from tests.utils.texts import FOOTER
 from texts import services
@@ -76,8 +77,6 @@ def test_the_surface_purges_the_storefront_with_the_tenant_config():
 
 @pytest.mark.django_db
 def test_purging_the_surface_asks_the_storefront_with_tenant_config():
-    from core.cache.service import CacheService
-
     with (
         mock.patch("core.cache.service.nuxt_client") as nuxt,
         mock.patch("core.cache.service.cache_instance"),

@@ -141,7 +141,7 @@ def tenant_plan_allows(flag: str) -> bool:
     That contract used to be enforced only by the DRF permission
     classes on each feature's own endpoints, which the order-create
     path never passes through: ``create`` is a public action and runs
-    with ``permission_classes = []`` for guest checkout. Redemption and
+    for a guest (the feature gates only, no sign-in). Redemption and
     discounting therefore consulted only the merchant-editable setting,
     so a merchant on a plan WITHOUT gift cards could flip
     ``GIFT_CARDS_ENABLED`` in their own admin, issue a card, and have

@@ -7,21 +7,20 @@ boot; ``b2b.tasks`` chooses WHEN to send.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
 from b2b.enum import BusinessProfileStatus, ViesStatus
+from b2b.models import BusinessProfile, CustomerGroup
 from core.utils.i18n import get_user_language
 from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate
 from emails.recipients import Recipient
 from emails.types import RenderEnv
 from tenant.credentials import tenant_site_name
-
-if TYPE_CHECKING:
-    from b2b.models import BusinessProfile
+from user.models import UserAccount
 
 TEMPLATE_DIR = "emails/b2b"
 
@@ -51,9 +50,6 @@ def _applicant(profile: BusinessProfile) -> list[Recipient]:
 
 
 def _sample_profile(env: RenderEnv) -> BusinessProfile:
-    from b2b.models import BusinessProfile, CustomerGroup
-    from user.models import UserAccount
-
     return BusinessProfile(
         user=UserAccount(
             email=env.recipient.address,

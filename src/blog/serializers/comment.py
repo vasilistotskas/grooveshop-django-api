@@ -1,6 +1,7 @@
 from datetime import timedelta
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.helpers import lazy_serializer
@@ -16,6 +17,7 @@ from rest_framework.relations import (
 
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
+from blog.serializers.post import BlogPostSerializer
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
 from tenant.membership import is_store_staff
@@ -157,8 +159,6 @@ class BlogCommentDetailSerializer(BlogCommentSerializer):
         lazy_serializer("blog.serializers.post.BlogPostSerializer")()
     )
     def get_post(self, obj: BlogComment):
-        from blog.serializers.post import BlogPostSerializer
-
         return BlogPostSerializer(obj.post, context=self.context).data
 
     @extend_schema_field(
@@ -324,8 +324,6 @@ class BlogCommentWriteSerializer(
     def create(self, validated_data: Any) -> BlogComment:
         if "user" not in validated_data:
             validated_data["user"] = self.context["request"].user
-
-        from django.conf import settings
 
         if getattr(settings, "BLOG_COMMENT_AUTO_APPROVE", False):
             validated_data["approved"] = True

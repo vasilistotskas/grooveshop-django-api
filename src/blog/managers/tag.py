@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db.models import OuterRef
 
@@ -9,9 +9,7 @@ from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
-
-if TYPE_CHECKING:
-    from typing import Self
+lazy from blog.models.post import BlogPost
 
 
 class BlogTagQuerySet(TranslatableOptimizedQuerySet):
@@ -59,8 +57,6 @@ class BlogTagQuerySet(TranslatableOptimizedQuerySet):
         Both count PUBLISHED posts only, like the author counts: a draft
         is not something the public can find through the tag.
         """
-        from blog.models.post import BlogPost
-
         published = BlogPost.objects.published()
         return self.annotate(
             posts_count=subquery_count(

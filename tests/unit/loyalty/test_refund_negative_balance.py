@@ -13,6 +13,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.conf import settings
 from django.core.exceptions import ValidationError
 
 from loyalty.enum import TransactionType
@@ -60,8 +61,6 @@ class TestWhenTheBalanceMayGoNegative:
     def test_the_setting_is_declared_on_by_default(self):
         """The store's own row is seeded from this declaration, so what it
         says is what a store that never chose gets."""
-        from django.conf import settings
-
         [declared] = [
             entry
             for entry in settings.EXTRA_SETTINGS_DEFAULTS

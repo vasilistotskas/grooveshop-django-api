@@ -625,7 +625,7 @@ class ConfirmSubscriptionByTokenView(APIView):
     store is simply unknown here.
     """
 
-    permission_classes = []
+    permission_classes = [AllowAny]
     authentication_classes = []
 
     class ConfirmResponseSerializer(serializers.Serializer):

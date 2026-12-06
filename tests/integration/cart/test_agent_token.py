@@ -12,7 +12,7 @@ import logging
 import time
 from datetime import timedelta
 from decimal import Decimal
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
@@ -24,6 +24,7 @@ from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from knox.models import get_token_model
+from measurement.measures import Distance
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -38,6 +39,9 @@ from cart.models import Cart
 from cart.services import CartService
 from cart.throttles import CartAgentTokenThrottle
 from product.factories import ProductFactory
+from promotion.factories import PromotionCodeFactory, PromotionFactory
+from promotion.models import CartPromotionCode
+from shipping.models import ShippingProvider
 from tests.utils.boxnow import nearest_locker
 from tests.utils.staff import (
     bind_store_tenant,
@@ -212,8 +216,6 @@ class TestAllowedActions:
         assert foreign.cart.items.filter(pk=foreign.pk).exists()
 
     def test_applies_and_removes_a_coupon(self, shopper):
-        from promotion.factories import PromotionCodeFactory, PromotionFactory
-
         _user, cart, _auth, client = shopper
         CartItemFactory(cart=cart, product=_product("100.00"), quantity=1)
         code = PromotionCodeFactory(
@@ -235,7 +237,6 @@ class TestAllowedActions:
         assert applied.data["id"] == cart.pk
         assert listed.status_code == status.HTTP_200_OK
         assert removed.status_code == status.HTTP_200_OK
-        from promotion.models import CartPromotionCode
 
         assert not CartPromotionCode.objects.filter(cart=cart).exists()
 
@@ -243,8 +244,6 @@ class TestAllowedActions:
         """The request is anonymous, so the coupon must be judged against
         the cart's owner: a code assigned to that shopper applies, and
         is listed, though ``request.user`` is nobody."""
-        from promotion.factories import PromotionCodeFactory, PromotionFactory
-
         user, cart, _auth, client = shopper
         CartItemFactory(cart=cart, product=_product("100.00"), quantity=1)
         code = PromotionCodeFactory(
@@ -266,8 +265,6 @@ class TestAllowedActions:
         assert code.code in [row["code"] for row in listed.data]
 
     def test_a_personal_coupon_of_someone_else_is_refused(self, shopper):
-        from promotion.factories import PromotionCodeFactory, PromotionFactory
-
         _user, cart, _auth, client = shopper
         CartItemFactory(cart=cart, product=_product("100.00"), quantity=1)
         code = PromotionCodeFactory(
@@ -312,8 +309,6 @@ class TestShippingReads:
 
     @staticmethod
     def _oversize(cart):
-        from measurement.measures import Distance
-
         product = _product()
         product.length = Distance(cm=80)
         product.width = Distance(cm=50)
@@ -323,8 +318,6 @@ class TestShippingReads:
 
     @staticmethod
     def _boxnow_option(client, **headers):
-        from shipping.models import ShippingProvider
-
         ShippingProvider.objects.filter(code="boxnow").update(is_active=True)
         response = client.get(
             reverse("shipping-options"), {"country_code": "GR"}, **headers
@@ -337,8 +330,6 @@ class TestShippingReads:
 
     @staticmethod
     def _nearest(client, **headers):
-        from unittest.mock import MagicMock
-
         boxnow = MagicMock()
         boxnow.return_value.find_closest_locker.return_value = nearest_locker()
         with patch("shipping_boxnow.client.BoxNowClient", boxnow):
@@ -362,8 +353,6 @@ class TestShippingReads:
         assert option["exceedsParcelSize"] is True
 
     def test_nearest_asks_for_the_owners_size(self, shopper):
-        from measurement.measures import Distance
-
         _user, cart, _auth, client = shopper
         product = _product()
         product.length = Distance(cm=30)

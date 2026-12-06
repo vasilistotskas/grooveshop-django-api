@@ -20,10 +20,20 @@ from datetime import timedelta
 from django.conf import settings
 from django.utils import timezone
 
+from core.cache.service import CacheService
 from core.celery import celery_app
 from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
 from core.retry import TRANSIENT_DB_ERRORS, TRANSIENT_ERRORS
+from product.models import Product
+from recommendation.candidates import compute_candidates
+from recommendation.context import (
+    invalidate_tenant_context,
+    recommendations_active,
+)
+from recommendation.events import record_attach_events, record_events
+from recommendation.learning import learn_weights
+from recommendation.models import RecommendationEvent
 
 logger = logging.getLogger(__name__)
 
@@ -37,9 +47,6 @@ _FULL_PASS_BATCH = 200
     retry_backoff=True,
 )
 def recompute_candidates_for_product(product_id: int) -> dict[str, int]:
-    from recommendation.candidates import compute_candidates
-    from recommendation.context import recommendations_active
-
     if not recommendations_active():
         return {"product_id": product_id, "rows": 0}
     rows = compute_candidates([product_id])
@@ -60,13 +67,6 @@ def recompute_all_candidates() -> dict[str, int]:
     fails is logged and the pass goes on. A store with suggestions off
     computes nothing: no strip will read the rows.
     """
-    from product.models import Product
-    from recommendation.candidates import compute_candidates
-    from recommendation.context import (
-        invalidate_tenant_context,
-        recommendations_active,
-    )
-
     if not recommendations_active():
         return {"products": 0, "rows": 0, "failed": 0}
 
@@ -102,8 +102,6 @@ def recompute_all_candidates() -> dict[str, int]:
     # NOT list RecommendationCandidate in ``invalidated_by`` — see
     # src/recommendation/cache_surfaces.py — because per-row signals from the
     # delete + bulk_create above would purge once per product.
-    from core.cache.service import CacheService
-
     CacheService.purge(["recommendations"])
     return {"products": len(ids), "rows": rows, "failed": failed}
 
@@ -120,9 +118,6 @@ def learn_slot_weights() -> dict[str, int]:
     See ``recommendation.learning``. A store with suggestions off shows
     no strips, so it has no new evidence to learn from.
     """
-    from recommendation.context import recommendations_active
-    from recommendation.learning import learn_weights
-
     if not recommendations_active():
         return {"slots": 0}
     return {"slots": learn_weights()}
@@ -151,8 +146,6 @@ def record_recommendation_event(
     stamps the schema on the message — so the rows land in the right
     schema without the caller doing anything.
     """
-    from recommendation.events import record_events
-
     rows = record_events(
         kind=kind,
         surface=surface,
@@ -180,8 +173,6 @@ def record_recommendation_attach(order_id: int) -> dict[str, int]:
     to retry: the attach rows are unique per (order, product,
     impression).
     """
-    from recommendation.events import record_attach_events
-
     rows = record_attach_events(order_id)
     return {"order_id": order_id, "rows": rows}
 
@@ -201,8 +192,6 @@ def purge_expired_recommendation_events() -> dict[str, int]:
     truncated history. Runs per tenant through
     ``tenant.tasks.fanout_purge_expired_recommendation_events``.
     """
-    from recommendation.models import RecommendationEvent
-
     cutoff = timezone.now() - timedelta(
         days=settings.RECOMMENDATION_EVENT_RETENTION_DAYS
     )

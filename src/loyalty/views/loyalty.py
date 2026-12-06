@@ -4,9 +4,11 @@ import logging
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
+from djmoney.money import Money
 from drf_spectacular.utils import OpenApiParameter, extend_schema_view
 from rest_framework import status
 from rest_framework.decorators import action
@@ -22,6 +24,7 @@ from core.api.action_config import (
 from core.api.query_params import parse_int_csv
 from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
+from loyalty.enum import TransactionType
 from loyalty.filters.transaction import PointsTransactionFilter
 from loyalty.models.tier import LoyaltyTier
 from loyalty.models.transaction import PointsTransaction
@@ -34,6 +37,12 @@ from loyalty.serializers.loyalty import (
 )
 from loyalty.serializers.tier import LoyaltyTierSerializer
 from loyalty.services import LoyaltyService
+from order.checkout.discounts import (
+    add_line_discounts,
+    spread_by_remaining_value,
+)
+from order.enum.status import OrderStatus
+from order.models.order import Order
 from product.models.product import Product
 from tenant.features import feature_gates
 
@@ -200,9 +209,6 @@ class LoyaltyViewSet(BaseModelViewSet):
         currency = serializer.validated_data["currency"]
         order_id = serializer.validated_data["order_id"]
 
-        from order.enum.status import OrderStatus
-        from order.models.order import Order
-
         try:
             order = Order.objects.get(id=order_id, user=request.user)
         except Order.DoesNotExist:
@@ -230,8 +236,6 @@ class LoyaltyViewSet(BaseModelViewSet):
 
         # One redemption per order — otherwise repeated calls drain the
         # balance while only the last discount is recorded on the order.
-        from loyalty.enum import TransactionType
-
         if PointsTransaction.objects.filter(
             reference_order=order,
             transaction_type=TransactionType.REDEEM,
@@ -288,14 +292,6 @@ class LoyaltyViewSet(BaseModelViewSet):
         # stored on the row. The checkout path always did this; this
         # standalone endpoint used to burn the points while leaving
         # the order total (and therefore the charge) untouched.
-        from django.db import transaction
-        from djmoney.money import Money
-
-        from order.checkout.discounts import (
-            add_line_discounts,
-            spread_by_remaining_value,
-        )
-
         with transaction.atomic():
             order.loyalty_discount = Money(discount, currency)
             order.amount_due = order.calculate_order_total_amount()

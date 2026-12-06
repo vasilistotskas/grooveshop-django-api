@@ -13,13 +13,19 @@ from unittest.mock import patch
 import pytest
 from django.urls import reverse
 from djmoney.money import Money
+from knox.models import get_token_model
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from b2b.factories import BusinessProfileFactory, CustomerGroupFactory
 from cart.factories import CartFactory, CartItemFactory
+from country.models import Country
 from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
+from promotion.factories import PromotionCodeFactory, PromotionFactory
+from promotion.models import CartPromotionCode
+from tests.utils.shipping import enable_rate
 from vat.factories import VatFactory
 
 pytestmark = pytest.mark.django_db
@@ -119,11 +125,6 @@ class TestCouponGateOnWire:
     def test_apply_coupon_refused_on_wholesale_cart(
         self, b2b_tenant, enable_wholesale
     ):
-        from promotion.factories import (
-            PromotionCodeFactory,
-            PromotionFactory,
-        )
-
         user, _group = _wholesale_buyer()
         _cart_with_line(user, "100.00")
         # The coupon endpoint is plan-gated on promotions too.
@@ -150,8 +151,6 @@ class TestCouponGateOnWire:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["reason"] == "discount_code_combination_disallowed"
         # The dead code must not stay attached.
-        from promotion.models import CartPromotionCode
-
         assert not CartPromotionCode.objects.filter(cart__user=user).exists()
 
 
@@ -161,9 +160,6 @@ class TestQuoteBinding:
     ):
         """What the order is created at, and so what the shopper pays
         afterwards: never the retail base."""
-        from country.models import Country
-        from pay_way.factories import PayWayFactory
-        from tests.utils.shipping import enable_rate
 
         # A ShippingRate is per-country now — make sure GR's is active
         # with a threshold the 90.00 wholesale total (but not
@@ -216,8 +212,6 @@ class TestCartTokenBindsToOwner:
     owner, not ``request.user``."""
 
     def _gateway_for(self, user):
-        from knox.models import get_token_model
-
         _auth, raw = get_token_model().objects.create(user)
         login = APIClient()
         login.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")

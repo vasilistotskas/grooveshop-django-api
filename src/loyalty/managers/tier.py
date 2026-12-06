@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Self
+from typing import Self
 
 from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
-
-if TYPE_CHECKING:
-    from loyalty.models.tier import LoyaltyTier
+lazy from loyalty.models.tier import LoyaltyTier
 
 
 class LoyaltyTierQuerySet(TranslatableOptimizedQuerySet):

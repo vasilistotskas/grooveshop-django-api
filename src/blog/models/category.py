@@ -12,6 +12,7 @@ from blog.models.post import BlogPost
 from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
 from core.utils.generators import SlugifyConfig, unique_slugify
+from core.utils.image_paths import image_to_media_path
 
 
 class BlogCategory(
@@ -115,8 +116,6 @@ class BlogCategory(
 
     @property
     def main_image_path(self) -> str:
-        from core.utils.image_paths import image_to_media_path
-
         return image_to_media_path(self.image)
 
     @property

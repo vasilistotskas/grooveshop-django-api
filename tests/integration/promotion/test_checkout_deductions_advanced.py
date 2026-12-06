@@ -17,9 +17,11 @@ from djmoney.money import Money
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
+from loyalty.models.transaction import PointsTransaction
 from order.checkout.quote import OrderQuoteService
 from order.checkout.service import CheckoutService
 from order.enum.status import PaymentStatus
+from order.inventory.stock import StockManager
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -173,7 +175,6 @@ class TestGiftInjection:
         """The last unit is in stock when the cart is priced, but another
         shopper's reservation holds it by the time the order is written:
         the gift is skipped and recorded, the paid goods still ship."""
-        from order.inventory.stock import StockManager
 
         gift_product = ProductFactory(
             price=Money(Decimal(15), "EUR"),
@@ -238,8 +239,6 @@ class TestLoyaltyOnAnOnlineOrder:
     ):
         """The order the shopper pays afterwards is due exactly what the
         quote priced, the points' discount included."""
-        from loyalty.models.transaction import PointsTransaction
-        from order.inventory.stock import StockManager
 
         user = checkout["user"]
         PointsTransaction.objects.create(

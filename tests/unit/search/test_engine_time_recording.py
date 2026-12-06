@@ -18,7 +18,10 @@ import pytest
 from django.test import RequestFactory
 from rest_framework.request import Request
 
+import search.middleware as mw
+import search.tasks
 from search.analytics import record_engine_time
+from search.middleware import SearchAnalyticsMiddleware
 
 
 @pytest.fixture
@@ -84,8 +87,6 @@ class TestMiddlewarePrefersTheRequestAttribute:
     def test_request_attribute_wins_over_an_absent_body_value(
         self, http_request
     ):
-        from search.middleware import SearchAnalyticsMiddleware
-
         http_request.search_processing_time_ms = 21
         http_request.user = MagicMock(is_authenticated=False)
 
@@ -96,11 +97,8 @@ class TestMiddlewarePrefersTheRequestAttribute:
         captured = {}
         middleware = SearchAnalyticsMiddleware(lambda r: response)
 
-        import search.middleware as mw
-
         original = mw.__dict__.get("save_search_query")
         try:
-            import search.tasks
 
             def _capture(**kwargs):
                 captured.update(kwargs)

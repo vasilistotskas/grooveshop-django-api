@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.apps import apps
 from django.db.models import (
@@ -14,15 +14,13 @@ from django.db.models import (
     Subquery,
 )
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
 from tenant.membership import is_store_staff
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 def _count(rows: QuerySet) -> Coalesce:
@@ -99,8 +97,6 @@ class BlogPostQuerySet(TranslatableOptimizedQuerySet):
         ``published_at`` is unset or already in the past. Mirrors
         ``core.models.PublishedQuerySet.published``.
         """
-        from django.utils import timezone
-
         now = timezone.now()
         return self.filter(
             Q(published_at__lte=now, is_published=True)
@@ -114,8 +110,6 @@ class BlogPostQuerySet(TranslatableOptimizedQuerySet):
         ``is_published`` set. The beat sweep ``core.publication`` makes
         them live when the date passes.
         """
-        from django.utils import timezone
-
         return self.filter(is_published=True, published_at__gt=timezone.now())
 
     def visible_to(self, user) -> Self:

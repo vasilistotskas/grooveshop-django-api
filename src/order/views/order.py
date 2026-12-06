@@ -576,7 +576,7 @@ class OrderViewSet(BaseModelViewSet):
         # minimal: id/uuid/status/paymentStatus, no PII).
         # ``lookup`` authorizes in the action itself: the email the order
         # was placed with, or the cart token of its owner.
-        public_actions = {"create", "viva_return", "lookup"}
+        public_actions = {"viva_return", "lookup"}
 
         if self.action in owner_or_admin_actions:
             self.permission_classes = [IsOwnerOrAdmin]
@@ -601,7 +601,7 @@ class OrderViewSet(BaseModelViewSet):
             # (the branches above, and ``viva_return`` below) stays open.
             self.permission_classes = [IsCatalogueEnabled, IsCartEnabled]
         elif self.action in public_actions:
-            self.permission_classes = []
+            self.permission_classes = [AllowAny]
         else:
             # Any future unclassified action: staff surface,
             # method-mapped. (``list`` does NOT reach here — it is in

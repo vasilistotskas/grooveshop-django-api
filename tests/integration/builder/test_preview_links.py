@@ -14,12 +14,14 @@ from rest_framework.test import APIClient
 
 from builder import preview_links
 from builder.models import (
+    BuilderDocument,
     BuilderPreviewLink,
     BuilderRelease,
     BuilderVersion,
 )
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero, reviewed_now, section
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -283,8 +285,6 @@ class TestListing:
 
 class TestRefusing:
     def test_a_draft_that_would_not_save_cannot_be_shared(self, draft):
-        from builder.models import BuilderDocument
-
         BuilderDocument.objects.filter(key=HOME).update(
             draft=document(("h", section("hero@2", {"nope": 1})))
         )
@@ -345,8 +345,6 @@ class TestRefusing:
         assert BuilderPreviewLink.objects.count() == 1
 
     def test_a_shopper_and_a_visitor_may_not_manage_links(self, draft):
-        from user.factories.account import UserAccountFactory
-
         for who in (api_as(UserAccountFactory()), APIClient()):
             for response in (
                 who.get(reverse("builder:preview-link-list")),

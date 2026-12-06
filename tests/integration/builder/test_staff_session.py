@@ -7,6 +7,7 @@ from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from django.core.exceptions import PermissionDenied
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -17,9 +18,10 @@ from builder import staff_session
 from core import tickets
 from tenant.enum import StaffTokenScope, TenantMembershipRole
 from tenant.models import PlatformStaffToken, UserTenantMembership
-from tests.utils.builder import reviewed_now
+from tests.utils.builder import document, hero, reviewed_now
 from tests.utils.openapi import assert_matches_response
 from tests.utils.staff import store_staff
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -105,10 +107,6 @@ class TestMinting:
         mint.assert_called_once_with(tickets.BUILDER_EDITOR, admin.pk, 7)
 
     def test_only_a_staff_identity_gets_a_ticket(self, tenant):
-        from django.core.exceptions import PermissionDenied
-
-        from user.factories.account import UserAccountFactory
-
         shopper = UserAccountFactory()
 
         with pytest.raises(PermissionDenied):
@@ -328,8 +326,6 @@ class TestTheToken:
     def test_a_staff_session_reads_and_writes_nothing(
         self, staff, tenant, catalogue, features_on
     ):
-        from tests.utils.builder import document, hero
-
         token = spend(staff_session.mint_ticket(staff)).json()["token"]
         client = bearer(token)
         home = {"key": "template:home"}
@@ -369,8 +365,6 @@ class TestTheToken:
     def test_a_session_can_edit_as_the_role_allows(
         self, session, tenant, catalogue, features_on
     ):
-        from tests.utils.builder import document, hero
-
         response = bearer(session["token"]).put(
             reverse("builder:document-draft", kwargs={"key": "template:home"}),
             {"draft": document(("a", hero())), "i18n": {}},

@@ -17,6 +17,8 @@ from giftcard.enum import (
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from giftcard.models import GiftCard, GiftCardTransaction
 from giftcard.services import GiftCardError, GiftCardService
+from order.factories.order import OrderFactory
+from order.models.refund_attempt import RefundAttempt
 
 pytestmark = pytest.mark.django_db
 
@@ -264,8 +266,6 @@ class TestCompletePurchase:
 
 class TestRefundCredit:
     def test_credit_refund_is_idempotent(self, enable_gift_cards):
-        from order.factories.order import OrderFactory
-
         order = OrderFactory()
         card = GiftCardFactory(initial_value=Money(Decimal(50), "EUR"))
         GiftCardTransaction.objects.create(
@@ -288,8 +288,6 @@ class TestRefundCredit:
         """An order is refunded onto its cards in parts, so the ledger no
         longer allows only one credit per card per order; what a card is
         owed is read under its row lock (``credit_refund``)."""
-        from order.factories.order import OrderFactory
-        from order.models.refund_attempt import RefundAttempt
 
         order = OrderFactory()
         card = GiftCardFactory(initial_value=Money(Decimal(50), "EUR"))

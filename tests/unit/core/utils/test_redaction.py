@@ -24,6 +24,11 @@ from devtools.anonymise import scan as devtools_scan
         "210-123-4567",
         "0030 694 123 4567",
         "+30 6941234567",
+        "99123456",
+        "99 123456",
+        "22123456",
+        "+357 99 123456",
+        "00357 22 123456",
     ],
 )
 def test_phone_spans_find_greek_numbers_in_any_written_form(number: str):
@@ -50,6 +55,12 @@ def test_redact_with_phones_replaces_numbers_and_keeps_dates_prices_and_order_nu
     assert result.count(REDACTED) == 2
 
 
+def test_redact_with_phones_replaces_a_cypriot_local_number():
+    result = redact("Call 99123456 or 22 123456 today.", [], phones=True)
+
+    assert result == f"Call {REDACTED} or {REDACTED} today."
+
+
 def test_redact_without_phones_leaves_numbers_as_before():
     text = "Call 694 123 4567 or email test@example.com."
     result = redact(text, [], emails=True)
@@ -61,7 +72,7 @@ def test_redact_without_phones_leaves_numbers_as_before():
 
 def test_devtools_uses_the_core_phone_matcher():
     assert not hasattr(devtools_redaction, "_phone_spans")
-    assert devtools_scan.PHONE_SEPARATORS is core_redaction.PHONE_SEPARATORS
+    assert devtools_scan.phone_spans is core_redaction.phone_spans
 
 
 @pytest.mark.parametrize(
@@ -71,6 +82,8 @@ def test_devtools_uses_the_core_phone_matcher():
         "6944-123-456",
         "+30 6941234567",
         "0030 694 123 4567",
+        "99123456",
+        "22 123456",
         "alice@example.com",
         "reach me at alice.smith+tag@sub.example.gr",
     ],
@@ -85,6 +98,9 @@ def test_contains_contact_details_detects_phones_and_emails(text: str):
         "espresso",
         "Order #2026-00142 placed 12/05/2026 for 49.90 EUR",
         "fast delivery",
+        "order 10024512",
+        "ref 12345678",
+        "20261017",
     ],
 )
 def test_contains_contact_details_allows_ordinary_text(text: str):

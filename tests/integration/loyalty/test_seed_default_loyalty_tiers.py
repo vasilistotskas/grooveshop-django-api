@@ -17,6 +17,7 @@ from __future__ import annotations
 import importlib
 
 import pytest
+from django.apps import apps
 
 from loyalty.models.tier import LoyaltyTier, LoyaltyTierTranslation
 
@@ -32,8 +33,6 @@ def seed():
             alias = "default"
 
     def _run():
-        from django.apps import apps
-
         module.seed_loyalty_tiers(apps, _SchemaEditor)
 
     LoyaltyTier.objects.all().delete()

@@ -17,6 +17,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from djmoney.money import Money
 
+from product.factories.category import ProductCategoryFactory
 from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models.image import ProductImage
@@ -145,8 +146,6 @@ def test_a_main_image_of_unknown_size_has_a_path_and_no_size():
 
 @pytest.mark.django_db
 def test_hit_carries_its_category_name_in_the_hits_language():
-    from product.factories.category import ProductCategoryFactory
-
     category = ProductCategoryFactory()
     for code, name in (("el", "Φορτιστές"), ("en", "Chargers")):
         category.set_current_language(code)
@@ -186,7 +185,6 @@ def test_indexed_document_stores_the_category_name_per_language():
     """The index document of each translation row carries the category
     name in that row's language, not in whatever language the indexing
     worker had active."""
-    from product.factories.category import ProductCategoryFactory
 
     category = ProductCategoryFactory()
     for code, name in (("el", "Φορτιστές"), ("en", "Chargers")):

@@ -34,8 +34,10 @@ from django.db.models.signals import post_delete, post_save, pre_save
 
 from builder.data_sources import ANY
 from builder.models import BuilderReference, ReferenceKind
+from core.cache import invalidation
 from core.publication import went_live
 from product.availability import availability_flipped, stored_category_id
+from product.models.category import ProductCategory
 
 logger = logging.getLogger(__name__)
 
@@ -81,9 +83,7 @@ def record(documents: Iterable[str]) -> None:
         return
     try:
         cache.add_to_set(KEY, ordered, timeout=TTL_SECONDS)
-        from core.cache.invalidation import mark_surface_stale
-
-        mark_surface_stale(SURFACE)
+        invalidation.mark_surface_stale(SURFACE)
     except Exception:
         logger.exception(
             "Builder documents %s could not be queued for a purge; their "
@@ -116,8 +116,6 @@ def batches(documents: list[str]) -> list[list[str]]:
 def _category_facets(category_ids: Iterable[int | None]) -> set[str]:
     """``category:<id>`` for each category and each of its ancestors: a list
     asks for a category WITH its descendants."""
-    from product.models.category import ProductCategory
-
     ids = {i for i in category_ids if i is not None}
     facets = {f"category:{i}" for i in ids}
     for category in ProductCategory.objects.filter(pk__in=ids):
@@ -157,8 +155,6 @@ def _product_documents(
 def _category_documents(
     category_id: int, parent_ids: Iterable[int | None]
 ) -> set[str]:
-    from product.models.category import ProductCategory
-
     category = ProductCategory.objects.filter(pk=category_id).first()
     around: set[int] = {category_id}
     if category is not None:

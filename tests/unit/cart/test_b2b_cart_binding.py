@@ -15,7 +15,7 @@ import pytest
 from djmoney.money import Money
 
 from b2b.factories import BusinessProfileFactory, CustomerGroupFactory
-from b2b.services import B2BPricingService
+from b2b.services import B2BPricingContext, B2BPricingService
 from cart.factories import CartFactory, CartItemFactory
 from product.factories import ProductFactory
 from vat.factories import VatFactory
@@ -38,8 +38,6 @@ def _cart_with_line(price="100.00", quantity=2, vat_rate="24"):
 
 
 def _bind(cart, group):
-    from b2b.services import B2BPricingContext
-
     cart._b2b_pricing = B2BPricingContext(
         group=group,
         prices=B2BPricingService.resolve_map(

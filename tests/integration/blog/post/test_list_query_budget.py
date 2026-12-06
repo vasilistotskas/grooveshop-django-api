@@ -21,6 +21,7 @@ from blog.factories.category import BlogCategoryFactory
 from blog.factories.comment import BlogCommentFactory
 from blog.factories.post import BlogPostFactory
 from blog.factories.tag import BlogTagFactory
+from blog.models.post import BlogPost
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -74,8 +75,6 @@ def test_the_query_count_does_not_grow_with_the_posts(world, route):
 
 def test_the_counts_are_subqueries_not_joined_aggregates():
     """Likes x comments x tags rows must not multiply before grouping."""
-    from blog.models.post import BlogPost
-
     sql = str(BlogPost.objects.for_list().query)
 
     assert "GROUP BY" not in sql
@@ -83,8 +82,6 @@ def test_the_counts_are_subqueries_not_joined_aggregates():
 
 
 def test_the_counts_count_what_the_property_would():
-    from blog.models.post import BlogPost
-
     category = BlogCategoryFactory()
     author = BlogAuthorFactory(user=UserAccountFactory())
     popular = BlogPostFactory(category=category, author=author)

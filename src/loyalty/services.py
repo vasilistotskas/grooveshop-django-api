@@ -1,16 +1,19 @@
 import logging
 import math
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Any
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from b2b.services import B2BService
 from core.store_settings import (
     DECLARED_DEFAULTS,
     store_setting,
@@ -21,6 +24,9 @@ from loyalty.models.pause import LoyaltyPause
 from loyalty.models.tier import LoyaltyTier
 from loyalty.models.transaction import PointsTransaction
 from order.checkout.discounts import CENT
+from order.enum.status import OrderStatus, PaymentStatus
+from order.models.order import Order
+from order.payments.payment_ledger import PaymentLedger
 from tenant.features import feature_on
 
 logger = logging.getLogger(__name__)
@@ -73,9 +79,6 @@ def _reversal_due(order_id: int) -> bool:
     granted after that ran would never be taken back. Read fresh, under
     the caller's user-row lock, which the reversal takes too.
     """
-    from order.enum.status import OrderStatus, PaymentStatus
-    from order.models.order import Order
-
     return (
         Order.objects.filter(pk=order_id)
         .filter(
@@ -188,8 +191,6 @@ class LoyaltyService:
     def _wholesale_blocks_accrual(order) -> bool:
         """Whether the order was wholesale-priced and the merchant has
         not opted wholesale into loyalty (``B2B_LOYALTY_ENABLED``)."""
-        from b2b.services import B2BService
-
         return bool(
             (order.metadata or {}).get("b2b_pricing")
             and not B2BService.loyalty_allowed()
@@ -249,8 +250,6 @@ class LoyaltyService:
         if not cls.is_enabled():
             return 0
 
-        from order.models.order import Order
-
         try:
             order = Order.objects.select_related("user").get(id=order_id)
         except Order.DoesNotExist:
@@ -276,8 +275,6 @@ class LoyaltyService:
                 order_id,
             )
             return 0
-
-        from django.contrib.auth import get_user_model
 
         User = get_user_model()
         # Lock the user row so concurrent award/reverse/redeem/expire for this
@@ -353,8 +350,6 @@ class LoyaltyService:
         redeemed and take back what it earned, or the balances are wrong
         when the store turns loyalty back on.
         """
-        from order.models.order import Order
-
         try:
             order = Order.objects.select_related("user").get(id=order_id)
         except Order.DoesNotExist:
@@ -363,8 +358,6 @@ class LoyaltyService:
 
         if not order.user_id:
             return 0
-
-        from django.contrib.auth import get_user_model
 
         User = get_user_model()
         # Lock the user row so the reversal serializes against concurrent
@@ -419,8 +412,6 @@ class LoyaltyService:
         # the store undoing the order but the customer taking the money back
         # through their bank, so the points they spent on it stay spent
         # (owner decision, 2026-10-17). The earned points still come off.
-        from order.payments.payment_ledger import PaymentLedger
-
         redeemed_total = (
             redeem_transactions.aggregate(total=Sum("points"))["total"] or 0
         )
@@ -525,8 +516,6 @@ class LoyaltyService:
         if points <= 0 or not order.user_id:
             return 0
 
-        from django.contrib.auth import get_user_model
-
         user = (
             get_user_model().objects.select_for_update().get(pk=order.user_id)
         )
@@ -600,8 +589,6 @@ class LoyaltyService:
             )
 
         if lock:
-            from django.contrib.auth import get_user_model
-
             User = get_user_model()
             User.objects.select_for_update().get(pk=user.pk)
 
@@ -833,10 +820,6 @@ class LoyaltyService:
 
         # Group by user so each user's running balance is tracked (and its row
         # locked) while its expirations are written.
-        from collections import defaultdict
-
-        from django.contrib.auth import get_user_model
-
         User = get_user_model()
         by_user: dict[int, list] = defaultdict(list)
         for earn_tx in expirable:
@@ -879,8 +862,6 @@ class LoyaltyService:
         """
         if not store_setting("LOYALTY_NEW_CUSTOMER_BONUS_ENABLED"):
             return 0
-
-        from django.contrib.auth import get_user_model
 
         User = get_user_model()
         # Lock the user row so two concurrent first orders can't both pass the

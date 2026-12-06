@@ -18,7 +18,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import DurationField, F, Sum
 from django.db.models.expressions import RawSQL
 from django.utils import timezone
@@ -26,6 +26,8 @@ from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
 from core.store_settings import store_setting
+from emails import send
+from giftcard.emails import GiftCardReversal
 from giftcard.enum import (
     GiftCardPurchaseStatus,
     GiftCardSource,
@@ -39,7 +41,14 @@ from giftcard.models import (
     GiftCardTransaction,
 )
 from tenant.celery import dispatch_on_commit
+from tenant.enum import TenantMembershipRole
+from tenant.membership import (
+    get_membership,
+    is_platform_superuser,
+    tenant_plan_allows,
+)
 from tenant.staff_actors import staff_id
+lazy from giftcard import tasks
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +87,6 @@ class GiftCardService:
         (public action, for guest checkout), so redemption bypassed the
         endpoint gate entirely. See tenant.membership.tenant_plan_allows.
         """
-        from tenant.membership import tenant_plan_allows
 
         if not tenant_plan_allows("gift_cards_enabled"):
             return False
@@ -188,8 +196,6 @@ class GiftCardService:
         """Whether *user* may put more than the staff limit on gift cards:
         a platform superuser, or the OWNER of this store. An admin or staff
         role may not: gift-card value is spendable money."""
-        from tenant.enum import TenantMembershipRole
-        from tenant.membership import get_membership, is_platform_superuser
 
         if is_platform_superuser(user):
             return True
@@ -450,15 +456,10 @@ class GiftCardService:
             description=f"Purchase {purchase.uuid}",
         )
 
-        from giftcard.tasks import (
-            deliver_gift_card_email,
-            send_gift_card_purchase_receipt,
-        )
-
         purchase_id = purchase.pk
-        dispatch_on_commit(send_gift_card_purchase_receipt, [purchase_id])
+        dispatch_on_commit(tasks.send_gift_card_purchase_receipt, [purchase_id])
         if not purchase.deliver_at or purchase.deliver_at <= timezone.now():
-            dispatch_on_commit(deliver_gift_card_email, [card.id])
+            dispatch_on_commit(tasks.deliver_gift_card_email, [card.id])
         return card
 
     @classmethod
@@ -516,9 +517,6 @@ class GiftCardService:
 
     @classmethod
     def _alert_unrecovered(cls, purchase, unrecovered: Decimal) -> None:
-        from emails.send import send_email
-        from giftcard.emails import GiftCardReversal
-
         logger.error(
             "Payment for gift card purchase %s was REVERSED but %s of %s was "
             "already spent — manual ops intervention required",
@@ -527,7 +525,7 @@ class GiftCardService:
             purchase.amount,
         )
         try:
-            send_email(
+            send.send_email(
                 "ops.gift_card_reversal",
                 GiftCardReversal(purchase, unrecovered=unrecovered),
             )
@@ -547,8 +545,6 @@ class GiftCardService:
         announced (a redelivered event, a later status of the same
         dispute). The purchase row must be locked by the caller.
         """
-        from emails.send import send_email
-        from giftcard.emails import GiftCardReversal
 
         if purchase.dispute_id == dispute_id:
             return False
@@ -559,7 +555,9 @@ class GiftCardService:
             "Payment for gift card purchase %s is DISPUTED", purchase.uuid
         )
         try:
-            send_email("ops.gift_card_reversal", GiftCardReversal(purchase))
+            send.send_email(
+                "ops.gift_card_reversal", GiftCardReversal(purchase)
+            )
         except Exception:
             logger.exception(
                 "Could not send the gift-card dispute alert for %s",
@@ -593,8 +591,6 @@ class GiftCardService:
         an *amount* that is everything owed returns each card its exact
         remainder. ``refund_attempt`` names the refund that made the credit.
         """
-        from django.db import transaction
-        from django.db.models import Sum
 
         if amount is not None and refund_attempt is None:
             # The ledger limits a credit that names no refund to one per

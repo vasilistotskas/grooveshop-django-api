@@ -14,6 +14,7 @@ from agent.staff import (
     on_platform_issuer,
     store_for_staff_resource,
 )
+from tenant.membership import get_current_tenant
 
 # Scopes AI agents may request when linking a shopper's account. The
 # per-client granted set lives on each ``allauth.idp.oidc.Client`` row;
@@ -64,8 +65,6 @@ def store_mcp_resource() -> str:
     store, not the request: a request reaches this API through other
     hosts and schemes than the one the token was bound to.
     """
-    from tenant.membership import get_current_tenant
-
     domain = get_current_tenant().get_primary_domain().domain
     return f"https://{domain}{MCP_RESOURCE_PATH}"
 

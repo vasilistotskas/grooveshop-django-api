@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import pytest
 from facebook_business.adobjects.serverside.action_source import ActionSource
+from facebook_business.adobjects.serverside.user_data import UserData
 
 from meta_capi.services import _action_source_website, _new_event
 
@@ -36,8 +37,6 @@ class TestActionSource:
 
 class TestNewEventActionSource:
     def test_new_event_uses_website_action_source(self):
-        from facebook_business.adobjects.serverside.user_data import UserData
-
         event = _new_event(
             name="CompleteRegistration",
             event_id="test-event-id",
@@ -58,8 +57,6 @@ class TestNewEventActionSource:
         bad ``action_source`` it raises ``TypeError on value: website``
         — that's the exact error we saw in prod.
         """
-
-        from facebook_business.adobjects.serverside.user_data import UserData
 
         event = _new_event(
             name="CompleteRegistration",

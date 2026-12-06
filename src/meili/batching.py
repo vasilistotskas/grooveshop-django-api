@@ -22,6 +22,7 @@ from typing import Any
 from django.db import connection
 from django_tenants.utils import schema_context
 
+from meili.tasks import index_documents_task
 from tenant.celery import dispatch_on_commit
 
 # Documents one ``meili.index_documents`` task adds or removes: a task holds
@@ -45,8 +46,6 @@ def queue_documents(app_label: str, model_name: str, pks: Iterable[Any]) -> int:
     While :func:`collect_reindex` is open nothing is queued: the pks join
     the set it flushes, and the return value is 0.
     """
-    from meili.tasks import index_documents_task
-
     pks = list(pks)
     if collect_if_active(app_label, model_name, pks):
         return 0

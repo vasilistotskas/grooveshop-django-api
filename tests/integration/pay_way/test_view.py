@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -18,8 +19,6 @@ class PayWayViewSetTestCase(APITestCase):
         # Counts or orders every pay-way, so start without the rows
         # ``pay_way/migrations/0019_seed_default_pay_ways`` seeds.
         PayWay.objects.all().delete()
-
-        from django.contrib.auth import get_user_model
 
         User = get_user_model()
         # PayWay writes are ``IsPlatformSuperuser``: pay-way config is

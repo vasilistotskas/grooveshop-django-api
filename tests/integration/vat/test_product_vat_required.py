@@ -13,6 +13,7 @@ one. The database's own refusal (NOT NULL, ``product`` 0070) is pinned in
 
 from __future__ import annotations
 
+import importlib
 import json
 from decimal import Decimal
 
@@ -23,6 +24,8 @@ from djmoney.money import Money
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from order.accounting.mydata.builder import _VAT_CATEGORY_BY_RATE
+from order.accounting.mydata.types import VAT_CATEGORY_24
 from order.factories.order import OrderFactory
 from order.models.item import OrderItem
 from product.factories import ProductFactory
@@ -40,6 +43,7 @@ from tests.utils.staff import (
     unbind_store_tenant,
 )
 from user.factories.account import UserAccountFactory
+from vat.constants import STANDARD_VAT_RATE
 from vat.models import Vat
 
 pytestmark = pytest.mark.django_db
@@ -289,17 +293,9 @@ class TestDeletingARateInTheAdmin:
 
 class TestTheStandardRate:
     def test_it_is_myDATA_category_one(self):
-        from order.accounting.mydata.builder import _VAT_CATEGORY_BY_RATE
-        from order.accounting.mydata.types import VAT_CATEGORY_24
-        from vat.constants import STANDARD_VAT_RATE
-
         assert _VAT_CATEGORY_BY_RATE[STANDARD_VAT_RATE] == VAT_CATEGORY_24
 
     def test_the_migration_names_the_same_rate(self):
-        import importlib
-
-        from vat.constants import STANDARD_VAT_RATE
-
         module = importlib.import_module(
             "product.migrations.0068_backfill_missing_vat"
         )

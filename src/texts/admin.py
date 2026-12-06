@@ -16,9 +16,11 @@ from typing import Any
 from urllib.parse import urlencode
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db import connection
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
@@ -218,14 +220,10 @@ class TextOverrideAdmin(BaseModelAdmin):
 
     @staticmethod
     def _schema() -> str:
-        from django.db import connection
-
         return connection.schema_name
 
     @staticmethod
     def _max_length() -> int:
-        from django.conf import settings
-
         return settings.TEXTS_MAX_VALUE_LENGTH
 
     @staticmethod

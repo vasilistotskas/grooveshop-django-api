@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
+from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import F, Q
@@ -18,6 +19,7 @@ from recommendation.enum import (
     StrategyCode,
     Surface,
 )
+from recommendation.strategies.base import get_strategy
 
 
 class RecommendationSlot(TimeStampMixinModel):
@@ -116,10 +118,6 @@ class RecommendationSlot(TimeStampMixinModel):
         code is in the chain, ``min_fill`` fits in ``limit``, and a
         seedless surface chains only strategies that can answer without
         a seed. Weights are stored as floats."""
-        from django.core.exceptions import ValidationError
-
-        from recommendation.strategies import get_strategy
-
         errors: dict[str, list[str]] = {}
         if self.surface in SEEDLESS_SURFACES and isinstance(
             self.strategy_chain, list

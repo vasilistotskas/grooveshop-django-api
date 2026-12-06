@@ -466,10 +466,6 @@ _BASELINE: frozenset[tuple[str, str]] = frozenset(
             "shipping_acs.config.is_configured",
         ),
         (
-            "tests/unit/shipping_acs/test_service_ttl_claim.py",
-            "channels.layers.get_channel_layer",
-        ),
-        (
             "tests/unit/shipping_acs/test_voucher_hold.py",
             "shipping_acs.config.is_configured",
         ),

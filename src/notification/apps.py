@@ -12,4 +12,4 @@ class NotificationConfig(AppConfig):
     verbose_name = _("Notifications")
 
     def ready(self):
-        from . import signals  # noqa
+        from . import signals  # noqa: F401  — register receivers

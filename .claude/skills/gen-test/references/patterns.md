@@ -161,9 +161,10 @@ def test_restore(self):
 ### Publishable Manager Tests
 
 ```python
-def test_published_queryset(self):
-    from django.utils import timezone
+from django.utils import timezone
 
+
+def test_published_queryset(self):
     published = YourModelFactory(is_published=True, published_at=timezone.now())
     unpublished = YourModelFactory(is_published=False)
 

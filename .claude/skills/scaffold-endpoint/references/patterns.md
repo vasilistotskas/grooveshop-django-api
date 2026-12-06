@@ -465,7 +465,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.filters.camel_case_filters import CamelCaseTimeStampFilterSet
 from core.filters.core import UUIDFilterMixin
-from your_app.models import YourModel
+from your_app.models import Category, YourModel
 
 
 class YourModelFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
@@ -502,8 +502,6 @@ class YourModelFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from your_app.models import Category
-
         self.filters["category"].queryset = Category.objects.all()
 ```
 

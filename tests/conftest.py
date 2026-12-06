@@ -24,6 +24,10 @@ from tests.response_contract import (  # noqa: F401
     pytest_testnodedown,
     responses_match_the_schema,
 )
+from tests.utils.mock_leaks import (  # noqa: F401
+    pytest_runtest_setup,
+    pytest_runtest_teardown,
+)
 
 # The logger Django reports a failed robust ``on_commit`` callback to.
 _on_commit_logger = logging.getLogger("django.db.backends.base")

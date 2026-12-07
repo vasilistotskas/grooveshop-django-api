@@ -16,7 +16,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from functools import reduce
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.conf import settings
 from django.core import cache as django_cache
@@ -58,9 +58,7 @@ from shipping.zones import (
     reaching,
     standing_destinations,
 )
-
-if TYPE_CHECKING:
-    from order.models.order import Order
+lazy from order.models.order import Order
 
 logger = logging.getLogger(__name__)
 

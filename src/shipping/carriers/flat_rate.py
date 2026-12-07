@@ -28,14 +28,12 @@ truthfully rather than pricing anything itself.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import Any, ClassVar
 
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
 from shipping.interfaces import ShippingCarrierInterface, register_provider
-
-if TYPE_CHECKING:
-    from order.models.order import Order
+lazy from order.models.order import Order
 
 
 @register_provider

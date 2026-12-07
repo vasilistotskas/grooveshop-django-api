@@ -46,8 +46,10 @@ from __future__ import annotations
 import secrets
 import string
 from collections import defaultdict
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Self
+from types import TracebackType
+from typing import Self
 from unittest.mock import patch
 
 from django.db import connection
@@ -55,10 +57,6 @@ from django.db import connection
 from meili._client import client as meili_client
 from meili.models import IndexMixin
 from meili.tasks import _get_document_pk
-
-if TYPE_CHECKING:
-    from collections.abc import Generator
-    from types import TracebackType
 
 # The SDK waits 5 s by default. On a developer engine whose public
 # ``ProductTranslation`` index holds millions of seeded documents, one

@@ -172,29 +172,13 @@ def clear_locked_cart_for_order(order: Order, cart: Cart | None) -> None:
     if cart is None:
         return
 
-    ordered = ordered_cart_quantities(order)
-
-    if ordered:
-        for cart_item in (
-            cart.items.select_for_update(of=("self",))
-            .filter(product_id__in=ordered)
-            .order_by("pk")
-        ):
-            take = ordered[cart_item.product_id]
-            if cart_item.quantity > take:
-                cart_item.quantity -= take
-                cart_item.save(update_fields=["quantity"])
-            else:
-                cart_item.delete()
-
-    if cart.items.exists():
-        logger.info(
-            "Cart %s kept after order %s — it holds items the order "
-            "did not include",
-            cart.uuid,
-            order.id,
-        )
+    if cart.take_lines(ordered_cart_quantities(order)):
+        logger.debug("Cleared cart %s after order %s", cart.uuid, order.id)
         return
 
-    cart.delete()
-    logger.debug("Cleared cart %s after order %s", cart.uuid, order.id)
+    logger.info(
+        "Cart %s kept after order %s — it holds items the order "
+        "did not include",
+        cart.uuid,
+        order.id,
+    )

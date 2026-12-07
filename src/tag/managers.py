@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
@@ -12,9 +12,6 @@ from core.managers import (
     TranslatableOptimizedQuerySet,
 )
 lazy from tag.models.tagged_item import TaggedItem
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 class TagQuerySet(TranslatableOptimizedQuerySet):

@@ -21,28 +21,24 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, ClassVar
 
+from django.contrib.admin.options import InlineModelAdmin
+from django.db.models import Q
 from django.dispatch import Signal
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
+from djmoney.money import Money
+from rest_framework.serializers import BaseSerializer, Field
 
+from pay_way.enum.settlement import PaySettlement
+from shipping.demo import ShipmentRow
+from shipping.enum import ShippingKind
 from shipping.exceptions import ShippingProviderNotFoundError
-
-if TYPE_CHECKING:
-    from datetime import datetime
-    from decimal import Decimal
-
-    from django.contrib.admin.options import InlineModelAdmin
-    from django.db.models import Q
-    from django_stubs_ext import StrOrPromise
-    from djmoney.money import Money
-    from rest_framework.serializers import BaseSerializer, Field
-
-    from order.models.order import Order
-    from pay_way.enum.settlement import PaySettlement
-    from shipping.demo import ShipmentRow
-    from shipping.enum import ShippingKind
-    from shipping.models import ShippingRate
+lazy from order.models.order import Order
+lazy from shipping.models import ShippingRate
 
 
 @dataclass(frozen=True)

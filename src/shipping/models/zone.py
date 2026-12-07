@@ -1,5 +1,4 @@
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -9,10 +8,8 @@ from simple_history.models import HistoricalRecords
 
 from core.models import TimeStampMixinModel
 from tenant.staff_actors import history_user_getter, history_user_setter
+lazy from region.models import Region
 lazy from shipping.zones import zone_errors
-
-if TYPE_CHECKING:
-    from region.models import Region
 
 
 class ShippingZoneRegion(models.Model):

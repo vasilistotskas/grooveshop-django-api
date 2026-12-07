@@ -12,6 +12,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from djmoney.money import Money
 
 from cart.managers.cart import CartManager
+from cart.models.item import CartItem
 from core.models import TimeStampMixinModel, UUIDModel
 from order.accounting.taxation import split_gross
 from shipping.utils import compute_total_weight_grams
@@ -64,6 +65,36 @@ class Cart(TimeStampMixinModel, UUIDModel):
         # pre_save/post_save signals and saves all other fields.
         Cart.objects.filter(pk=self.pk).update(last_activity=now())
         self.last_activity = now()
+
+    def take_lines(self, quantities: Mapping[int, int]) -> bool:
+        """Take *quantities* (product id -> units) out of this cart, and
+        delete the cart if that empties it. Returns whether it was deleted.
+
+        The caller holds the cart's row lock (settlement locks the cart
+        before the order, as checkout does). Each line loses at most what
+        it holds, and a product the cart does not hold finds nothing to
+        take; what the shopper added beyond *quantities* stays theirs.
+        Both reads query the database: a prefetched ``items`` would answer
+        from its cache and keep a cart this emptied.
+        """
+        lines = CartItem.objects.filter(cart=self)
+        if quantities:
+            for item in (
+                lines.select_for_update(of=("self",))
+                .filter(product_id__in=quantities)
+                .order_by("pk")
+            ):
+                take = quantities[item.product_id]
+                if item.quantity > take:
+                    item.quantity -= take
+                    item.save(update_fields=["quantity"])
+                else:
+                    item.delete()
+
+        if lines.exists():
+            return False
+        self.delete()
+        return True
 
     def get_items(self):
         """Get cart items with optimized prefetching to avoid N+1 queries."""

@@ -463,6 +463,24 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
         self.assertEqual(self.order.tracking_number, "TRACK123456")
         self.assertEqual(self.order.shipping_carrier, "FedEx")
 
+    def test_add_tracking_leaves_an_unexpected_error_to_django(self):
+        # A real error is a 500 Django logs, never a body of ours that
+        # hides it (#934).
+        self.client.force_authenticate(user=self.admin_user)
+
+        with (
+            patch(
+                "order.views.order.add_tracking_info",
+                side_effect=RuntimeError("carrier table unreadable"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            self.client.post(
+                reverse("order-add-tracking", kwargs={"pk": self.order.id}),
+                {"tracking_number": "T1", "shipping_carrier": "C"},
+                format="json",
+            )
+
     def test_update_status_action(self):
         self.client.force_authenticate(user=self.admin_user)
         url = reverse("order-update-status", kwargs={"pk": self.order.id})

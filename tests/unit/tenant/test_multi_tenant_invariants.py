@@ -14,10 +14,13 @@ End-to-end isolation (two real schemas, real ORM writes) lives in
 
 from __future__ import annotations
 
+import inspect
+import pathlib
 from unittest.mock import MagicMock, patch
 
 from django.db import DEFAULT_DB_ALIAS, connections
 
+from product.models.product import ProductTranslation
 from tenant.celery import TenantTask
 
 
@@ -37,7 +40,6 @@ class TestTenantTaskCallEntersSchema:
     """
 
     def test_call_body_contains_schema_context_wrapper(self) -> None:
-        import inspect
 
         src = inspect.getsource(TenantTask.__call__)
         assert "schema_context" in src, (
@@ -50,7 +52,6 @@ class TestTenantTaskCallEntersSchema:
         )
 
     def test_call_reads_schema_name_from_request(self) -> None:
-        import inspect
 
         src = inspect.getsource(TenantTask.__call__)
         assert "_schema_name" in src, (
@@ -128,7 +129,6 @@ class TestMeiliIndexNamePerTenant:
     def test_index_name_is_schema_prefixed_in_tenant_schema(
         self, monkeypatch
     ) -> None:
-        from product.models.product import ProductTranslation
 
         monkeypatch.setattr(
             connections[DEFAULT_DB_ALIAS],
@@ -140,7 +140,6 @@ class TestMeiliIndexNamePerTenant:
         assert name.startswith("tenant_alpha__"), name
 
     def test_index_name_is_bare_in_public_schema(self, monkeypatch) -> None:
-        from product.models.product import ProductTranslation
 
         monkeypatch.setattr(
             connections[DEFAULT_DB_ALIAS],
@@ -186,7 +185,6 @@ class TestEmailHelperCallSites:
     )
 
     def test_outbound_email_paths_use_tenant_helpers(self) -> None:
-        import pathlib
 
         root = pathlib.Path(__file__).resolve().parents[3]
         for rel_path, helpers in self.EXPECTED_CALLERS:
@@ -201,7 +199,6 @@ class TestEmailHelperCallSites:
                 )
 
     def test_pipeline_callers_never_pick_their_own_sender(self) -> None:
-        import pathlib
 
         root = pathlib.Path(__file__).resolve().parents[3]
         for rel_path in self.PIPELINE_CALLERS:

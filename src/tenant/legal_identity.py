@@ -39,10 +39,9 @@ has no store to describe.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Mapping
 
-if TYPE_CHECKING:
-    from collections.abc import Mapping
+from core.store_settings import store_settings
 
 #: Field name on the returned identity -> ``extra_settings`` key.
 #: ``order.accounting.invoicing`` imports this: invoicing is a CONSUMER of the
@@ -108,8 +107,6 @@ def merchant_legal_identity() -> dict[str, object]:
     and the caller needs to be able to SEE that rather than receive a
     plausible-looking fallback.
     """
-    from core.store_settings import store_settings
-
     values = store_settings((*SELLER_SETTING_KEYS.values(), IN_LIQUIDATION_KEY))
     identity: dict[str, object] = {
         field: str(values[key]).strip()

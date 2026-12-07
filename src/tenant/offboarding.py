@@ -43,7 +43,11 @@ from datetime import date
 
 from django.conf import settings
 from django.utils import timezone
+from django_tenants import utils as tenant_utils
 
+from meili import _client as meili_client_module
+from order.models.invoice import Invoice
+from order.models.retail_credit import RetailCredit
 from tenant.storage import private_media_root
 
 logger = logging.getLogger(__name__)
@@ -124,8 +128,7 @@ def purge_search_indexes(schema_name: str) -> list[str]:
     prefix = f"{schema_name}__"
     deleted: list[str] = []
     try:
-        from meili._client import client as meili_client
-
+        meili_client = meili_client_module.client
         for index in meili_client.get_indexes():
             if not index.uid.startswith(prefix):
                 continue
@@ -214,13 +217,8 @@ def latest_invoice_year(schema_name: str) -> int | None:
     guessing "no invoices" would delete records that may exist, and of
     the two possible mistakes only over-retention is recoverable.
     """
-    from django_tenants.utils import schema_context
-
     try:
-        with schema_context(schema_name):
-            from order.models.invoice import Invoice
-            from order.models.retail_credit import RetailCredit
-
+        with tenant_utils.schema_context(schema_name):
             dates = [
                 model.objects.exclude(document_file="")
                 .order_by("-issue_date")

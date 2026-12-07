@@ -13,7 +13,9 @@ from unittest import mock
 
 import pytest
 from django.contrib.admin import site as admin_site
+from django.db import connection
 from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.utils.translation import gettext
 
 from tenant.admin import StoreTeamMemberForm, UserTenantMembershipAdmin
@@ -200,8 +202,6 @@ class TestFormSelectionByHost:
 
 class TestLoadMembers:
     def test_a_page_of_members_reads_the_accounts_in_one_query(self, tenant):
-        from django.db import connection
-        from django.test.utils import CaptureQueriesContext
 
         rows = [
             UserTenantMembership.objects.create(

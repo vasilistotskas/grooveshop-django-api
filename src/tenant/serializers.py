@@ -3,9 +3,20 @@ from __future__ import annotations
 from copy import copy
 
 from django.conf import settings
+from django_tenants import utils as tenant_utils
 from rest_framework import serializers
 
+from core import store_settings
+from core.utils.tenant_urls import (
+    resolve_tenant_api_domain,
+    resolve_tenant_assets_domain,
+    resolve_tenant_static_domain,
+)
+from pay_way.enum.settlement import PaySettlement
+from pay_way.models import PayWay
+from shipping.models import ShippingProvider
 from tenant.enum import AIFeature, SuspendedReason
+from tenant.features import effective_features, effective_preferences
 from tenant.models import Tenant, TenantDomain
 
 
@@ -25,13 +36,9 @@ class ActiveShippingCarrierListSerializer(serializers.ListSerializer):
     """
 
     def get_attribute(self, instance: Tenant):
-        from django_tenants.utils import get_public_schema_name, schema_context
-
-        from shipping.models import ShippingProvider
-
-        if instance.schema_name == get_public_schema_name():
+        if instance.schema_name == tenant_utils.get_public_schema_name():
             return []
-        with schema_context(instance.schema_name):
+        with tenant_utils.schema_context(instance.schema_name):
             return list(
                 ShippingProvider.objects.filter(is_active=True).only(
                     "code", "name"
@@ -77,8 +84,6 @@ class StoreFeaturesSerializer(serializers.Serializer):
     cart = serializers.BooleanField(read_only=True)
 
     def to_representation(self, instance) -> dict[str, bool]:
-        from tenant.features import effective_features
-
         return effective_features(instance)
 
 
@@ -95,8 +100,6 @@ class StorePreferencesSerializer(serializers.Serializer):
     external_links_new_tab = serializers.BooleanField(read_only=True)
 
     def to_representation(self, instance) -> dict[str, bool]:
-        from tenant.features import effective_preferences
-
         return effective_preferences(instance)
 
 
@@ -257,10 +260,6 @@ class TenantConfigSerializer(serializers.Serializer):
     product_feeds_enabled = serializers.SerializerMethodField()
 
     def get_agent_commerce_enabled(self, obj) -> bool:
-        from django_tenants.utils import get_public_schema_name, schema_context
-
-        from core.store_settings import store_setting
-
         # The control plane is not a store. It has no catalogue and no
         # pay ways, so every agent surface below is false by
         # construction — and saying so here is what keeps
@@ -270,23 +269,19 @@ class TenantConfigSerializer(serializers.Serializer):
         # the model, so the public Tenant row inherited it and
         # ``/tenant/resolve?domain=<platform host>`` answered 500 in
         # production until this guard existed.
-        if obj.schema_name == get_public_schema_name():
+        if obj.schema_name == tenant_utils.get_public_schema_name():
             return False
         if not obj.agent_commerce_enabled:
             return False
-        with schema_context(obj.schema_name):
-            return bool(store_setting("AGENT_COMMERCE_ENABLED"))
+        with tenant_utils.schema_context(obj.schema_name):
+            return bool(store_settings.store_setting("AGENT_COMMERCE_ENABLED"))
 
     def get_product_feeds_enabled(self, obj) -> bool:
-        from django_tenants.utils import schema_context
-
-        from core.store_settings import store_setting
-
         # Subordinate to the agent-commerce gate.
         if not self.get_agent_commerce_enabled(obj):
             return False
-        with schema_context(obj.schema_name):
-            return bool(store_setting("PRODUCT_FEEDS_ENABLED"))
+        with tenant_utils.schema_context(obj.schema_name):
+            return bool(store_settings.store_setting("PRODUCT_FEEDS_ENABLED"))
 
     # Provider codes an AI agent can settle on its own, in the order the
     # merchant presents them. The agent gateway advertises one UCP payment
@@ -308,29 +303,23 @@ class TenantConfigSerializer(serializers.Serializer):
     agent_hosted_payment_enabled = serializers.SerializerMethodField()
 
     def get_agent_hosted_payment_enabled(self, obj) -> bool:
-        from django_tenants.utils import schema_context
-
-        from core.store_settings import store_setting
-
         if not self.get_agent_commerce_enabled(obj):
             return False
         if not obj.agent_hosted_payment_enabled:
             return False
-        with schema_context(obj.schema_name):
-            return bool(store_setting("AGENT_HOSTED_PAYMENT_ENABLED"))
+        with tenant_utils.schema_context(obj.schema_name):
+            return bool(
+                store_settings.store_setting("AGENT_HOSTED_PAYMENT_ENABLED")
+            )
 
     agent_payment_instruments = serializers.SerializerMethodField()
 
     def get_agent_payment_instruments(self, obj) -> list[str]:
-        from django_tenants.utils import schema_context
-
-        from pay_way.models import PayWay
-
         # Subordinate to the agent-commerce gate: a tenant with the
         # surface off advertises no agent-completable payment at all.
         if not self.get_agent_commerce_enabled(obj):
             return []
-        with schema_context(obj.schema_name):
+        with tenant_utils.schema_context(obj.schema_name):
             # list() forces evaluation INSIDE the schema context: a lazy
             # queryset would run its query after the context exits, against
             # whatever schema the connection happened to be left on.
@@ -338,8 +327,6 @@ class TenantConfigSerializer(serializers.Serializer):
             # shopper to a hosted card page — i.e. every settlement
             # except ONLINE, the locker-terminal instrument (BoxNow PAY
             # ON THE GO) included beside courier cash-on-delivery.
-            from pay_way.enum.settlement import PaySettlement
-
             codes = list(
                 PayWay.objects.filter(active=True)
                 .exclude(settlement=PaySettlement.ONLINE)
@@ -433,24 +420,12 @@ class TenantConfigSerializer(serializers.Serializer):
         return domain.domain if domain else ""
 
     def get_api_domain(self, obj: Tenant) -> str:
-        from core.utils.tenant_urls import (
-            resolve_tenant_api_domain,
-        )
-
         return resolve_tenant_api_domain(obj)
 
     def get_assets_domain(self, obj: Tenant) -> str:
-        from core.utils.tenant_urls import (
-            resolve_tenant_assets_domain,
-        )
-
         return resolve_tenant_assets_domain(obj)
 
     def get_static_domain(self, obj: Tenant) -> str:
-        from core.utils.tenant_urls import (
-            resolve_tenant_static_domain,
-        )
-
         return resolve_tenant_static_domain(obj)
 
 

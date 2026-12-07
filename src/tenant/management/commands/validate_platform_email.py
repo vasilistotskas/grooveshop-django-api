@@ -27,10 +27,13 @@ Exit codes: 0 when clean (or when only warnings were found without
 from __future__ import annotations
 
 import logging
+from email.utils import parseaddr
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
 from django_tenants.utils import get_public_schema_name, schema_context
+
+from tenant.models import TenantDomain
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +44,6 @@ def _domain_of(address: str) -> str:
     Accepts both the bare form and the display-name form, since
     ``DEFAULT_FROM_EMAIL`` may legitimately be either.
     """
-    from email.utils import parseaddr
-
     _name, addr = parseaddr(address or "")
     _, _, domain = addr.rpartition("@")
     return domain.strip().lower()
@@ -78,8 +79,6 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        from tenant.models import TenantDomain
-
         strict: bool = options["strict"]
         sender = getattr(settings, "DEFAULT_FROM_EMAIL", "") or ""
         domain = _domain_of(sender)

@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
+from django_tenants import utils as tenant_utils
 
 from core.models import TimeStampMixinModel
 from tenant.enum import (
@@ -153,9 +154,7 @@ class UserTenantMembership(TimeStampMixinModel):
         the same id is a different person (or nobody), so a label built
         from ``self.user`` there names the wrong account.
         """
-        from django_tenants.utils import get_public_schema_name, schema_context
-
-        with schema_context(get_public_schema_name()):
+        with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
             return self._meta.get_field("user").related_model._base_manager.get(
                 pk=self.user_id
             )
@@ -164,13 +163,11 @@ class UserTenantMembership(TimeStampMixinModel):
     def load_members(cls, rows) -> None:
         """Read the platform identities of many rows in one query, for a
         list that would otherwise ask ``member`` once per row."""
-        from django_tenants.utils import get_public_schema_name, schema_context
-
         pending = [row for row in rows if "member" not in row.__dict__]
         if not pending:
             return
         user_model = cls._meta.get_field("user").related_model
-        with schema_context(get_public_schema_name()):
+        with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
             members = user_model._base_manager.in_bulk(
                 {row.user_id for row in pending}
             )

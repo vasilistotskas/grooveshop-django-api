@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import pytest
 from django.contrib.admin import site as admin_site
+from django.db import connection
 from django.test import RequestFactory
 
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
@@ -191,7 +192,6 @@ class TestTenantAdminScoping:
     def test_the_change_form_saves_secrets_encrypted(
         self, tenant, bind_tenant_and_schema
     ):
-        from django.db import connection
 
         user = _superuser()
         bind_tenant_and_schema(None)

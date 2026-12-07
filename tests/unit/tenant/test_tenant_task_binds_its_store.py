@@ -17,10 +17,11 @@ import psycopg
 import pytest
 from celery.app.task import Context
 from django.db import connection
+from django.utils import timezone
 
 from core import celery_app
-from tenant.celery import TenantTask
-from tenant.models import Tenant
+from tenant.celery import TenantTask, _store_lock_key
+from tenant.models import Tenant, TenantArchive
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -39,7 +40,6 @@ def probe_task() -> dict[str, object]:
 
 def _store_locks_held(schema_name: str) -> int:
     """Shared advisory locks any session holds on the store's key."""
-    from tenant.celery import _store_lock_key
 
     with connection.cursor() as cursor:
         cursor.execute(
@@ -101,9 +101,6 @@ class TestEagerTaskBindsItsStore:
         """Queued for a store whose destroy committed before a worker took
         it: its schema is gone, so the search path would fall through to
         public's tables."""
-        from django.utils import timezone
-
-        from tenant.models import TenantArchive
 
         TenantArchive.objects.create(
             schema_name="destroyed_store",
@@ -181,7 +178,6 @@ class TestOutsideATransaction:
         The destroy commits only once the task's lock request is seen
         waiting in ``pg_locks``, and then holds on past both timeouts, so
         the task has waited longer than the connection would allow."""
-        from tenant.celery import _store_lock_key
 
         tenant = store_tenant("worker_waits_store")
         key = _store_lock_key(tenant.schema_name)

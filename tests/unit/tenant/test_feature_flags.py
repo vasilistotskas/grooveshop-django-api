@@ -14,6 +14,8 @@ URL references use ``reverse()`` so test failures surface as
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from django.db import DEFAULT_DB_ALIAS, connections
 from django.urls import reverse
@@ -21,6 +23,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from tests.utils.staff import store_tenant
+from user.factories.account import UserAccountFactory
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -34,7 +37,6 @@ def _loyalty_runtime(enabled: bool):
     rows, so without this every loyalty endpoint would 404 on the
     runtime gate before the flag under test was ever consulted.
     """
-    from unittest.mock import patch
 
     return patch(
         "extra_settings.models.Setting.get",
@@ -170,7 +172,6 @@ class TestLoyaltyFeatureFlag:
 
     def test_tiers_when_loyalty_enabled_authenticated(self, monkeypatch):
         """When loyalty is enabled, the tier ladder is readable."""
-        from user.factories.account import UserAccountFactory
 
         tenant = store_tenant("ff_loyal_on", loyalty_enabled=True)
         monkeypatch.setattr(
@@ -240,7 +241,6 @@ class TestLoyaltyFeatureFlag:
 
     def test_summary_when_loyalty_disabled_returns_404(self, monkeypatch):
         """Even authenticated requests get 404 when feature disabled."""
-        from user.factories.account import UserAccountFactory
 
         tenant = store_tenant("ff_loyal_sum_off", loyalty_enabled=False)
         monkeypatch.setattr(

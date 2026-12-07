@@ -32,11 +32,21 @@ standard backend chain.
 
 from __future__ import annotations
 
-from django.contrib.auth import BACKEND_SESSION_KEY
+from django.apps import apps as django_apps
+from django.contrib.auth import BACKEND_SESSION_KEY, get_permission_codename
 from django.contrib.auth.backends import BaseBackend, ModelBackend
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from tenant import membership as tenant_membership
 from tenant import staff_login_limits
+from tenant.enum import TenantMembershipRole
+from tenant.role_scopes import (
+    OWNER_ONLY_PERMISSIONS,
+    REFERENCE_DATA_APP_LABELS,
+    STAFF_READ_ONLY_APP_LABELS,
+    operational_app_labels,
+    store_app_labels,
+)
 
 PLATFORM_STAFF_BACKEND_PATH = "tenant.auth_backends.PlatformStaffBackend"
 
@@ -177,12 +187,7 @@ class TenantRolePermissionBackend(BaseBackend):
         if not getattr(user_obj, PLATFORM_IDENTITY_ATTR, False):
             return set()
 
-        from tenant.membership import (
-            get_current_tenant,
-            get_membership,
-        )
-
-        tenant = get_current_tenant()
+        tenant = tenant_membership.get_current_tenant()
         if tenant is None:
             return set()
 
@@ -195,7 +200,7 @@ class TenantRolePermissionBackend(BaseBackend):
         if cached is not None:
             return cached
 
-        membership = get_membership(user_obj, tenant)
+        membership = tenant_membership.get_membership(user_obj, tenant)
         perms = (
             _permissions_for_role(membership.role)
             if membership is not None
@@ -226,9 +231,6 @@ def _permissions_for_apps(
     search path — and so a model added later is covered without a
     migration or a data fixture.
     """
-    from django.apps import apps as django_apps
-    from django.contrib.auth import get_permission_codename
-
     perms: set[str] = set()
     for model in django_apps.get_models():
         opts = model._meta
@@ -252,15 +254,6 @@ def _permissions_for_apps(
 
 def _permissions_for_role(role: str) -> set[str]:
     """The permission set a role grants inside its tenant."""
-    from tenant.enum import TenantMembershipRole
-    from tenant.role_scopes import (
-        OWNER_ONLY_PERMISSIONS,
-        REFERENCE_DATA_APP_LABELS,
-        STAFF_READ_ONLY_APP_LABELS,
-        operational_app_labels,
-        store_app_labels,
-    )
-
     reference = _permissions_for_apps(
         REFERENCE_DATA_APP_LABELS, actions=("view",)
     )

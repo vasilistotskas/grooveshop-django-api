@@ -25,6 +25,9 @@ import logging
 
 from django.conf import settings
 from django.db import connection
+from extra_settings.cache import del_cached_setting
+from extra_settings.models import Setting
+from extra_settings.utils import import_function
 
 logger = logging.getLogger(__name__)
 
@@ -35,10 +38,6 @@ def sync_setting_metadata(**kwargs) -> int:
     Wired to ``post_migrate`` for the extra_settings app (``TenantConfig.
     ready``), alongside the library's own receiver that creates missing rows.
     """
-    from extra_settings.cache import del_cached_setting
-    from extra_settings.models import Setting
-    from extra_settings.utils import import_function
-
     changed = 0
     for item in settings.EXTRA_SETTINGS_DEFAULTS:
         description = item.get("description", "")

@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework.permissions import BasePermission
 
+from core import store_settings
+from tenant import membership
 from tenant.permissions import (
     IsAccountReviewsEnabled,
     IsAgentCommerceEnabled,
@@ -193,10 +195,8 @@ def effective_preferences(tenant) -> dict[str, bool]:
     if tenant.schema_name == get_public_schema_name():
         return dict.fromkeys(STORE_PREFERENCES, False)
 
-    from core.store_settings import store_settings
-
     with schema_context(tenant.schema_name):
-        values = store_settings(STORE_PREFERENCES.values())
+        values = store_settings.store_settings(STORE_PREFERENCES.values())
     return {name: bool(values[key]) for name, key in STORE_PREFERENCES.items()}
 
 
@@ -207,15 +207,15 @@ def effective_features(tenant) -> dict[str, bool]:
     if tenant.schema_name == get_public_schema_name():
         return dict.fromkeys(STORE_FEATURES, False)
 
-    from core.store_settings import store_settings
-
     # Several features share a gate (customer accounts gates seven), so the
     # distinct settings are read in one ``get_many``, not one read per gate.
     gates = {
         gate for feature in STORE_FEATURES.values() for gate in feature.settings
     }
     with schema_context(tenant.schema_name):
-        values = store_settings({gate.setting_key for gate in gates})
+        values = store_settings.store_settings(
+            {gate.setting_key for gate in gates}
+        )
     setting_on = {gate: bool(values[gate.setting_key]) for gate in gates}
     return {
         name: (
@@ -236,12 +236,11 @@ def feature_on(name: str) -> bool:
     platform host has none and is never gated) and every setting it
     needs, read in the active schema.
     """
-    from core.store_settings import store_setting
-    from tenant.membership import tenant_plan_allows
-
     feature = STORE_FEATURES[name]
     return (
-        feature.plan is None or tenant_plan_allows(feature.plan.feature_flag)
+        feature.plan is None
+        or membership.tenant_plan_allows(feature.plan.feature_flag)
     ) and all(
-        bool(store_setting(gate.setting_key)) for gate in feature.settings
+        bool(store_settings.store_setting(gate.setting_key))
+        for gate in feature.settings
     )

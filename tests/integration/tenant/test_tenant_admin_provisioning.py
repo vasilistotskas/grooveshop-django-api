@@ -19,6 +19,7 @@ from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
+from django.contrib import messages as django_messages
 from django.contrib.auth import get_user_model
 from django.contrib.messages import storage as messages_storage
 
@@ -136,8 +137,6 @@ class TestSaveRelatedProvisionsOnAdd:
         # exception on its own (robust=True semantics) — assert on the
         # actual ERROR message so this test would fail if the
         # try/except in ``_provision_new_tenant`` were ever removed.
-        from django.contrib import messages as django_messages
-
         recorded = list(request._messages)
         assert any(
             m.level == django_messages.ERROR and "boom" in m.message

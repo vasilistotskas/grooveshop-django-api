@@ -39,9 +39,13 @@ from datetime import date, timedelta
 from typing import Any
 
 from django.conf import settings
+from django.utils import timezone
 
 from emails.send import send_email
 from tenant.emails import BillingNotice, BillingStageCopy
+from tenant.enum import SuspendedReason, TenantPlan
+from tenant.lifecycle import is_protected_tenant, suspend_tenant
+from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +69,6 @@ def billing_state(tenant: Any, today: date) -> str:
     in-term trial reads "trial", an expiring or lapsed one reads
     "expiring"/"past_due" so it enters the same dunning pipeline.
     """
-    from tenant.enum import TenantPlan
-
     is_trial = tenant.plan == TenantPlan.TRIAL
     if tenant.suspended_at is not None:
         return "suspended"
@@ -137,15 +139,6 @@ def run_billing_cycle() -> dict[str, int]:
     written only AFTER a successful send — at-least-once semantics: a
     crashed run re-sends rather than silently skipping a notice.
     """
-    from django.utils import timezone
-
-    from tenant.enum import SuspendedReason
-    from tenant.lifecycle import (
-        is_protected_tenant,
-        suspend_tenant,
-    )
-    from tenant.models import Tenant
-
     conf = billing_config()
     warn = int(conf["WARN_DAYS"])
     grace = int(conf["GRACE_DAYS"])

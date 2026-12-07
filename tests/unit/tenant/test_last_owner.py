@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 from django.contrib.admin import site as admin_site
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory
 from django.utils.translation import gettext
@@ -243,7 +244,6 @@ class TestAdmin:
         assert self._admin().has_delete_permission(self._request(), owner)
 
     def test_bulk_delete_answers_with_a_message(self, tenant):
-        from django.contrib.messages.storage.fallback import FallbackStorage
 
         _seat(tenant)
         _seat(tenant)

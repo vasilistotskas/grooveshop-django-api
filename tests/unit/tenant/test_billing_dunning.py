@@ -12,9 +12,15 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 import pytest
+from django.core import mail
 from django.utils import timezone
 
-from tenant.billing import billing_state, run_billing_cycle, target_stage
+from tenant.billing import (
+    _send_stage_email,
+    billing_state,
+    run_billing_cycle,
+    target_stage,
+)
 from tenant.enum import SuspendedReason
 from tenant.lifecycle import activate_tenant, suspend_tenant
 from tenant.models import Tenant
@@ -348,9 +354,6 @@ class TestDunningEmailLinkLanguage:
     def test_site_link_follows_the_default_locale(
         self, settings, bind_tenant, locale, site_url
     ):
-        from django.core import mail
-
-        from tenant.billing import _send_stage_email
 
         settings.NUXT_BASE_URL = "https://platform.example"
         bind_tenant(None)

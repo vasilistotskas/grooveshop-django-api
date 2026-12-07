@@ -34,6 +34,9 @@ import pytest
 from giftcard.services import GiftCardService
 from loyalty.services import LoyaltyService
 from promotion.engine.evaluation import PromotionEngine
+from tenant.membership import tenant_plan_allows
+from tenant.models import Tenant
+from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
 
 pytestmark = pytest.mark.assert_english
 
@@ -118,8 +121,6 @@ class TestPlanFlagGatesTheMoneyPath:
 
 class TestPlanHelper:
     def test_absent_attribute_fails_open(self):
-        from tenant.membership import tenant_plan_allows
-
         with patch(
             "tenant.membership.get_current_tenant",
             return_value=SimpleNamespace(schema_name="acme"),
@@ -127,8 +128,6 @@ class TestPlanHelper:
             assert tenant_plan_allows("gift_cards_enabled") is True
 
     def test_no_tenant_allows(self):
-        from tenant.membership import tenant_plan_allows
-
         with patch("tenant.membership.get_current_tenant", return_value=None):
             assert tenant_plan_allows("gift_cards_enabled") is True
 
@@ -144,15 +143,11 @@ class TestMerchantCannotSetDivergentFields:
         a merchant setting "USD" would show $ prices while Django
         charged and invoiced EUR.
         """
-        from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
-
         assert "default_currency" not in TENANT_SELF_EDITABLE_FIELDS
 
     def test_from_email_help_text_names_the_verification_gate(self):
         """A merchant who sets From Email and sees nothing change needs
         the help text to say why, or they will assume it is broken."""
-        from tenant.models import Tenant
-
         help_text = str(Tenant._meta.get_field("from_email").help_text)
         assert "verified" in help_text.lower()
 
@@ -167,7 +162,5 @@ class TestMerchantCannotSetDivergentFields:
         domain the relay has no DKIM key for — failing DMARC on all of
         it, silently, and looking like a platform bug.
         """
-        from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
-
         assert "from_email" in TENANT_SELF_EDITABLE_FIELDS
         assert "from_email_verified" not in TENANT_SELF_EDITABLE_FIELDS

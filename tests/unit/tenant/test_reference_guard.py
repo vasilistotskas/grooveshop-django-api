@@ -13,7 +13,10 @@ from django.db.models import ProtectedError
 from simple_history.models import HistoricalChanges
 
 from country.factories import CountryFactory
+from country.models import Country
 from region.factories import RegionFactory
+from region.models import Region
+from tenant import signals
 from tenant.reference_guard import StoreReferences, _reverse_relations
 from tests.utils.staff import store_tenant
 
@@ -25,7 +28,6 @@ def _owners(model) -> set[str]:
 
 
 def test_the_relations_checked_are_the_ones_a_store_owns():
-    from country.models import Country
 
     owners = _owners(Country)
 
@@ -45,7 +47,6 @@ def test_the_relations_checked_are_the_ones_a_store_owns():
 
 
 def test_a_region_is_checked_through_its_own_relations():
-    from region.models import Region
 
     # A shipping zone's region set is a hidden relation too, through its
     # own model (``shipping.ShippingZoneRegion``).
@@ -67,7 +68,6 @@ def test_the_message_names_the_store_and_what_it_holds():
 def test_a_store_without_a_schema_does_not_block_a_delete():
     """The test database has no store schemas (offboarded stores look the
     same), so nothing can be in use and the stock behaviour is unchanged."""
-    from country.models import Country
 
     store_tenant("guard_no_schema")
     country = CountryFactory()
@@ -80,8 +80,6 @@ def test_a_store_without_a_schema_does_not_block_a_delete():
 def test_the_guard_runs_before_any_delete_of_reference_data(monkeypatch):
     """The ``pre_delete`` backstop is what stops a delete issued outside
     the admin; when it reports a store, nothing is removed."""
-    from country.models import Country
-    from tenant import signals
 
     country = CountryFactory()
     monkeypatch.setattr(
@@ -97,8 +95,6 @@ def test_the_guard_runs_before_any_delete_of_reference_data(monkeypatch):
 
 
 def test_a_region_delete_is_guarded_too(monkeypatch):
-    from region.models import Region
-    from tenant import signals
 
     region = RegionFactory()
     monkeypatch.setattr(

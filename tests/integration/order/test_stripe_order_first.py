@@ -22,6 +22,7 @@ from unittest.mock import Mock, patch
 import pytest
 import stripe
 from celery.exceptions import Retry
+from django.core import cache as django_cache
 from django.db import connection, transaction
 from django.urls import reverse
 from djmoney.money import Money
@@ -36,7 +37,10 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
-from order.payments.payment_review import PaymentReviewService
+from order.payments.payment_review import (
+    PAYMENT_WITHOUT_ORDER_CLAIM_KEY,
+    PaymentReviewService,
+)
 from order.tasks.email import alert_payment_without_order_task
 from order.webhooks.stripe import handle_stripe_payment_succeeded
 from pay_way.enum.settlement import PaySettlement
@@ -279,13 +283,13 @@ def _webhook(payment_id, capture, metadata=None):
     return queued
 
 
-def _run_task(payment_id):
+def _run_task(payment_id, task_id=None):
     return apply_in(
         CURRENT_STORE,
         alert_payment_without_order_task,
         [],
         {"payment_id": payment_id, "amount": "50", "currency": "EUR"},
-        task_id=str(uuid.uuid4()),
+        task_id=task_id or str(uuid.uuid4()),
     )
 
 
@@ -336,6 +340,37 @@ class TestPaymentWithoutOrderAlert:
 
         send.assert_called_once()
 
+    def test_a_copy_of_the_task_that_holds_the_claim_sends(self):
+        # A worker killed mid-send leaves the claim it took and no mail: the
+        # message is delivered again under the same task id, finds its own
+        # id on the claim and sends (the mail pipeline keeps a copy that
+        # already sent from sending twice).
+        payment_id = _payment_id()
+        django_cache.cache.add(
+            PAYMENT_WITHOUT_ORDER_CLAIM_KEY.format(payment_id=payment_id),
+            "killed-task",
+            60,
+        )
+
+        with patch("emails.send.send_email") as send:
+            _run_task(payment_id, task_id="killed-task")
+
+        send.assert_called_once()
+        assert send.call_args.args[1].payment_id == payment_id
+
+    def test_a_task_that_does_not_hold_the_claim_sends_nothing(self):
+        payment_id = _payment_id()
+        django_cache.cache.add(
+            PAYMENT_WITHOUT_ORDER_CLAIM_KEY.format(payment_id=payment_id),
+            "another-task",
+            60,
+        )
+
+        with patch("emails.send.send_email") as send:
+            _run_task(payment_id, task_id="a-redelivery-of-the-event")
+
+        send.assert_not_called()
+
     def test_a_failed_release_does_not_hide_the_send_error(self, caplog):
         payment_id = _payment_id()
 
@@ -351,7 +386,9 @@ class TestPaymentWithoutOrderAlert:
             pytest.raises(RuntimeError, match="the send failed"),
         ):
             PaymentReviewService.alert_payment_without_order(
-                payment_id, captured=Money(Decimal(50), "EUR")
+                payment_id,
+                captured=Money(Decimal(50), "EUR"),
+                task_id=str(uuid.uuid4()),
             )
 
         assert "Could not release the payment-without-order claim" in (

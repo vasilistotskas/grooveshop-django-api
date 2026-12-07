@@ -20,10 +20,14 @@ the shared definition, and the fact that blanks stay visible.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from django.urls import reverse
 from extra_settings.models import Setting
 
+from order.accounting.invoicing import INVOICE_SELLER_SETTING_KEYS
+from tenant import views
 from tenant.legal_identity import (
     IN_LIQUIDATION_KEY,
     REQUIRED_DISCLOSURE_FIELDS,
@@ -56,8 +60,6 @@ class TestOneDefinition:
     """Invoice and storefront must never name a different seller."""
 
     def test_invoicing_imports_the_shared_map(self):
-        from order.accounting.invoicing import INVOICE_SELLER_SETTING_KEYS
-
         assert INVOICE_SELLER_SETTING_KEYS is SELLER_SETTING_KEYS, (
             "invoicing kept its own copy — the two will drift and an "
             "invoice will name a different seller than the site does"
@@ -185,10 +187,6 @@ class TestEndpoint:
 def test_endpoint_reads_the_identity_once(client):
     """``missing_disclosure_fields()`` re-read all 14 settings when the
     view did not hand it the identity it had just read."""
-    from unittest.mock import patch
-
-    from tenant import views
-
     with (
         patch.object(
             views,

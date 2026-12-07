@@ -7,7 +7,10 @@ zBusinessHours in the Nuxt repo; these tests pin the write-side shape.
 
 from __future__ import annotations
 
-from tenant.validators import validate_business_hours_setting
+from tenant.validators import (
+    validate_business_hours_setting,
+    validate_social_login_providers_setting,
+)
 
 _VALID = {
     "timezone": "Europe/Athens",
@@ -108,7 +111,6 @@ def test_extra_entry_keys_rejected():
 
 
 def test_social_login_providers_setting_validator():
-    from tenant.validators import validate_social_login_providers_setting
 
     assert validate_social_login_providers_setting(["*"])
     assert validate_social_login_providers_setting(["google"])

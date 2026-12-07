@@ -20,7 +20,9 @@ from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework.test import APIClient
 
 from admin import staff_mfa
-from tenant.models import PlatformStaffToken
+from tenant.enum import TenantMembershipRole
+from tenant.models import PlatformStaffToken, UserTenantMembership
+from tests.utils.staff import store_tenant
 from tests.utils.totp import frozen_totp_clock, totp_code
 from user.factories.account import UserAccountFactory
 
@@ -155,9 +157,6 @@ class TestSuperuserNeedsASecondFactor:
         assert not cache.get(staff_mfa._failures_key(user))
 
     def test_store_staff_who_is_not_a_superuser_stays_password_only(self):
-        from tenant.enum import TenantMembershipRole
-        from tenant.models import UserTenantMembership
-        from tests.utils.staff import store_tenant
 
         user = UserAccountFactory(
             num_addresses=0, is_staff=True, is_superuser=False

@@ -18,8 +18,13 @@ different id space (observed in prod: webside ``product.product`` CT id
 
 from __future__ import annotations
 
+from django.apps import apps
+from django.apps import apps as django_apps
 from django.conf import settings
 from django_tenants.routers import TenantSyncRouter
+
+from tenant.app_labels import tenant_only_app_labels
+from tenant.role_scopes import PLATFORM_ONLY_APP_LABELS
 
 # Every app that owns request-written tables AND is served on tenant
 # hosts. Each MUST be dual-listed; a removal reintroduces a cross-schema
@@ -101,7 +106,6 @@ class TestSharedOnlyByDesign:
         """The safety condition. A relation would make a row depend on
         an id space that differs per schema, which is exactly the bug
         ``DUAL_LISTED_REQUIRED`` exists to prevent."""
-        from django.apps import apps as django_apps
 
         for app in SHARED_ONLY_BY_DESIGN:
             config = django_apps.get_app_config(app.split(".")[-1])
@@ -139,7 +143,6 @@ class TestAdminLogRoutesPerSchema:
     def test_logentry_content_type_fk_resolves_within_schema(self):
         """Both FK targets of LogEntry are per-schema, so a tenant's log
         row references that tenant's own content_type / user rows."""
-        from django.apps import apps
 
         log_entry = apps.get_model("admin", "logentry")
         ct_field = log_entry._meta.get_field("content_type")
@@ -160,14 +163,12 @@ class TestAdminNotExposedToMerchants:
     admin surface — that gate is separate from table placement."""
 
     def test_admin_is_not_a_tenant_only_store_surface(self):
-        from tenant.app_labels import tenant_only_app_labels
 
         # SHARED membership wins, so admin is never "tenant-only" (which
         # is what the store-scope permission set is derived from).
         assert "admin" not in tenant_only_app_labels()
 
     def test_admin_is_platform_only_for_role_grants(self):
-        from tenant.role_scopes import PLATFORM_ONLY_APP_LABELS
 
         assert "admin" in PLATFORM_ONLY_APP_LABELS
 
@@ -176,7 +177,6 @@ class TestTenantOnlyAppLabels:
     """``tenant_only_app_labels`` is what store role scopes derive from."""
 
     def test_excludes_apps_that_also_live_in_shared(self):
-        from tenant.app_labels import tenant_only_app_labels
 
         labels = set(tenant_only_app_labels())
         # In BOTH lists -> has a public copy -> not tenant-only.
@@ -185,7 +185,6 @@ class TestTenantOnlyAppLabels:
         assert "tenant" not in labels
 
     def test_includes_per_store_first_and_third_party_apps(self):
-        from tenant.app_labels import tenant_only_app_labels
 
         labels = set(tenant_only_app_labels())
         for app in (

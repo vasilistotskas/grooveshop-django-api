@@ -5,7 +5,14 @@ import logging
 from urllib.parse import urlsplit, urlunsplit
 
 from allauth.headless.adapter import DefaultHeadlessAdapter
+from allauth.socialaccount.models import SocialApp
+from django.conf import settings
+from django.contrib.sites.models import Site
+from django.core.exceptions import ValidationError
+from django_tenants import utils as tenant_utils
 
+from core import demo_account, store_settings
+from tenant.models import TenantDomain
 from user.adapter import SocialAccountAdapter, UserAccountAdapter
 
 logger = logging.getLogger(__name__)
@@ -19,8 +26,6 @@ def _default_url_scheme() -> str:
     so dev environments running on plain HTTP don't email users a
     link they cannot open.
     """
-    from django.conf import settings
-
     return getattr(settings, "ACCOUNT_DEFAULT_HTTP_PROTOCOL", "https")
 
 
@@ -48,7 +53,6 @@ def _resolve_tenant_from_request(request):
     host = host.split(":", 1)[0].rstrip(".")
     if not host:
         return None
-    from tenant.models import TenantDomain
 
     domain = (
         TenantDomain.objects.select_related("tenant")
@@ -86,11 +90,7 @@ class TenantAccountAdapter(UserAccountAdapter):
         on 2026-09-19 — the middleware never fired and the request fell
         through to `set_password`, which 500'd.
         """
-        from django.core.exceptions import ValidationError
-
-        from core.demo_account import is_demo_account
-
-        if user is not None and is_demo_account(user):
+        if user is not None and demo_account.is_demo_account(user):
             raise ValidationError(
                 "This is a shared demo account, so its password cannot "
                 "be changed."
@@ -110,11 +110,7 @@ class TenantAccountAdapter(UserAccountAdapter):
         directly, as does the nightly reset, so the account can still be
         restored to its published password.
         """
-        from django.core.exceptions import ValidationError
-
-        from core.demo_account import is_demo_account
-
-        if is_demo_account(user):
+        if demo_account.is_demo_account(user):
             raise ValidationError(
                 "This is a shared demo account, so its password cannot "
                 "be changed."
@@ -130,10 +126,8 @@ class TenantAccountAdapter(UserAccountAdapter):
         another one is already refused by the middleware; this closes
         the same door from the model side.
         """
-        from core.demo_account import demo_account_emails
-
         email = str(getattr(email_address, "email", "") or "").strip().lower()
-        if email and email in demo_account_emails():
+        if email and email in demo_account.demo_account_emails():
             return False
         return super().can_delete_email(email_address)
 
@@ -200,12 +194,8 @@ class TenantSocialAccountAdapter(SocialAccountAdapter):
         ):
             return None
         try:
-            from django_tenants.utils import schema_context
-
-            from core.store_settings import store_setting
-
-            with schema_context(tenant.schema_name):
-                value = store_setting("SOCIAL_LOGIN_PROVIDERS")
+            with tenant_utils.schema_context(tenant.schema_name):
+                value = store_settings.store_setting("SOCIAL_LOGIN_PROVIDERS")
         except Exception:
             # Fail CLOSED: the whitelist is a security control. A DB blip
             # or a half-provisioned schema disables social login for this
@@ -263,8 +253,6 @@ class TenantSocialAccountAdapter(SocialAccountAdapter):
             tenant is not None
             and getattr(tenant, "schema_name", "public") != "public"
         ):
-            from allauth.socialaccount.models import SocialApp
-
             allowed = self._allowed_providers(request)
             if allowed is not None and provider not in allowed:
                 # Enforced here as well as in ``list_apps``: the per-tenant
@@ -274,8 +262,6 @@ class TenantSocialAccountAdapter(SocialAccountAdapter):
                 # started OAuth when its redirect URL was hit directly.
                 raise SocialApp.DoesNotExist()
             try:
-                from django.contrib.sites.models import Site
-
                 # Find the Site row whose domain matches this tenant's
                 # primary domain.  Uses select_related to avoid N+1.
                 primary_domain_obj = tenant.domains.filter(

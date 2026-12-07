@@ -14,9 +14,14 @@ from celery import Task, current_task
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import OperationalError, connection, transaction
+from django.utils import timezone
+from django_tenants import utils as tenant_utils
 from psycopg.errors import LockNotAvailable
 
+from core import celery_app
 from core.retry import TRANSIENT_NETWORK_ERRORS
+lazy from core.monitored_task import safe_task_arguments
+lazy from tenant.models import DeferredDispatch, Tenant, TenantArchive
 
 logger = logging.getLogger(__name__)
 
@@ -55,23 +60,14 @@ class TenantTask(Task):
         headers = self.request.headers if self.request else None
         schema_name = (headers or {}).get("_schema_name") or "public"
 
-        from django_tenants.utils import (
-            get_public_schema_name,
-            schema_context,
-        )
-
-        if schema_name == get_public_schema_name():
-            with schema_context(schema_name):
+        if schema_name == tenant_utils.get_public_schema_name():
+            with tenant_utils.schema_context(schema_name):
                 return super().__call__(*args, **kwargs)
 
         with holding_store(schema_name):
             return self._run_in_store(schema_name, *args, **kwargs)
 
     def _run_in_store(self, schema_name: str, *args: Any, **kwargs: Any) -> Any:
-        from django_tenants.utils import schema_context, tenant_context
-
-        from tenant.models import Tenant, TenantArchive
-
         # ``schema_context(schema_name)`` only sets ``connection.tenant``
         # to a bare ``FakeTenant(schema_name=...)`` (django-tenants
         # internal — carries no other field). Every ``tenant.credentials.*``
@@ -104,10 +100,10 @@ class TenantTask(Task):
                 "unconfigured)",
                 schema_name,
             )
-            with schema_context(schema_name):
+            with tenant_utils.schema_context(schema_name):
                 return super().__call__(*args, **kwargs)
 
-        with tenant_context(tenant):
+        with tenant_utils.tenant_context(tenant):
             return super().__call__(*args, **kwargs)
 
 
@@ -249,8 +245,6 @@ def run_for_all_tenants(
     failures were indistinguishable from the noise. Observed in
     production 2026-08-21 across all six beat-driven fanouts.
     """
-    from tenant.models import Tenant
-
     results: list[dict[str, str]] = []
     # Skip suspended tenants — a suspended operator's beat-driven work
     # (poll carriers, reconcile payouts, sync lockers/stations) must not
@@ -297,8 +291,6 @@ def run_for_all_tenants(
         else Tenant.objects.active()
     )
     for tenant in tenants:
-        from core import celery_app
-
         # ``ignore_result`` has to be passed explicitly here.
         # ``Task.apply_async`` does ``options.setdefault('ignore_result',
         # self.ignore_result)``, but ``Celery.send_task`` — which this
@@ -439,9 +431,7 @@ def dispatch_on_commit(
 
     def publish() -> None:
         if handed_over() and then is not None:
-            from django_tenants.utils import schema_context
-
-            with schema_context(schema):
+            with tenant_utils.schema_context(schema):
                 then()
 
     transaction.on_commit(publish)
@@ -504,10 +494,6 @@ def defer_dispatch(
     log line says what the work was, so it can still be recovered by hand,
     with its secrets masked: the row may hold a reset link, a log may not.
     """
-    from django.utils import timezone
-
-    from tenant.models import DeferredDispatch
-
     name = getattr(task, "name", repr(task))
     payload = {
         "args": call.get("args", []),
@@ -536,8 +522,6 @@ def defer_dispatch(
             next_attempt_at=timezone.now(),
         )
     except Exception:
-        from core.monitored_task import safe_task_arguments
-
         safe_args, safe_kwargs = safe_task_arguments(
             task, payload["args"], payload["kwargs"]
         )

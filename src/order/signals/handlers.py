@@ -35,6 +35,7 @@ from order.models.invoice import Invoice, MyDataStatus
 from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
+from order.payments.payment_review import amount_to_task_argument
 from order.signals import (
     order_canceled,
     order_completed,
@@ -48,8 +49,12 @@ from order.signals import (
     order_shipped,
     order_status_changed,
     order_stored_value_returned,
+    payment_after_cancel_recorded,
+    payment_mismatch_flagged,
 )
 from order.tasks.email import (
+    alert_payment_after_cancel_task,
+    alert_payment_mismatch_task,
     send_admin_new_order_email,
     send_order_confirmation_email,
     send_order_status_update_email,
@@ -650,3 +655,53 @@ def handle_order_stored_value_returned(
         request_credit_documents(order.id)
     except Exception:
         logger.exception("Error handling order_stored_value_returned signal")
+
+
+@receiver(
+    payment_after_cancel_recorded,
+    dispatch_uid="order.handle_payment_after_cancel_recorded",
+)
+def handle_payment_after_cancel_recorded(
+    sender: Any,
+    order_id: int,
+    payment_id: str,
+    payment_method: str,
+    **kwargs: Any,
+) -> None:
+    """Queue the alert about a charge booked on a canceled order, after the
+    settlement's transaction commits (a rollback queues nothing)."""
+    dispatch_on_commit(
+        alert_payment_after_cancel_task,
+        kwargs={
+            "order_id": order_id,
+            "payment_id": payment_id,
+            "payment_method": payment_method,
+        },
+    )
+
+
+@receiver(
+    payment_mismatch_flagged,
+    dispatch_uid="order.handle_payment_mismatch_flagged",
+)
+def handle_payment_mismatch_flagged(
+    sender: Any,
+    order_id: int,
+    payment_id: str,
+    provider: str,
+    observed: Money | str,
+    expected: Money,
+    **kwargs: Any,
+) -> None:
+    """Queue the alert about a charge that does not match its order, after
+    the settlement's transaction commits (a rollback queues nothing)."""
+    dispatch_on_commit(
+        alert_payment_mismatch_task,
+        kwargs={
+            "order_id": order_id,
+            "payment_id": payment_id,
+            "provider": provider,
+            "observed": amount_to_task_argument(observed),
+            "expected": amount_to_task_argument(expected),
+        },
+    )

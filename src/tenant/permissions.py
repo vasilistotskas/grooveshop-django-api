@@ -39,6 +39,9 @@ from typing import NoReturn
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import BasePermission
 
+from core import store_settings
+from tenant import membership
+
 logger = logging.getLogger(__name__)
 
 #: The message of every refusal, fixed so a log query can match it
@@ -103,9 +106,7 @@ class IsTenantFeatureEnabled(BasePermission):
         # loyalty_enabled=False by default, so every loyalty endpoint
         # 404'd on the control-plane host. The helper returns None for
         # the public schema, which is what "no tenant to gate on" means.
-        from tenant.membership import get_current_tenant
-
-        tenant = get_current_tenant()
+        tenant = membership.get_current_tenant()
         if tenant is None:
             # Public schema — platform operator, never gated.
             return True
@@ -188,9 +189,7 @@ class IsSettingEnabled(BasePermission):
         # (the schema tests deliberately run without DB access).
         if getattr(view, "swagger_fake_view", False):
             return True
-        from core.store_settings import store_setting
-
-        if not bool(store_setting(self.setting_key)):
+        if not bool(store_settings.store_setting(self.setting_key)):
             refuse(request, self, self.setting_key)
         return True
 

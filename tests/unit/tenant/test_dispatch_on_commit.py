@@ -14,12 +14,15 @@ suite assert that shape verbatim.
 
 from __future__ import annotations
 
+import ast
+import inspect
 from unittest import mock
 from unittest.mock import ANY, Mock
 
 from django.db import connection, transaction
 from django.test import TestCase
 
+import tenant.celery as module
 from tenant.celery import dispatch_on_commit
 
 
@@ -173,10 +176,6 @@ def test_helper_is_importable_without_touching_models():
     population; a model import at module level would make that ordering
     fragile.
     """
-    import ast
-    import inspect
-
-    import tenant.celery as module
 
     tree = ast.parse(inspect.getsource(module))
     top_level_imports = [
@@ -188,9 +187,11 @@ def test_helper_is_importable_without_touching_models():
         ast.unparse(node)
         for node in top_level_imports
         if isinstance(node, ast.ImportFrom)
+        and not node.is_lazy
         and node.module
         and node.module.endswith(".models")
     ]
     assert not offenders, (
-        f"src/tenant/celery.py imports models at module level: {offenders}"
+        f"src/tenant/celery.py eagerly imports models at module level: "
+        f"{offenders}"
     )

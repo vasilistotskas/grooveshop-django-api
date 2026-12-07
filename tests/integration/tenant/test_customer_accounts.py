@@ -12,22 +12,53 @@ real host routing. ``docs/store-features.md``, "Customer accounts".
 
 from __future__ import annotations
 
+import logging
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.core import mail
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from knox.models import AuthToken
 from rest_framework import status
+from rest_framework.request import Request
 from rest_framework.test import APIClient, APIRequestFactory
 
+from agent.views import AgentAPIView, AgentTokenAuthentication
+from b2b.services import B2BService
 from blog.factories.post import BlogPostFactory
+from cart.factories import CartFactory, CartItemFactory
+from core import tickets
+from core.api.tokens import BoundedTokenAuthentication, is_auth_token_live
+from core.middleware.channels import _authenticate_ticket_inner
+from core.urls import CUSTOMER_IDENTITY_VIEWS
+from country.factories import CountryFactory
+from emails.registry import registry
+from loyalty.models import LoyaltyPause
+from loyalty.services import LoyaltyService
+from loyalty.tasks import sync_loyalty_pause
+from notification.models import Notification, NotificationUser
+from notification.services import create_user_notification
+from order.communications import notifications
+from order.communications.notifications import notify_order_created_live
+from order.factories.order import OrderFactory
+from order.models.order import Order
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
+from product import tasks
 from product.factories.product import ProductFactory
+from region.factories import RegionFactory
+from tenant.customer_accounts import StoreSessionAuthentication
+from tenant.permissions import REFUSED_MESSAGE, IsCustomerAccountsEnabled
 from tests.utils.checkout import quoted_body
 from tests.utils.emails import open_email_gates  # noqa: F401
+from tests.utils.shipping import enable_rate
+from tests.utils.staff import stamp_platform_identity
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
+from user.models.subscription import SubscriptionTopic, UserSubscription
+from user.tasks import send_newsletter_already_subscribed_email_task
 
 pytestmark = pytest.mark.django_db
 
@@ -113,8 +144,6 @@ def test_a_feature_that_needs_an_account_goes_with_the_accounts(
 
 @pytest.mark.parametrize("on", [True, False])
 def test_the_services_of_loyalty_and_wholesale_follow_the_accounts(on):
-    from b2b.services import B2BService
-    from loyalty.services import LoyaltyService
 
     switch_store_settings(**THEIR_OWN_SWITCHES, CUSTOMER_ACCOUNTS_ENABLED=on)
 
@@ -124,8 +153,6 @@ def test_the_services_of_loyalty_and_wholesale_follow_the_accounts(on):
 
 
 def test_switching_accounts_off_pauses_the_loyalty_programme():
-    from loyalty.models import LoyaltyPause
-    from loyalty.services import LoyaltyService
 
     switch_store_settings(**THEIR_OWN_SWITCHES, CUSTOMER_ACCOUNTS_ENABLED=False)
 
@@ -137,9 +164,6 @@ def test_switching_accounts_off_pauses_the_loyalty_programme():
 def test_the_accounts_switch_queues_the_loyalty_pause_sync(
     bind_tenant_and_schema,
 ):
-    from unittest.mock import call
-
-    from loyalty.tasks import sync_loyalty_pause
 
     bind_tenant_and_schema(SimpleNamespace(schema_name="shop_one"))
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=True)
@@ -160,7 +184,6 @@ def test_the_accounts_switch_queues_the_loyalty_pause_sync(
     ],
 )
 def test_the_favourites_notifications_stand_down_without_accounts(task_name):
-    from product import tasks
 
     switch_store_settings(**THEIR_OWN_SWITCHES, CUSTOMER_ACCOUNTS_ENABLED=False)
     product = ProductFactory(num_images=0, num_reviews=0)
@@ -188,7 +211,6 @@ def test_the_favourites_notifications_stand_down_without_accounts(task_name):
 )
 @pytest.mark.parametrize("on", [True, False])
 def test_mail_for_an_account_holder_is_not_sent_without_accounts(key, on):
-    from emails.registry import registry
 
     switch_store_settings(
         **THEIR_OWN_SWITCHES, CART_ENABLED=True, CUSTOMER_ACCOUNTS_ENABLED=on
@@ -216,8 +238,6 @@ def test_an_in_app_notification_is_written_only_while_accounts_are_on(
     """Nobody can read one on a store without accounts (the session, the
     token and the WebSocket ticket that would show it are refused), so
     none is written: no row, and no backlog if accounts come back."""
-    from notification.models import Notification, NotificationUser
-    from notification.services import create_user_notification
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
@@ -232,8 +252,6 @@ def test_an_in_app_notification_is_written_only_while_accounts_are_on(
 def test_a_store_team_member_is_still_notified_without_accounts(
     bind_tenant_and_schema,
 ):
-    from notification.services import create_user_notification
-    from tests.utils.staff import stamp_platform_identity
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
     _store_host(bind_tenant_and_schema)
@@ -251,9 +269,6 @@ def test_an_account_holders_order_notifies_only_while_accounts_are_on(
 ):
     """The order's live notifications go through the same writer as the
     carriers' (ACS, BOX NOW), so one of them stands for all."""
-    from notification.models import NotificationUser
-    from order.communications.notifications import notify_order_created_live
-    from order.factories.order import OrderFactory
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
@@ -282,8 +297,6 @@ def test_an_order_notification_reports_skipped_when_the_writer_wrote_none(
     """Accounts can be switched off between the task's own check and the
     writer's: the writer then returns ``None``. Every order notification
     task reports that as skipped, never as sent."""
-    from order.communications import notifications
-    from order.factories.order import OrderFactory
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=True)
     _store_host(bind_tenant_and_schema)
@@ -305,10 +318,6 @@ def test_the_already_subscribed_mail_offers_the_account_page_only_with_accounts(
     """The newsletter form stays on a store without accounts, so a
     subscription an account holds can still be told it exists; its link
     to the account's subscriptions page would answer 404 there."""
-    from django.core import mail
-
-    from user.models.subscription import SubscriptionTopic, UserSubscription
-    from user.tasks import send_newsletter_already_subscribed_email_task
 
     settings.NUXT_BASE_URL = "https://shop.example"
     mail.outbox = []
@@ -350,9 +359,6 @@ def _bearer_request(token: str):
 def test_a_customer_token_is_no_sign_in_without_accounts(
     on, shopper, bind_tenant_and_schema
 ):
-    from rest_framework.request import Request
-
-    from core.api.tokens import BoundedTokenAuthentication
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
@@ -368,9 +374,6 @@ def test_a_customer_token_is_no_sign_in_without_accounts(
 def test_an_ignored_token_is_not_renewed(shopper, bind_tenant_and_schema):
     """Left to expire (decision 2), so presenting it must not push its
     expiry forward the way a sign-in does."""
-    from rest_framework.request import Request
-
-    from core.api.tokens import BoundedTokenAuthentication
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
     _store_host(bind_tenant_and_schema)
@@ -405,9 +408,6 @@ def test_an_account_endpoint_refuses_a_token_from_before_the_switch_off(
 def test_a_customer_session_is_no_sign_in_without_accounts(
     on, shopper, bind_tenant_and_schema
 ):
-    from rest_framework.request import Request
-
-    from tenant.customer_accounts import StoreSessionAuthentication
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
@@ -423,10 +423,6 @@ def test_a_customer_session_is_no_sign_in_without_accounts(
 def test_a_staff_session_is_untouched_by_the_customer_switch(
     bind_tenant_and_schema,
 ):
-    from rest_framework.request import Request
-
-    from tenant.customer_accounts import StoreSessionAuthentication
-    from tests.utils.staff import stamp_platform_identity
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
     _store_host(bind_tenant_and_schema)
@@ -443,9 +439,6 @@ def test_a_staff_session_is_untouched_by_the_customer_switch(
 def test_the_agent_token_is_not_even_looked_at_without_accounts(
     bind_tenant_and_schema,
 ):
-    from rest_framework.request import Request
-
-    from agent.views import AgentTokenAuthentication
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
     _store_host(bind_tenant_and_schema)
@@ -464,7 +457,6 @@ def test_the_cart_agent_token_dies_with_the_accounts(
     on, shopper, bind_tenant_and_schema
 ):
     """It is derived from a Knox sign-in (``docs/cart-agent-token.md``)."""
-    from core.api.tokens import is_auth_token_live
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
@@ -477,8 +469,6 @@ def test_the_cart_agent_token_dies_with_the_accounts(
 def test_a_websocket_ticket_from_before_the_switch_off_is_refused(
     on, shopper, bind_tenant_and_schema
 ):
-    from core import tickets
-    from core.middleware.channels import _authenticate_ticket_inner
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
@@ -494,9 +484,6 @@ def test_a_websocket_ticket_from_before_the_switch_off_is_refused(
 
 def test_the_platform_host_is_never_gated(shopper):
     """On the public schema every identity is the platform's own."""
-    from rest_framework.request import Request
-
-    from core.api.tokens import BoundedTokenAuthentication
 
     _instance, token = AuthToken.objects.create(shopper)
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
@@ -540,9 +527,6 @@ def _is_identity_view(route: str, callback) -> bool:
 def test_a_store_host_refuses_the_identity_routes(
     on, bind_tenant_and_schema, caplog
 ):
-    import logging
-
-    from tenant.permissions import REFUSED_MESSAGE
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
@@ -583,7 +567,6 @@ def test_every_identity_route_of_a_store_is_gated():
     """A new allauth endpoint, or a route mounted under one of the identity
     prefixes, is refused without anyone listing it; one that is not gated
     fails here."""
-    from core.urls import CUSTOMER_IDENTITY_VIEWS
 
     identity = {
         route: callback
@@ -603,7 +586,6 @@ def test_every_identity_route_of_a_store_is_gated():
 
 
 def test_the_gate_takes_nothing_but_identity_routes():
-    from core.urls import CUSTOMER_IDENTITY_VIEWS
 
     gated_elsewhere = sorted(
         route
@@ -619,8 +601,6 @@ def test_every_agent_route_for_a_linked_shopper_is_gated():
     """``/api/v1/agent/*`` minus the gateway's internal read and the
     store team's own surface: every view acting for a shopper is an
     ``AgentAPIView``, which refuses while accounts are off."""
-    from agent.views import AgentAPIView
-    from tenant.permissions import IsCustomerAccountsEnabled
 
     customer_views = [
         callback.view_class
@@ -647,13 +627,6 @@ def test_a_guest_checks_out_on_a_store_without_accounts(
 ):
     """And a stale token riding along does not stop them: it is ignored,
     so the order is a guest order."""
-    from cart.factories import CartFactory, CartItemFactory
-    from country.factories import CountryFactory
-    from order.models.order import Order
-    from pay_way.enum.settlement import PaySettlement
-    from pay_way.factories import PayWayFactory
-    from region.factories import RegionFactory
-    from tests.utils.shipping import enable_rate
 
     country = CountryFactory(num_regions=0)
     region = RegionFactory(country=country)

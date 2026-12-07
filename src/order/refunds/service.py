@@ -623,11 +623,7 @@ class RefundService:
         value = refundable if amount is None else amount.amount
         provider_part = min(value, provider_refundable)
         stored_part = value - provider_part
-        plan = (
-            PaymentLedger.plan_refund(order, Money(provider_part, currency))
-            if provider_part > 0
-            else []
-        )
+        plan = cls._provider_plan(order, value, provider_refundable)
 
         # The cash shares need the merchant's word on how they were paid
         # back, and may not repeat a reference already booked. Both are
@@ -909,6 +905,42 @@ class RefundService:
                 )
             )
             .order_by("created_at", "id")
+        )
+
+    @staticmethod
+    def _provider_plan(
+        order: Order, value: Decimal, provider_refundable: Decimal
+    ) -> list[tuple[PaymentTransaction, Money]]:
+        provider_part = min(value, provider_refundable)
+        if provider_part <= 0:
+            return []
+        return PaymentLedger.plan_refund(
+            order, Money(provider_part, order.amount_due.currency)
+        )
+
+    @classmethod
+    def asks_repayment_reference(
+        cls,
+        order: Order,
+        amount: Money,
+        *,
+        by_lines: bool,
+        retry_request_id: UUID | None,
+    ) -> bool:
+        """Whether a refund of *amount* returns money collected in cash on
+        delivery and so needs the merchant's word on how it was paid back."""
+        if amount.amount <= 0 or cls.resumes_a_refund(
+            order,
+            amount,
+            retry_request_id=retry_request_id,
+            by_lines=by_lines,
+        ):
+            return False
+        return any(
+            is_cash_collection(charge)
+            for charge, _share in cls._provider_plan(
+                order, amount.amount, PaymentLedger.refundable(order)
+            )
         )
 
     @classmethod

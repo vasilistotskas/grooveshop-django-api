@@ -411,28 +411,15 @@ class ReturnOrderForm(BaseDialogForm):
         if (
             self.order is not None
             and amount is not None
-            and amount > 0
             and "repayment_reference" in self.fields
             and not cleaned.get("repayment_reference")
-            # A repeat that resumes a refund already claimed pays no new
-            # cash share: it needs no word on how cash was paid back.
-            and not RefundService.resumes_a_refund(
+            and RefundService.asks_repayment_reference(
                 self.order,
                 Money(amount, self.order.amount_due.currency),
+                by_lines=by_lines,
                 retry_request_id=(
                     self.pending.request_id if self.retrying() else None
                 ),
-                by_lines=by_lines,
-            )
-            and any(
-                is_cash_collection(charge)
-                for charge, _share in PaymentLedger.plan_refund(
-                    self.order,
-                    Money(
-                        min(amount, PaymentLedger.refundable(self.order)),
-                        self.order.amount_due.currency,
-                    ),
-                )
             )
         ):
             self.add_error(

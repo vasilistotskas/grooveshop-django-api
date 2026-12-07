@@ -3,6 +3,34 @@
 
 
 
+## v3.292.17 (2026-12-07)
+
+### Refactoring
+
+* refactor(tests): imports at the top of the module in the shared test files and manage.py (#972) ([`8b399c4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8b399c48adf5358522c969ca6adf8b8c02bb5557))
+
+* refactor(tests): imports at the top of the module in the shared test files and manage.py
+
+Move the function-local imports of manage.py, tests/conftest.py, tests/utils/**, tests/unit/config/** and tests_mt/ to module level (247 in tests_mt, 41 elsewhere) and delete their five PLC0415 per-file ignores from pyproject.toml.
+
+manage.py: Django's import is at the top of the module; the ImportError with Django's stock message is kept around it.
+
+Cycles broken: none. Every import is eager.
+lazy from: none. Every import resolves at the top of its module, because conftest and the test modules load after Django is set up.
+
+tests/conftest.py: the try/except around meili._client in _widen_meilisearch_timeout is gone (meili is an installed app and its client is built during django.setup()); fixtures use the module-level imports.
+tests/unit/config: test_storage and test_phone_regions import the reloaded settings modules (settings.env, settings.storage, settings.i18n) at the top and reload them.
+Retargeted patches: none. Patch-target baseline entries removed: none.
+
+Part of #595. ([`8b399c4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8b399c48adf5358522c969ca6adf8b8c02bb5557))
+
+### Testing
+
+* test: conftest reads the Meilisearch client through its module
+
+tests/unit/meili/test_index_provisioning.py patches meili._client.client;
+a name bound at the top of conftest no longer saw the replacement. ([`8b399c4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8b399c48adf5358522c969ca6adf8b8c02bb5557))
+
 ## v3.292.16 (2026-12-07)
 
 ### Refactoring

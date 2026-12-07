@@ -56,6 +56,18 @@ order_stripe_payment_polled = Signal()
 # arguments: ``payment_id`` and ``captured`` (``Money``). The receiver queues
 # the alert. A signal and not a call, because the order services import no task.
 payment_without_order_found = Signal()
+# Dispatched when a charge was booked on a CANCELED order
+# (``PaymentReviewService.record_payment_after_cancel``), inside the
+# settlement's transaction. Keyword arguments: ``order_id``, ``payment_id``
+# and ``payment_method``. The receiver queues the staff alert after the
+# commit. A signal and not a call, because the order services import no task.
+payment_after_cancel_recorded = Signal()
+# Dispatched when a confirmed charge was flagged as not matching its order
+# (``PaymentReviewService.flag_payment_mismatch``), inside the settlement's
+# transaction. Keyword arguments: ``order_id``, ``payment_id``, ``provider``,
+# ``observed`` (``Money`` or a text) and ``expected`` (``Money``). The receiver
+# queues the staff alert after the commit.
+payment_mismatch_flagged = Signal()
 # Dispatched the first time an order gets a tracking number / carrier.
 # Kept distinct from ``order_shipped`` (which fires on status transition
 # to SHIPPED) because admins sometimes add tracking before flipping

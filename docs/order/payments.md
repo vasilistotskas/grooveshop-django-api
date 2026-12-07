@@ -149,14 +149,43 @@ it books nothing and calls `PaymentReviewService.report_payment_without_order`.
   answer by then and redelivers nothing, so the task retries a transient mail
   error itself (`MAIL_TRANSIENT_ERRORS`). It re-checks that no order carries
   the intent, takes the claim on the intent id (`cache.add`,
-  `PAYMENT_WITHOUT_ORDER_CLAIM_KEY` in `src/order/payments/payment_review.py`, a week), sends
+  `PAYMENT_WITHOUT_ORDER_CLAIM_KEY` in `src/order/payments/payment_review.py`,
+  a week), whose value is the task's own id, sends
   `ops.payment_without_order` (declared in `src/order/emails.py`, listed in
   [the email types](../emails/types.md)), and gives the claim back when the
-  send fails, so the retry sends. Alerts once per intent however many copies
-  run (a redelivery, the polled path, a retry).
+  send fails, so the retry sends. Each redelivery of Stripe's event queues a
+  NEW task (a new id) and no order carries a marker for the intent, so the
+  claim is what stands a second task down. A claim held by the SAME task id
+  is a copy of that task (its retry, or the message delivered again after a
+  worker was killed mid-send, which leaves the claim and no mail): it sends,
+  and the mail pipeline's delivery record (`emails.log.delivering`, keyed on
+  the task id) keeps a copy that already sent from sending twice. Alerts once
+  per intent however many copies run (a redelivery, the polled path, a retry).
 - **Never for** a gift-card purchase's intent (the handler resolves those
   first and stops), nor one an order carries or is bound to (Checkout
   Session, agent).
+- **The two order-bound alerts follow the same shape** (#930).
+  `PaymentReviewService.record_payment_after_cancel` and
+  `flag_payment_mismatch` keep what they write inside the settlement's
+  transaction (the money booked, the metadata marker, the ERROR log, the
+  note) and send `payment_after_cancel_recorded` / `payment_mismatch_flagged`
+  instead of mailing: the transaction holds the cart and order row locks, a
+  slow or failing transport would hold them or lose the alert, and a rollback
+  after a send would undo the marker while the mail stayed sent. Their
+  receivers live in `src/order/signals/handlers.py` (any provider settles
+  through them, Stripe and Viva alike, so they are not in the Stripe module)
+  and queue `order.tasks.alert_payment_after_cancel_task` /
+  `alert_payment_mismatch_task` with `dispatch_on_commit`. The task takes no
+  claim: copies of the task (a retry, a message delivered again after a worker
+  was lost) send once through the mail pipeline's delivery record
+  (`emails.log.delivering`, which keys the delivery on the task id and skips
+  one its `EmailLog` row says was sent), and the settlement's own marker
+  (`metadata["payment_after_cancel"]`, `MISMATCH_ALERTED_PAYMENTS_KEY`),
+  committed with it, stops a second dispatch for the same payment, so a
+  transient mail error is retried and a worker killed mid-send loses nothing.
+  A mismatch's amounts travel as JSON
+  (`amount_to_task_argument`: money keeps its currency and is formatted where
+  the mail renders).
 - **At once.** Every intent of ours is opened for an order that already
   exists (`order`) or for a gift-card purchase (`giftcard`), so nothing is
   waited for: an intent bound to an order that does not exist alerts at
@@ -198,7 +227,7 @@ booked, `settle_paid` compares what the provider collected with
 moved) but does not pay the order:
 `PaymentReviewService.flag_payment_mismatch` stamps `AMOUNT_MISMATCH_FLAG` (which
 also keeps `auto_cancel_stuck_pending_orders` away from it), notes the order
-and mails `ops.payment_mismatch`; Viva's amount mismatch goes the same way
+and has `ops.payment_mismatch` mailed after the settlement commits (below); Viva's amount mismatch goes the same way
 (booked, flagged), a charge in another currency and the transactions Viva
 cannot state (no currency, no readable positive amount) use the same
 function without booking, keeping the payment's id in the order's
@@ -255,7 +284,7 @@ redelivers.
 
 `applied` is False for a stale event against a settled payment, a
 repeat of one already applied, and a charge on a canceled order
-(`record_payment_after_cancel` books it and alerts ops): none of them
+(`record_payment_after_cancel` books it and has ops alerted after the commit): none of them
 gets a history row or a customer email. `handle_payment_failed` returns
 the same outcome; an applied failure is recorded (`FAILED`, a history row)
 and tells no one: a card order is announced only when it is confirmed.

@@ -250,7 +250,9 @@ class TestPaymentAlerts:
         )
 
         PaymentReviewService.alert_payment_without_order(
-            "pi_3QxExample", captured=Money(Decimal("45.50"), "EUR")
+            "pi_3QxExample",
+            captured=Money(Decimal("45.50"), "EUR"),
+            task_id="golden-task",
         )
 
         assert_sent("ops_payment_without_order", language)

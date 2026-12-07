@@ -22,7 +22,6 @@ from core.cache.registry import (
     iter_surfaces,
 )
 from core.cache.surfaces import NUXT_ROUTE_PREFIX
-lazy from builder import data_purge
 lazy from core.cache.models import CachePurgeLog
 
 logger = logging.getLogger(__name__)
@@ -116,7 +115,7 @@ def _documents_last(codes: list[str]) -> list[str]:
 
     def purges_documents(code: str) -> bool:
         try:
-            return get_surface(code).purges_builder_documents
+            return get_surface(code).builder_documents is not None
         except KeyError:
             return False
 
@@ -229,13 +228,13 @@ class CacheService:
             if nuxt_result.error:
                 result.nuxt_error = nuxt_result.error
 
-        if surface.purges_builder_documents and not dry_run:
-            for batch in data_purge.batches(data_purge.claim()):
+        if surface.builder_documents is not None and not dry_run:
+            for batch in surface.builder_documents.claim():
                 documents_result = nuxt_client.request_purge(
                     [], builder_documents=batch
                 )
                 if not documents_result.error:
-                    data_purge.settle(batch)
+                    surface.builder_documents.settle(batch)
                 result.nuxt_matched += documents_result.matched
                 result.nuxt_deleted += documents_result.deleted
                 result.nuxt_blocked += documents_result.blocked

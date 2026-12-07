@@ -678,20 +678,12 @@ forbidden_modules = [
     "vat",
 ]
 ignore_imports = [
-    "core.admin -> admin.base",
-    "core.admin -> admin.mixins",
-    "core.admin -> admin.platform_site",
     "core.api.serializers -> product.models",
-    "core.api.throttling -> cart.agent_token",
-    "core.api.settings_api -> contact.attachments",
-    "core.cache.service -> builder.data_purge",
     "core.management.commands.reset_staff_mfa -> admin.staff_mfa",
     "core.management.commands.reset_staff_mfa -> user.models",
-    "core.middleware.idempotency -> cart.agent_token",
     "core.templatetags.store_brand -> admin.branding",
     "core.urls -> emails.webhooks",
     "core.urls -> order.webhooks.viva",
-    "core.utils.files -> search.transliteration",
     "core.validators.address -> country.models",
     "core.validators.address -> region.models",
 ]
@@ -803,10 +795,8 @@ allow_indirect_imports = true
 
 # The subpackages that exist so far (#566). `webhooks` (the Stripe receivers
 # and the Viva webhook) is the entry layer: it books refunds through
-# `refunds` and reads `accounting`, and nothing below imports it. A layer contract also forbids
-# indirect chains. The ignored edge is the chain that held when it was
-# written: credit documents queue their task through `order.tasks.fiscal`,
-# which imports the refund reconciliation.
+# `refunds` and reads `accounting`, and nothing below imports it. A layer
+# contract also forbids indirect chains.
 [[tool.importlinter.contracts]]
 name = "order subpackages: reporting and refunds over accounting"
 type = "layers"
@@ -815,9 +805,6 @@ layers = [
     "webhooks",
     "reporting | refunds",
     "accounting",
-]
-ignore_imports = [
-    "order.accounting.credit_documents -> order.tasks.fiscal",
 ]
 
 # `checkout` sits below accounting, refunds and reporting. The quote

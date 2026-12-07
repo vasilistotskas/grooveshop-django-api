@@ -17,7 +17,6 @@ from rest_framework.decorators import (
 )
 from rest_framework.response import Response
 
-from contact.attachments import parse_attachment_types
 from core import store_settings
 from core.api.permissions import IsStoreStaff
 from core.api.serializers import (
@@ -27,6 +26,7 @@ from core.api.serializers import (
     SettingSerializer,
 )
 from core.store_setting_shapes import (
+    mime_types_setting,
     public_scalar_values,
     public_structured_values,
 )
@@ -224,7 +224,7 @@ def get_public_settings(request):
                 "business_hours": typed["BUSINESS_HOURS"],
                 "values": public_scalar_values(raw),
                 "contact_attachments_types": list(
-                    parse_attachment_types(raw["CONTACT_ATTACHMENTS_TYPES"])
+                    mime_types_setting(raw["CONTACT_ATTACHMENTS_TYPES"])
                 ),
             }
         )

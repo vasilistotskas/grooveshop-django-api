@@ -3,11 +3,8 @@ module docstring says what each one does while Redis is unreachable)."""
 
 from __future__ import annotations
 
-from core.api.throttling import (
-    GatewayAnonThrottle,
-    GatewayUserRateThrottle,
-    UserOrIpRateThrottle,
-)
+from cart.throttles import GatewayAnonThrottle, GatewayUserRateThrottle
+from core.api.throttling import UserOrIpRateThrottle
 
 
 class PaymentAttemptThrottle(GatewayUserRateThrottle):

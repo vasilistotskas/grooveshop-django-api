@@ -31,6 +31,13 @@ class MyAdminConfig(AdminConfig):
         # per-tenant; resolve them across that boundary before render.
         patch_admin_history_actors()
 
+        # Wrap the third-party admins (and register the system models'
+        # own) once autodiscover has registered them, BEFORE the copy
+        # below, so the platform site gets the same classes.
+        from admin.system import override_third_party_admins
+
+        override_third_party_admins()
+
         # Mirror the control-plane models onto the platform site. Must
         # run AFTER super().ready() so admin.autodiscover() has filled
         # the default registry we copy from.

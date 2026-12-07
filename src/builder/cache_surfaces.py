@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from django.utils.translation import gettext_lazy as _
 
-from core.cache.registry import CacheSurface
+from builder import data_purge
+from core.cache.registry import CacheSurface, DocumentQueue
 from core.cache.surfaces import NUXT_ROUTE_PREFIX, nuxt_functions, nuxt_handlers
 
 SURFACES = (
@@ -18,8 +19,12 @@ SURFACES = (
             " itself when one is saved or deleted."
         ),
         # No pattern: the storefront maps each document to its routes
-        # (``builder.data_purge``).
-        purges_builder_documents=True,
+        # (``builder.data_purge``). Called through the module, so a test
+        # that patches ``data_purge.claim`` or ``settle`` reaches it.
+        builder_documents=DocumentQueue(
+            claim=lambda: data_purge.batches(data_purge.claim()),
+            settle=lambda batch: data_purge.settle(batch),
+        ),
         icon="web",
         group="content",
     ),

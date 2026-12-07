@@ -42,12 +42,8 @@ class CoreConfig(AppConfig):
         serializers.ModelSerializer.serializer_field_mapping[WebURLField] = (
             WebURLSerializerField
         )
-        from core.admin import override_third_party_admins
-        from core.tasks import validate_task_configuration
-
-        override_third_party_admins()
-
         from core.cache.surfaces import register_default_surfaces
+        from core.tasks import validate_task_configuration
 
         register_default_surfaces()
 

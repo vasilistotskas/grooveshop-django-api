@@ -97,7 +97,7 @@ def _staff_holding(model, *actions: str):
 
 def _url_actions() -> dict[str, tuple]:
     """Every action Unfold serves at a URL of its own, on any admin built
-    on Unfold's (a third-party one re-wrapped in ``core.admin`` too)."""
+    on Unfold's (a third-party one re-wrapped in ``admin.system`` too)."""
     found = {}
     for model_admin in django_admin.site._registry.values():
         if not isinstance(model_admin, UnfoldModelAdmin):

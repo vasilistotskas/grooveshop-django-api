@@ -1,6 +1,6 @@
 import pytest
 
-from core.admin import setting_category
+from admin.system import setting_category
 
 
 @pytest.mark.parametrize(

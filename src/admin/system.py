@@ -23,7 +23,6 @@ from admin.mixins import (
     StripeMirrorModelAdmin,
     WithheldOnTenantHostModelAdmin,
 )
-from admin.platform_site import platform_admin_site
 from core.cache.models import CachePurgeLog
 from core.forms.settings import SettingAdminForm
 from core.result_backend import ran_in_store, ran_on_platform, store_of
@@ -33,38 +32,14 @@ from tenant.models import Tenant
 logger = logging.getLogger(__name__)
 
 
-def _resync_platform_site(model, admin_class):
-    """Mirror a LATE re-registration onto the control-plane site.
-
-    ``admin.apps.MyAdminConfig.ready()`` copies the default registry
-    onto ``platform_admin_site``, and the ``admin`` app precedes
-    ``core`` in INSTALLED_APPS — so that copy happens BEFORE the
-    overrides below replace the third-party classes. Without this
-    re-sync the platform keeps the ORIGINAL ModelAdmin: production
-    (2026-08-26) rendered extra_settings' own list_editable grid on
-    the platform Settings changelist while the tenant admin rendered
-    ours, and Scheduled Tasks / Task Results / Sites / User Sessions
-    were left un-wrapped by Unfold for the same reason.
-
-    Order-independent by design: if the platform copy has not run
-    yet, the model is simply absent here and the copy picks up the
-    already-overridden class.
-    """
-    if model not in platform_admin_site._registry:
-        return
-    try:
-        platform_admin_site.unregister(model)
-    except NotRegistered:
-        pass
-    platform_admin_site.register(model, admin_class)
-
-
 def override_third_party_admins():
     """Re-register third-party admin classes with Unfold ModelAdmin.
 
-    Must be called from CoreConfig.ready(), not at module level,
-    because SHARED_APPS/TENANT_APPS ordering means third-party
-    admin modules may not have been imported yet during autodiscover.
+    Called from ``MyAdminConfig.ready()``, not at module level: after
+    autodiscover has imported every app's admin module (the third-party
+    classes replaced here among them), and before
+    ``register_platform_models`` copies the default registry onto the
+    platform site, so both sites get the classes registered here.
     """
     for model_class, admin_class in [
         (Setting, SettingAdmin),
@@ -76,7 +51,6 @@ def override_third_party_admins():
         except NotRegistered:
             pass
         admin.site.register(model_class, admin_class)
-        _resync_platform_site(model_class, admin_class)
 
     for model, model_admin in dict(admin.site._registry).items():
         if model._meta.app_label not in [
@@ -112,7 +86,6 @@ def override_third_party_admins():
         )
 
         admin.site.register(model, new_admin_class)
-        _resync_platform_site(model, new_admin_class)
 
 
 # Ordered prefix → category map for the ~80 flat extra_settings rows.

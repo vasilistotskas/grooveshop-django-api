@@ -4,7 +4,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from core.cache.registry import CacheSurface, _reset_for_tests, register_surface
+from core.cache.registry import (
+    CacheSurface,
+    DocumentQueue,
+    _reset_for_tests,
+    register_surface,
+)
 from core.cache.service import CacheService
 from core.cache.surfaces import register_default_surfaces
 
@@ -292,7 +297,11 @@ class TestThePagesGoLast:
                     code=code,
                     label=code,
                     description="",
-                    purges_builder_documents=documents,
+                    builder_documents=(
+                        DocumentQueue(claim=list, settle=lambda batch: None)
+                        if documents
+                        else None
+                    ),
                 )
             )
 

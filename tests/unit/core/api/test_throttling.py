@@ -22,7 +22,7 @@ from django.test import TestCase, override_settings
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
-from cart.agent_token import CartTokenGrant, hash_cart_token
+from cart.agent_token import CartTokenGrant
 from cart.agent_token import _cache_key as _token_cache_key
 from cart.factories.cart import CartFactory
 from cart.models import Cart
@@ -31,6 +31,7 @@ from cart.throttles import (
     CartMutationThrottle,
     CouponApplyThrottle,
 )
+from core.cart_id import hash_cart_token
 from order.factories.order import OrderFactory
 from order.models import Order
 from order.throttles import (

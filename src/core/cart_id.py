@@ -1,13 +1,17 @@
-"""The cart a request addresses by its ``X-Cart-Id`` header.
+"""The cart a request addresses: its ``X-Cart-Id`` or ``X-Cart-Token`` header.
 
 In ``core`` because the cart lookup, the idempotency middleware and the
-throttles must all read the header one way: a cart is one cart however
+throttles must all read the headers one way: a cart is one cart however
 its uuid is spelled, so a budget or a replay key built from the raw
-header would hand one cart a fresh one per spelling.
+header would hand one cart a fresh one per spelling. A cart token is read
+and hashed here too, so the idempotency middleware keys a replay on it
+without reaching into ``cart``; what a token grants is
+``cart.agent_token``'s.
 """
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 
 lazy from django.http import HttpRequest
@@ -34,3 +38,17 @@ def cart_uuid_from_request(request: Request | HttpRequest) -> uuid.UUID | None:
         return uuid.UUID(str(raw))
     except ValueError, TypeError, AttributeError:
         return None
+
+
+def cart_token_from_request(request: Request | HttpRequest) -> str | None:
+    """The ``X-Cart-Token`` the caller sent, if any."""
+    if hasattr(request, "META"):
+        raw = request.META.get("HTTP_X_CART_TOKEN")
+    else:
+        raw = request.headers.get("X-Cart-Token")
+    return raw or None
+
+
+def hash_cart_token(token: str) -> str:
+    """The digest a cart token is stored and keyed under, never the token."""
+    return hashlib.sha256(token.encode()).hexdigest()

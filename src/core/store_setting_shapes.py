@@ -46,6 +46,17 @@ from core.utils.i18n import available_language_codes
 # are not lenient, so each of those is refused here.
 
 
+def mime_types_setting(value: object) -> tuple[str, ...]:
+    """The MIME types a comma-separated setting lists, lower-cased
+    (``CONTACT_ATTACHMENTS_TYPES``: the contact form's upload allow-list,
+    validated where it is saved and served by ``GET /settings/public``)."""
+    return tuple(
+        part.strip().lower()
+        for part in str(value or "").split(",")
+        if part.strip()
+    )
+
+
 class StrictCharField(serializers.CharField):
     def __init__(self, **kwargs: Any) -> None:
         kwargs.setdefault("trim_whitespace", False)

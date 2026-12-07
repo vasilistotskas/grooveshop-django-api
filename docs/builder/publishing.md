@@ -409,7 +409,7 @@ so it cannot disagree with the 404 gates or the sidebar.
 - `turnOnUrl`: the store admin's change page of the first setting that is off,
   on the store's own API host (`get_tenant_api_base_url`). Every declared
   setting has its row (`migrate` creates the missing ones, and the settings
-  admin refuses to delete a declared one: `src/core/admin.py: SettingAdmin`), so
+  admin refuses to delete a declared one: `src/admin/system.py: SettingAdmin`), so
   the page exists; a name with no row, which only an undeclared setting can
   be, has no link.
   `null` when the feature is on, when the plan keeps it off (only the platform

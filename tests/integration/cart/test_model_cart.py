@@ -279,6 +279,14 @@ class TestTakeLines:
         assert cart.take_lines({}) is False
         assert CartItem.objects.get(cart=cart).quantity == 2
 
+    def test_a_prefetched_cart_it_empties_is_deleted(self):
+        cart, (product,) = self._cart_with(2)
+        cart = Cart.objects.prefetch_related("items").get(pk=cart.pk)
+        assert len(cart.items.all()) == 1
+
+        assert cart.take_lines({product.pk: 2}) is True
+        assert not Cart.objects.filter(pk=cart.pk).exists()
+
     def test_nothing_to_take_deletes_an_empty_cart(self):
         cart = CartFactory(num_cart_items=0)
 

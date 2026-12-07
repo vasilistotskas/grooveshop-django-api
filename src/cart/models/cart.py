@@ -12,6 +12,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from djmoney.money import Money
 
 from cart.managers.cart import CartManager
+from cart.models.item import CartItem
 from core.models import TimeStampMixinModel, UUIDModel
 from order.accounting.taxation import split_gross
 from shipping.utils import compute_total_weight_grams
@@ -73,10 +74,13 @@ class Cart(TimeStampMixinModel, UUIDModel):
         before the order, as checkout does). Each line loses at most what
         it holds, and a product the cart does not hold finds nothing to
         take; what the shopper added beyond *quantities* stays theirs.
+        Both reads query the database: a prefetched ``items`` would answer
+        from its cache and keep a cart this emptied.
         """
+        lines = CartItem.objects.filter(cart=self)
         if quantities:
             for item in (
-                self.items.select_for_update(of=("self",))
+                lines.select_for_update(of=("self",))
                 .filter(product_id__in=quantities)
                 .order_by("pk")
             ):
@@ -87,7 +91,7 @@ class Cart(TimeStampMixinModel, UUIDModel):
                 else:
                     item.delete()
 
-        if self.items.exists():
+        if lines.exists():
             return False
         self.delete()
         return True

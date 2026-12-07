@@ -51,7 +51,7 @@ from typing import Any
 
 from django.db import connection
 from django.db.models import F
-lazy from rest_framework import serializers
+from rest_framework import serializers
 
 lazy from tenant.models import Tenant
 lazy from tenant.serializers import TenantConfigSerializer

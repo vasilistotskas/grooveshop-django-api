@@ -20,6 +20,7 @@ from core.utils.tenant_urls import (
     STOREFRONT_DEFAULT_LOCALE,
     storefront_language_choices,
 )
+from indexnow.service import published_key
 from tenant.enum import (
     AIProvider,
     AIReasoningEffort,
@@ -52,7 +53,6 @@ from tenant.validators import (
     generate_indexnow_key,
     validate_reserved_schema_name,
 )
-lazy from indexnow.service import published_key
 lazy from tenant.lifecycle import is_protected_tenant
 
 

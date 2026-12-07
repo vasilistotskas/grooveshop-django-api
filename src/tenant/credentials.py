@@ -18,9 +18,8 @@ carrier adapters, ``meta_capi.services.is_capi_enabled``) treat that
 as "unavailable", not as "ask settings".
 
 Design rules:
-- Never import eagerly from ``tenant.models`` — keep any such import
-  lazy (PEP 810) so this module is safe to import before Django apps are
-  fully loaded.
+- ``tenant.models`` is a lazy import (PEP 810): an eager one closes an
+  import cycle while Django sets up.
 - All helpers are pure value getters with no side effects.
 - Empty string is treated as "not configured" for every field.
 """
@@ -34,10 +33,10 @@ from django.conf import settings
 from django.db import connection
 from django_tenants.utils import get_public_schema_name
 
+from builder import published, seeding
+from builder.contrast import HEX
 from core import store_settings
 from tenant.membership import bound_tenant
-lazy from builder import published, seeding
-lazy from builder.contrast import HEX
 
 logger = logging.getLogger(__name__)
 

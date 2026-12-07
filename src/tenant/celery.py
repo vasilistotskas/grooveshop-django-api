@@ -18,8 +18,8 @@ from django.utils import timezone
 from django_tenants import utils as tenant_utils
 from psycopg.errors import LockNotAvailable
 
+from core import celery_app
 from core.retry import TRANSIENT_NETWORK_ERRORS
-lazy from core import celery_app
 lazy from core.monitored_task import safe_task_arguments
 lazy from tenant.models import DeferredDispatch, Tenant, TenantArchive
 

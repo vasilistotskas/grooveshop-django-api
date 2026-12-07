@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from tenant.enum import AIProvider
-lazy from tenant.models.tenant import Tenant
+from tenant.models.tenant import Tenant
 
 AI_PROVIDER_BASE_URLS: dict[AIProvider, str] = {
     AIProvider.GEMINI: "https://generativelanguage.googleapis.com/v1beta/openai/",

@@ -15,10 +15,10 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from django_tenants import utils as tenant_utils
 
+from page_config import content_pages
+from page_config.legal_documents import missing_legal_translations
 from tenant.validators import validate_reserved_schema_name
 lazy from emails import setup
-lazy from page_config import content_pages
-lazy from page_config.legal_documents import missing_legal_translations
 lazy from tenant.models.tenant import Tenant
 
 

@@ -31,10 +31,10 @@ from django_tenants.utils import get_public_schema_name
 
 from core.cache import edge
 from core.cache.edge import MediaPurge
+from meili import tasks as meili_tasks
 from tenant import celery as tenant_celery
 from tenant import offboarding
 from tenant.models import Tenant, TenantArchive
-lazy from meili import tasks as meili_tasks
 lazy from tenant import tasks as tenant_tasks
 
 # Minimum time a tenant must be suspended before it can be destroyed:

@@ -3,6 +3,24 @@
 
 
 
+## v3.292.18 (2026-12-07)
+
+### Bug fixes
+
+* fix(cart): take_lines reads the cart's lines from the database, not a prefetch ([`b57355e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b57355ee4e36f86c98ef4bc017df00e264f887e5))
+
+### Chores
+
+* chore(lint): ban typing.TYPE_CHECKING; a type-only import is a lazy from ([`b57355e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b57355ee4e36f86c98ef4bc017df00e264f887e5))
+
+### Refactoring
+
+* refactor: cart line removal moves into the cart, type-only imports lazy (#974) ([`b57355e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b57355ee4e36f86c98ef4bc017df00e264f887e5))
+
+* refactor: cart line removal moves into the cart, type-only imports lazy
+
+The cart line arithmetic a settlement runs on the locked cart (take the order's units, drop the cart when empty) is Cart.take_lines; order.payments.cart_clear keeps the lock order and reads which units the order took. The last thirteen if TYPE_CHECKING blocks become module-level imports, lazy where they would close a cycle. ([`b57355e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b57355ee4e36f86c98ef4bc017df00e264f887e5))
+
 ## v3.292.17 (2026-12-07)
 
 ### Refactoring

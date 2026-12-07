@@ -19916,6 +19916,17 @@ paths:
         required: true
       tags:
       - Orders
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancelRequestRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancelRequestRequest'
       security:
       - tokenAuth: []
       - staffTokenAuth: []
@@ -44722,9 +44733,9 @@ components:
           type: string
           readOnly: true
           title: Χώρα τιμολόγησης
-          description: Κωδικός χώρας ISO 3166-1 alpha-2 του αγοραστή για φορολογικούς
-            σκοπούς. Συνδυάζεται με το ``billing_vat_id``· καθορίζει ποιος τύπος τιμολογίου
-            ΑΑΔΕ (1.1 εσωτερικού, 1.2 ενδοκοινοτικό, 1.3 τρίτης χώρας) εφαρμόζεται.
+          description: Κωδικός χώρας ISO 3166-1 alpha-2 για τη φορολογική ταυτότητα
+            του αγοραστή. Κενή τιμή σημαίνει ότι ο αγοραστής δεν δήλωσε κάποια (πληροφοριακό,
+            για το προσωπικό που εκδίδει το τιμολόγιο).
         billingCompanyName:
           type: string
           readOnly: true
@@ -45292,7 +45303,8 @@ components:
         billingCountry:
           type: string
           description: Κωδικός χώρας ISO 3166-1 alpha-2 για τη φορολογική ταυτότητα
-            του αγοραστή. Προεπιλογή η χώρα της παραγγελίας όταν είναι κενό.
+            του αγοραστή. Κενή τιμή σημαίνει ότι ο αγοραστής δεν δήλωσε κάποια (πληροφοριακό,
+            για το προσωπικό που εκδίδει το τιμολόγιο).
           maxLength: 2
         documentType:
           allOf:
@@ -45576,9 +45588,9 @@ components:
           type: string
           readOnly: true
           title: Χώρα τιμολόγησης
-          description: Κωδικός χώρας ISO 3166-1 alpha-2 του αγοραστή για φορολογικούς
-            σκοπούς. Συνδυάζεται με το ``billing_vat_id``· καθορίζει ποιος τύπος τιμολογίου
-            ΑΑΔΕ (1.1 εσωτερικού, 1.2 ενδοκοινοτικό, 1.3 τρίτης χώρας) εφαρμόζεται.
+          description: Κωδικός χώρας ISO 3166-1 alpha-2 για τη φορολογική ταυτότητα
+            του αγοραστή. Κενή τιμή σημαίνει ότι ο αγοραστής δεν δήλωσε κάποια (πληροφοριακό,
+            για το προσωπικό που εκδίδει το τιμολόγιο).
         billingCompanyName:
           type: string
           readOnly: true
@@ -54817,6 +54829,14 @@ components:
         * `courier_cash` - Μετρητά ή κάρτα στον κούριερ κατά την παράδοση
         * `carrier_terminal` - Πληρωμή στον μεταφορέα πριν από την παραλαβή
         * `offline_transfer` - Διακανονισμός εκτός πλατφόρμας (π.χ. τραπεζική μεταφορά)
+    ShipmentCancelRequestRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          description: Προαιρετικός λόγος ακύρωσης της αποστολής.
+          maxLength: 500
     ShipmentStateEnum:
       enum:
       - pending_creation

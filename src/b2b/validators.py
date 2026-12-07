@@ -1,12 +1,14 @@
-"""Greek ΑΦΜ (tax identification number) validation.
+"""Greek ΑΦΜ (tax identification number) normalisation and validation.
 
-The checkout serializer already normalises input (strips EL/GR prefixes
-and whitespace) before validating — these helpers expect the bare
-9-digit form and add the checksum the format check alone cannot catch.
+:func:`normalise_greek_vat` is the single boundary entry point shared by
+``OrderCreateFromCartSerializer`` and ``BusinessProfileWriteSerializer``:
+it strips optional ``EL``/``GR`` prefixes and surrounding whitespace,
+enforces the 9-digit format, and runs the checksum.
 """
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
+from rest_framework.exceptions import ValidationError as DRFValidationError
 
 
 def is_valid_greek_vat(value: str) -> bool:
@@ -22,6 +24,34 @@ def is_valid_greek_vat(value: str) -> bool:
         return False
     total = sum(int(digits[i]) * (2 ** (8 - i)) for i in range(8))
     return total % 11 % 10 == int(digits[8])
+
+
+def normalise_greek_vat(value: str) -> str:
+    """Strip an optional ``EL`` / ``GR`` prefix and surrounding whitespace,
+    enforce the 9-digit Greek ΑΦΜ format, and verify its checksum.
+
+    Raises DRF :class:`~rest_framework.exceptions.ValidationError` with:
+    - ``code="vat_id_invalid_format"`` when the cleaned value is not 9 ASCII
+      digits;
+    - ``code="vat_id_invalid"`` when the 9-digit value fails the checksum.
+    """
+    cleaned = value.strip().upper()
+    if cleaned.startswith(("EL", "GR")):
+        cleaned = cleaned[2:].strip()
+    if not cleaned.isascii() or not cleaned.isdigit() or len(cleaned) != 9:
+        raise DRFValidationError(
+            _(
+                "Greek ΑΦΜ must be exactly 9 digits "
+                "(optionally prefixed with EL or GR)."
+            ),
+            code="vat_id_invalid_format",
+        )
+    if not is_valid_greek_vat(cleaned):
+        raise DRFValidationError(
+            _("Enter a valid Greek VAT number (ΑΦΜ)."),
+            code="vat_id_invalid",
+        )
+    return cleaned
 
 
 def validate_greek_vat(value: str) -> None:

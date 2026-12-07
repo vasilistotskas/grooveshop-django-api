@@ -24,6 +24,7 @@ from promotion.serializers import (
     REWARD_PREVIEW_LIMIT,
     PromotionProductRefSerializer,
 )
+from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
 from shipping.enum import FreeShippingSource, ShippingKind
 
 
@@ -759,11 +760,7 @@ class CartQuoteRequestSerializer(PickupPointSerializer):
         code = (attrs.get("shipping_provider_code") or "").strip()
         if kind == ShippingKind.PICKUP_POINT and not code:
             raise serializers.ValidationError(
-                {
-                    "shipping_provider_code": _(
-                        "shipping_provider_code is required for pickup_point."
-                    )
-                },
+                {"shipping_provider_code": SHIPPING_PROVIDER_REQUIRED_MESSAGE},
                 code="shipping_provider_required",
             )
         # Normalise empty string → not present so the view's

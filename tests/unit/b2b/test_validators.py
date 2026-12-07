@@ -7,8 +7,15 @@ pass the serializer and die at the worker.
 
 import pytest
 from django.core.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from b2b.validators import is_valid_greek_vat, validate_greek_vat
+from b2b.serializers import BusinessProfileWriteSerializer
+from b2b.validators import (
+    is_valid_greek_vat,
+    normalise_greek_vat,
+    validate_greek_vat,
+)
+from order.serializers.order import OrderCreateFromCartSerializer
 
 
 class TestIsValidGreekVat:
@@ -54,3 +61,75 @@ class TestValidateGreekVat:
 
     def test_passes_for_valid(self):
         validate_greek_vat("123456783")
+
+
+class TestNormaliseGreekVat:
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("123456783", "123456783"),
+            (" 123456783 ", "123456783"),
+            ("EL123456783", "123456783"),
+            ("el 123456783", "123456783"),
+            ("GR 123456783 ", "123456783"),
+        ],
+    )
+    def test_valid_inputs_normalise_to_nine_digits(self, raw, expected):
+        assert normalise_greek_vat(raw) == expected
+
+    @pytest.mark.parametrize(
+        "raw", ["12345", "12345678A", "EL1234", "1234567890"]
+    )
+    def test_malformed_raises_vat_id_invalid_format(self, raw):
+        with pytest.raises(DRFValidationError) as exc_info:
+            normalise_greek_vat(raw)
+        assert exc_info.value.get_codes() == ["vat_id_invalid_format"]
+
+    @pytest.mark.parametrize("raw", ["123456789", "EL123456789", "000000000"])
+    def test_bad_checksum_raises_vat_id_invalid(self, raw):
+        with pytest.raises(DRFValidationError) as exc_info:
+            normalise_greek_vat(raw)
+        assert exc_info.value.get_codes() == ["vat_id_invalid"]
+
+
+class TestSharedVatSerializerContract:
+    """#935 Imp2: B2B profile and order serializers use the same ΑΦΜ
+    normaliser and return identical error codes for the same inputs."""
+
+    @staticmethod
+    def _b2b_validate(raw: str):
+        serializer = BusinessProfileWriteSerializer(
+            data={
+                "company_name": "Acme IKE",
+                "vat_id": raw,
+                "tax_office": "A Athens",
+                "activity": "Retail",
+            }
+        )
+        if serializer.is_valid():
+            return ("ok", serializer.validated_data["vat_id"])
+        return ("err", serializer.errors["vat_id"][0].code)
+
+    @staticmethod
+    def _order_validate(raw: str):
+        serializer = OrderCreateFromCartSerializer()
+        try:
+            return ("ok", serializer.validate_billing_vat_id(raw))
+        except DRFValidationError as exc:
+            codes = exc.get_codes()
+            return ("err", codes[0] if isinstance(codes, list) else codes)
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("12345", ("err", "vat_id_invalid_format")),
+            ("12345678A", ("err", "vat_id_invalid_format")),
+            ("123456789", ("err", "vat_id_invalid")),
+            ("EL123456789", ("err", "vat_id_invalid")),
+            (" el 123456783 ", ("ok", "123456783")),
+            ("GR123456783", ("ok", "123456783")),
+        ],
+    )
+    def test_both_serializers_agree(self, raw, expected):
+        assert self._b2b_validate(raw) == expected
+        assert self._order_validate(raw) == expected

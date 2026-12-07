@@ -35,9 +35,6 @@ from order.models.invoice import Invoice, MyDataStatus
 from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
-from order.payments.cart_clear import (
-    clear_cart_for_order,
-)
 from order.payments.payment_review import amount_to_task_argument
 from order.signals import (
     order_canceled,
@@ -203,13 +200,6 @@ def handle_order_post_save(
         record_order_changed(instance.id)
 
 
-def _clear_cart_on_commit(order: Order) -> None:
-    try:
-        clear_cart_for_order(order)
-    except Exception:
-        logger.exception("Error clearing cart for order %s", order.id)
-
-
 @receiver(order_created, dispatch_uid="order.handle_order_created")
 def handle_order_created(
     sender: type[Order], order: Order, **kwargs: Any
@@ -224,12 +214,6 @@ def handle_order_created(
     """
     OrderHistory.log_note(order=order, note="Order created")
     OrderLifecycleService.confirm(order)
-
-    # Clear the cart — but NOT while the shopper still owes an online
-    # payment. See ``Order.awaits_online_payment``; an online order's lines
-    # are cleared inside its payment settlement transaction (#839).
-    if not order.awaits_online_payment:
-        transaction.on_commit(lambda o=order: _clear_cart_on_commit(o))
 
 
 @receiver(order_confirmed, dispatch_uid="order.handle_order_confirmed")

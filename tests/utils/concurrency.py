@@ -2,8 +2,9 @@
 
 For ``django_db(transaction=True)`` tests: each call runs on a thread of its
 own, so on a connection of its own. :func:`race` starts calls together;
-:func:`in_thread` and :func:`wait_for_a_blocked_backend` order them, one
-holding a row lock while another waits on it.
+:func:`in_thread`, :func:`wait_for_a_blocked_backend` and
+:meth:`Worker.blocked_within` order them, one holding a row lock while
+another waits on it.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ WORKER_LOCK_TIMEOUT = "30s"
 WORKER_STATEMENT_TIMEOUT = "60s"
 START_TIMEOUT_SECONDS = 30
 JOIN_TIMEOUT_SECONDS = 120
+POLL_SECONDS = 0.05
 
 
 def _bounded_session() -> int:
@@ -106,6 +108,21 @@ class Worker:
         self._thread = thread
         self._backends = backends
 
+    def blocked_within(self, timeout: float) -> bool:
+        """Whether this call's own session waits for a lock within
+        *timeout* seconds (read from ``pg_stat_activity`` by its backend
+        pid, so another session's wait does not count). A call that ended
+        without waiting answers False at once."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            pid = self._backends.get(self._thread)
+            if pid is not None and _waiting_for_a_lock(pid):
+                return True
+            if not self._thread.is_alive():
+                return False
+            time.sleep(POLL_SECONDS)
+        return False
+
     def finish(self, timeout: float) -> None:
         """Wait up to *timeout* seconds for the call to end. One still
         running fails the test, its session terminated first."""
@@ -141,21 +158,29 @@ def in_thread(
     return Worker(thread, backends)
 
 
+def _waiting_for_a_lock(pid: int | None = None) -> bool:
+    """Whether a session of this database waits for a lock: the one with
+    backend *pid*, or any when *pid* is None."""
+    with connection.cursor() as cursor:
+        # Inside a transaction PostgreSQL keeps the first statistics
+        # snapshot it read (``stats_fetch_consistency``), so a caller
+        # polling while it holds the lock would never see the waiter.
+        cursor.execute("SELECT pg_stat_clear_snapshot()")
+        cursor.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
+            "WHERE datname = current_database() "
+            "AND wait_event_type = 'Lock' "
+            "AND (%s::int IS NULL OR pid = %s::int))",
+            [pid, pid],
+        )
+        return cursor.fetchone()[0]
+
+
 def wait_for_a_blocked_backend(timeout: float) -> None:
     """Return once some connection of this database waits for a lock."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        with connection.cursor() as cursor:
-            # Inside a transaction PostgreSQL keeps the first statistics
-            # snapshot it read (``stats_fetch_consistency``), so a caller
-            # polling while it holds the lock would never see the waiter.
-            cursor.execute("SELECT pg_stat_clear_snapshot()")
-            cursor.execute(
-                "SELECT count(*) FROM pg_stat_activity "
-                "WHERE datname = current_database() "
-                "AND wait_event_type = 'Lock'"
-            )
-            if cursor.fetchone()[0]:
-                return
-        time.sleep(0.05)
+        if _waiting_for_a_lock():
+            return
+        time.sleep(POLL_SECONDS)
     pytest.fail("no connection waited for a row lock")

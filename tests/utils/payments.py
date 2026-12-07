@@ -6,6 +6,8 @@ from decimal import Decimal
 
 from djmoney.money import Money
 
+from order.models.order import Order
+
 #: What a provider says it captured for the payment under test.
 CAPTURED = Money(Decimal("50.00"), "EUR")
 
@@ -15,7 +17,6 @@ def captured_for(payment_id: str) -> Money:
     total. ``PaymentSettlementService.handle_payment_succeeded`` refuses any other
     amount, so a test about something else settles with the right one. An
     unknown intent gets zero (the handler never reads it)."""
-    from order.models.order import Order
 
     order = Order.objects.filter(payment_id=payment_id).first()
     if order is None:

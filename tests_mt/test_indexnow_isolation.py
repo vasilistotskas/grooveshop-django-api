@@ -13,13 +13,17 @@ from unittest.mock import patch
 import pytest
 import requests
 from django_tenants.utils import tenant_context
+from extra_settings.models import Setting
+
+from indexnow.models import PendingUrl
+from indexnow.service import send_pending
+from product.factories.product import ProductFactory
+from product.models.product import Product
 
 pytestmark = pytest.mark.django_db
 
 
 def _switch(tenant, *, on: bool) -> None:
-    from extra_settings.models import Setting
-
     with tenant_context(tenant):
         Setting.objects.update_or_create(
             name="INDEXNOW_ENABLED",
@@ -28,15 +32,11 @@ def _switch(tenant, *, on: bool) -> None:
 
 
 def _product(tenant):
-    from product.factories.product import ProductFactory
-
     with tenant_context(tenant):
         return ProductFactory.create(active=True, num_images=0, num_reviews=0)
 
 
 def _queued(tenant) -> list[str]:
-    from indexnow.models import PendingUrl
-
     with tenant_context(tenant):
         return list(PendingUrl.objects.values_list("path", flat=True))
 
@@ -44,8 +44,6 @@ def _queued(tenant) -> list[str]:
 @pytest.fixture
 def two_stores(mt_tenant, mt_tenant_b):
     yield mt_tenant, mt_tenant_b
-    from indexnow.models import PendingUrl
-    from product.models.product import Product
 
     for tenant in (mt_tenant, mt_tenant_b):
         _switch(tenant, on=False)
@@ -67,8 +65,6 @@ def test_only_the_store_that_switched_it_on_queues_its_pages(two_stores):
 
 
 def test_the_notification_names_the_stores_own_host_and_key(two_stores):
-    from indexnow.service import send_pending
-
     on_store, _off_store = two_stores
     _switch(on_store, on=True)
     product = _product(on_store)

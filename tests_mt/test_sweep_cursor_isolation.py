@@ -15,15 +15,19 @@ import pytest
 from django.utils import timezone
 from django_tenants.utils import tenant_context
 
+from blog.factories.post import BlogPostFactory
+from blog.models.post import BlogPost
+from core import publication
+from core.cache.service import PurgeReport, SurfaceResult
+from core.models import SweepCursor
+from core.sweeps import advance_sweep, sweep_start
+
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def two_stores(mt_tenant, mt_tenant_b):
     yield mt_tenant, mt_tenant_b
-    from blog.models.post import BlogPost
-    from core.models import SweepCursor
-
     SweepCursor.objects.filter(
         schema_name__in=[mt_tenant.schema_name, mt_tenant_b.schema_name]
     ).delete()
@@ -33,8 +37,6 @@ def two_stores(mt_tenant, mt_tenant_b):
 
 
 def test_each_store_resumes_from_its_own_position(two_stores):
-    from core.sweeps import advance_sweep, sweep_start
-
     first, second = two_stores
     now = timezone.now()
     with tenant_context(first):
@@ -53,10 +55,6 @@ def test_each_store_resumes_from_its_own_position(two_stores):
 
 
 def test_a_post_goes_live_in_its_own_store_only(two_stores):
-    from blog.factories.post import BlogPostFactory
-    from core import publication
-    from core.cache.service import PurgeReport, SurfaceResult
-
     with_post, without = two_stores
     now = timezone.now()
     for tenant in two_stores:

@@ -9,11 +9,11 @@ from collections.abc import Callable, Iterator
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
+from settings import i18n as module
+
 
 @pytest.fixture
 def settings_module(monkeypatch) -> Iterator[Callable[..., object]]:
-    import settings.i18n as module
-
     def reload(**env: str) -> object:
         for key, value in env.items():
             monkeypatch.setenv(key, value)

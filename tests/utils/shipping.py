@@ -14,8 +14,9 @@ from __future__ import annotations
 from collections.abc import Generator
 from contextlib import contextmanager
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+from country.models import Country
 from shipping.enum import ShippingKind
 from shipping.factories import ShippingProviderFactory, whole_country_zone
 from shipping.interfaces import (
@@ -23,10 +24,7 @@ from shipping.interfaces import (
     ShippingCarrierInterface,
     register_provider,
 )
-from shipping.models import ShippingRate
-
-if TYPE_CHECKING:
-    from country.models import Country
+from shipping.models import ShippingProvider, ShippingRate
 
 
 class _TestCarrier(ShippingCarrierInterface):
@@ -98,7 +96,6 @@ def enable_rate(
     when a previous call (or the autouse GR seed) already created a
     row for the same (provider, country, kind).
     """
-    from shipping.models import ShippingProvider
 
     kind_value = kind.value if isinstance(kind, ShippingKind) else kind
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 from django_tenants.utils import schema_context
+from extra_settings.models import Setting
 
 _SETTING_NAME = "MT_ISOLATION_PROBE"
 
@@ -17,7 +18,6 @@ _SETTING_NAME = "MT_ISOLATION_PROBE"
 @pytest.fixture(autouse=True)
 def _cleanup_probe_setting():
     yield
-    from extra_settings.models import Setting
 
     with schema_context("public"):
         Setting.objects.filter(name=_SETTING_NAME).delete()
@@ -25,8 +25,6 @@ def _cleanup_probe_setting():
 
 @pytest.mark.django_db
 def test_setting_value_is_schema_scoped(mt_tenant):
-    from extra_settings.models import Setting
-
     with schema_context(mt_tenant.schema_name):
         Setting.objects.filter(name=_SETTING_NAME).delete()
         Setting.objects.update_or_create(

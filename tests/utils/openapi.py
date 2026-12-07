@@ -31,6 +31,7 @@ from urllib.parse import urlsplit
 
 import jsonschema
 from django.conf import settings
+from drf_spectacular.settings import spectacular_settings
 from jsonschema.protocols import Validator
 
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -148,7 +149,6 @@ def _document(urlconf: str) -> dict:
     judges its answers against that conf's own document. Shared by every
     test: read it, never mutate it.
     """
-    from drf_spectacular.settings import spectacular_settings
 
     generator = spectacular_settings.DEFAULT_GENERATOR_CLASS(urlconf=urlconf)
     return generator.get_schema(request=None, public=True)

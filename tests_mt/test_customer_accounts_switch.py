@@ -21,8 +21,20 @@ from django.db import DatabaseError, transaction
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
+from extra_settings.models import Setting
+from knox.models import AuthToken
 
+from core.urls import CUSTOMER_IDENTITY_VIEWS
+from order.factories.order import OrderFactory
+from tenant.enum import StaffTokenScope, TenantMembershipRole
+from tenant.models import (
+    PlatformStaffToken,
+    TenantDomain,
+    UserTenantMembership,
+)
 from tenant.permissions import REFUSED_MESSAGE
+from user.factories.account import UserAccountFactory
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -32,8 +44,6 @@ PASSWORD = secrets.token_urlsafe(16)
 
 
 def _switch(schema: str, on: bool) -> None:
-    from extra_settings.models import Setting
-
     with schema_context(schema):
         Setting.objects.update_or_create(
             name=SWITCH, defaults={"value_type": "bool", "value_bool": on}
@@ -58,8 +68,6 @@ def accounts(mt_tenant):
 
 def _identity_urls() -> list[str]:
     """One concrete URL for every view the gate refuses."""
-    from core.urls import CUSTOMER_IDENTITY_VIEWS
-
     urls = []
 
     def walk(patterns, prefix="", namespaces=(), params=()):
@@ -158,8 +166,6 @@ def test_a_sibling_store_keeps_its_accounts(mt_tenant, mt_tenant_b, accounts):
 
 @pytest.fixture
 def platform_client(mt_public_tenant):
-    from tenant.models import TenantDomain
-
     with schema_context(get_public_schema_name()):
         TenantDomain.objects.get_or_create(
             domain=PLATFORM_DOMAIN,
@@ -189,10 +195,6 @@ def test_the_platform_host_is_never_gated(platform_client, accounts, caplog):
 def shopper_token(mt_tenant):
     """A shopper of the store and the Knox token their sign-in gave them,
     before the store switched its accounts off."""
-    from knox.models import AuthToken
-
-    from user.models import UserAccount
-
     with schema_context(mt_tenant.schema_name):
         shopper = UserAccount.objects.create_user(
             email="mt-accounts-shopper@example.com", password=PASSWORD
@@ -247,10 +249,6 @@ def test_a_session_from_before_the_switch_off_is_refused(
 
 
 def test_store_staff_sign_in_to_the_admin_without_accounts(mt_tenant, accounts):
-    from tenant.enum import TenantMembershipRole
-    from tenant.models import UserTenantMembership
-    from user.models import UserAccount
-
     accounts(False)
     with schema_context(get_public_schema_name()):
         staff = UserAccount.objects.create_user(
@@ -285,10 +283,6 @@ def test_store_staff_sign_in_to_the_admin_without_accounts(mt_tenant, accounts):
 def test_a_staff_token_reads_the_customers_without_accounts(
     mt_tenant, accounts
 ):
-    from tenant.enum import StaffTokenScope
-    from tenant.models import PlatformStaffToken
-    from user.models import UserAccount
-
     accounts(False)
     with schema_context(get_public_schema_name()):
         operator = UserAccount.objects.create_superuser(
@@ -311,8 +305,6 @@ def test_a_staff_token_reads_the_customers_without_accounts(
 
 
 def test_a_guest_reads_their_order_without_accounts(mt_tenant, accounts):
-    from order.factories.order import OrderFactory
-
     accounts(False)
     with schema_context(mt_tenant.schema_name):
         order = OrderFactory(user=None, num_order_items=0)
@@ -331,9 +323,6 @@ def test_an_account_order_opens_by_uuid_only_without_accounts(
     """Its owner cannot sign in on a store without accounts, so the uuid the
     order emails link to opens it (``Order.served_as_guest``). Where
     accounts are on it still needs its owner."""
-    from order.factories.order import OrderFactory
-    from user.factories.account import UserAccountFactory
-
     accounts(on)
     with schema_context(mt_tenant.schema_name):
         order = OrderFactory(

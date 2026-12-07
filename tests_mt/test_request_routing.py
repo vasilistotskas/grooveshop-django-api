@@ -16,11 +16,11 @@ from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import schema_context
 
+from product.factories.product import ProductFactory
+
 
 @pytest.mark.django_db
 def test_tenant_client_request_binds_schema_and_sees_tenant_data(mt_tenant):
-    from product.factories.product import ProductFactory
-
     with schema_context(mt_tenant.schema_name):
         # active=True is load-bearing, not decoration. ``ProductFactory``
         # draws ``active`` from ``pybool(truth_probability=85)``, and the

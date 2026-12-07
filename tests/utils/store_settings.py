@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from extra_settings.models import Setting
 
+from admin.features import FEATURES
+
 
 def switch_store_settings(**values: bool) -> None:
     """Turn boolean store switches on or off, e.g. ``LOYALTY_ENABLED=True``."""
@@ -24,7 +26,6 @@ def switch_every_feature_on() -> None:
     is shown (``admin.features``). A test that walks every admin page
     needs it: a page of a feature that is not live and holds no rows is
     refused."""
-    from admin.features import FEATURES
 
     switch_store_settings(
         **{

@@ -28,13 +28,13 @@ from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.recorder import MigrationRecorder
 from django_tenants.utils import schema_context, schema_exists
 
+from tenant.models import Tenant
+
 SCHEMA = "mt_provision_probe"
 
 
 @pytest.mark.django_db
 def test_a_store_provisioned_in_one_transaction_gets_every_migration():
-    from tenant.models import Tenant
-
     connection.set_schema_to_public()
     tenant = Tenant(
         schema_name=SCHEMA,

@@ -20,14 +20,13 @@ from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from user.models import UserAccount
 
 NEW_PASSWORD = "a-brand-new-passw0rd!"
 
 
 @pytest.fixture
 def operator():
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         return UserAccount.objects.create_superuser(
             email="mt-password-operator@example.com",

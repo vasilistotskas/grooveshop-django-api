@@ -10,14 +10,17 @@ never observe.
 from __future__ import annotations
 
 import pytest
+from django.db import connection
 from django_tenants.utils import schema_context
+
+from loyalty.models.tier import LoyaltyTier
+from pay_way.models import PayWay
+from vat.models import Vat
 
 
 @pytest.mark.django_db
 def test_fresh_tenant_schema_is_fully_migrated(mt_tenant):
     """Sanity precondition every other test in this lane relies on."""
-    from django.db import connection
-
     with schema_context(mt_tenant.schema_name):
         assert connection.schema_name == mt_tenant.schema_name
         with connection.cursor() as cursor:
@@ -36,10 +39,6 @@ def test_fresh_tenant_schema_has_seeded_reference_data(mt_tenant):
     """The TENANT_APPS seed migrations (vat/pay_way/loyalty) must have
     already run for this schema — each closes a "brand new tenant
     can't do X" gap (product pricing, checkout, loyalty tiers)."""
-    from loyalty.models.tier import LoyaltyTier
-    from pay_way.models import PayWay
-    from vat.models import Vat
-
     with schema_context(mt_tenant.schema_name):
         assert Vat.objects.exists(), (
             "no seeded Vat rows — vat/migrations/"

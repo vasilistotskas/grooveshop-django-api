@@ -15,18 +15,21 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
+
+from tenant.enum import StaffTokenScope
+from tenant.models import PlatformStaffToken
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def operator():
-    from user.models import UserAccount
-
     # The test's transaction takes the row away again.
     with schema_context(get_public_schema_name()):
         return UserAccount.objects.create_superuser(
@@ -37,8 +40,6 @@ def operator():
 
 
 def _staff_token(user, *, scope: str, expiry: timedelta | None = None):
-    from tenant.models import PlatformStaffToken
-
     with schema_context(get_public_schema_name()):
         instance, token = PlatformStaffToken.objects.create(
             user=user, expiry=expiry
@@ -50,8 +51,6 @@ def _staff_token(user, *, scope: str, expiry: timedelta | None = None):
 
 def test_the_layout_this_lane_runs_on_has_no_knox_table_in_public():
     """The premise: what production has, and the main suite does not."""
-    from django.db import connection
-
     with schema_context(get_public_schema_name()):
         tables = connection.introspection.table_names()
 
@@ -60,8 +59,6 @@ def test_the_layout_this_lane_runs_on_has_no_knox_table_in_public():
 
 
 def test_a_builder_token_reads_the_store_documents(mt_tenant, operator):
-    from tenant.enum import StaffTokenScope
-
     _instance, token = _staff_token(
         operator, scope=StaffTokenScope.BUILDER, expiry=timedelta(hours=1)
     )
@@ -77,9 +74,6 @@ def test_a_builder_token_reads_the_store_documents(mt_tenant, operator):
 def test_authenticating_purges_the_staff_members_expired_tokens(
     mt_tenant, operator
 ):
-    from tenant.enum import StaffTokenScope
-    from tenant.models import PlatformStaffToken
-
     expired, _old = _staff_token(
         operator, scope=StaffTokenScope.BUILDER, expiry=timedelta(hours=1)
     )
@@ -107,9 +101,6 @@ def test_authenticating_purges_the_staff_members_expired_tokens(
 
 
 def test_an_expired_token_is_refused_and_deleted(mt_tenant, operator):
-    from tenant.enum import StaffTokenScope
-    from tenant.models import PlatformStaffToken
-
     instance, token = _staff_token(
         operator, scope=StaffTokenScope.BUILDER, expiry=timedelta(hours=1)
     )
@@ -129,9 +120,6 @@ def test_an_expired_token_is_refused_and_deleted(mt_tenant, operator):
 
 
 def test_signing_out_of_the_editor_ends_the_token(mt_tenant, operator):
-    from tenant.enum import StaffTokenScope
-    from tenant.models import PlatformStaffToken
-
     instance, token = _staff_token(
         operator, scope=StaffTokenScope.BUILDER, expiry=timedelta(hours=1)
     )

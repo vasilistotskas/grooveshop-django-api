@@ -24,13 +24,15 @@ from django.db import transaction
 from django.db.utils import ProgrammingError
 from django_tenants.utils import schema_context
 
+from country.models import Country
+from region.models import Region
+from shipping.factories import ShippingProviderFactory, ShippingZoneFactory
+from shipping.models import ShippingRate, ShippingZone
+
 
 def _gr_and_region(alpha: str):
     """GR (seeded once at schema creation, so idempotent here) and one
     region of it, written in public, where reference data lives."""
-    from country.models import Country
-    from region.models import Region
-
     with schema_context("public"):
         country, _ = Country.objects.get_or_create(
             alpha_2="GR",
@@ -44,9 +46,6 @@ def _gr_and_region(alpha: str):
 
 @pytest.mark.django_db
 def test_a_zone_resolves_its_cross_schema_country_and_regions(mt_tenant):
-    from shipping.factories import ShippingProviderFactory, ShippingZoneFactory
-    from shipping.models import ShippingRate, ShippingZone
-
     country, region = _gr_and_region("ZMT1")
 
     with schema_context(mt_tenant.schema_name):
@@ -69,8 +68,6 @@ def test_a_provisioned_store_has_its_seeded_rates_in_a_whole_country_zone(
 ):
     """Migrations ``0023``-``0025`` ran in the store's schema when it was
     created: every rate ``0011`` seeded is in GR's whole-country zone."""
-    from shipping.models import ShippingRate
-
     with schema_context(mt_tenant.schema_name):
         rates = ShippingRate.objects.select_related("zone")
         assert rates.exists()
@@ -82,9 +79,6 @@ def test_a_provisioned_store_has_its_seeded_rates_in_a_whole_country_zone(
 def test_zone_rows_are_schema_local(mt_tenant):
     """``shipping_shippingzone`` is TENANT_APPS-only — the table must not
     exist in the public schema AT ALL."""
-    from shipping.factories import ShippingZoneFactory
-    from shipping.models import ShippingZone
-
     country, _region = _gr_and_region("ZMT2")
     with schema_context(mt_tenant.schema_name):
         zone_id = ShippingZoneFactory(country=country).pk
@@ -103,9 +97,6 @@ def test_two_tenants_can_zone_the_same_region_independently(
 ):
     """Region stays global, each store decides where it delivers: the
     unique region of ``ShippingZoneRegion`` is per schema."""
-    from shipping.factories import ShippingZoneFactory
-    from shipping.models import ShippingZone
-
     country, region = _gr_and_region("ZMT3")
 
     with schema_context(mt_tenant.schema_name):

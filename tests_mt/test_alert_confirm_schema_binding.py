@@ -14,14 +14,14 @@ from django.utils import timezone
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import schema_context
 
+from product.alerts import make_confirmation_token
+from product.factories.product import ProductFactory
+from product.models.alert import ProductAlert, ProductAlertKind
+
 pytestmark = pytest.mark.django_db
 
 
 def _pending_alert(tenant):
-    from product.alerts import make_confirmation_token
-    from product.factories.product import ProductFactory
-    from product.models.alert import ProductAlert, ProductAlertKind
-
     with schema_context(tenant.schema_name):
         product = ProductFactory.create(stock=0, num_images=0, num_reviews=0)
         alert = ProductAlert.objects.create(

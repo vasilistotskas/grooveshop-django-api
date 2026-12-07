@@ -16,13 +16,13 @@ import pytest
 from django.conf import settings
 from django_tenants.utils import schema_context
 
+from page_config.content_pages import pending_legal_reviews
+from page_config.legal_documents import LEGAL_TEXT_REVISION
+from page_config.models import ContentPage
+
 
 @pytest.mark.django_db
 def test_fresh_tenant_privacy_policy_is_current(mt_tenant):
-    from page_config.content_pages import pending_legal_reviews
-    from page_config.legal_documents import LEGAL_TEXT_REVISION
-    from page_config.models import ContentPage
-
     with schema_context(mt_tenant.schema_name):
         page = ContentPage.objects.get(slug="privacy")
         body = page.translations.get(

@@ -17,6 +17,8 @@ from django.db import transaction
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import schema_context
 
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
 from tenant.models import Tenant
 
 pytestmark = pytest.mark.django_db
@@ -29,9 +31,6 @@ def _generation(tenant) -> int:
 
 
 def _cash_on_delivery():
-    from pay_way.enum.settlement import PaySettlement
-    from pay_way.factories import PayWayFactory
-
     return PayWayFactory(
         active=True,
         settlement=PaySettlement.COURIER_CASH,

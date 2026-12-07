@@ -9,15 +9,20 @@ serialises a store's releases is per schema.
 
 from __future__ import annotations
 
+import io
 from unittest import mock
 
 import pytest
 from django.core.cache import cache
-from django.db import transaction
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection, transaction
 from django.db.utils import ProgrammingError
+from django.test.utils import CaptureQueriesContext
 from django_tenants.utils import schema_context
+from PIL import Image
 
-from builder import published, services
+from builder import media_services, published, services
+from builder.models import BuilderDocument
 from builder.storefront import clear_catalogue_cache
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tests.utils.builder import FakeCatalogue, document, reviewed_now, section
@@ -64,8 +69,6 @@ def _publish(text: str) -> None:
 
 @pytest.mark.django_db
 def test_the_tables_are_schema_local(mt_tenant):
-    from builder.models import BuilderDocument
-
     with schema_context(mt_tenant.schema_name):
         assert BuilderDocument.objects.count() == 0
 
@@ -103,9 +106,6 @@ def test_two_stores_publish_independently(mt_tenant, mt_tenant_b):
 
 @pytest.mark.django_db
 def test_the_release_lock_is_taken_per_schema(mt_tenant, mt_tenant_b):
-    from django.db import connection
-    from django.test.utils import CaptureQueriesContext
-
     seen = []
     for tenant in (mt_tenant, mt_tenant_b):
         with schema_context(tenant.schema_name):
@@ -126,13 +126,6 @@ def test_the_release_lock_is_taken_per_schema(mt_tenant, mt_tenant_b):
 
 @pytest.mark.django_db
 def test_an_upload_lands_in_its_stores_media_directory(mt_tenant, mt_tenant_b):
-    import io
-
-    from django.core.files.uploadedfile import SimpleUploadedFile
-    from PIL import Image
-
-    from builder import media_services
-
     def png() -> SimpleUploadedFile:
         buffer = io.BytesIO()
         Image.new("RGB", (4, 4)).save(buffer, format="PNG")

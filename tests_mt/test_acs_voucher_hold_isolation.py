@@ -16,6 +16,19 @@ import pytest
 import requests
 from django_tenants.utils import tenant_context
 
+from order.enum.status import OrderStatus
+from order.models.order import Order
+from shipping_acs import attention, voucher_hold
+from shipping_acs.client import AcsClient
+from shipping_acs.enum.shipment_state import AcsShipmentState
+from shipping_acs.factories import AcsShipmentFactory
+from shipping_acs.models import AcsShipment, AcsVoucherHold
+from shipping_acs.tasks import (
+    create_acs_voucher_for_order,
+    issue_held_acs_vouchers,
+)
+from tests.utils.orders import courier_cash_order
+
 pytestmark = pytest.mark.django_db
 
 CREATE = "ACS_Create_Voucher"
@@ -56,8 +69,6 @@ class _Acs:
 @pytest.fixture
 def two_stores(mt_tenant, mt_tenant_b):
     yield mt_tenant, mt_tenant_b
-    from order.models.order import Order
-    from shipping_acs.models import AcsShipment, AcsVoucherHold
 
     for tenant in (mt_tenant, mt_tenant_b):
         with tenant_context(tenant):
@@ -67,8 +78,6 @@ def two_stores(mt_tenant, mt_tenant_b):
 
 
 def _client_of(remote: _Acs, company: str):
-    from shipping_acs.client import AcsClient
-
     def client() -> AcsClient:
         return AcsClient(
             api_key="TEST_API_KEY",
@@ -86,12 +95,6 @@ def _client_of(remote: _Acs, company: str):
 
 def _request_a_voucher(tenant, remote: _Acs) -> dict:
     """A cash-on-delivery order of ``tenant`` asks ACS for its voucher."""
-    from order.enum.status import OrderStatus
-    from shipping_acs.enum.shipment_state import AcsShipmentState
-    from shipping_acs.factories import AcsShipmentFactory
-    from shipping_acs.tasks import create_acs_voucher_for_order
-    from tests.utils.orders import courier_cash_order
-
     with (
         tenant_context(tenant),
         patch(
@@ -109,8 +112,6 @@ def _request_a_voucher(tenant, remote: _Acs) -> dict:
 
 
 def test_a_hold_in_one_store_does_not_hold_the_other(two_stores):
-    from shipping_acs import attention, voucher_hold
-
     failing, healthy = two_stores
     remote = _Acs(failing_company=failing.schema_name)
 
@@ -133,9 +134,6 @@ def test_a_hold_in_one_store_does_not_hold_the_other(two_stores):
 
 
 def test_the_sweep_of_one_store_sends_only_its_own_held_requests(two_stores):
-    from shipping_acs import attention, voucher_hold
-    from shipping_acs.tasks import issue_held_acs_vouchers
-
     first, second = two_stores
     remote = _Acs(failing_company="nobody")
     for tenant in two_stores:

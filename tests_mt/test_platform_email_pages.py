@@ -20,11 +20,18 @@ from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from emails import figures, optout
+from emails.admin import (
+    EmailSwitchAdmin,
+    PlatformEmailSwitchAdmin,
+    serving_owner,
+)
 from emails.models import EmailLog, EmailSuppression
 from emails.registry import registry
 from emails.status import Status
 from emails.types import Owner
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.models import TenantDomain
+from user.models import UserAccount
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -42,9 +49,6 @@ def _url(name: str, *args) -> str:
 
 @pytest.fixture
 def platform_client(mt_public_tenant):
-    from tenant.models import TenantDomain
-    from user.models import UserAccount
-
     with schema_context(PUBLIC):
         TenantDomain.objects.get_or_create(
             domain=PLATFORM_DOMAIN,
@@ -306,8 +310,6 @@ def test_the_sidebar_offers_the_page(platform_client):
 def test_the_email_filter_offers_the_schemas_own_emails(mt_tenant):
     """One admin class serves both sites; which emails it filters by is the
     schema in use."""
-    from emails.admin import serving_owner
-
     with schema_context(PUBLIC):
         assert serving_owner() is Owner.PLATFORM
     with schema_context(mt_tenant.schema_name):
@@ -329,10 +331,6 @@ def test_the_log_filters_by_one_platform_email(platform_client):
 def test_the_platform_page_describes_the_platforms_emails_not_a_stores(
     platform_client,
 ):
-    from django.utils.html import escape
-
-    from emails.admin import EmailSwitchAdmin, PlatformEmailSwitchAdmin
-
     response = platform_client.get(_url("emails_emailswitch_changelist"))
 
     html = response.content.decode()

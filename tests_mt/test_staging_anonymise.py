@@ -13,7 +13,12 @@ end and the shared schemas are untouched for the rest of the lane.
 
 from __future__ import annotations
 
+import json
+import uuid
+
 import pytest
+from allauth.account.models import EmailAddress
+from allauth.socialaccount.models import SocialApp
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
@@ -22,8 +27,30 @@ from django_tenants.utils import (
     schema_context,
     tenant_context,
 )
+from extra_settings.models import Setting
+from knox.models import AuthToken
 
-from devtools.anonymise import engine, guard
+from cart.factories.cart import CartFactory
+from cart.models import Cart
+from contact.models import Contact, Feedback
+from core.db.encrypted_fields import EncryptedCharField
+from devtools.anonymise import engine, guard, rules
+from devtools.anonymise.credentials import arm_credentials
+from giftcard.factories import GiftCardFactory
+from giftcard.models import GiftCard
+from order.factories.order import OrderFactory
+from order.models import Order
+from promotion.factories.promotion import (
+    PromotionCodeFactory,
+    PromotionFactory,
+)
+from promotion.models import PromotionCode
+from search.models import SearchQuery
+from shipping_acs.factories import AcsShipmentFactory
+from tenant.models import Tenant, TenantDomain
+from user.factories.account import UserAccountFactory
+from user.factories.address import UserAddressFactory
+from user.models import SubscriptionTopic, UserAccount, UserSubscription
 
 pytestmark = pytest.mark.django_db
 
@@ -54,23 +81,6 @@ BEARERS: dict[str, dict[str, str]] = {}
 
 
 def _seed_customer(tenant, tag: str) -> None:
-    from allauth.account.models import EmailAddress
-    from knox.models import AuthToken
-
-    from cart.factories.cart import CartFactory
-    from contact.models import Contact, Feedback
-    from giftcard.factories import GiftCardFactory
-    from order.factories.order import OrderFactory
-    from promotion.factories.promotion import (
-        PromotionCodeFactory,
-        PromotionFactory,
-    )
-    from search.models import SearchQuery
-    from shipping_acs.factories import AcsShipmentFactory
-    from user.factories.account import UserAccountFactory
-    from user.factories.address import UserAddressFactory
-    from user.models import SubscriptionTopic, UserSubscription
-
     c = _canaries(tag)
     first, last = c["name"].split()
     with tenant_context(tenant):
@@ -228,9 +238,6 @@ def test_no_original_value_survives_in_any_schema(seeded, staging):
 
 
 def test_orders_amounts_and_the_account_link_stay_real(seeded, staging):
-    from order.models import Order
-    from user.models import UserAccount
-
     tenant, _ = seeded
     with tenant_context(tenant):
         before = {
@@ -257,11 +264,6 @@ def test_orders_amounts_and_the_account_link_stay_real(seeded, staging):
 
 
 def test_platform_staff_and_the_shared_demo_login_keep_working(seeded, staging):
-    from extra_settings.models import Setting
-
-    from user.factories.account import UserAccountFactory
-    from user.models import UserAccount
-
     tenant, _ = seeded
     # Platform staff live in the public schema. Pinned explicitly: the
     # connection is left on whichever schema an earlier test used.
@@ -297,8 +299,6 @@ def test_platform_staff_and_the_shared_demo_login_keep_working(seeded, staging):
 
 
 def _setting_defaults(name: str, value: object) -> dict[str, object]:
-    from extra_settings.models import Setting
-
     if isinstance(value, bool):
         return {"value_type": Setting.TYPE_BOOL, "value_bool": value}
     return {"value_type": Setting.TYPE_EMAIL, "value_email": value}
@@ -308,10 +308,6 @@ def test_a_value_no_rule_covers_fails_the_run_and_rolls_it_back(
     seeded, staging
 ):
     """The scan, not the rule list, is the guarantee."""
-    from extra_settings.models import Setting
-
-    from user.models import UserAccount
-
     tenant, _ = seeded
     leaked = _canaries("a")["email"]
     with tenant_context(tenant):
@@ -358,9 +354,6 @@ def test_a_second_run_changes_nothing_and_passes(seeded, staging):
 
 
 def _snapshot(tenant) -> tuple[list[tuple], list[tuple]]:
-    from order.models import Order
-    from user.models import UserAccount
-
     with tenant_context(tenant):
         users = list(
             UserAccount.objects.order_by("pk").values_list(
@@ -378,13 +371,6 @@ def _snapshot(tenant) -> tuple[list[tuple], list[tuple]]:
 def test_bearer_credentials_valid_on_production_are_replaced(seeded, staging):
     """A copied gift-card code, personal coupon or guest order or cart UUID
     would still work against PRODUCTION; the public coupon is marketing."""
-    import uuid
-
-    from cart.models import Cart
-    from giftcard.models import GiftCard
-    from order.models import Order
-    from promotion.models import PromotionCode
-
     tenant, _ = seeded
     old = BEARERS["a"]
 
@@ -410,9 +396,6 @@ def test_every_credential_on_a_tenant_row_is_cleared_even_if_undecryptable(
 ):
     """Production's keys open on staging, so they are cleared; and a token
     staging's keys cannot open is cleared too, not a reason to stop."""
-    from core.db.encrypted_fields import EncryptedCharField
-    from tenant.models import Tenant
-
     tenant, _ = seeded
     encrypted = [
         f.name
@@ -455,9 +438,6 @@ def test_a_model_with_an_uncleared_encrypted_column_fails_the_run(
 ):
     """The run checks every EncryptedCharField column itself, whatever the
     rules say."""
-    from devtools.anonymise import rules
-    from tenant.models import Tenant
-
     tenant, _ = seeded
     with schema_context(get_public_schema_name()):
         row = Tenant.objects.get(pk=tenant.pk)
@@ -475,8 +455,6 @@ def test_a_model_with_an_uncleared_encrypted_column_fails_the_run(
 
 
 def test_stripe_and_oauth_app_secrets_do_not_survive(seeded, staging):
-    from allauth.socialaccount.models import SocialApp
-
     tenant, _ = seeded
     with tenant_context(tenant):
         SocialApp.objects.create(
@@ -494,8 +472,6 @@ def test_stripe_and_oauth_app_secrets_do_not_survive(seeded, staging):
 
 
 def _stage_domain(tenant) -> None:
-    from tenant.models import TenantDomain
-
     TenantDomain.objects.filter(tenant=tenant, is_primary=True).update(
         domain="mt-smoke-staging.grooveshop.space"
     )
@@ -503,11 +479,6 @@ def _stage_domain(tenant) -> None:
 
 def test_staging_arms_only_its_own_sandbox_credentials(seeded, staging):
     """Production's secret is cleared; the sealed sandbox one is written."""
-    import json
-
-    from devtools.anonymise.credentials import arm_credentials
-    from tenant.models import Tenant
-
     tenant, _ = seeded
     _stage_domain(tenant)
     with schema_context(get_public_schema_name()):
@@ -538,8 +509,6 @@ def test_staging_arms_only_its_own_sandbox_credentials(seeded, staging):
     ],
 )
 def test_arming_refuses_a_bad_document(seeded, staging, document, message):
-    from devtools.anonymise.credentials import arm_credentials
-
     _stage_domain(seeded[0])
 
     with pytest.raises(ValueError, match=message):
@@ -547,8 +516,6 @@ def test_arming_refuses_a_bad_document(seeded, staging, document, message):
 
 
 def test_arming_refuses_a_tenant_that_is_not_on_a_staging_host(seeded, staging):
-    from devtools.anonymise.credentials import arm_credentials
-
     tenant, _ = seeded
 
     with pytest.raises(ValueError, match="not a staging host"):
@@ -558,9 +525,6 @@ def test_arming_refuses_a_tenant_that_is_not_on_a_staging_host(seeded, staging):
 
 
 def test_arming_refuses_a_database_that_was_not_anonymised(seeded, staging):
-    from devtools.anonymise.credentials import arm_credentials
-    from tenant.models import Tenant
-
     tenant, _ = seeded
     _stage_domain(tenant)
     with schema_context(get_public_schema_name()):
@@ -573,8 +537,6 @@ def test_arming_refuses_a_database_that_was_not_anonymised(seeded, staging):
 
 
 def test_no_credentials_supplied_means_none_written(seeded, staging):
-    from devtools.anonymise.credentials import arm_credentials
-
     assert arm_credentials("") == {}
 
 
@@ -583,9 +545,6 @@ def test_no_credentials_supplied_means_none_written(seeded, staging):
     ["staging.example-store.com", "mystagingshop.gr", "shop.webside.gr"],
 )
 def test_arming_refuses_a_production_like_host(seeded, staging, domain):
-    from devtools.anonymise.credentials import arm_credentials
-    from tenant.models import TenantDomain
-
     tenant, _ = seeded
     TenantDomain.objects.filter(tenant=tenant, is_primary=True).update(
         domain=domain
@@ -598,8 +557,6 @@ def test_arming_refuses_a_production_like_host(seeded, staging, domain):
 
 
 def _setting_value(tenant, name: str) -> object:
-    from extra_settings.models import Setting
-
     # Through the table, not ``Setting.get``: its cache is keyed by schema.
     with tenant_context(tenant):
         return Setting._base_manager.get(name=name).value_bool
@@ -608,8 +565,6 @@ def _setting_value(tenant, name: str) -> object:
 def test_a_switch_that_reaches_the_public_internet_is_turned_off(
     seeded, staging
 ):
-    from extra_settings.models import Setting
-
     tenant, other = seeded
     for store in (tenant, other):
         with tenant_context(store):
@@ -628,8 +583,6 @@ def test_a_switch_that_reaches_the_public_internet_is_turned_off(
 
 
 def test_turning_the_switch_off_is_idempotent(seeded, staging):
-    from extra_settings.models import Setting
-
     tenant, _ = seeded
     with tenant_context(tenant):
         Setting.objects.update_or_create(

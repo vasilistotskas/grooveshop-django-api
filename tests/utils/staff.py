@@ -10,6 +10,8 @@ strips ``TenantMainMiddleware``, so tests bind the tenant themselves
 
 from __future__ import annotations
 
+from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
+from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.db import connection
 
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
@@ -71,8 +73,6 @@ def enrol_staff_mfa(user) -> list[str]:
     """Give a platform superuser an authenticator, as the first login
     does, and return their recovery codes: a superuser's admin login asks
     for a code (``admin.staff_mfa``)."""
-    from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
-    from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 
     TOTP.activate(user, generate_totp_secret())
     return RecoveryCodes.activate(user).generate_codes()

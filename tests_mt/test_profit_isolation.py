@@ -15,7 +15,14 @@ import pytest
 from django_tenants.utils import schema_context
 from djmoney.money import Money
 
+from order.enum.expense import ExpenseCategory
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.expense import ExpenseFactory
+from order.factories.order import OrderFactory
 from order.reporting.profit import figures
+from product.factories.product import ProductFactory
+from tests.utils.turnover import snapshot_sale
+from vat.factories import VatFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -24,14 +31,6 @@ YEAR = 2026
 
 @pytest.fixture
 def sale(mt_tenant):
-    from order.enum.expense import ExpenseCategory
-    from order.enum.status import OrderStatus, PaymentStatus
-    from order.factories.expense import ExpenseFactory
-    from order.factories.order import OrderFactory
-    from product.factories.product import ProductFactory
-    from tests.utils.turnover import snapshot_sale
-    from vat.factories import VatFactory
-
     with schema_context(mt_tenant.schema_name):
         order = OrderFactory.create(
             num_order_items=0,

@@ -18,14 +18,19 @@ from django.core.exceptions import ValidationError
 from django_tenants.utils import get_public_schema_name, schema_context
 from djmoney.money import Money
 
+from order.enum.status import OrderStatus
+from order.factories import OrderFactory
+from order.factories.item import OrderItemFactory
+from order.models.stock_log import StockLog
+from product.factories.product import ProductFactory
+from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
+from user.models import UserAccount
+
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def staff():
-    from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         user = UserAccount.objects.create_user(
             email="mt-restock-staff@example.com",
@@ -40,11 +45,6 @@ def staff():
 
 @pytest.fixture
 def delivered_line(mt_tenant):
-    from order.enum.status import OrderStatus
-    from order.factories import OrderFactory
-    from order.factories.item import OrderItemFactory
-    from product.factories.product import ProductFactory
-
     with schema_context(mt_tenant.schema_name):
         product = ProductFactory.create(stock=10, num_images=0, num_reviews=0)
         order = OrderFactory.create(
@@ -64,8 +64,6 @@ def delivered_line(mt_tenant):
 def test_the_public_staff_member_is_recorded_on_the_stores_stock_log(
     mt_tenant, delivered_line, staff
 ):
-    from order.models.stock_log import StockLog
-
     with schema_context(mt_tenant.schema_name):
         delivered_line.refund(2, performed_by=staff, reason="Came back")
 

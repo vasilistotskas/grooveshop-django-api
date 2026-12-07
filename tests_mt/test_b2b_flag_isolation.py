@@ -15,6 +15,10 @@ import pytest
 from django.db import transaction
 from django.db.utils import ProgrammingError
 from django_tenants.utils import schema_context
+from extra_settings.models import Setting
+
+from b2b.models import CustomerGroup
+from b2b.services import B2BService
 
 _SETTING_NAME = "B2B_WHOLESALE_ENABLED"
 
@@ -24,8 +28,6 @@ def test_b2b_rows_are_schema_local(mt_tenant):
     """``b2b`` is TENANT_APPS-only, so its tables must not exist in the
     public schema AT ALL — the query itself fails from public (the
     stronger guarantee, mirroring test_model_write_isolation.py)."""
-    from b2b.models import CustomerGroup
-
     with schema_context(mt_tenant.schema_name):
         CustomerGroup.objects.create(
             name="mt-probe-wholesale", discount_percent=Decimal(10)
@@ -44,10 +46,6 @@ def test_b2b_rows_are_schema_local(mt_tenant):
 
 @pytest.mark.django_db
 def test_wholesale_gate_reads_active_schema(mt_tenant):
-    from extra_settings.models import Setting
-
-    from b2b.services import B2BService
-
     mt_tenant.b2b_enabled = True
     mt_tenant.save(update_fields=["b2b_enabled"])
 

@@ -19,6 +19,7 @@ from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from builder import services
+from builder.models import BuilderDocument, BuilderVersion
 from builder.storefront import clear_catalogue_cache
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import StaffTokenScope, TenantMembershipRole
@@ -30,6 +31,7 @@ from tests.utils.builder import (
     reviewed_now,
     section,
 )
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -82,8 +84,6 @@ def _publish(schema: str, documents: dict[str, dict]) -> None:
 @pytest.fixture
 def staff_of_a(mt_tenant):
     """An ADMIN of store A only, with a builder token."""
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         user = UserAccount.objects.create_user(
             email="mt-preview-admin@example.com",
@@ -187,8 +187,6 @@ def test_a_page_only_the_other_store_has_is_not_found(
 
 
 def test_a_copy_is_stored_in_neither_store(mt_tenant, mt_tenant_b, staff_of_a):
-    from builder.models import BuilderDocument, BuilderVersion
-
     response = preview(
         mt_tenant,
         staff_of_a,

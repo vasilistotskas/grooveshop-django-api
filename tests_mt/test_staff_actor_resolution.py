@@ -13,9 +13,15 @@ from __future__ import annotations
 
 import pytest
 from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from b2b.factories import BusinessProfileFactory
+from order.inventory.stock import StockManager
+from order.models.stock_log import StockLog
+from product.factories.product import ProductFactory
 from tests.utils.staff import stamp_platform_identity
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -24,8 +30,6 @@ GHOST_PK = 987_654_321
 
 @pytest.fixture
 def staff():
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         user = UserAccount.objects.create_user(
             email="mt-actor-staff@example.com",
@@ -39,8 +43,6 @@ def staff():
 @pytest.fixture
 def shopper_with_the_staff_id(mt_tenant, staff):
     """A shopper of the store who holds the staff member's id."""
-    from user.models import UserAccount
-
     with schema_context(mt_tenant.schema_name):
         shopper = UserAccount(
             pk=staff.pk,
@@ -54,8 +56,6 @@ def shopper_with_the_staff_id(mt_tenant, staff):
 
 @pytest.fixture
 def product(mt_tenant):
-    from product.factories.product import ProductFactory
-
     with schema_context(mt_tenant.schema_name):
         yield ProductFactory.create(stock=10, num_images=0, num_reviews=0)
 
@@ -63,9 +63,6 @@ def product(mt_tenant):
 def test_the_stock_log_names_the_staff_member_not_the_shopper(
     mt_tenant, staff, shopper_with_the_staff_id, product
 ):
-    from order.inventory.stock import StockManager
-    from order.models.stock_log import StockLog
-
     with schema_context(mt_tenant.schema_name):
         StockManager.adjust_stock(product, 3, performed_by=staff)
 
@@ -85,11 +82,6 @@ def test_the_stock_log_names_the_staff_member_not_the_shopper(
 def test_a_page_of_rows_resolves_its_staff_in_one_public_query(
     mt_tenant, staff, product
 ):
-    from django.test.utils import CaptureQueriesContext
-
-    from order.inventory.stock import StockManager
-    from order.models.stock_log import StockLog
-
     with schema_context(mt_tenant.schema_name):
         for _ in range(3):
             StockManager.adjust_stock(product, 1, performed_by=staff)
@@ -125,8 +117,6 @@ def test_the_product_history_names_the_staff_member_not_the_shopper(
 def test_a_staff_id_the_store_has_no_user_for_is_stored(mt_tenant):
     """The old constraint failed here (or, worse, passed because a shopper
     held the id). Checked at COMMIT in production, so force it now."""
-    from b2b.factories import BusinessProfileFactory
-
     with schema_context(mt_tenant.schema_name):
         profile = BusinessProfileFactory.create()
         type(profile).objects.filter(pk=profile.pk).update(
@@ -142,9 +132,6 @@ def test_a_staff_id_the_store_has_no_user_for_is_stored(mt_tenant):
 def test_a_shopper_on_the_api_is_not_recorded_as_staff(mt_tenant, product):
     """Only the staff backend stamps an identity: a shopper's id read as a
     staff id would name an unrelated staff member."""
-    from order.inventory.stock import StockManager
-    from user.models import UserAccount
-
     with schema_context(mt_tenant.schema_name):
         shopper = UserAccount(
             email="mt-actor-api-shopper@example.com",
@@ -154,8 +141,6 @@ def test_a_shopper_on_the_api_is_not_recorded_as_staff(mt_tenant, product):
         shopper.save()
 
         StockManager.adjust_stock(product, 1, performed_by=shopper)
-
-        from order.models.stock_log import StockLog
 
         assert (
             StockLog.objects.get(product=product).performed_by_staff_id is None

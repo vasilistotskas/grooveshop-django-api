@@ -18,12 +18,16 @@ from __future__ import annotations
 
 import pytest
 from django.conf import settings
+from django.test import RequestFactory
 from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from admin.platform_site import platform_admin_site
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.enum import TenantMembershipRole
+from tenant.models import TenantDomain, UserTenantMembership
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -33,9 +37,6 @@ URLCONF = settings.PUBLIC_SCHEMA_URLCONF
 
 @pytest.fixture
 def platform_client(mt_public_tenant):
-    from tenant.models import TenantDomain
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         TenantDomain.objects.get_or_create(
             domain=PLATFORM_DOMAIN,
@@ -87,10 +88,6 @@ def test_every_platform_model_page_opens(platform_client, model, model_admin):
 
 def test_a_platform_identity_can_be_deleted(platform_client, mt_public_tenant):
     """Its store role goes with it; nothing reaches a store-only table."""
-    from tenant.enum import TenantMembershipRole
-    from tenant.models import UserTenantMembership
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         leaver = UserAccount.objects.create_user(
             email="mt-leaver@example.com",
@@ -119,10 +116,6 @@ def test_a_platform_identity_can_be_deleted(platform_client, mt_public_tenant):
 
 def _request():
     """A request for permission questions: a platform superuser."""
-    from django.test import RequestFactory
-
-    from user.models import UserAccount
-
     request = RequestFactory().get("/admin/")
     with schema_context(get_public_schema_name()):
         request.user = UserAccount.objects.get(

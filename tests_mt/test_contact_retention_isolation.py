@@ -14,6 +14,10 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 from django_tenants.utils import tenant_context
+from extra_settings.models import Setting
+
+from contact.models import Contact, Feedback
+from contact.tasks import purge_expired_contact_records
 
 pytestmark = pytest.mark.django_db
 
@@ -21,8 +25,6 @@ _AGE_DAYS = 90
 
 
 def _set_days(tenant, days: int) -> None:
-    from extra_settings.models import Setting
-
     with tenant_context(tenant):
         Setting.objects.update_or_create(
             name="CONTACT_RETENTION_DAYS",
@@ -36,8 +38,6 @@ def _seed_old_rows(tenant) -> None:
     ``bulk_create`` skips the ``post_save`` notification-email hooks,
     which are not what is under test here.
     """
-    from contact.models import Contact, Feedback
-
     with tenant_context(tenant):
         Contact.objects.all().delete()
         Feedback.objects.all().delete()
@@ -51,8 +51,6 @@ def _seed_old_rows(tenant) -> None:
 
 
 def _counts(tenant) -> dict[str, int]:
-    from contact.models import Contact, Feedback
-
     with tenant_context(tenant):
         return {
             "contacts": Contact.objects.count(),
@@ -61,8 +59,6 @@ def _counts(tenant) -> dict[str, int]:
 
 
 def _run_for(tenant) -> dict[str, int]:
-    from contact.tasks import purge_expired_contact_records
-
     # ``.run`` is the task body without ``TenantTask.__call__``, which
     # would re-enter the schema named in the (here absent) request
     # header and replace the context this test sets.
@@ -73,7 +69,6 @@ def _run_for(tenant) -> dict[str, int]:
 @pytest.fixture
 def two_stores(mt_tenant, mt_tenant_b):
     yield mt_tenant, mt_tenant_b
-    from contact.models import Contact, Feedback
 
     for tenant in (mt_tenant, mt_tenant_b):
         with tenant_context(tenant):

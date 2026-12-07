@@ -16,6 +16,7 @@ from typing import Any, Self
 from unittest import mock
 
 import stripe
+from djstripe.models import Event
 
 CREDENTIALS = {
     "secret_key": "sk_test_ledger",
@@ -173,7 +174,6 @@ def refund_event(
     *status* is the snapshot the event carries; *current* what Stripe holds
     by the time the handler asks (default: the same).
     """
-    from djstripe.models import Event
 
     CURRENT_REFUND_STATUS[refund_id] = current or status
     CURRENT_REFUND_METADATA[refund_id] = metadata or {}

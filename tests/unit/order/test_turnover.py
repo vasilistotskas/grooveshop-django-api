@@ -19,11 +19,17 @@ from djmoney.money import Money
 from giftcard.enum import GiftCardTransactionKind
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction
+from order.accounting.taxation import order_vat_lines
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.factories.payment_transaction import PaymentTransactionFactory
-from order.models import ChargebackDecision, Order, PaymentTransaction
+from order.models import (
+    ChargebackDecision,
+    Order,
+    OrderAttribution,
+    PaymentTransaction,
+)
 from order.reporting.turnover import (
     Bucket,
     GroupBy,
@@ -206,7 +212,6 @@ class TestWhatASaleIsWorth:
         assert _march().goods == D("100.00")
 
     def test_the_figure_is_the_receipts_own_split(self):
-        from order.accounting.taxation import order_vat_lines
 
         order = _order(
             [(D("124.00"), D("24"), 1), (D("56.50"), D("13"), 2)],
@@ -630,7 +635,6 @@ class TestBreakdowns:
         assert rows[0].orders == 1
 
     def test_by_channel_separates_a_missing_attribution(self):
-        from order.models import OrderAttribution
 
         tracked = _order()
         OrderAttribution.objects.create(

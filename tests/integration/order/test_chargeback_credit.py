@@ -19,6 +19,7 @@ from unittest.mock import patch
 import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages.storage.fallback import FallbackStorage
+from django.db import IntegrityError, transaction
 from django.test import RequestFactory
 from djmoney.money import Money
 
@@ -48,6 +49,7 @@ from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
+from order.tasks.fiscal import send_invoice_to_mydata
 from tests.integration.order.test_mydata_lifecycle import (
     _credits,
     _eur,
@@ -277,7 +279,6 @@ class TestNoReceiptYetNetsTheReceipt:
         with mydata_enabled(), FakeAade() as aade:
             _mark_shipped(order)
             generate_invoice(order)
-            from order.tasks.fiscal import send_invoice_to_mydata
 
             send_invoice_to_mydata(order.id)
             create_pending_credits(order.id)
@@ -294,7 +295,6 @@ class TestNoReceiptYetNetsTheReceipt:
         with mydata_enabled(), FakeAade() as aade:
             _mark_shipped(order)
             generate_invoice(order)
-            from order.tasks.fiscal import send_invoice_to_mydata
 
             send_invoice_to_mydata(order.id)
 
@@ -309,7 +309,6 @@ class TestNoReceiptYetNetsTheReceipt:
         with mydata_enabled(), FakeAade() as aade:
             _mark_shipped(order)
             generate_invoice(order)
-            from order.tasks.fiscal import send_invoice_to_mydata
 
             send_invoice_to_mydata(order.id)
 
@@ -488,7 +487,6 @@ class TestTheAdminAction:
 def test_the_credit_reason_pairs_with_its_source():
     """A credit names exactly one source (a refund, a stored-value refund
     or a chargeback); the database refuses any other pairing."""
-    from django.db import IntegrityError, transaction
 
     order = _order(lines=(("24", "100.00"),))
     with mydata_enabled(), FakeAade():

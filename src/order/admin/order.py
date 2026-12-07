@@ -57,6 +57,7 @@ from order.accounting.invoicing import (
     receipt_blockers,
     receipt_refusal,
 )
+from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.admin.document_urls import (
     _credit_download_url,
@@ -81,7 +82,12 @@ from order.enum.status import (
     OrderStatus,
     PaymentStatus,
 )
-from order.exceptions import PaymentError, RefundOutstandingError
+from order.exceptions import (
+    OrderCancellationError,
+    OrderServiceError,
+    PaymentError,
+    RefundOutstandingError,
+)
 from order.lifecycle.follow_up import (
     follow_up_days,
     follow_up_reason,
@@ -111,6 +117,14 @@ from order.payments.payment_ledger import (
 )
 from order.refunds import refund_reconciliation
 from order.refunds.service import RefundService
+from order.tasks.fiscal import (
+    cancel_mydata_invoice,
+    credit_receipt_held_for_staff,
+    generate_order_invoice,
+    issue_pending_credits,
+    send_invoice_to_mydata,
+    set_receipt_deferred,
+)
 from pay_way.enum.settlement import PaySettlement
 from shipping.interfaces import registered_providers, shipment_relations
 from shipping.services import ShippingService
@@ -2018,11 +2032,10 @@ class OrderAdmin(BaseModelAdmin):
         (``MyDataConfig.is_ready``), read once per request: Unfold asks the
         permission once per action, and the order page also needs it for
         its Receipt card."""
-        from order.accounting.mydata.config import load_config
 
         issues = getattr(request, "_platform_issues_receipts", None)
         if issues is None:
-            issues = load_config().is_ready()
+            issues = mydata_config.load_config().is_ready()
             request._platform_issues_receipts = issues
         return issues
 
@@ -2036,7 +2049,6 @@ class OrderAdmin(BaseModelAdmin):
         # ``OrderServiceError``, NOT a ``ValueError``) for an illegal
         # transition — catching only ``ValueError`` let that bubble to a 500
         # and roll back the whole batch (G0245). Mirrors ``mark_as_canceled``.
-        from order.exceptions import OrderServiceError
 
         for order in queryset:
             try:
@@ -2084,7 +2096,6 @@ class OrderAdmin(BaseModelAdmin):
         # COMPLETED orders raised ``OrderCancellationError`` for the
         # COMPLETED row, bubbled up to a 500, and rolled back the
         # earlier successful cancel.
-        from order.exceptions import OrderCancellationError
 
         for order in queryset:
             try:
@@ -2304,7 +2315,6 @@ class OrderAdmin(BaseModelAdmin):
         before it was created). Exactly once per order: an order that
         already has its receipt is not issued a second one.
         """
-        from order.tasks.fiscal import generate_order_invoice
 
         try:
             order = Order.objects.get(pk=object_id)
@@ -2327,8 +2337,6 @@ class OrderAdmin(BaseModelAdmin):
             return hx_redirect(self._order_change_url(object_id))
 
         if blockers:
-            from order.tasks.fiscal import set_receipt_deferred
-
             set_receipt_deferred(order.id, True)
             messages.warning(
                 request,
@@ -2379,10 +2387,6 @@ class OrderAdmin(BaseModelAdmin):
         staff (``order.tasks.fiscal.credit_receipt_held_for_staff``), to the
         credit path.
         """
-        from order.tasks.fiscal import (
-            credit_receipt_held_for_staff,
-            issue_pending_credits,
-        )
 
         try:
             order = Order.objects.get(pk=object_id)
@@ -2503,8 +2507,6 @@ class OrderAdmin(BaseModelAdmin):
             )
             return hx_redirect(self._order_change_url(object_id))
 
-        from order.tasks.fiscal import send_invoice_to_mydata
-
         send_invoice_to_mydata.delay(order.id)
         messages.success(
             request,
@@ -2558,8 +2560,6 @@ class OrderAdmin(BaseModelAdmin):
             )
             return hx_redirect(self._order_change_url(object_id))
 
-        from order.tasks.fiscal import cancel_mydata_invoice
-
         cancel_mydata_invoice.delay(order.id)
         messages.success(
             request,
@@ -2589,7 +2589,6 @@ class OrderAdmin(BaseModelAdmin):
         the order has no carrier attached or the carrier hasn't yet
         minted a voucher.
         """
-        from django.http import HttpResponse
 
         try:
             order = Order.objects.get(pk=object_id)

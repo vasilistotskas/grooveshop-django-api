@@ -21,11 +21,14 @@ from cart.factories.item import CartItemFactory
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from country.factories import CountryFactory
 from order.enum.status import OrderStatus, PaymentStatus
+from order.models.order import Order
 from order.serializers.order import OrderCreateFromCartSerializer
 from pay_way.enum.settlement import PaySettlement
-from pay_way.factories import PayWayFactory
+from pay_way.factories import PayWayFactory, PayWayShippingExclusionFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
+from shipping.models import ShippingProvider
+from shipping_boxnow.factories import BoxNowLockerFactory
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
@@ -224,7 +227,6 @@ class TestOrderCreateSerializerValidation(APITestCase):
 
     def test_serializer_accepts_active_shipping_provider(self):
         """An active provider code passes the master-switch re-check."""
-        from shipping.models import ShippingProvider
 
         ShippingProvider.objects.filter(code="acs").update(is_active=True)
         data = self._base_data(
@@ -368,7 +370,6 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
         in ``X-Language``; before the API honoured it, every order was
         seeded ``el`` whatever language the checkout was in.
         """
-        from order.models.order import Order
 
         mock_validate_cart.return_value = {"valid": True, "errors": []}
         mock_validate_address.return_value = None
@@ -463,9 +464,6 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
         create boundary, not only in the GET pay-way list. (e.g. ops
         disabling COD at a BoxNow locker for a partner without 'pay on the
         go')."""
-        from pay_way.factories import PayWayShippingExclusionFactory
-        from shipping.models import ShippingProvider
-        from shipping_boxnow.factories import BoxNowLockerFactory
 
         boxnow = ShippingProvider.objects.get(code="boxnow")
         boxnow.is_active = True
@@ -515,7 +513,6 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
 
     def test_create_with_optional_address_extras(self):
         """floor, location_type pass through without error."""
-        from unittest.mock import patch
 
         pay_way = PayWayFactory(
             provider_code="cod",

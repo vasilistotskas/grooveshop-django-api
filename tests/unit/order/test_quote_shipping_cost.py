@@ -22,6 +22,7 @@ from country.factories import CountryFactory
 from order.checkout.quote import OrderQuoteService
 from order.exceptions import InvalidOrderDataError
 from shipping.models import ShippingProvider
+from shipping.services import ShippingService
 from tests.utils.shipping import enable_rate
 
 pytestmark = pytest.mark.django_db
@@ -98,7 +99,6 @@ def test_free_shipping_info_min_matches_carrier_at_threshold():
     30€ but the carrier still charges at 30€, the cart's "qualified"
     UI state lies to the customer.
     """
-    from shipping.services import ShippingService
 
     country = CountryFactory()
     enable_rate(

@@ -50,17 +50,20 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import override as translation_override
+lazy from weasyprint import HTML
 
 from core.store_settings import store_settings
 from core.utils.i18n import get_order_language
 from core.utils.qr import qr_svg
 from order.accounting import credit_allocation
+from order.accounting.credit_documents import credit_breakdown
 from order.accounting.movement import ReceiptMovement, movement_receipts_on
 from order.accounting.mydata.config import load_config as load_mydata_config
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.checkout.discounts import order_discount_total
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
+from order.models import CreditAllocation
 from order.models.invoice import Invoice, InvoiceCounter, MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
@@ -279,7 +282,6 @@ def _returned_before_receipt(
     each refund was allocated when it was claimed or booked
     (``order.accounting.credit_allocation``): the one figure the receipt is netted by
     and ``refunded_before_receipt`` adds up."""
-    from order.models import CreditAllocation
 
     rows = CreditAllocation.objects.counting().filter(
         order=order, moved_at__isnull=False
@@ -337,7 +339,6 @@ def _net_of(
     (``credit_documents.credit_breakdown``) so the figures add up. Rates
     left with nothing drop out. An allocation the receipt cannot hold (more
     than a rate has) is taken up to what the rate holds."""
-    from order.accounting.credit_documents import credit_breakdown
 
     held = {Decimal(r["rate"]): Decimal(r["gross"]) for r in rows}
     capped = {
@@ -634,7 +635,6 @@ def _render_pdf_bytes(context: dict[str, Any]) -> bytes:
     native GTK stack (WeasyPrint's dependency) — tests that mock the
     render step can therefore run on machines without cairo/pango.
     """
-    from weasyprint import HTML
 
     html_string = render_to_string("invoices/invoice.html", context)
     return HTML(string=html_string).write_pdf()

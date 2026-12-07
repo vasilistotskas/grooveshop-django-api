@@ -12,7 +12,9 @@ from decimal import Decimal
 import pytest
 from djmoney.money import Money
 
+from order.enum.status import PaymentStatus
 from order.factories.order import OrderFactory
+from order.serializers.order import OrderDetailSerializer
 
 pytestmark = pytest.mark.django_db
 
@@ -70,8 +72,6 @@ class TestPromotionDiscountReachesTheCharge:
         """An unpaid order owes its whole amount due. The deductions
         reduce it, the gift-card portion included, so none of it is owed
         twice and none of it is owed as zero."""
-        from order.enum.status import PaymentStatus
-        from order.serializers.order import OrderDetailSerializer
 
         order = OrderFactory(
             payment_status=PaymentStatus.PENDING,

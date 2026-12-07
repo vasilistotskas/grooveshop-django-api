@@ -19,12 +19,8 @@ notification is only ever read signed in, so it links to the account page
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from core.utils.tenant_urls import get_tenant_frontend_url
-
-if TYPE_CHECKING:
-    from order.models.order import Order
+from order.models.order import Order
 
 
 def account_order_path(order: Order) -> str:

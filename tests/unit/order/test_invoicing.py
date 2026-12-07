@@ -14,6 +14,9 @@ import threading
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.db import connection, transaction
+from django.template.defaultfilters import floatformat
+from django.template.loader import render_to_string
 from django.test import TestCase, TransactionTestCase, override_settings
 from djmoney.money import Money
 
@@ -23,6 +26,7 @@ from order.accounting.invoicing import (
     _build_context,
     _compute_vat_breakdown,
     _order_totals,
+    _persist_invoice_row,
     _render_items,
     _verification_url,
     generate_invoice,
@@ -32,6 +36,7 @@ from order.enum.status import OrderStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice, InvoiceCounter
+from order.models.item import OrderItem
 from order.models.order import Order
 from product.factories.product import ProductFactory
 from tests.utils.mydata import issuable, mydata_enabled
@@ -79,7 +84,6 @@ class InvoiceCounterConcurrencyTestCase(TransactionTestCase):
         errors: list[BaseException] = []
 
         def worker() -> None:
-            from django.db import connection
 
             try:
                 results.append(InvoiceCounter.allocate(2026))
@@ -140,7 +144,6 @@ class VatBreakdownTestCase(TestCase):
         and its ``LazyFunction`` prices are random; neither is friendly
         to arithmetic assertions. We create the row explicitly.
         """
-        from order.models.item import OrderItem
 
         return OrderItem.objects.create(
             order=order,
@@ -283,7 +286,6 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
 
         # Go through the persistence step directly: it is what picks the
         # frozen branch and hands the totals to the template.
-        from order.accounting.invoicing import _persist_invoice_row
 
         _regenerated, _breakdown, totals = _persist_invoice_row(
             order, invoice, issuing=False
@@ -324,13 +326,6 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         ``floatformat`` as ``Money``; the test above only inspected the
         dict, and the PDF renderer is mocked everywhere.
         """
-        from django.template.defaultfilters import floatformat
-        from django.template.loader import render_to_string
-
-        from order.accounting.invoicing import (
-            _build_context,
-            _persist_invoice_row,
-        )
 
         order = self._make_order()
         order.shipping_price = Money(Decimal("3.50"), "EUR")
@@ -366,12 +361,6 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
     ):
         """The distinctive title (διακριτικός τίτλος) sits under the legal
         name; a snapshot taken before the field existed prints none."""
-        from django.template.loader import render_to_string
-
-        from order.accounting.invoicing import (
-            _build_context,
-            _persist_invoice_row,
-        )
 
         order = self._make_order()
         invoice = generate_invoice(order)
@@ -450,7 +439,6 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         Pin the split: at render time there must be no transaction open
         beyond the test's own wrapper.
         """
-        from django.db import transaction
 
         order = self._make_order()
         # The TestCase wraps each test in one atomic block; anything the

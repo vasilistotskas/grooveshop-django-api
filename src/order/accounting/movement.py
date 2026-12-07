@@ -40,6 +40,9 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.store_settings import store_setting, store_settings
+from order.accounting.mydata.types import ERROR_DUPLICATE_UID
+from order.models.history import OrderHistory
+from order.models.invoice import Invoice, MyDataStatus
 from shipping.interfaces import PostalAddress
 from shipping.services import ShippingService
 from tenant.legal_identity import SELLER_SETTING_KEYS
@@ -257,8 +260,6 @@ def refused_for_its_content(
     (``mydata_unanswered_since``) AADE may hold the document as issued,
     so it is kept as issued, unless a lookup has just found nothing under
     its uid (*nothing_registered*)."""
-    from order.accounting.mydata.types import ERROR_DUPLICATE_UID
-    from order.models.invoice import MyDataStatus
 
     return (
         invoice.mydata_status == MyDataStatus.REJECTED
@@ -308,7 +309,6 @@ def receipt_movement(
 
     Raises ``ValueError`` when the pickup point's address is not known.
     """
-    from order.models.invoice import MyDataStatus
 
     today = timezone.localdate()
     if invoice.mydata_status != MyDataStatus.NOT_SENT and (
@@ -468,7 +468,6 @@ def sends_without_an_answer(invoices: Any) -> Any:
     the sweep (receipts and credit documents alike), the stamp when a
     parcel leaves (:func:`unanswered_sends`), and a receipt released from
     its cancel hold."""
-    from order.models.invoice import MyDataStatus
 
     now = timezone.now()
     no_answer_on_record = Q(
@@ -491,7 +490,6 @@ def send_in_flight(document: Any, *, at: datetime) -> bool:
     start and the store's window then, ``MyDataConfig.send_window``, and
     never moves back). The one rule, with :func:`sends_without_an_answer`
     as its query, for whether a send has ended."""
-    from order.models.invoice import MyDataStatus
 
     return (
         not document.mydata_mark
@@ -524,7 +522,6 @@ def parcel_left_unregistered(order_id: int) -> bool:
     that goes unanswered after the parcel left is stamped by
     ``service._persist_send_error``, so whichever comes second stamps it.
     Its receipt is locked first (:func:`stamp_if_left_unregistered`)."""
-    from order.models.invoice import Invoice
 
     with transaction.atomic():
         receipt = (
@@ -548,7 +545,6 @@ def stamp_if_left_unregistered(locked: Any) -> bool:
     every claim of a send (``service._persist_submission_intent``), and a
     send that goes unanswered (``service._persist_send_error``). A credit
     document carries no movement and is never stamped."""
-    from order.models.invoice import Invoice
 
     if not isinstance(locked, Invoice):
         return False
@@ -584,8 +580,6 @@ def flag_a_movement_the_receipt_does_not_cover(order: Any) -> None:
     content is built anew when it is sent again, from the voucher as it is
     then, so it is left out, as is one canceled in myDATA.
     """
-    from order.models.history import OrderHistory
-    from order.models.invoice import Invoice, MyDataStatus
 
     invoice = (
         Invoice.objects.filter(order_id=order.pk)

@@ -4,11 +4,7 @@ import json
 import logging
 from base64 import b64encode
 from decimal import Decimal
-from typing import TYPE_CHECKING
 from uuid import UUID
-
-if TYPE_CHECKING:
-    from tenant.credentials import VivaWalletCredentials
 
 import requests
 from django.core.cache import cache
@@ -22,24 +18,58 @@ from django_tenants.utils import (
     schema_context,
     tenant_context,
 )
+from djmoney.money import Money
 
 from core.cache_backend import REDIS_UNAVAILABLE
 from core.client_ip import client_ip_or_peer
+from giftcard.enum import GiftCardPurchaseStatus
+from giftcard.models import GiftCardPurchase
+from giftcard.services import GiftCardService
+from order.enum.payment_transaction import (
+    PaymentFeeSource,
+    PaymentTransactionKind,
+)
 from order.enum.status import (
     SETTLED_PAYMENT_STATUSES,
     OrderStatus,
     PaymentStatus,
 )
+from order.exceptions import (
+    PaymentStatusUnavailableError,
+    ProviderTransactionUnknownError,
+)
+from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.order import Order
+from order.models.payment_transaction import PaymentTransaction
+from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold, viva_settlement
 from order.payments.disputes import announce_chargeback
-from order.payments.payment import order_viva_codes, provider_amount
+from order.payments.payment import (
+    VIVA_DISPUTE_LOST_STATUS_ID,
+    VIVA_DISPUTE_OPEN_STATUS_IDS,
+    VIVA_DISPUTE_WON_STATUS_ID,
+    VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
+    VIVA_REFUND_TRANSACTION_TYPE_IDS,
+    VIVA_STATUS_FINISHED,
+    VivaWalletPaymentProvider,
+    alpha_currency,
+    order_viva_codes,
+    provider_amount,
+)
+from order.payments.payment_events import publish_payment_status
+from order.payments.payment_ledger import PaymentLedger
+from order.payments.payment_review import PaymentReviewService
+from order.refunds.service import RefundService
+from order.tasks.email import send_dispute_notification_email
 from order.webhooks.unbooked_payment import (
     note_event_for_unbooked_payment,
     payment_left_unbooked,
 )
+from tenant import credentials as tenant_credentials
 from tenant.celery import dispatch_on_commit
+from tenant.credentials import VivaWalletCredentials
+from tenant.models import Tenant
 
 
 def _resolve_tenant_candidates(order_code: str) -> list:
@@ -74,9 +104,6 @@ def _resolve_tenant_candidates(order_code: str) -> list:
     if not order_code:
         return []
 
-    from giftcard.models import GiftCardPurchase
-    from tenant.models import Tenant
-
     candidates = []
     for tenant in Tenant.objects.active():
         with schema_context(tenant.schema_name):
@@ -107,15 +134,9 @@ def _order_exists_on_unavailable_tenant(order_code: object) -> bool:
     if not order_code:
         return False
 
-    from tenant.models import Tenant
-
     for tenant in Tenant.objects.unavailable():
         try:
             with schema_context(tenant.schema_name):
-                from giftcard.models import (
-                    GiftCardPurchase,
-                )
-
                 if (
                     Order.objects.filter(viva_order_code_q(order_code)).exists()
                     or GiftCardPurchase.objects.filter(
@@ -238,9 +259,8 @@ def _webhook_get_rate_limit(request, *, answer_is_free: bool) -> bool:
 
 
 def _handle_verification(request):
-    from tenant.credentials import viva_wallet_credentials
 
-    creds = viva_wallet_credentials()
+    creds = tenant_credentials.viva_wallet_credentials()
     verification_key = creds["webhook_verification_key"]
 
     if _webhook_get_rate_limit(request, answer_is_free=bool(verification_key)):
@@ -282,10 +302,9 @@ def _handle_verification(request):
 def _fetch_verification_key(
     creds: VivaWalletCredentials | None = None,
 ):
-    from tenant.credentials import viva_wallet_credentials
 
     if creds is None:
-        creds = viva_wallet_credentials()
+        creds = tenant_credentials.viva_wallet_credentials()
 
     merchant_id = creds["merchant_id"]
     api_key = creds["api_key"]
@@ -334,9 +353,8 @@ def _check_source_ip(request) -> tuple[bool, str]:
     ``schema_context`` so ``live_mode`` reflects THIS tenant's Viva
     account — there is no platform-wide live/demo mode setting.
     """
-    from tenant.credentials import viva_wallet_credentials
 
-    live_mode = viva_wallet_credentials()["live_mode"]
+    live_mode = tenant_credentials.viva_wallet_credentials()["live_mode"]
     allowed_networks = (
         VIVA_WEBHOOK_IPS_PRODUCTION if live_mode else VIVA_WEBHOOK_IPS_DEMO
     )
@@ -469,7 +487,6 @@ def _verify_viva_reversal(
     verification is UNAVAILABLE, including a response with no readable
     amount.
     """
-    from order.payments.payment import VIVA_STATUS_FINISHED
 
     if not transaction_id:
         logger.error(
@@ -739,7 +756,6 @@ def _process_event_in_tenant(
     # ``GiftCardPurchase.payment_id``. Resolve them first: the same
     # verify-then-select contract applies (an unverifiable transaction
     # raises so the outer loop tries the next tenant candidate).
-    from giftcard.models import GiftCardPurchase
 
     purchase = GiftCardPurchase.objects.filter(
         payment_id=str(order_code), provider_code="viva_wallet"
@@ -825,13 +841,6 @@ def _process_gift_card_purchase_event(
     Completion itself is additionally idempotent via the purchase
     status guard in ``GiftCardService.complete_purchase``.
     """
-    from giftcard.enum import GiftCardPurchaseStatus
-    from giftcard.services import GiftCardService
-    from order.models.viva_webhook_event import VivaWebhookEvent
-    from order.payments.payment import (
-        VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
-        VIVA_REFUND_TRANSACTION_TYPE_IDS,
-    )
 
     if (
         transaction_id
@@ -1021,7 +1030,6 @@ def _gift_card_event_needs_viva(
 ) -> bool:
     """Whether the branch for *event_type_id* judges a Retrieve Transaction
     answer for *purchase* as it is now (the event carrying a transaction)."""
-    from giftcard.enum import GiftCardPurchaseStatus
 
     if event_type_id == 1796:
         return viva_settlement.event_reports_finished_payment(event_data)
@@ -1098,12 +1106,6 @@ def _handle_transaction_price_calculated(
     Returns ``OUTCOME_SKIPPED`` when the report is unusable; ``None`` when the
     fee was written, or kept for the payment row that does not exist yet.
     """
-    from djmoney.money import Money
-
-    from order.enum.payment_transaction import PaymentFeeSource
-    from order.models.viva_webhook_event import VivaWebhookEvent
-    from order.payments.payment import VivaWalletPaymentProvider, alpha_currency
-    from order.payments.payment_ledger import PaymentLedger
 
     if not transaction_id:
         logger.error(
@@ -1161,7 +1163,6 @@ def _handle_transaction_price_calculated(
 
 
 def _handle_payment_failed(order, event_data, transaction_id, *, reported=None):
-    from order.models.viva_webhook_event import VivaWebhookEvent
 
     logger.info(
         "Viva Wallet payment failed for order %s",
@@ -1214,8 +1215,6 @@ def _handle_payment_failed(order, event_data, transaction_id, *, reported=None):
         },
     )
 
-    from order.payments.payment_events import publish_payment_status
-
     publish_payment_status(order)
 
 
@@ -1251,15 +1250,6 @@ def _handle_reversal_created(
     Returns ``OUTCOME_SKIPPED`` when the event changed nothing, so the
     audit row says so; ``None`` when a refund was booked.
     """
-    from djmoney.money import Money
-
-    from order.models.viva_webhook_event import VivaWebhookEvent
-    from order.payments.payment import (
-        VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
-        VIVA_REFUND_TRANSACTION_TYPE_IDS,
-    )
-    from order.payments.payment_ledger import PaymentLedger
-    from order.refunds.service import RefundService
 
     logger.info(
         "Viva Wallet reversal created for order %s",
@@ -1352,8 +1342,6 @@ def _handle_reversal_created(
         return None
     held = PaymentLedger.held(order)
     if held <= 0:
-        from order.lifecycle.service import OrderLifecycleService
-
         OrderLifecycleService.cancel_order(
             order,
             reason="Canceled: its payment was refunded before it was confirmed",
@@ -1361,9 +1349,6 @@ def _handle_reversal_created(
             customer_initiated=False,
         )
     else:
-        from order.payments.payment import VivaWalletPaymentProvider
-        from order.payments.payment_review import PaymentReviewService
-
         PaymentReviewService.flag_payment_mismatch(
             order,
             payment_id=charge.provider_reference,
@@ -1394,8 +1379,6 @@ def _viva_charge_for(
     the id of the event asking (the refund's or the dispute's), which keys
     the one note a payment the ledger never held gets.
     """
-    from order.payments.payment import VivaWalletPaymentProvider
-    from order.payments.payment_ledger import PaymentLedger
 
     if not payment_id:
         return None
@@ -1456,9 +1439,6 @@ def _record_viva_chargeback(order, charge, amount):
     Returns ``OUTCOME_SKIPPED`` when it was already recorded or announced,
     ``None`` when it was booked or announced now.
     """
-    from order.models.viva_webhook_event import VivaWebhookEvent
-    from order.payments.payment import VivaWalletPaymentProvider
-    from order.payments.payment_ledger import PaymentLedger
 
     reference = charge.provider_reference
     if (order.metadata or {}).get("dispute_resolved_id") == reference:
@@ -1504,10 +1484,6 @@ VIVA_ACCOUNT_TRANSACTION_CREATED = 2054
 def _tenants_holding_sale(tenants, sale_id: str) -> list:
     """The *tenants* whose ledger holds a Viva CHARGE for *sale_id*, or
     whose order was paid by that transaction."""
-    from giftcard.models import GiftCardPurchase
-    from order.enum.payment_transaction import PaymentTransactionKind
-    from order.models.payment_transaction import PaymentTransaction
-    from order.payments.payment import VivaWalletPaymentProvider
 
     holders = []
     for tenant in tenants:
@@ -1541,7 +1517,6 @@ def _tenants_holding_sale(tenants, sale_id: str) -> list:
 def _sale_exists_on_unavailable_tenant(sale_id: str) -> bool:
     """True when the sale is a payment of a suspended or inactive tenant:
     "come back later", not "this means nothing here"."""
-    from tenant.models import Tenant
 
     return bool(_tenants_holding_sale(Tenant.objects.unavailable(), sale_id))
 
@@ -1557,7 +1532,6 @@ def _resolve_tenant_candidates_for_sale(sale_id: str) -> list:
     the ledger, so this is database lookups only; the Retrieve Transaction
     call that follows is still what authenticates the event.
     """
-    from tenant.models import Tenant
 
     return _tenants_holding_sale(Tenant.objects.active(), sale_id)
 
@@ -1616,14 +1590,6 @@ def _process_dispute_event_in_tenant(
     verification answers 500 with nothing written so the candidate loop moves
     on, and the audit row is written last.
     """
-    from djmoney.money import Money
-
-    from order.models.viva_webhook_event import VivaWebhookEvent
-    from order.payments.payment import (
-        VIVA_DISPUTE_LOST_STATUS_ID,
-        VIVA_DISPUTE_OPEN_STATUS_IDS,
-        VIVA_DISPUTE_WON_STATUS_ID,
-    )
 
     def processed() -> bool:
         return bool(
@@ -1739,7 +1705,6 @@ def _process_dispute_event_in_tenant(
 def _viva_gift_card_purchase_for(order_code, sale_id: str):
     """The gift-card purchase paid by Viva sale *sale_id* under *order_code*
     (locked), or ``None`` when it is none of this store's purchases."""
-    from giftcard.models import GiftCardPurchase
 
     return (
         GiftCardPurchase.objects.select_for_update()
@@ -1760,12 +1725,6 @@ def _follow_gift_card_dispute(purchase, raw_status: str, sale_id: str) -> str:
     voided and what was spent is recorded. Won, or any other status: nothing.
     Returns the ``VivaWebhookEvent`` outcome.
     """
-    from giftcard.services import GiftCardService
-    from order.models.viva_webhook_event import VivaWebhookEvent
-    from order.payments.payment import (
-        VIVA_DISPUTE_LOST_STATUS_ID,
-        VIVA_DISPUTE_OPEN_STATUS_IDS,
-    )
 
     if raw_status in VIVA_DISPUTE_OPEN_STATUS_IDS:
         told = GiftCardService.alert_purchase_disputed(purchase, sale_id)
@@ -1783,9 +1742,6 @@ def _note_viva_dispute_opened(order, dispute_id: str, raw_status: str):
     """Flag *order* as disputed and tell staff, once per dispute. The flag
     is what refuses a refund while the dispute is open
     (``PaymentLedger.dispute_open``)."""
-    from order.models.viva_webhook_event import VivaWebhookEvent
-    from order.payments.payment import VivaWalletPaymentProvider
-    from order.tasks.email import send_dispute_notification_email
 
     metadata = dict(order.metadata or {})
     announced = (
@@ -1815,7 +1771,6 @@ def _note_viva_dispute_opened(order, dispute_id: str, raw_status: str):
 
 def _note_viva_dispute_won(order, dispute_id: str):
     """Clear the dispute flag and note it, once per dispute."""
-    from order.models.viva_webhook_event import VivaWebhookEvent
 
     metadata = dict(order.metadata or {})
     if metadata.get("dispute_resolved_id") == dispute_id:
@@ -1852,15 +1807,6 @@ def _read_reversal(order, event_data, transaction_id):
     shape of a Viva transaction id (a GUID). A parent Viva does not know is
     a payment of nobody's: it is not read, and the handler skips the event
     rather than answer 500 for a retry that cannot succeed."""
-    from order.exceptions import (
-        PaymentStatusUnavailableError,
-        ProviderTransactionUnknownError,
-    )
-    from order.payments.payment import (
-        VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
-        VIVA_REFUND_TRANSACTION_TYPE_IDS,
-        VivaWalletPaymentProvider,
-    )
 
     read = _read_event_transaction(order, event_data, transaction_id)
     parent_id = str(event_data.get("ParentId") or "")

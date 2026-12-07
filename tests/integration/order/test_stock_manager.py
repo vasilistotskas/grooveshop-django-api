@@ -1,16 +1,22 @@
+import threading
+import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.db import connection, transaction
 from django.utils import timezone
 
 from order.exceptions import (
     InsufficientStockError,
     ProductNotFoundError,
+    StockReservationError,
 )
+from order.factories import OrderFactory
 from order.inventory.stock import StockManager
 from order.models import StockLog, StockReservation
 from product.factories import ProductFactory
+from product.models.product import Product
 from user.factories import UserAccountFactory
 
 
@@ -336,10 +342,6 @@ class TestStockManagerReserveStock:
         Requires transaction=True so threads (which use separate DB connections)
         can see the product created in the main thread.
         """
-        import threading
-        import uuid
-
-        from django.db import connection
 
         product = ProductFactory(stock=100)
         test_id = uuid.uuid4().hex[:8]
@@ -496,7 +498,6 @@ class TestStockManagerReleaseReservation:
 
     def test_release_reservation_not_found(self):
         """Test that StockReservationError is raised for non-existent reservation."""
-        from order.exceptions import StockReservationError
 
         non_existent_id = 99999
 
@@ -508,7 +509,6 @@ class TestStockManagerReleaseReservation:
 
     def test_release_reservation_already_consumed(self):
         """Test that StockReservationError is raised for already consumed reservation."""
-        from order.exceptions import StockReservationError
 
         product = ProductFactory(stock=100)
 
@@ -609,7 +609,6 @@ class TestStockManagerReleaseReservation:
 
     def test_release_reservation_multiple_times_fails(self):
         """Test that releasing the same reservation multiple times fails."""
-        from order.exceptions import StockReservationError
 
         product = ProductFactory(stock=100)
 
@@ -687,7 +686,6 @@ class TestStockManagerConvertReservationToSale:
     def setup_method(self):
         """Set up test data for each test method."""
         # Patch the TTL to ensure reservations don't expire during slow test executions
-        from unittest.mock import patch
 
         self.patcher = patch(
             "order.inventory.stock.StockManager.get_reservation_ttl_minutes",
@@ -701,7 +699,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_success(self):
         """Test successful conversion of reservation to sale."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         user = UserAccountFactory()
@@ -735,7 +732,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_decrements_stock(self):
         """Test that conversion decrements product stock correctly."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=50)
 
@@ -760,7 +756,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_creates_audit_log(self):
         """Test that conversion creates a StockLog entry with DECREMENT type."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         session_id = "cart-uuid-456"
@@ -798,7 +793,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_links_to_order(self):
         """Test that reservation is linked to the order."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -826,8 +820,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_not_found(self):
         """Test that StockReservationError is raised for non-existent reservation."""
-        from order.exceptions import StockReservationError
-        from order.factories import OrderFactory
 
         order = OrderFactory(num_order_items=0)
         non_existent_id = 99999
@@ -842,8 +834,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_already_consumed(self):
         """Test that StockReservationError is raised for already consumed reservation."""
-        from order.exceptions import StockReservationError
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -874,8 +864,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_expired_reservation(self):
         """Test that StockReservationError is raised for expired reservation."""
-        from order.exceptions import StockReservationError
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -902,7 +890,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_insufficient_stock(self):
         """Test that InsufficientStockError is raised if stock was manually reduced."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -932,7 +919,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_with_user(self):
         """Test conversion for reservation made by authenticated user."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         user = UserAccountFactory()
@@ -960,7 +946,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_guest_user(self):
         """Test conversion for reservation made by guest user."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -987,7 +972,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_atomicity(self):
         """Test that conversion is atomic - all changes or none."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -1035,7 +1019,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_updates_timestamp(self):
         """Test that conversion updates the reservation's updated_at timestamp."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -1077,7 +1060,6 @@ class TestStockManagerConvertReservationToSale:
         self, initial_stock, quantity
     ):
         """Test conversion with various stock and quantity combinations."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=initial_stock)
 
@@ -1108,7 +1090,6 @@ class TestStockManagerConvertReservationToSale:
         self,
     ):
         """Test converting multiple reservations for the same product."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -1156,7 +1137,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_uses_select_for_update(self):
         """Test that convert_reservation_to_sale uses SELECT FOR UPDATE for atomicity."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -1183,7 +1163,6 @@ class TestStockManagerConvertReservationToSale:
 
     def test_convert_reservation_to_sale_stock_log_accuracy(self):
         """Test that StockLog records accurate before/after stock values."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=75)
 
@@ -1221,7 +1200,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_success(self):
         """Test successful direct stock decrement."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -1243,7 +1221,6 @@ class TestStockManagerDecrementStock:
     ):
         """With respect_reservations=True the checkout fallback must not
         oversell against inventory another session has reserved (G0284)."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=5)
         order = OrderFactory(num_order_items=0)
@@ -1273,7 +1250,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_creates_audit_log(self):
         """Test that stock decrement creates a StockLog entry."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -1302,7 +1278,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_insufficient_stock(self):
         """Test that InsufficientStockError is raised when stock is insufficient."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=10)
         order = OrderFactory(num_order_items=0)
@@ -1326,7 +1301,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_product_not_found(self):
         """Test that ProductNotFoundError is raised for non-existent product."""
-        from order.factories import OrderFactory
 
         order = OrderFactory(num_order_items=0)
         non_existent_id = 99999
@@ -1343,7 +1317,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_invalid_quantity_zero(self):
         """Test that ValueError is raised for zero quantity."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -1364,7 +1337,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_invalid_quantity_negative(self):
         """Test that ValueError is raised for negative quantity."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -1385,7 +1357,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_exact_stock_amount(self):
         """Test decrementing stock by exact available amount."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=50)
         order = OrderFactory(num_order_items=0)
@@ -1404,9 +1375,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_atomicity_with_transaction_rollback(self):
         """Test that stock decrement is atomic and rolls back on error."""
-        from django.db import transaction
-
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -1438,7 +1406,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_default_reason(self):
         """Test that default reason is used when not provided."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -1456,7 +1423,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_custom_reason(self):
         """Test that custom reason is recorded in audit log."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -1478,7 +1444,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_multiple_times(self):
         """Test multiple sequential stock decrements."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order1 = OrderFactory(num_order_items=0)
@@ -1531,7 +1496,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_uses_select_for_update(self):
         """Test that decrement_stock uses SELECT FOR UPDATE for atomicity."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -1563,7 +1527,6 @@ class TestStockManagerDecrementStock:
         self, initial_stock, quantity, expected_final
     ):
         """Test stock decrement with various stock and quantity combinations."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=initial_stock)
         order = OrderFactory(num_order_items=0)
@@ -1599,7 +1562,6 @@ class TestStockManagerDecrementStock:
     )
     def test_decrement_stock_insufficient_various_cases(self, stock, quantity):
         """Test insufficient stock error with various combinations."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=stock)
         order = OrderFactory(num_order_items=0)
@@ -1621,7 +1583,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_log_has_correct_order_reference(self):
         """Test that StockLog correctly references the order."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -1642,8 +1603,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_updates_product_timestamp(self):
         """Test that decrementing stock updates the product's updated_at timestamp."""
-        from order.factories import OrderFactory
-        from product.models.product import Product
 
         product = ProductFactory(stock=100)
         original_updated_at = timezone.now() - timedelta(hours=1)
@@ -1664,7 +1623,6 @@ class TestStockManagerDecrementStock:
 
     def test_decrement_stock_no_user_context(self):
         """Test that decrement_stock logs with no user (performed_by=None)."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
         order = OrderFactory(num_order_items=0)
@@ -2021,7 +1979,6 @@ class TestStockManagerCleanupExpiredReservations:
         Uses explicit expires_at values relative to now, independent of
         the TTL configuration, to ensure deterministic behavior.
         """
-        import uuid
 
         product = ProductFactory(stock=100)
         unique_id = uuid.uuid4().hex[:8]
@@ -2081,7 +2038,6 @@ class TestStockManagerIncrementStock:
 
     def test_increment_stock_success(self):
         """Test successful stock increment."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=50)
         order = OrderFactory(num_order_items=0)
@@ -2100,7 +2056,6 @@ class TestStockManagerIncrementStock:
 
     def test_increment_stock_creates_audit_log(self):
         """Test that stock increment creates a StockLog entry."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=50)
         order = OrderFactory(num_order_items=0)
@@ -2129,7 +2084,6 @@ class TestStockManagerIncrementStock:
 
     def test_increment_stock_product_not_found(self):
         """Test that ProductNotFoundError is raised for non-existent product."""
-        from order.factories import OrderFactory
 
         order = OrderFactory(num_order_items=0)
         non_existent_id = 99999
@@ -2330,7 +2284,6 @@ class TestStockManagerGetAvailableStock:
 
     def test_get_available_stock_after_conversion_to_sale(self):
         """Test available stock after converting reservation to sale."""
-        from order.factories import OrderFactory
 
         product = ProductFactory(stock=100)
 
@@ -2465,7 +2418,6 @@ class TestStockManagerGetAvailableStock:
         """
         Test that get_available_stock is consistent with reserve_stock validation.
         """
-        import uuid
 
         test_id = uuid.uuid4().hex[:8]
         product = ProductFactory(stock=100)

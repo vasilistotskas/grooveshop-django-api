@@ -13,6 +13,7 @@ canceled in myDATA, not credited.
 from __future__ import annotations
 
 import threading
+from contextlib import nullcontext
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
@@ -22,25 +23,47 @@ import pytest
 from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages.storage.fallback import FallbackStorage
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import F
+from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.utils import timezone, translation
+from django.utils.translation import override
 from djmoney.money import Money
+from extra_settings.models import Setting
+from kombu.exceptions import OperationalError
 
-from order.accounting.invoicing import receipt_issuable
+from order.accounting.invoicing import (
+    ReceiptNotIssuable,
+    _build_context,
+    _persist_invoice_row,
+    generate_invoice,
+    receipt_issuable,
+)
 from order.accounting.movement import (
     ReceiptMovement,
+    flag_a_movement_the_receipt_does_not_cover,
+    loading_address,
     parcel_left_unregistered,
     receipt_movement,
     unanswered_sends,
 )
 from order.accounting.mydata.exceptions import (
     MyDataAuthError,
+    MyDataDuplicateError,
     MyDataSendInFlight,
     MyDataTransportError,
 )
-from order.accounting.mydata.service import MarkLookup
+from order.accounting.mydata.parser import ResponseRow, TransmittedDoc
+from order.accounting.mydata.service import (
+    MarkLookup,
+    _persist_recovered_mark,
+    _persist_send_error,
+    _persist_success,
+    look_up_mark,
+    submit_document,
+)
 from order.accounting.mydata.types import (
     ERROR_DUPLICATE_UID,
     ERROR_MARK_NOT_FOUND,
@@ -54,15 +77,19 @@ from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.tracking import add_tracking_info
+from order.models import RetailCredit
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
+from order.models.retail_credit import CreditReason
 from order.tasks.fiscal import (
+    _credit_receipt_instead,
     generate_order_invoice,
     issue_pending_credits,
     issue_receipt_for_pickup,
     retry_receipts_with_mydata,
     send_credit_to_mydata,
+    send_invoice_email,
     send_invoice_to_mydata,
     settle_canceled_receipt,
 )
@@ -74,7 +101,10 @@ from shipping.exceptions import CarrierError, CarrierUnavailableError
 from shipping.interfaces import PickupPointUnknown
 from shipping.models import ShippingProvider
 from shipping_acs.factories import AcsShipmentFactory, AcsStationFactory
+from shipping_acs.models import AcsShipment
+from shipping_acs.services import AcsService
 from shipping_boxnow.factories import BoxNowLockerFactory, BoxNowShipmentFactory
+from tenant.models import DeferredDispatch
 from tests.utils.concurrency import in_thread, wait_for_a_blocked_backend
 from tests.utils.mydata import ISSUER_VAT, FakeAade, mydata_enabled
 from tests.utils.orders import courier_cash_order
@@ -110,7 +140,6 @@ SELLER = {"INVOICE_SELLER_NAME": "Κατάστημα ΑΕ"}
 def dispatch_point():
     """The store's dispatch point and its seller's details, written as its
     setting rows."""
-    from extra_settings.models import Setting
 
     for name, value in (LOADING | SELLER).items():
         Setting.objects.update_or_create(
@@ -255,10 +284,6 @@ class TestTheReceiptCarriesTheMovement:
     def test_the_registered_pdf_prints_the_movement(
         self, django_capture_on_commit_callbacks
     ):
-        from django.template.loader import render_to_string
-        from django.utils.translation import override
-
-        from order.accounting.invoicing import _build_context
 
         order = _acs_order()
         with mydata_enabled(), FakeAade():
@@ -440,7 +465,6 @@ class TestIssuedWhenTheShipmentIsLive:
         """Where every carrier path records a live voucher or parcel. The
         carrier saves the voucher on its own locked shipment row, so the
         order's cached shipment is stale: what decides is the stored row."""
-        from shipping_acs.models import AcsShipment
 
         order = _acs_order(voucher=False)
         assert not order.acs_shipment.voucher_no
@@ -479,7 +503,6 @@ class TestIssuedWhenTheShipmentIsLive:
     ):
         """Staff typed a tracking number before ACS held the parcel; the
         voucher recorded after it is still the carrier taking the parcel."""
-        from shipping_acs.models import AcsShipment
 
         order = _acs_order(voucher=False)
         with (
@@ -506,7 +529,6 @@ class TestIssuedWhenTheShipmentIsLive:
         """Staff typed the voucher's own number before the voucher was
         adopted: recording it changes no value, and the carrier now holds
         the parcel all the same."""
-        from shipping_acs.models import AcsShipment
 
         order = _acs_order(voucher=False)
         with (
@@ -550,7 +572,6 @@ class TestIssuedWhenTheShipmentIsLive:
         is created as before, with nothing sent to AADE before it returns:
         the receipt is issued after its commit (``ready=True``, the store
         that does issue, with its dispatch point set), or not at all."""
-        from shipping_acs.services import AcsService
 
         order = _acs_order(voucher=False)
         client = MagicMock()
@@ -598,11 +619,6 @@ def _unanswered_plain(order, *, stopped: bool = False):
     was cleared before its first send: that send went out plain, and
     unanswered, or, with *stopped*, its worker stopped mid-request (left
     SUBMITTED with no code). Returns the receipt and the payload sent."""
-    from contextlib import nullcontext
-
-    from extra_settings.models import Setting
-
-    from order.accounting.invoicing import generate_invoice
 
     payloads = []
 
@@ -885,7 +901,6 @@ def _staff_cancel(
     """A staff cancel; the courier's answer is recorded after it commits,
     and settles the receipt then (``order_shipment_cancel_answered``).
     ``settle=False`` leaves the settling to a worker the test runs itself."""
-    from contextlib import nullcontext
 
     with (
         patch("shipping.services.ShippingService.cancel_shipment", **courier),
@@ -904,7 +919,6 @@ class TestCanceledBeforeThePickup:
     def test_the_receipt_is_canceled_in_mydata_and_not_credited(
         self, django_capture_on_commit_callbacks
     ):
-        from order.models import RetailCredit
 
         with mydata_enabled(), FakeAade() as aade:
             order, invoice = _registered_cod_receipt(
@@ -1001,8 +1015,6 @@ class TestCanceledBeforeThePickup:
     ):
         """Money went back before the pickup: the receipt was used, so the
         rest of it goes the credit path."""
-        from order.models import RetailCredit
-        from order.models.retail_credit import CreditReason
 
         with mydata_enabled(), FakeAade() as aade:
             order, invoice = _registered_cod_receipt(
@@ -1182,7 +1194,6 @@ class TestCanceledBeforeThePickup:
 def _deferred_on_commit(func, using=None, robust=False):
     """Django's own ``transaction.on_commit``: ``tests/conftest.py`` runs
     commit hooks at once, and these tests need what happens before them."""
-    from django.db import transaction
 
     transaction.get_connection(using).on_commit(func, robust)
 
@@ -1197,8 +1208,6 @@ class TestWhatHappensBetweenTwoSteps:
     ):
         """No credit can be created for it, and no email sent, between the
         cancel and its commit hooks: the hold is in the cancel itself."""
-        from order.models import RetailCredit
-        from order.tasks.fiscal import send_invoice_email
 
         with mydata_enabled(), FakeAade() as aade:
             order, invoice = _registered_cod_receipt(
@@ -1230,7 +1239,6 @@ class TestWhatHappensBetweenTwoSteps:
     ):
         """The email task reads the receipt when it runs: a movement receipt
         whose parcel has not left is not sent, whoever queued the email."""
-        from order.tasks.fiscal import send_invoice_email
 
         with mydata_enabled(), FakeAade():
             invoice = _issue(_acs_order(), django_capture_on_commit_callbacks)
@@ -1291,10 +1299,6 @@ class TestWhatHappensBetweenTwoSteps:
     def test_an_order_canceled_since_it_was_read_gets_no_receipt(self):
         """The issuing task read the order before the cancel committed; the
         locked row decides."""
-        from order.accounting.invoicing import (
-            ReceiptNotIssuable,
-            generate_invoice,
-        )
 
         order = _acs_order()
         type(order).objects.filter(pk=order.pk).update(
@@ -1311,7 +1315,6 @@ class TestWhatHappensBetweenTwoSteps:
     ):
         """A late retry holding the row as it was before the MARK: it sends
         nothing, and the registered row stays as it is."""
-        from order.accounting.mydata.service import submit_document
 
         with mydata_enabled(), FakeAade() as aade:
             invoice = _issue(_acs_order(), django_capture_on_commit_callbacks)
@@ -1332,7 +1335,6 @@ class TestWhatHappensBetweenTwoSteps:
     ):
         """Two senders in flight: the other registers it while this one
         waits, and AADE answers this one with error 228."""
-        from order.accounting.mydata.service import submit_document
 
         order = _acs_order()
         with mydata_enabled(), FakeAade():
@@ -1707,7 +1709,6 @@ class TestCodeRabbitReview:
     ):
         """The regeneration read the row before the cancel set it aside; it
         writes back only what rendering owns."""
-        from order.accounting.invoicing import _persist_invoice_row
 
         order, invoice = _registered_cod_receipt_in(
             django_capture_on_commit_callbacks
@@ -1792,7 +1793,6 @@ class TestCodeRabbitReview:
     def test_an_answer_that_is_not_a_requested_doc_concludes_nothing(
         self, django_capture_on_commit_callbacks
     ):
-        from order.accounting.mydata.service import look_up_mark
 
         invoice = _unanswered(_acs_order(), django_capture_on_commit_callbacks)
         with (
@@ -1829,8 +1829,6 @@ class TestCodeRabbitReview:
                 "order.accounting.mydata.client.MyDataClient.send_invoices",
                 side_effect=another_sender_writes,
             ):
-                from order.accounting.mydata.service import submit_document
-
                 _stalled(invoice)
                 submit_document(Invoice.objects.get(pk=invoice.pk))
 
@@ -1842,11 +1840,6 @@ class TestCodeRabbitReview:
     def test_a_canceled_receipt_stays_canceled_when_a_late_answer_lands(
         self, django_capture_on_commit_callbacks
     ):
-        from order.accounting.mydata.parser import ResponseRow, TransmittedDoc
-        from order.accounting.mydata.service import (
-            _persist_recovered_mark,
-            _persist_success,
-        )
 
         _order, invoice = _registered_cod_receipt_in(
             django_capture_on_commit_callbacks
@@ -1878,7 +1871,6 @@ class TestCodeRabbitReview:
         """Its worker stopped before the PDF and the send: nothing reached
         AADE, so the sweep renders and sends it, and its registration
         cancels it in myDATA."""
-        from order.accounting.invoicing import generate_invoice
 
         order = _cod_order()
         with (
@@ -1933,7 +1925,6 @@ class TestCodeRabbitReview:
         """The settle read the receipt before its MARK; the registration saw
         the hold and left the email to the release, which reads the MARK
         as it is now."""
-        from order.tasks.fiscal import _credit_receipt_instead
 
         order, invoice = _registered_cod_receipt_in(
             django_capture_on_commit_callbacks
@@ -1948,7 +1939,6 @@ class TestCodeRabbitReview:
             _credit_receipt_instead(order, before_its_mark, "a reason")
 
         queued = [call.args[0] for call in dispatch.call_args_list]
-        from order.tasks.fiscal import send_invoice_email
 
         assert send_invoice_email in queued
 
@@ -1971,10 +1961,6 @@ class TestCodeRabbitReview:
     def test_the_registered_pdf_lists_the_goods_moved(
         self, django_capture_on_commit_callbacks
     ):
-        from django.template.loader import render_to_string
-        from django.utils.translation import override
-
-        from order.accounting.invoicing import _build_context
 
         order = _acs_order()
         item = order.items.get()
@@ -2066,7 +2052,6 @@ class TestCodeRabbitSecondReview:
     def test_a_failed_re_render_keeps_the_row_and_its_file(
         self, django_capture_on_commit_callbacks
     ):
-        from order.accounting.invoicing import generate_invoice
 
         order, invoice = _registered_cod_receipt_in(
             django_capture_on_commit_callbacks
@@ -2092,7 +2077,6 @@ class TestCodeRabbitSecondReview:
         """The old file is gone once the new one is written: a write that
         fails must not leave the row naming it, or nothing renders it
         again (``has_document`` would still say yes)."""
-        from order.accounting.invoicing import generate_invoice
 
         order, invoice = _registered_cod_receipt_in(
             django_capture_on_commit_callbacks
@@ -2117,7 +2101,6 @@ class TestCodeRabbitSecondReview:
     ):
         """Between the MARK and its re-render the stored PDF has no MARK:
         nothing may hand it to the customer as the registered receipt."""
-        from order.accounting.mydata.service import submit_document
 
         order = _acs_order()
         invoice = _unanswered(order, django_capture_on_commit_callbacks)
@@ -2162,7 +2145,6 @@ class TestCodeRabbitSecondReview:
     ):
         """It began before the MARK and would print none: the
         registration's own render stores the receipt."""
-        from order.accounting.invoicing import generate_invoice
 
         order = _acs_order()
         invoice = _unanswered(order, django_capture_on_commit_callbacks)
@@ -2187,7 +2169,6 @@ class TestCodeRabbitSecondReview:
     def test_a_listed_document_without_a_uid_concludes_nothing(
         self, django_capture_on_commit_callbacks
     ):
-        from order.accounting.mydata.service import look_up_mark
 
         invoice = _unanswered(_acs_order(), django_capture_on_commit_callbacks)
         with (
@@ -2206,7 +2187,6 @@ class TestCodeRabbitSecondReview:
         """The row holds a block redated after an ABSENT lookup while an
         earlier send, dated yesterday, was registered: the recovery keeps
         what AADE holds."""
-        from order.accounting.mydata.service import look_up_mark
 
         invoice = _unanswered(_acs_order(), django_capture_on_commit_callbacks)
         yesterday = timezone.localdate() - timedelta(days=1)
@@ -2266,7 +2246,6 @@ class TestCodeRabbitSecondReview:
     ):
         """Its worker stopped before the send, and the courier could not
         stop the parcel: released from the hold, it is sent at once."""
-        from order.accounting.invoicing import generate_invoice
 
         order = _cod_order()
         with (
@@ -2347,7 +2326,6 @@ class TestCodeRabbitSecondReview:
         """AADE refused the receipt with movement for its content, and the
         store cleared its dispatch point before staff sent it again: the
         registered receipt is plain, and so is the row the PDF prints."""
-        from extra_settings.models import Setting
 
         refusal = (
             b'<?xml version="1.0" encoding="UTF-8"?><ResponseDoc><response>'
@@ -2555,8 +2533,6 @@ class TestCodeRabbitSecondReview:
         """AADE answers the resend with 228, that it holds the document:
         no send of it is undecided, whether or not its MARK can be read
         back yet."""
-        from order.accounting.mydata.exceptions import MyDataDuplicateError
-        from order.accounting.mydata.service import submit_document
 
         invoice = _unanswered(_acs_order(), django_capture_on_commit_callbacks)
         assert invoice.mydata_unanswered_since is not None
@@ -2625,7 +2601,6 @@ class TestCodeRabbitSecondReview:
         """Send A's answer is lost after send B began: A is recorded as
         undecided from A's own start, and B, still in flight, keeps its
         outcome and is not stamped."""
-        from order.accounting.mydata.service import _persist_send_error
 
         order = _acs_order()
         invoice = _unanswered(order, django_capture_on_commit_callbacks)
@@ -2656,7 +2631,6 @@ class TestCodeRabbitSecondReview:
         """Lookup A finds nothing, but before A claims the row send B
         begins and loses its answer. A's verdict was about the earlier
         send, not B's: B stays undecided, and A looks again."""
-        from order.accounting.mydata.service import submit_document
 
         order = _acs_order()
         invoice = _unanswered(order, django_capture_on_commit_callbacks)
@@ -2750,7 +2724,6 @@ class TestCodeRabbitSecondReview:
         after AADE's listing is read, so a listing without it does not
         decide it, and a resend refused for the credentials leaves it
         undecided."""
-        from order.accounting.mydata.service import submit_document
 
         invoice = _unanswered(_acs_order(), django_capture_on_commit_callbacks)
         with (
@@ -2777,7 +2750,6 @@ class TestCodeRabbitSecondReview:
         send is undecided, and the store cleared its dispatch point since:
         the next resend is still the document as issued, never a new or a
         plain one, until a lookup decides the first send."""
-        from extra_settings.models import Setting
 
         refusal = (
             b'<?xml version="1.0" encoding="UTF-8"?><ResponseDoc><response>'
@@ -2826,7 +2798,6 @@ class TestCodeRabbitSecondReview:
         """Send B was refused for the credentials and the parcel left; then
         send A's answer is lost. A is undecided and no send is in flight, so
         the receipt is stamped even though B owns the row's outcome."""
-        from order.accounting.mydata.service import _persist_send_error
 
         order = _acs_order()
         invoice = _unanswered(order, django_capture_on_commit_callbacks)
@@ -2852,10 +2823,6 @@ class TestCodeRabbitSecondReview:
     ):
         """One AADE environment and seller VAT per attempt: the lookup
         before the resend is asked with the ones the resend goes with."""
-        from order.accounting.mydata.service import (
-            look_up_mark,
-            submit_document,
-        )
 
         invoice = _unanswered(_acs_order(), django_capture_on_commit_callbacks)
         with (
@@ -2905,7 +2872,6 @@ class TestCodeRabbitSecondReview:
         until 38 minutes from now; the store's timeout is shorter now. Its
         own deadline still holds: a listing without it decides nothing, and
         a resend never moves the deadline back."""
-        from order.accounting.mydata.service import submit_document
 
         invoice = _unanswered(_acs_order(), django_capture_on_commit_callbacks)
         claimed_until = timezone.now() + timedelta(minutes=38)
@@ -2935,7 +2901,6 @@ class TestCodeRabbitSecondReview:
     ):
         """Another worker claimed the receipt a moment ago and its send has
         no answer yet: nothing is sent over it before its deadline."""
-        from order.accounting.mydata.service import submit_document
 
         invoice = _unanswered(_acs_order(), django_capture_on_commit_callbacks)
         Invoice.objects.filter(pk=invoice.pk).update(mydata_error_code="")
@@ -2960,7 +2925,6 @@ class TestCodeRabbitSecondReview:
         """Another worker claims the receipt while this one looks its MARK
         up: this one reads the row again and sends nothing over the send
         still running."""
-        from order.accounting.mydata.service import submit_document
 
         invoice = _unanswered(_acs_order(), django_capture_on_commit_callbacks)
         _untouched_for_a_while(invoice)
@@ -2995,7 +2959,6 @@ class TestCodeRabbitSecondReview:
         """The worker sending a credit document stopped mid-request: its
         retries would all end before the send's deadline, so the sweep
         takes it up once the deadline passed, as it does a receipt."""
-        from order.models import RetailCredit
 
         with mydata_enabled(), FakeAade():
             order, _invoice = _registered_cod_receipt(
@@ -3280,7 +3243,6 @@ class TestWhatAadesSandboxSaid:
         """AADE requires the issuer's name and address on a movement
         document (error 204): without them nothing is sent, and staff are
         told (a BUILD refusal)."""
-        from extra_settings.models import Setting
 
         Setting.objects.filter(name="INVOICE_SELLER_NAME").update(
             value_string=""
@@ -3296,9 +3258,6 @@ class TestWhatAadesSandboxSaid:
         """It is also the issuer's address, whose number AADE requires
         (error 204): until it is set the receipt stays plain, at SHIPPED,
         and the dashboard asks for it."""
-        from extra_settings.models import Setting
-
-        from order.accounting.movement import loading_address
 
         Setting.objects.filter(name="MYDATA_LOADING_NUMBER").update(
             value_string=""
@@ -3480,9 +3439,6 @@ class TestCodeRabbitThirdReview:
     ):
         """Two regenerations share the MARK; the slower one, rendered from
         the older snapshot, must not replace the newer one's PDF."""
-        from django.core.files.base import ContentFile
-
-        from order.accounting.invoicing import generate_invoice
 
         order, invoice = _registered_cod_receipt_in(
             django_capture_on_commit_callbacks
@@ -3545,9 +3501,6 @@ class TestCodeRabbitThirdReview:
     ):
         """The new voucher names a pickup point the catalogue lacks: staff
         are told it could not be compared, the receipt is left as it is."""
-        from order.accounting.movement import (
-            flag_a_movement_the_receipt_does_not_cover,
-        )
 
         order, invoice = _registered_cod_receipt_in(
             django_capture_on_commit_callbacks
@@ -3621,9 +3574,6 @@ class TestCodeRabbitThirdReview:
     ):
         """Each settle it cannot publish is kept for later, and the sweep
         goes on to the next instead of stopping at the first."""
-        from kombu.exceptions import OperationalError
-
-        from tenant.models import DeferredDispatch
 
         held = []
         with mydata_enabled(), FakeAade():

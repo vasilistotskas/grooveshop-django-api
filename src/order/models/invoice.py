@@ -36,6 +36,7 @@ from djmoney.models.fields import MoneyField
 
 from core.fields.url import WebURLField
 from core.models import TimeStampMixinModel, UUIDModel
+from order.enum.status import OrderStatus
 from tenant.storage import (
     TenantPrivateFileSystemStorage,
 )
@@ -551,7 +552,6 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
         Once a canceled order's receipt stands (the courier could not stop
         the parcel, AADE refused the cancel) it no longer waits, and
         reaches the customer with its credit."""
-        from order.enum.status import OrderStatus
 
         order = self.order
         if order.shipped_at is not None:

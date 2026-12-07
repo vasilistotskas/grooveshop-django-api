@@ -33,7 +33,7 @@ from order.factories import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.viva_webhook_event import VivaWebhookEvent
-from order.payments import payment_hold
+from order.payments import payment_hold, viva_settlement
 from order.tasks.email import send_order_confirmation_email
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from order.webhooks.stripe import (
@@ -752,7 +752,6 @@ class TestAViva:
     def test_transaction_is_verified_before_the_order_row_is_locked(self):
         """Retrieve Transaction is an HTTP call, now also made for an
         anonymous return: a slow Viva must not hold the order row."""
-        from order.payments import viva_settlement
 
         order = _viva_order()
         calls: list[str] = []

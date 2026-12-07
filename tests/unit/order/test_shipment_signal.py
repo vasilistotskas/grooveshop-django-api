@@ -12,9 +12,12 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
+from loyalty.factories.tier import LoyaltyTierFactory
+from loyalty.signals import notify_tier_up_live
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
+from user.factories.account import UserAccountFactory
 
 
 class ShipmentDispatchedSignalTestCase(TestCase):
@@ -133,9 +136,6 @@ class LoyaltyTierChangedDirectionTestCase(TestCase):
     """
 
     def test_direction_up_fires_notification_task(self) -> None:
-        from loyalty.factories.tier import LoyaltyTierFactory
-        from loyalty.signals import notify_tier_up_live
-        from user.factories.account import UserAccountFactory
 
         bronze = LoyaltyTierFactory(required_level=1)
         gold = LoyaltyTierFactory(required_level=10)
@@ -153,9 +153,6 @@ class LoyaltyTierChangedDirectionTestCase(TestCase):
         self.assertTrue(mock_task.apply_async.called)
 
     def test_direction_down_does_not_fire(self) -> None:
-        from loyalty.factories.tier import LoyaltyTierFactory
-        from loyalty.signals import notify_tier_up_live
-        from user.factories.account import UserAccountFactory
 
         bronze = LoyaltyTierFactory(required_level=1)
         gold = LoyaltyTierFactory(required_level=10)
@@ -173,9 +170,6 @@ class LoyaltyTierChangedDirectionTestCase(TestCase):
         self.assertFalse(mock_task.apply_async.called)
 
     def test_direction_same_does_not_fire(self) -> None:
-        from loyalty.factories.tier import LoyaltyTierFactory
-        from loyalty.signals import notify_tier_up_live
-        from user.factories.account import UserAccountFactory
 
         bronze = LoyaltyTierFactory(required_level=1)
         user = UserAccountFactory(loyalty_tier=bronze)

@@ -12,8 +12,9 @@ from decimal import Decimal
 import pytest
 from djmoney.money import Money
 
+from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
-from order.models import OrderItem
+from order.models import Order, OrderItem, StockLog
 from product.factories import ProductFactory
 
 pytestmark = pytest.mark.django_db
@@ -90,8 +91,6 @@ class TestTheSnapshot:
 
 class TestARestockNamesItsLine:
     def test_the_stock_log_of_a_returned_unit_points_at_the_line(self):
-        from order.enum.status import OrderStatus
-        from order.models import Order, StockLog
 
         product = ProductFactory(cost_price=Money(D("4.25"), "EUR"), stock=10)
         line = _line(product)

@@ -11,6 +11,10 @@ from __future__ import annotations
 
 import pytest
 
+from emails.recipients import Recipient
+from emails.registry import registry
+from emails.render import render
+from emails.types import RenderEnv
 from order.accounting.invoicing import _buyer_snapshot
 from order.models.order import Order
 from order.serializers.order import OrderCreateFromCartSerializer
@@ -76,10 +80,6 @@ def test_the_receipt_prints_it_under_the_street():
     ],
 )
 def test_the_order_emails_print_it_under_the_street(key):
-    from emails.recipients import Recipient
-    from emails.registry import registry
-    from emails.render import render
-    from emails.types import RenderEnv
 
     email_type = registry.get(key)
     env = RenderEnv(

@@ -37,6 +37,7 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from order.models.invoice import Invoice as _Invoice
 from order.models.invoice import MyDataStatus
 from order.tasks.fiscal import send_invoice_to_mydata
 from product.factories.product import ProductFactory
@@ -164,7 +165,6 @@ class MarkRecoveryTestCase(TestCase):
         query_mock = MagicMock()
 
         def _query_side_effect(**kwargs):
-            from order.models.invoice import Invoice as _Invoice
 
             real_uid = (
                 _Invoice.objects.filter(pk=invoice.pk)
@@ -255,7 +255,6 @@ class MarkRecoveryTestCase(TestCase):
         query_mock = MagicMock()
 
         def _query_side_effect(**kwargs):
-            from order.models.invoice import Invoice as _Invoice
 
             real_uid = (
                 _Invoice.objects.filter(pk=invoice.pk)
@@ -348,7 +347,6 @@ class MarkRecoveryTestCase(TestCase):
         query_mock = MagicMock()
 
         def _query_side_effect(**kwargs):
-            from order.models.invoice import Invoice as _Invoice
 
             real_uid = (
                 _Invoice.objects.filter(pk=invoice.pk)

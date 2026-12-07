@@ -18,6 +18,7 @@ from unittest.mock import patch
 from xml.etree.ElementTree import fromstring
 
 import pytest
+from django.utils import timezone
 from djmoney.money import Money
 
 from order.accounting.invoicing import generate_invoice
@@ -25,6 +26,7 @@ from order.accounting.movement import (
     MovementParty,
     ReceiptMovement,
     moving_goods,
+    validate_loading_text_setting,
 )
 from order.accounting.mydata.builder import build_receipt_xml
 from order.accounting.mydata.validator import validate_invoice_doc
@@ -278,7 +280,6 @@ def test_the_built_document_returns_the_movement_it_was_built_with():
 def test_a_receipt_whose_parcel_left_without_connection_says_so_first():
     """«Απώλεια διασύνδεσης»: value 3, the one the REST API documentation
     (v2.0.2, §5) allows an ERP to send."""
-    from django.utils import timezone
 
     invoice = _receipt()
     invoice.transmission_failed_at = timezone.now()
@@ -390,7 +391,6 @@ def test_the_dispatch_point_text_is_what_an_aade_document_can_carry(
 ):
     """Within AADE's length, and no character XML 1.0 cannot carry: one
     would make every courier receipt an unreadable payload."""
-    from order.accounting.movement import validate_loading_text_setting
 
     assert validate_loading_text_setting(value) is accepted
 

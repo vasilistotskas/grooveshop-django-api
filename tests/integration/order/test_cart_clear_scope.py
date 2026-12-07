@@ -13,15 +13,18 @@ current cart are the same row. Only the LINES tell them apart.
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest.mock import MagicMock
 
 import pytest
 from django.db import connection, transaction
+from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from djmoney.money import Money
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from cart.models import Cart
+from cart.services import CartService
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
@@ -37,6 +40,7 @@ from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.checkout import priced
+from tests.utils.concurrency import in_thread, wait_for_a_blocked_backend
 from tests.utils.legal import checkout_acceptance
 from tests.utils.shipping import enable_rate
 from tests.utils.viva import verified_payment
@@ -358,11 +362,6 @@ def _guest_order(guest_cart: Cart, product, payment_id: str):
 
 
 def _sign_in_with(guest_cart: Cart, user) -> Cart:
-    from unittest.mock import MagicMock
-
-    from django.test import RequestFactory
-
-    from cart.services import CartService
 
     request = RequestFactory().get("/")
     request.user = user
@@ -513,12 +512,6 @@ class TestASettlementWaitingOnTheMerge:
     of settling with no cart (real commits on real connections)."""
 
     def test_the_settlement_follows_the_order_to_the_merged_cart(self):
-        from django.db import transaction
-
-        from tests.utils.concurrency import (
-            in_thread,
-            wait_for_a_blocked_backend,
-        )
 
         product = ProductFactory(num_images=0, num_reviews=0)
         guest_cart = CartFactory(user=None, num_cart_items=0)

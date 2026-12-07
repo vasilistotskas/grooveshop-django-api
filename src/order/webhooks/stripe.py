@@ -9,6 +9,9 @@ from djstripe.event_handlers import djstripe_receiver
 from djstripe.models import Event
 
 from emails.send import send_email
+from giftcard.enum import GiftCardPurchaseStatus
+from giftcard.models import GiftCardPurchase
+from giftcard.services import GiftCardService
 from order.emails import RefundFailed
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
@@ -93,7 +96,6 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
     # Gift-card purchases are NOT orders — resolve them first and stop.
     # ``complete_purchase`` is idempotent (status guard), so webhook
     # redeliveries are harmless.
-    from giftcard.models import GiftCardPurchase
 
     purchase = (
         GiftCardPurchase.objects.select_for_update()
@@ -101,8 +103,6 @@ def handle_stripe_payment_succeeded(sender, **kwargs):
         .first()
     )
     if purchase:
-        from giftcard.services import GiftCardService
-
         # One payment, one thing: an intent an order also carries is not
         # a gift-card payment, whatever created the purchase row.
         if Order.objects.filter(payment_id=payment_intent_id).exists():
@@ -235,8 +235,6 @@ def handle_stripe_payment_failed(sender, **kwargs):
         logger.info("Stripe payment failed: %s", payment_intent_id)
 
         # Gift-card purchases are NOT orders — flag them failed and stop.
-        from giftcard.enum import GiftCardPurchaseStatus
-        from giftcard.models import GiftCardPurchase
 
         purchase = GiftCardPurchase.objects.filter(
             payment_id=payment_intent_id,
@@ -413,7 +411,6 @@ def _gift_card_purchase_for_intent(payment_intent_id: str):
     """The gift-card purchase paid by this PaymentIntent (locked), or
     ``None``. A purchase is not an order: a refund or dispute of its payment
     has to reach the card, which the order lookups never find."""
-    from giftcard.models import GiftCardPurchase
 
     return (
         GiftCardPurchase.objects.select_for_update()
@@ -459,8 +456,6 @@ def handle_stripe_charge_refunded(sender, **kwargs):
             )
             purchase.save(update_fields=["refunded_amount"])
             if purchase.refunded_amount >= purchase.amount.amount:
-                from giftcard.services import GiftCardService
-
                 GiftCardService.handle_purchase_reversal(purchase)
 
     except KeyError, TypeError:
@@ -780,8 +775,6 @@ def handle_stripe_dispute_created(sender, **kwargs):
         with transaction.atomic():
             purchase = _gift_card_purchase_for_intent(payment_intent_id)
             if purchase is not None:
-                from giftcard.services import GiftCardService
-
                 GiftCardService.alert_purchase_disputed(purchase, dispute_id)
                 return
 
@@ -890,8 +883,6 @@ def handle_stripe_dispute_closed(sender, **kwargs):
             purchase = _gift_card_purchase_for_intent(payment_intent_id)
             if purchase is not None:
                 if dispute_status == "lost":
-                    from giftcard.services import GiftCardService
-
                     GiftCardService.handle_purchase_reversal(purchase)
                 return
 

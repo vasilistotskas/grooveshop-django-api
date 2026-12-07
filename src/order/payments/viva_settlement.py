@@ -18,26 +18,33 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.db import transaction
+from djmoney.money import Money
 
+from cart.models import Cart
 from order.enum.landed_payment import LandedPayment
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentStatusUnavailableError
+from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
+from order.models.payment_transaction import PaymentTransaction
+from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold
 from order.payments.cart_clear import (
     lock_cart_for_order_id,
 )
 from order.payments.payment import (
+    VIVA_STATUS_FINISHED,
     LandedCharge,
+    VivaWalletPaymentProvider,
     order_viva_codes,
     provider_amount,
 )
-
-if TYPE_CHECKING:
-    from cart.models import Cart
+from order.payments.payment_review import PaymentReviewService
+from order.payments.service import PaymentSettlementService, SettleResult
 
 logger = logging.getLogger(__name__)
 
@@ -79,9 +86,6 @@ def ledger_charge(order: Order, transaction_id: str):
     """The ledger's CHARGE of *order* for Viva transaction
     *transaction_id*, or ``None``. Viva's ids are GUIDs, compared without
     regard to case."""
-    from order.enum.payment_transaction import PaymentTransactionKind
-    from order.models.payment_transaction import PaymentTransaction
-    from order.payments.payment import VivaWalletPaymentProvider
 
     if not transaction_id:
         return None
@@ -94,7 +98,6 @@ def ledger_charge(order: Order, transaction_id: str):
 
 
 def verify_transaction(transaction_id):
-    from order.payments.payment import VivaWalletPaymentProvider
 
     try:
         provider = VivaWalletPaymentProvider()
@@ -192,8 +195,6 @@ def flag_amount_mismatch(
     """Record a verified transaction that cannot be booked (no currency, no
     readable positive amount), and page staff
     (``PaymentReviewService.flag_payment_mismatch``)."""
-    from order.payments.payment import VivaWalletPaymentProvider
-    from order.payments.payment_review import PaymentReviewService
 
     PaymentReviewService.flag_payment_mismatch(
         order,
@@ -228,10 +229,6 @@ def handle_payment_created(
     before locking the order (:func:`apply_event`); without it the
     transaction is retrieved here.
     """
-
-    from order.models.viva_webhook_event import (
-        VivaWebhookEvent,
-    )
 
     logger.info(
         "handle_payment_created START | order=%s | transaction_id=%s | "
@@ -409,12 +406,6 @@ def handle_payment_created(
         order.id,
     )
 
-    from djmoney.money import Money
-
-    from order.lifecycle.service import OrderLifecycleService
-    from order.payments.payment import VivaWalletPaymentProvider
-    from order.payments.service import PaymentSettlementService, SettleResult
-
     # What Viva collected is booked on the ledger whatever state the order is
     # in, and even when it is not what the order is for: the money has
     # moved, and a refund has to name it. A charge the ledger holds already
@@ -485,7 +476,6 @@ def apply_event(
     Raises ``RuntimeError`` when the transaction could not be verified
     with Viva: nothing is written and the event can be applied later.
     """
-    from order.lifecycle.service import OrderLifecycleService
 
     outcome = _apply_event(
         order,
@@ -513,7 +503,6 @@ def _apply_event(
     handle: EventHandler | None,
     read: EventRead | None,
 ) -> str | None:
-    from order.models.viva_webhook_event import VivaWebhookEvent
 
     txn_hash = transaction_hash(transaction_id)
 
@@ -627,10 +616,6 @@ def settle_landed_payment(order: Order) -> LandedPayment:
     Raises ``PaymentStatusUnavailableError`` when Viva could not be read:
     a payment may have landed, so the caller must not act as if none did.
     """
-    from order.payments.payment import (
-        VIVA_STATUS_FINISHED,
-        VivaWalletPaymentProvider,
-    )
 
     landed = VivaWalletPaymentProvider().landed_charges(order)
     for charge in landed:
@@ -678,10 +663,6 @@ def _flag_for_review(order: Order, charge: LandedCharge) -> None:
     held is the store's to reconcile (``PaymentReviewService.flag_payment_mismatch``,
     which flags a payment once). Under the order's lock: an order paid or
     moved on meanwhile is left as it is."""
-    from djmoney.money import Money
-
-    from order.payments.payment import VivaWalletPaymentProvider
-    from order.payments.payment_review import PaymentReviewService
 
     with transaction.atomic():
         locked = Order.objects.select_for_update().get(pk=order.pk)

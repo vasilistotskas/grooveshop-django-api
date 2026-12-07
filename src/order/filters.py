@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
@@ -357,10 +360,6 @@ class OrderFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
 
     def filter_recent_orders(self, queryset, name, value):
         if value is True:
-            from datetime import timedelta
-
-            from django.utils import timezone
-
             thirty_days_ago = timezone.now() - timedelta(days=30)
             return queryset.filter(created_at__gte=thirty_days_ago)
         return queryset
@@ -646,10 +645,6 @@ class OrderItemFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
 
     def filter_recent_items(self, queryset, name, value):
         if value is True:
-            from datetime import timedelta
-
-            from django.utils import timezone
-
             seven_days_ago = timezone.now() - timedelta(days=7)
             return queryset.filter(created_at__gte=seven_days_ago)
         return queryset

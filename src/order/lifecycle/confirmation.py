@@ -7,22 +7,17 @@ payment settles. Confirming is what tells people about it.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
+from django.apps.registry import Apps
 from django.db.models import F, Q
 
 from order.enum.status import CHARGED_PAYMENT_STATUSES, PaymentStatus
+from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 
 #: The ``Order.metadata`` key ``send_order_confirmation_email`` writes once
 #: the confirmation email went out: the permanent guard against sending it
 #: twice, and the backfill's evidence of an announcement.
 CONFIRMATION_EMAIL_SENT_AT_KEY = "confirmation_email_sent_at"
-
-if TYPE_CHECKING:
-    from django.apps.registry import Apps
-
-    from order.models.order import Order
 
 
 def due_for_confirmation() -> Q:

@@ -30,6 +30,7 @@ from order.payments.payment import (
     provider_supports,
     registered_provider_codes,
 )
+from pay_way.services import PayWayService
 
 CAPABILITIES = (
     "supports_payment_intent",
@@ -190,7 +191,6 @@ class TestProvidersOwnTheirShape:
 @pytest.mark.django_db
 class TestCredentialChecksBelongToTheProvider:
     def test_configured_delegates_to_the_provider(self):
-        from pay_way.services import PayWayService
 
         with patch.object(
             StripePaymentProvider,
@@ -207,7 +207,6 @@ class TestCredentialChecksBelongToTheProvider:
         """``""`` and offline processors are configured by definition;
         an online code with no adapter is caught by the hosted-checkout
         gate rather than silently hidden from the shopper here."""
-        from pay_way.services import PayWayService
 
         assert PayWayService.is_provider_configured("cash_on_delivery")
         assert PayWayService.is_provider_configured("")

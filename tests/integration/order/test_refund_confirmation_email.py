@@ -17,6 +17,7 @@ from unittest.mock import patch
 import pytest
 from django.core import mail
 from django.db import IntegrityError, connection, transaction
+from django.template.loader import render_to_string
 from djmoney.money import Money
 
 from order.enum.payment_transaction import PaymentTransactionKind
@@ -360,7 +361,6 @@ class TestTheEmailStatesTheAmount:
     def test_the_status_update_email_has_no_refund_block(self):
         """The generic status email (a REFUNDED status) carries no refund
         row of its own, so it must not print an empty amount."""
-        from django.template.loader import render_to_string
 
         order = _order(language_code="en")
         body = render_to_string(

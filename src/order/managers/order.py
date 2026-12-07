@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.db.models import (
@@ -27,11 +27,12 @@ from order.enum.status import (
     OrderStatus,
     PaymentStatus,
 )
+from order.models.history import OrderHistory
 from pay_way.enum.settlement import PaySettlement
+from product.models.product import Product
 from shipping.interfaces import order_detail_prefetches, shipment_relations
-
-if TYPE_CHECKING:
-    from typing import Self
+lazy from order.lifecycle.follow_up import follow_up_q
+lazy from order.models.item import OrderItem
 
 
 def awaiting_online_payment_q(prefix: str = "") -> Q:
@@ -130,7 +131,6 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         """Orders that need follow-up (waited ``ORDER_FOLLOW_UP_DAYS``
         days, or open behind a canceled parcel): the one rule behind the
         admin badge, filter and counter (``order.lifecycle.follow_up``)."""
-        from order.lifecycle.follow_up import follow_up_q
 
         rule = follow_up_q(now)
         return self.none() if rule is None else self.filter(rule)
@@ -138,7 +138,6 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
     def with_follow_up(self, now=None) -> Self:
         """Annotate ``needs_follow_up`` with the same rule, for a list
         that shows the flag without a query per row."""
-        from order.lifecycle.follow_up import follow_up_q
 
         rule = follow_up_q(now)
         # ``Case`` rather than the bare ``Q``: the rule joins the carrier
@@ -192,8 +191,6 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         avoid its active-only filter — an order legitimately references a
         product that may later be deactivated.
         """
-        from order.models.item import OrderItem
-        from product.models.product import Product
 
         product_qs = (
             Product.objects.with_translations()
@@ -280,7 +277,6 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         ``aggregate()`` takes outside the prefetch cache — and the detail
         serializer reads it three or four times per response.
         """
-        from order.models.history import OrderHistory
 
         return (
             self.exclude_deleted()

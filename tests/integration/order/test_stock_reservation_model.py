@@ -9,6 +9,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from order.factories import OrderFactory
 from order.models import StockReservation
 from product.factories import ProductFactory
 from user.factories import UserAccountFactory
@@ -226,7 +227,6 @@ class TestStockReservationModel:
 
     def test_order_set_null_on_delete(self):
         """Test that reservation references order correctly with soft delete."""
-        from order.factories import OrderFactory
 
         product = ProductFactory()
         expires_at = timezone.now() + timedelta(minutes=15)

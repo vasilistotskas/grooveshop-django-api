@@ -15,6 +15,7 @@ from django.db import connection
 
 from order.models import StockLog
 from product.factories.product import ProductFactory
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -45,7 +46,6 @@ def _run(sql):
 
 @pytest.fixture
 def rows(db):
-    from user.factories.account import UserAccountFactory
 
     actor = UserAccountFactory().pk
     product = ProductFactory.create(num_images=0, num_reviews=0)

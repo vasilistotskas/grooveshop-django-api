@@ -26,6 +26,8 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 from djmoney.money import Money
 
+from giftcard.factories import GiftCardFactory
+from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from order.admin.forms import ReturnOrderForm
 from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
@@ -442,8 +444,6 @@ class TestTheDialogOffersTheValueOfWhatCanComeBack:
     the gift cards and points the order also paid with."""
 
     def _paid_with_a_gift_card(self):
-        from giftcard.factories import GiftCardFactory
-        from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 
         order = _delivered_order(
             "40.00", gift_card_amount=Money(Decimal("60.00"), "EUR")

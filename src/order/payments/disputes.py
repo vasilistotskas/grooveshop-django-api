@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from djmoney.money import Money
 
 from order.models.history import OrderHistory
+from order.models.order import Order
+from order.payments.payment_ledger import ChargebackOutcome
+from order.tasks.email import send_dispute_notification_email
 from tenant.celery import dispatch_on_commit
-
-if TYPE_CHECKING:
-    from order.models.order import Order
-    from order.payments.payment_ledger import ChargebackOutcome
 
 
 def announce_chargeback(
@@ -30,7 +27,6 @@ def announce_chargeback(
     too: staff must know the money was taken, even though the ledger has no
     row for it. No customer email and no ``order_refunded``.
     """
-    from order.tasks.email import send_dispute_notification_email
 
     if outcome.row is not None and not outcome.created:
         return False

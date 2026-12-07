@@ -20,12 +20,11 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
 
-if TYPE_CHECKING:
-    from cart.models import Cart
-    from order.models.order import Order
+from cart.models import Cart
+from order.models.order import Order
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +45,6 @@ def _cart_uuid(metadata: Mapping[str, Any] | None) -> UUID | None:
 
 
 def _cart_queryset(*, user_id: int | None, metadata: Mapping[str, Any] | None):
-    from cart.models import Cart
 
     if user_id is not None:
         return Cart.objects.filter(user_id=user_id)
@@ -92,7 +90,6 @@ def lock_cart_for_order_id(order_id: int | str) -> Cart | None:
     shopper's, which no later merge deletes; a cart that moves again is an
     error, never a settlement without its cart.
     """
-    from order.models.order import Order
 
     def read() -> Mapping[str, Any] | None:
         try:

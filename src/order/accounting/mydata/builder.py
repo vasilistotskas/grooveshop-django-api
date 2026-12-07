@@ -47,12 +47,17 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 from django.utils.translation import gettext as _
 
-from order.accounting.movement import xml_character
+from core import store_settings
+from order.accounting.movement import (
+    MovementParty,
+    ReceiptMovement,
+    xml_character,
+)
 from order.accounting.mydata.types import (
     CLASSIFICATION_CATEGORY_GOODS_SALES,
     CLASSIFICATION_TYPE_RETAIL_GOODS,
@@ -79,11 +84,8 @@ from order.accounting.mydata.types import (
 from order.accounting.mydata.uid import build_uid
 from order.accounting.taxation import ChargeKind, order_vat_lines
 from pay_way.enum.settlement import PaySettlement
+from shipping.interfaces import PostalAddress
 from vat.constants import MYDATA_SUPPORTED_VAT_RATES
-
-if TYPE_CHECKING:
-    from order.accounting.movement import MovementParty, ReceiptMovement
-    from shipping.interfaces import PostalAddress
 
 # VAT rate → AADE ``vatCategory``. Strict whitelist per v1.0.10 annex
 # 8.x; unknown rates are treated as a bug upstream (in master data)
@@ -270,10 +272,11 @@ def _gift_card_payment_type() -> int:
     Μετρητά; 5 = Επί πιστώσει is the usual alternative). Invalid
     values fall back to Cash rather than producing a schema error.
     """
-    from core.store_settings import store_setting
 
     try:
-        value = int(store_setting("MYDATA_GIFT_CARD_PAYMENT_TYPE"))
+        value = int(
+            store_settings.store_setting("MYDATA_GIFT_CARD_PAYMENT_TYPE")
+        )
     except TypeError, ValueError:
         value = PAYMENT_METHOD_CASH
     if value not in {1, 2, 3, 4, 5, 6, 7}:

@@ -15,13 +15,18 @@ import logging
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
+from b2b.services import B2BService
+from cart.models import Cart, CartItem
+from giftcard.services import GiftCardError, GiftCardService, RedemptionPlan
+from loyalty.services import LoyaltyService
 from order.exceptions import (
     InvalidCouponError,
     InvalidGiftCardError,
@@ -32,19 +37,25 @@ from order.exceptions import (
     ShippingPriceUnresolvedError,
     ShippingRefusedError,
 )
+from pay_way.services import PayWayService
+from product.models.product import Product
 from promotion.engine.benefits import gift_pairs
 from promotion.engine.evaluation import PromotionEngine
+from promotion.engine.results import CartDiscountResult, CouponVerdict
 from promotion.engine.teasers import teaser_cost
 from promotion.enum import BenefitType
-from shipping.enum import FreeShippingSource, ShippingRefusal
+from shipping.enum import FreeShippingSource, ShippingKind, ShippingRefusal
+from shipping.exceptions import (
+    ShippingLivePriceUnresolvedError,
+    ShippingParcelTooLargeError,
+    ShippingRegionUnavailableError,
+    ShippingUnavailableError,
+    ShippingWeightExceededError,
+)
+from shipping.interfaces import PickupPointUnfit, get_provider, is_registered
+from shipping.utils import compute_total_weight_grams
 lazy from pay_way.models import PayWay
-
-if TYPE_CHECKING:
-    from cart.models import Cart, CartItem
-    from giftcard.services import RedemptionPlan
-    from product.models.product import Product
-    from promotion.engine.results import CartDiscountResult, CouponVerdict
-    from shipping.services import ShippingCharge
+lazy from shipping.services import ShippingCharge, ShippingService
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +116,6 @@ class ShippingChoice:
         buyer's address (``_deliver_to_pickup_point``), so the quote, the
         digest and the order read the same delivery.
         """
-        from shipping.enum import ShippingKind
-        from shipping.interfaces import get_provider, is_registered
 
         kind = data.get("shipping_kind") or None
         provider_code = data.get("shipping_provider_code") or None
@@ -334,7 +343,6 @@ class OrderQuoteService:
         priced (field-scoped, see :meth:`shipping_cost`),
         ``LoyaltyRedemptionError`` and ``InvalidGiftCardError``.
         """
-        from b2b.services import B2BService
 
         # One read of the lines: the promotions are evaluated over the
         # lines the quote prices, digests and returns.
@@ -569,7 +577,6 @@ class OrderQuoteService:
         the promotions add. Gifts ride in the parcel, so they count for
         the weight bracket, the weight cap and the carrier's parcel size.
         """
-        from shipping.utils import compute_total_weight_grams
 
         parcel_items = (
             *((line.product, line.quantity) for line in lines),
@@ -591,7 +598,6 @@ class OrderQuoteService:
         such an order was priced as a home delivery and took a pay way
         no home delivery is offered.
         """
-        from shipping.enum import ShippingKind
 
         return shipping_kind or ShippingKind.HOME_DELIVERY.value
 
@@ -611,8 +617,6 @@ class OrderQuoteService:
         hands it to the order (:attr:`CheckoutQuote.shipping_choice`), so
         the price charged and the carrier assigned always agree.
         """
-        from shipping.enum import ShippingKind
-        from shipping.services import ShippingService
 
         shipping_kind = OrderQuoteService.delivery_kind(shipping_kind)
         if (
@@ -644,7 +648,6 @@ class OrderQuoteService:
         (the gifts of an unlocked promotion evaluation included), whether
         or not a threshold or a promotion ends up waiving it.
         """
-        from shipping.services import ShippingService
 
         items = tuple(cart.get_items())
         promotion = PromotionEngine.evaluate(
@@ -700,10 +703,6 @@ class OrderQuoteService:
         if not loyalty_points:
             return Decimal(0)
 
-        from django.core.exceptions import ValidationError
-
-        from loyalty.services import LoyaltyService
-
         try:
             return LoyaltyService.preview_redemption(
                 user, loyalty_points, str(currency), max_discount, lock=lock
@@ -722,7 +721,6 @@ class OrderQuoteService:
         """What the cards settle of ``amount_due``. Under ``lock`` the
         card rows stay locked until commit, so the plan quoted is the
         plan ``GiftCardService.record_plan`` writes."""
-        from giftcard.services import GiftCardError, GiftCardService
 
         try:
             return GiftCardService.plan_redemption(
@@ -792,8 +790,6 @@ class OrderQuoteService:
         its minimum. ``None`` when the cart has no route to free
         shipping at all.
         """
-        from shipping.services import ShippingService
-        from shipping.utils import compute_total_weight_grams
 
         country = (country_code or "").upper() or (
             ShippingService.initial_country_code()
@@ -887,9 +883,6 @@ class OrderQuoteService:
     ) -> None:
         """Refuse a chosen pickup point that cannot take the cart's parcel
         (``ShippingCarrierInterface.assert_pickup_point_fits``)."""
-        from shipping.enum import ShippingKind
-        from shipping.interfaces import PickupPointUnfit, get_provider
-        from shipping.services import ShippingService
 
         if (
             shipping.kind != ShippingKind.PICKUP_POINT
@@ -957,14 +950,6 @@ class OrderQuoteService:
         with the field-scoped 400 it gives every other checkout-time
         rejection, and the quote endpoint with the refusal's own code.
         """
-        from shipping.exceptions import (
-            ShippingLivePriceUnresolvedError,
-            ShippingParcelTooLargeError,
-            ShippingRegionUnavailableError,
-            ShippingUnavailableError,
-            ShippingWeightExceededError,
-        )
-        from shipping.services import ShippingService
 
         shipping_kind, shipping_provider_code = cls._carrier(
             shipping_kind,
@@ -1101,7 +1086,6 @@ class OrderQuoteService:
         :meth:`threshold_value`, its parcel (gifts included), the region
         and a free-shipping promotion.
         """
-        from shipping.services import ShippingService
 
         return ShippingService.available_options(
             country_code=country_id,
@@ -1182,7 +1166,6 @@ class OrderQuoteService:
 
         A delivery without a kind is judged as what it is priced as, a
         home delivery (:meth:`delivery_kind`)."""
-        from pay_way.services import PayWayService
 
         offered = PayWayService.shopper_facing(PayWay.objects.all())
         if shipping is None:

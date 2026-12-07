@@ -3,6 +3,8 @@ the order detail."""
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -80,7 +82,6 @@ def test_list_query_count_is_flat_in_order_count():
 
 
 def test_detail_reports_the_points_the_order_earns():
-    from unittest.mock import patch
 
     user = UserAccountFactory(num_addresses=0)
     order = OrderFactory(user=user, num_order_items=1)

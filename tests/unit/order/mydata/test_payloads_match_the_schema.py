@@ -16,6 +16,7 @@ from decimal import Decimal
 import pytest
 from django.utils import timezone
 from djmoney.money import Money
+from xmlschema import XMLSchemaValidationError
 
 from order.accounting.mydata.builder import build_credit_xml
 from order.accounting.mydata.validator import validate_invoice_doc
@@ -82,7 +83,6 @@ def test_the_retail_credit_document():
 
 
 def test_a_payload_off_the_schema_is_refused():
-    from xmlschema import XMLSchemaValidationError
 
     xml = _build(*_receipt_with_movement()).xml_bytes.replace(
         b"<movePurpose>1</movePurpose>", b"<movePurpose>99</movePurpose>"

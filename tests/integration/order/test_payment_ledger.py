@@ -18,8 +18,10 @@ from djmoney.money import Money
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
+from order.models.credit_allocation import CreditAllocation
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
+from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.payments.payment_ledger import (
     MANUAL_REFUND_PROVIDER,
     PaymentLedger,
@@ -371,11 +373,6 @@ class TestRecording:
         attempt it fulfils is settled, and the order's sources allocated, by
         ``RefundService.book_refund`` (#658), so a caller that writes the
         row alone leaves a live attempt live."""
-        from order.models.credit_allocation import CreditAllocation
-        from order.models.refund_attempt import (
-            RefundAttempt,
-            RefundAttemptStatus,
-        )
 
         order = _order()
         charge = _charge(order, "50.00")

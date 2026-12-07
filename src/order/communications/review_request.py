@@ -17,10 +17,9 @@ was created already delivered) is never reminded.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
 
 from django.conf import settings
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
 from core.store_settings import store_setting
@@ -28,9 +27,6 @@ from order.emails import REVIEW_INVITING_STATUSES
 from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
 from order.models.order import Order
-
-if TYPE_CHECKING:
-    from django.db.models import QuerySet
 
 DELAY_SETTING = "REVIEW_REQUEST_DELAY_DAYS"
 

@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from djmoney.money import Money
 from djstripe.models import Event
@@ -29,6 +30,7 @@ from order.models import OrderHistory, RefundNotification
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from order.signals import order_charged_back
+from order.tasks.email import send_dispute_notification_email
 from order.webhooks.stripe import (
     handle_stripe_dispute_closed,
     handle_stripe_dispute_created,
@@ -379,7 +381,6 @@ class TestChargebackAmongRefunds:
         assert refunded_signals == []
 
     def test_a_chargeback_row_must_name_its_charge(self):
-        from django.db import IntegrityError, transaction
 
         order, _charge = _paid_order()
 
@@ -474,7 +475,6 @@ class TestStaffEmail:
         bind_tenant(SimpleNamespace(default_locale="en", schema_name="public"))
 
     def _send(self, order, provider="stripe", **kwargs):
-        from order.tasks.email import send_dispute_notification_email
 
         with patch(
             "emails.recipients.store_operator_addresses",

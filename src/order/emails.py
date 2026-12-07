@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 from html import unescape
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.conf import settings
 from django.utils import timezone, translation
@@ -50,24 +50,30 @@ from djmoney.money import Money
 
 from core.store_settings import store_setting
 from core.utils.tenant_urls import get_tenant_frontend_url
+from country.models import Country
 from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate, StoreSwitchGate
 from emails.recipients import Recipient, customer_of
 from emails.types import EmailType, Kind, RenderEnv
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.models import (
+    Invoice,
+    Order,
+    OrderItem,
+    PaymentTransaction,
+    RetailCredit,
+)
 from order.payments.payment import payment_provider_label
 from order.payments.payment_ledger import PaymentLedger
 from pay_way.enum.settlement import PaySettlement
+from pay_way.models import PayWay
+from product.models import Product
 from product.models.review import ProductReview
 from recommendation.order_email import EmailStrip, order_email_strip
 from shipping.interfaces import get_provider
 from tenant.credentials import tenant_site_name
 from tenant.features import feature_on
-
-if TYPE_CHECKING:
-    from order.models import Order, PaymentTransaction
-    from product.models.product import Product
 
 logger = logging.getLogger(__name__)
 
@@ -475,10 +481,6 @@ def _sample_order(
 ) -> Order:
     """A made-up order that was never saved, with two lines and the totals
     the queries would have annotated."""
-    from country.models import Country
-    from order.models import Order, OrderItem
-    from pay_way.models import PayWay
-    from product.models import Product
 
     codes = [code for code, _name in settings.LANGUAGES]
 
@@ -546,7 +548,6 @@ def _sample_order(
 
 
 def _sample_refund(env: RenderEnv) -> PaymentTransaction:
-    from order.models import PaymentTransaction
 
     order = _sample_order(env, payment_status=PaymentStatus.COMPLETED)
     return PaymentTransaction(
@@ -558,7 +559,6 @@ def _sample_refund(env: RenderEnv) -> PaymentTransaction:
 
 
 def _sample_invoice(env: RenderEnv) -> Any:
-    from order.models import Invoice
 
     return Invoice(
         order=_sample_order(env),
@@ -569,7 +569,6 @@ def _sample_invoice(env: RenderEnv) -> Any:
 
 
 def _sample_credit(env: RenderEnv) -> Any:
-    from order.models import RetailCredit
 
     return RetailCredit(
         order=_sample_order(env),

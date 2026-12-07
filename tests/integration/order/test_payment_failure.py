@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
@@ -39,7 +40,6 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
     """
 
     def setup_method(self):
-        from unittest.mock import patch
 
         # Patch the TTL to ensure reservations don't expire during slow
         # test executions.
@@ -359,7 +359,6 @@ class TestAutoCancelReleasesStockAfterGracePeriod:
         the same terminal cancel, alongside the item-based stock
         restoration."""
         product = ProductFactory(stock=100)
-        from unittest.mock import patch
 
         with patch(
             "order.inventory.stock.StockManager.get_reservation_ttl_minutes",

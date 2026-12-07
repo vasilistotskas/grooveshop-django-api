@@ -19,6 +19,7 @@ from xml.etree.ElementTree import fromstring
 
 import pytest
 from djmoney.money import Money
+from rest_framework.test import APIClient
 
 from cart.factories import CartFactory, CartItemFactory
 from cart.serializers.cart import CartSerializer
@@ -371,7 +372,6 @@ class TestOrderWideAndLoyalty:
         _assert_documents_bill_what_the_customer_owes(order)
 
     def test_the_standalone_redemption_endpoint_allocates_too(self):
-        from rest_framework.test import APIClient
 
         user = UserAccountFactory(num_addresses=0)
         PointsTransaction.objects.create(

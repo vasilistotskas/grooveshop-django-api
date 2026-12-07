@@ -3,6 +3,7 @@ from importlib import import_module
 import pytest
 from django.apps import apps as django_apps
 from django.core.exceptions import ValidationError
+from django.db import models
 
 from order.enum.stock_log_reason import StockLogReason
 from order.models import StockLog
@@ -208,7 +209,6 @@ class TestStockLogModel:
         assert stock_log in product.stock_logs.all()
 
         # Verify CASCADE is configured (even if soft delete prevents it from working)
-        from django.db import models
 
         field = StockLog._meta.get_field("product")
         assert field.remote_field.on_delete == models.CASCADE

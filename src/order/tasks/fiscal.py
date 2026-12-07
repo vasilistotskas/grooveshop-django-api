@@ -16,10 +16,39 @@ from core.retry import (
 )
 from emails.send import send_email, was_sent
 from emails.transport import Attachment
+from order.accounting import credit_documents, mydata
+from order.accounting.invoicing import (
+    ReceiptDeferred,
+    ReceiptNotIssuable,
+    generate_invoice,
+    render_credit_pdf,
+)
+from order.accounting.movement import sends_without_an_answer
+from order.accounting.mydata import (
+    MyDataAuthError,
+    MyDataDuplicateError,
+    MyDataError,
+    MyDataNotListedError,
+    MyDataSendInFlight,
+    MyDataTransportError,
+    MyDataValidationError,
+    submit_document,
+)
+from order.accounting.mydata import config as mydata_config
+from order.accounting.mydata.service import (
+    find_cancellation_mark,
+    record_cancellation,
+)
+from order.accounting.mydata.types import (
+    ERROR_MARK_NOT_FOUND,
+    ERROR_PICKUP_POINT_UNKNOWN,
+)
 from order.models import (
     Order,
     OrderHistory,
+    RetailCredit,
 )
+from order.models.invoice import Invoice, MyDataStatus
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -73,11 +102,6 @@ def generate_order_invoice(self, order_id: int) -> bool:
     ``ReceiptDeferred``) is flagged ``receipt_deferred``; the periodic
     ``allocate_credit_sources`` asks for the receipt again once they are.
     """
-    from order.accounting.invoicing import (
-        ReceiptDeferred,
-        ReceiptNotIssuable,
-        generate_invoice,
-    )
 
     try:
         order = Order.objects.select_related(
@@ -324,16 +348,6 @@ def _submit_document_to_mydata(task, order: Order, document):
     as a staff note. Nothing here ever reaches the customer: a document
     AADE has not registered is not issued.
     """
-    from order.accounting.mydata import (
-        MyDataAuthError,
-        MyDataDuplicateError,
-        MyDataError,
-        MyDataSendInFlight,
-        MyDataTransportError,
-        MyDataValidationError,
-        submit_document,
-    )
-    from order.accounting.mydata.types import ERROR_PICKUP_POINT_UNKNOWN
 
     number = document.document_number
     refused_before = document.mydata_error_code
@@ -430,8 +444,6 @@ def send_invoice_to_mydata(self, order_id: int) -> bool:
     QR code), emails it, and releases the credit documents that were
     waiting for this MARK (:func:`issue_pending_credits`).
     """
-    from order.accounting.invoicing import generate_invoice
-    from order.models.invoice import Invoice
 
     try:
         order = Order.objects.select_related(
@@ -517,9 +529,8 @@ def issue_receipt_for_pickup(order_id: int) -> None:
     procedure (``Invoice.transmission_failed_at``), transmitted again by
     ``retry_receipts_with_mydata``.
     """
-    from order.accounting.mydata.config import load_config
 
-    if load_config().issues_automatically():
+    if mydata_config.load_config().issues_automatically():
         dispatch_on_commit(generate_order_invoice, [order_id])
 
 
@@ -557,15 +568,8 @@ def retry_receipts_with_mydata() -> int:
     overlap (``settle_canceled_receipt`` holds a claim across its AADE
     call).
     """
-    from order.accounting.movement import (
-        sends_without_an_answer,
-    )
-    from order.accounting.mydata.config import load_config
-    from order.accounting.mydata.types import ERROR_PICKUP_POINT_UNKNOWN
-    from order.models import RetailCredit
-    from order.models.invoice import Invoice, MyDataStatus
 
-    if not load_config().is_ready():
+    if not mydata_config.load_config().is_ready():
         return 0
     cutoff = timezone.now() - timedelta(
         minutes=settings.MYDATA_RETRY_AFTER_MINUTES
@@ -716,14 +720,6 @@ def settle_canceled_receipt(order_id: int) -> str:
 
 
 def _settle_canceled_receipt(order_id: int) -> str:
-    from order.accounting.mydata import (
-        MyDataAuthError,
-        MyDataNotListedError,
-        MyDataValidationError,
-        cancel_document,
-    )
-    from order.accounting.mydata.types import ERROR_MARK_NOT_FOUND
-    from order.models.invoice import Invoice, MyDataStatus
 
     with transaction.atomic():
         order = Order.objects.select_for_update().filter(pk=order_id).first()
@@ -773,7 +769,7 @@ def _settle_canceled_receipt(order_id: int) -> str:
                 f"the courier did not stop the parcel ({answer['error']})",
             )
         try:
-            response = cancel_document(invoice)
+            response = mydata.cancel_document(invoice)
         except MyDataValidationError as exc:
             logger.error(
                 "myDATA refused to cancel receipt %s of canceled order #%s: %s",
@@ -827,10 +823,6 @@ def _credit_receipt_instead(order: Order, invoice, reason: str) -> str:
     released to the credit path, handed to the customer, and staff are
     told why. Raises ``MyDataTransportError`` when AADE cannot be asked,
     so the receipt stays set aside for a retry."""
-    from order.accounting.mydata.service import (
-        find_cancellation_mark,
-        record_cancellation,
-    )
 
     if invoice.mydata_mark:
         cancellation_mark = find_cancellation_mark(invoice)
@@ -852,8 +844,6 @@ def _release_to_credit(order: Order, invoice, reason: str) -> str:
     """Release the receipt of a canceled order from its hold: it stands,
     goes the credit path, reaches the customer, and an order note says
     why (*reason*)."""
-    from order.accounting.movement import sends_without_an_answer
-    from order.models.invoice import Invoice, MyDataStatus
 
     with transaction.atomic():
         # The MARK as it is now, under the row lock: a registration that
@@ -908,7 +898,6 @@ def _hold_for_staff(order: Order, invoice) -> str:
     aside (counted on the dashboard), out of the sweep, and one order note
     tells staff, who cancel it in myDATA or issue its credit documents
     (:func:`credit_receipt_held_for_staff`)."""
-    from order.models.invoice import Invoice
 
     now = timezone.now()
     with transaction.atomic():
@@ -939,7 +928,6 @@ def credit_receipt_held_for_staff(order: Order) -> bool:
     (:func:`_hold_for_staff`): it stands, and goes the credit path like
     any other canceled order's receipt that was not canceled in myDATA.
     Returns ``False`` when the order has no receipt held for staff."""
-    from order.models.invoice import Invoice, MyDataStatus
 
     invoice = (
         Invoice.objects.filter(
@@ -981,11 +969,8 @@ def issue_pending_credits(self, order_id: int) -> list[int]:
     staff) and idempotent: with nothing owed and everything registered it
     does nothing.
     """
-    from order.accounting.credit_documents import create_pending_credits
-    from order.models import RetailCredit
-    from order.models.invoice import MyDataStatus
 
-    create_pending_credits(order_id)
+    credit_documents.create_pending_credits(order_id)
     pending = list(
         RetailCredit.objects.filter(order_id=order_id, mydata_mark__isnull=True)
         .exclude(mydata_status=MyDataStatus.CANCELED)
@@ -1010,7 +995,6 @@ def send_credit_to_mydata(self, credit_id: int) -> bool:
     Linked to the MARK of the receipt it credits. On success the PDF is
     rendered and emailed. Staff resubmit a refused one with this task.
     """
-    from order.models import RetailCredit
 
     credit = (
         RetailCredit.objects.select_related(
@@ -1063,8 +1047,6 @@ def send_credit_email(self, credit_id: int) -> bool:
     Idempotent per credit through a flag in ``Order.metadata``, released on
     permanent failure so staff can resend.
     """
-    from order.accounting.invoicing import render_credit_pdf
-    from order.models import RetailCredit
 
     credit = (
         RetailCredit.objects.select_related(
@@ -1119,7 +1101,6 @@ def _cancel_claim_key(order: Order, document) -> str:
     """One claim per document. A receipt shares the settle path's key, so
     a staff cancel and ``settle_canceled_receipt`` exclude each other; a
     credit document has a key of its own."""
-    from order.models.invoice import Invoice
 
     if isinstance(document, Invoice):
         return _settle_claim_key(order.id)
@@ -1167,14 +1148,6 @@ def _cancel_registered_document(task, order: Order, document) -> bool:
 
 
 def _send_cancellation(task, order: Order, document) -> bool:
-    from order.accounting.mydata import (
-        MyDataError,
-        MyDataTransportError,
-    )
-    from order.accounting.mydata import (
-        cancel_document as _cancel,
-    )
-    from order.models.invoice import MyDataStatus
 
     if document.mydata_status == MyDataStatus.CANCELED:
         logger.info(
@@ -1193,7 +1166,7 @@ def _send_cancellation(task, order: Order, document) -> bool:
         return False
 
     try:
-        response = _cancel(document)
+        response = mydata.cancel_document(document)
     except MyDataTransportError as exc:
         if task.request.retries < task.max_retries:
             raise task.retry(exc=exc) from exc
@@ -1261,7 +1234,6 @@ def cancel_mydata_invoice(self, order_id: int) -> bool:
 def cancel_mydata_credit(self, credit_id: int) -> bool:
     """Send a ``CancelInvoice`` for a credit document issued in error
     (admin only)."""
-    from order.models import RetailCredit
 
     credit = (
         RetailCredit.objects.select_related("order")

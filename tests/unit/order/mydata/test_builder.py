@@ -22,7 +22,7 @@ from django.test import TestCase
 from djmoney.money import Money
 
 from order.accounting.invoicing import generate_invoice
-from order.accounting.mydata.builder import build_receipt_xml
+from order.accounting.mydata.builder import _vat_category, build_receipt_xml
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from pay_way.enum.settlement import PaySettlement
@@ -278,7 +278,6 @@ class BuildInvoiceXmlTestCase(TestCase):
         rates used to trigger AADE error 217 with a misleading
         message. Now we raise a builder-side ValueError so
         ``submit_invoice`` converts it to MyDataValidationError."""
-        from order.accounting.mydata.builder import _vat_category
 
         with self.assertRaises(ValueError):
             _vat_category(Decimal(11))

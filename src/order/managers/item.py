@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING, cast
+from typing import Self, cast
 
 from django.conf import settings
 from django.db.models import Count, F, Sum
@@ -9,9 +9,6 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from core.managers import OptimizedManager, OptimizedQuerySet
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 class OrderItemQuerySet(OptimizedQuerySet):

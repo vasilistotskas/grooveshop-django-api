@@ -14,13 +14,13 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
-from django.test import Client
+from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from extra_settings.models import Setting
 
-from admin.dashboard.store import queries
+from admin.dashboard.store import queries, widgets
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
 from order.lifecycle.follow_up import FOLLOW_UP_DAYS_SETTING
@@ -29,6 +29,8 @@ from shipping_acs.factories import AcsShipmentFactory
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from tests.utils.orders import courier_cash_order
+from tests.utils.staff import stamp_platform_identity
+from user.factories.account import UserAccountFactory
 
 User = get_user_model()
 
@@ -212,11 +214,6 @@ class TestCounter:
         assert queries.attention_counts.get()["follow_up_orders"] == 1
 
     def test_the_dashboard_row_opens_the_filtered_list(self, client):
-        from django.test import RequestFactory
-
-        from admin.dashboard.store import widgets
-        from tests.utils.staff import stamp_platform_identity
-        from user.factories.account import UserAccountFactory
 
         _order(days_ago=30)
         request = RequestFactory().get("/admin/")

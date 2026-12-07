@@ -10,6 +10,9 @@ one, and its Receipt card says where the receipt comes from.
 
 from __future__ import annotations
 
+from datetime import date
+from unittest.mock import patch
+
 import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages import get_messages
@@ -18,13 +21,17 @@ from django.core.exceptions import PermissionDenied
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
+from order.accounting.invoicing import generate_invoice
 from order.admin.order import OrderAdmin
+from order.admin.retail_credit import RetailCreditAdmin
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
-from order.models.invoice import Invoice, InvoiceCounter
+from order.models.invoice import Invoice, InvoiceCounter, MyDataStatus
 from order.models.order import Order
+from order.models.retail_credit import CreditReason, RetailCredit
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
-from tests.utils.mydata import issuable, mydata_enabled
+from tests.utils.mydata import issuable, mydata_enabled, registered
 from tests.utils.staff import (
     bind_store_tenant,
     stamp_platform_identity,
@@ -193,11 +200,6 @@ class TestCancelACreditInMyData:
 
     @staticmethod
     def _credit(*, mark=400000000000002, status=None, number="CRD-2026-000001"):
-        from datetime import date
-
-        from order.accounting.invoicing import generate_invoice
-        from order.models.retail_credit import CreditReason, RetailCredit
-        from tests.utils.mydata import registered
 
         order = _shipped_order()
         with mydata_enabled(auto_submit=False):
@@ -222,7 +224,6 @@ class TestCancelACreditInMyData:
 
     @staticmethod
     def _client(user) -> Client:
-        from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 
         client = Client(raise_request_exception=False)
         client.force_login(user, backend=PLATFORM_STAFF_BACKEND_PATH)
@@ -235,7 +236,6 @@ class TestCancelACreditInMyData:
         )
 
     def _post(self, tenant, role, credit, *, ready=True):
-        from unittest.mock import patch
 
         client = self._client(store_staff(tenant, role=role))
         with (
@@ -263,7 +263,6 @@ class TestCancelACreditInMyData:
         client = self._client(
             store_staff(tenant, role=TenantMembershipRole.STAFF)
         )
-        from unittest.mock import patch
 
         with (
             mydata_enabled(),
@@ -282,8 +281,6 @@ class TestCancelACreditInMyData:
         ]
 
     def test_no_bulk_action_is_left_on_the_changelist(self, tenant):
-        from order.admin.retail_credit import RetailCreditAdmin
-        from order.models.retail_credit import RetailCredit
 
         user = store_staff(tenant, role=TenantMembershipRole.ADMIN)
 
@@ -295,8 +292,6 @@ class TestCancelACreditInMyData:
         assert "cancel_in_mydata" not in actions
 
     def test_staff_without_a_role_in_the_store_is_refused(self, tenant):
-        from order.admin.retail_credit import RetailCreditAdmin
-        from order.models.retail_credit import RetailCredit
 
         credit = self._credit()
         outsider = stamp_platform_identity(UserAccountFactory(is_staff=True))
@@ -323,7 +318,6 @@ class TestCancelACreditInMyData:
     def _refusal(self, tenant, credit) -> tuple[list[str], object]:
         """The messages a confirmed POST for *credit* leaves, and the task
         mock."""
-        from unittest.mock import patch
 
         client = self._client(
             store_staff(tenant, role=TenantMembershipRole.STAFF)
@@ -352,7 +346,6 @@ class TestCancelACreditInMyData:
         ]
 
     def test_an_already_canceled_credit_is_refused_with_a_message(self, tenant):
-        from order.models.invoice import MyDataStatus
 
         credit = self._credit(status=MyDataStatus.CANCELED)
 
@@ -367,7 +360,6 @@ class TestCancelACreditInMyData:
         ]
 
     def test_a_get_shows_the_confirmation_and_queues_nothing(self, tenant):
-        from unittest.mock import patch
 
         credit = self._credit()
         client = self._client(
@@ -385,9 +377,6 @@ class TestCancelACreditInMyData:
         cancel.assert_not_called()
 
     def test_a_post_without_the_csrf_token_is_refused(self, tenant):
-        from unittest.mock import patch
-
-        from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 
         credit = self._credit()
         client = Client(enforce_csrf_checks=True)
@@ -420,8 +409,6 @@ class TestCancelAReceiptInMyData:
 
     @staticmethod
     def _order():
-        from order.accounting.invoicing import generate_invoice
-        from tests.utils.mydata import registered
 
         order = _shipped_order()
         with mydata_enabled(auto_submit=False):
@@ -430,7 +417,6 @@ class TestCancelAReceiptInMyData:
 
     @staticmethod
     def _client(tenant, *, csrf=False) -> Client:
-        from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 
         client = Client(enforce_csrf_checks=csrf)
         client.force_login(
@@ -446,7 +432,6 @@ class TestCancelAReceiptInMyData:
         )
 
     def test_a_get_shows_the_confirmation_and_queues_nothing(self, tenant):
-        from unittest.mock import patch
 
         order = self._order()
 
@@ -461,7 +446,6 @@ class TestCancelAReceiptInMyData:
         cancel.assert_not_called()
 
     def test_the_confirmed_post_queues_exactly_one_cancel(self, tenant):
-        from unittest.mock import patch
 
         order = self._order()
 
@@ -478,7 +462,6 @@ class TestCancelAReceiptInMyData:
         cancel.assert_called_once_with(order.pk)
 
     def test_a_post_without_the_csrf_token_is_refused(self, tenant):
-        from unittest.mock import patch
 
         order = self._order()
 

@@ -8,9 +8,12 @@ never redirect an event into another tenant's data.
 
 from __future__ import annotations
 
+import logging
 from unittest.mock import MagicMock
 
 import pytest
+from django.db import DEFAULT_DB_ALIAS, connection, connections
+from django_tenants.utils import get_public_schema_name
 
 from order.webhooks.stripe_tenant import (
     _claimed_schema_from_event,
@@ -69,7 +72,6 @@ class TestClaimedSchemaFromEvent:
 
     @pytest.mark.django_db
     def test_resolve_returns_public_when_nothing_claimed(self):
-        from django_tenants.utils import get_public_schema_name
 
         event = _make_event(metadata={})
         assert _resolve_event_schema(event) == get_public_schema_name()
@@ -116,7 +118,6 @@ class TestWithTenantSchemaFromEvent:
     @pytest.mark.django_db
     def test_handler_runs_in_public_schema_when_no_tenant_schema(self):
         """Event without tenant_schema metadata → handler runs in public schema."""
-        from django.db import connection
 
         executed_in = {}
 
@@ -132,7 +133,6 @@ class TestWithTenantSchemaFromEvent:
     def test_unknown_schema_logs_warning_and_does_not_crash(self, caplog):
         """Event referencing a non-existent tenant logs a warning and returns
         None instead of crashing (which would cause Stripe to redeliver)."""
-        import logging
 
         event = _make_event(
             metadata={"tenant_schema": "nonexistent_schema_xyz_99"}
@@ -189,7 +189,6 @@ class TestMetadataCannotCrossTenants:
 
     @staticmethod
     def _on_tenant_host(monkeypatch, schema="tenant_b"):
-        from django.db import DEFAULT_DB_ALIAS, connections
 
         monkeypatch.setattr(
             connections[DEFAULT_DB_ALIAS], "schema_name", schema, raising=False
@@ -197,7 +196,6 @@ class TestMetadataCannotCrossTenants:
 
     @pytest.mark.django_db
     def test_mismatched_claim_is_refused(self, monkeypatch, caplog):
-        import logging
 
         self._on_tenant_host(monkeypatch)
         event = _make_event(metadata={"tenant_schema": "webside"})

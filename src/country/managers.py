@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Self
 
 from django.db.models import Exists, OuterRef
 
@@ -9,9 +9,6 @@ from core.managers import (
     TranslatableOptimizedQuerySet,
 )
 from region.models import Region
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 class CountryQuerySet(TranslatableOptimizedQuerySet):

@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
-from typing import TYPE_CHECKING
 
 from django.db.models import Avg, Count, Max
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -16,9 +16,6 @@ from core.api.permissions import IsStoreStaff
 from core.api.serializers import ErrorResponseSerializer
 from search.models import SearchClick, SearchQuery
 from search.serializers import SearchAnalyticsResponseSerializer
-
-if TYPE_CHECKING:
-    from django_stubs_ext import StrOrPromise
 
 
 def _analytics_day(value: str | None, invalid: StrOrPromise) -> date | None:

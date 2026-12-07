@@ -358,8 +358,8 @@ extend-select = [
     # import-linter's readers and from patching (a test that patches a
     # name at its source misses, or leaks into, a consumer that binds it
     # lazily). Imports go at module level; where one has to be deferred
-    # it is a PEP 810 `lazy` import. Apps not yet converted are listed
-    # in per-file-ignores below (django#595).
+    # it is a PEP 810 `lazy` import (django#595). Only `AppConfig.ready()`
+    # keeps its imports inside, in per-file-ignores below.
     "PLC0415", # import outside top-level of module
     "T20",  # print / pprint left in the tree
     "TID",  # banned and relative imports

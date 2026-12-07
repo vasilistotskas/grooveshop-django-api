@@ -65,6 +65,33 @@ class Cart(TimeStampMixinModel, UUIDModel):
         Cart.objects.filter(pk=self.pk).update(last_activity=now())
         self.last_activity = now()
 
+    def take_lines(self, quantities: Mapping[int, int]) -> bool:
+        """Take *quantities* (product id -> units) out of this cart, and
+        delete the cart if that empties it. Returns whether it was deleted.
+
+        The caller holds the cart's row lock (settlement locks the cart
+        before the order, as checkout does). Each line loses at most what
+        it holds, and a product the cart does not hold finds nothing to
+        take; what the shopper added beyond *quantities* stays theirs.
+        """
+        if quantities:
+            for item in (
+                self.items.select_for_update(of=("self",))
+                .filter(product_id__in=quantities)
+                .order_by("pk")
+            ):
+                take = quantities[item.product_id]
+                if item.quantity > take:
+                    item.quantity -= take
+                    item.save(update_fields=["quantity"])
+                else:
+                    item.delete()
+
+        if self.items.exists():
+            return False
+        self.delete()
+        return True
+
     def get_items(self):
         """Get cart items with optimized prefetching to avoid N+1 queries."""
         # If items are already prefetched, use them directly

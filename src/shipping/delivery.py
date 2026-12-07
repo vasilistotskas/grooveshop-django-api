@@ -16,15 +16,12 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
 from functools import lru_cache
-from typing import TYPE_CHECKING
 
 from django.utils import timezone
 
 from core.store_settings import store_setting
 from tenant.validators import validate_dispatch_cutoff_setting
-
-if TYPE_CHECKING:
-    from shipping.models import ShippingRate
+lazy from shipping.models import ShippingRate
 
 
 def orthodox_easter(year: int) -> date:

@@ -237,3 +237,50 @@ class GuestCartModelTestCase(TestCase):
         self.assertEqual(cart_item.quantity, 3)
         self.assertEqual(cart_item.product, product)
         self.assertIsNone(cart_item.cart.user)
+
+
+@pytest.mark.django_db
+class TestTakeLines:
+    def _cart_with(self, *quantities):
+        cart = CartFactory(num_cart_items=0)
+        products = ProductFactory.create_batch(
+            len(quantities), num_images=0, num_reviews=0
+        )
+        for product, quantity in zip(products, quantities, strict=True):
+            CartItem.objects.create(
+                cart=cart, product=product, quantity=quantity
+            )
+        return cart, products
+
+    def test_takes_units_and_keeps_what_the_shopper_added(self):
+        cart, (kept, taken, untouched) = self._cart_with(5, 2, 1)
+
+        deleted = cart.take_lines({kept.pk: 3, taken.pk: 2})
+
+        assert deleted is False
+        assert dict(
+            CartItem.objects.filter(cart=cart).values_list(
+                "product_id", "quantity"
+            )
+        ) == {kept.pk: 2, untouched.pk: 1}
+
+    def test_a_line_loses_at_most_what_it_holds(self):
+        cart, (product,) = self._cart_with(1)
+        other = ProductFactory(num_images=0, num_reviews=0)
+
+        deleted = cart.take_lines({product.pk: 4, other.pk: 1})
+
+        assert deleted is True
+        assert not Cart.objects.filter(pk=cart.pk).exists()
+
+    def test_nothing_to_take_keeps_a_cart_with_lines(self):
+        cart, _ = self._cart_with(2)
+
+        assert cart.take_lines({}) is False
+        assert CartItem.objects.get(cart=cart).quantity == 2
+
+    def test_nothing_to_take_deletes_an_empty_cart(self):
+        cart = CartFactory(num_cart_items=0)
+
+        assert cart.take_lines({}) is True
+        assert not Cart.objects.filter(pk=cart.pk).exists()

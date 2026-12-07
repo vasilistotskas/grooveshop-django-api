@@ -11,7 +11,7 @@ Quick Start:
     4. Define MeiliMeta class with index configuration
 
 Example:
-    from meili import IndexMixin
+    from meili.models import IndexMixin
 
     class Product(IndexMixin):
         name = models.CharField(max_length=255)
@@ -31,11 +31,3 @@ Async Tasks:
     # Reindex all products asynchronously
     reindex_model_task.delay("product", "product")
 """
-
-lazy from meili.models import IndexMixin
-lazy from meili.querysets import IndexQuerySet
-
-__all__ = [
-    "IndexMixin",
-    "IndexQuerySet",
-]

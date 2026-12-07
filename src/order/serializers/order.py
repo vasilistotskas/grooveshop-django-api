@@ -1614,21 +1614,19 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         # filters on it; re-check here because order creation resolves the
         # code without re-checking. Applies to every carrier (the previous
         # guard only covered BoxNow, leaving ACS unchecked).
-        if provider_code:
-            from shipping.models import ShippingProvider
-
-            if not ShippingProvider.objects.filter(
-                code=provider_code, is_active=True
-            ).exists():
-                raise serializers.ValidationError(
-                    {
-                        "shipping_provider_code": _(
-                            "The selected shipping provider is currently "
-                            "unavailable."
-                        )
-                    },
-                    code="shipping_provider_unavailable",
-                )
+        if (
+            provider_code
+            and ShippingService.active_provider(provider_code) is None
+        ):
+            raise serializers.ValidationError(
+                {
+                    "shipping_provider_code": _(
+                        "The selected shipping provider is currently "
+                        "unavailable."
+                    )
+                },
+                code="shipping_provider_unavailable",
+            )
 
     def _validate_home_address(self, attrs, country: Country) -> None:
         """The buyer's address a home delivery goes to (rule 4)."""

@@ -3,6 +3,37 @@
 
 
 
+## v3.292.19 (2026-12-07)
+
+### Refactoring
+
+* refactor(core): core imports no domain app; no import contract needs an exception (#977) ([`faae0c1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/faae0c19991accc39563ef0d649995849ea55c3d))
+
+* refactor(core): core stops importing the admin, cart, contact, builder and search apps
+
+Removes nine ignored edges of the core contract and the stale one of the order layers:
+- core.admin moves to admin.system; MyAdminConfig wraps the third-party admins before it copies the registry to the platform site, so the late re-sync is gone.
+- The agent gateway throttles (GatewayIdentMixin and its pair, _gateway_ident) move to cart.throttles; order and gift-card throttles import them from there.
+- The cart-token header read and hash move to core.cart_id, beside the X-Cart-Id read.
+- The MIME-list setting parse moves to core.store_setting_shapes.mime_types_setting.
+- A cache surface carries its document queue (DocumentQueue); builder registers its own instead of core calling builder.data_purge.
+- greek_to_greeklish moves to core.greeklish; search.transliteration builds on it.
+- The order layers contract holds with no ignored import.
+
+Part of #975. ([`faae0c1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/faae0c19991accc39563ef0d649995849ea55c3d))
+
+* refactor(core): the address rules, URL conf, staff MFA command, brand tag and content-object field leave core
+
+Move five domain-owned modules out of core and drop their eight ignore_imports lines from the core import-linter contract:
+
+1. Move ContentObjectRelatedField and CONTENT_OBJECT_SERIALIZERS from src/core/api/serializers.py to src/tag/serializers/tagged_item.py.
+2. Move reset_staff_mfa from src/core/management/commands/ to src/tenant/management/commands/ (MyAdminConfig inherits django.contrib.admin's name/path, so Django's command discovery does not scan src/admin/management/commands/).
+3. Move store_brand from src/core/templatetags/ to src/admin/templatetags/ and register it in TEMPLATES[0]['OPTIONS']['libraries'].
+4. Move the delivery-address rules from src/core/validators/address.py to src/country/address.py, updating migration 0011, callers, unit tests and docs.
+5. Move the root URL conf from src/core/urls.py to src/urls/__init__.py (a package so import-linter's root_packages accepts it), updating ROOT_URLCONF, protected contracts, callers, tests and docs.
+
+Part of #975. ([`faae0c1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/faae0c19991accc39563ef0d649995849ea55c3d))
+
 ## v3.292.18 (2026-12-07)
 
 ### Bug fixes

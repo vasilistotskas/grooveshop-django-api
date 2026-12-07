@@ -32,11 +32,11 @@ from django_stubs_ext.db.models import TypedModelMeta
 from djmoney.models.fields import MoneyField
 
 from order.accounting.taxation import ChargeKind
+from order.models.refund_attempt import RefundAttemptStatus
 
 
 class CreditAllocationQuerySet(models.QuerySet["CreditAllocation"]):
     def _live(self):
-        from order.models.refund_attempt import RefundAttemptStatus
 
         return self.exclude(
             refund_attempt__status=RefundAttemptStatus.DECLINED

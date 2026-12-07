@@ -17,12 +17,15 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
+from giftcard.services import GiftCardService
+from loyalty.services import LoyaltyService
 from order.accounting import credit_allocation
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
@@ -42,6 +45,7 @@ from order.models.refund_attempt import (
     RefundAttemptStatus,
     RefundReason,
 )
+from order.payments import payment as payment_module
 from order.payments.payment import (
     registered_provider_codes,
 )
@@ -295,7 +299,6 @@ class RefundService:
         webhook records it. ``NOTE`` rows are not customer-visible
         (``CUSTOMER_VISIBLE_HISTORY_TYPES``), which matters because the
         provider's own wording goes in."""
-        from order.models.history import OrderHistory
 
         details = response.get("details")
         outcome = (
@@ -498,7 +501,6 @@ class RefundService:
         """Step 1 of :meth:`refund_order`: the attempts to make, or the
         provider-less refusal to report as declined, and whether the
         attempts are resumed (they may already have been sent)."""
-        from django.core.exceptions import ImproperlyConfigured
 
         # Lock before anything is read from the ledger: the remainder, the
         # attempts that hold part of it and the rows written below are one
@@ -1086,9 +1088,6 @@ class RefundService:
         connection) refuses a first attempt: nothing can have moved. For a
         *resumed* attempt it says nothing about the earlier request, which
         may have refunded, so the attempt stays pending and keeps its hold."""
-        from django.core.exceptions import ImproperlyConfigured
-
-        from order.payments.payment import get_payment_provider
 
         if attempt.kind == RefundAttemptKind.STORED_VALUE:
             return cls._return_stored_value(order, attempt, reason)
@@ -1100,7 +1099,7 @@ class RefundService:
             refund_id = None
         else:
             try:
-                provider = get_payment_provider(charge.provider)
+                provider = payment_module.get_payment_provider(charge.provider)
             except ImproperlyConfigured:
                 return cls._decline(
                     order,
@@ -1243,8 +1242,6 @@ class RefundService:
         cannot return the same value twice; what is owed is what the
         ledgers say, not the amount claimed.
         """
-        from giftcard.services import GiftCardService
-        from loyalty.services import LoyaltyService
 
         with transaction.atomic():
             Order.objects.select_for_update().values_list("pk", flat=True).get(

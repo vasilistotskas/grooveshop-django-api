@@ -22,20 +22,21 @@ covers them twice.
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from collections.abc import Iterable, Mapping
+from typing import Any
 
+from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
-if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
-
-    from django.db.models import QuerySet
-
-    from cart.models import Cart, CartItem
-    from order.checkout.quote import CheckoutQuote
-    from order.models.order import Order
-    from pay_way.models import PayWay
+from cart.models import Cart, CartItem
+from order.checkout.quote import CheckoutQuote
+from order.enum.attribution import OrderSourceType
+from order.enum.status import OrderStatus, PaymentStatus
+from order.models.order import AMOUNT_MISMATCH_FLAG, Order
+from order.payments import payment as payment_module
+from order.payments import payment_hold
+from pay_way.models import PayWay
 
 # The HMAC key salt of :func:`checkout_fingerprint`: its own, so the
 # fingerprint is no other HMAC the ``SECRET_KEY`` signs.
@@ -83,7 +84,6 @@ def address_fingerprint(order: Order) -> str:
     staff), and then the checkout that made it no longer describes it. Read
     from the database: a save normalises what it was given.
     """
-    from order.models.order import Order
 
     row = Order.objects.values(*Order.PERSONAL_FIELDS, *ADDRESS_COLUMNS).get(
         pk=order.pk
@@ -101,8 +101,6 @@ def unpaid_orders_of_cart(
     agent checkout, a second one refused (#692), never handed to another
     caller of the same cart.
     """
-    from order.enum.attribution import OrderSourceType
-    from order.models.order import Order
 
     orders = (
         Order.objects.holding_stock_for_online_payment()
@@ -134,11 +132,8 @@ def order_to_resume(
     after the first one committed, and under the order's own, so a cancel
     or a payment that commits meanwhile is seen.
     """
-    from order.enum.status import OrderStatus
-    from order.models.order import Order
-    from order.payments.payment import get_payment_provider_class
 
-    provider = get_payment_provider_class(pay_way.provider_code)
+    provider = payment_module.get_payment_provider_class(pay_way.provider_code)
     if provider is None:
         return None
     made_by_it = list(
@@ -168,7 +163,6 @@ def _still_payable(order: Order, provider) -> bool:
     applied, whatever is left of the hold; without one, a new link must
     still fit (``payment_hold.window_closed``). Read from the order alone,
     under its lock: asking for its link reads the provider."""
-    from order.payments import payment_hold
 
     opened = order.payment_hold_expires_at
     if opened is not None and opened > timezone.now():
@@ -179,8 +173,6 @@ def _still_payable(order: Order, provider) -> bool:
 def payment_undecided(order: Order) -> bool:
     """Whether nothing was taken for the order yet: its payment is pending
     or failed, and no other amount arrived for it."""
-    from order.enum.status import PaymentStatus
-    from order.models.order import AMOUNT_MISMATCH_FLAG
 
     return (
         order.payment_status in {PaymentStatus.PENDING, PaymentStatus.FAILED}

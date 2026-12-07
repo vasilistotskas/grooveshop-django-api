@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.contrib.postgres.indexes import BTreeIndex
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.db.models.expressions import DatabaseDefault
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -15,6 +15,7 @@ from core.models import SortableModel, TimeStampMixinModel, UUIDModel
 from order.enum.status import RETURN_HANDLING_STATUSES
 from order.managers.item import OrderItemManager
 from vat.models import validate_mydata_vat_rate
+lazy from order.inventory.stock import StockManager
 
 # The restock reason is written to ``StockLog.reason`` (255) after a prefix of
 # about 45 characters, so it is capped well under that wherever it is typed.
@@ -276,9 +277,6 @@ class OrderItem(TimeStampMixinModel, SortableModel, UUIDModel):
         appended to the line's ``notes`` (``Restock reason: <reason>``)
         under the line's row lock.
         """
-        from django.db import transaction
-
-        from order.inventory.stock import StockManager
 
         with transaction.atomic():
             # The order first, then the line: the admin action restocks

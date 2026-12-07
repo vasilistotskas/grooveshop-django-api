@@ -53,6 +53,7 @@ from order.exceptions import (
     OrderTotalChangedError,
     PayWayNotFoundError,
     PayWayUnavailableError,
+    PickupPointUnfitError,
 )
 from order.models import OrderVatLine
 from order.models.order import Order
@@ -655,7 +656,6 @@ class TestQuoteRefusals:
         assert "too big" not in body["detail"]
 
     def test_a_locker_without_the_carts_size_is_named(self):
-        from order.exceptions import PickupPointUnfitError
 
         checkout = _checkout()
 

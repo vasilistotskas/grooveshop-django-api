@@ -17,9 +17,10 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from datetime import datetime
 
 from django.db import transaction
+from djmoney.money import Money
 
 from order.enum.payment_start import PaymentRefusal
 from order.enum.status import OrderStatus
@@ -33,6 +34,7 @@ from order.exceptions import (
     PaymentWindowExpiredError,
     PayWayUnavailableError,
 )
+from order.models.order import Order
 from order.payments import payment_hold
 from order.payments.payment import (
     LiveCheckoutSession,
@@ -43,13 +45,6 @@ from order.payments.payment import (
 )
 from order.payments.payment_binding import PaymentPurpose
 from pay_way.services import PayWayService
-
-if TYPE_CHECKING:
-    from datetime import datetime
-
-    from djmoney.money import Money
-
-    from order.models.order import Order
 
 logger = logging.getLogger(__name__)
 

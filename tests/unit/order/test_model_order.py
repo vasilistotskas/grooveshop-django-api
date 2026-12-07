@@ -1,3 +1,4 @@
+from decimal import Decimal
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, patch
 
@@ -9,8 +10,10 @@ from djmoney.money import Money
 
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
+from order.factories import OrderFactory
 from order.managers.order import OrderQuerySet
 from order.models.order import Order
+from order.serializers.order import OrderDetailSerializer
 from pay_way.enum.settlement import PaySettlement
 
 
@@ -225,9 +228,6 @@ class TestItemlessOrderCurrency:
     ``is not None``, never truthiness."""
 
     def _order(self):
-        from decimal import Decimal
-
-        from order.factories import OrderFactory
 
         return OrderFactory(
             num_order_items=0,
@@ -252,7 +252,6 @@ class TestItemlessOrderCurrency:
         assert order.calculate_order_total_amount().amount == 0
 
     def test_the_breakdown_states_that_currency(self, settings):
-        from order.serializers.order import OrderDetailSerializer
 
         settings.DEFAULT_CURRENCY = "EUR"
 

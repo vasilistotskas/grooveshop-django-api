@@ -14,6 +14,7 @@ from order.signals import (
     order_canceled,
     order_completed,
     order_created,
+    order_paid,
     order_refunded,
     order_shipped,
     order_status_changed,
@@ -170,7 +171,6 @@ class OrderSignalsTestCase(TestCase):
         mock_shipping_email.assert_not_called()
 
     def test_processing_on_a_paid_order_fires_order_paid(self):
-        from order.signals import order_paid
 
         Order.objects.filter(id=self.order.id).update(
             payment_status=PaymentStatus.COMPLETED,

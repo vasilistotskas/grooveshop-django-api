@@ -19,14 +19,16 @@ import stripe
 from djmoney.money import Money
 from djstripe.models import Event
 
+from order.accounting import credit_allocation
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import OrderHistory
-from order.models.refund_attempt import RefundAttemptStatus
+from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.payments.payment import REFUND_ATTEMPT_METADATA_KEY
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.service import PaymentSettlementService
+from order.refunds.refund_reconciliation import reconcile
 from order.refunds.service import RefundService
 from order.webhooks.stripe import (
     handle_stripe_charge_refunded,
@@ -217,7 +219,6 @@ class TestRefundWebhook:
     def test_the_attempt_named_in_the_metadata_is_the_one_settled(self):
         """Two attempts of one amount are PENDING: the refund carries the
         key of the SECOND, so it settles that one, not the oldest."""
-        from order.models.refund_attempt import RefundAttempt
 
         order = _order("pi_key_1")
         charge = order.payment_transactions.get()
@@ -245,7 +246,6 @@ class TestRefundWebhook:
         """The refund names an attempt that is no longer live: it is booked
         unclaimed, and the other PENDING attempt of the same amount (which
         is another refund's) stays PENDING."""
-        from order.models.refund_attempt import RefundAttempt
 
         order = _order("pi_key_3")
         charge = order.payment_transactions.get()
@@ -272,7 +272,6 @@ class TestRefundWebhook:
         assert _refunds(order).count() == 1
 
     def test_a_refund_without_a_key_settles_the_oldest_matching_attempt(self):
-        from order.models.refund_attempt import RefundAttempt
 
         order = _order("pi_key_2")
         charge = order.payment_transactions.get()
@@ -438,7 +437,6 @@ class TestAWebhookRefundIsKeyedLikeEveryOtherPath:
     webhook booked, and a reversal finds the row to free."""
 
     def test_reconciliation_does_not_book_it_a_second_time(self):
-        from order.refunds.refund_reconciliation import reconcile
 
         order = _order("pi_keyed_1", amount_due=Money("50.00", "EUR"))
         with FakeStripeRefunds(fail_with=stripe.APIConnectionError("x")):
@@ -472,7 +470,6 @@ class TestAWebhookRefundIsKeyedLikeEveryOtherPath:
     def test_a_failed_refund_frees_the_credit_of_a_webhook_booked_one(
         self, refund_states
     ):
-        from order.accounting import credit_allocation
 
         order = _order("pi_keyed_2", amount_due=Money("50.00", "EUR"))
         _deliver("re_keyed_2", "pi_keyed_2", 2000)

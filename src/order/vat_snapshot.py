@@ -26,6 +26,7 @@ from django.db.models.functions import Coalesce
 
 from order.accounting.taxation import VatLine, order_vat_lines
 from order.enum.status import DISPATCHED_STATUSES
+from order.models import OrderVatLine
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,6 @@ def write_vat_lines(order) -> None:
     Called once, at the end of order creation, when the items, the
     discounts and the charges are all final.
     """
-    from order.models import OrderVatLine
 
     OrderVatLine.objects.filter(order=order).delete()
     OrderVatLine.objects.bulk_create(

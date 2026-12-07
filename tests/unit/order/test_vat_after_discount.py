@@ -10,6 +10,7 @@ invoice carries.
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from djmoney.money import Money
@@ -33,7 +34,6 @@ D = Decimal
 
 @pytest.fixture
 def enable_promotions():
-    from unittest.mock import patch
 
     def _get(key, default=None):
         return {"PROMOTIONS_ENABLED": True}.get(key, default)

@@ -17,6 +17,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from order.accounting.invoicing import generate_invoice
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice, InvoiceCounter, MyDataStatus
@@ -76,7 +77,6 @@ def _rendered_receipt(
     given AADE state. Issued by a store that issues through the platform,
     by hand, so no signal issues anything on its own. Only a registered
     (CONFIRMED) or cancelled receipt carries a MARK."""
-    from order.accounting.invoicing import generate_invoice
 
     order = issuable(OrderFactory(user=user))
     with (

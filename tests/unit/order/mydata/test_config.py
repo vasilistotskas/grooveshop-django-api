@@ -13,6 +13,7 @@ from order.accounting.mydata.config import (
     MyDataRequirement,
     load_config,
 )
+from order.setting_validators import validate_series_prefix_setting
 from tests.utils.staff import store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -268,7 +269,6 @@ def test_a_series_prefix_is_what_the_uid_and_aade_see_alike(value, accepted):
     """The uid hashes the series as given and the payload leaves out what
     XML cannot carry, so a prefix holding such a character, or one too long
     for AADE's series, is refused where it is saved."""
-    from order.setting_validators import validate_series_prefix_setting
 
     assert validate_series_prefix_setting(value) is accepted
 
@@ -277,7 +277,6 @@ def test_a_series_prefix_is_what_the_uid_and_aade_see_alike(value, accepted):
     "name", ["MYDATA_INVOICE_SERIES_PREFIX", "MYDATA_CREDIT_SERIES_PREFIX"]
 )
 def test_both_series_prefixes_are_validated_where_they_are_saved(name):
-    from order.setting_validators import validate_series_prefix_setting
 
     defaults = {
         item["name"]: item for item in django_settings.EXTRA_SETTINGS_DEFAULTS

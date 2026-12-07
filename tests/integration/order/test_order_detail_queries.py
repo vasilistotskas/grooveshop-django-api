@@ -17,6 +17,7 @@ from rest_framework.test import APIClient
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from order.models.order import Order
 from product.factories.product import ProductFactory
 from user.factories.account import UserAccountFactory
 
@@ -44,7 +45,6 @@ def order_with_lines():
 
 def test_detail_carries_the_totals_annotation(order_with_lines):
     """The annotation is what keeps the serializer off the aggregate."""
-    from order.models.order import Order
 
     fetched = Order.objects.for_detail().get(pk=order_with_lines.pk)
 

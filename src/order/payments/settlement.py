@@ -11,17 +11,14 @@ nothing.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
 
 from order.enum.landed_payment import LandedPayment
+from order.models.order import Order
 from order.payments import stripe_settlement, viva_settlement
 from order.payments.payment import (
     StripePaymentProvider,
     VivaWalletPaymentProvider,
 )
-
-if TYPE_CHECKING:
-    from order.models.order import Order
 
 #: Each provider's settlement of a payment read back from it. One with no
 #: entry has no payment a webhook settles.

@@ -7,6 +7,7 @@ from djmoney.money import Money
 from country.factories import CountryFactory
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from order.models.history import OrderHistory
 from order.serializers.item import OrderItemDetailSerializer
 from order.serializers.order import (
     OrderDetailSerializer,
@@ -77,7 +78,6 @@ class OrderDetailSerializerTestCase(TestCase):
         CREATED entry carries no description (frontend renders
         the localised title on its own).
         """
-        from order.models.history import OrderHistory
 
         OrderHistory.log_note(
             order=self.order,
@@ -145,7 +145,6 @@ class OrderDetailSerializerTestCase(TestCase):
         """Stored values are enum codes (``PENDING``); older payment
         rows hold lowercase ones. The customer reads the label, in the
         request language."""
-        from order.models.history import OrderHistory
 
         OrderHistory.log_payment_update(
             order=self.order,

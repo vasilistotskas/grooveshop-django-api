@@ -4,10 +4,11 @@ from unittest.mock import Mock
 import pytest
 from django.utils import timezone
 
-from order.enum.status import OrderStatus
+from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import InvalidStatusTransitionError
 from order.factories import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
+from order.signals import order_status_changed
 
 # The transitions ``OrderLifecycleService.update_order_status`` allows. CANCELED is
 # in none of them: a cancel is ``OrderLifecycleService.cancel_order``.
@@ -68,7 +69,6 @@ def test_status_transition_follows_the_state_machine(
     """A transition succeeds iff the table allows it. A successful one
     stamps ``status_updated_at`` and emits ``order_status_changed``
     exactly once; a refused one leaves the row untouched."""
-    from order.signals import order_status_changed
 
     stale = timezone.now() - timedelta(minutes=5)
     # No provider payment: moving to REFUNDED is refused while money is
@@ -115,7 +115,6 @@ def test_status_transition_follows_the_state_machine(
 @pytest.mark.django_db
 def test_maybe_advance_to_completed_paid_delivered_order_advances():
     """A DELIVERED order with payment_status=COMPLETED auto-advances."""
-    from order.enum.status import PaymentStatus
 
     order = OrderFactory(
         status=OrderStatus.DELIVERED,
@@ -131,7 +130,6 @@ def test_maybe_advance_to_completed_paid_delivered_order_advances():
 def test_maybe_advance_to_completed_unpaid_delivered_order_stays():
     """A DELIVERED order with payment_status=PENDING (COD pre-reconcile)
     stays at DELIVERED — must wait for the payout flip."""
-    from order.enum.status import PaymentStatus
 
     order = OrderFactory(
         status=OrderStatus.DELIVERED,
@@ -156,7 +154,6 @@ def test_maybe_advance_to_completed_unpaid_delivered_order_stays():
 )
 def test_maybe_advance_to_completed_non_delivered_order_no_op(current):
     """Non-DELIVERED orders are a no-op even when paid."""
-    from order.enum.status import PaymentStatus
 
     order = OrderFactory(
         status=current,

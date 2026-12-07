@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING, cast
+from typing import Self, cast
 
 from django.utils import timezone
 
@@ -9,9 +9,6 @@ from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
-
-if TYPE_CHECKING:
-    from typing import Self
 
 
 class OrderHistoryQuerySet(TranslatableOptimizedQuerySet):

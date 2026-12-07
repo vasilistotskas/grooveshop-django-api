@@ -37,6 +37,8 @@ from typing import Any
 
 from djmoney.money import Money
 
+from order.models.item import OrderItem
+
 CENT = Decimal("0.01")
 
 
@@ -140,7 +142,6 @@ def add_line_discounts(
     items: Sequence[Any], discounts: Mapping[int, Decimal]
 ) -> None:
     """Add ``discounts`` (``OrderItem.pk`` → amount) to the lines' snapshots."""
-    from order.models.item import OrderItem
 
     changed = []
     for item in items:

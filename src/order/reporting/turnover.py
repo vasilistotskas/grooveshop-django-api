@@ -116,9 +116,17 @@ from django.db.models.functions import (
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from giftcard.enum import GiftCardTransactionKind
+from giftcard.models import GiftCardTransaction
 from order.accounting.taxation import ChargeKind
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
+from order.models import (
+    CreditAllocation,
+    Order,
+    OrderVatLine,
+    PaymentTransaction,
+)
 
 #: The payment states in which the order's money was collected: the only
 #: ones a refund can follow.
@@ -326,7 +334,6 @@ def by_period(
 
 
 def sold_lines(start: datetime, end: datetime, group_by: GroupBy | None):
-    from order.models import OrderVatLine
 
     lines = OrderVatLine.objects.filter(
         order__is_deleted=False,
@@ -366,7 +373,6 @@ def _orders(
 ) -> dict[date | None, dict[str, Any]]:
     """Orders shipped, and what is still owed on them, per bucket. Counted
     on ``Order`` itself so an order that bills nothing is still an order."""
-    from order.models import Order
 
     shipped = Order.objects.filter(shipped_at__gte=start, shipped_at__lt=end)
     rows = (
@@ -386,7 +392,6 @@ def _orders(
 def _order_totals():
     """The net and the receipt gross of the row's order, from its VAT
     lines: what a refund is spread over."""
-    from order.models import OrderVatLine
 
     lines = OrderVatLine.objects.filter(order=OuterRef("order_id")).order_by()
 
@@ -412,7 +417,6 @@ def _returned(
     bucket: Bucket | None,
 ) -> QuerySet:
     """Per bucket, the ``(period, net, gross)`` the ``rows`` took back."""
-    from order.models import OrderVatLine
 
     net, gross = _order_totals()
     sign = Case(
@@ -463,7 +467,6 @@ def _ledger_goods(rows: QuerySet) -> QuerySet:
     in place when a refund is reversed (``credit_allocation.scale``) and
     are never read per month. A reversal with no refund row to belong to
     counts whole."""
-    from order.models import CreditAllocation, PaymentTransaction
 
     refund_pk = Case(
         When(kind=PaymentTransactionKind.REFUND, then=F("pk")),
@@ -532,9 +535,6 @@ def _ledger_goods(rows: QuerySet) -> QuerySet:
 def _returns(
     start: datetime, end: datetime, bucket: Bucket | None
 ) -> dict[date | None, tuple[Decimal, Decimal]]:
-    from giftcard.enum import GiftCardTransactionKind
-    from giftcard.models import GiftCardTransaction
-    from order.models import OrderVatLine, PaymentTransaction
 
     sources = [
         _returned(
@@ -704,7 +704,6 @@ def figures_with_prior_year(
 
 def first_year() -> int | None:
     """The year of the oldest order that left the store, if any."""
-    from order.models import Order
 
     oldest = Order.objects.aggregate(oldest=Min("shipped_at"))["oldest"]
     return timezone.localtime(oldest).year if oldest else None

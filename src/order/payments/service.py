@@ -16,18 +16,21 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import Prefetch
 from djmoney.money import Money
 
+from cart.models import Cart
 from order.enum.status import (
     SETTLED_PAYMENT_STATUSES,
     OrderStatus,
     PaymentStatus,
 )
 from order.lifecycle.service import OrderLifecycleService
+from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments.cart_clear import (
     clear_locked_cart_for_order,
@@ -39,6 +42,7 @@ from order.payments.payment_binding import (
     PaymentPurpose,
     binding_mismatch,
 )
+from order.payments.payment_events import publish_payment_status
 from order.payments.payment_ledger import (
     PAYMENT_AMOUNT_TOLERANCE,
     PaymentLedger,
@@ -46,9 +50,6 @@ from order.payments.payment_ledger import (
 from order.payments.payment_review import PaymentReviewService
 from shipping.interfaces import order_detail_prefetches
 from shipping.services import ShippingService
-
-if TYPE_CHECKING:
-    from cart.models import Cart
 
 logger = logging.getLogger(__name__)
 
@@ -180,8 +181,6 @@ class PaymentSettlementService:
         *ids_ignore_case* (Viva's are GUIDs). The caller confirms the order
         (``OrderLifecycleService.confirm``) after any result.
         """
-        from order.models.history import OrderHistory
-        from order.payments.payment_events import publish_payment_status
 
         def same(a: str | None, b: str) -> bool:
             if ids_ignore_case:
@@ -341,9 +340,6 @@ class PaymentSettlementService:
         # rejects under FOR UPDATE (aggregate in locked query). We
         # replicate the select_related/prefetch_related chains from
         # for_detail() manually, skipping with_counts() / with_total_amounts().
-        from django.db.models import Prefetch
-
-        from order.models.history import OrderHistory
 
         # ``of=("self",)`` restricts the row lock to the Order table.
         # Without it Postgres rejects the query with ``FOR UPDATE cannot
@@ -413,7 +409,6 @@ class PaymentSettlementService:
     def handle_payment_failed(
         cls, payment_intent_id: str
     ) -> PaymentEventOutcome | None:
-        from order.payments.payment_events import publish_payment_status
 
         # ``of=("self",)`` — see ``handle_payment_succeeded`` for why.
         order = (

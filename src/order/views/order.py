@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import logging
 from collections.abc import Mapping
+from io import BytesIO
 from typing import Any
 from uuid import UUID
 
@@ -35,6 +36,7 @@ from cart.agent_token import (
     cart_token_from_request,
     resolve_cart_token,
 )
+from cart.services import CartService
 from core.api.action_config import (
     ActionConfig,
     SerializersConfig,
@@ -52,6 +54,7 @@ from core.api.views import BaseModelViewSet
 from core.cache_backend import REDIS_UNAVAILABLE
 from core.client_ip import edge_client_ip
 from core.filters.camel_case_ordering import ActionOrdering
+from giftcard.models import GiftCardPurchase
 from giftcard.throttles import gift_card_code_throttles
 from order.accounting.invoicing import SpecimenNotAvailable, render_specimen_pdf
 from order.checkout.attribution_service import OrderAttributionService
@@ -146,11 +149,17 @@ from order.throttles import (
     PaymentAttemptThrottle,
     VivaReturnThrottle,
 )
+from order.webhooks.viva import viva_order_code_q
 from page_config.models import LegalDocumentUnavailableError
 from pay_way.models import PayWay
-from shipping.api_errors import PickupPointCheckUnavailable
-from shipping.exceptions import PickupPointCheckUnavailableError
+from shipping.api_errors import PickupPointCheckUnavailable, unanswered
+from shipping.exceptions import (
+    CarrierAPIError,
+    CarrierUnavailableError,
+    PickupPointCheckUnavailableError,
+)
 from shipping.interfaces import registered_providers
+from shipping.services import ShippingService
 from tenant.internal import is_internal_caller
 from tenant.membership import is_store_staff
 from tenant.permissions import IsCartEnabled, IsCatalogueEnabled
@@ -1324,7 +1333,6 @@ class OrderViewSet(BaseModelViewSet):
         We use get_existing_cart() instead of get_or_create_cart() to ensure
         the cart already exists and is not created on-the-fly.
         """
-        from cart.services import CartService
 
         # Use CartService to get cart from X-Cart-Id header
         cart_service = CartService(request)
@@ -1814,8 +1822,6 @@ class OrderViewSet(BaseModelViewSet):
                 resolved_via = "transaction_id"
 
         if row is None and order_code:
-            from order.webhooks.viva import viva_order_code_q
-
             row = (
                 Order.objects.filter(viva_order_code_q(order_code))
                 .values(*value_fields)
@@ -1838,10 +1844,6 @@ class OrderViewSet(BaseModelViewSet):
             # the storefront can route the buyer to the gift-card
             # confirmation instead of a dead order lookup.
             if order_code:
-                from giftcard.models import (
-                    GiftCardPurchase,
-                )
-
                 purchase = (
                     GiftCardPurchase.objects.filter(
                         payment_id=order_code,
@@ -2240,9 +2242,6 @@ class OrderViewSet(BaseModelViewSet):
         the frontend hit a single endpoint regardless of which courier
         is fulfilling the order.
         """
-        from io import BytesIO
-
-        from shipping.services import ShippingService
 
         order = self.get_object()
 
@@ -2275,9 +2274,6 @@ class OrderViewSet(BaseModelViewSet):
         already-shipped parcels with P420; ACS rejects vouchers
         already in a pickup list).
         """
-        from shipping.api_errors import unanswered
-        from shipping.exceptions import CarrierAPIError, CarrierUnavailableError
-        from shipping.services import ShippingService
 
         order = self.get_object()
 

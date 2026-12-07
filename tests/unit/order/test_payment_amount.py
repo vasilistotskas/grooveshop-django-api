@@ -4,9 +4,16 @@ from unittest import TestCase, mock
 import pytest
 from django.conf import settings
 from djmoney.money import Money
+from stripe._error import InvalidRequestError
 
+from country.factories import CountryFactory
+from order.checkout.quote import OrderQuoteService
+from order.exceptions import InvalidOrderDataError
 from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose
+from shipping.enum import ShippingKind
+from shipping.models import ShippingProvider
+from tests.utils.shipping import enable_rate
 
 
 class StripePaymentAmountTestCase(TestCase):
@@ -94,7 +101,6 @@ class StripePaymentAmountTestCase(TestCase):
         self, mock_logger, mock_stripe_create
     ):
         """€0.25 is below Stripe €0.50 minimum — Stripe rejects it."""
-        from stripe._error import InvalidRequestError
 
         mock_stripe_create.side_effect = InvalidRequestError(
             message="Amount must be at least €0.50 eur",
@@ -198,7 +204,6 @@ class PaymentMethodFeeTestCase(TestCase):
 
     def test_payment_method_fee_below_threshold(self):
         """Payment method fee is charged when order is below threshold."""
-        from order.checkout.quote import OrderQuoteService
 
         pay_way = mock.Mock()
         pay_way.cost = Money(Decimal("2.00"), "EUR")
@@ -212,7 +217,6 @@ class PaymentMethodFeeTestCase(TestCase):
 
     def test_payment_method_fee_free_above_threshold(self):
         """Payment method fee is waived above threshold."""
-        from order.checkout.quote import OrderQuoteService
 
         pay_way = mock.Mock()
         pay_way.cost = Money(Decimal("2.00"), "EUR")
@@ -237,9 +241,6 @@ class TestOrderQuoteServiceShippingCost:
     """
 
     def test_shipping_included_below_threshold(self):
-        from country.factories import CountryFactory
-        from order.checkout.quote import OrderQuoteService
-        from tests.utils.shipping import enable_rate
 
         country = CountryFactory()
         enable_rate(
@@ -258,9 +259,6 @@ class TestOrderQuoteServiceShippingCost:
         assert shipping.amount == Decimal("3.00")
 
     def test_free_shipping_above_threshold(self):
-        from country.factories import CountryFactory
-        from order.checkout.quote import OrderQuoteService
-        from tests.utils.shipping import enable_rate
 
         country = CountryFactory()
         enable_rate(
@@ -281,9 +279,6 @@ class TestOrderQuoteServiceShippingCost:
     def test_home_delivery_auto_resolves_the_active_provider(self):
         """No explicit ``shipping_provider_code`` — the lowest-priority
         active provider with a rate for the country wins."""
-        from country.factories import CountryFactory
-        from order.checkout.quote import OrderQuoteService
-        from tests.utils.shipping import enable_rate
 
         country = CountryFactory()
         enable_rate(country, provider_code="flat_rate", price=Decimal("4.00"))
@@ -296,9 +291,6 @@ class TestOrderQuoteServiceShippingCost:
         assert shipping.amount == Decimal("4.00")
 
     def test_free_true_forces_zero_but_still_checks_availability(self):
-        from country.factories import CountryFactory
-        from order.checkout.quote import OrderQuoteService
-        from tests.utils.shipping import enable_rate
 
         country = CountryFactory()
         enable_rate(country, provider_code="flat_rate", price=Decimal("4.00"))
@@ -315,9 +307,6 @@ class TestOrderQuoteServiceShippingCost:
     def test_free_true_still_raises_when_unavailable(self):
         """A free-shipping promo cannot make an unavailable option
         orderable just because it charges nothing."""
-        from country.factories import CountryFactory
-        from order.checkout.quote import OrderQuoteService
-        from order.exceptions import InvalidOrderDataError
 
         country = CountryFactory()
         with pytest.raises(InvalidOrderDataError):
@@ -330,9 +319,6 @@ class TestOrderQuoteServiceShippingCost:
             )
 
     def test_raises_invalid_order_data_error_when_unavailable(self):
-        from country.factories import CountryFactory
-        from order.checkout.quote import OrderQuoteService
-        from order.exceptions import InvalidOrderDataError
 
         country = CountryFactory()
         with pytest.raises(InvalidOrderDataError) as exc_info:
@@ -345,10 +331,6 @@ class TestOrderQuoteServiceShippingCost:
         assert "shipping_provider_code" in exc_info.value.field_errors
 
     def test_raises_invalid_order_data_error_over_the_weight_cap(self):
-        from country.factories import CountryFactory
-        from order.checkout.quote import OrderQuoteService
-        from order.exceptions import InvalidOrderDataError
-        from tests.utils.shipping import enable_rate
 
         country = CountryFactory()
         enable_rate(
@@ -372,11 +354,6 @@ class TestOrderQuoteServiceShippingCost:
     ):
         """BoxNow's rate is flat per country — no separate region
         multiplier, so ``region_id`` doesn't change the price."""
-        from country.factories import CountryFactory
-        from order.checkout.quote import OrderQuoteService
-        from shipping.enum import ShippingKind
-        from shipping.models import ShippingProvider
-        from tests.utils.shipping import enable_rate
 
         country = CountryFactory()
         boxnow = ShippingProvider.objects.get(code="boxnow")
@@ -401,9 +378,6 @@ class TestOrderQuoteServiceShippingCost:
 
     def test_total_payment_amount_includes_all_components(self):
         """The total sent to Stripe must equal items + shipping + fee."""
-        from country.factories import CountryFactory
-        from order.checkout.quote import OrderQuoteService
-        from tests.utils.shipping import enable_rate
 
         country = CountryFactory()
         enable_rate(

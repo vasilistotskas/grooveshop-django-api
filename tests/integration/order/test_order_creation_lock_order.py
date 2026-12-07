@@ -25,22 +25,33 @@ from unittest.mock import patch
 
 import pytest
 from django.conf import settings
+from django.contrib.admin.sites import AdminSite
+from django.contrib.auth.models import AnonymousUser
 from django.db import connection
+from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from djmoney.money import Money
 
 from cart.models.cart import Cart
 from cart.models.item import CartItem
+from cart.services import CartService
+from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
+from order.enum.status import OrderStatus
 from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
+from order.models.item import OrderItem
+from order.models.order import Order
 from order.models.stock_reservation import StockReservation
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
+from product.admin.product import ProductAdmin
 from product.factories.product import ProductFactory
+from product.models.product import Product
 from tests.utils.checkout import priced
 from tests.utils.legal import checkout_acceptance
+from tests.utils.shipping import enable_rate
 from tests.utils.sql_locks import locked_tables
 from user.factories.account import UserAccountFactory
 
@@ -133,8 +144,6 @@ def assert_pk_ordered(
 @pytest.mark.django_db
 class TestCheckoutLocksProductsInPkOrder:
     def setup_method(self):
-        from country.factories import CountryFactory
-        from tests.utils.shipping import enable_rate
 
         self.user = UserAccountFactory.create(num_addresses=0)
         self.country = CountryFactory.create()
@@ -269,9 +278,6 @@ class TestOtherMultiProductTransactionsLockInPkOrder:
     def test_cancel_locks_every_product_it_restores_up_front(self):
         """A cancel restores one product after another inside one
         transaction, so it takes several product locks too."""
-        from order.enum.status import OrderStatus
-        from order.models.item import OrderItem
-        from order.models.order import Order
 
         order = Order.objects.create(
             user=None,
@@ -308,10 +314,6 @@ class TestOtherMultiProductTransactionsLockInPkOrder:
     def test_merging_a_guest_cart_locks_no_product_row(self):
         """The merge reads each product for its stock cap and writes none,
         so the join must not lock them (in the guest cart's line order)."""
-        from django.contrib.auth.models import AnonymousUser
-        from django.test import RequestFactory
-
-        from cart.services import CartService
 
         user = UserAccountFactory.create(num_addresses=0)
         target = Cart.objects.create(user=user)
@@ -332,11 +334,6 @@ class TestOtherMultiProductTransactionsLockInPkOrder:
     def test_the_bulk_discount_actions_lock_in_pk_order_on_the_product_table(
         self,
     ):
-        from django.contrib.admin.sites import AdminSite
-        from django.test import RequestFactory
-
-        from product.admin.product import ProductAdmin
-        from product.models.product import Product
 
         operator = UserAccountFactory.create(
             num_addresses=0, is_staff=True, is_superuser=True

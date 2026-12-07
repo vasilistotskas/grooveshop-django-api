@@ -13,6 +13,8 @@ from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.stock_log import StockLog
 from product.factories.product import ProductFactory
+from tests.utils.staff import stamp_platform_identity
+from user.factories import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -169,8 +171,6 @@ class TestOrderItemRefund:
         ).exists()
 
     def test_the_stock_log_names_who_and_why(self, order_item, product):
-        from tests.utils.staff import stamp_platform_identity
-        from user.factories import UserAccountFactory
 
         staff = stamp_platform_identity(UserAccountFactory(is_staff=True))
 

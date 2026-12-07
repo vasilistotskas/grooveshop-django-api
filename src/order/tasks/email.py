@@ -1,10 +1,12 @@
 """Order and payment email tasks."""
 
 import logging
+from decimal import Decimal
 
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
+from djmoney.money import Money
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
@@ -881,9 +883,6 @@ def alert_payment_without_order_task(
     task goes on, the mail pipeline sends its delivery once, and another
     task's claim stands it down.
     """
-    from decimal import Decimal
-
-    from djmoney.money import Money
 
     if Order.objects.all_with_deleted().filter(payment_id=payment_id).exists():
         return True

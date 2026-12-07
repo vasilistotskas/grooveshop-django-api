@@ -19,6 +19,7 @@ from django.urls import reverse
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from tenant.models import Tenant
 from tests.utils.viva import verified_payment
 
 
@@ -39,9 +40,6 @@ class VivaWebhookMoneyPathTestCase(TestCase):
         # (auto_create_schema=False) and no-op schema_context/
         # tenant_context so the lookup runs against the test's public
         # schema.
-        from contextlib import contextmanager
-
-        from tenant.models import Tenant
 
         tenant = Tenant(
             schema_name="viva_http_test",

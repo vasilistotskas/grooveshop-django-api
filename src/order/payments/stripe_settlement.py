@@ -8,18 +8,19 @@ that settles a session read back from Stripe when that webhook did not land
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
 
 import stripe
 from django.db import transaction
 from djmoney.money import Money
 
+from cart.models import Cart
 from order.enum.landed_payment import LandedPayment
 from order.enum.status import (
     OrderStatus,
     PaymentStatus,
 )
 from order.exceptions import PaymentStatusUnavailableError
+from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from order.payments import payment_hold
 from order.payments.cart_clear import (
@@ -29,9 +30,9 @@ from order.payments.payment import (
     StripePaymentProvider,
     money_from_minor_units,
 )
-
-if TYPE_CHECKING:
-    from cart.models import Cart
+from order.payments.payment_poll import PaymentPollService
+from order.payments.payment_review import PaymentReviewService
+from order.payments.service import PaymentSettlementService
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +56,6 @@ def settle_paid_checkout_session(
     confirmed, and ``OrderLifecycleService.confirm`` leaves a confirmed,
     unpaid or canceled one as it is.
     """
-    from order.lifecycle.service import OrderLifecycleService
 
     _settle_paid_checkout_session(
         order,
@@ -75,7 +75,6 @@ def _settle_paid_checkout_session(
     captured: Money | None,
     cart: Cart | None,
 ) -> None:
-    from order.payments.service import PaymentSettlementService
 
     # Booked whatever state the order is in; the ``payment_intent.succeeded``
     # event that follows records the same charge under the same key and
@@ -153,8 +152,6 @@ def settle_landed_payment(order: Order) -> LandedPayment:
             logger.warning("PaymentIntent %s could not be read", payment_id)
             raise PaymentStatusUnavailableError(payment_id) from e
         if intent.status == "succeeded":
-            from order.payments.payment_poll import PaymentPollService
-
             received = money_from_minor_units(
                 intent.amount_received, intent.currency
             )
@@ -213,7 +210,6 @@ def _what_settled(
     left *order* paid or waiting for the store's review. One that settled
     nothing is flagged for that review (``PaymentReviewService.flag_payment_mismatch``,
     under the order's lock), never left for the next run to repeat."""
-    from order.payments.payment_review import PaymentReviewService
 
     order.refresh_from_db()
     if order.payment_status == PaymentStatus.COMPLETED or (

@@ -22,6 +22,10 @@ from unittest.mock import patch
 import pytest
 from djmoney.money import Money
 
+from giftcard.factories import GiftCardFactory
+from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
+from loyalty.enum import TransactionType
+from loyalty.models.transaction import PointsTransaction
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
@@ -30,6 +34,7 @@ from order.models.history import OrderHistory
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold
+from order.payments.payment import VivaWalletPaymentProvider
 from order.payments.viva_settlement import handle_payment_created
 from order.refunds.service import RefundService
 from order.signals import order_refunded
@@ -762,7 +767,6 @@ class TestVivaReversalWebhook:
         """A ``ParentId`` from the body is sent to Viva as one path segment:
         whatever it holds cannot reach another Viva endpoint with the
         store's token."""
-        from order.payments.payment import VivaWalletPaymentProvider
 
         with FakeVivaApi() as viva:
             VivaWalletPaymentProvider().get_payment_status("x/../orders?y=1")
@@ -899,10 +903,6 @@ class TestVivaReversalWebhook:
         its whole card payment is refunded, yet the store holds none of the
         customer's money: it is canceled, and the cancel gives the gift card
         back."""
-        from giftcard.factories import GiftCardFactory
-        from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
-        from loyalty.enum import TransactionType
-        from loyalty.models.transaction import PointsTransaction
 
         order = _paid_order(
             ledger=False,

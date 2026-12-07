@@ -3,16 +3,20 @@ from __future__ import annotations
 import logging
 import math
 from abc import ABC, abstractmethod
+from base64 import b64encode
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import Any, ClassVar, cast
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import moneyed
+import requests
 import stripe
+from django import db as django_db
 from django.conf import settings
+from django.core import cache as django_cache
 from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -26,10 +30,11 @@ from order.exceptions import (
     PaymentStatusUnavailableError,
     ProviderTransactionUnknownError,
 )
+from order.models.order import Order
+from order.models.order import Order as OrderModel
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
-
-if TYPE_CHECKING:
-    from order.models.order import Order
+from tenant import credentials as tenant_credentials
+lazy from order.payments import payment_hold
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +113,6 @@ class OpenPayment:
         was read; ``None`` when another payment was recorded, or the order
         was paid or canceled, meanwhile. Call inside ``transaction.atomic``.
         """
-        from order.models.order import Order as OrderModel
 
         locked = OrderModel.objects.select_for_update().get(pk=order.pk)
         return locked if OpenPayment.of(locked, provider) == self else None
@@ -247,7 +251,6 @@ class PaymentProvider(ABC):
         no return, processing or succeeded): the order must stay open for
         its webhook.
         """
-        from order.payments import payment_hold
 
         return payment_hold.hold_ended(order)
 
@@ -354,9 +357,8 @@ class StripePaymentProvider(PaymentProvider):
 
     @classmethod
     def is_configured_for_tenant(cls) -> bool:
-        from tenant.credentials import stripe_credentials
 
-        return bool(stripe_credentials()["secret_key"])
+        return bool(tenant_credentials.stripe_credentials()["secret_key"])
 
     def checkout_session_params(self, order) -> dict[str, Any]:
         """Stripe renders shipping as its own line on the hosted page.
@@ -431,9 +433,8 @@ class StripePaymentProvider(PaymentProvider):
         stripe.checkout.Session.expire(session_id, api_key=self.api_key)
 
     def __init__(self):
-        from tenant.credentials import stripe_credentials
 
-        creds = stripe_credentials()
+        creds = tenant_credentials.stripe_credentials()
         self.api_key: str = creds["secret_key"]
         if not self.api_key:
             # No tenant key — Stripe is unavailable for this tenant,
@@ -499,9 +500,9 @@ class StripePaymentProvider(PaymentProvider):
             if not success_url or not cancel_url:
                 raise ValueError("success_url and cancel_url are required")
 
-            from django.db import connection as _connection
-
-            tenant_schema = getattr(_connection, "schema_name", "public")
+            tenant_schema = getattr(
+                django_db.connection, "schema_name", "public"
+            )
 
             checkout_session_data = {
                 "mode": "payment",
@@ -705,16 +706,17 @@ class StripePaymentProvider(PaymentProvider):
             # `stripe_connect_account_id`; when it's set and full Stripe
             # Connect is wired up, we'll also pass `stripe_account=...` on
             # every Stripe call to route charges to the tenant's own account.
-            from django.db import connection as _connection
 
-            tenant_schema = getattr(_connection, "schema_name", "public")
+            tenant_schema = getattr(
+                django_db.connection, "schema_name", "public"
+            )
             metadata = {
                 "order_id": order_id,
                 "source": "django_app",
                 "tenant_schema": tenant_schema,
                 **binding,
             }
-            tenant = getattr(_connection, "tenant", None)
+            tenant = getattr(django_db.connection, "tenant", None)
             tenant_connect_id = (
                 getattr(tenant, "stripe_connect_account_id", None)
                 if tenant
@@ -818,9 +820,8 @@ class StripePaymentProvider(PaymentProvider):
         The request is built before the ``try``: only an error from the call
         itself, or after it, may follow a refund Stripe made.
         """
-        from django.db import connection as _connection
 
-        tenant_schema = getattr(_connection, "schema_name", "public")
+        tenant_schema = getattr(django_db.connection, "schema_name", "public")
         minor_units = round(amount.amount * amount.currency.sub_unit)
         logger.info(
             "Processing Stripe refund",
@@ -1235,9 +1236,10 @@ class VivaWalletPaymentProvider(PaymentProvider):
 
     @classmethod
     def is_configured_for_tenant(cls) -> bool:
-        from tenant.credentials import viva_wallet_credentials
 
-        return not cls._missing_credentials(viva_wallet_credentials())
+        return not cls._missing_credentials(
+            tenant_credentials.viva_wallet_credentials()
+        )
 
     @staticmethod
     def _missing_credentials(creds) -> list[str]:
@@ -1287,7 +1289,6 @@ class VivaWalletPaymentProvider(PaymentProvider):
         still be payable is an answer Viva cannot give, so it is
         "unreadable", never "gone".
         """
-        from order.payments import payment_hold
 
         live: LiveCheckoutSession | None = None
         for code in reversed(list(order_viva_codes_in_order(order))):
@@ -1333,7 +1334,6 @@ class VivaWalletPaymentProvider(PaymentProvider):
         when Viva cannot be reached, and nothing is sent. Checkout offers
         Viva only with all four values, but an order placed earlier can
         ask after the store lost them."""
-        import requests
 
         if not self.has_basic_credentials:
             logger.warning(
@@ -1407,7 +1407,6 @@ class VivaWalletPaymentProvider(PaymentProvider):
         documents for the ISV API). Raises what ``requests`` raises, and
         ``TypeError`` for an answer with no ``Transactions`` list: only an
         explicit empty list says the code holds none."""
-        import requests
 
         response = requests.get(
             f"{self.transactions_url}/api/transactions/",
@@ -1484,9 +1483,8 @@ class VivaWalletPaymentProvider(PaymentProvider):
         return landed
 
     def __init__(self):
-        from tenant.credentials import viva_wallet_credentials
 
-        creds = viva_wallet_credentials()
+        creds = tenant_credentials.viva_wallet_credentials()
         self.merchant_id = creds["merchant_id"]
         self.api_key = creds["api_key"]
         self.client_id = creds["client_id"]
@@ -1532,12 +1530,8 @@ class VivaWalletPaymentProvider(PaymentProvider):
         )
 
     def _get_access_token(self) -> str:
-        from base64 import b64encode
 
-        import requests
-        from django.core.cache import cache
-
-        cached_token = cache.get(self.token_cache_key)
+        cached_token = django_cache.cache.get(self.token_cache_key)
         if cached_token:
             return cached_token
 
@@ -1561,7 +1555,7 @@ class VivaWalletPaymentProvider(PaymentProvider):
 
         access_token = token_data["access_token"]
         expires_in = token_data.get("expires_in", 3600)
-        cache.set(
+        django_cache.cache.set(
             self.token_cache_key,
             access_token,
             timeout=max(expires_in - 60, 60),
@@ -1584,7 +1578,6 @@ class VivaWalletPaymentProvider(PaymentProvider):
         """Basic auth with the Merchant ID and API Key: Retrieve order and
         the transaction calls. A store without them cannot make those calls,
         and is told so, rather than sending empty credentials."""
-        from base64 import b64encode
 
         if not self.has_basic_credentials:
             raise ImproperlyConfigured(
@@ -1623,7 +1616,6 @@ class VivaWalletPaymentProvider(PaymentProvider):
     def create_checkout_session(
         self, amount: Money, order_id: str, **kwargs
     ) -> tuple[bool, dict[str, Any]]:
-        import requests
 
         try:
             logger.info(
@@ -1778,7 +1770,6 @@ class VivaWalletPaymentProvider(PaymentProvider):
         this call, which refuses a first attempt; a retry's earlier request
         may still have refunded (``RefundService._unsent_on_resume``).
         """
-        import requests
 
         if not self.has_basic_credentials:
             logger.warning(
@@ -1987,7 +1978,6 @@ class VivaWalletPaymentProvider(PaymentProvider):
     def get_payment_status(
         self, payment_id: str
     ) -> tuple[PaymentStatus, dict[str, Any]]:
-        import requests
 
         try:
             logger.info(

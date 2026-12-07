@@ -27,7 +27,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Count
 
 from core.management.tenant_mixin import TenantCommandMixin
+from product.models.product import Product
 from vat.constants import MYDATA_SUPPORTED_VAT_RATES
+from vat.models import Vat
 
 
 class Command(TenantCommandMixin, BaseCommand):
@@ -59,8 +61,6 @@ class Command(TenantCommandMixin, BaseCommand):
         )
 
     def _report_for_schema(self) -> int:
-        from product.models.product import Product
-        from vat.models import Vat
 
         unmapped_qs = Vat.objects.exclude(value__in=MYDATA_SUPPORTED_VAT_RATES)
         unmapped_count = unmapped_qs.count()

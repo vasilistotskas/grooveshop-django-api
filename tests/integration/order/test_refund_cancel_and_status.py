@@ -20,7 +20,9 @@ from django.contrib.admin.sites import AdminSite
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory
+from django.urls import reverse
 from djmoney.money import Money
+from rest_framework.test import APIClient
 
 from order.admin.order import OrderAdmin, OrderItemInline
 from order.admin.order_item import OrderItemAdmin
@@ -35,6 +37,7 @@ from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from pay_way.factories import PayWayFactory
+from tests.utils.staff import stamp_platform_identity
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories import UserAccountFactory
 
@@ -308,10 +311,6 @@ class TestMarkingRefundedOverTheApi:
 
     @staticmethod
     def _post(order):
-        from django.urls import reverse
-        from rest_framework.test import APIClient
-
-        from tests.utils.staff import stamp_platform_identity
 
         client = APIClient(HTTP_ACCEPT_LANGUAGE="en")
         client.force_authenticate(

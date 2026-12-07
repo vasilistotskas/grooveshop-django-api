@@ -33,6 +33,7 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.factories.item import OrderItemFactory
 from order.models import Invoice, Order, RetailCredit
 from order.models.invoice import MyDataStatus
+from order.models.refund_attempt import RefundAttempt
 from order.models.retail_credit import CreditReason
 from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import (
@@ -477,7 +478,6 @@ class TestTheStaffAction:
         """A repeat that resumes a gift card and points share already
         claimed pays no cash, so it is not asked how cash was paid back,
         although cash is still refundable on the order."""
-        from order.models.refund_attempt import RefundAttempt
 
         order = _cod_order("50.00")
         RefundAttempt.objects.create(
@@ -530,7 +530,6 @@ class TestTheStaffAction:
         assert "repayment_reference" in beyond.errors
 
     def test_asks_repayment_reference(self):
-        from order.models.refund_attempt import RefundAttempt
 
         cod = _cod_order("50.00")
         assert (

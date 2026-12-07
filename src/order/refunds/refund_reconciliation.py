@@ -24,12 +24,12 @@ from __future__ import annotations
 
 import logging
 from enum import StrEnum
-from typing import TYPE_CHECKING
 
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from djmoney.money import Money
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.exceptions import PaymentError
@@ -40,10 +40,6 @@ from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.payments.payment import ProviderRefund, get_payment_provider
 from order.payments.payment_ledger import PaymentLedger, is_cash_collection
 from order.refunds.service import RefundService
-
-if TYPE_CHECKING:
-    from djmoney.money import Money
-
 
 logger = logging.getLogger(__name__)
 

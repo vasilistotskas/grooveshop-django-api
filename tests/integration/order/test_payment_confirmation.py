@@ -1,11 +1,13 @@
+import uuid
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
-from order.models import OrderHistory
+from order.models import OrderHistory, OrderItem
 from order.payments.service import PaymentSettlementService
 from product.factories import ProductFactory
 from tests.utils.payments import captured_for
@@ -205,7 +207,6 @@ class TestPaymentConfirmationActualTransition:
         """A late payment on a CANCELED order records the money and flags it
         for manual refund, but must NOT dispatch courier shipment creation
         (G0281)."""
-        from unittest.mock import patch
 
         payment_id = "pi_test_canceled_late_payment"
         order = OrderFactory(
@@ -340,9 +341,6 @@ class TestPaymentConfirmationActualTransition:
         - Each order transitions correctly
         - No interference between order processing
         """
-        import uuid
-
-        from order.models import OrderItem
 
         # Create multiple orders with unique payment IDs
         orders_data = []

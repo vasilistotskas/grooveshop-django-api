@@ -21,6 +21,7 @@ import pytest
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.test import override_settings
 from django.urls import reverse
+from extra_settings.models import Setting
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from core.cache_backend import REDIS_UNAVAILABLE, STRICT_CACHE_UNAVAILABLE_CODE
@@ -33,6 +34,7 @@ from region.factories import RegionFactory
 from shipping.models import ShippingProvider, ShippingRate
 from shipping_acs import config as acs_config
 from shipping_acs.factories import AcsStationFactory
+from shipping_boxnow.catalogue import remember_catalogues
 from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowLocker
@@ -116,7 +118,6 @@ def _post_locker_order(checkout, **body):
 
 def _default_compartment_size(size: int) -> None:
     """The store's size for a cart whose products carry no dimensions."""
-    from extra_settings.models import Setting
 
     Setting.objects.update_or_create(
         name="BOXNOW_DEFAULT_COMPARTMENT_SIZE",
@@ -690,7 +691,6 @@ class TestALockerTheCatalogueDoesNotHoldYet:
     ):
         """The resync brings the locker's address; its compartment sizes
         come from the store's last catalogue, so the order goes now."""
-        from shipping_boxnow.catalogue import remember_catalogues
 
         country = locker_checkout.country.alpha_2
         remember_catalogues(

@@ -12,7 +12,11 @@ import pytest
 from django.utils import timezone
 
 from order.enum.status import OrderStatus
+from order.factories import OrderFactory
+from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
+from order.models import OrderItem, StockLog, StockReservation
+from product.factories import ProductFactory
 
 pytestmark = pytest.mark.assert_english
 
@@ -32,9 +36,6 @@ class TestCancelOrderWithStockManager:
         editable. Restoring per listed item therefore put units on the
         shelf that were never taken off it, and the store oversold them.
         """
-        from order.factories import OrderFactory
-        from order.models import OrderItem
-        from product.factories import ProductFactory
 
         product = ProductFactory(stock=10)
         order = OrderFactory(status=OrderStatus.PENDING, num_order_items=0)
@@ -58,10 +59,6 @@ class TestCancelOrderWithStockManager:
     def test_cancel_restores_only_the_part_still_held(self):
         """A line whose stock was taken and a line whose stock was not, on
         one order: only the first comes back."""
-        from order.factories import OrderFactory
-        from order.inventory.stock import StockManager
-        from order.models import OrderItem
-        from product.factories import ProductFactory
 
         taken = ProductFactory(stock=10)
         untaken = ProductFactory(stock=10)
@@ -93,10 +90,6 @@ class TestCancelOrderWithStockManager:
     def test_cancelling_twice_restores_once(self):
         """The restore is derived from the order's own net movement, so a
         second pass finds nothing outstanding."""
-        from order.factories import OrderFactory
-        from order.inventory.stock import StockManager
-        from order.models import OrderItem
-        from product.factories import ProductFactory
 
         product = ProductFactory(stock=10)
         order = OrderFactory(status=OrderStatus.PENDING, num_order_items=0)
@@ -133,10 +126,6 @@ class TestCancelOrderWithStockManager:
         """A checkout's reservation becomes the sale; cancelling returns
         those units, and the (already consumed) reservation id in the
         metadata does not make the cancel fail."""
-        from order.factories import OrderFactory
-        from order.inventory.stock import StockManager
-        from order.models import OrderItem, StockReservation
-        from product.factories import ProductFactory
 
         product = ProductFactory(stock=5)
         order = OrderFactory(status=OrderStatus.PENDING, num_order_items=0)
@@ -177,9 +166,6 @@ class TestAdjustStockAuditRow:
     order by summing its rows — so a row must record what MOVED."""
 
     def test_a_floored_decrement_logs_only_what_moved(self):
-        from order.inventory.stock import StockManager
-        from order.models import StockLog
-        from product.factories import ProductFactory
 
         product = ProductFactory(stock=2)
 
@@ -198,9 +184,6 @@ class TestAdjustStockAuditRow:
         assert "floored" in log.reason
 
     def test_an_unfloored_adjustment_is_logged_verbatim(self):
-        from order.inventory.stock import StockManager
-        from order.models import StockLog
-        from product.factories import ProductFactory
 
         product = ProductFactory(stock=10)
 
@@ -216,10 +199,6 @@ class TestAdjustStockAuditRow:
     def test_a_floored_decrement_cannot_inflate_stock_on_cancel(self):
         """The two defects compose: an over-large admin edit followed by
         a cancellation."""
-        from order.factories import OrderFactory
-        from order.inventory.stock import StockManager
-        from order.models import OrderItem
-        from product.factories import ProductFactory
 
         product = ProductFactory(stock=2)
         order = OrderFactory(status=OrderStatus.PENDING, num_order_items=0)

@@ -28,6 +28,7 @@ from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold, viva_settlement
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
+from order.signals import order_refunded
 from order.webhooks.viva import (
     _handle_account_transaction_event,
     _handle_webhook_event,
@@ -55,7 +56,6 @@ TASK_EMAIL = "order.tasks.email.send_dispute_notification_email.apply_async"
 
 @pytest.fixture
 def refunded_signals():
-    from order.signals import order_refunded
 
     received: list[dict] = []
 

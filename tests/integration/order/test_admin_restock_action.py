@@ -33,9 +33,11 @@ from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.stock_log import StockLog
+from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from product.models.variant_group import ProductVariantGroup
 from tests.utils.staff import stamp_platform_identity
+from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -421,8 +423,6 @@ class TestRefundOffersRestock:
     def test_a_refund_points_at_the_restock_action(
         self, order_admin, staff_user
     ):
-        from pay_way.factories import PayWayFactory
-        from tests.utils.stripe_refunds import FakeStripeRefunds
 
         order = OrderFactory(
             num_order_items=0,

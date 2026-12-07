@@ -16,12 +16,14 @@ from unittest.mock import Mock, patch
 import pytest
 import stripe
 from django.conf import settings
+from django.conf import settings as django_settings
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
 from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
+from cart.models import CartItem
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.inventory.stock import StockManager
@@ -37,6 +39,7 @@ from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
+from tests.integration.order.test_unpaid_order_limit import _place
 from tests.utils.settlement import locked_cart
 from tests.utils.viva import FakeVivaApi, verified_payment
 from user.factories.account import UserAccountFactory
@@ -937,10 +940,6 @@ class TestTheTotalHoldIsBounded:
 
     def test_the_cart_survives_the_cancel(self):
         """A shopper whose window ran out starts again from the same cart."""
-        from cart.models import CartItem
-        from tests.integration.order.test_unpaid_order_limit import (
-            _place,
-        )
 
         order = _place()
         _age(order, hold_expires=timezone.now() - timedelta(minutes=6))
@@ -968,7 +967,6 @@ class TestTheHoldSettingIsValidated:
         assert payment_hold.validate_hold_minutes_setting(value) is ok
 
     def test_the_retired_setting_is_gone(self):
-        from django.conf import settings as django_settings
 
         names = {s["name"] for s in django_settings.EXTRA_SETTINGS_DEFAULTS}
         assert "ORDER_AUTO_CANCEL_PENDING_HOURS" not in names

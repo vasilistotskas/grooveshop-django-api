@@ -17,11 +17,13 @@ import pytest
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.test import override_settings
 from django.urls import reverse
+from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
+from core.cache_backend import STRICT_CACHE_UNAVAILABLE_CODE
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.create_error import OrderCreateErrorType
@@ -30,6 +32,7 @@ from order.exceptions import (
     InvalidOrderDataError,
     StockReservationError,
 )
+from order.views.order import OrderViewSet
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
@@ -145,10 +148,6 @@ def test_a_cache_outage_during_creation_is_the_coded_503():
     """A cache-held bound that fails closed raises ``REDIS_UNAVAILABLE``;
     the view's catch-all must leave it to ``StrictCacheUnavailableMiddleware``
     (a 503 ``temporarily_unavailable``), never answer it as a 500."""
-    from redis.exceptions import ConnectionError as RedisConnectionError
-
-    from core.cache_backend import STRICT_CACHE_UNAVAILABLE_CODE
-    from order.views.order import OrderViewSet
 
     cart = CartFactory()
     CartItemFactory(cart=cart)

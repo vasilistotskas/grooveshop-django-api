@@ -32,7 +32,9 @@ from kombu.exceptions import OperationalError
 
 from order.accounting.invoicing import generate_invoice
 from order.accounting.mydata.exceptions import MyDataTransportError
+from order.accounting.mydata.service import submit_document
 from order.accounting.mydata.types import ERROR_MARK_NOT_FOUND
+from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
@@ -74,7 +76,6 @@ def _make_invoice():
     # ``captured_contexts`` length). Pinning here keeps the test
     # body's signals deterministic; ``issuable`` then ships it with no
     # signal, the only kind of order a receipt is issued for.
-    from order.enum.document_type import OrderDocumentTypeEnum
 
     vat = VatFactory(value=24)
     product = ProductFactory(vat=vat)
@@ -176,7 +177,6 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
     here."""
 
     def _shipped_order(self, **kwargs):
-        from order.enum.document_type import OrderDocumentTypeEnum
 
         kwargs.setdefault("document_type", OrderDocumentTypeEnum.RECEIPT)
         kwargs.setdefault("status", OrderStatus.SHIPPED)
@@ -257,7 +257,6 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
     def test_an_invoice_order_gets_no_document(self, mock_submit, mock_render):
         """Invoices are issued by hand in timologio (AADE decision
         Α.1128/2025): whoever asks, the platform builds nothing."""
-        from order.enum.document_type import OrderDocumentTypeEnum
 
         self.enterContext(mydata_enabled())
         order = self._shipped_order(
@@ -327,7 +326,6 @@ class SendInvoiceToMydataTestCase(TestCase):
         """An invoice that already has a MARK must NOT be re-submitted —
         a re-submit could fail and flip CONFIRMED→REJECTED. submit_document
         returns a synthetic Success without calling AADE (G0262)."""
-        from order.accounting.mydata.service import submit_document
 
         self.enterContext(mydata_enabled())
         _order, invoice = _make_invoice()
@@ -784,8 +782,6 @@ class MydataEmailWithMarkTestCase(TestCase):
             "order.accounting.invoicing._render_pdf_bytes",
             side_effect=fake_render,
         ):
-            from order.enum.document_type import OrderDocumentTypeEnum
-
             vat = VatFactory(value=24)
             product = ProductFactory(vat=vat)
             order = OrderFactory(

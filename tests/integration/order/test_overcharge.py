@@ -19,11 +19,13 @@ from decimal import Decimal
 from unittest.mock import Mock, patch
 
 import pytest
+from django.contrib.admin.sites import AdminSite
 from django.test import RequestFactory
 from django.utils import timezone
 from djmoney.money import Money
 from djstripe.models import Event
 
+from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
@@ -443,9 +445,6 @@ class TestACorrectPaymentIsNeverFlagged:
         assert _alerts(send_email) == []
 
     def test_the_admin_no_longer_offers_the_amounts_to_edit(self):
-        from django.contrib.admin.sites import AdminSite
-
-        from order.admin.order import OrderAdmin
 
         order = _order()
         order_admin = OrderAdmin(Order, AdminSite())

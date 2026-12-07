@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
 from celery.schedules import crontab
 from django.conf import settings
 from django.db.models import Q
@@ -232,7 +233,6 @@ class TestTheOrderIsDecidedByTheSweep:
 
     def test_the_sweep_s_soft_limit_does_not_end_the_run(self):
         # The run catches Exception per order, so only the hard limit counts.
-        from celery.exceptions import SoftTimeLimitExceeded
 
         assert issubclass(SoftTimeLimitExceeded, Exception)
 

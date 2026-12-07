@@ -19,6 +19,8 @@ from django.db.models import QuerySet, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from cart.models import Cart, CartItem
+from cart.services import CartAttributionService
 from order.accounting.invoicing import hold_receipt_for_cancel
 from order.checkout.attribution import (
     AttributionInput,
@@ -42,6 +44,7 @@ from order.exceptions import (
 )
 from order.inventory.stock import StockManager
 from order.lifecycle.confirmation import due_for_confirmation
+from order.models.history import OrderHistory
 from order.models.order import (
     Order,
     status_update_reservation_key,
@@ -53,6 +56,7 @@ from order.payments.payment_ledger import (
 )
 from order.refunds.service import RefundService
 from order.signals import (
+    order_confirmed,
     order_shipment_cancel_answered,
 )
 from shipping.exceptions import (
@@ -60,6 +64,7 @@ from shipping.exceptions import (
     CarrierError,
     CarrierUnavailableError,
 )
+from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)
 
@@ -259,7 +264,6 @@ class OrderLifecycleService:
         ``order_confirmed`` fails, the claim is rolled back with it, and the
         next observation of the payment confirms the order.
         """
-        from order.signals import order_confirmed
 
         now = timezone.now()
         with transaction.atomic():
@@ -404,8 +408,6 @@ class OrderLifecycleService:
         recorded from ``attribution`` (the request's own signals: a
         reorder carries no storefront capture).
         """
-        from cart.models import Cart, CartItem
-        from cart.services import CartAttributionService
 
         cart, _created = Cart.objects.get_or_create(user=user)
         # Serialise reorders into one cart: each would otherwise read "no
@@ -601,7 +603,6 @@ class OrderLifecycleService:
             # Refused before any provider was asked (a dispute is open,
             # nothing is left to refund, no credentials): the reason is
             # staff-readable, so it goes where staff look.
-            from order.models.history import OrderHistory
 
             logger.warning(
                 "Refund for canceled order %s not made: %s", order.id, exc
@@ -680,7 +681,6 @@ class OrderLifecycleService:
         current status), never why. An order another request canceled
         in the meantime needs neither.
         """
-        from order.models.history import OrderHistory
 
         current_status = Order.objects.values_list("status", flat=True).get(
             pk=order.pk
@@ -730,7 +730,6 @@ class OrderLifecycleService:
         (:meth:`_note_shipment_canceled_without_order` covers a
         shipment canceled for an order that then did not cancel).
         """
-        from shipping.services import ShippingService
 
         current = Order.objects.get(pk=order.pk)
         if not current.can_be_canceled:
@@ -1111,7 +1110,6 @@ class OrderLifecycleService:
         written leaves the flag, so the sweep asks again; both carriers'
         cancel is a no-op on a shipment already canceled.
         """
-        from shipping.services import ShippingService
 
         # A customer cancel asked the courier before the order moved and
         # recorded the answer: the courier is not asked a second time.
@@ -1190,7 +1188,6 @@ class OrderLifecycleService:
                 # order, not only in a metadata blob: the order is
                 # canceled (and refunded) while the parcel may still be
                 # delivered.
-                from order.models.history import OrderHistory
 
                 OrderHistory.log_note(
                     order=order,
@@ -1261,8 +1258,6 @@ class OrderLifecycleService:
                     exc,
                 )
                 if attempts == 1:
-                    from order.models.history import OrderHistory
-
                     every = settings.ORDER_SHIPMENT_CANCEL_SWEEP_EVERY_MINUTES
                     hours = settings.ORDER_SHIPMENT_CANCEL_RETRY_HOURS
                     OrderHistory.log_note(

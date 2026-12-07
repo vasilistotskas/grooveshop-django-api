@@ -136,7 +136,6 @@ def test_a_payment_flagged_again_still_saves_the_callers_metadata():
     """Flagging the same payment again changes nothing and emails no one,
     but what the caller wrote on the order (a webhook's processed key, the
     session it read) is still saved, as the first flag saved it."""
-    from order.models.order import AMOUNT_MISMATCH_FLAG
 
     order = OrderFactory(
         num_order_items=0,

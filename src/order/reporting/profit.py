@@ -69,6 +69,7 @@ from django.db.models import (
 from order.accounting.taxation import ChargeKind
 from order.enum.expense import DELIVERY_EXPENSE_CATEGORIES, ExpenseCategory
 from order.enum.payment_transaction import PaymentTransactionKind
+from order.models import Expense, OrderItem, PaymentTransaction, StockLog
 from order.reporting.turnover import (
     TRUNC,
     Bucket,
@@ -247,7 +248,6 @@ def _line_cost(prefix: str = ""):
 def _cogs(first, last, bucket: Bucket | None) -> dict:
     """The cost of the units that shipped, less the cost of the units a
     return put back on the shelf, per bucket."""
-    from order.models import OrderItem, StockLog
 
     shipped = {
         period_of(row): row["cost"]
@@ -296,7 +296,6 @@ def _cogs(first, last, bucket: Bucket | None) -> dict:
 
 def _fees(first, last, bucket: Bucket | None) -> dict:
     """Provider fees and the online payments they cover, per bucket."""
-    from order.models import PaymentTransaction
 
     charge = Q(kind=PaymentTransactionKind.CHARGE)
     rows = (
@@ -325,7 +324,6 @@ def _expenses(
     start: date, end: date, bucket: Bucket | None
 ) -> dict[date | None, dict[ExpenseCategory, Decimal]]:
     """Expense amounts per bucket and category, by the day they belong to."""
-    from order.models import Expense
 
     period = (
         TRUNC[bucket]("date")
@@ -406,7 +404,6 @@ def figures_by_group(
 ) -> list[GroupProfit]:
     """Goods profit per group (and bucket), biggest first: see the module
     docstring for what a breakdown counts."""
-    from order.models import OrderItem
 
     first, last = window(start, end)
     group_field = _ITEM_GROUP_FIELD[group_by]

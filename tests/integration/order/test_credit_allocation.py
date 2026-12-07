@@ -14,16 +14,28 @@ from unittest.mock import patch
 
 import pytest
 import stripe
+from django.conf import settings
+from django.contrib.admin.sites import AdminSite
+from django.utils import timezone
 
+from admin.dashboard.store import widgets
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from loyalty.enum import TransactionType
 from loyalty.models.transaction import PointsTransaction
 from order.accounting import credit_allocation
+from order.accounting.chargebacks import decide_chargebacks
 from order.accounting.credit_allocation_backfill import (
     backfill_credit_allocations,
 )
 from order.accounting.credit_documents import create_pending_credits
+from order.accounting.invoicing import (
+    ReceiptDeferred,
+    fully_refunded_before_receipt,
+    generate_invoice,
+    receipt_refusal,
+)
+from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.exceptions import PaymentError
 from order.models import (
@@ -32,18 +44,34 @@ from order.models import (
     Order,
     OrderHistory,
     OrderItem,
+    RetailCredit,
 )
-from order.models.refund_attempt import RefundAttemptStatus
+from order.models.payment_transaction import PaymentTransaction
+from order.models.refund_attempt import (
+    RefundAttempt,
+    RefundAttemptKind,
+    RefundAttemptStatus,
+)
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
+from order.tasks.fiscal import RECEIPT_DEFERRED_FLAG, generate_order_invoice
+from order.tasks.periodic import allocate_credit_sources
+from tests.integration.order.test_admin_retail_documents import (
+    _messages,
+    _request,
+)
+from tests.integration.order.test_chargeback_credit import _chargeback
 from tests.integration.order.test_mydata_lifecycle import (
     _credits,
     _eur,
+    _mark_shipped,
     _order,
     _receipt,
 )
+from tests.unit.admin.dashboard.test_store_widgets import _context, _superuser
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.stripe_refunds import FakeStripeRefunds
+from user.factories import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -330,11 +358,6 @@ class TestTheBackfill:
         assert credit_allocation.headroom_total(order) == Decimal("70.00")
 
     def test_a_chargeback_decision_gets_what_deciding_it_gave(self):
-        from order.accounting.chargebacks import decide_chargebacks
-        from tests.integration.order.test_chargeback_credit import (
-            _chargeback,
-        )
-        from user.factories import UserAccountFactory
 
         order = _mixed()
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
@@ -406,7 +429,6 @@ def _points_order(*, gift: str = "0.00"):
     """Goods of 100.00 at 24%, of which 10.00 was paid with 1000 loyalty
     points (a discount: the receipt holds only what was paid), *gift* by a
     gift card, the rest by card."""
-    from user.factories.account import UserAccountFactory
 
     user = UserAccountFactory(num_addresses=0)
     card = Decimal("90.00") - Decimal(gift)
@@ -483,11 +505,6 @@ class TestPointsOweNoCredit:
         assert credit_allocation.headroom_total(order) == Decimal("0.00")
 
     def test_points_restored_before_the_receipt_are_not_paid_back(self):
-        from order.accounting.invoicing import fully_refunded_before_receipt
-        from order.models.refund_attempt import (
-            RefundAttempt,
-            RefundAttemptKind,
-        )
 
         order = _points_order()
         attempt = RefundAttempt.objects.create(
@@ -568,11 +585,6 @@ class TestCreditsAreIssuedNetOfReversals:
         note = OrderHistory.objects.filter(order=order, change_type="NOTE")
         assert "re_1 failed" in note.latest("id").new_value["note"]
         assert list(credit_allocation.reversed_credits()) == [credit]
-        from admin.dashboard.store import widgets
-        from tests.unit.admin.dashboard.test_store_widgets import (
-            _context,
-            _superuser,
-        )
 
         titles = [
             str(alert["title"])
@@ -604,7 +616,6 @@ class TestEveryWritePathAllocatesFirst:
         }
 
     def test_a_receipt_issued_before_the_first_task_run_is_net(self):
-        from order.accounting.invoicing import generate_invoice
 
         order = _mixed()
         charge = order.payment_transactions.get(
@@ -750,7 +761,6 @@ class TestSmallCentsDoNotDependOnTheSettlementOrder:
 def _duplicate_payment(order, amount="100.00"):
     """The customer paid again: the ledger holds *amount* more than the
     order is for."""
-    from order.models.payment_transaction import PaymentTransaction
 
     return PaymentTransaction.objects.create(
         order=order,
@@ -817,7 +827,6 @@ class TestADuplicatePaymentOwesNoCredit:
 
 class TestASettledAttemptWithoutItsRefundHoldsNothing:
     def test_the_attempt_that_lost_the_refund_to_another_drops_its_room(self):
-        from order.models.refund_attempt import RefundAttempt
 
         order = _mixed()
         charge = order.payment_transactions.get(
@@ -859,7 +868,6 @@ class TestASettledAttemptWithoutItsRefundHoldsNothing:
         assert credit_allocation.headroom_total(order) == Decimal("70.00")
 
     def test_the_backfill_gives_a_settled_attempt_with_no_refund_nothing(self):
-        from order.models.refund_attempt import RefundAttempt
 
         order = _mixed()
         charge = order.payment_transactions.get(
@@ -882,7 +890,6 @@ class TestSourcesBookedByTheOldReleaseAreAllocatedAfterwards:
     books has no allocation until ``allocate_credit_sources`` runs."""
 
     def test_the_task_allocates_them_and_the_credit_follows(self):
-        from order.tasks.periodic import allocate_credit_sources
 
         order = _mixed()
         charge = order.payment_transactions.get(
@@ -907,7 +914,6 @@ class TestSourcesBookedByTheOldReleaseAreAllocatedAfterwards:
         }
 
     def test_it_is_in_the_beat_schedule_through_the_fanout(self):
-        from django.conf import settings
 
         entry = settings.CELERY_BEAT_SCHEDULE["allocate-credit-sources"]
 
@@ -1002,7 +1008,6 @@ class TestRoomHeldByAClaimInFlightIsOnlyTemporary:
     for good."""
 
     def test_a_refund_booked_meanwhile_is_allocated_and_credited_after(self):
-        from order.tasks.periodic import allocate_credit_sources
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1096,13 +1101,6 @@ class TestAReceiptWaitsForUndecidedMoney:
     receipt is issued after the claim resolves."""
 
     def test_the_receipt_is_deferred_then_issued_net(self):
-        from order.accounting.invoicing import ReceiptDeferred, generate_invoice
-        from order.models import Invoice
-        from order.tasks.fiscal import generate_order_invoice
-        from order.tasks.periodic import allocate_credit_sources
-        from tests.integration.order.test_mydata_lifecycle import (
-            _mark_shipped,
-        )
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1135,10 +1133,6 @@ class TestAReceiptWaitsForUndecidedMoney:
         assert credit_allocation.is_allocated(refund=late)
 
     def test_a_duplicate_given_back_before_the_receipt_is_not_a_return(self):
-        from order.accounting.invoicing import generate_invoice
-        from tests.integration.order.test_mydata_lifecycle import (
-            _mark_shipped,
-        )
 
         order = _order(lines=(("24", "100.00"),))
         duplicate = _duplicate_payment(order)
@@ -1246,9 +1240,6 @@ class TestOneRuleForUndecided:
         assert not _credits(order).exists()
 
     def test_two_decisions_decided_in_one_pass_note_the_cap_once(self):
-        from order.accounting.chargebacks import decide_chargebacks
-        from order.models.payment_transaction import PaymentTransaction
-        from user.factories import UserAccountFactory
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1281,11 +1272,6 @@ class TestOneRuleForUndecided:
 
 class TestMoneyBeyondTheReceiptIsAnAlert:
     def test_the_dashboard_lists_the_order(self):
-        from admin.dashboard.store import widgets
-        from tests.unit.admin.dashboard.test_store_widgets import (
-            _context,
-            _superuser,
-        )
 
         order = _order(lines=(("24", "100.00"),))
         with mydata_enabled(), FakeAade():
@@ -1343,11 +1329,6 @@ class TestASettledClaimKeepsItsExcessWhereverItsRowFalls:
 
 class TestTheDeferredFlagFollowsTheReceipt:
     def test_a_receipt_that_became_unissuable_stops_being_asked_for(self):
-        from order.tasks.fiscal import generate_order_invoice
-        from order.tasks.periodic import allocate_credit_sources
-        from tests.integration.order.test_mydata_lifecycle import (
-            _mark_shipped,
-        )
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1408,12 +1389,6 @@ class TestUncoveredFollowsWhatStands:
             assert row.uncovered == Decimal(left)
 
     def test_staff_acknowledge_it_and_the_alert_clears(self):
-        from admin.dashboard.store import widgets
-        from tests.unit.admin.dashboard.test_store_widgets import (
-            _context,
-            _superuser,
-        )
-        from user.factories import UserAccountFactory
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1441,10 +1416,6 @@ class TestUncoveredFollowsWhatStands:
 
 class TestADeferredReceiptIsVisible:
     def _deferred(self):
-        from order.tasks.fiscal import generate_order_invoice
-        from tests.integration.order.test_mydata_lifecycle import (
-            _mark_shipped,
-        )
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1459,11 +1430,6 @@ class TestADeferredReceiptIsVisible:
         return order, claim
 
     def test_the_dashboard_names_the_blocking_claim(self):
-        from admin.dashboard.store import widgets
-        from tests.unit.admin.dashboard.test_store_widgets import (
-            _context,
-            _superuser,
-        )
 
         with mydata_enabled(), FakeAade():
             order, _claim = self._deferred()
@@ -1479,14 +1445,6 @@ class TestADeferredReceiptIsVisible:
         )
 
     def test_the_admin_action_says_why_instead_of_scheduling(self):
-        from django.contrib.admin.sites import AdminSite
-
-        from order.admin.order import OrderAdmin
-        from tests.integration.order.test_admin_retail_documents import (
-            _messages,
-            _request,
-        )
-        from user.factories import UserAccountFactory
 
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled(), FakeAade():
@@ -1497,9 +1455,6 @@ class TestADeferredReceiptIsVisible:
             _pending_claim(order, "100.00")
             RefundService.book_refund(
                 order, charge=charge, amount=_eur("30.00"), reference="re_30"
-            )
-            from tests.integration.order.test_mydata_lifecycle import (
-                _mark_shipped,
             )
 
             _mark_shipped(order)
@@ -1515,18 +1470,6 @@ class TestADeferredReceiptIsVisible:
         assert order.metadata["receipt_deferred"] is True
 
     def test_a_full_refund_before_the_receipt_is_said_not_scheduled(self):
-        from django.contrib.admin.sites import AdminSite
-
-        from order.admin.order import OrderAdmin
-        from order.tasks.fiscal import generate_order_invoice
-        from tests.integration.order.test_admin_retail_documents import (
-            _messages,
-            _request,
-        )
-        from tests.integration.order.test_mydata_lifecycle import (
-            _mark_shipped,
-        )
-        from user.factories import UserAccountFactory
 
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled():
@@ -1562,18 +1505,6 @@ class TestADeferredReceiptIsVisible:
         # periodic task has not run): the first refusal check reads the
         # order as not refunded, the action decides the allocation, and
         # must then say the order was refunded in full (#929).
-        from django.contrib.admin.sites import AdminSite
-
-        from order.admin.order import OrderAdmin
-        from order.tasks.fiscal import generate_order_invoice
-        from tests.integration.order.test_admin_retail_documents import (
-            _messages,
-            _request,
-        )
-        from tests.integration.order.test_mydata_lifecycle import (
-            _mark_shipped,
-        )
-        from user.factories import UserAccountFactory
 
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled():
@@ -1604,10 +1535,6 @@ class TestADeferredReceiptIsVisible:
         assert CreditAllocation.objects.filter(order=order).exists()
 
     def test_receipt_refusal_names_each_reason(self):
-        from order.accounting.invoicing import receipt_refusal
-        from tests.integration.order.test_mydata_lifecycle import (
-            _mark_shipped,
-        )
 
         # Not shipped yet.
         order = _order(lines=(("24", "100.00"),))
@@ -1647,12 +1574,6 @@ class TestADeferredReceiptIsVisible:
 
 class TestAStoredValueReturnLeftUnfinishedIsVisible:
     def test_it_is_in_an_alert_once_the_reconcile_window_has_passed(self):
-        from admin.dashboard.store import widgets
-        from order.models.refund_attempt import RefundAttempt, RefundAttemptKind
-        from tests.unit.admin.dashboard.test_store_widgets import (
-            _context,
-            _superuser,
-        )
 
         order = _order(lines=(("24", "100.00"),))
         attempt = RefundAttempt.objects.create(
@@ -1677,7 +1598,6 @@ class TestAStoredValueReturnLeftUnfinishedIsVisible:
 
 class TestOnlyTheClaimsThatBlockAreNamed:
     def test_a_claim_that_holds_nothing_is_left_out(self):
-        from order.models.refund_attempt import RefundAttempt, RefundAttemptKind
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1704,16 +1624,6 @@ class TestOnlyTheClaimsThatBlockAreNamed:
 
 class TestTheUnfinishedReturnsAlertListsEachOrderOnce:
     def test_an_order_with_many_stalled_returns_does_not_hide_the_others(self):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from admin.dashboard.store import widgets
-        from order.models.refund_attempt import RefundAttempt, RefundAttemptKind
-        from tests.unit.admin.dashboard.test_store_widgets import (
-            _context,
-            _superuser,
-        )
 
         first = _order(lines=(("24", "100.00"),))
         Order.objects.filter(pk=first.pk).update(payment_id="pi_first")
@@ -1741,7 +1651,6 @@ class TestTheUnfinishedReturnsAlertListsEachOrderOnce:
 
 
 def _credited_gross(order) -> Decimal:
-    from order.models import RetailCredit
 
     return sum(
         (
@@ -1763,8 +1672,6 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         claim). The provider then reverses 70 of the 80, and the claim
         settles. The 50 gave the duplicate back whenever it is decided;
         the goods returned are 10 + 5, so the receipt is 85."""
-        from order.models.refund_attempt import RefundAttempt
-        from order.tasks.periodic import allocate_credit_sources
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1814,9 +1721,6 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         payment of 100 given back, then staff say the goods came back. The
         customer kept 70 of goods: the credits total 30, whichever of the
         receipt and the decision came first."""
-        from order.accounting.chargebacks import decide_chargebacks
-        from order.tasks.periodic import allocate_credit_sources
-        from user.factories import UserAccountFactory
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1850,9 +1754,6 @@ class TestASourceOwesTheSameWheneverItIsDecided:
     def test_a_chargeback_whose_goods_were_kept_never_eats_a_duplicate(self):
         """Goods kept means the receipt stands: the money the dispute took
         is sale money lost, and the duplicate given back is all excess."""
-        from order.accounting.chargebacks import decide_chargebacks
-        from order.tasks.periodic import allocate_credit_sources
-        from user.factories import UserAccountFactory
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1883,8 +1784,6 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         )
 
     def test_the_overcharge_does_not_depend_on_the_chargeback_decision(self):
-        from order.accounting.chargebacks import decide_chargebacks
-        from user.factories import UserAccountFactory
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1944,9 +1843,6 @@ class TestEachKindOfDifferenceIsAcknowledgedOnItsOwn:
         """A source with money past the receipt, already acknowledged, and a
         receipt short of goods: the short receipt still shows, and
         acknowledging it stamps only its own timestamp."""
-        from django.utils import timezone
-
-        from user.factories import UserAccountFactory
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
@@ -1981,7 +1877,6 @@ class TestEachKindOfDifferenceIsAcknowledgedOnItsOwn:
 
 def _legacy_gift_return(order):
     """A gift card return the previous release booked: no allocation."""
-    from order.models.refund_attempt import RefundAttempt, RefundAttemptKind
 
     attempt = RefundAttempt.objects.create(
         order=order,
@@ -1995,8 +1890,6 @@ def _legacy_gift_return(order):
 
 class TestALegacyStoredValueReturnIsAllocated:
     def test_a_receipt_issued_afterwards_is_net_of_it(self):
-        from order.accounting.invoicing import generate_invoice
-        from order.tasks.periodic import allocate_credit_sources
 
         order = _points_order(gift="20.00")
         _legacy_gift_return(order)
@@ -2009,7 +1902,6 @@ class TestALegacyStoredValueReturnIsAllocated:
         assert invoice.total.amount == Decimal("70.00")
 
     def test_one_returned_after_the_receipt_is_credited(self):
-        from order.tasks.periodic import allocate_credit_sources
 
         order = _points_order(gift="20.00")
         with mydata_enabled(), FakeAade():
@@ -2021,8 +1913,6 @@ class TestALegacyStoredValueReturnIsAllocated:
         assert _credits(order).exists()
 
     def test_one_returned_before_the_receipt_is_left_alone(self):
-        from giftcard.models import GiftCardTransaction
-        from order.tasks.periodic import allocate_credit_sources
 
         order = _points_order(gift="20.00")
         with mydata_enabled(), FakeAade():
@@ -2041,7 +1931,6 @@ class TestALegacyStoredValueReturnIsAllocated:
 
 class TestAClaimDeclinedWhileTheProviderWasAsked:
     def test_a_refund_made_anyway_is_booked_unclaimed_never_revived(self):
-        from order.models.refund_attempt import RefundAttempt
 
         order = _order(lines=(("24", "100.00"),))
         claim = _pending_claim(order, "30.00")
@@ -2064,8 +1953,6 @@ class TestAClaimDeclinedWhileTheProviderWasAsked:
 
 class TestTheDeferredFlagMeansWaitingForUndecidedSources:
     def test_it_is_cleared_when_the_receipt_is_asked_for_again(self):
-        from order.tasks.fiscal import RECEIPT_DEFERRED_FLAG
-        from order.tasks.periodic import allocate_credit_sources
 
         order = _order(lines=(("24", "100.00"),))
         Order.objects.filter(pk=order.pk).update(
@@ -2080,8 +1967,6 @@ class TestTheDeferredFlagMeansWaitingForUndecidedSources:
         dispatch.assert_called_once()
 
     def test_it_stays_while_a_source_is_undecided(self):
-        from order.tasks.fiscal import RECEIPT_DEFERRED_FLAG
-        from order.tasks.periodic import allocate_credit_sources
 
         order = _order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(

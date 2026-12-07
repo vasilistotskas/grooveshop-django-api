@@ -16,12 +16,13 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from decimal import Decimal
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from django.conf import settings
 from django.urls import reverse
 from djmoney.money import Money
+from djstripe.models import Event
 from rest_framework.test import APIClient
 
 from cart.models.cart import Cart
@@ -35,6 +36,7 @@ from order.models.order import Order
 from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.service import PaymentSettlementService
+from order.webhooks.stripe import handle_stripe_payment_succeeded
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
@@ -276,13 +278,6 @@ class TestTheReverseAndTheOtherIntentKinds:
     def test_an_intent_an_order_also_holds_issues_no_gift_card(
         self, stripe, checkout
     ):
-        from unittest.mock import Mock
-
-        from djstripe.models import Event
-
-        from order.webhooks.stripe import (
-            handle_stripe_payment_succeeded,
-        )
 
         purchase = _buy_gift_card(stripe, Decimal("25.00"))
         OrderFactory(payment_id=purchase.payment_id, num_order_items=0)

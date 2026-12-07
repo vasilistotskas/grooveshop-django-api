@@ -21,6 +21,8 @@ from order.payments.service import (
     PaymentEventOutcome,
     PaymentSettlementService,
 )
+from order.payments.viva_settlement import handle_payment_created
+from order.webhooks import viva as viva_webhook
 from order.webhooks.stripe import (
     handle_stripe_payment_failed,
 )
@@ -115,7 +117,6 @@ class TestVivaWebhookHistory:
         ).latest("id")
 
     def test_payment_created(self):
-        from order.payments.viva_settlement import handle_payment_created
 
         order = _pending_order("viva_hist_created")
         order.metadata = {"viva_order_codes": ["OC1"]}
@@ -143,7 +144,6 @@ class TestVivaWebhookHistory:
         )
 
     def test_payment_failed(self):
-        from order.webhooks import viva as viva_webhook
 
         order = _pending_order("viva_hist_failed")
         with (

@@ -144,7 +144,6 @@ exclude_lines = [
     "raise NotImplementedError",
     "raise AssertionError",
     "return NotImplemented",
-    "if TYPE_CHECKING:",
     "if getattr(self, 'swagger_fake_view', False):",
     "if 0:",
     "if __name__ == .__main__.:",
@@ -457,6 +456,11 @@ ignore = [
 # `AppConfig.ready()` imports stay inside `ready()` for good (the app
 # registry is not ready when the module loads), so this line is permanent.
 "src/*/apps.py" = ["PLC0415"]
+
+# A type-only import is a module-level `lazy from` (django#595): it binds
+# nothing until first use, so it needs no `if TYPE_CHECKING:` guard.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"typing.TYPE_CHECKING".msg = "write a module-level `lazy from` import instead (django#595)"
 
 [tool.ruff.lint.pylint]
 max-positional-args = 6

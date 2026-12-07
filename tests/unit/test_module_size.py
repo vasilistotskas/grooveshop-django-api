@@ -6,7 +6,8 @@ name. So a module of ``src/``, ``tests/`` or ``tests_mt/`` over
 ``MAX_LINES`` is split by responsibility (django#976; a test module
 follows the module it tests), or it says in its docstring why it is one
 unit, in a paragraph that starts ``One unit:`` (a data catalogue, one
-model, one list of settings).
+model, one list of settings). Migrations are generated, never written by
+hand, so they are not measured.
 
 ``_WAITING`` lists the modules over the limit on the day this test was
 written, each waiting for its #976 split. It only shrinks: the PR that
@@ -18,6 +19,7 @@ Never add one.
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -105,7 +107,7 @@ def _says_one_unit(path: Path) -> bool:
     docstring = ast.get_docstring(ast.parse(path.read_text(encoding="utf-8")))
     return any(
         paragraph.lstrip().startswith(ONE_UNIT)
-        for paragraph in (docstring or "").split("\n\n")
+        for paragraph in re.split(r"\n\s*\n", docstring or "")
     )
 
 

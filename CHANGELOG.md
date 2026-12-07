@@ -3,6 +3,19 @@
 
 
 
+## v3.292.16 (2026-12-07)
+
+### Refactoring
+
+* refactor(order): imports at the top of the module (#973)
+
+The order app (source and tests) imports at the top of the module; its
+PLC0415 line leaves pyproject.toml. Nine module-level lazy imports
+remain where eager ones cycle at import time or load a heavy library
+(weasyprint) on first use.
+
+Part of #595. ([`452476f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/452476ffbf7e5ca34109fcab42b41a1602d3f74b))
+
 ## v3.292.15 (2026-12-07)
 
 ### Bug fixes

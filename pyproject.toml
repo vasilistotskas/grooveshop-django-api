@@ -595,11 +595,10 @@ invalid-argument-type = "ignore"
 # Import contracts (import-linter): `PYTHONPATH=src uv run lint-imports`
 # ─────────────────────────────────────────────────────────
 # Which app may import which. grimp reads every import statement,
-# `lazy` ones and those inside functions included. `ignore_imports`
-# is the list of imports that broke a contract on the day it was
-# written (issue #558): it only shrinks. Fix the import and delete
-# its line; never add one. `allow_indirect_imports` keeps a contract
-# about what a module itself imports.
+# `lazy` ones and those inside functions included. No contract has an
+# `ignore_imports` (#975): an import that breaks one is fixed, never
+# excused. `allow_indirect_imports` keeps a contract about what a module
+# itself imports.
 [tool.importlinter]
 root_packages = [
     "admin",
@@ -635,6 +634,7 @@ root_packages = [
     "tag",
     "tenant",
     "texts",
+    "urls",
     "user",
     "vat",
 ]
@@ -676,24 +676,6 @@ forbidden_modules = [
     "texts",
     "user",
     "vat",
-]
-ignore_imports = [
-    "core.admin -> admin.base",
-    "core.admin -> admin.mixins",
-    "core.admin -> admin.platform_site",
-    "core.api.serializers -> product.models",
-    "core.api.throttling -> cart.agent_token",
-    "core.api.settings_api -> contact.attachments",
-    "core.cache.service -> builder.data_purge",
-    "core.management.commands.reset_staff_mfa -> admin.staff_mfa",
-    "core.management.commands.reset_staff_mfa -> user.models",
-    "core.middleware.idempotency -> cart.agent_token",
-    "core.templatetags.store_brand -> admin.branding",
-    "core.urls -> emails.webhooks",
-    "core.urls -> order.webhooks.viva",
-    "core.utils.files -> search.transliteration",
-    "core.validators.address -> country.models",
-    "core.validators.address -> region.models",
 ]
 allow_indirect_imports = true
 
@@ -757,7 +739,7 @@ allow_indirect_imports = true
 name = "order views are imported only by the URL confs"
 type = "protected"
 protected_modules = ["order.views"]
-allowed_importers = ["core.urls", "order.urls"]
+allowed_importers = ["urls", "order.urls"]
 
 [[tool.importlinter.contracts]]
 name = "order receivers are imported only by the app config"
@@ -772,7 +754,7 @@ allowed_importers = ["order.apps"]
 name = "the Viva webhook is imported only by the URL conf and the order views"
 type = "protected"
 protected_modules = ["order.webhooks.viva"]
-allowed_importers = ["core.urls", "order.views.order"]
+allowed_importers = ["urls", "order.views.order"]
 
 [[tool.importlinter.contracts]]
 name = "order's services import neither the tasks nor the refund reconciliation"
@@ -803,10 +785,8 @@ allow_indirect_imports = true
 
 # The subpackages that exist so far (#566). `webhooks` (the Stripe receivers
 # and the Viva webhook) is the entry layer: it books refunds through
-# `refunds` and reads `accounting`, and nothing below imports it. A layer contract also forbids
-# indirect chains. The ignored edge is the chain that held when it was
-# written: credit documents queue their task through `order.tasks.fiscal`,
-# which imports the refund reconciliation.
+# `refunds` and reads `accounting`, and nothing below imports it. A layer
+# contract also forbids indirect chains.
 [[tool.importlinter.contracts]]
 name = "order subpackages: reporting and refunds over accounting"
 type = "layers"
@@ -815,9 +795,6 @@ layers = [
     "webhooks",
     "reporting | refunds",
     "accounting",
-]
-ignore_imports = [
-    "order.accounting.credit_documents -> order.tasks.fiscal",
 ]
 
 # `checkout` sits below accounting, refunds and reporting. The quote

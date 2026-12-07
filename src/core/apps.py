@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 class CoreConfig(AppConfig):
     """Shared infrastructure: abstract models, the base viewset, permissions,
-    throttles, caches, middleware, the Celery app and the root URL conf.
+    throttles, caches, middleware and the Celery app.
 
     Models and entry points: ``docs/app-map.md``.
     """
@@ -42,12 +42,8 @@ class CoreConfig(AppConfig):
         serializers.ModelSerializer.serializer_field_mapping[WebURLField] = (
             WebURLSerializerField
         )
-        from core.admin import override_third_party_admins
-        from core.tasks import validate_task_configuration
-
-        override_third_party_admins()
-
         from core.cache.surfaces import register_default_surfaces
+        from core.tasks import validate_task_configuration
 
         register_default_surfaces()
 

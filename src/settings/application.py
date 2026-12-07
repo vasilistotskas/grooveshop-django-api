@@ -260,7 +260,7 @@ MIDDLEWARE = [
     "core.middleware.asgi_compat.ASGICompatMiddleware",  # ASGI compatibility for Rosetta
 ]
 
-ROOT_URLCONF = "core.urls"
+ROOT_URLCONF = "urls"
 
 # security.W003 string-matches ``django.middleware.csrf.CsrfViewMiddleware``
 # and cannot see that ``tenant.middleware.TenantCsrfMiddleware`` subclasses
@@ -291,6 +291,12 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.metadata",
             ],
+            # ``admin.apps.MyAdminConfig`` inherits ``django.contrib.admin``'s
+            # ``name`` and ``path``, so Django's app-templatetag discovery
+            # does not scan ``src/admin/templatetags/``.
+            "libraries": {
+                "store_brand": "admin.templatetags.store_brand",
+            },
         },
     },
 ]

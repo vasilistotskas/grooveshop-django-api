@@ -25,6 +25,7 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 
 from contact.models import ContactAttachment
+from core.store_setting_shapes import mime_types_setting
 from core.store_settings import store_setting
 
 logger = logging.getLogger(__name__)
@@ -48,15 +49,6 @@ _WHITESPACE_RE = re.compile(r"\s+")
 _MIME_TYPE_RE = re.compile(r"[^\s/]+/[^\s/]+")
 
 
-def parse_attachment_types(value: object) -> tuple[str, ...]:
-    """The MIME types in a ``CONTACT_ATTACHMENTS_TYPES`` value."""
-    return tuple(
-        part.strip().lower()
-        for part in str(value or "").split(",")
-        if part.strip()
-    )
-
-
 def validate_attachment_types_setting(value: object) -> bool:
     """django-extra-settings validator for ``CONTACT_ATTACHMENTS_TYPES``.
 
@@ -65,7 +57,7 @@ def validate_attachment_types_setting(value: object) -> bool:
     the ``type/subtype`` shape it is matched against, with no
     whitespace inside it (``image/ png`` would never match).
     """
-    types = parse_attachment_types(value)
+    types = mime_types_setting(value)
     return bool(types) and all(
         _MIME_TYPE_RE.fullmatch(entry) for entry in types
     )
@@ -103,7 +95,7 @@ class AttachmentPolicy:
         )
         megabytes = max(1, int(store_setting("CONTACT_ATTACHMENTS_MAX_MB")))
         self.max_bytes = min(megabytes * 1024 * 1024, self.MAX_BYTES_CEILING)
-        self.allowed_types = parse_attachment_types(
+        self.allowed_types = mime_types_setting(
             store_setting("CONTACT_ATTACHMENTS_TYPES")
         )
 

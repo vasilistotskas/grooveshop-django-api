@@ -146,7 +146,7 @@ class DeviceFlowRoutesTestCase(SimpleTestCase):
         for path in ("/identity/o/device", "/identity/o/api/device/code"):
             with self.subTest(path):
                 self.assertIs(
-                    resolve(path, urlconf="core.urls").func,
+                    resolve(path, urlconf="urls").func,
                     device_flow_not_offered,
                 )
 

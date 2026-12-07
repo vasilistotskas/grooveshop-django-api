@@ -38,6 +38,7 @@ from django_tenants.utils import tenant_context
 
 from admin.forms import PlatformAdminAuthenticationForm
 from admin.staff_mfa import Step
+from admin.templatetags.store_brand import store_brand
 from agent.staff import (
     SCOPE_OFFLINE_ACCESS,
     STAFF_SCOPE_DISPLAY,
@@ -45,7 +46,6 @@ from agent.staff import (
     scopes_for_role,
     store_for_staff_resource,
 )
-from core.templatetags.store_brand import store_brand
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import TenantMembershipRole
 from tenant.features import feature_on

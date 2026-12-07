@@ -2,14 +2,14 @@
 
 ``PUBLIC_SCHEMA_URLCONF = "tenant.urls_public"`` is served only on the
 PUBLIC schema — i.e. the platform host ``platform.grooveshop.space``.
-It composes ``core.urls.public_shared_urlpatterns`` (shared infra +
+It composes ``urls.public_shared_urlpatterns`` (shared infra +
 control-plane data) plus the platform-only admin/staff endpoints, and
 deliberately OMITS the merchant storefront/commerce API. That keeps a
 store's catalogue, orders, customers, cart, loyalty and agent resources
 structurally absent from the control plane — defence in depth behind the
 platform auth wall (audit finding M1, 2026-08).
 
-The tenant/storefront host (``ROOT_URLCONF = "core.urls"``) is
+The tenant/storefront host (``ROOT_URLCONF = "urls"``) is
 unchanged: it still serves the whole surface. Both facts are pinned here
 so a future URL edit cannot silently re-expose store data on the platform
 host, nor drop it from a tenant host.
@@ -26,7 +26,7 @@ from django.test import SimpleTestCase
 from django.urls import Resolver404, resolve
 
 PUBLIC = "tenant.urls_public"
-ROOT = "core.urls"
+ROOT = "urls"
 
 # One concrete, parameter-free path per storefront/commerce app group.
 # These MUST resolve on the tenant host and MUST NOT on the platform host.

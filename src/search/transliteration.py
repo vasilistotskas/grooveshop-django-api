@@ -41,59 +41,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-_GREEK_TO_GREEKLISH = {
-    "α": "a",
-    "ά": "a",
-    "β": "v",
-    "γ": "g",
-    "δ": "d",
-    "ε": "e",
-    "έ": "e",
-    "ζ": "z",
-    "η": "i",
-    "ή": "i",
-    "θ": "th",
-    "ι": "i",
-    "ί": "i",
-    "ϊ": "i",
-    "ΐ": "i",
-    "κ": "k",
-    "λ": "l",
-    "μ": "m",
-    "ν": "n",
-    "ξ": "ks",
-    "ο": "o",
-    "ό": "o",
-    "π": "p",
-    "ρ": "r",
-    "σ": "s",
-    "ς": "s",
-    "τ": "t",
-    "υ": "u",
-    "ύ": "u",
-    "ϋ": "u",
-    "ΰ": "u",
-    "φ": "f",
-    "χ": "x",
-    "ψ": "ps",
-    "ω": "o",
-    "ώ": "o",
-}
-
-_TRANSLATION_TABLE = str.maketrans(
-    {
-        **{ord(greek): latin for greek, latin in _GREEK_TO_GREEKLISH.items()},
-        **{
-            ord(upper): latin
-            for greek, latin in _GREEK_TO_GREEKLISH.items()
-            # Skip letters without a single-character uppercase form:
-            # ς uppercases to Σ (already covered by σ) and ΐ/ΰ expand
-            # to multi-character sequences with combining marks.
-            if len(upper := greek.upper()) == 1
-        },
-    }
-)
-
+from core.greeklish import greek_to_greeklish
 
 # Word-initial voiced-stop digraphs, pronounced /b/, /d/, /g/. Mid-word
 # occurrences keep the per-character fold ("εκπομπή" → "ekpompi"), which
@@ -108,14 +56,6 @@ _WORD_INITIAL_DIGRAPH_RE = re.compile(
     r"\b(?:μπ|ντ|γκ)",
     re.IGNORECASE,
 )
-
-
-def greek_to_greeklish(text: str) -> str:
-    """Transliterate Greek characters to canonical lowercase Greeklish.
-
-    Non-Greek characters are preserved as-is.
-    """
-    return text.translate(_TRANSLATION_TABLE)
 
 
 def greek_to_greeklish_alt(text: str) -> str:

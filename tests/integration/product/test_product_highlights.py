@@ -11,7 +11,6 @@ from django.utils import translation
 from rest_framework import status
 
 from admin.base import BaseTranslatableTabularInline
-from core.api.serializers import ContentObjectRelatedField
 from product.admin.product import ProductAdmin
 from product.admin.product_inlines import ProductHighlightInline
 from product.factories.highlight import ProductHighlightFactory
@@ -22,6 +21,7 @@ from product.serializers.product import (
     ProductFeedSerializer,
     ProductSerializer,
 )
+from tag.serializers.tagged_item import ContentObjectRelatedField
 from tests.utils.store_settings import switch_every_feature_on
 from user.factories import UserAccountFactory
 

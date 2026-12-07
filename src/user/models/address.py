@@ -7,7 +7,7 @@ from phonenumber_field.modelfields import PhoneNumberField
 
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from core.models import TimeStampMixinModel, UUIDModel
-from core.validators import address as address_rules
+from country import address as address_rules
 from user.managers.address import UserAddressManager
 
 

@@ -126,10 +126,10 @@ class TestStaffLogin:
         assert PlatformStaffToken.objects.filter(user=user).count() == 0
 
     def test_the_storefront_urlconf_has_no_login_route(self):
-        """Half of the minting wall: core.urls never mounts these."""
+        """Half of the minting wall: urls never mounts these."""
 
         with pytest.raises(Resolver404):
-            resolve(LOGIN, urlconf="core.urls")
+            resolve(LOGIN, urlconf="urls")
 
 
 @pytest.mark.django_db

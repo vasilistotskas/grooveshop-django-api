@@ -11,13 +11,9 @@ from django.utils import timezone
 from rest_framework.request import Request
 
 from b2b.services import B2BPricingService
-from cart.agent_token import (
-    CartTokenNotPermitted,
-    cart_token_from_request,
-    resolve_cart_token,
-)
+from cart.agent_token import CartTokenNotPermitted, resolve_cart_token
 from cart.models import Cart, CartAttribution, CartItem
-from core.cart_id import cart_uuid_from_request
+from core.cart_id import cart_token_from_request, cart_uuid_from_request
 from order.checkout.attribution import ClassifiedAttribution
 from order.models.order import Order
 from order.models.stock_reservation import StockReservation

@@ -2,8 +2,8 @@
 
 import pytest
 
+from core.greeklish import greek_to_greeklish
 from search.transliteration import (
-    greek_to_greeklish,
     greek_to_greeklish_alt,
     greeklish_shadow,
     greeklish_shadow_alt,

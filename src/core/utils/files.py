@@ -2,7 +2,7 @@ import re
 import unicodedata
 import uuid
 
-from search.transliteration import greek_to_greeklish
+from core.greeklish import greek_to_greeklish
 
 MAX_FILENAME_LENGTH = 50
 

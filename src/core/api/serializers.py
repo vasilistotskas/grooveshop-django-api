@@ -1,10 +1,8 @@
 import decimal
-import importlib
 from typing import Any, TypedDict
 
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
-from drf_spectacular.helpers import lazy_serializer
 from drf_spectacular.utils import extend_schema_field
 from measurement.base import BidimensionalMeasure, MeasureBase
 from rest_framework import serializers
@@ -17,7 +15,6 @@ from core.store_setting_shapes import (
     PublicValuesSerializer,
     StoreOfficeSerializer,
 )
-from product.models import Product
 
 
 class RequiredDefaultTranslationMixin:
@@ -112,29 +109,6 @@ def is_valid_decimal(value_to_validate: str) -> bool:
 class Representation(TypedDict):
     unit: Any
     value: Any
-
-
-#: The serializer of each model a generic relation may point at. Product is
-#: the only one, so the field is declared as exactly its serializer: what
-#: ``to_representation`` returns, which a storefront parser can trust.
-CONTENT_OBJECT_SERIALIZERS: dict[type, str] = {
-    Product: "product.serializers.product.ProductSerializer",
-}
-
-
-@extend_schema_field(
-    lazy_serializer(CONTENT_OBJECT_SERIALIZERS[Product])(read_only=True)
-)
-class ContentObjectRelatedField(serializers.RelatedField):
-    def to_representation(self, value):
-        for model_cls, serializer_path in CONTENT_OBJECT_SERIALIZERS.items():
-            if isinstance(value, model_cls):
-                module_path, cls_name = serializer_path.rsplit(".", 1)
-                module = importlib.import_module(module_path)
-                serializer_cls = getattr(module, cls_name)
-                return serializer_cls(value).data
-
-        raise ValueError(f"Unexpected type of object: {type(value).__name__}")
 
 
 @extend_schema_field(

@@ -19,7 +19,7 @@ from tenant.cache import tenant_domains_key
 from tenant.customer_accounts import customer_accounts_on
 from tenant.models import Tenant
 from tenant.permissions import IsCustomerAccountsEnabled, log_refusal
-lazy from core.urls import CUSTOMER_IDENTITY_VIEWS
+lazy from urls import CUSTOMER_IDENTITY_VIEWS
 
 logger = logging.getLogger(__name__)
 
@@ -155,7 +155,7 @@ class SuspendedTenantMiddleware:
 class CustomerAccountsMiddleware:
     """404 for a store's customer identity while its accounts are off.
 
-    Every view of ``core.urls.CUSTOMER_IDENTITY_VIEWS`` (allauth's headless
+    Every view of ``urls.CUSTOMER_IDENTITY_VIEWS`` (allauth's headless
     API and pages, the social callbacks, the store's OIDC provider and its
     metadata) is refused on a store with ``CUSTOMER_ACCOUNTS_ENABLED`` off,
     with the bare 404 an unknown route gets and the ``feature_gate:refused``

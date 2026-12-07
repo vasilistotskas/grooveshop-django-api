@@ -2,7 +2,7 @@
 
 What the result backend stores, where, and what to ask it. Source:
 `src/settings/celery.py` (the `CELERY_*` result settings), `src/core/result_backend.py`
-(`TenantDatabaseBackend`), `src/core/admin.py` (`TaskResultAdmin`),
+(`TenantDatabaseBackend`), `src/admin/system.py` (`TaskResultAdmin`),
 `tests/settings.py`. The code wins over this page.
 
 **Only task FAILURES are stored.** `CELERY_TASK_IGNORE_RESULT` is on, so a
@@ -15,7 +15,7 @@ Results page. The result backend is `core.result_backend.TenantDatabaseBackend`
 over the Django setting, so `tests/settings.py` pins it): it writes the
 `_schema_name` header a task was published with into `TaskResult.meta`, so
 every failure row says which store it ran for, hard time limits included. The
-Task Results admin (`core.admin.TaskResultAdmin`, platform-only) shows a Store
+Task Results admin (`admin.system.TaskResultAdmin`, platform-only) shows a Store
 column and a Store filter built on it. Consequences: adding a `chord()` or `group()` — which do
 need results — means setting `ignore_result=False` on that task, not
 flipping the global; and "did the nightly task run?" is answered by

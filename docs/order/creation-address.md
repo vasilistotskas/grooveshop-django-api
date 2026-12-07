@@ -3,7 +3,7 @@
 Part of the order reference. [`docs/order/index.md`](index.md) lists every file
 and says which file holds each § number used here.
 
-## 3.3 Delivery-address rules (`src/core/validators/address.py`)
+## 3.3 Delivery-address rules (`src/country/address.py`)
 
 Every address write is checked against the order's country row before
 an order or saved address exists, so a courier never receives an

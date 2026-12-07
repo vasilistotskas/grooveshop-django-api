@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -22,6 +22,17 @@ GROUP_LABELS: dict[str, LazyStr] = {
     "config": _("Configuration"),
     "general": _("General"),
 }
+
+
+@dataclass(frozen=True)
+class DocumentQueue:
+    """Storefront documents a surface purges by name, from a queue the
+    surface's app keeps: ``claim`` takes what is pending, in batches the
+    storefront accepts, and ``settle`` drops a batch once the storefront
+    purged it, so a batch whose request failed is claimed again."""
+
+    claim: Callable[[], list[list[str]]]
+    settle: Callable[[list[str]], None]
 
 
 @dataclass(frozen=True)
@@ -47,11 +58,11 @@ class CacheSurface:
     django_patterns: tuple[str, ...] = ()
     nuxt_patterns: tuple[str, ...] = ()
     invalidates_gateway_feeds: bool = False
-    # A FOURTH target: the page-builder documents queued by
-    # ``builder.data_purge`` (the pages a changed record appears on).
-    # They are sent to the storefront as ``builderDocuments``, which
-    # maps a document to its own routes; no pattern describes them.
-    purges_builder_documents: bool = False
+    # A FOURTH target: the page-builder documents a changed record appears
+    # on, queued by the builder app (``builder.cache_surfaces``). They are
+    # sent to the storefront as ``builderDocuments``, which maps a
+    # document to its own routes; no pattern describes them.
+    builder_documents: DocumentQueue | None = None
     # Purging this surface follows a change to data the storefront reads
     # from /tenant/resolve (features, settings), so the storefront must
     # re-resolve the store and re-key its rendered pages. Sent to the

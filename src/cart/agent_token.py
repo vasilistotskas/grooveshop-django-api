@@ -39,7 +39,11 @@ from rest_framework.request import Request
 from cart.models import Cart
 from core.api.tokens import is_auth_token_live
 from core.canonical_uuid import canonical_uuid
-from core.cart_id import cart_uuid_from_request
+from core.cart_id import (
+    cart_token_from_request,
+    cart_uuid_from_request,
+    hash_cart_token,
+)
 from order.models import Order
 
 CART_TOKEN_CACHE_PREFIX = "cart:agent-token:"
@@ -87,21 +91,8 @@ class CartTokenGrant:
     knox_digest: str
 
 
-def hash_cart_token(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
 def _cache_key(token: str) -> str:
     return f"{CART_TOKEN_CACHE_PREFIX}{hash_cart_token(token)}"
-
-
-def cart_token_from_request(request: Request | HttpRequest) -> str | None:
-    """The ``X-Cart-Token`` the caller sent, if any."""
-    if hasattr(request, "META"):
-        raw = request.META.get("HTTP_X_CART_TOKEN")
-    else:
-        raw = request.headers.get("X-Cart-Token")
-    return raw or None
 
 
 def mint_cart_token(cart: Cart, auth_token) -> str:

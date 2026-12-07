@@ -32,7 +32,6 @@ from cart.factories import CartFactory, CartItemFactory
 from core import tickets
 from core.api.tokens import BoundedTokenAuthentication, is_auth_token_live
 from core.middleware.channels import _authenticate_ticket_inner
-from core.urls import CUSTOMER_IDENTITY_VIEWS
 from country.factories import CountryFactory
 from emails.registry import registry
 from loyalty.models import LoyaltyPause
@@ -56,6 +55,7 @@ from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.shipping import enable_rate
 from tests.utils.staff import stamp_platform_identity
 from tests.utils.store_settings import switch_store_settings
+from urls import CUSTOMER_IDENTITY_VIEWS
 from user.factories.account import UserAccountFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.tasks import send_newsletter_already_subscribed_email_task

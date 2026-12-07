@@ -471,7 +471,7 @@ and says which file holds each § number used here.
   settled in any way,
   a refund included, is no longer "waiting".
 - `Recipient_Zipcode` is refused locally when the order's postcode does
-  not match its country (`core.validators.address.postcode_matches`):
+  not match its country (`country.address.postcode_matches`):
   a non-retryable `AcsAPIError` naming the field, recorded in
   `metadata["last_error"]` with the mint claim released. A valid one goes
   out with its space removed, so a letter-bearing postcode never reaches ACS

@@ -8,7 +8,7 @@ from parler.models import TranslatableModel, TranslatedFields
 from core.fields.image import ImageAndSvgField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
 from core.utils.image_paths import image_to_media_path
-from core.validators.address import validate_postal_code_pattern
+from country.address import validate_postal_code_pattern
 from country.managers import CountryManager
 
 
@@ -54,7 +54,7 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     # Service (``zip`` and the first ``zipex`` of
     # https://www.gstatic.com/chrome/autofill/libaddressinput/chromium-i18n/ssl-address/data/<CC>).
     # One row serves both repos: Django validates every address write
-    # against it (``core.validators.address``) and the storefront reads
+    # against it (``country.address``) and the storefront reads
     # it from the countries API, so the checkout's inline check and the
     # server's cannot disagree. Blank means no format rule, only
     # "required". ``db_default`` because the PreSync migration adds the

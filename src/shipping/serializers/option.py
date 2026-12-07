@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from core.validators import address as address_rules
+from country import address as address_rules
 from shipping.enum import ShippingKind
 
 

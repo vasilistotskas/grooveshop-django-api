@@ -10,7 +10,7 @@ from b2b.services import B2BPricingService, B2BService
 from cart.models import Cart
 from cart.serializers.item import CartItemSerializer
 from cart.services import CartService
-from core.validators import address as address_rules
+from country import address as address_rules
 from order.checkout.quote import OrderQuoteService
 from order.serializers.quote import (
     APPLIED_COUPONS_SCHEMA,

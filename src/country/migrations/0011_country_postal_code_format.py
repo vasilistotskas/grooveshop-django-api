@@ -20,7 +20,7 @@ who has already set a format keeps it. Reverse is a no-op for the same
 reason.
 """
 
-import core.validators.address
+import country.address
 from django.db import migrations, models
 
 
@@ -237,7 +237,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='country',
             name='postal_code_pattern',
-            field=models.CharField(blank=True, db_default='', default='', help_text='Regular expression a whole postcode must match, e.g. \\d{3} ?\\d{2} for Greece. Blank disables the format check.', max_length=1000, validators=[core.validators.address.validate_postal_code_pattern], verbose_name='Postal Code Pattern'),
+            field=models.CharField(blank=True, db_default='', default='', help_text='Regular expression a whole postcode must match, e.g. \\d{3} ?\\d{2} for Greece. Blank disables the format check.', max_length=1000, validators=[country.address.validate_postal_code_pattern], verbose_name='Postal Code Pattern'),
         ),
         migrations.RunPython(
             seed_postal_code_formats,

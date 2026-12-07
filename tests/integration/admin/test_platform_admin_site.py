@@ -176,11 +176,11 @@ class TestSchemaRouting(SimpleTestCase):
         assert match.namespace == "platform_admin"
 
     def test_tenant_admin_is_untouched(self):
-        match = resolve("/admin/", urlconf="core.urls")
+        match = resolve("/admin/", urlconf="urls")
         assert match.namespace == "admin"
 
     def test_tenant_admin_still_serves_store_models(self):
-        match = resolve("/admin/order/order/", urlconf="core.urls")
+        match = resolve("/admin/order/order/", urlconf="urls")
         assert match.namespace == "admin"
 
     def test_store_models_are_not_platform_pages(self):

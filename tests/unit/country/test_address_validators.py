@@ -1,4 +1,4 @@
-"""``core.validators.address``: the delivery-address rules.
+"""``country.address``: the delivery-address rules.
 
 Prod order #316 (webside, ACS home delivery) was placed with street
 "1", street number "70300" (a Greek postcode) and a 4-character
@@ -14,7 +14,7 @@ import unicodedata
 import pytest
 from django.core.exceptions import ValidationError
 
-from core.validators.address import (
+from country.address import (
     address_errors,
     normalize_postcode,
     postcode_matches,

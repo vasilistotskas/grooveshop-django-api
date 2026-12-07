@@ -131,7 +131,7 @@ package are in `src/`, which is on the Python path: an import names the app,
 never `src`
 (`from order.checkout.service import ...`). `manage.py`, the Dockerfiles, the tooling
 configuration, `tests/` and `docs/` stay at the repository root, and
-`src/core/urls.py` mounts every app under `api/v1/`.
+`src/urls/__init__.py` mounts every app under `api/v1/`.
 
 | Area | Apps |
 |---|---|

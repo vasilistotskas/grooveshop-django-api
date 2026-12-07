@@ -15,7 +15,7 @@ import pytest
 from django.test import RequestFactory, override_settings
 
 from cart.models import Cart
-from core.api.throttling import _gateway_ident
+from cart.throttles import _gateway_ident
 from tenant.internal import (
     INTERNAL_CALLER,
     InternalTokenAuthentication,

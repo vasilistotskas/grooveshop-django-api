@@ -1,4 +1,4 @@
-"""Every order write path applies ``core.validators.address``.
+"""Every order write path applies ``country.address``.
 
 Prod order #316 (webside, ACS home delivery) was accepted with street
 "1", street number "70300" and a non-numeric postcode; ACS then refused

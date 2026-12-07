@@ -17,7 +17,7 @@ from django_celery_results.models import TaskResult
 from django_tenants.utils import get_public_schema_name
 
 from admin.platform_site import platform_admin_site
-from core.admin import TaskResultStoreFilter
+from admin.system import TaskResultStoreFilter
 from core.celery import celery_app
 from core.result_backend import SCHEMA_META_KEY, store_of
 from tests.utils.staff import store_tenant

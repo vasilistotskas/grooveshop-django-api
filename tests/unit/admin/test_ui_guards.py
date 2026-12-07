@@ -133,7 +133,7 @@ def test_the_admin_stylesheet_leaves_unfolds_icons_alone() -> None:
 def test_the_footer_api_docs_link_resolves_on_each_sites_urlconf() -> None:
     """The footer reverses ``api_docs_url_name`` on the site's own
     URLconf; a name missing there would 500 every page."""
-    assert reverse(MyAdminSite.api_docs_url_name, urlconf="core.urls")
+    assert reverse(MyAdminSite.api_docs_url_name, urlconf="urls")
     assert reverse(
         PlatformAdminSite.api_docs_url_name, urlconf="tenant.urls_public"
     )

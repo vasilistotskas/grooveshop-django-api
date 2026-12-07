@@ -84,7 +84,7 @@ def test_the_store_admin_is_still_reachable_on_a_tenant_host(language):
     """
     with translation.override(language):
         sites = {
-            _resolved_site(path, "core.urls")
+            _resolved_site(path, "urls")
             for path in ("/admin/login/", f"/{language}/admin/login/")
         }
 

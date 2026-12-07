@@ -9,7 +9,7 @@ store's hosts, each where every path to it passes:
   email verification, MFA, sessions), the social providers' callbacks and
   the store's OIDC provider with its metadata answer a bare 404:
   ``tenant.middleware.CustomerAccountsMiddleware``, over the views
-  ``core.urls.CUSTOMER_IDENTITY_VIEWS`` collects from the URL groups that
+  ``urls.CUSTOMER_IDENTITY_VIEWS`` collects from the URL groups that
   mount them. The agent routes acting for a linked shopper refuse through
   ``agent.views.AgentAPIView``.
 - **A sign-in a shopper already holds.** Tokens are left to expire, never

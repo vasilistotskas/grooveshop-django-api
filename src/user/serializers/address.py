@@ -7,7 +7,7 @@ from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
 from rest_framework.relations import PrimaryKeyRelatedField
 
-from core.validators import address as address_rules
+from country import address as address_rules
 from country.models import Country
 from region.models import Region
 from shipping.zones import HomeCoverage, destination_errors

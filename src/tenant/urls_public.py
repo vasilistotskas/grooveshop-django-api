@@ -4,19 +4,19 @@ Mounted via PUBLIC_SCHEMA_URLCONF in src/settings/database.py — i.e. served
 only on the platform control-plane host (``platform.grooveshop.space``).
 
 Tenant admin + platform-staff endpoints run here (public schema only).
-Everything else is ``core.urls.public_shared_urlpatterns`` — the SHARED
+Everything else is ``urls.public_shared_urlpatterns`` — the SHARED
 subset of the main URL surface: admin/auth/editor infra, health,
 schema, and shared reference/control-plane data (country/region,
 ``tenant-resolve``, ``tenant-memberships-mine``). It deliberately OMITS
 the merchant storefront/commerce API (product, order, cart, user, blog,
 loyalty, search, pay_way, shipping, notification, contact, tag,
-page_config, agent) and the OIDC provider — those live in ``core.urls``
+page_config, agent) and the OIDC provider — those live in ``urls``
 and are served on tenant hosts only, so the control plane never exposes
 a store's data even behind the platform auth wall (defence in depth). The
 staff issuer is served by the staff connect host (``agent.urls_connect``).
 
-NOTE: We import the shared list from ``core.urls`` and extend it instead
-of using ``include("core.urls")`` because that list contains
+NOTE: We import the shared list from ``urls`` and extend it instead
+of using ``include("urls")`` because that list contains
 ``i18n_patterns()`` entries, and Django forbids ``i18n_patterns`` inside
 an ``include()``.
 """
@@ -27,12 +27,12 @@ from django.urls import include, path
 from django.utils.translation import gettext_lazy as _
 
 from admin.platform_site import platform_admin_site
-from core.urls import public_shared_urlpatterns
 from tenant.staff_api import (
     PlatformStaffLoginView,
     PlatformStaffLogoutView,
 )
 from tenant.views import TenantAdminViewSet
+from urls import public_shared_urlpatterns
 
 # Manual path() patterns — consistent with the rest of the codebase which
 # uses explicit urlpatterns instead of DefaultRouter auto-registration.
@@ -59,13 +59,13 @@ _admin_activate = TenantAdminViewSet.as_view({"post": "activate"})
 
 urlpatterns = [
     # The control-plane admin. Listed BEFORE ``public_shared_urlpatterns`` so it
-    # shadows the shared tenant admin that ``core.urls`` mounts at the
+    # shadows the shared tenant admin that ``urls`` mounts at the
     # same path: Django resolves in order, and on the public schema the
     # platform site is the one that should answer. Tenant hosts never
     # reach this module — it is only loaded via PUBLIC_SCHEMA_URLCONF.
     #
     # Locale-prefixed exactly like the store admin
-    # (``core.urls._storefront_admin_i18n_patterns``): Greek at
+    # (``urls._storefront_admin_i18n_patterns``): Greek at
     # ``/admin/``, English at ``/en/admin/``. Unprefixed only, an
     # operator could never leave Greek here. The urlconf has
     # ``i18n_patterns`` (the shared block below), so ``LocaleMiddleware``
@@ -111,7 +111,7 @@ urlpatterns = [
 ] + public_shared_urlpatterns
 
 if bool(settings.ENABLE_DEBUG_TOOLBAR):
-    # Same mount as ``core.urls``: the toolbar middleware is installed
+    # Same mount as ``urls``: the toolbar middleware is installed
     # process-wide under this flag and reverses ``djdt:*`` on every
     # request it decorates, so a urlconf without the routes answers
     # 500 ("'djdt' is not a registered namespace") for EVERY request on

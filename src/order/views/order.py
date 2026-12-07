@@ -31,11 +31,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from cart.agent_token import (
-    CART_TOKEN_PARAMETER,
-    cart_token_from_request,
-    resolve_cart_token,
-)
+from cart.agent_token import CART_TOKEN_PARAMETER, resolve_cart_token
 from cart.services import CartService
 from core.api.action_config import (
     ActionConfig,
@@ -52,6 +48,7 @@ from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
 from core.cache_backend import REDIS_UNAVAILABLE
+from core.cart_id import cart_token_from_request
 from core.client_ip import edge_client_ip
 from core.filters.camel_case_ordering import ActionOrdering
 from giftcard.models import GiftCardPurchase

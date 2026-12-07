@@ -92,7 +92,7 @@ class TestPlanBillingRouting(SimpleTestCase):
     def test_is_structurally_absent_from_the_merchant_admin(self):
         """Absent, not 403 — the merchant site must not know the name."""
         try:
-            reverse("admin:plan_billing", urlconf="core.urls")
+            reverse("admin:plan_billing", urlconf="urls")
         except NoReverseMatch:
             return
         raise AssertionError("plan_billing is reversible on the merchant admin")

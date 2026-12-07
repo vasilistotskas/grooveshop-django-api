@@ -47,7 +47,7 @@ named here, and when a path named here does not exist.
   `SYSTEM_ENV` (`dev`, `ci`, `staging`, `production`) switches the
   environment-specific behaviour. Everything else comes from `.env`
   through python-dotenv.
-- **`src/core/urls.py`** is `ROOT_URLCONF` and mounts every app under
+- **`src/urls/__init__.py`** is `ROOT_URLCONF` and mounts every app under
   `api/v1/`. It is built from named groups so two hosts can serve
   different subsets: `_root_shared_patterns`, `_shared_i18n_patterns`,
   `_storefront_i18n_patterns` and `_storefront_admin_i18n_patterns`.
@@ -89,8 +89,8 @@ translation catalogue), `SweepCursor` and `CachePurgeLog`
 - the cache backend (`src/core/cache_backend.py`) and the cache surface registry
   (`src/core/cache/`), with the surfaces no single app owns (settings,
   storefront pages, sitemap and SEO);
-- middleware (`src/core/middleware/`), the email templates
-  (`src/core/templates/`) and the root URL conf.
+- middleware (`src/core/middleware/`) and the email templates
+  (`src/core/templates/`).
 
 Read `docs/core-patterns.md`, `docs/client-ip.md`,
 `docs/error-contract.md`, `docs/image-uploads.md`, `docs/rich-text.md`,
@@ -171,7 +171,7 @@ and each store's schema holds its customers. Also `UserAddress`,
 a package (`src/user/services/`, with the data export and account
 deletion in `src/user/services/gdpr.py`; read `docs/gdpr-erasure.md`).
 Authentication is django-allauth
-headless, mounted at `_allauth/` in `src/core/urls.py`; read
+headless, mounted at `_allauth/` in `src/urls/__init__.py`; read
 `docs/allauth-schema.md`.
 
 ### `emails/`
@@ -458,7 +458,7 @@ changed as a `PendingUrl` row, and `submit_pending_urls`
 ## Payments have no app
 
 Stripe is dj-stripe (`djstripe` in `TENANT_APPS`, its webhook under
-`stripe/` in `src/core/urls.py`, its receivers in
+`stripe/` in `src/urls/__init__.py`, its receivers in
 `src/order/webhooks/stripe.py`). Viva Wallet is
 `src/order/webhooks/viva.py` and `src/order/payments/payment_events.py`. Both
 read their credentials from the `Tenant` row through

@@ -33,7 +33,7 @@ from django.db import connection
 from django.utils import timezone
 
 from admin.admin import _purge_log_table
-from core.admin import CachePurgeLogAdmin
+from admin.system import CachePurgeLogAdmin
 from core.cache.models import CachePurgeLog
 from core.cache.service import CacheService, SurfaceResult
 

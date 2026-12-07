@@ -1,6 +1,6 @@
 """Address rule messages keep a stable code through ``ValidationError``.
 
-``core.validators.address`` serves a DRF serializer and a model ``clean()``;
+``country.address`` serves a DRF serializer and a model ``clean()``;
 each message is an ``ErrorDetail`` so DRF carries its code to the wire while
 Django still sees a string.
 """
@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 from rest_framework import serializers
 
-from core.validators import address as address_rules
+from country import address as address_rules
 
 
 def _country(*, pattern=r"\d{5}", regions=False):

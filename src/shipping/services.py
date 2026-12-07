@@ -1233,6 +1233,13 @@ class ShippingService:
         picked = carriers.filter(rate).order_by("priority", "code").first()
         return picked.code if picked is not None else None
 
+    @staticmethod
+    def active_provider(code: str) -> ShippingProvider | None:
+        """Return the active ``ShippingProvider`` row for *code*, or ``None``."""
+        return ShippingProvider.objects.filter(
+            code=code, is_active=True
+        ).first()
+
     @classmethod
     def active_rate(
         cls,
@@ -1265,9 +1272,7 @@ class ShippingService:
                 country_code=country_code,
             )
         country_code = country_code.upper()
-        provider = ShippingProvider.objects.filter(
-            code=provider_code, is_active=True
-        ).first()
+        provider = cls.active_provider(provider_code)
         if provider is None or not carrier_offers(provider, kind, country_code):
             raise ShippingUnavailableError(
                 provider_code=provider_code,

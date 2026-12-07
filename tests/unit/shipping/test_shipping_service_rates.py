@@ -55,6 +55,16 @@ def active_flat_rate() -> ShippingProvider:
     return provider
 
 
+class TestActiveProvider:
+    def test_inactive_provider_returns_none(self):
+        assert ShippingService.active_provider("flat_rate") is None
+
+    def test_active_provider_returns_its_row(self, active_flat_rate):
+        resolved = ShippingService.active_provider("flat_rate")
+        assert resolved is not None
+        assert resolved.pk == active_flat_rate.pk
+
+
 class TestActiveRate:
     def test_resolves_the_matching_rate(self, active_flat_rate):
         country = CountryFactory()

@@ -529,6 +529,67 @@ class TestTheStaffAction:
         assert not beyond.is_valid()
         assert "repayment_reference" in beyond.errors
 
+    def test_asks_repayment_reference(self):
+        from order.models.refund_attempt import RefundAttempt
+
+        cod = _cod_order("50.00")
+        assert (
+            RefundService.asks_repayment_reference(
+                cod, _eur("20.00"), by_lines=False, retry_request_id=None
+            )
+            is True
+        )
+        assert (
+            RefundService.asks_repayment_reference(
+                cod, _eur("0.00"), by_lines=False, retry_request_id=None
+            )
+            is False
+        )
+
+        # Within the card payment of a mixed order: False; beyond it: True.
+        mixed = OrderFactory(
+            num_order_items=0,
+            status=OrderStatus.DELIVERED,
+            payment_status=PaymentStatus.COMPLETED,
+            payment_id="pi_asks",
+        )
+        PaymentTransactionFactory(
+            order=mixed, amount=_eur("60.00"), provider_reference="pi_asks"
+        )
+        PaymentTransactionFactory(
+            order=mixed,
+            kind=COLLECTION,
+            provider="acs_cod",
+            provider_reference="VOUCHER-ASKS",
+            amount=_eur("40.00"),
+        )
+        assert (
+            RefundService.asks_repayment_reference(
+                mixed, _eur("60.00"), by_lines=False, retry_request_id=None
+            )
+            is False
+        )
+        assert (
+            RefundService.asks_repayment_reference(
+                mixed, _eur("60.01"), by_lines=False, retry_request_id=None
+            )
+            is True
+        )
+
+        # Repeating a stalled stored-value return resumes it: False.
+        RefundAttempt.objects.create(
+            order=cod,
+            charge=None,
+            kind="STORED_VALUE",
+            amount=_eur("15.00"),
+        )
+        assert (
+            RefundService.asks_repayment_reference(
+                cod, _eur("15.00"), by_lines=False, retry_request_id=None
+            )
+            is False
+        )
+
     def test_the_action_records_the_cash_refund(self, staff_user):
         order = _cod_order("50.00")
         request = _request(

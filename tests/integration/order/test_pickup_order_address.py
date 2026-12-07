@@ -425,7 +425,7 @@ class TestAHomeDelivery:
 
 
 def test_an_invoice_to_a_locker_names_the_company_address(locker_checkout):
-    with patch("order.serializers.order.feature_on", return_value=True):
+    with patch("order.checkout.billing.features.feature_on", return_value=True):
         serializer = _serializer(
             country=locker_checkout.country,
             shipping_kind="pickup_point",
@@ -628,7 +628,9 @@ class TestALockerTheCatalogueDoesNotHoldYet:
     def test_a_body_refused_for_another_field_starts_no_resync(
         self, locker_checkout, resync
     ):
-        with patch("order.serializers.order.feature_on", return_value=True):
+        with patch(
+            "order.checkout.billing.features.feature_on", return_value=True
+        ):
             response = _post_locker_order(
                 locker_checkout,
                 boxnow_locker_id="77",

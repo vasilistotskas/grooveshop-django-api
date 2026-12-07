@@ -386,6 +386,57 @@ def fully_refunded_before_receipt(
     )
 
 
+def _not_issuable_reason(order: Order) -> str:
+    return _(
+        "A retail receipt is issued for a receipt order once it "
+        "has shipped. Order #%(order_id)s is %(doc)s, status "
+        "%(status)s."
+    ) % {
+        "order_id": order.id,
+        "doc": order.get_document_type_display(),
+        "status": order.get_status_display(),
+    }
+
+
+def _fully_refunded_reason(order: Order) -> str:
+    return _(
+        "Order #%(order_id)s was refunded in full before its "
+        "receipt was issued, so there is no sale to document."
+    ) % {"order_id": order.id}
+
+
+def receipt_refusal(
+    order: Order, existing: Invoice | None = None
+) -> str | None:
+    """Why the platform will not issue a receipt for *order* now, or
+    ``None`` when it will."""
+    if not receipt_issuable(order):
+        return _not_issuable_reason(order)
+    if (existing is None or not existing.mydata_mark) and (
+        fully_refunded_before_receipt(order, existing)
+    ):
+        return _fully_refunded_reason(order)
+    if not load_mydata_config().is_ready():
+        return _(
+            "This store issues its receipts outside the platform, "
+            "so no receipt is created for order #%(order_id)s."
+        ) % {"order_id": order.id}
+    return None
+
+
+def receipt_blockers(order: Order) -> str:
+    """Decide any unallocated credit sources of *order* under its lock and
+    describe what still keeps its receipt waiting, or ``""`` when nothing
+    does."""
+    with transaction.atomic():
+        locked = Order.objects.select_for_update().get(pk=order.pk)
+        credit_allocation.allocate_order(locked)
+        waiting = credit_allocation.undecided(locked)
+    if waiting:
+        return credit_allocation.describe_blockers(order)
+    return ""
+
+
 def _order_totals(
     order: Order, vat_breakdown: list[dict[str, Any]]
 ) -> dict[str, Decimal]:
@@ -734,18 +785,7 @@ def _persist_invoice_row(
 def _refuse_unless_issuable(order: Order) -> None:
     """Refuse an order :func:`receipt_issuable` rejects."""
     if not receipt_issuable(order):
-        raise ReceiptNotIssuable(
-            _(
-                "A retail receipt is issued for a receipt order once it "
-                "has shipped. Order #%(order_id)s is %(doc)s, status "
-                "%(status)s."
-            )
-            % {
-                "order_id": order.id,
-                "doc": order.get_document_type_display(),
-                "status": order.get_status_display(),
-            }
-        )
+        raise ReceiptNotIssuable(_not_issuable_reason(order))
 
 
 def _refuse_if_fully_refunded(order: Order, existing: Invoice | None) -> None:
@@ -756,13 +796,7 @@ def _refuse_if_fully_refunded(order: Order, existing: Invoice | None) -> None:
     if (existing is None or not existing.mydata_mark) and (
         fully_refunded_before_receipt(order, existing)
     ):
-        raise ReceiptNotIssuable(
-            _(
-                "Order #%(order_id)s was refunded in full before its "
-                "receipt was issued, so there is no sale to document."
-            )
-            % {"order_id": order.id}
-        )
+        raise ReceiptNotIssuable(_fully_refunded_reason(order))
 
 
 def generate_invoice(order: Order, *, force: bool = False) -> Invoice:
@@ -810,16 +844,8 @@ def generate_invoice(order: Order, *, force: bool = False) -> Invoice:
             )
         _refuse_if_fully_refunded(order, existing)
     else:
-        _refuse_unless_issuable(order)
-        _refuse_if_fully_refunded(order, existing)
-        if not load_mydata_config().is_ready():
-            raise ReceiptNotIssuable(
-                _(
-                    "This store issues its receipts outside the platform, "
-                    "so no receipt is created for order #%(order_id)s."
-                )
-                % {"order_id": order.id}
-            )
+        if (why := receipt_refusal(order, existing)) is not None:
+            raise ReceiptNotIssuable(why)
         if existing is not None and existing.has_document():
             logger.debug(
                 "Invoice %s already exists for order %s — returning existing",

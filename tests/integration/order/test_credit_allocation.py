@@ -1514,6 +1514,136 @@ class TestADeferredReceiptIsVisible:
         order.refresh_from_db()
         assert order.metadata["receipt_deferred"] is True
 
+    def test_a_full_refund_before_the_receipt_is_said_not_scheduled(self):
+        from django.contrib.admin.sites import AdminSite
+
+        from order.admin.order import OrderAdmin
+        from order.tasks.fiscal import generate_order_invoice
+        from tests.integration.order.test_admin_retail_documents import (
+            _messages,
+            _request,
+        )
+        from tests.integration.order.test_mydata_lifecycle import (
+            _mark_shipped,
+        )
+        from user.factories import UserAccountFactory
+
+        staff = UserAccountFactory(is_staff=True, is_superuser=True)
+        with mydata_enabled():
+            order = _order(lines=(("24", "100.00"),))
+            charge = order.payment_transactions.get(
+                kind=PaymentTransactionKind.CHARGE
+            )
+            RefundService.book_refund(
+                order,
+                charge=charge,
+                amount=_eur("100.00"),
+                reference="re_100",
+            )
+            _mark_shipped(order)
+            request = _request(staff)
+            with patch.object(generate_order_invoice, "delay") as delay:
+                OrderAdmin(Order, AdminSite()).issue_receipt_now(
+                    request, object_id=order.pk
+                )
+
+        [message] = _messages(request)
+        assert message == (
+            f"Order #{order.id} was refunded in full before its "
+            "receipt was issued, so there is no sale to document."
+        )
+        delay.assert_not_called()
+        assert Invoice.objects.filter(order=order).count() == 0
+
+    def test_a_full_refund_decided_by_the_action_is_said_not_scheduled(
+        self,
+    ):
+        # The refund is booked but its allocation is not decided yet (the
+        # periodic task has not run): the first refusal check reads the
+        # order as not refunded, the action decides the allocation, and
+        # must then say the order was refunded in full (#929).
+        from django.contrib.admin.sites import AdminSite
+
+        from order.admin.order import OrderAdmin
+        from order.tasks.fiscal import generate_order_invoice
+        from tests.integration.order.test_admin_retail_documents import (
+            _messages,
+            _request,
+        )
+        from tests.integration.order.test_mydata_lifecycle import (
+            _mark_shipped,
+        )
+        from user.factories import UserAccountFactory
+
+        staff = UserAccountFactory(is_staff=True, is_superuser=True)
+        with mydata_enabled():
+            order = _order(lines=(("24", "100.00"),))
+            charge = order.payment_transactions.get(
+                kind=PaymentTransactionKind.CHARGE
+            )
+            RefundService.book_refund(
+                order,
+                charge=charge,
+                amount=_eur("100.00"),
+                reference="re_100_undecided",
+            )
+            CreditAllocation.objects.filter(order=order).delete()
+            _mark_shipped(order)
+            request = _request(staff)
+            with patch.object(generate_order_invoice, "delay") as delay:
+                OrderAdmin(Order, AdminSite()).issue_receipt_now(
+                    request, object_id=order.pk
+                )
+
+        [message] = _messages(request)
+        assert message == (
+            f"Order #{order.id} was refunded in full before its "
+            "receipt was issued, so there is no sale to document."
+        )
+        delay.assert_not_called()
+        assert CreditAllocation.objects.filter(order=order).exists()
+
+    def test_receipt_refusal_names_each_reason(self):
+        from order.accounting.invoicing import receipt_refusal
+        from tests.integration.order.test_mydata_lifecycle import (
+            _mark_shipped,
+        )
+
+        # Not shipped yet.
+        order = _order(lines=(("24", "100.00"),))
+        assert receipt_refusal(order) == (
+            "A retail receipt is issued for a receipt order once it "
+            f"has shipped. Order #{order.id} is "
+            f"{order.get_document_type_display()}, status "
+            f"{order.get_status_display()}."
+        )
+
+        # Shipped, but myDATA is not ready.
+        _mark_shipped(order)
+        assert receipt_refusal(order) == (
+            "This store issues its receipts outside the platform, "
+            f"so no receipt is created for order #{order.id}."
+        )
+
+        # Shipped, paid, myDATA ready -> None.
+        with mydata_enabled():
+            assert receipt_refusal(order) is None
+
+            # Refunded in full before receipt -> refunded in full reason.
+            charge = order.payment_transactions.get(
+                kind=PaymentTransactionKind.CHARGE
+            )
+            RefundService.book_refund(
+                order,
+                charge=charge,
+                amount=_eur("100.00"),
+                reference="re_full",
+            )
+            assert receipt_refusal(order) == (
+                f"Order #{order.id} was refunded in full before its "
+                "receipt was issued, so there is no sale to document."
+            )
+
 
 class TestAStoredValueReturnLeftUnfinishedIsVisible:
     def test_it_is_in_an_alert_once_the_reconcile_window_has_passed(self):

@@ -71,7 +71,9 @@ too).
 `RefundService.book_refund` (a refund nobody claimed is decided there, over
 the headroom of that moment) and `decide_chargebacks` (once, after it changed
 its decisions; `credit_allocation.drop(decision__in=...)` clears the changed
-ones first). A read path (a specimen render, the admin) never calls it. The
+ones first). A read path (a specimen render) never calls it; the admin
+"Issue receipt" calls it through ``invoicing.receipt_blockers``, under the
+order lock. The
 periodic task `allocate_credit_sources` (every five minutes, through
 `tenant.tasks.fanout_allocate_credit_sources`, suspended stores included;
 `src/order/accounting/credit_allocation_backfill.py`) decides what no write path has
@@ -134,7 +136,8 @@ history).
 goods are dispatched, so the dashboard lists every order whose receipt is
 deferred ("Receipts waiting for a refund", naming the claim it waits for,
 linking to `books=receipt_waiting`), and the order action "Issue receipt" says
-it is deferred and why instead of "Scheduled". A gift card and points return a
+it is deferred and why (and also why no receipt can be issued, via
+`receipt_refusal`) instead of "Scheduled". A gift card and points return a
 crash left PENDING is never asked of a provider and has no outcome to record:
 repeating the refund of the share's own amount resumes and finishes it
 (`_attempts_to_resume`): the refund dialog offers that amount, and the action

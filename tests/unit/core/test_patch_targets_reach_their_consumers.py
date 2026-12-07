@@ -184,7 +184,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "emails.gates",
         "loyalty.services",
         "order.emails",
-        "order.serializers.order",
         "product.serializers.product",
         "search.serializers",
         "search.views.product",

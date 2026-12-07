@@ -814,7 +814,7 @@ urlpatterns = format_suffix_patterns(urlpatterns)
 
 ### Core URL Registration
 
-In `src/core/urls.py`, new apps are registered under `api/v1/`:
+In `src/urls/__init__.py`, new apps are registered under `api/v1/`:
 
 ```python
 (path("api/v1/", include("your_app.urls")),)
@@ -967,7 +967,7 @@ class YourAppConfig(AppConfig):
         from . import signals  # noqa: F401
 ```
 
-### src/core/urls.py
+### src/urls/__init__.py
 
 Add the include to `_storefront_i18n_patterns` (per-store data) or `_shared_i18n_patterns` (platform data):
 

@@ -32,7 +32,7 @@ from pypdf import PdfReader, PdfWriter
 
 from core.cache.invalidation import mark_model_stale
 from core.enum import FloorChoicesEnum
-from core.validators.address import normalize_postcode, postcode_matches
+from country.address import normalize_postcode, postcode_matches
 from country.models import Country
 from emails.send import send_email
 from order.exceptions import InvalidStatusTransitionError
@@ -330,7 +330,7 @@ def _zipcode_for_acs(order: Order, country_code: str) -> str:
     voucher ACS could only answer with the same generic error, which
     says nothing about which field is wrong — prod order 316,
     2026-09-24. The rule is the one checkout and the admin apply
-    (``core.validators.address.postcode_matches``), read against the
+    (``country.address.postcode_matches``), read against the
     same ``Country`` row the voucher's ``Recipient_Country`` names.
     """
 

@@ -84,7 +84,7 @@ raise ValidationError(
   (`insufficient_stock`, `quantity_not_positive`).
 - A `dict` given with one `code=` gives that code to every value in it. A
   rule that yields several kinds of error builds each message as an
-  `ErrorDetail(message, code)` (see `src/core/validators/address.py`).
+  `ErrorDetail(message, code)` (see `src/country/address.py`).
 - `NotFound`, `PermissionDenied` and `NotAuthenticated` already carry
   `not_found`, `permission_denied`, `not_authenticated`; give a specific
   code when a client tells the cases apart.
@@ -95,7 +95,7 @@ Every DRF `ValidationError` carries a `code=` (`test_every_drf_validation_error_
 scans the whole project; Django's own `ValidationError` of models and admin
 forms is staff-facing and not judged). A raise of a bare name, an error dict
 a helper built, is trusted to code its own messages (see
-`src/core/validators/address.py`).
+`src/country/address.py`).
 
 Not coded, on purpose: `NotFound`, `PermissionDenied`, `NotAuthenticated`
 keep their DRF code unless a client tells the cases apart, and the feature

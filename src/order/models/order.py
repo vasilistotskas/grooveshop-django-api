@@ -24,7 +24,7 @@ from core.models import (
     TimeStampMixinModel,
     UUIDModel,
 )
-from core.validators import address as address_rules
+from country import address as address_rules
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import (
     DISPATCHED_STATUSES,

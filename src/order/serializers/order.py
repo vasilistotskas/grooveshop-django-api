@@ -14,7 +14,7 @@ from b2b.validators import normalise_greek_vat
 from core.api.url_field import WebURLField
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from core.utils.email import is_disposable_domain
-from core.validators import address as address_rules
+from country import address as address_rules
 from country.models import Country
 from loyalty.services import LoyaltyService
 from order.accounting.invoicing import specimen_available
@@ -1546,7 +1546,7 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         2. A pickup-point order names its carrier, and the carrier named
            is active (``_validate_carrier``).
         3. A home delivery's address is required and passes
-           ``core.validators.address`` for its country, and the postcode
+           ``country.address`` for its country, and the postcode
            is stored normalised. A street sent without ``street_number``
            is one line, split by ``split_street_line``; the errors of its
            number are the line's.

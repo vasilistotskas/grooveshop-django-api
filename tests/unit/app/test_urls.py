@@ -4,7 +4,7 @@ from django.urls import Resolver404, resolve
 
 
 def test_debug_toolbar_urls_are_not_mounted_when_disabled():
-    """``src/core/urls.py`` mounts ``__debug__/`` only under
+    """``src/urls/__init__.py`` mounts ``__debug__/`` only under
     ``ENABLE_DEBUG_TOOLBAR``, which is False in production and pinned
     to that by ``tests/settings.py``.
 

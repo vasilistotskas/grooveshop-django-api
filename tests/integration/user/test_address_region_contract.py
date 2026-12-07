@@ -1,7 +1,7 @@
 """A saved address's ``region`` may be null, and the schema must say so.
 
 ``UserAddressWriteSerializer`` accepts a null region: a region is required
-only when the country has any (``core.validators.address``). The read
+only when the country has any (``country.address``). The read
 serializers published ``region`` as a plain string, and the storefront
 generates its Zod schemas from that document (``pnpm openapi-ts``), so a
 single region-less address made ``GET /user/address`` fail to parse and

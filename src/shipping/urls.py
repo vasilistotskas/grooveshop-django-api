@@ -1,6 +1,6 @@
 """URL patterns for the generic shipping abstraction.
 
-Mounted at ``api/v1/`` inside ``i18n_patterns`` in ``src/core/urls.py``,
+Mounted at ``api/v1/`` inside ``i18n_patterns`` in ``src/urls/__init__.py``,
 followed by each registered carrier's own (its ``api_urlconf``).
 """
 

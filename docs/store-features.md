@@ -7,7 +7,7 @@ Source: `src/tenant/features.py` (`STORE_FEATURES`, `feature_on`,
 (the admin's registry), `src/admin/mixins.py` (`FeatureGatedModelAdmin`,
 `FeatureInline`), `src/admin/navigation.py`; for customer accounts also
 `src/tenant/customer_accounts.py`, `src/tenant/middleware.py`
-(`CustomerAccountsMiddleware`) and `src/core/urls.py`
+(`CustomerAccountsMiddleware`) and `src/urls/__init__.py`
 (`CUSTOMER_IDENTITY_VIEWS`). The code wins over this page.
 
 ## The rule
@@ -168,7 +168,7 @@ widget still has a live `/chat` (flipping it back needs no deploy).
 `CUSTOMER_ACCOUNTS_ENABLED` (default on) lets a store run without customer
 accounts: a store that sells to guests only, or sells nothing. It is a store setting the store's own admin edits, not a plan flag; a sign-in a shopper already holds is left to expire, never revoked; the customers' data is kept; reviews and comments need accounts. Off, on that store's hosts:
 
-- **The identity routes answer 404.** Every view `src/core/urls.py` mounts
+- **The identity routes answer 404.** Every view `src/urls/__init__.py` mounts
   in its three customer identity groups (`CUSTOMER_IDENTITY_VIEWS`):
   allauth's headless API (`/_allauth/**`: config, session, sign-in,
   sign-up, login by code, password reset, email verification, the

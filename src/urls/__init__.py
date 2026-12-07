@@ -255,7 +255,7 @@ _storefront_i18n_patterns = [
 
 # Platform control-plane host (PUBLIC schema) surface, minus the
 # platform-only admin/staff endpoints that ``tenant.urls_public`` prepends.
-# Consumed there via ``from core.urls import public_shared_urlpatterns``.
+# Consumed there via ``from urls import public_shared_urlpatterns``.
 public_shared_urlpatterns = _root_shared_patterns + i18n_patterns(
     *_shared_i18n_patterns,
     prefix_default_language=False,

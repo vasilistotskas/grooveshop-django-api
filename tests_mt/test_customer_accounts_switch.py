@@ -24,7 +24,6 @@ from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
 from knox.models import AuthToken
 
-from core.urls import CUSTOMER_IDENTITY_VIEWS
 from order.factories.order import OrderFactory
 from tenant.enum import StaffTokenScope, TenantMembershipRole
 from tenant.models import (
@@ -33,6 +32,7 @@ from tenant.models import (
     UserTenantMembership,
 )
 from tenant.permissions import REFUSED_MESSAGE
+from urls import CUSTOMER_IDENTITY_VIEWS
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
 

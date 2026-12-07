@@ -17,7 +17,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from core.models import TimeStampMixinModel, UUIDModel
 from tag.managers import TaggedItemManager
 from tag.models.tag import Tag
-lazy from core.api.serializers import CONTENT_OBJECT_SERIALIZERS
+lazy from tag.serializers.tagged_item import CONTENT_OBJECT_SERIALIZERS
 
 logger = logging.getLogger(__name__)
 

@@ -42,7 +42,7 @@ urlpatterns = [
     ),
     path("", include("allauth.idp.urls")),
     # RFC 8414: plain OAuth clients look here; the same document as the
-    # OIDC discovery, as on a store's issuer (src/core/urls.py).
+    # OIDC discovery, as on a store's issuer (src/urls/__init__.py).
     path(
         ".well-known/oauth-authorization-server",
         oidc_views.configuration,

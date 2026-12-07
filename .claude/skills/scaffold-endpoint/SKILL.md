@@ -35,7 +35,7 @@ If the model doesn't exist yet, scaffold the model + manager first, then the end
 6. **Admin registration**
 7. **Factory** (for test data)
 8. Register app in `src/settings/application.py` (if new app)
-9. Register URLs in `src/core/urls.py` (if new app)
+9. Register URLs in `src/urls/__init__.py` (if new app)
 
 For detailed patterns for each step, read `references/patterns.md`.
 
@@ -73,4 +73,4 @@ After scaffolding, verify:
 - [ ] Admin subclasses `BaseModelAdmin` / `BaseTranslatableAdmin` (`src/admin/base.py`)
 - [ ] Factory extends `CustomDjangoModelFactory` for a parler model (or `factory.django.DjangoModelFactory` with a translations post_generation)
 - [ ] App is in `TENANT_APPS` (store data) or `SHARED_APPS` (public schema) in `src/settings/application.py`
-- [ ] URLs are included in `src/core/urls.py` under `api/v1/`
+- [ ] URLs are included in `src/urls/__init__.py` under `api/v1/`

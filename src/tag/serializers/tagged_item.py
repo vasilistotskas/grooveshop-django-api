@@ -1,7 +1,11 @@
+import importlib
+
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.helpers import lazy_serializer
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from core.api.serializers import ContentObjectRelatedField
+from product.models import Product
 from tag.models import Tag, TaggedItem
 from tag.models.tagged_item import (
     CONTENT_OBJECT_NOT_FOUND,
@@ -9,6 +13,28 @@ from tag.models.tagged_item import (
     content_object_exists,
 )
 from tag.serializers.tag import TagDetailSerializer, TagSerializer
+
+#: The serializer of each model a generic relation may point at. Product is
+#: the only one, so the field is declared as exactly its serializer: what
+#: ``to_representation`` returns, which a storefront parser can trust.
+CONTENT_OBJECT_SERIALIZERS: dict[type, str] = {
+    Product: "product.serializers.product.ProductSerializer",
+}
+
+
+@extend_schema_field(
+    lazy_serializer(CONTENT_OBJECT_SERIALIZERS[Product])(read_only=True)
+)
+class ContentObjectRelatedField(serializers.RelatedField):
+    def to_representation(self, value):
+        for model_cls, serializer_path in CONTENT_OBJECT_SERIALIZERS.items():
+            if isinstance(value, model_cls):
+                module_path, cls_name = serializer_path.rsplit(".", 1)
+                module = importlib.import_module(module_path)
+                serializer_cls = getattr(module, cls_name)
+                return serializer_cls(value).data
+
+        raise ValueError(f"Unexpected type of object: {type(value).__name__}")
 
 
 class TaggedItemSerializer(serializers.ModelSerializer[TaggedItem]):

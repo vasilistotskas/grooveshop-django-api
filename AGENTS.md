@@ -32,7 +32,7 @@ uv run ruff format
 uv run ty check
 
 # Import contracts between apps ([tool.importlinter] in pyproject.toml).
-# A contract's ignore_imports only shrinks: fix the import, delete its line.
+# No contract has an ignore_imports: fix an import that breaks one (#975).
 # lint-imports puts only the working directory on the path, hence PYTHONPATH.
 PYTHONPATH=src uv run lint-imports
 
@@ -79,12 +79,12 @@ The `src/settings/` package (not inside any app): one module per concern (`env`,
 
 ### Django Apps
 
-Every app, the settings package (`src/settings/`) and the `asgi` package live in `src/`, and `src/` is on the Python path, so an import names the app and never `src` (`from order.checkout.service import ...`, `DJANGO_SETTINGS_MODULE=settings`, `celery -A core`, `asgi:application`). A file is named by its path (`src/order/checkout/service.py`), a module by its dotted name (`order.checkout.service`). What puts `src/` on the path: `manage.py` and `gunicorn.conf.py` add it themselves, pytest reads `pythonpath` in `pyproject.toml`, and both images set `PYTHONPATH`. Any other command run on a checkout needs `PYTHONPATH=src` (`lint-imports`, `uvicorn`, `celery`). The repository root keeps the entry points, the tooling and its configuration, `tests/`, `tests_mt/`, `docs/`, and the folders written at run time.
+Every app, the settings package (`src/settings/`), the root URL conf (`src/urls/`) and the `asgi` package live in `src/`, and `src/` is on the Python path, so an import names the app and never `src` (`from order.checkout.service import ...`, `DJANGO_SETTINGS_MODULE=settings`, `celery -A core`, `asgi:application`). A file is named by its path (`src/order/checkout/service.py`), a module by its dotted name (`order.checkout.service`). What puts `src/` on the path: `manage.py` and `gunicorn.conf.py` add it themselves, pytest reads `pythonpath` in `pyproject.toml`, and both images set `PYTHONPATH`. Any other command run on a checkout needs `PYTHONPATH=src` (`lint-imports`, `uvicorn`, `celery`). The repository root keeps the entry points, the tooling and its configuration, `tests/`, `tests_mt/`, `docs/`, and the folders written at run time.
 
 **The apps are listed in [`docs/app-map.md`](docs/app-map.md)**: what each owns, its entry points, and the doc to read before changing it. Read the entry of the app you are about to touch. What to know before that:
 
 - **Two app lists** (`src/settings/application.py`): `SHARED_APPS` live in the `public` schema (`core`, `tenant`, `scheduler`, `country`, `region`, `devtools`), `TENANT_APPS` in every store's schema (the domain apps), and `user`, `emails` and `admin` are in both. The list decides which host can serve an app.
-- **`core/`** is shared infrastructure (base views, serializers, permissions, middleware, filters, caching, the Celery app); `src/core/urls.py` is the root URL conf that mounts every app under `api/v1/`.
+- **`core/`** is shared infrastructure (base views, serializers, permissions, middleware, filters, caching, the Celery app); `src/urls/__init__.py` is the root URL conf that mounts every app under `api/v1/`.
 - **`tenant/`** is the control plane. Read a per-tenant field through `tenant.membership.bound_tenant()`, never `connection.tenant`: under `schema_context` that is a bare `FakeTenant` with no fields, and `bound_tenant` returns the real row. Per-tenant credentials come from `src/tenant/credentials.py`, with no platform-wide fallback for money or secrets (`docs/secret-encryption.md`).
 - **Layout conventions**: a module becomes a package at about 500 lines; tasks live in the app's `tasks`, receivers in its `signals`, connected from `AppConfig.ready()`; imports between apps follow the contracts in `pyproject.toml` (`PYTHONPATH=src uv run lint-imports`).
 - **Imports go at the top of the module** (ruff `PLC0415`, django#595). A function-local import is not the house pattern: fix the import direction instead, and where a cycle bites only while the modules import, or a heavy SDK should load on first use, write a PEP 810 `lazy import` / `lazy from` at module level (an unaliased `lazy import a.b` resolves only `a`: write `lazy import a.b as b` or `lazy from a import b`). A type-only import is a module-level `lazy from` too, never an `if TYPE_CHECKING:` block (ruff `TID251` bans `typing.TYPE_CHECKING`). The imports inside `AppConfig.ready()` stay there, for good (`src/*/apps.py` keeps its `PLC0415` ignore). That is the only `PLC0415` ignore: never add another, and never a `# noqa: PLC0415`. Patch a name where it is looked up, not where it is defined, or import the module in the consumer: three guards in `tests/` hold this, see "Patching" in [`docs/testing.md`](docs/testing.md).

@@ -18,7 +18,7 @@ A modified app `src/<app>/` maps to `tests/unit/<app>/` and `tests/integration/<
 Exceptions:
 
 - `src/user/` social login (`src/user/adapter.py`, `src/user/signals.py`) is also covered by `tests/unit/authentication/` and `tests/integration/authentication/`
-- `src/core/celery.py` and `src/core/urls.py` are also covered by `tests/unit/app/`
+- `src/core/celery.py` and `src/urls/__init__.py` are also covered by `tests/unit/app/`
 - `src/settings/` is covered by `tests/unit/config/` and the `tests/unit/test_*.py` files at the root of `tests/unit/`
 - Cross-app changes: `uv run pytest`
 

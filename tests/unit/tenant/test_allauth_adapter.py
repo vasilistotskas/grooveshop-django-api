@@ -13,10 +13,12 @@ UserAccountAdapter / SocialAccountAdapter:
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import pytest
+from allauth.socialaccount.models import SocialApp
 from django.contrib.auth import get_user_model
 
 from tenant.allauth_adapter import (
@@ -308,11 +310,6 @@ class TestSocialLoginProviderFilter:
     """SOCIAL_LOGIN_PROVIDERS drives TenantSocialAccountAdapter.list_apps."""
 
     def _allowed(self, setting_value, schema_name="shop"):
-        from contextlib import nullcontext
-        from types import SimpleNamespace
-        from unittest.mock import patch
-
-        from tenant.allauth_adapter import TenantSocialAccountAdapter
 
         tenant = SimpleNamespace(schema_name=schema_name)
         with (
@@ -352,9 +349,6 @@ class TestSocialLoginProviderFilter:
         The tenant's own lookup finds no app, so an admitted provider
         falls through to allauth's ``get_app``, patched to return
         *tenant_app*."""
-        from unittest.mock import Mock, patch
-
-        from tenant.allauth_adapter import TenantSocialAccountAdapter
 
         tenant = Mock(schema_name="shop")
         tenant.domains.filter.return_value.first.return_value = None
@@ -386,7 +380,6 @@ class TestSocialLoginProviderFilter:
         """A tenant-specific ``SocialApp`` used to win before the
         whitelist was consulted, so a merchant-disabled provider still
         started OAuth when its URL was hit directly."""
-        from allauth.socialaccount.models import SocialApp
 
         outcome, _tenant_app, tenant, fallback = self._get_app({"facebook"})
         assert isinstance(outcome, SocialApp.DoesNotExist)
@@ -406,11 +399,6 @@ class TestSocialLoginProviderFilter:
     def test_lookup_failure_fails_closed(self):
         """The whitelist is a security control: an exception must not
         re-enable every configured provider."""
-        from contextlib import nullcontext
-        from types import SimpleNamespace
-        from unittest.mock import patch
-
-        from tenant.allauth_adapter import TenantSocialAccountAdapter
 
         with (
             patch(

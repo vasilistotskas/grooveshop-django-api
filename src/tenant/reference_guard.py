@@ -37,7 +37,10 @@ from django_tenants.utils import (
 )
 from simple_history.models import HistoricalChanges
 
+from country.models import Country
+from region.models import Region
 from tenant.app_labels import shared_only_app_labels
+from tenant.models import Tenant
 
 
 @dataclass(frozen=True)
@@ -82,9 +85,6 @@ def _targets(instances: Iterable[Model]) -> dict[type[Model], set[Any]]:
     A country takes its regions with it (``Region.country`` cascades), so
     a store using one of them is using the country.
     """
-    from country.models import Country
-    from region.models import Region
-
     targets: dict[type[Model], set[Any]] = {}
     for instance in instances:
         targets.setdefault(type(instance), set()).add(instance.pk)
@@ -105,8 +105,6 @@ def references_to(instances: Iterable[Model]) -> list[StoreReferences]:
     A store whose schema no longer exists (offboarded) cannot hold a
     reference and is skipped.
     """
-    from tenant.models import Tenant
-
     targets = _targets(instances)
     found: list[StoreReferences] = []
     stores = Tenant.objects.exclude(

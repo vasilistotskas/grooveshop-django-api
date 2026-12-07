@@ -31,6 +31,9 @@ from __future__ import annotations
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
+from tenant.app_labels import tenant_only_app_labels
+from tenant.enum import TenantMembershipRole
+
 # Apps that belong to the PLATFORM, never to a store.
 #
 # Enumerated deliberately (see module docstring). Notes on the
@@ -120,8 +123,6 @@ def selectable_roles(
     name. ``may_grant_owner`` is False for an ADMIN, who cannot mint an
     OWNER.
     """
-    from tenant.enum import TenantMembershipRole
-
     return [
         ("", _("Select value")),
         *(
@@ -188,8 +189,6 @@ def store_app_labels() -> frozenset[str]:
     automatically, plus the shared-but-per-schema apps above, minus
     anything claimed by the platform.
     """
-    from tenant.app_labels import tenant_only_app_labels
-
     labels = set(tenant_only_app_labels()) | set(STORE_SHARED_APP_LABELS)
     return frozenset(labels - PLATFORM_ONLY_APP_LABELS)
 

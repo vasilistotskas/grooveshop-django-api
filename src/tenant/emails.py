@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from django.conf import settings
 from django.utils import timezone
@@ -26,9 +26,8 @@ from emails.declare import operator_alert, platform_email
 from emails.recipients import Recipient
 from emails.types import Audience, RenderEnv
 from tenant.credentials import tenant_site_name
-
-if TYPE_CHECKING:
-    from tenant.models import Tenant
+from tenant.enum import TenantPlan
+from tenant.models import Tenant
 
 BILLING_TEMPLATE_DIR = "emails/billing"
 OPS_TEMPLATE_DIR = "emails/ops"
@@ -85,8 +84,6 @@ def _owner(notice: BillingNotice) -> list[Recipient]:
 
 
 def _notice(notice: BillingNotice, env: RenderEnv) -> dict[str, Any]:
-    from tenant.enum import TenantPlan
-
     tenant = notice.tenant
     store = _store_name(tenant)
     return {
@@ -122,9 +119,6 @@ def _staff_reset(reset: StaffPasswordReset, env: RenderEnv) -> dict[str, Any]:
 
 
 def _sample_notice(env: RenderEnv) -> BillingNotice:
-    from tenant.enum import TenantPlan
-    from tenant.models import Tenant
-
     return BillingNotice(
         tenant=Tenant(
             schema_name="acme",

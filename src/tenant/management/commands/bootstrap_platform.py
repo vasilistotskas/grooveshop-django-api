@@ -5,6 +5,8 @@ import logging
 from django.core.management.base import BaseCommand, CommandError
 from django_tenants.utils import get_public_schema_name
 
+from tenant.models import Tenant, TenantDomain
+
 logger = logging.getLogger(__name__)
 
 
@@ -33,8 +35,6 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        from tenant.models import Tenant, TenantDomain
-
         domain = options["domain"]
         schema_name = get_public_schema_name()
 

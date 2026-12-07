@@ -16,9 +16,11 @@ came out of the public schema.
 from __future__ import annotations
 
 import pytest
+from django.conf import settings
 
 from tenant.auth_backends import (
     PLATFORM_IDENTITY_ATTR,
+    PlatformStaffBackend,
     TenantRolePermissionBackend,
 )
 from tenant.enum import TenantMembershipRole
@@ -337,7 +339,6 @@ class TestThroughDjangosPermissionChain:
         assert not user.has_perm("country.change_country")
 
     def test_backend_is_registered(self):
-        from django.conf import settings
 
         assert (
             "tenant.auth_backends.TenantRolePermissionBackend"
@@ -349,7 +350,6 @@ class TestThroughDjangosPermissionChain:
 class TestPlatformIdentityStamp:
     def test_get_user_stamps_the_identity(self):
         """The stamp is what the whole provenance gate rests on."""
-        from tenant.auth_backends import PlatformStaffBackend
 
         user = UserAccountFactory(is_staff=True)
         loaded = PlatformStaffBackend().get_user(user.pk)

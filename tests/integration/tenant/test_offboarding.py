@@ -18,6 +18,7 @@ So these tests pin BOTH directions: what must go, and what must stay.
 
 from __future__ import annotations
 
+import inspect
 import os
 from datetime import date, timedelta
 from types import SimpleNamespace
@@ -27,8 +28,14 @@ import pytest
 from django.test import override_settings
 from django.utils import timezone
 
+from meili._client import Client as MeiliWrapper
+from meili._settings import _MeiliSettings
 from tenant import offboarding
-from tenant.models import Tenant
+from tenant.admin import TenantAdmin
+from tenant.lifecycle import destroy_tenant
+from tenant.models import Tenant, TenantArchive
+from tenant.tasks import purge_expired_tenant_archives
+from tenant.views import TenantAdminViewSet
 from tests.utils.staff import store_tenant
 
 
@@ -146,8 +153,9 @@ class TestSearchIndexErasure:
         ]
         with (
             override_settings(MEILISEARCH={"OFFLINE": False}),
-            patch.dict(
-                "sys.modules", {"meili._client": MagicMock(client=client)}
+            patch(
+                "tenant.offboarding.meili_client_module",
+                SimpleNamespace(client=client),
             ),
         ):
             dropped = offboarding.purge_search_indexes("acme")
@@ -170,8 +178,9 @@ class TestSearchIndexErasure:
         client.get_indexes.side_effect = RuntimeError("engine down")
         with (
             override_settings(MEILISEARCH={"OFFLINE": False}),
-            patch.dict(
-                "sys.modules", {"meili._client": MagicMock(client=client)}
+            patch(
+                "tenant.offboarding.meili_client_module",
+                SimpleNamespace(client=client),
             ),
         ):
             assert offboarding.purge_search_indexes("acme") == []
@@ -204,7 +213,6 @@ class TestErasureRecord:
     """GDPR art. 5(2): compliance has to be demonstrable, not asserted."""
 
     def test_archive_records_basis_and_expiry(self, tenant_tree):
-        from tenant.models import TenantArchive
 
         tenant = _destroyable("acme")
 
@@ -214,8 +222,6 @@ class TestErasureRecord:
             patch.object(Tenant, "delete") as mock_delete,
             override_settings(TENANT_INVOICE_RETENTION_YEARS=6),
         ):
-            from tenant.lifecycle import destroy_tenant
-
             destroy_tenant(tenant, actor="ops@example.com")
 
         archive = TenantArchive.objects.get(schema_name="acme")
@@ -228,7 +234,6 @@ class TestErasureRecord:
         mock_delete.assert_called_once_with(force_drop=True)
 
     def test_store_with_no_invoices_retains_nothing(self, tenant_tree):
-        from tenant.models import TenantArchive
 
         tenant = _destroyable("acme")
 
@@ -237,8 +242,6 @@ class TestErasureRecord:
             patch("tenant.lifecycle.has_tenant_export", return_value=False),
             patch.object(Tenant, "delete"),
         ):
-            from tenant.lifecycle import destroy_tenant
-
             destroy_tenant(tenant)
 
         archive = TenantArchive.objects.get(schema_name="acme")
@@ -247,7 +250,6 @@ class TestErasureRecord:
         assert archive.retention_basis == ""
 
     def test_protected_tenants_are_refused(self):
-        from tenant.lifecycle import destroy_tenant
 
         public = _public_tenant()
         flagged = _destroyable("acme", is_protected=True)
@@ -259,7 +261,6 @@ class TestErasureRecord:
 
     def test_live_and_recently_suspended_tenants_are_refused(self):
         """The gates are the lifecycle function's, whoever the caller is."""
-        from tenant.lifecycle import destroy_tenant
 
         live = _destroyable("acme", is_active=True)
         recent = _destroyable(
@@ -273,10 +274,6 @@ class TestErasureRecord:
             mock_delete.assert_not_called()
 
     def test_expired_retention_is_purged_and_stamped(self, tenant_tree):
-        from django.utils import timezone
-
-        from tenant.models import TenantArchive
-        from tenant.tasks import purge_expired_tenant_archives
 
         invoice_dir = os.path.join(
             str(tenant_tree["private"]), "acme", "invoices"
@@ -300,10 +297,6 @@ class TestErasureRecord:
         assert TenantArchive.objects.get(schema_name="acme").purged_at
 
     def test_unexpired_retention_is_left_alone(self, tenant_tree):
-        from django.utils import timezone
-
-        from tenant.models import TenantArchive
-        from tenant.tasks import purge_expired_tenant_archives
 
         invoice_dir = os.path.join(
             str(tenant_tree["private"]), "acme", "invoices"
@@ -325,9 +318,6 @@ class TestOneDestroyPath:
     """The admin and the platform API must not diverge again."""
 
     def test_api_destroy_uses_the_lifecycle_function(self):
-        import inspect
-
-        from tenant.views import TenantAdminViewSet
 
         source = inspect.getsource(TenantAdminViewSet.destroy)
         assert "destroy_tenant(" in source
@@ -338,9 +328,6 @@ class TestOneDestroyPath:
         )
 
     def test_admin_destroy_uses_the_lifecycle_function(self):
-        import inspect
-
-        from tenant.admin import TenantAdmin
 
         source = inspect.getsource(TenantAdmin.destroy_tenants)
         assert "destroy_tenant(" in source
@@ -368,7 +355,6 @@ class TestSearchIndexErasureActuallyDeletes:
 
     def _client_without_delete_index(self, uids):
         """A stand-in shaped like the real wrapper: no `delete_index`."""
-        from meili._client import Client as MeiliWrapper
 
         client = MagicMock(spec=MeiliWrapper)
         client.get_indexes.return_value = [
@@ -384,8 +370,9 @@ class TestSearchIndexErasureActuallyDeletes:
         )
         with (
             override_settings(MEILISEARCH={"OFFLINE": False}),
-            patch.dict(
-                "sys.modules", {"meili._client": MagicMock(client=client)}
+            patch(
+                "tenant.offboarding.meili_client_module",
+                SimpleNamespace(client=client),
             ),
         ):
             dropped = offboarding.purge_search_indexes("acme")
@@ -400,8 +387,9 @@ class TestSearchIndexErasureActuallyDeletes:
         client = self._client_without_delete_index(["acme__product"])
         with (
             override_settings(MEILISEARCH={"OFFLINE": False}),
-            patch.dict(
-                "sys.modules", {"meili._client": MagicMock(client=client)}
+            patch(
+                "tenant.offboarding.meili_client_module",
+                SimpleNamespace(client=client),
             ),
         ):
             offboarding.purge_search_indexes("acme")
@@ -422,8 +410,6 @@ class TestSearchIndexErasureActuallyDeletes:
         Uses the REAL wrapper over a paging SDK stub: the bug lived in
         ``Client.get_indexes``, so a ``MagicMock`` wrapper cannot show it.
         """
-        from meili._client import Client as MeiliWrapper
-        from meili._settings import _MeiliSettings
 
         uids = [f"store{i:02d}__ProductTranslation" for i in range(30)]
         uids.append("acme__ProductTranslation")
@@ -462,8 +448,9 @@ class TestSearchIndexErasureActuallyDeletes:
 
         with (
             override_settings(MEILISEARCH={"OFFLINE": False}),
-            patch.dict(
-                "sys.modules", {"meili._client": MagicMock(client=wrapper)}
+            patch(
+                "tenant.offboarding.meili_client_module",
+                SimpleNamespace(client=wrapper),
             ),
         ):
             dropped = offboarding.purge_search_indexes("acme")

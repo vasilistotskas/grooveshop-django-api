@@ -4,6 +4,7 @@ old chat key into the profile."""
 
 from __future__ import annotations
 
+from importlib import import_module
 from unittest.mock import patch
 
 import pytest
@@ -560,14 +561,12 @@ class TestChatKeyMovesIntoTheProfile:
     def _old_column(self):
         """0080 dropped the column from the test database; put it back as
         the database had it before (rolled back with the test)."""
-        from importlib import import_module
 
         drop = import_module("tenant.migrations.0080_drop_chat_api_key_column")
         with connection.cursor() as cursor:
             cursor.execute(drop.RESTORE_SQL)
 
     def test_0080_drops_the_column(self):
-        from importlib import import_module
 
         drop = import_module("tenant.migrations.0080_drop_chat_api_key_column")
         with connection.cursor() as cursor:
@@ -580,7 +579,6 @@ class TestChatKeyMovesIntoTheProfile:
             assert cursor.fetchone() is None
 
     def test_0077_copies_the_key_and_blanks_the_old_column(self):
-        from importlib import import_module
 
         migration = import_module(
             "tenant.migrations.0077_chat_api_key_into_ai_profile"
@@ -612,7 +610,6 @@ class TestChatKeyMovesIntoTheProfile:
         assert without_key.ai_api_key == ""
 
     def test_0078_keeps_the_gemini_stores_effort(self):
-        from importlib import import_module
 
         migration = import_module(
             "tenant.migrations.0078_tenant_ai_reasoning_effort"

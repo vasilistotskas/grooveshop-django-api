@@ -8,6 +8,7 @@ in its ValidationError.
 from __future__ import annotations
 
 import pytest
+from django.conf import settings
 
 from tenant.validators import validate_funding_banner_setting
 
@@ -180,7 +181,6 @@ def test_a_locale_overrides_only_the_artwork_and_the_words(key):
 
 @pytest.mark.django_db
 def test_the_default_locale_is_not_an_override_key():
-    from django.conf import settings
 
     assert not validate_funding_banner_setting(
         {**_VALID, "i18n": {settings.PARLER_DEFAULT_LANGUAGE_CODE: _EN}}

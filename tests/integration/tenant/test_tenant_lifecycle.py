@@ -12,19 +12,27 @@ from __future__ import annotations
 
 import threading
 from datetime import timedelta
+from importlib import import_module
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
+from django.conf import settings
+from django.contrib import admin as django_admin
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.messages import storage as messages_storage
 from django.core.exceptions import ValidationError
-from django.db import connection
+from django.db import connection, connections
+from django.test import RequestFactory
 from django.utils import timezone, translation
 
 from core import celery_app
+from meili.tasks import sync_meilisearch_indexes
 from tenant.admin import TenantAdmin
-from tenant.celery import TenantTask
+from tenant.celery import TenantTask, _store_lock_key
+from tenant.lifecycle import DestroyRefused, activate_tenant, destroy_tenant
 from tenant.models import Tenant
 from tests.utils.staff import store_tenant
 
@@ -166,8 +174,6 @@ class TestActivateTenant:
 
     def test_activating_a_suspended_store_queues_its_search_sync(self):
         """Its indexes missed the deploys' settings and the daily sync."""
-        from meili.tasks import sync_meilisearch_indexes
-        from tenant.lifecycle import activate_tenant
 
         tenant = store_tenant(
             "activate_search",
@@ -184,8 +190,6 @@ class TestActivateTenant:
         ) in [(c.args, c.kwargs) for c in dispatch.call_args_list]
 
     def test_activating_an_active_store_queues_no_search_sync(self):
-        from meili.tasks import sync_meilisearch_indexes
-        from tenant.lifecycle import activate_tenant
 
         tenant = store_tenant("activate_already_active")
 
@@ -273,7 +277,6 @@ class TestDeletePermissionOnProtectedTenants:
     """
 
     def _request(self):
-        from django.test import RequestFactory
 
         request = RequestFactory().get("/admin/")
         request.user = User.objects.create_superuser(
@@ -354,7 +357,6 @@ class TestDestroyTenants:
     def test_destroy_judges_the_row_as_it_is_now(self):
         """The gate re-reads the row under lock: a store protected (or
         re-activated) after the caller loaded its instance is refused."""
-        from tenant.lifecycle import destroy_tenant
 
         stale = store_tenant(
             "destroy_stale",
@@ -406,7 +408,6 @@ class TestDestroyWaitsForTheStoresTasks:
 
     @pytest.fixture
     def worker(self):
-        from django.db import connections
 
         session = connections.create_connection("default")
         yield session
@@ -414,7 +415,6 @@ class TestDestroyWaitsForTheStoresTasks:
 
     @staticmethod
     def _run_a_task_in(session, schema_name):
-        from tenant.celery import _store_lock_key
 
         with session.cursor() as cursor:
             cursor.execute(
@@ -424,7 +424,6 @@ class TestDestroyWaitsForTheStoresTasks:
 
     @staticmethod
     def _end_the_task_in(session, schema_name):
-        from tenant.celery import _store_lock_key
 
         with session.cursor() as cursor:
             cursor.execute(
@@ -433,9 +432,6 @@ class TestDestroyWaitsForTheStoresTasks:
             )
 
     def test_a_running_task_makes_the_destroy_refuse(self, worker):
-        from django.db import connection
-
-        from tenant.lifecycle import DestroyRefused, destroy_tenant
 
         tenant = store_tenant(
             "destroy_busy",
@@ -467,7 +463,6 @@ class TestDestroyWaitsForTheStoresTasks:
     def test_a_store_the_gates_refuse_is_refused_without_waiting(self, worker):
         """A live store always has tasks running: its refusal is its gate,
         not ``busy`` after the wait."""
-        from tenant.lifecycle import DestroyRefused, destroy_tenant
 
         tenant = store_tenant("destroy_live_busy")
         self._run_a_task_in(worker, tenant.schema_name)
@@ -489,9 +484,6 @@ class TestDestroyWaitsForTheStoresTasks:
         """Outside CI the connection's ``statement_timeout`` is as long as
         the wait: the wait must still end as a refusal, not a cancelled
         query."""
-        from django.db import connection
-
-        from tenant.lifecycle import DestroyRefused, destroy_tenant
 
         tenant = store_tenant(
             "destroy_busy_timeout",
@@ -521,7 +513,6 @@ class TestDestroyWaitsForTheStoresTasks:
             assert cursor.fetchone() == ("300ms",)
 
     def test_the_destroy_goes_ahead_once_the_task_ended(self, worker):
-        from tenant.lifecycle import destroy_tenant
 
         tenant = store_tenant(
             "destroy_after_task",
@@ -539,7 +530,6 @@ class TestDestroyWaitsForTheStoresTasks:
     def test_a_task_that_closed_its_connection_still_holds_the_store(self):
         """A real task, paused after it closed its own connection: the
         destroy is refused ``busy`` until the task ends, then goes ahead."""
-        from tenant.lifecycle import DestroyRefused, destroy_tenant
 
         tenant = store_tenant(
             "destroy_closing_task",
@@ -582,7 +572,6 @@ class TestDestroyWaitsForTheStoresTasks:
         mock_delete.assert_called_once_with(force_drop=True)
 
     def test_a_task_in_another_store_does_not_hold_it(self, worker):
-        from tenant.lifecycle import destroy_tenant
 
         tenant = store_tenant(
             "destroy_other_busy",
@@ -617,15 +606,10 @@ class TestDestroyConfirmationGuard:
         but ``_destroy_confirmation_page`` calls
         ``self.admin_site.each_context(request)`` to render the page.
         """
-        from django.contrib import admin as django_admin
 
         return django_admin.site._registry[Tenant]
 
     def _request(self, post=None):
-        from importlib import import_module
-
-        from django.conf import settings
-        from django.test import RequestFactory
 
         # A real session (not just ``_messages``): Django's default
         # ``MESSAGE_STORAGE`` is session-backed, and
@@ -696,8 +680,6 @@ class TestLifecycleAuditTrail:
     history) — not just the current field values."""
 
     def _log_entries_for(self, tenant):
-        from django.contrib.admin.models import LogEntry
-        from django.contrib.contenttypes.models import ContentType
 
         return LogEntry.objects.filter(
             content_type=ContentType.objects.get_for_model(Tenant),
@@ -784,9 +766,6 @@ class TestLifecycleAuditTrail:
         with patch.object(Tenant, "delete") as mock_delete:
             admin.destroy_tenants(request, Tenant.objects.filter(pk=tenant_pk))
             mock_delete.assert_called_once_with(force_drop=True)
-
-        from django.contrib.admin.models import LogEntry
-        from django.contrib.contenttypes.models import ContentType
 
         entries = LogEntry.objects.filter(
             content_type=ContentType.objects.get_for_model(Tenant),

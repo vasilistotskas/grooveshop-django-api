@@ -42,6 +42,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django_tenants import utils as tenant_utils
 from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import ChoicesRadioFilter
 from unfold.decorators import action, display
@@ -52,12 +53,18 @@ from admin.base import BaseModelAdmin
 from admin.branding import store_mark_url
 from admin.displays import format_dt, header_two_line
 from core.db.encrypted_fields import EncryptedCharField
+from tenant import membership as tenant_membership
+from tenant import provisioning as tenant_provisioning
 from tenant.admin_labels import billing_badge, label, plan_badge, status_badge
+from tenant.ai_usage import month_tokens
+from tenant.billing import billing_state
 from tenant.enum import SuspendedReason, TenantMembershipRole
 from tenant.lifecycle import (
     SUSPEND_COOLDOWN,
     activate_tenant,
     destroy_refusal,
+    destroy_tenant,
+    export_tenant_data,
     is_protected_tenant,
     suspend_tenant,
 )
@@ -68,7 +75,8 @@ from tenant.models import (
     TenantDomain,
     UserTenantMembership,
 )
-from tenant.role_scopes import selectable_roles
+from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS, selectable_roles
+from user.models.account import UserAccount
 
 
 class TenantDomainInline(TabularInline):
@@ -97,18 +105,11 @@ def self_service_tenant(request):
     if getattr(user, "is_superuser", False):
         return None
 
-    from tenant.membership import get_current_tenant
-
-    return get_current_tenant()
+    return tenant_membership.get_current_tenant()
 
 
 def _public_schema_context():
-    from django_tenants.utils import (
-        get_public_schema_name,
-        schema_context,
-    )
-
-    return schema_context(get_public_schema_name())
+    return tenant_utils.schema_context(tenant_utils.get_public_schema_name())
 
 
 def _platform_secret_fields() -> tuple[str, ...]:
@@ -119,8 +120,6 @@ def _platform_secret_fields() -> tuple[str, ...]:
     business reading them either: a read-only field is still rendered,
     and rendered decrypted.
     """
-    from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
-
     return tuple(
         field.name
         for field in Tenant._meta.fields
@@ -272,16 +271,12 @@ class TenantAdmin(BaseModelAdmin):
         """The same classifier the Plan & Billing page renders (see
         ``tenant.billing.billing_state``) — surfaced here too so a
         past-due store is visible without leaving the Tenants list."""
-        from tenant.billing import billing_state
-
         return billing_badge(billing_state(obj, timezone.localdate()))
 
     @display(description=_("AI tokens this month"))
     def display_ai_month_tokens(self, obj):
         """What the store's AI key spent this calendar month, the figure
         ``ai_monthly_token_budget`` is held to (``tenant.ai_usage``)."""
-        from tenant.ai_usage import month_tokens
-
         if obj is None or obj.pk is None:
             return "—"
         return f"{month_tokens(obj):n}"
@@ -330,10 +325,6 @@ class TenantAdmin(BaseModelAdmin):
         readonly = super().get_readonly_fields(request, obj)
         if self_service_tenant(request) is None:
             return readonly
-
-        from tenant.role_scopes import (
-            TENANT_SELF_EDITABLE_FIELDS,
-        )
 
         model_fields = {field.name for field in self.model._meta.fields}
         return (
@@ -440,15 +431,13 @@ class TenantAdmin(BaseModelAdmin):
         )
 
     def _provision_new_tenant(self, request, tenant_pk) -> None:
-        from tenant.provisioning import provision_tenant
-
         try:
             tenant = Tenant.objects.get(pk=tenant_pk)
         except Tenant.DoesNotExist:  # pragma: no cover - defensive
             return
 
         try:
-            result = provision_tenant(tenant)
+            result = tenant_provisioning.provision_tenant(tenant)
         except Exception as exc:
             self.message_user(
                 request,
@@ -799,8 +788,6 @@ class TenantAdmin(BaseModelAdmin):
         operation, since it needs the old endpoint disabled in the
         Stripe dashboard first).
         """
-        from tenant.provisioning import provision_stripe
-
         level_by_status = {
             "created": messages.SUCCESS,
             "exists": messages.INFO,
@@ -812,7 +799,7 @@ class TenantAdmin(BaseModelAdmin):
             if is_protected_tenant(tenant):
                 continue
             try:
-                result = provision_stripe(tenant)
+                result = tenant_provisioning.provision_stripe(tenant)
             except Exception as exc:
                 self.message_user(
                     request,
@@ -854,8 +841,6 @@ class TenantAdmin(BaseModelAdmin):
         browser, so it is an operator step in the offboarding runbook
         rather than a self-service download.
         """
-        from tenant.lifecycle import export_tenant_data
-
         for tenant in queryset:
             if is_protected_tenant(tenant):
                 continue
@@ -1041,8 +1026,6 @@ class TenantAdmin(BaseModelAdmin):
                 # schema, files and search indexes, RETAINS invoices
                 # under their statutory period, and records the erasure
                 # in TenantArchive.
-                from tenant.lifecycle import destroy_tenant
-
                 result = destroy_tenant(
                     tenant, actor=getattr(request.user, "email", "") or ""
                 )
@@ -1177,8 +1160,6 @@ class StoreTeamMemberForm(forms.ModelForm):
         store = bound_tenant()
         if not email or store is None:
             return cleaned
-
-        from user.models.account import UserAccount
 
         with _public_schema_context():
             matches = list(UserAccount.objects.filter(email__iexact=email)[:2])
@@ -1333,9 +1314,7 @@ class UserTenantMembershipAdmin(BaseModelAdmin):
         if obj.role != TenantMembershipRole.OWNER:
             return True
 
-        from tenant.membership import get_membership
-
-        membership = get_membership(request.user, scope)
+        membership = tenant_membership.get_membership(request.user, scope)
         return (
             membership is not None
             and membership.role == TenantMembershipRole.OWNER
@@ -1347,9 +1326,9 @@ class UserTenantMembershipAdmin(BaseModelAdmin):
             scope = self_service_tenant(request)
             is_owner = False
             if scope is not None:
-                from tenant.membership import get_membership
-
-                membership = get_membership(request.user, scope)
+                membership = tenant_membership.get_membership(
+                    request.user, scope
+                )
                 is_owner = (
                     membership is not None
                     and membership.role == TenantMembershipRole.OWNER

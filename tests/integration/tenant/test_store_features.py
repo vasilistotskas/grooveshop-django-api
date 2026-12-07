@@ -14,11 +14,21 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from product.enum.review import RateEnum
+from product.factories.product import ProductFactory
+from product.factories.review import ProductReviewFactory
+from product.serializers.product import ProductRetrieveSerializer
+from search.serializers import ProductTranslationSerializer
+from tenant.enum import TenantMembershipRole
 from tenant.features import STORE_FEATURES, effective_features
 from tenant.models import Tenant
 from tenant.serializers import StoreFeaturesSerializer, TenantConfigSerializer
 from tests.conftest import requires_meilisearch
-from tests.utils.staff import store_tenant
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_staff,
+    store_tenant,
+    unbind_store_tenant,
+)
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 
@@ -230,10 +240,6 @@ def test_chat_widget_needs_agent_commerce_at_both_tiers():
 
 @pytest.mark.parametrize("on", [True, False])
 def test_hidden_reviews_hide_the_star_average_and_count(on):
-    from product.factories.product import ProductFactory
-    from product.factories.review import ProductReviewFactory
-    from product.serializers.product import ProductRetrieveSerializer
-
     switch_store_settings(**{**EVERY_SWITCH, "PRODUCT_REVIEWS_ENABLED": on})
     product = ProductFactory(num_images=0, num_reviews=0)
     ProductReviewFactory(product=product, rate=4, status="TRUE")
@@ -248,10 +254,6 @@ def test_hidden_reviews_hide_the_star_average_and_count(on):
 
 @pytest.mark.parametrize("on", [True, False])
 def test_hidden_reviews_hide_them_from_search_hits_too(on):
-    from product.factories.product import ProductFactory
-    from product.factories.review import ProductReviewFactory
-    from search.serializers import ProductTranslationSerializer
-
     switch_store_settings(**{**EVERY_SWITCH, "PRODUCT_REVIEWS_ENABLED": on})
     product = ProductFactory(num_images=0, num_reviews=0)
     ProductReviewFactory(product=product, rate=4, status="TRUE")
@@ -357,8 +359,6 @@ def test_a_store_without_a_cart_refuses_the_cart(
 
 @pytest.mark.parametrize("on", [True, False])
 def test_the_catalogue_switch_refuses_a_product_and_its_actions(on):
-    from product.factories.product import ProductFactory
-
     switch_store_settings(**{**EVERY_SWITCH, "CATALOGUE_ENABLED": on})
     # Active: the factory makes 15% of products inactive, and the public
     # detail routes answer an inactive product 404, catalogue on or off.
@@ -395,13 +395,6 @@ def test_the_trending_searches_of_the_blog_outlive_the_catalogue():
 
 @pytest.fixture
 def staff_api():
-    from tenant.enum import TenantMembershipRole
-    from tests.utils.staff import (
-        bind_store_tenant,
-        store_staff,
-        unbind_store_tenant,
-    )
-
     tenant = store_tenant("features_staff")
     previous = bind_store_tenant(tenant)
     try:

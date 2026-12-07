@@ -18,6 +18,11 @@ from unittest import mock
 import pytest
 from django.utils import timezone
 
+from core.cache import edge
+from core.db.encrypted_fields import encrypt_value
+from tenant.enum import SuspendedReason
+from tenant.lifecycle import activate_tenant, destroy_tenant, suspend_tenant
+from tenant.models import Tenant, TenantDomain
 from tests.utils.staff import store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -43,8 +48,6 @@ class TestSuspendAndActivate:
     def test_suspension_leaves_the_originals_in_place_and_flushes(
         self, media_root
     ):
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
 
         _uploads(media_root, "keep_files")
         tenant = store_tenant("keep_files")
@@ -64,7 +67,6 @@ class TestSuspendAndActivate:
     ):
         """The flush is what makes media-stream re-read the tenant feed and
         serve the store again at once, rather than at its next poll."""
-        from tenant.lifecycle import activate_tenant
 
         tenant = store_tenant(
             "back_on",
@@ -90,9 +92,6 @@ class TestDestroyPurgesTheOwnZone:
         settings.MEDIA_STREAM_BASE_URL = "https://assets.grooveshop.space"
 
     def test_the_own_zone_is_purged_after_the_row_is_gone(self, media_root):
-        from core.cache import edge
-        from tenant.lifecycle import destroy_tenant
-        from tenant.models import Tenant, TenantDomain
 
         tenant = store_tenant(
             "own_destroy",
@@ -140,8 +139,6 @@ class TestPurgeTokenFreshness:
         settings.CLOUDFLARE_PLATFORM_API_TOKEN = "platform-token"
 
     def test_a_token_rotated_after_planning_is_used_while_the_row_exists(self):
-        from core.cache import edge
-        from core.db.encrypted_fields import encrypt_value
 
         store_tenant(
             "rotated",

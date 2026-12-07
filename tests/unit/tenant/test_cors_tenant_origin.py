@@ -7,6 +7,8 @@ import pytest
 from django.conf import settings
 from django.core.cache import cache
 from django.urls import reverse
+from django_tenants.postgresql_backend.base import FakeTenant
+from django_tenants.utils import get_public_schema_name
 from rest_framework.test import APIClient
 
 from tenant.cache import tenant_domains_key
@@ -173,8 +175,6 @@ class TestOriginRule:
         assert origin_belongs_to_tenant(tenant, origin) is True
 
     def test_fake_tenant_owns_no_origins(self):
-        from django_tenants.postgresql_backend.base import FakeTenant
-        from django_tenants.utils import get_public_schema_name
 
         fake = FakeTenant(schema_name=get_public_schema_name())
         assert origin_belongs_to_tenant(fake, TENANT_ORIGIN) is False

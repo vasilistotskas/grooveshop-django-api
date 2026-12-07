@@ -11,11 +11,13 @@ dispatch). Same wall the admin login uses, applied to the API.
 from __future__ import annotations
 
 from django.utils.translation import gettext_lazy as _
+from django_tenants import utils as tenant_utils
 from drf_spectacular.utils import (
     OpenApiResponse,
     extend_schema,
     inline_serializer,
 )
+from knox.settings import knox_settings
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -25,6 +27,8 @@ from admin import staff_mfa
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import StaffLoginThrottle
 from tenant.api_tokens import PlatformStaffTokenAuthentication
+from tenant.auth_backends import PlatformStaffBackend
+from tenant.models import PlatformStaffToken, UserTenantMembership
 from tenant.staff_login_limits import StaffLoginLocked, StaffLoginUnavailable
 
 
@@ -103,17 +107,6 @@ class PlatformStaffLoginView(APIView):
         summary="Obtain a platform staff API token",
     )
     def post(self, request):
-        from django_tenants.utils import (
-            get_public_schema_name,
-            schema_context,
-        )
-
-        from tenant.auth_backends import PlatformStaffBackend
-        from tenant.models import (
-            PlatformStaffToken,
-            UserTenantMembership,
-        )
-
         serializer = StaffLoginRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -153,7 +146,7 @@ class PlatformStaffLoginView(APIView):
         if refusal is not None:
             return refusal
 
-        with schema_context(get_public_schema_name()):
+        with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
             operates_something = user.is_superuser or any(
                 m.is_tenant_staff
                 for m in UserTenantMembership.objects.filter(
@@ -171,9 +164,6 @@ class PlatformStaffLoginView(APIView):
 
             # Same per-user cap the customer token strategy enforces
             # (core.api.tokens.SessionTokenStrategy) — oldest out first.
-            limit = None
-            from knox.settings import knox_settings
-
             limit = knox_settings.TOKEN_LIMIT_PER_USER
             if limit is not None:
                 qs = PlatformStaffToken.objects.filter(user=user).order_by(
@@ -263,14 +253,9 @@ class PlatformStaffLogoutView(APIView):
         summary="Revoke the current platform staff API token",
     )
     def post(self, request):
-        from django_tenants.utils import (
-            get_public_schema_name,
-            schema_context,
-        )
-
         # The endpoint only exists on the platform host, so the
         # connection is already on public — the context is belt and
         # braces against future re-mounting.
-        with schema_context(get_public_schema_name()):
+        with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
             request.auth.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -8,10 +8,14 @@ answers "what may a STAFF do" from the same policy as the admin.
 
 from __future__ import annotations
 
+from unittest.mock import Mock
+
 import pytest
 from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
+from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory
+from django.urls import Resolver404, resolve
 from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework.test import APIClient
 
@@ -19,6 +23,8 @@ from core.api.permissions import (
     StoreStaffChangePermission,
     StoreStaffModelPermissions,
 )
+from order.models.order import Order
+from product.models.product import Product
 from tenant.api_tokens import PlatformStaffTokenAuthentication
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import TenantMembershipRole
@@ -121,7 +127,6 @@ class TestStaffLogin:
 
     def test_the_storefront_urlconf_has_no_login_route(self):
         """Half of the minting wall: core.urls never mounts these."""
-        from django.urls import Resolver404, resolve
 
         with pytest.raises(Resolver404):
             resolve(LOGIN, urlconf="core.urls")
@@ -132,7 +137,6 @@ class TestStoreStaffModelPermissions:
     """The permission layer, exercised through real ``user.has_perm``."""
 
     def _check(self, user, method="POST", model=None):
-        from product.models.product import Product
 
         view = type(
             "View", (), {"queryset": (model or Product).objects.all()}
@@ -202,7 +206,6 @@ class TestStoreStaffModelPermissions:
         """POST custom actions carry change semantics, not add — a
         STAFF may refund/cancel (change_order) even though delete is
         withheld."""
-        from order.models.order import Order
 
         bind_tenant(tenant)
         user = self._operator(tenant, TenantMembershipRole.STAFF)
@@ -216,9 +219,6 @@ class TestStoreStaffModelPermissions:
     def test_change_permission_refuses_an_anonymous_caller(self):
         """Refused before the view is consulted: an anonymous POST to a
         refund/cancel action never reaches a queryset lookup."""
-        from unittest.mock import Mock
-
-        from django.contrib.auth.models import AnonymousUser
 
         view = Mock(spec=["get_queryset"], queryset=None)
         request = RequestFactory().post("/")

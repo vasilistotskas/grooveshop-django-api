@@ -10,11 +10,23 @@ right tenant schema.
 
 from __future__ import annotations
 
+import json
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
+from django.utils import timezone
+from django.utils.module_loading import autodiscover_modules
+from kombu.serialization import dumps
 
+from core import celery_app
+from shipping_acs import tasks as acs_tasks
+from tenant import tasks as tenant_tasks
 from tenant.celery import run_for_all_tenants
+from tenant.enum import SuspendedReason
+from tenant.lifecycle import SUSPEND_COOLDOWN, destroy_tenant, suspend_tenant
+from tenant.models import Tenant
 from tests.utils.staff import store_tenant
 
 
@@ -23,9 +35,6 @@ def _registered_fanouts() -> list:
     (``tenant.tasks.fanout_*``): ``tenant.tasks`` holds most, a carrier
     app its own. Every app's ``tasks`` is imported first, as the worker's
     autodiscovery does."""
-    from django.utils.module_loading import autodiscover_modules
-
-    from core import celery_app
 
     autodiscover_modules("tasks")
     return [
@@ -138,8 +147,6 @@ class TestSuspendedStores:
 
     @staticmethod
     def _suspended_store(schema_name: str):
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
 
         store = store_tenant(schema_name)
         with patch("tenant.tasks.flush_tenant_media_task.apply_async"):
@@ -176,9 +183,6 @@ class TestSuspendedStores:
 
     @pytest.mark.django_db
     def test_active_and_unavailable_split_the_stores(self):
-        from django.utils import timezone
-
-        from tenant.models import Tenant
 
         active = store_tenant("split_active")
         suspended = self._suspended_store("split_suspended")
@@ -202,12 +206,6 @@ class TestSuspendedStores:
 
     @pytest.mark.django_db
     def test_a_destroyed_store_gets_nothing(self):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from tenant.lifecycle import SUSPEND_COOLDOWN, destroy_tenant
-        from tenant.models import Tenant
 
         store = self._suspended_store("fanout_destroyed")
         Tenant.objects.filter(pk=store.pk).update(
@@ -235,7 +233,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_auto_cancel_stuck_pending_orders(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_auto_cancel_stuck_pending_orders()
@@ -248,7 +245,6 @@ class TestFanoutTaskWrappers:
     def test_fanout_finish_pending_shipment_cancels(self):
         """Suspended stores too: a canceled order's voucher may be live
         at the courier whatever the store's status."""
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_finish_pending_shipment_cancels()
@@ -260,7 +256,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_complete_paid_delivered_orders(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_complete_paid_delivered_orders()
@@ -271,7 +266,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_reconcile_pending_refunds(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_reconcile_pending_refunds()
@@ -282,7 +276,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_allocate_credit_sources(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_allocate_credit_sources()
@@ -293,7 +286,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_deliver_due_agent_order_events(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_deliver_due_agent_order_events()
@@ -304,7 +296,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_send_checkout_abandonment_emails(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_send_checkout_abandonment_emails()
@@ -315,7 +306,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_check_low_stock_products(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_check_low_stock_products()
@@ -324,7 +314,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_anonymize_old_search_queries(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_anonymize_old_search_queries()
@@ -335,7 +324,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_cleanup_expired_data_exports(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_cleanup_expired_data_exports()
@@ -344,7 +332,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_check_stale_acs_shipments(self):
-        from shipping_acs import tasks as acs_tasks
 
         with patch("shipping_acs.tasks.run_for_all_tenants") as run:
             acs_tasks.fanout_check_stale_acs_shipments()
@@ -356,9 +343,6 @@ class TestFanoutTaskWrappers:
     @pytest.mark.django_db
     def test_fanout_purge_expired_contact_records(self):
         """A retention sweep: it must reach suspended stores too."""
-        from django.conf import settings
-
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_purge_expired_contact_records()
@@ -376,7 +360,6 @@ class TestFanoutTaskWrappers:
 
     @pytest.mark.django_db
     def test_fanout_clear_expired_sessions(self):
-        from tenant import tasks as tenant_tasks
 
         with patch("tenant.tasks.run_for_all_tenants") as run:
             tenant_tasks.fanout_clear_expired_sessions()
@@ -432,7 +415,6 @@ class TestBeatScheduleTenantCoverage:
     }
 
     def test_every_tenant_scoped_beat_entry_uses_fanout(self):
-        from django.conf import settings
 
         offenders = [
             f"{name} -> {entry['task']}"
@@ -447,7 +429,6 @@ class TestBeatScheduleTenantCoverage:
         )
 
     def test_fanout_beat_entries_carry_no_kwargs(self):
-        from django.conf import settings
 
         offenders = [
             name
@@ -462,7 +443,6 @@ class TestBeatScheduleTenantCoverage:
         )
 
     def test_every_fanout_beat_target_exists(self):
-        from django.conf import settings
 
         registered = {task.name for task in _registered_fanouts()}
         missing = [
@@ -488,9 +468,6 @@ class TestFanoutReturnIsSerializable:
 
     @pytest.mark.django_db
     def test_return_value_is_json_serializable(self, db):
-        import json
-
-        from kombu.serialization import dumps
 
         store_tenant("fanout_json_a")
 
@@ -527,7 +504,6 @@ class TestFanoutHonoursIgnoreResult:
 
     @pytest.mark.django_db
     def test_every_dispatch_carries_the_tasks_own_ignore_result(self, db):
-        from core import celery_app
 
         store_tenant("fanout_ignore")
         task_name = "order.tasks.auto_cancel_stuck_pending_orders"
@@ -548,7 +524,6 @@ class TestFanoutHonoursIgnoreResult:
     def test_a_task_that_opts_out_is_respected(self, db):
         """A future chord/group member sets ``ignore_result=False`` on
         itself; the fan-out must carry that, not the global default."""
-        from core import celery_app
 
         store_tenant("fanout_opt_out")
         task_name = "order.tasks.auto_cancel_stuck_pending_orders"

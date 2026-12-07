@@ -8,14 +8,29 @@ test_settings_api.py.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from django.test import RequestFactory
 from django.urls import reverse
+from django_tenants.utils import get_public_schema_name
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
+from pay_way.models import PayWay
+from product.factories.product import ProductFactory
+from product.tasks import (
+    notify_back_in_stock_favourites_live,
+    send_price_drop_notifications,
+    send_product_alert_price_drop,
+    send_product_alert_restock,
+)
+from tenant.models import Tenant
+from tenant.permissions import IsProductReviewsEnabled
+from tenant.serializers import TenantConfigSerializer
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -80,11 +95,6 @@ class TestSettingGates:
         """drf-spectacular's mocked views must see every gated route
         whatever the merchant toggled, without reading the setting: the
         OpenAPI contract cannot vary by toggle, nor touch the DB."""
-        from types import SimpleNamespace
-
-        from django.test import RequestFactory
-
-        from tenant.permissions import IsProductReviewsEnabled
 
         request = RequestFactory().get("/")
         with patch("extra_settings.models.Setting.get") as setting_get:
@@ -149,11 +159,6 @@ class TestSettingGates:
 
 class TestNotificationTaskGuards:
     def test_favourites_driven_tasks_skip_when_disabled(self):
-        from product.factories.product import ProductFactory
-        from product.tasks import (
-            notify_back_in_stock_favourites_live,
-            send_price_drop_notifications,
-        )
 
         product = ProductFactory(num_images=0, num_reviews=0)
         with _settings_off("FAVOURITES_ENABLED"):
@@ -168,11 +173,6 @@ class TestNotificationTaskGuards:
         assert drop["reason"] == "favourites_disabled"
 
     def test_alert_tasks_skip_when_disabled(self):
-        from product.factories.product import ProductFactory
-        from product.tasks import (
-            send_product_alert_price_drop,
-            send_product_alert_restock,
-        )
 
         product = ProductFactory(num_images=0, num_reviews=0)
         with _settings_off("PRODUCT_ALERTS_ENABLED"):
@@ -187,8 +187,6 @@ class TestNotificationTaskGuards:
 
 class TestTenantConfigAgentFlags:
     def test_effective_flags_combine_plan_and_settings(self):
-        from tenant.models import Tenant
-        from tenant.serializers import TenantConfigSerializer
 
         tenant = Tenant(
             schema_name="acme",
@@ -220,10 +218,6 @@ class TestTenantConfigAgentFlags:
         UCP models as an escalation rather than a payment handler, so
         they must never appear in this list.
         """
-        from pay_way.factories import PayWayFactory
-        from pay_way.models import PayWay
-        from tenant.models import Tenant
-        from tenant.serializers import TenantConfigSerializer
 
         # Seeded data already includes an offline cash-on-delivery row, so
         # start from a known table to assert on exact contents.
@@ -269,10 +263,6 @@ class TestTenantConfigAgentFlags:
         ]
 
     def test_agent_payment_instruments_empty_when_surface_off(self):
-        from pay_way.factories import PayWayFactory
-        from pay_way.models import PayWay
-        from tenant.models import Tenant
-        from tenant.serializers import TenantConfigSerializer
 
         # Seeded data already includes an offline cash-on-delivery row, so
         # start from a known table to assert on exact contents.
@@ -308,12 +298,6 @@ class TestTenantConfigAgentFlags:
         The differential below is the point: identical rows, identical
         flags, and the only difference is the schema.
         """
-        from django_tenants.utils import get_public_schema_name
-
-        from pay_way.factories import PayWayFactory
-        from pay_way.models import PayWay
-        from tenant.models import Tenant
-        from tenant.serializers import TenantConfigSerializer
 
         PayWay.objects.all().delete()
         PayWayFactory(
@@ -352,8 +336,6 @@ class TestTenantConfigAgentFlags:
         merchant tier; the effective value is the AND, and both are
         subordinate to agent commerce.
         """
-        from tenant.models import Tenant
-        from tenant.serializers import TenantConfigSerializer
 
         serializer = TenantConfigSerializer()
         on = Tenant(

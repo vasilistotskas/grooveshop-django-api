@@ -9,24 +9,23 @@ tenant and raising ``ValidationError`` keyed by the field it is about.
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
+from django_tenants import utils as tenant_utils
 
+from page_config import content_pages
+from page_config.legal_documents import missing_legal_translations
 from tenant.validators import validate_reserved_schema_name
-
-if TYPE_CHECKING:
-    from tenant.models.tenant import Tenant
+lazy from emails import setup
+lazy from tenant.models.tenant import Tenant
 
 
 def validate_resend_credentials(tenant: Tenant) -> None:
     # Over Resend a store on its own verified domain cannot send with
     # the platform's key, so it must not be saved (or lose its key)
     # without its own: its mail would fail for good.
-    from emails import setup
-
     if setup.lacks_resend_key(tenant):
         raise ValidationError(
             {
@@ -126,23 +125,18 @@ def validate_legal_documents_for_new_locales(tenant: Tenant) -> None:
     field, so a merchant can write the translation BEFORE the locale
     is enabled. There is no deadlock to escape.
     """
-    # Imported here: page_config imports tenant, so a module-level
-    # import would close the cycle.
-    from django_tenants.utils import schema_exists, tenant_context
-
-    from page_config.content_pages import legal_translation_coverage
-    from page_config.legal_documents import missing_legal_translations
-
     added = newly_added_locales(tenant)
     if not added:
         return
-    if not tenant.schema_name or not schema_exists(tenant.schema_name):
+    if not tenant.schema_name or not tenant_utils.schema_exists(
+        tenant.schema_name
+    ):
         # Provisioning creates the schema and seeds the documents
         # after the row; there is nothing to read yet.
         return
 
-    with tenant_context(tenant):
-        coverage = legal_translation_coverage()
+    with tenant_utils.tenant_context(tenant):
+        coverage = content_pages.legal_translation_coverage()
 
     missing = missing_legal_translations(coverage, added)
     if not missing:

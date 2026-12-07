@@ -3,6 +3,29 @@
 
 
 
+## v3.292.15 (2026-12-07)
+
+### Bug fixes
+
+* fix(order): "Issue receipt" says why no receipt can be issued, and the admin and checkout ask their services (#971) ([`ba3430c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ba3430c70ddf9fbaf0a02d3fe7748c335737a309))
+
+* fix(order): "Issue receipt" asks the receipt's own refusal before it schedules (#929) ([`ba3430c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ba3430c70ddf9fbaf0a02d3fe7748c335737a309))
+
+* fix(order): "Issue receipt" asks the receipt's refusal again after it decides the refunds
+
+Deciding a refund left undecided can show the order refunded in full;
+generate_invoice asks after it allocates, and the action now does too,
+so it no longer says Scheduled for a receipt the task will refuse. Two
+docs still named the serializer as the b2b_invoicing gate. ([`ba3430c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ba3430c70ddf9fbaf0a02d3fe7748c335737a309))
+
+### Refactoring
+
+* refactor(order): the refund dialog asks RefundService whether a refund returns cash ([`ba3430c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ba3430c70ddf9fbaf0a02d3fe7748c335737a309))
+
+* refactor(order): B2B invoice details judged in order.checkout.billing ([`ba3430c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ba3430c70ddf9fbaf0a02d3fe7748c335737a309))
+
+* refactor(order): checkout asks ShippingService whether a carrier is active ([`ba3430c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ba3430c70ddf9fbaf0a02d3fe7748c335737a309))
+
 ## v3.292.14 (2026-12-07)
 
 ### Bug fixes

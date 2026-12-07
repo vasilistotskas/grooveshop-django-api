@@ -17,6 +17,7 @@ from core.validators import address as address_rules
 from country.models import Country
 from order.accounting.invoicing import specimen_available
 from order.checkout.attribution import AGENT_PROTOCOLS, CLICK_ID_PARAMS
+from order.checkout.billing import InvoiceDetailsRefused, billing_fields
 from order.checkout.quote import ShippingChoice
 from order.enum.cancel_error import OrderCancelErrorType
 from order.enum.create_error import OrderCreateErrorType
@@ -59,7 +60,6 @@ from shipping.interfaces import (
 )
 from shipping.services import ShippingService
 from shipping.zones import destination_errors
-from tenant.features import feature_on
 
 #: The tracking pages of the couriers staff record by hand, no carrier of
 #: ours (``Order.shipping_carrier`` typed into the admin); a registered
@@ -1541,20 +1541,16 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         """Cross-field rules for B2B invoicing, the carrier and the
         delivery address.
 
-        1. The ``b2b_invoicing`` store feature gates invoicing site-wide.
-           When off, ``document_type=INVOICE`` is rejected so the API can't
-           be bypassed via direct calls while the UI hides the toggle.
-        2. ``document_type=INVOICE`` ⇒ ``billing_vat_id`` required.
-           Otherwise the myDATA submission would silently downgrade to
-           11.1 (tax-fraud-adjacent) or hard-fail at the worker.
-        3. A pickup-point order names its carrier, and the carrier named
+        1. B2B invoice details and the ``b2b_invoicing`` gate are judged
+           by :mod:`order.checkout.billing` (:func:`billing_fields`).
+        2. A pickup-point order names its carrier, and the carrier named
            is active (``_validate_carrier``).
-        4. A home delivery's address is required and passes
+        3. A home delivery's address is required and passes
            ``core.validators.address`` for its country, and the postcode
            is stored normalised. A street sent without ``street_number``
            is one line, split by ``split_street_line``; the errors of its
            number are the line's.
-        5. A pickup-point order is delivered to the point: its address,
+        4. A pickup-point order is delivered to the point: its address,
            from the carrier's catalogue, is the order's delivery address,
            and the buyer's own is neither required nor kept. It is
            resolved last, after every cheaper check, because a point the
@@ -1571,86 +1567,12 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         if not pickup:
             self._validate_home_address(attrs, country)
 
-        document_type = attrs.get("document_type", "RECEIPT")
-        billing_vat_id = attrs.get("billing_vat_id", "")
-        if document_type == "INVOICE" and not feature_on("b2b_invoicing"):
+        try:
+            attrs.update(billing_fields(attrs, pickup=pickup))
+        except InvoiceDetailsRefused as exc:
             raise serializers.ValidationError(
-                {"document_type": _("B2B invoicing is currently disabled.")},
-                code="invoicing_disabled",
-            )
-        if document_type == "INVOICE" and not billing_vat_id:
-            raise serializers.ValidationError(
-                {
-                    "billing_vat_id": _(
-                        "A valid ΑΦΜ is required when requesting an "
-                        "invoice (document_type=INVOICE)."
-                    )
-                },
-                code="vat_id_required",
-            )
-        if document_type == "INVOICE":
-            # A Greek invoice must name the counterparty: company,
-            # tax office and activity, alongside the ΑΦΜ checked above.
-            errors = {}
-            for field, label in (
-                ("billing_company_name", _("Company name is required.")),
-                ("billing_tax_office", _("Tax office (ΔΟΥ) is required.")),
-                ("billing_activity", _("Business activity is required.")),
-            ):
-                if not (attrs.get(field) or "").strip():
-                    errors[field] = label
-            if errors:
-                raise serializers.ValidationError(errors, code="required")
-            # Blank billing address ⇒ the buyer said "same as delivery".
-            # Copy EXPLICITLY so the Order row snapshots the invoice
-            # address instead of relying on read-time fallbacks. A
-            # PARTIAL explicit address is rejected — the invoice would
-            # otherwise mix the billing street with the shipping city.
-            if not (attrs.get("billing_street") or "").strip() and pickup:
-                # The delivery address is the pickup point's, never the
-                # company's: an invoice to a locker names it explicitly.
-                raise serializers.ValidationError(
-                    {
-                        "billing_street": _(
-                            "Enter the company's address: a pickup point "
-                            "is not one."
-                        )
-                    },
-                    code="required",
-                )
-            if not (attrs.get("billing_street") or "").strip():
-                attrs["billing_street"] = attrs.get("street") or ""
-                attrs["billing_street_number"] = (
-                    attrs.get("street_number") or ""
-                )
-                attrs["billing_city"] = attrs.get("city") or ""
-                attrs["billing_zipcode"] = attrs.get("zipcode") or ""
-            else:
-                address_errors = {}
-                for field, label in (
-                    ("billing_city", _("Billing city is required.")),
-                    ("billing_zipcode", _("Billing zipcode is required.")),
-                ):
-                    if not (attrs.get(field) or "").strip():
-                        address_errors[field] = label
-                if address_errors:
-                    raise serializers.ValidationError(
-                        address_errors, code="required"
-                    )
-        else:
-            # A retail receipt carries NO buyer tax identity — blank
-            # anything a stale or hand-crafted client smuggled in, or
-            # the invoice PDF template (which branches on
-            # billing_company_name) renders a B2B block on a receipt.
-            attrs["billing_vat_id"] = ""
-            attrs["billing_country"] = ""
-            attrs["billing_company_name"] = ""
-            attrs["billing_tax_office"] = ""
-            attrs["billing_activity"] = ""
-            attrs["billing_street"] = ""
-            attrs["billing_street_number"] = ""
-            attrs["billing_city"] = ""
-            attrs["billing_zipcode"] = ""
+                exc.errors, code=exc.code
+            ) from exc
 
         # NOTE: pay-way active + carrier-compatibility is enforced in the
         # view (``OrderQuoteService.offered_pay_way``) where the PayWay row is

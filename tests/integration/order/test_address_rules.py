@@ -155,7 +155,9 @@ class TestCheckoutSerializer:
         )
 
     def test_an_invoice_copies_the_split_line(self, greece, settings):
-        with patch("order.serializers.order.feature_on", return_value=True):
+        with patch(
+            "order.checkout.billing.features.feature_on", return_value=True
+        ):
             payload = _create_payload(
                 street="Εγνατίας 12",
                 document_type="INVOICE",

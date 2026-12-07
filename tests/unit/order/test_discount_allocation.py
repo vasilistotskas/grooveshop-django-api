@@ -13,7 +13,13 @@ from decimal import Decimal
 
 import pytest
 from django.apps import apps
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django_tenants.utils import schema_context
 from djmoney.money import Money
+from djmoney.money import Money as M
 
 from order.checkout.discounts import (
     allocate_capped,
@@ -21,6 +27,8 @@ from order.checkout.discounts import (
     order_discount_total,
 )
 from order.discount_snapshot import heal_discount_allocation
+from order.factories.order import OrderFactory
+from product.factories import ProductFactory
 from tests.utils.discounts import snapshot_discounts
 from vat.factories import VatFactory
 
@@ -30,10 +38,6 @@ D = Decimal
 
 
 def _order_with_lines(lines, discount=None, loyalty=None, snapshot=True):
-    from djmoney.money import Money as M
-
-    from order.factories.order import OrderFactory
-    from product.factories import ProductFactory
 
     order = OrderFactory(num_order_items=0)
     order.items.all().delete()
@@ -171,7 +175,6 @@ class TestSnapshotMustAddUp:
             discounted_line_gross(order)
 
     def test_a_staff_added_line_carries_no_discount(self):
-        from product.factories import ProductFactory
 
         order = _order_with_lines([(10, 1)], discount="2.00")
         added = order.items.create(
@@ -246,8 +249,6 @@ class TestHeal:
     def test_it_runs_on_the_historical_models_of_the_migration(self):
         """The data migration hands it the registry of its own point in the
         graph, so a column added later cannot break it."""
-        from django.db import connection
-        from django.db.migrations.executor import MigrationExecutor
 
         order = _order_with_lines(
             [(10, 1), (5, 1)], discount="3.00", snapshot=False
@@ -261,9 +262,6 @@ class TestHeal:
         assert sum(discounted_line_gross(order).values()) == D("12.00")
 
     def test_the_command_heals_inside_a_tenant_and_refuses_public(self, capsys):
-        from django.core.management import call_command
-        from django.core.management.base import CommandError
-        from django_tenants.utils import schema_context
 
         order = _order_with_lines(
             [(10, 1), (5, 1)], discount="3.00", snapshot=False

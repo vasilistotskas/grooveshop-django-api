@@ -18,18 +18,23 @@ work it had refused to do.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.utils import timezone
 from djmoney.money import Money
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.viva_webhook_event import VivaWebhookEvent
+from order.payments.payment import alpha_currency
 from order.payments.viva_settlement import handle_payment_created
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
 
 pytestmark = pytest.mark.django_db
@@ -147,12 +152,6 @@ class TestChargedOrderIsNotAutoCancelled:
         )
 
     def test_auto_cancel_leaves_a_charged_order_alone(self):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from order.tasks.periodic import auto_cancel_stuck_pending_orders
-        from pay_way.factories import PayWayFactory
 
         pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)
         order = OrderFactory(num_order_items=0, pay_way=pay_way)
@@ -171,12 +170,6 @@ class TestChargedOrderIsNotAutoCancelled:
         )
 
     def test_an_ordinary_stale_order_is_still_cancelled(self):
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from order.tasks.periodic import auto_cancel_stuck_pending_orders
-        from pay_way.factories import PayWayFactory
 
         pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)
         order = OrderFactory(num_order_items=0, pay_way=pay_way)
@@ -252,7 +245,6 @@ def test_viva_numeric_currency_codes_normalise():
     """Grounded in Viva's Payment API spec
     (https://developer.viva.com/apis-for-payments/payment-api/):
     Retrieve Transaction returns ``currencyCode: "978"``."""
-    from order.payments.payment import alpha_currency
 
     assert alpha_currency("978") == "EUR"
     assert alpha_currency("840") == "USD"

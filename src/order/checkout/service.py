@@ -4,14 +4,19 @@ from uuid import UUID
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
+from b2b.services import B2BPricingService
+from cart.models import Cart
 from core.store_settings import store_setting
 from core.utils.i18n import active_language_code
+from giftcard.services import GiftCardService
+from loyalty.services import LoyaltyService
 from order.checkout.attribution import (
     AttributionInput,
 )
@@ -74,7 +79,16 @@ from order.vat_snapshot import write_vat_lines
 from pay_way.enum.settlement import PaySettlement
 from promotion.coupons import CouponService
 from promotion.engine.redemptions import record_redemptions
+from shipping.delivery import configured_cutoff, estimated_delivery
 from shipping.enum import ShippingKind
+from shipping.exceptions import (
+    ShippingProviderNotFoundError,
+    ShippingRegionUnavailableError,
+    ShippingUnavailableError,
+)
+from shipping.models import ShippingProvider
+from shipping.services import ShippingService
+from shipping.zones import destination_rates
 
 logger = logging.getLogger(__name__)
 
@@ -253,7 +267,6 @@ class CheckoutService:
         The cart's wholesale prices are bound first, as the locked half
         binds them, so both weigh the same parcel.
         """
-        from b2b.services import B2BPricingService
 
         B2BPricingService.bind_cart(cart, user)
         OrderQuoteService.resolve_live_shipping(
@@ -394,7 +407,6 @@ class CheckoutService:
         """
         if not promo_result.gift_items:
             return
-        from order.inventory.stock import StockManager
 
         skipped = []
         for gift in promo_result.gift_items:
@@ -555,7 +567,6 @@ class CheckoutService:
             return None
         if not unpaid_orders_of_cart(cart, pay_way=pay_way).exists():
             return None
-        from b2b.services import B2BPricingService
 
         B2BPricingService.bind_cart(cart, user)
         try:
@@ -780,8 +791,6 @@ class CheckoutService:
         it opened; one the cache does not hold raises
         ``ShippingPriceUnresolvedError``)."""
         try:
-            from cart.models import Cart
-
             # Lock the Cart row immediately so concurrent checkouts on the
             # same cart are serialised.  Must happen before any reads so
             # validate_cart_for_checkout sees the locked snapshot.
@@ -851,7 +860,6 @@ class CheckoutService:
             # below (promotion gating, totals, shipping threshold,
             # payment fee, item price snapshots) must see the same
             # prices the cart preview showed.
-            from b2b.services import B2BPricingService
 
             B2BPricingService.bind_cart(cart, user)
 
@@ -996,7 +1004,6 @@ class CheckoutService:
                 order.save(update_fields=["payment_id"])
 
             # Provider-agnostic shipment row creation via the registry.
-            from shipping.services import ShippingService
 
             ShippingService.create_shipment_row_for_order(
                 order, payload=shipping_address, items=parcel_items
@@ -1136,8 +1143,6 @@ class CheckoutService:
             loyalty_discount = Money(0, target_currency)
             if quote.loyalty_points:
                 try:
-                    from loyalty.services import LoyaltyService
-
                     # Redeem points and get discount amount
                     discount_amount = LoyaltyService.redeem_points(
                         user=user,
@@ -1194,7 +1199,6 @@ class CheckoutService:
             # Step 6.7: Record the gift-card plan the quote locked. The
             # cards are payment, not discount: they settled what was
             # still due after the promotion and loyalty deductions.
-            from giftcard.services import GiftCardService
 
             order.gift_card_amount = GiftCardService.record_plan(
                 charges.gift_cards, order
@@ -1459,7 +1463,6 @@ class CheckoutService:
             ... except ValidationError as e:
             ...     print(f"Validation failed: {e.message_dict}")
         """
-        from django.core.validators import validate_email
 
         # Values are a mix: `_( ... )` lazy translations from this
         # method and plain `str` from the shipping provider's validator.
@@ -1499,9 +1502,6 @@ class CheckoutService:
         provider_code = address.get("shipping_provider_code")
         kind_value = address.get("shipping_kind")
         if provider_code and kind_value:
-            from shipping.exceptions import ShippingProviderNotFoundError
-            from shipping.services import ShippingService
-
             try:
                 provider_errors = ShippingService.validate_order_payload(
                     provider_code=provider_code,
@@ -1562,12 +1562,6 @@ class CheckoutService:
         if not errors.get("shipping_provider_code") and not errors.get(
             "country_id"
         ):
-            from shipping.exceptions import (
-                ShippingRegionUnavailableError,
-                ShippingUnavailableError,
-            )
-            from shipping.services import ShippingService
-
             # A pickup point is judged by its country; a home delivery by
             # the zone of its region too.
             region_id = (
@@ -1620,7 +1614,6 @@ class CheckoutService:
         the one it charged for, a home delivery that named none included,
         so the price and the carrier always agree.
         """
-        from shipping.models import ShippingProvider
 
         choice = quote.shipping_choice
         if choice is None:
@@ -1649,8 +1642,6 @@ class CheckoutService:
         provider resolved, the rate advertises no estimate, or the
         stored ``DISPATCH_CUTOFF`` is unreadable.
         """
-        from shipping.delivery import configured_cutoff, estimated_delivery
-        from shipping.zones import destination_rates
 
         provider = order_data.get("shipping_provider")
         country_id = order_data.get("country_id")

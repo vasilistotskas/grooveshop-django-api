@@ -10,10 +10,12 @@ address. A changed checkout still places a new order.
 
 from __future__ import annotations
 
+import threading
 from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.db import transaction
 from django.utils import timezone, translation
 from djmoney.money import Money
 from extra_settings.models import Setting
@@ -23,6 +25,7 @@ from cart.models.item import CartItem
 from country.factories import CountryFactory
 from giftcard.factories import GiftCardFactory
 from order.checkout import resume
+from order.checkout.attribution import AttributionInput
 from order.checkout.resume import FINGERPRINT_KEY
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
@@ -439,7 +442,6 @@ class TestAnOrderThatCannotBePaidIsNotResumed:
     def test_an_agents_order(self):
         """The gateway's order is never handed to another caller of its
         cart; the agent itself is refused (``cart_has_unpaid_order``)."""
-        from order.checkout.attribution import AttributionInput
 
         checkout = _Checkout()
         agents = CheckoutService.create_order_from_cart(
@@ -555,7 +557,6 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
     @staticmethod
     def _barrier_race(first, second):
         """Start two distinct callables on two real DB connections at once."""
-        import threading
 
         barrier = threading.Barrier(2)
         outcomes: list[tuple[str, object]] = []
@@ -677,9 +678,6 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
         """Deterministic order: settlement holds the cart lock while checkout
         waits for it; when settlement commits, checkout sees the cart gone
         and creates no second order."""
-        import threading
-
-        from django.db import transaction
 
         checkout = _Checkout()
         stripe_pw = PayWayFactory.create_online_payment("stripe")
@@ -727,9 +725,6 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
         """The shopper added a second product while paying; settlement removes
         the paid product inside its transaction, so a waiting checkout sees
         only the new product and is refused for the changed cart."""
-        import threading
-
-        from django.db import transaction
 
         checkout = _Checkout()
         stripe_pw = PayWayFactory.create_online_payment("stripe")

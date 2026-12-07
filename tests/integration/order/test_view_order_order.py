@@ -15,6 +15,7 @@ from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from country.factories import CountryFactory
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import InsufficientStockError, InvalidOrderDataError
 from order.factories.order import OrderFactory
@@ -644,7 +645,6 @@ class OnlineOrderCreationTestCase(APITestCase):
         ``transaction.atomic`` would put the carrier's live-price HTTP
         call back inside one, idle on a connection that
         ``idle_in_transaction_session_timeout`` kills."""
-        from order.checkout.service import CheckoutService
 
         baseline_depth = len(connection.savepoint_ids)
         depths = []

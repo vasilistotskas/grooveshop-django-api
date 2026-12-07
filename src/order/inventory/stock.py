@@ -1,11 +1,12 @@
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
 
 from django.db import transaction
 from django.utils import timezone
 
+from cart.models import Cart
 from core.store_settings import store_setting
+from order.checkout.resume import lines_of_an_unpaid_order
 from order.enum.stock_log_reason import StockLogReason
 from order.exceptions import (
     CartStockUnavailableError,
@@ -16,9 +17,6 @@ from order.exceptions import (
 from order.models import StockLog, StockReservation
 from product.models import Product
 from tenant.staff_actors import staff_id
-
-if TYPE_CHECKING:
-    from cart.models import Cart
 
 
 def validate_reservation_ttl_minutes_setting(value: object) -> bool:
@@ -287,9 +285,6 @@ class StockManager:
         """
         if any(quantity <= 0 for quantity in quantities.values()):
             raise ValueError("Quantity must be positive")
-
-        from cart.models import Cart
-        from order.checkout.resume import lines_of_an_unpaid_order
 
         locked_cart = Cart.objects.select_for_update().get(pk=cart.pk)
         session_id = str(locked_cart.uuid)

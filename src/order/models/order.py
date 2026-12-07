@@ -39,6 +39,8 @@ from order.managers.order import OrderManager
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
+from tenant.customer_accounts import customer_accounts_on
+lazy from shipping.services import ShippingService
 
 # Stamped on ``Order.metadata`` when a provider confirms a charge whose
 # amount does not match the order total. The money HAS left the customer,
@@ -1076,7 +1078,6 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         The one rule both the order API's permissions and the storefront
         links to an order (``order.storefront_links``) follow.
         """
-        from tenant.customer_accounts import customer_accounts_on
 
         return self.user_id is None or not customer_accounts_on()
 
@@ -1229,7 +1230,6 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         never a carrier call. Staff and system cancels are not bound by
         the courier, so they stay on :attr:`can_be_canceled`.
         """
-        from shipping.services import ShippingService
 
         return self.can_be_canceled and ShippingService.can_cancel_shipment(
             self

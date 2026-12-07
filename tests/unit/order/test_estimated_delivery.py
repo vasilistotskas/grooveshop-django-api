@@ -3,21 +3,28 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from djmoney.money import Money
 from extra_settings.models import Setting
 
+from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
 from order.checkout.quote import ShippingChoice
 from order.checkout.service import CheckoutService
 from order.factories.order import OrderFactory
 from order.serializers.order import OrderDetailSerializer
-from shipping.models import ShippingProvider
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
+from product.factories import ProductFactory
+from shipping.models import ShippingProvider, ShippingRate
 from tests.utils.checkout import priced
 from tests.utils.legal import checkout_acceptance
 from tests.utils.shipping import enable_rate
+from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -80,7 +87,6 @@ def test_cutoff_comes_from_the_setting():
 def test_inactive_rate_is_not_used():
     country = _country_with_rate(delivery_days_min=1, delivery_days_max=3)
     country_rate = country.alpha_2
-    from shipping.models import ShippingRate
 
     data = _order_data(country)
     ShippingRate.objects.filter(zone__country_id=country_rate).update(
@@ -112,14 +118,6 @@ class TestSetAtCreation:
     """The seeding is wired into order creation, not just unit-callable."""
 
     def _create(self, *, days):
-        from decimal import Decimal
-
-        from djmoney.money import Money
-
-        from cart.factories import CartFactory, CartItemFactory
-        from pay_way.enum.settlement import PaySettlement
-        from pay_way.factories import PayWayFactory
-        from product.factories import ProductFactory
 
         country = _country_with_rate(**days)
         cart = CartFactory(is_guest=True)
@@ -178,15 +176,6 @@ class TestSetAtCreation:
 
 
 def _create_online():
-    from decimal import Decimal
-
-    from djmoney.money import Money
-
-    from cart.factories import CartFactory, CartItemFactory
-    from pay_way.enum.settlement import PaySettlement
-    from pay_way.factories import PayWayFactory
-    from product.factories import ProductFactory
-    from user.factories import UserAccountFactory
 
     user = UserAccountFactory()
     cart = CartFactory(user=user)

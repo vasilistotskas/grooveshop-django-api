@@ -9,6 +9,7 @@ namespace and the parser must stay tolerant of both shapes.
 from __future__ import annotations
 
 import pytest
+from defusedxml import EntitiesForbidden
 from django.test import SimpleTestCase
 
 from order.accounting.mydata.parser import (
@@ -150,7 +151,6 @@ class ParseResponseDocTestCase(SimpleTestCase):
 def test_an_answer_that_declares_an_entity_is_refused(parse):
     """AADE's answers come over the network: an entity declaration (the
     billion-laughs shape) is refused, never expanded."""
-    from defusedxml import EntitiesForbidden
 
     body = (
         b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "aaaa">]>'

@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from order.enum.status import OrderStatus
+
 
 class OrderDocumentTypeEnum(models.TextChoices):
     RECEIPT = "RECEIPT", _("Receipt")
@@ -18,7 +20,6 @@ class OrderCreateDocumentTypeEnum(models.TextChoices):
 
     @classmethod
     def get_document_types_for_status(cls, status: str) -> list[str]:
-        from order.enum.status import OrderStatus
 
         if status in [OrderStatus.PENDING, OrderStatus.PROCESSING]:
             return [cls.RECEIPT, cls.INVOICE, cls.PROFORMA]

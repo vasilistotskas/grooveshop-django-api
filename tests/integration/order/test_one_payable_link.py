@@ -25,6 +25,7 @@ import stripe
 from django.core.exceptions import ImproperlyConfigured
 from django.urls import reverse
 from django.utils import timezone
+from djstripe.models import Event
 from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
@@ -33,6 +34,8 @@ from order.factories.order import OrderFactory
 from order.models import Order
 from order.payments import payment_hold
 from order.payments.payment import VivaWalletPaymentProvider
+from order.payments.viva_settlement import verify_transaction
+from order.webhooks.stripe import handle_stripe_checkout_expired
 from pay_way.factories import PayWayFactory
 from pay_way.services import PayWayService
 from user.factories.account import UserAccountFactory
@@ -592,13 +595,6 @@ class TestStripeAfterThisReview:
         create.assert_not_called()
 
     def test_a_late_expired_event_keeps_the_recorded_session(self):
-        from unittest.mock import Mock
-
-        from djstripe.models import Event
-
-        from order.webhooks.stripe import (
-            handle_stripe_checkout_expired,
-        )
 
         order, client = _order("stripe")
         expires = timezone.now() + timedelta(minutes=31)
@@ -793,7 +789,6 @@ class TestVivaCredentialsPerCall:
             provider._get_basic_auth_header()
 
     def test_an_oauth_only_store_still_settles_its_webhooks(self):
-        from order.payments.viva_settlement import verify_transaction
 
         transaction = Mock(status_code=200)
         transaction.json.return_value = {

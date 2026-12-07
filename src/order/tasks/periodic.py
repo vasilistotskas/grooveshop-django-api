@@ -10,6 +10,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import connection, transaction
 from django.utils import timezone
 
+from cart.models.cart import Cart
 from core import celery_app
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
@@ -22,6 +23,10 @@ from core.retry import (
 )
 from core.store_settings import store_setting
 from emails.send import send_email, was_sent
+from order.accounting import credit_allocation
+from order.accounting.credit_allocation_backfill import (
+    backfill_credit_allocations,
+)
 from order.communications.review_request import (
     awaiting_review_request,
     delivery_window,
@@ -35,6 +40,7 @@ from order.enum.status import (
     PaymentStatus,
 )
 from order.exceptions import PaymentStatusUnavailableError
+from order.inventory.stock import StockManager
 from order.lifecycle.service import (
     SHIPMENT_CANCEL_PENDING_FLAG,
     OrderLifecycleService,
@@ -44,6 +50,7 @@ from order.models import (
     Order,
     PendingPaymentFee,
 )
+from order.models.stock_reservation import StockReservation
 from order.payments import payment_hold, settlement
 from order.payments.payment import OpenPayment, get_payment_provider_class
 from order.refunds import refund_reconciliation
@@ -81,8 +88,6 @@ def cleanup_expired_stock_reservations() -> int:
         int: Number of expired reservations that were cleaned up
     """
     try:
-        from order.inventory.stock import StockManager
-
         count = StockManager.cleanup_expired_reservations()
 
         if count > 0:
@@ -213,10 +218,6 @@ def allocate_credit_sources() -> int:
     receipt now (``generate_order_invoice``). Idempotent; each order is
     handled under its lock. Returns how many sources it decided.
     """
-    from order.accounting import credit_allocation
-    from order.accounting.credit_allocation_backfill import (
-        backfill_credit_allocations,
-    )
 
     done = backfill_credit_allocations()
     if done:
@@ -614,8 +615,6 @@ def send_checkout_abandonment_emails() -> int:
     idempotency flag — flipped to True for the whole session after a
     successful send, preventing repeat emails across daily runs.
     """
-    from cart.models.cart import Cart
-    from order.models.stock_reservation import StockReservation
 
     hours = store_setting("CHECKOUT_ABANDONMENT_HOURS")
     cutoff = timezone.now() - timedelta(hours=hours)

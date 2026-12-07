@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.contrib import admin
 from django.contrib.postgres.indexes import BTreeIndex
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -225,7 +226,6 @@ class StockLog(TimeStampMixinModel):
             stock_after must equal stock_before (no physical change)
             quantity_delta represents the reservation amount (not a physical change)
         """
-        from django.core.exceptions import ValidationError
 
         # For operations that change physical stock (DECREMENT, INCREMENT)
         # Validate: stock_after == stock_before + quantity_delta

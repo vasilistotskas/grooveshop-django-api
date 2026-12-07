@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
+from order.models.order import AMOUNT_MISMATCH_FLAG
 
 User = get_user_model()
 
@@ -100,7 +101,6 @@ def test_payment_review_lists_flagged_orders_the_store_has_not_decided(
 ):
     """A charge that did not match its order, refunded in part or not at
     all, while the order is still PENDING: staff decide it from here."""
-    from order.models.order import AMOUNT_MISMATCH_FLAG
 
     def flagged(**fields):
         return OrderFactory(

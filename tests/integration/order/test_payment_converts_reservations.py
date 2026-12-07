@@ -1,13 +1,16 @@
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.utils import timezone
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
+from order.exceptions import InsufficientStockError
 from order.inventory.stock import StockManager
-from order.models import Order, StockLog
+from order.models import Order, StockLog, StockReservation
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from tests.utils.checkout import priced
@@ -288,7 +291,6 @@ class TestOrderCreationConvertsReservations:
         assert decrement_logs.first().quantity_delta == -10
 
         # Both reservations are terminal (one converted, one released).
-        from order.models import StockReservation
 
         assert not StockReservation.objects.filter(
             session_id=str(cart.uuid), consumed=False
@@ -302,11 +304,6 @@ class TestOrderCreationConvertsReservations:
         order. The expired hold must instead be released and the stock
         decremented directly when it is available.
         """
-        from datetime import timedelta
-
-        from django.utils import timezone
-
-        from order.models import StockReservation
 
         product = ProductFactory(stock=100, active=True)
         user = UserAccountFactory()
@@ -395,7 +392,6 @@ class TestOrderCreationConvertsReservations:
             call_count[0] += 1
             if call_count[0] == 2:
                 # Fail on second conversion with proper exception arguments
-                from order.exceptions import InsufficientStockError
 
                 raise InsufficientStockError(
                     product_id=product2.id, available=0, requested=10
@@ -416,8 +412,6 @@ class TestOrderCreationConvertsReservations:
             "phone": "+1234567890",
             "shipping_kind": "home_delivery",
         }
-
-        from order.exceptions import InsufficientStockError
 
         with (
             patch.object(

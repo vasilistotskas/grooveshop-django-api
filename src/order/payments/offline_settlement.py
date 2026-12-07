@@ -13,6 +13,7 @@ from djmoney.money import Money
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
+from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments.payment_ledger import (
     OFFLINE_TRANSFER_PROVIDER,
@@ -53,7 +54,6 @@ class OfflineSettlementService:
         and when. A PENDING order then moves to PROCESSING like any paid
         order (which fires ``order_paid``).
         """
-        from order.models.history import OrderHistory
 
         locked = Order.objects.select_for_update().get(pk=order.pk)
         pay_way = locked.pay_way

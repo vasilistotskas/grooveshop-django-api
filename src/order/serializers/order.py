@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from typing import ClassVar
 
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from djmoney.contrib.django_rest_framework import MoneyField
 from drf_spectacular.extensions import OpenApiSerializerFieldExtension
@@ -15,6 +16,7 @@ from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from core.utils.email import is_disposable_domain
 from core.validators import address as address_rules
 from country.models import Country
+from loyalty.services import LoyaltyService
 from order.accounting.invoicing import specimen_available
 from order.checkout.attribution import AGENT_PROTOCOLS, CLICK_ID_PARAMS
 from order.checkout.billing import InvoiceDetailsRefused, billing_fields
@@ -643,7 +645,6 @@ class OrderDetailSerializer(OrderSerializer):
         # multiple sources keeps us safe against the rare case where
         # the order was created with one currency and reconciled in
         # another (shouldn't happen, but cheap to guard against).
-        from django.conf import settings
 
         for source_name in (
             "amount_due",
@@ -724,7 +725,6 @@ class OrderDetailSerializer(OrderSerializer):
 
     @extend_schema_field({"type": "integer"})
     def get_loyalty_points_to_earn(self, obj: Order) -> int:
-        from loyalty.services import LoyaltyService
 
         return LoyaltyService.get_order_points(obj)
 

@@ -17,6 +17,7 @@ from django.db import connection
 
 from order.factories.order import OrderFactory
 from order.models.order import Order
+from order.webhooks.viva import viva_order_code_q
 
 pytestmark = pytest.mark.django_db
 
@@ -105,7 +106,6 @@ def test_the_folded_code_still_resolves_the_order():
     """The point of the exercise: the webhook and the return endpoint
     look the order up through one matcher, which now consults only the
     list."""
-    from order.webhooks.viva import viva_order_code_q
 
     order = _order({SINGULAR: "OC-ONLY-SINGULAR"})
 

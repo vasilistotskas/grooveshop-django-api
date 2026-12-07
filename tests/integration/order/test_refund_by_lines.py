@@ -45,7 +45,7 @@ from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
-from order.exceptions import PaymentError
+from order.exceptions import PaymentError, RefundOutstandingError
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.factories.item import OrderItemFactory
 from order.lifecycle.service import OrderLifecycleService
@@ -1099,8 +1099,6 @@ class TestAValueIsHeldNotACountOfUnits:
         order = _order(shipping="10.00")
         _two_charges(order, "5.00", "105.00")
 
-        from order.refunds.refund_lines import held_values, plan_pieces
-
         with _SecondCallRefused() as api:
             RefundService.refund_order(order, include_shipping=True)
             api.refusing = False
@@ -1570,7 +1568,6 @@ class TestTheDialogAnswersAsTheLockedPathDoes:
         yet the dialog must stay on the order (its retry, or the way to
         Record refund outcome), and the order cannot close as REFUNDED
         while that money has not gone back."""
-        from order.exceptions import RefundOutstandingError
 
         order = _order(status=OrderStatus.RETURNED)
         self._lines_attempt(order, amount=_eur("100.00"))

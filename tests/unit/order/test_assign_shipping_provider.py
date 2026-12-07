@@ -10,6 +10,7 @@ import pytest
 
 from order.checkout.quote import ShippingChoice
 from order.checkout.service import CheckoutService
+from shipping.services import ShippingService
 
 pytestmark = pytest.mark.django_db
 
@@ -35,7 +36,6 @@ def test_the_quoted_carrier_is_assigned():
 
 def test_a_home_delivery_takes_the_carrier_the_quote_resolved(monkeypatch):
     # The quote resolved it; the order must not ask again.
-    from shipping.services import ShippingService
 
     def _never(*args, **kwargs):
         raise AssertionError("resolved a second time")

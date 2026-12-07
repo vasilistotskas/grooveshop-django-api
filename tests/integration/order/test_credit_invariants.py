@@ -91,6 +91,7 @@ import stripe
 from django.db.models import Q
 from django.utils import timezone
 
+from admin.dashboard.store import widgets
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from loyalty.enum import TransactionType
@@ -111,6 +112,7 @@ from order.models import (
     CreditAllocation,
     Invoice,
     Order,
+    OrderHistory,
     OrderItem,
     PaymentTransaction,
     RetailCredit,
@@ -141,7 +143,9 @@ from tests.integration.order.test_mydata_lifecycle import (
     _eur,
     _mark_shipped,
     _order,
+    _receipt,
 )
+from tests.unit.admin.dashboard.test_store_widgets import _context, _superuser
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories import UserAccountFactory
@@ -1341,8 +1345,6 @@ def test_a_goods_refund_before_a_duplicate_is_not_credited_again():
     credit the other 30 again)."""
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
-        from tests.integration.order.test_mydata_lifecycle import _receipt
-
         _receipt(order)
         RefundService.book_refund(
             order, charge=charge, amount=_eur("30.00"), reference="re_goods"
@@ -1376,8 +1378,6 @@ def test_a_claim_waits_while_an_older_claim_holds_the_duplicate():
         FakeAade(),
         FakeStripeRefunds() as f,
     ):
-        from tests.integration.order.test_mydata_lifecycle import _receipt
-
         _receipt(order)
         PaymentLedger.record_charge(
             order, amount=_eur("100.00"), provider="stripe", reference="pi_d3"
@@ -1424,7 +1424,6 @@ def _receipt_netted_then_reversed():
     """Sale 100, a refund of 40 before the receipt, the receipt issued net
     (60), then the provider reports the 40 failed: the customer kept the
     goods and the receipt is 40 short."""
-    from tests.integration.order.test_mydata_lifecycle import _receipt
 
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
@@ -1441,12 +1440,6 @@ def _receipt_netted_then_reversed():
 
 
 def test_a_refund_reversed_after_the_receipt_netted_it_is_flagged():
-    from admin.dashboard.store import widgets
-    from order.models import OrderHistory
-    from tests.unit.admin.dashboard.test_store_widgets import (
-        _context,
-        _superuser,
-    )
 
     order = _receipt_netted_then_reversed()
 
@@ -1466,7 +1459,6 @@ def test_a_refund_reversed_after_the_receipt_netted_it_is_flagged():
 
 
 def test_staff_acknowledge_a_receipt_left_short():
-    from order.models import OrderHistory
 
     order = _receipt_netted_then_reversed()
     staff = UserAccountFactory(is_staff=True, is_superuser=True)
@@ -1485,7 +1477,6 @@ def test_staff_acknowledge_a_receipt_left_short():
 def test_a_reversal_inside_the_duplicate_leaves_the_receipt_alone():
     """The reversed refund was the duplicate: no goods were netted from the
     receipt, so nothing about it is understated."""
-    from tests.integration.order.test_mydata_lifecycle import _receipt
 
     order, _charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
@@ -1634,8 +1625,6 @@ def test_the_settlement_never_credits_a_chargeback_staff_did_not_decide(
     with no decision the settlement waits (and the order is on the
     chargeback worklist), goods returned credits the 107.63 once, goods kept
     credits nothing, ever."""
-    from order.accounting.chargebacks import decide_chargebacks
-    from tests.integration.order.test_mydata_lifecycle import _receipt
 
     order = _order(lines=(("24", "100.00"), ("13", "119.62")))
     charge = order.payment_transactions.get(kind=PaymentTransactionKind.CHARGE)
@@ -1686,7 +1675,6 @@ def test_an_open_or_late_chargeback_never_eats_the_duplicate_payment(
     that 100 back, and staff decide the dispute's goods afterwards. The 100
     is the duplicate whichever way staff decide (owner rule), so the receipt
     stays 100 and 30 is credited only when the goods came back."""
-    from tests.integration.order.test_mydata_lifecycle import _receipt
 
     order, charge = _paid_order()
     staff = UserAccountFactory(is_staff=True, is_superuser=True)
@@ -1727,7 +1715,6 @@ def test_a_refund_nobody_claimed_is_judged_without_netting_a_claim_in_flight():
     20 is the duplicate; the 40 in flight is neither held back from the
     ledger nor owed twice. The receipt, issued once the claim settles, is
     net of the 40 only."""
-    from tests.integration.order.test_mydata_lifecycle import _receipt
 
     order, _charge = _paid_order()
     with (

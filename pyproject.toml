@@ -453,15 +453,10 @@ ignore = [
 # the order of its imports is the order the settings are evaluated in,
 # which sorting them would change (I001).
 "src/settings/__init__.py" = ["F403", "F405", "I001"]
-# PLC0415 (import inside a function), django#595. Each app's conversion PR
-# deletes exactly its own line; the apps are sorted, and a key covers the
-# app's source and both its test folders. `{a,b}` alternation is globset
-# syntax, which ruff's file patterns use. A new app starts converted: it
-# gets no line.
+# PLC0415 (import inside a function), django#595: the only exception.
 # `AppConfig.ready()` imports stay inside `ready()` for good (the app
 # registry is not ready when the module loads), so this line is permanent.
 "src/*/apps.py" = ["PLC0415"]
-"{src,tests/unit,tests/integration}/order/**" = ["PLC0415"]
 
 [tool.ruff.lint.pylint]
 max-positional-args = 6

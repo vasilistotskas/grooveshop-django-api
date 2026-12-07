@@ -70,6 +70,7 @@ from order.accounting.mydata.types import (
     ERROR_PICKUP_POINT_UNKNOWN,
 )
 from order.accounting.mydata.validator import validate_invoice_doc
+from order.models.invoice import MyDataStatus
 from order.models.retail_credit import RetailCredit
 from shipping.interfaces import PickupPointUnknown
 
@@ -379,7 +380,6 @@ def _look_up_before_sending(
     records (``mydata_sent_at``) is written with the next write that
     replaces it (:func:`_settle_the_last_send`), and only if no other send
     began since."""
-    from order.models.invoice import MyDataStatus
 
     if not invoice.mydata_uid or (
         invoice.mydata_status != MyDataStatus.SUBMITTED
@@ -413,7 +413,6 @@ def _settle_the_last_send(locked: Any, verdict: MarkLookup | None) -> list[str]:
     or none on record) is kept as undecided
     (``mydata_unanswered_since``), so no later error can hide it. Returns
     the fields written."""
-    from order.models.invoice import MyDataStatus
 
     if verdict is MarkLookup.ABSENT:
         if locked.mydata_unanswered_since is None:
@@ -893,7 +892,6 @@ def _persist_submission_intent(
     it now (``MyDataConfig.send_window``), never earlier than the one
     before: a send begun under a longer window may still register until
     then."""
-    from order.models.invoice import MyDataStatus
 
     with transaction.atomic():
         locked = (
@@ -993,7 +991,6 @@ def _persist_success(
     unless the row was canceled in myDATA since (a MARK recovered by a
     lookup, then the cancel, while this answer was on its way): a
     cancellation is never undone."""
-    from order.models.invoice import MyDataStatus
 
     with transaction.atomic():
         locked = (
@@ -1088,7 +1085,6 @@ def _persist_failure(
     MARK is recovered next). Any other refusal is of one document's content
     and says nothing of an earlier send AADE did not answer, which stays
     undecided until a lookup decides it."""
-    from order.models.invoice import MyDataStatus
 
     with transaction.atomic():
         locked = (
@@ -1138,7 +1134,6 @@ def _persist_error_only(invoice: Any, *, code: str, message: str) -> None:
     (G0262). A row canceled meanwhile keeps no error: its cancellation
     stands, whatever a later attempt was told.
     """
-    from order.models.invoice import MyDataStatus
 
     with transaction.atomic():
         locked = (
@@ -1162,7 +1157,6 @@ def _persist_error_only(invoice: Any, *, code: str, message: str) -> None:
 
 
 def _persist_cancellation(invoice: Any, *, cancellation_mark: int) -> None:
-    from order.models.invoice import MyDataStatus
 
     with transaction.atomic():
         locked = (
@@ -1194,7 +1188,6 @@ def _persist_recovered_mark(invoice: Any, registered: TransmittedDoc) -> None:
     lookup while an earlier send was still on its way). The listing
     carries no authentication code. A row that holds a MARK already
     (registered, or canceled in myDATA since) is left as it is."""
-    from order.models.invoice import MyDataStatus
 
     with transaction.atomic():
         locked = (

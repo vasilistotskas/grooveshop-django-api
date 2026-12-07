@@ -55,7 +55,6 @@ def test_a_backlog_larger_than_one_batch_still_fully_drains(monkeypatch):
 
 
 def test_every_released_reservation_still_gets_its_audit_row(monkeypatch):
-    from order.models.stock_log import StockLog
 
     monkeypatch.setattr(StockManager, "CLEANUP_BATCH_SIZE", 2)
     product = ProductFactory(num_images=0, num_reviews=0, stock=100)

@@ -25,7 +25,7 @@ import logging
 from collections.abc import Collection
 from datetime import datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import Any, NamedTuple
 
 from django.db import transaction
 from django.db.models import (
@@ -41,6 +41,11 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from djmoney.money import Money
 
+from emails import send as email_send
+from giftcard.enum import GiftCardTransactionKind
+from giftcard.models import GiftCardTransaction
+from loyalty.enum import TransactionType
+from loyalty.models.transaction import PointsTransaction
 from order.enum.payment_transaction import (
     PaymentFeeSource,
     PaymentTransactionKind,
@@ -51,6 +56,8 @@ from order.exceptions import (
     PaymentStatusUnavailableError,
 )
 from order.models.credit_allocation import CreditAllocation
+from order.models.history import OrderHistory
+from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.pending_payment_fee import PendingPaymentFee
 from order.models.refund_attempt import (
@@ -58,10 +65,10 @@ from order.models.refund_attempt import (
     RefundAttemptKind,
     RefundAttemptStatus,
 )
+from order.payments import payment as payment_module
+from order.payments.payment import provider_amount
 from order.signals import order_charged_back
-
-if TYPE_CHECKING:
-    from order.models.order import Order
+lazy from order.emails import Overcharged
 
 logger = logging.getLogger(__name__)
 
@@ -356,10 +363,6 @@ class PaymentLedger:
         """What *order* paid with gift cards and points, and what has gone
         back (:class:`StoredValue`). With *before*, what had gone back by
         that moment."""
-        from giftcard.enum import GiftCardTransactionKind
-        from giftcard.models import GiftCardTransaction
-        from loyalty.enum import TransactionType
-        from loyalty.models.transaction import PointsTransaction
 
         cut = {} if before is None else {"created_at__lt": before}
 
@@ -436,7 +439,6 @@ class PaymentLedger:
         """What *attempt* put back onto gift cards: the part of a stored
         value refund that is payment the receipt holds (points are a
         discount)."""
-        from giftcard.models import GiftCardTransaction
 
         return GiftCardTransaction.objects.filter(
             refund_attempt=attempt
@@ -448,7 +450,6 @@ class PaymentLedger:
         from the rows that name it. Not the amount it claimed: a cancel or a
         racing refund may have returned part of it first, and the ledgers
         only credit what is still owed."""
-        from loyalty.models.transaction import PointsTransaction
 
         gift_card = PaymentLedger.stored_gift_card_returned_by(attempt)
         points = PointsTransaction.objects.filter(
@@ -468,8 +469,6 @@ class PaymentLedger:
     def stored_returned_at(attempt: RefundAttempt) -> datetime | None:
         """When *attempt* put value back: the first row that names it (the
         same clock ``stored_value(before=...)`` cuts by)."""
-        from giftcard.models import GiftCardTransaction
-        from loyalty.models.transaction import PointsTransaction
 
         moments = [
             qs.order_by("created_at")
@@ -529,7 +528,6 @@ class PaymentLedger:
         and points share by repeating its amount, a lines refund by its
         retry) or pointed to Record refund outcome.
         """
-        from order.payments.payment import registered_provider_codes
 
         if cls.refundable_value(order) > 0:
             return True
@@ -539,7 +537,8 @@ class PaymentLedger:
         return bool(
             order.payment_id
             and pay_way is not None
-            and pay_way.provider_code in registered_provider_codes()
+            and pay_way.provider_code
+            in payment_module.registered_provider_codes()
             and order.payment_status in _HELD_PAYMENT_STATUSES
             and not cls.captured(order)
         )
@@ -909,9 +908,6 @@ class PaymentLedger:
         """Tell staff the customer paid more than the order is for: an
         ERROR log (the monitored channel), a note on the order, and the ops
         email."""
-        from emails.send import send_email
-        from order.emails import Overcharged
-        from order.models.history import OrderHistory
 
         logger.error(
             "Order %s is overcharged by %s: payment %s (%s) brought what "
@@ -931,7 +927,7 @@ class PaymentLedger:
             ),
         )
         try:
-            send_email(
+            email_send.send_email(
                 "ops.overcharged",
                 Overcharged(
                     order_id=order.pk,
@@ -1322,11 +1318,6 @@ class PaymentLedger:
         ``None`` when the provider cannot confirm a capture (it has logged
         why): nothing is recorded and the caller refuses.
         """
-        from order.payments.payment import (
-            get_payment_provider,
-            get_payment_provider_class,
-            provider_amount,
-        )
 
         existing = PaymentTransaction.objects.filter(
             order=order,
@@ -1339,7 +1330,7 @@ class PaymentLedger:
 
         if reported is None:
             try:
-                reported = get_payment_provider(
+                reported = payment_module.get_payment_provider(
                     provider_code
                 ).get_payment_status(payment_id)
             except PaymentStatusUnavailableError:
@@ -1351,7 +1342,9 @@ class PaymentLedger:
         # A capture is a positive amount: a refund (negative) named as the
         # payment is none.
         if (
-            not get_payment_provider_class(provider_code).captured(status, data)
+            not payment_module.get_payment_provider_class(
+                provider_code
+            ).captured(status, data)
             or captured is None
             or captured <= 0
         ):

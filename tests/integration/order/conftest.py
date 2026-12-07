@@ -1,8 +1,17 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+from unittest import mock
+
 import pytest
+import stripe
 
 from order.signals import order_refunded
+from tests.utils.stripe_refunds import (
+    CREDENTIALS,
+    CURRENT_REFUND_METADATA,
+    CURRENT_REFUND_STATUS,
+)
 
 
 @pytest.fixture
@@ -24,16 +33,6 @@ def refund_states():
     (``tests.utils.stripe_refunds.refund_event``): the refund handlers read
     it with ``Refund.retrieve`` instead of trusting the event's snapshot.
     ``refund_states[refund_id] = "failed"`` changes what Stripe reports."""
-    from types import SimpleNamespace
-    from unittest import mock
-
-    import stripe
-
-    from tests.utils.stripe_refunds import (
-        CREDENTIALS,
-        CURRENT_REFUND_METADATA,
-        CURRENT_REFUND_STATUS,
-    )
 
     def retrieve(refund_id, **kwargs):
         if refund_id not in CURRENT_REFUND_STATUS:

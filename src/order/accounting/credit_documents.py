@@ -64,6 +64,7 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from order.accounting import credit_allocation
+from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import split_gross
 from order.checkout.discounts import allocate_capped, proportional_shares
 from order.enum.payment_transaction import PaymentTransactionKind
@@ -85,6 +86,7 @@ from order.models.refund_attempt import (
 from order.models.retail_credit import CreditReason
 from order.payments.payment_ledger import PaymentLedger
 from tenant.celery import dispatch_on_commit
+lazy from order.tasks import fiscal as fiscal_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -259,11 +261,9 @@ def request_credit_documents(order_id: int) -> None:
     its retail documents by itself (``MYDATA_AUTO_SUBMIT``). Idempotent on
     the receiving side: nothing is owed until the order's receipt is
     registered, and each refund or chargeback is credited once."""
-    from order.accounting.mydata.config import load_config
-    from order.tasks.fiscal import issue_pending_credits
 
-    if load_config().issues_automatically():
-        dispatch_on_commit(issue_pending_credits, [order_id])
+    if mydata_config.load_config().issues_automatically():
+        dispatch_on_commit(fiscal_tasks.issue_pending_credits, [order_id])
 
 
 def create_pending_credits(order_id: int) -> list[int]:

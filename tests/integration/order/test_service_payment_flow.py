@@ -9,6 +9,7 @@ from djmoney.money import Money
 
 from cart.models.cart import Cart
 from cart.models.item import CartItem
+from country.factories import CountryFactory
 from order.checkout.quote import ExpectedTotal
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
@@ -23,6 +24,7 @@ from product.factories.product import ProductFactory
 from tests.utils.checkout import UNQUOTED, priced
 from tests.utils.legal import checkout_acceptance
 from tests.utils.payments import captured_for
+from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.assert_english
@@ -59,8 +61,6 @@ def _pending_stripe_order(
 @pytest.mark.django_db
 class TestCreateOrderFromCart:
     def setup_method(self):
-        from country.factories import CountryFactory
-        from tests.utils.shipping import enable_rate
 
         self.user = UserAccountFactory.create(num_addresses=0)
         self.pay_way = PayWayFactory.create_online_payment()

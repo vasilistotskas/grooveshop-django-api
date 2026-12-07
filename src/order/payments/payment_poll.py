@@ -16,10 +16,12 @@ from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
+from giftcard.models import GiftCardPurchase
 from order.enum.status import SETTLED_PAYMENT_STATUSES, PaymentStatus
 from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
+from order.payments import payment as payment_module
 from order.payments.payment import StripePaymentProvider
 from order.payments.service import PaymentSettlementService
 from order.signals import order_stripe_payment_polled
@@ -126,9 +128,9 @@ class PaymentPollService:
                 _("This order has no payment method configured.")
             )
 
-        from order.payments.payment import get_payment_provider
-
-        provider = get_payment_provider(order.pay_way.provider_code)
+        provider = payment_module.get_payment_provider(
+            order.pay_way.provider_code
+        )
         payment_status_enum, status_data = provider.get_payment_status(
             payment_id=order.payment_id
         )
@@ -162,7 +164,6 @@ class PaymentPollService:
         (``order_stripe_payment_polled``). Any other provider's
         settlement is its own webhook's.
         """
-        from giftcard.models import GiftCardPurchase
 
         if (
             order.pay_way.provider_code != StripePaymentProvider.code

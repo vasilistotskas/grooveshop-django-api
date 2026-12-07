@@ -25,7 +25,13 @@ from order.emails import (
     PaymentWithoutOrder,
 )
 from order.enum.status import OrderStatus, PaymentStatus
-from order.models.order import Order
+from order.models.history import OrderHistory
+from order.models.order import (
+    AMOUNT_MISMATCH_FLAG,
+    MISMATCH_ALERTED_PAYMENTS_KEY,
+    UNBOOKED_PAYMENTS_KEY,
+    Order,
+)
 from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import own_purpose
 from order.signals import (
@@ -106,7 +112,6 @@ class PaymentReviewService:
 
         Called with the order row locked by the payment handler.
         """
-        from order.models.history import OrderHistory
 
         recorded = (order.metadata or {}).get("payment_after_cancel") or {}
         if recorded.get("payment_id") == payment_id:
@@ -187,12 +192,6 @@ class PaymentReviewService:
         transaction commits (``alert_payment_mismatch``), so a rolled-back
         settlement mails no one and its redelivery flags and mails again.
         """
-        from order.models.history import OrderHistory
-        from order.models.order import (
-            AMOUNT_MISMATCH_FLAG,
-            MISMATCH_ALERTED_PAYMENTS_KEY,
-            UNBOOKED_PAYMENTS_KEY,
-        )
 
         if unbooked:
             if not order.metadata:

@@ -27,13 +27,14 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+import redis
+from django import db as django_db
 from django.conf import settings
 from django.db import transaction
 
-if TYPE_CHECKING:
-    from order.models.order import Order
+from order.models.order import Order
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +66,9 @@ def _serialize(order: Order) -> str:
 def _get_client() -> Any:
     global _redis_client
     if _redis_client is None:
-        from redis import Redis
-
-        _redis_client = Redis.from_url(settings.REDIS_URL, max_connections=4)
+        _redis_client = redis.Redis.from_url(
+            settings.REDIS_URL, max_connections=4
+        )
     return _redis_client
 
 
@@ -95,11 +96,10 @@ def publish_payment_status(order: Order) -> None:
     receivers, or service methods — duplicate publishes are idempotent
     from the subscriber's perspective (same payload).
     """
-    from django.db import connection
 
     # Capture the schema NOW: ``on_commit`` fires after the enclosing
     # tenant/schema context may have unwound, so reading it inside the
     # callback could stamp the wrong (or public) schema onto the channel.
-    schema_name = connection.schema_name
+    schema_name = django_db.connection.schema_name
     message = _serialize(order)
     transaction.on_commit(lambda: _publish(schema_name, order.id, message))

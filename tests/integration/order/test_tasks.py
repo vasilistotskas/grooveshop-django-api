@@ -1,16 +1,23 @@
 from unittest.mock import MagicMock, Mock, patch
 
 import pytest
+from celery.exceptions import Retry
+from django.core import mail
 from django.db.models.signals import post_save
 from django.test import TestCase as DjangoTestCase
 from django.test import override_settings
 from factory.django import mute_signals
 
+from emails.models import EmailSwitch
+from emails.registry import registry
+from order.accounting.invoicing import generate_invoice
+from order.emails import STATUS_EMAIL_KEYS
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.lifecycle.confirmation import CONFIRMATION_EMAIL_SENT_AT_KEY
-from order.models.order import Order
+from order.models.invoice import Invoice, InvoiceCounter
+from order.models.order import Order, status_update_reservation_key
 from order.tasks.email import (
     _confirmation_already_sent,
     _confirmation_lock_key,
@@ -114,7 +121,6 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
     ):
         """A failed send is retried later with the error attached, and
         the order is not marked as emailed in the meantime."""
-        from celery.exceptions import Retry
 
         mock_cache.add.return_value = True
         error = ConnectionError("SMTP relay unreachable")
@@ -518,8 +524,6 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
     ):
         """The task is done (``True``), nothing is sent, and the
         reservation stays, so a re-fired signal does not ask again."""
-        from emails.models import EmailSwitch
-        from order.models.order import status_update_reservation_key
 
         EmailSwitch.objects.create(type_key="order.delivered")
 
@@ -543,8 +547,6 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         are mapped to a type, and the three that never do are PENDING and
         PROCESSING (the confirmation covers them) and SHIPPED (the shipping
         notification does)."""
-        from emails.registry import registry
-        from order.emails import STATUS_EMAIL_KEYS
 
         silent = {
             OrderStatus.PENDING,
@@ -728,9 +730,6 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         """PDF bytes from the generated invoice must be attached to the
         outbound email, and the flag in ``Order.metadata`` must prevent
         a second send."""
-        from django.core import mail
-
-        from order.accounting.invoicing import generate_invoice
 
         _sell_something(self.order)
         with mydata_enabled(auto_submit=False):
@@ -768,9 +767,6 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         giving up on the first look left the customer with no invoice
         and nothing recording that one was owed.
         """
-        from celery.exceptions import Retry
-
-        from order.models.invoice import Invoice, InvoiceCounter
 
         InvoiceCounter.objects.create(year=2026, next_number=1)
         Invoice.objects.create(
@@ -783,7 +779,6 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
     def test_send_invoice_email_gives_up_after_its_retries(self):
         """On the last attempt it releases the flag and logs loudly so an
         admin can resend by hand."""
-        from order.models.invoice import Invoice, InvoiceCounter
 
         InvoiceCounter.objects.create(year=2026, next_number=1)
         Invoice.objects.create(
@@ -893,7 +888,6 @@ class SendAdminNewOrderEmailTestCase(DjangoTestCase):
     ):
         # New-order alerts are MERCHANT-facing: they go to the store's
         # operators FROM the tenant's address, not platform ADMINS.
-        from django.core import mail
 
         mock_render.side_effect = ["Text body", "<p>HTML body</p>"]
         # setUp's factory order already fired the eager order-created
@@ -916,7 +910,6 @@ class SendAdminNewOrderEmailTestCase(DjangoTestCase):
         self, _mock_contact
     ):
         # A store with no contact or owner address → skip, no ADMINS fallback.
-        from django.core import mail
 
         mail.outbox.clear()
         result = send_admin_new_order_email(self.order.id)
@@ -925,9 +918,6 @@ class SendAdminNewOrderEmailTestCase(DjangoTestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     def test_a_switched_off_alert_sends_nothing_and_reports_it(self):
-        from django.core import mail
-
-        from emails.models import EmailSwitch
 
         EmailSwitch.objects.create(type_key="team.new_order")
         mail.outbox.clear()
@@ -942,7 +932,6 @@ class SendAdminNewOrderEmailTestCase(DjangoTestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_every_operator_address_gets_its_own_alert(self):
-        from django.core import mail
 
         mail.outbox.clear()
 

@@ -31,31 +31,28 @@ from __future__ import annotations
 import operator
 from datetime import datetime, time, timedelta
 from functools import reduce
-from typing import TYPE_CHECKING
 
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrPromise
 
+from core import store_settings
 from order.enum.status import OrderStatus
 from order.managers.order import awaiting_online_payment_q
+from order.models.order import Order
 from shipping.interfaces import registered_providers
-
-if TYPE_CHECKING:
-    from django.utils.functional import _StrPromise
-
-    from order.models.order import Order
+from shipping.services import ShippingService
 
 FOLLOW_UP_DAYS_SETTING = "ORDER_FOLLOW_UP_DAYS"
 
 
 def follow_up_days() -> int:
     """The store's threshold in calendar days; ``0`` means off."""
-    from core.store_settings import store_setting
 
     return max(
         0,
-        int(store_setting(FOLLOW_UP_DAYS_SETTING)),
+        int(store_settings.store_setting(FOLLOW_UP_DAYS_SETTING)),
     )
 
 
@@ -91,7 +88,6 @@ def _waited_q(now: datetime | None = None) -> Q | None:
 def canceled_shipment_q() -> Q | None:
     """An open order whose carrier shipment is canceled; ``None`` when no
     carrier leaves one."""
-    from shipping.services import ShippingService
 
     canceled = ShippingService.canceled_shipment_q()
     if canceled is None:
@@ -122,7 +118,7 @@ def has_canceled_shipment(order: Order) -> bool:
     )
 
 
-def follow_up_reason(order: Order) -> _StrPromise | None:
+def follow_up_reason(order: Order) -> StrPromise | None:
     """Why an order flagged for the days it waited is flagged: not
     shipped yet, or on its way."""
     groups = OrderStatus.get_status_groups()

@@ -22,6 +22,7 @@ from order.admin.variants import MYDATA_STATUS_VARIANT
 from order.models.invoice import MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
+from order.tasks.fiscal import cancel_mydata_credit
 
 
 @admin.register(RetailCredit)
@@ -238,8 +239,6 @@ class RetailCreditAdmin(BaseModelAdmin):
                 % {"number": credit.credit_number},
             )
             return hx_redirect(change_url)
-
-        from order.tasks.fiscal import cancel_mydata_credit
 
         cancel_mydata_credit.delay(credit.pk)
         messages.success(

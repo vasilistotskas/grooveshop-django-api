@@ -10,24 +10,34 @@ returned, gets EUR 10 back by card and nothing on the gift card.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.core import mail
+from django.test import RequestFactory
+from django.utils import timezone
 from djmoney.money import Money
 
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
+from giftcard.services import GiftCardService
 from loyalty.enum import TransactionType
 from loyalty.models.transaction import PointsTransaction
+from loyalty.services import LoyaltyService
+from order.admin.forms import ReturnOrderForm
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
-from order.exceptions import PaymentError
+from order.exceptions import PaymentError, RefundOutstandingError
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
+from order.models.history import OrderHistory
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import FakeStripeRefunds
+from user.factories import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -46,7 +56,6 @@ def _order(
 ):
     """An order paid *card* by Stripe, *gift* by one gift card and
     *points_value* by *points* loyalty points."""
-    from user.factories.account import UserAccountFactory
 
     user = UserAccountFactory(num_addresses=0)
     order = OrderFactory(
@@ -95,7 +104,6 @@ def _order(
 def _attempt(order):
     """A refund attempt for the credit to name: each part of a refund is
     credited for its own."""
-    from order.models.refund_attempt import RefundAttempt
 
     return RefundAttempt.objects.create(
         order=order,
@@ -355,7 +363,6 @@ class TestPointsGoBackInProportion:
         assert _restored(order) == 999
 
     def test_the_points_come_back_with_a_balance_the_customer_can_spend(self):
-        from loyalty.services import LoyaltyService
 
         order, _cards = self._paid()
         user = order.user
@@ -410,7 +417,6 @@ class TestACancelAndARefundShareOneRedemption:
 
 class TestClosingAsRefunded:
     def test_it_waits_for_the_stored_value_too(self):
-        from order.exceptions import RefundOutstandingError
 
         order, _cards = _order(status=OrderStatus.RETURNED)
         with FakeStripeRefunds():
@@ -473,7 +479,6 @@ class TestTheLastReturnCompletesTheOrder:
         assert _status(order) == PaymentStatus.PARTIALLY_REFUNDED
 
     def test_the_history_says_what_went_back_onto_cards_and_points(self):
-        from order.models.history import OrderHistory
 
         order, _cards = _order(
             card="40.00", gift="40.00", points_value="20.00", points=2000
@@ -496,7 +501,6 @@ class TestTheLastReturnCompletesTheOrder:
         assert "Two items back" in note
 
     def test_no_refund_email_is_sent_for_value_that_moved_no_money(self):
-        from django.core import mail
 
         order, _cards = _order(card="0.00", gift="25.00")
 
@@ -515,9 +519,6 @@ class TestAStalledStoredShareCanBeFinished:
     yet it must still be finishable from the order."""
 
     def _stalled(self):
-        from datetime import timedelta
-
-        from django.utils import timezone
 
         order, [card] = _order(status=OrderStatus.RETURNED)
         with FakeStripeRefunds():
@@ -547,10 +548,6 @@ class TestAStalledStoredShareCanBeFinished:
         assert PaymentLedger.refund_open(order) is False
 
     def test_the_dialog_offers_the_share_that_stopped(self):
-        from django.test import RequestFactory
-
-        from order.admin.forms import ReturnOrderForm
-        from user.factories import UserAccountFactory
 
         order, _card, _attempt = self._stalled()
         request = RequestFactory().post("/")
@@ -582,7 +579,6 @@ class TestWhatIsReportedIsWhatWentBack:
     def test_a_cancel_that_returned_part_first_shrinks_the_report(self):
         """The attempt claimed 25, but 20 had already gone back (a cancel
         credited it): only the 5 that was still owed is reported."""
-        from giftcard.services import GiftCardService
 
         order, _cards = _order(card="0.00", gift="25.00")
         RefundAttempt.objects.create(
@@ -621,7 +617,6 @@ class TestARefundAfterAChargeback:
         the order stays PARTIALLY_REFUNDED (the cards are for staff to
         decide after a chargeback), and the points it earned are reversed
         all the same."""
-        from order.enum.payment_transaction import PaymentTransactionKind
 
         order, _cards = _order()
         PointsTransaction.objects.create(

@@ -13,13 +13,14 @@ every other writer takes a row lock the migration would not be holding.
 from __future__ import annotations
 
 import importlib
-from datetime import UTC
+from datetime import UTC, datetime
 
 import pytest
 from django.db import connection
 
 from order.factories.order import OrderFactory
 from order.models.order import Order
+from order.tasks.email import _confirmation_already_sent
 
 pytestmark = pytest.mark.django_db
 
@@ -61,7 +62,6 @@ def test_the_backfilled_timestamp_is_the_rows_own_updated_at():
     the column back in the project timezone, so the two strings differ
     while denoting the same moment.
     """
-    from datetime import datetime
 
     order = _order({LEGACY: True})
 
@@ -128,7 +128,6 @@ def test_running_twice_changes_nothing():
 def test_the_converted_row_reads_as_sent():
     """The point of the whole exercise: the reader, which no longer knows
     the boolean, must still see these orders as already sent."""
-    from order.tasks.email import _confirmation_already_sent
 
     order = _order({LEGACY: True})
 

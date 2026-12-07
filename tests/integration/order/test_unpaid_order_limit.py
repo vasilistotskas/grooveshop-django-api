@@ -13,7 +13,10 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
+from django.urls import reverse
 from djmoney.money import Money
+from rest_framework.test import APIClient
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
@@ -25,6 +28,8 @@ from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
+from region.factories import RegionFactory
+from tests.integration.order.test_agent_order_unpaid_cart import _Cart, _viva
 from tests.utils.checkout import priced, quoted_body
 from tests.utils.legal import checkout_acceptance
 from tests.utils.shipping import enable_rate
@@ -213,7 +218,6 @@ class TestTheLimitIsTheStoresChoice:
             assert _place().status == OrderStatus.PENDING
 
     def test_the_default_is_declared_for_every_store(self):
-        from django.conf import settings
 
         [entry] = [
             e for e in settings.EXTRA_SETTINGS_DEFAULTS if e["name"] == SETTING
@@ -238,11 +242,6 @@ class TestThroughTheEndpoint:
 
     @pytest.fixture(autouse=True)
     def _a_store_with_viva(self):
-        from region.factories import RegionFactory
-        from tests.integration.order.test_agent_order_unpaid_cart import (
-            _Cart,
-            _viva,
-        )
 
         with patch(
             "pay_way.services.PayWayService.is_provider_configured",
@@ -254,8 +253,6 @@ class TestThroughTheEndpoint:
             yield
 
     def _post(self):
-        from django.urls import reverse
-        from rest_framework.test import APIClient
 
         address = self.checkout.address()
         client = APIClient()

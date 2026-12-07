@@ -6,8 +6,9 @@ pure classifier) and stored on ``OrderAttribution``.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+from cart.models import Cart, CartAttribution
 from order.checkout.attribution import (
     AttributionInput,
     ClassifiedAttribution,
@@ -20,9 +21,6 @@ from order.models.order import (
 from tenant.internal import is_internal_caller
 from tenant.membership import bound_tenant
 from tenant.middleware import tenant_domain_set
-
-if TYPE_CHECKING:
-    from cart.models import Cart
 
 
 class OrderAttributionService:
@@ -76,7 +74,6 @@ class OrderAttributionService:
         first-touch source is copied next to the checkout source,
         because the cart is deleted once its lines become an order.
         """
-        from cart.models import CartAttribution
 
         classified = cls.classify_for_store(attribution)
         cart_source = (

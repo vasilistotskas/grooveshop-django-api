@@ -15,14 +15,17 @@ from unittest import mock
 
 import pytest
 import stripe
+from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
 from django.utils import timezone
+from extra_settings.models import Setting
 
 from admin.dashboard.store import widgets
+from meta_capi.client import MetaCapiResponse
 from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -36,6 +39,8 @@ from order.refunds.refund_reconciliation import record_outcome
 from order.refunds.service import RefundService
 from order.tasks.periodic import reconcile_pending_refunds
 from pay_way.factories import PayWayFactory
+from tenant.enum import SuspendedReason
+from tenant.lifecycle import suspend_tenant
 from tests.integration.order.test_refund_attempts import (
     VIVA_PAYMENT,
     _eur,
@@ -47,6 +52,7 @@ from tests.unit.admin.dashboard.test_store_widgets import (
     _context,
     _superuser,
 )
+from tests.utils.staff import store_tenant
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from tests.utils.viva import FakeVivaApi
 from user.factories import UserAccountFactory
@@ -808,7 +814,6 @@ class TestTheDashboardAlert:
 
 class TestScheduled:
     def test_the_task_is_in_the_beat_schedule_through_the_fanout(self):
-        from django.conf import settings
 
         entry = settings.CELERY_BEAT_SCHEDULE["reconcile-pending-refunds"]
 
@@ -827,12 +832,6 @@ class TestASuspendedStore:
     def test_the_customer_is_told_and_credited_but_meta_only_if_active(
         self, suspended, meta_sent
     ):
-        from extra_settings.models import Setting
-
-        from meta_capi.client import MetaCapiResponse
-        from tenant.enum import SuspendedReason
-        from tenant.lifecycle import suspend_tenant
-        from tests.utils.staff import store_tenant
 
         store = store_tenant(
             "refund_capi_store",

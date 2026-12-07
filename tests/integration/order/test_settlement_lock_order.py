@@ -9,14 +9,17 @@ place the lock order exists.
 from __future__ import annotations
 
 from decimal import Decimal
+from unittest.mock import MagicMock
 
 import pytest
 from django.db import connection
+from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from djmoney.money import Money
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
+from cart.services import CartService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.item import OrderItem
@@ -84,11 +87,6 @@ def test_a_checkout_session_read_back_locks_the_cart_first(stripe_order):
 
 
 def test_a_sign_in_merge_locks_the_carts_before_the_orders():
-    from unittest.mock import MagicMock
-
-    from django.test import RequestFactory
-
-    from cart.services import CartService
 
     product = ProductFactory(num_images=0, num_reviews=0)
     guest_cart = CartFactory(user=None, num_cart_items=0)

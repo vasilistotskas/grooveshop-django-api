@@ -19,6 +19,7 @@ from extra_settings.models import Setting
 
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut, EmailSwitch
+from emails.send import send_email as send_real
 from order.communications.review_request import (
     MAX_DELAY_DAYS,
     delivery_window,
@@ -409,8 +410,6 @@ class TestFailures:
             if outcome is not None:
                 raise outcome
             return send_real(*args, **kwargs)
-
-        from emails.send import send_email as send_real
 
         with patch("order.tasks.periodic.send_email", side_effect=flaky):
             result = send_review_request_emails.run()

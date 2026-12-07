@@ -26,13 +26,14 @@ from order.models.order import AMOUNT_MISMATCH_FLAG
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.service import PaymentSettlementService
+from order.refunds.service import RefundService
 from order.webhooks.stripe import (
     handle_stripe_dispute_closed,
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
 )
 from order.webhooks.unbooked_payment import payment_left_unbooked
-from order.webhooks.viva import _viva_charge_for
+from order.webhooks.viva import _read_reversal, _viva_charge_for
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import refund_event
 
@@ -212,7 +213,6 @@ class TestTheProvidersLaterEventsAboutIt:
 
 
 def test_a_reversal_of_an_unbooked_payment_reads_nothing_from_viva_for_it():
-    from order.webhooks.viva import _read_reversal
 
     parent = "e32827bb-03bf-43d1-abe9-593eb5d2cd43"
     order = _flagged_order()
@@ -239,7 +239,6 @@ def test_a_reversal_of_an_unbooked_payment_reads_nothing_from_viva_for_it():
 
 class TestStaffRefundingIt:
     def test_refund_order_refuses_cleanly(self):
-        from order.refunds.service import RefundService
 
         order = _flagged_order()
         # Staff marked the money received by hand, as for any order whose

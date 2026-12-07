@@ -20,17 +20,26 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.admin.sites import AdminSite
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core import mail
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 from djmoney.money import Money
 
+from giftcard.factories import GiftCardFactory
+from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
+from order.accounting import credit_allocation
 from order.accounting.credit_documents import (
     CreditExceedsReceiptError,
     create_pending_credits,
     credit_breakdown,
 )
-from order.accounting.invoicing import generate_invoice, render_credit_pdf
+from order.accounting.invoicing import (
+    ReceiptNotIssuable,
+    generate_invoice,
+    refunded_before_receipt,
+    render_credit_pdf,
+)
 from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
@@ -40,6 +49,11 @@ from order.factories.item import OrderItemFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Invoice, Order, RetailCredit
 from order.models.invoice import MyDataStatus
+from order.models.refund_attempt import (
+    RefundAttempt,
+    RefundAttemptKind,
+    RefundAttemptStatus,
+)
 from order.models.retail_credit import CreditReason
 from order.refunds.service import RefundService
 from order.tasks.fiscal import generate_order_invoice, send_invoice_to_mydata
@@ -363,9 +377,6 @@ class TestCreditForEveryRefundSource:
             )
             request.user = staff
             request.session = {}
-            from django.contrib.messages.storage.fallback import (
-                FallbackStorage,
-            )
 
             request._messages = FallbackStorage(request)
             admin.refund_payment(request, object_id=order.pk)
@@ -863,11 +874,6 @@ class TestReceiptNetOfRefundsMadeBeforeIt:
         assert aade.credits == []
 
     def test_the_value_returned_onto_a_gift_card_counts_too(self):
-        from giftcard.factories import GiftCardFactory
-        from giftcard.models import (
-            GiftCardTransaction,
-            GiftCardTransactionKind,
-        )
 
         order = _order(lines=(("24", "100.00"),), paid_online=True)
         Order.objects.filter(pk=order.pk).update(
@@ -886,8 +892,6 @@ class TestReceiptNetOfRefundsMadeBeforeIt:
         )
         # 60 card + 40 gift card; a EUR 100 return gives both back.
         self._refund(order, "70.00")
-
-        from order.accounting.invoicing import refunded_before_receipt
 
         assert refunded_before_receipt(order) == Decimal("70.00")
         with mydata_enabled(), FakeAade() as aade:
@@ -937,7 +941,6 @@ class TestReceiptNetOfRefundsMadeBeforeIt:
         assert receipt.gross == Decimal("100.00")
 
     def test_everything_refunded_before_it_means_no_receipt(self):
-        from order.accounting.invoicing import ReceiptNotIssuable
 
         order = _order(lines=(("24", "100.00"),))
         self._refund(order)
@@ -1024,7 +1027,6 @@ class TestTheReceiptRowIsTheCutOff:
     def test_a_full_refund_before_a_retried_row_is_refused(self):
         """A row left by an older release, issued for the full total, whose
         order was then refunded in full before the retry: no zero receipt."""
-        from order.accounting.invoicing import ReceiptNotIssuable
 
         order = _order(lines=(("24", "100.00"),))
         invoice = self._failed_render(order)
@@ -1077,11 +1079,6 @@ class TestCreditForValueReturnedOntoGiftCardsAndPoints:
             yield
 
     def _gift_card_order(self, *, card="60.00", gift="40.00"):
-        from giftcard.factories import GiftCardFactory
-        from giftcard.models import (
-            GiftCardTransaction,
-            GiftCardTransactionKind,
-        )
 
         order = _order(lines=(("24", "100.00"),))
         Order.objects.filter(pk=order.pk).update(
@@ -1186,15 +1183,6 @@ class TestCreditForValueReturnedOntoGiftCardsAndPoints:
         assert not _credits(order).exists()
 
     def test_the_credit_is_for_what_went_back_not_what_was_claimed(self):
-        from giftcard.models import (
-            GiftCardTransaction,
-            GiftCardTransactionKind,
-        )
-        from order.models.refund_attempt import (
-            RefundAttempt,
-            RefundAttemptKind,
-            RefundAttemptStatus,
-        )
 
         order = self._gift_card_order(card="0.00", gift="100.00")
         with mydata_enabled(), FakeAade():
@@ -1207,7 +1195,6 @@ class TestCreditForValueReturnedOntoGiftCardsAndPoints:
                 status=RefundAttemptStatus.SETTLED,
             )
             # The claim fixed its share of the receipt's rates.
-            from order.accounting import credit_allocation
 
             credit_allocation.store(
                 order,

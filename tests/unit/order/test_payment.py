@@ -1,9 +1,12 @@
 from decimal import Decimal
 from unittest import TestCase, mock
 
+import stripe
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from djmoney.money import Money
 from djstripe.models import PaymentIntent
+from djstripe.settings import djstripe_settings
 
 from order.enum.status import PaymentStatus
 from order.payments.payment import (
@@ -62,7 +65,6 @@ class PaymentModuleTestCase(TestCase):
         # No tenant key and no platform-account opt-in: constructing the
         # provider must fail loudly instead of silently charging the
         # platform account.
-        from django.core.exceptions import ImproperlyConfigured
 
         mock_creds.return_value = {
             "secret_key": "",
@@ -229,7 +231,6 @@ class PaymentModuleTestCase(TestCase):
     ):
         # No tenant OAuth2 credentials: constructing the provider must
         # fail loudly instead of silently proceeding with empty auth.
-        from django.core.exceptions import ImproperlyConfigured
 
         mock_creds.return_value = {
             "merchant_id": "",
@@ -348,8 +349,6 @@ class StripeApiVersionConfigTestCase(TestCase):
         )
 
     def test_djstripe_resolves_to_installed_sdk_version(self):
-        import stripe
-        from djstripe.settings import djstripe_settings
 
         # With no override, dj-stripe uses the installed SDK's api_version,
         # which tracks the dj-stripe model schema train (currently .dahlia).

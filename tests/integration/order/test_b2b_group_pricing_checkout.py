@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from djmoney.money import Money
+from djmoney.money import Money as M
 
 from b2b.factories import (
     BusinessProfileFactory,
@@ -19,6 +20,7 @@ from b2b.factories import (
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
+from order.exceptions import InvalidOrderDataError
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from tests.utils.checkout import priced
@@ -185,9 +187,6 @@ class TestGroupPricingCheckout:
         assert "b2b_pricing" not in order.metadata
 
     def test_below_group_minimum_is_refused(self, enable_wholesale):
-        from djmoney.money import Money as M
-
-        from order.exceptions import InvalidOrderDataError
 
         group = CustomerGroupFactory(
             discount_percent=Decimal(10),

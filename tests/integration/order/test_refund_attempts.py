@@ -14,6 +14,7 @@ from decimal import Decimal
 from unittest import mock
 
 import pytest
+import requests
 import stripe
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
@@ -26,11 +27,12 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
+from order.payments.payment import VivaWalletPaymentProvider
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import FakeStripeRefunds
-from tests.utils.viva import CANCEL_SUCCESS, FakeVivaApi
+from tests.utils.viva import CANCEL_SUCCESS, CREDENTIALS, FakeVivaApi
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -274,7 +276,6 @@ class TestARepeatReusesTheAttempt:
         """A full refund resumes both lost shares. The first retry cannot
         connect: neither share may be released, since both earlier requests
         may have refunded."""
-        import requests
 
         order = _viva_order()
         api = FakeVivaApi(captured=100.0)
@@ -349,7 +350,6 @@ class TestARepeatReusesTheAttempt:
         """The first call's answer was lost, so Viva may have refunded. A
         retry that cannot connect proves nothing about that call: the
         attempt keeps its hold, and the next retry books the refund once."""
-        import requests
 
         order = _viva_order()
         api = FakeVivaApi(captured=100.0)
@@ -465,7 +465,6 @@ class TestWhatTheProviderAnswers:
         )
 
     def test_the_viva_provider_itself_reports_that_outcome_as_unknown(self):
-        from order.payments.payment import VivaWalletPaymentProvider
 
         body = {**CANCEL_SUCCESS, "TransactionId": None}
 
@@ -481,7 +480,6 @@ class TestWhatTheProviderAnswers:
 def _oauth_only():
     """A store whose Viva settings hold the OAuth pair alone: it was paid
     through it while the offer needed only that pair."""
-    from tests.utils.viva import CREDENTIALS
 
     return mock.patch(
         "tenant.credentials.viva_wallet_credentials",
@@ -519,9 +517,6 @@ class TestOnlyARequestThatMayHaveReachedVivaIsUnknown:
         assert "Merchant ID and API Key are missing" in note
 
     def test_a_connection_never_made_is_a_refusal(self):
-        import requests
-
-        from order.payments.payment import VivaWalletPaymentProvider
 
         with (
             FakeVivaApi(captured=100.0),
@@ -536,9 +531,6 @@ class TestOnlyARequestThatMayHaveReachedVivaIsUnknown:
         assert response["not_sent"] is True
 
     def test_an_answer_that_never_came_stays_unknown(self):
-        import requests
-
-        from order.payments.payment import VivaWalletPaymentProvider
 
         with (
             FakeVivaApi(captured=100.0),
@@ -552,7 +544,6 @@ class TestOnlyARequestThatMayHaveReachedVivaIsUnknown:
         assert response["outcome_unknown"] is True
 
     def test_the_refund_lookup_without_the_basic_pair_sends_nothing(self):
-        from order.payments.payment import VivaWalletPaymentProvider
 
         order = _viva_order()
         order.metadata = {"viva_order_codes": ["1111"]}

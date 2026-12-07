@@ -15,12 +15,19 @@ from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
 from core.utils.json_paths import drop_paths, pick_paths
 from core.utils.redaction import redact, redaction_texts
+from order.enum.document_type import OrderDocumentTypeEnum
+from order.enum.status import OrderStatus
+from order.models.history import OrderHistory
+from order.models.order import Order
+from order.models.payment_transaction import PaymentTransaction
+from order.models.refund_attempt import RefundAttempt
+from order.models.stock_log import StockLog
 from shipping.interfaces import registered_providers
 
 logger = logging.getLogger(__name__)
@@ -35,8 +42,6 @@ def keeps_billing() -> Q:
     which staff issue by hand from those fields. Any other order has no
     document that needs them (a retail receipt keeps its own
     ``buyer_snapshot``)."""
-    from order.enum.document_type import OrderDocumentTypeEnum
-    from order.enum.status import OrderStatus
 
     return (
         Q(timologio_invoice_mark__isnull=False)
@@ -51,7 +56,6 @@ def keeps_billing() -> Q:
 def export_order(order: Any) -> dict[str, Any]:
     """The personal part of *order* in a data export: every field in
     ``PERSONAL_FIELDS`` and the ``PERSONAL_METADATA`` it holds."""
-    from order.models.order import Order
 
     return {
         **{field: getattr(order, field) for field in Order.PERSONAL_FIELDS},
@@ -82,7 +86,6 @@ def erase_orders(
     read first, while the order holds them: the copies in free text are
     found by them.
     """
-    from order.models.order import Order
 
     if not order_ids:
         return {"orders_anonymised": 0, "carrier_pii_scrubbed": 0}
@@ -113,7 +116,6 @@ def _clear_and_stamp(order_ids: list[int]) -> None:
     an invoice needs them (:func:`keeps_billing`), ``PERSONAL_METADATA``
     dropped, and the ``personal_data_erased_at`` stamp the daily sweep
     reads."""
-    from order.models.order import Order
 
     orders = Order.objects.all_with_deleted().filter(id__in=order_ids)
     orders.exclude(keeps_billing()).update(
@@ -169,7 +171,6 @@ def erase_late_carrier_data() -> dict[str, int]:
     written since then, so the sweep's cost follows what they wrote, not
     how many orders were ever erased.
     """
-    from order.models.order import Order
 
     since = timezone.now() - timedelta(
         days=settings.ERASURE_CARRIER_SWEEP_LOOKBACK_DAYS
@@ -217,9 +218,6 @@ def finish_earlier_erasures() -> tuple[int, int]:
     (``order_email_search_ix``). A soft-deleted order that erasure skipped
     was unlinked from its account with its data and cannot be told apart
     from a guest's."""
-    from django.db import transaction
-
-    from order.models.order import Order
 
     pending = (
         Order.objects.all_with_deleted()
@@ -259,7 +257,6 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
     """Each order's email, name, phone (also its national ten digits, as a
     carrier or a note writes it) and typed cancel reason, the texts its
     copies are found by."""
-    from order.models.order import Order
 
     values: dict[int, list[str]] = {}
     for order_id, email, first, last, phone, reason in (
@@ -294,10 +291,6 @@ def _erase_copies(values: dict[int, list[str]], *, emails: bool = False) -> int:
     own records; the order's own are its ``PERSONAL_FIELDS`` and
     ``PERSONAL_METADATA``. With *emails*, every email address in them goes
     too, for an order whose buyer's address is already gone."""
-    from order.models.history import OrderHistory
-    from order.models.payment_transaction import PaymentTransaction
-    from order.models.refund_attempt import RefundAttempt
-    from order.models.stock_log import StockLog
 
     changed = 0
     for model, columns in (

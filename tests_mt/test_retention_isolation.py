@@ -17,6 +17,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 from django_tenants.utils import schema_context, tenant_context
 from extra_settings.models import Setting
+from knox.models import AuthToken
 
 from core.retention import purge_expired_auth_tokens
 from core.tasks import (
@@ -110,8 +111,6 @@ def test_the_sessions_sweep_runs_in_public_where_knox_has_no_table():
 
 
 def test_the_sessions_sweep_deletes_a_stores_expired_tokens(mt_tenant):
-    from knox.models import AuthToken
-
     with tenant_context(mt_tenant):
         user = UserAccountFactory()
         token, _ = AuthToken.objects.create(user=user)

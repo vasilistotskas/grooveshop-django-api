@@ -25,6 +25,8 @@ from django.urls import (
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from tenant.models import TenantDomain
+
 pytestmark = pytest.mark.django_db
 
 PLATFORM_DOMAIN = "platform-routes-mt.test"
@@ -41,8 +43,6 @@ DELIBERATE_500 = {
 
 @pytest.fixture
 def platform_client(mt_public_tenant):
-    from tenant.models import TenantDomain
-
     with schema_context(get_public_schema_name()):
         TenantDomain.objects.get_or_create(
             domain=PLATFORM_DOMAIN,

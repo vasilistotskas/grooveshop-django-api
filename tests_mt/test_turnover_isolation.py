@@ -15,7 +15,12 @@ import pytest
 from django_tenants.utils import schema_context
 from djmoney.money import Money
 
-from order.reporting.turnover import figures
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.order import OrderFactory
+from order.reporting.turnover import figures, first_year
+from product.factories.product import ProductFactory
+from tests.utils.turnover import snapshot_sale
+from vat.factories import VatFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -24,12 +29,6 @@ YEAR = 2026
 
 @pytest.fixture
 def sale(mt_tenant):
-    from order.enum.status import OrderStatus, PaymentStatus
-    from order.factories.order import OrderFactory
-    from product.factories.product import ProductFactory
-    from tests.utils.turnover import snapshot_sale
-    from vat.factories import VatFactory
-
     with schema_context(mt_tenant.schema_name):
         order = OrderFactory.create(
             num_order_items=0,
@@ -65,8 +64,6 @@ def test_a_sale_is_in_its_own_stores_figures(mt_tenant, sale):
 
 
 def test_a_sale_is_not_in_another_stores_figures(mt_tenant, mt_tenant_b, sale):
-    from order.reporting.turnover import first_year
-
     with schema_context(mt_tenant_b.schema_name):
         [year] = figures(date(YEAR, 1, 1), date(YEAR, 12, 31), None)
         assert first_year() is None

@@ -29,11 +29,14 @@ from unittest import mock
 
 import pytest
 from django.conf import settings
+from django.core.management import call_command
+from django.db import connection
 from django_tenants.management.commands.migrate_schemas import (
     MigrateSchemasCommand as _MigrateSchemasCommand,
 )
-from django_tenants.utils import get_public_schema_name
+from django_tenants.utils import get_public_schema_name, schema_exists
 
+from tenant.models import Tenant, TenantDomain
 from tests.db_lifecycle import django_db_keepdb  # noqa: F401
 from tests.utils.emails import catalogue, probe_templates  # noqa: F401
 from tests.utils.mock_leaks import (  # noqa: F401
@@ -90,8 +93,6 @@ def _connection_back_to_public():
     own schema", depending only on the order the files run in.
     """
     yield
-    from django.db import connection
-
     connection.set_schema_to_public()
 
 
@@ -160,12 +161,6 @@ def mt_store_schemas(django_db_setup, django_db_blocker):
     With ``--reuse-db`` the schemas exist already and the same call
     applies only the migrations added since.
     """
-    from django.core.management import call_command
-    from django.db import connection
-    from django_tenants.utils import schema_exists
-
-    from tenant.models import Tenant, TenantDomain
-
     with django_db_blocker.unblock():
         connection.set_schema_to_public()
         tenants = {}
@@ -238,10 +233,6 @@ def mt_public_tenant(django_db_setup, django_db_blocker):
     py``'s ``_ensure_public_tenant_row`` helper.
     """
     with django_db_blocker.unblock():
-        from django_tenants.utils import get_public_schema_name
-
-        from tenant.models import Tenant
-
         public_schema = get_public_schema_name()
         tenant = Tenant.objects.filter(schema_name=public_schema).first()
         if tenant is None:

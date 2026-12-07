@@ -15,15 +15,22 @@ from django.db.models import ProtectedError
 from django.test import RequestFactory
 from django_tenants.utils import schema_context
 
+from admin.platform_site import platform_admin_site
+from country.models import Country
+from order.factories.order import OrderFactory
+from pay_way.factories import PayWayShippingExclusionFactory
+from region.models import Region
+from shipping.factories import ShippingZoneFactory
 from tenant.deletion import delete_public
+from tenant.models import Tenant
 from tenant.reference_guard import references_to
+from user.factories.account import UserAccountFactory
+from user.factories.address import UserAddressFactory
 
 pytestmark = pytest.mark.django_db
 
 
 def _public_country(alpha_2: str):
-    from country.models import Country
-
     with schema_context("public"):
         country, _ = Country.objects.get_or_create(
             alpha_2=alpha_2,
@@ -33,8 +40,6 @@ def _public_country(alpha_2: str):
 
 
 def _public_region(country, alpha: str):
-    from region.models import Region
-
     with schema_context("public"):
         region, _ = Region.objects.get_or_create(
             alpha=alpha, country=country, defaults={"sort_order": 0}
@@ -43,26 +48,18 @@ def _public_region(country, alpha: str):
 
 
 def _make_order(country, region):
-    from order.factories.order import OrderFactory
-
     return OrderFactory(country=country, region=region, num_order_items=0)
 
 
 def _make_address(country, region):
-    from user.factories.address import UserAddressFactory
-
     return UserAddressFactory(country=country, region=region)
 
 
 def _make_zone(country, region):
-    from shipping.factories import ShippingZoneFactory
-
     return ShippingZoneFactory(country=country)
 
 
 def _make_exclusion(country, region):
-    from pay_way.factories import PayWayShippingExclusionFactory
-
     return PayWayShippingExclusionFactory(country=country)
 
 
@@ -82,8 +79,6 @@ COUNTRY_REFERENCES = {
 
 @pytest.fixture
 def country():
-    from country.models import Country
-
     country = _public_country("ZY")
     yield country
     with schema_context("public"):
@@ -91,16 +86,12 @@ def country():
 
 
 def _platform_request():
-    from user.factories.account import UserAccountFactory
-
     request = RequestFactory().get("/admin/")
     request.user = UserAccountFactory(is_staff=True, is_superuser=True)
     return request
 
 
 def _platform_admin(model):
-    from admin.platform_site import platform_admin_site
-
     return platform_admin_site._registry[model]
 
 
@@ -108,8 +99,6 @@ def _platform_admin(model):
 def test_a_country_a_store_uses_is_refused_and_names_the_store(
     mt_tenant, country, kind
 ):
-    from country.models import Country
-
     with schema_context(mt_tenant.schema_name):
         reference = COUNTRY_REFERENCES[kind](country, None)
 
@@ -130,8 +119,6 @@ def test_a_country_a_store_uses_is_refused_and_names_the_store(
 def test_a_region_a_store_uses_refuses_its_region_and_its_country(
     mt_tenant, country
 ):
-    from region.models import Region
-
     region = _public_region(country, "ZR")
     with schema_context(mt_tenant.schema_name):
         address = _make_address(None, region)
@@ -149,8 +136,6 @@ def test_a_region_a_store_uses_refuses_its_region_and_its_country(
 
 
 def test_a_region_a_shipping_zone_covers_refuses_its_region(mt_tenant, country):
-    from shipping.factories import ShippingZoneFactory
-
     region = _public_region(country, "ZQ")
     with schema_context(mt_tenant.schema_name):
         zone = ShippingZoneFactory(country=country, regions=[region])
@@ -166,8 +151,6 @@ def test_another_stores_use_refuses_a_delete_issued_from_this_store(
 ):
     """The backstop: deleting from inside store B's schema would null
     B's own rows and leave store A pointing at a vanished country."""
-    from country.models import Country
-
     with schema_context(mt_tenant.schema_name):
         order = _make_order(country, None)
     try:
@@ -187,8 +170,6 @@ def test_a_country_nobody_uses_is_deleted_from_the_platform_admin(
     """Skipping store-only tables is safe because no store uses it. Before
     the guard, even this failed: the stock collector queried
     ``shipping_shippingrate`` in the public schema."""
-    from country.models import Country
-
     model_admin = _platform_admin(Country)
     *_, protected = model_admin.get_deleted_objects(
         [country], _platform_request()
@@ -202,8 +183,6 @@ def test_a_country_nobody_uses_is_deleted_from_the_platform_admin(
 
 def test_a_store_whose_schema_is_gone_cannot_block_a_delete(mt_tenant, country):
     """An offboarded store keeps its row for a while; it holds nothing."""
-    from tenant.models import Tenant
-
     ghost = Tenant(
         schema_name="mt_ghost_store",
         name="Ghost",
@@ -221,8 +200,6 @@ def test_a_store_whose_schema_is_gone_cannot_block_a_delete(mt_tenant, country):
 
 
 def test_a_store_host_cannot_delete_reference_data(mt_tenant, country):
-    from country.models import Country
-
     model_admin = django_admin.site._registry[Country]
     request = _platform_request()
     request.tenant = mt_tenant

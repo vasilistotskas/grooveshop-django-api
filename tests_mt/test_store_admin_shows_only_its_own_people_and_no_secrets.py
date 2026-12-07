@@ -8,14 +8,20 @@ only this lane sees what a store Admin's browser is served.
 
 from __future__ import annotations
 
+from html import unescape
+
 import pytest
+from django.db import models
 from django.urls import reverse
+from django.utils import translation
+from django.utils.translation import gettext
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, UserTenantMembership
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -30,7 +36,6 @@ SECRETS = {
 
 
 def _staff(email: str, **extra):
-    from user.models import UserAccount
 
     with schema_context(get_public_schema_name()):
         user, _created = UserAccount.objects.get_or_create(
@@ -191,7 +196,6 @@ def test_the_team_list_names_the_platform_account_not_a_shopper(
     client_, store_admin, mt_tenant
 ):
     """The same id in the store's own user table is a different person."""
-    from user.models import UserAccount
 
     with schema_context(mt_tenant.schema_name):
         UserAccount.objects.filter(pk=store_admin.pk).delete()
@@ -217,7 +221,6 @@ def test_the_team_list_names_the_platform_account_not_a_shopper(
 
 
 def test_the_role_choice_starts_empty_and_has_no_retired_role(client_):
-    from html import unescape
 
     response = client_.get(_add_url())
 
@@ -233,8 +236,6 @@ def test_the_role_choice_starts_empty_and_has_no_retired_role(client_):
 
 def _last_owner_message() -> str:
     """The refusal, in the language the store's admin is served in."""
-    from django.utils import translation
-    from django.utils.translation import gettext
 
     with translation.override("el"):
         return gettext("A store must keep at least one active owner.")
@@ -242,7 +243,6 @@ def _last_owner_message() -> str:
 
 def _force_delete(queryset):
     """Teardown only: the plain queryset delete, past the last-owner rule."""
-    from django.db import models
 
     models.QuerySet.delete(queryset)
 

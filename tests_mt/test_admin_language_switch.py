@@ -26,6 +26,7 @@ from django_tenants.utils import get_public_schema_name, schema_context
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import TenantDomain, UserTenantMembership
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -37,8 +38,6 @@ OTHER = next(code for code, _ in settings.LANGUAGES if code != DEFAULT)
 
 @pytest.fixture
 def platform_client(mt_public_tenant):
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         TenantDomain.objects.get_or_create(
             domain=PLATFORM_DOMAIN,
@@ -59,8 +58,6 @@ def platform_client(mt_public_tenant):
 
 @pytest.fixture
 def store_client(mt_tenant):
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         user, _created = UserAccount.objects.get_or_create(
             email="mt-store-lang-admin@example.com",

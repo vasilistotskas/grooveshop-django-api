@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
+from cart.models import Cart
+from order.models.order import Order
 from order.payments.cart_clear import lock_cart_for_order_id
-
-if TYPE_CHECKING:
-    from cart.models import Cart
-    from order.models.order import Order
 
 
 def locked_cart(order: Order) -> Cart | None:

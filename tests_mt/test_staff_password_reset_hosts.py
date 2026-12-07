@@ -29,7 +29,11 @@ from django_tenants.utils import (
     tenant_context,
 )
 
+from admin import password_reset
+from tenant.enum import TenantMembershipRole
+from tenant.models import Tenant, TenantDomain, UserTenantMembership
 from tests_mt.conftest import MT_TENANT_DOMAIN
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -41,9 +45,6 @@ LINK = re.compile(r"https?://\S+/admin/reset/\S+")
 
 @pytest.fixture(autouse=True)
 def _fresh_state(monkeypatch):
-    from admin import password_reset
-    from tenant.models import Tenant
-
     cache.clear()
 
     def run_like_a_worker(task, args=None, kwargs=None, **options):
@@ -71,8 +72,6 @@ def _fresh_state(monkeypatch):
 
 
 def _account(email, **kwargs):
-    from user.models import UserAccount
-
     kwargs.setdefault("is_staff", True)
     with schema_context(get_public_schema_name()):
         return UserAccount.objects.create_user(
@@ -84,8 +83,6 @@ def _account(email, **kwargs):
 
 
 def _member(user, tenant, role, **kwargs):
-    from tenant.models import UserTenantMembership
-
     with schema_context(get_public_schema_name()):
         return UserTenantMembership.objects.create(
             user=user, tenant=tenant, role=role, is_active=True, **kwargs
@@ -99,8 +96,6 @@ def store(mt_tenant):
 
 @pytest.fixture
 def platform(mt_public_tenant):
-    from tenant.models import TenantDomain
-
     with schema_context(get_public_schema_name()):
         TenantDomain.objects.get_or_create(
             domain=PLATFORM_DOMAIN,
@@ -134,8 +129,6 @@ def _choose_password(client, link):
 
 
 def _public_password_is_new(email) -> bool:
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         return UserAccount.objects.get(email=email).check_password(NEW_PASSWORD)
 
@@ -144,8 +137,6 @@ class TestOnAStoreHost:
     def test_store_staff_get_a_link_on_the_stores_own_domain(
         self, store, mt_tenant
     ):
-        from tenant.enum import TenantMembershipRole
-
         user = _account("mt-reset-store-staff@example.com")
         _member(user, mt_tenant, TenantMembershipRole.STAFF)
 
@@ -165,8 +156,6 @@ class TestOnAStoreHost:
     def test_the_link_saves_the_password_to_the_public_account(
         self, store, mt_tenant
     ):
-        from tenant.enum import TenantMembershipRole
-
         user = _account("mt-reset-store-save@example.com")
         _member(user, mt_tenant, TenantMembershipRole.STAFF)
         _store_ask(store, user.email)
@@ -192,8 +181,6 @@ class TestOnAStoreHost:
     def test_staff_who_cannot_open_this_store_are_not_mailed(
         self, store, mt_tenant, membership
     ):
-        from tenant.enum import TenantMembershipRole
-
         user = _account(f"mt-reset-{membership}@example.com")
         if membership == "inactive":
             row = _member(user, mt_tenant, TenantMembershipRole.STAFF)
@@ -210,8 +197,6 @@ class TestOnAStoreHost:
         self, store, mt_tenant
     ):
         """The lookup is the public table, not the store's shoppers."""
-        from user.models import UserAccount
-
         with schema_context(mt_tenant.schema_name):
             UserAccount.objects.create_user(
                 email="mt-reset-shopper@example.com",
@@ -275,8 +260,6 @@ class TestOnThePlatformHost:
     def test_store_staff_are_not_mailed_on_the_platform_host(
         self, platform, mt_tenant
     ):
-        from tenant.enum import TenantMembershipRole
-
         user = _account("mt-reset-platform-staff@example.com")
         _member(user, mt_tenant, TenantMembershipRole.OWNER)
 

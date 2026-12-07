@@ -24,14 +24,15 @@ from django.db import transaction
 from django.db.utils import ProgrammingError
 from django_tenants.utils import schema_context
 
+from country.models import Country
+from product.factories.product import ProductFactory
+from product.models.product import Product
+
 
 @pytest.mark.django_db
 def test_product_written_in_tenant_schema_is_unreachable_from_public(
     mt_tenant,
 ):
-    from product.factories.product import ProductFactory
-    from product.models.product import Product
-
     with schema_context(mt_tenant.schema_name):
         product = ProductFactory()
         product_id = product.id
@@ -58,8 +59,6 @@ def test_shared_reference_data_falls_through_to_public_from_a_tenant(
     reachable from inside a tenant schema via the search_path
     fallback — by design, since it is meant to be shared platform-wide,
     not per-tenant isolated."""
-    from country.models import Country
-
     with schema_context("public"):
         Country.objects.get_or_create(
             alpha_2="ZZ",

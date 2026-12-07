@@ -2,19 +2,31 @@ import functools
 import logging
 import os
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
+import meilisearch
 import pytest
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.core.cache import caches
-from django.db import DEFAULT_DB_ALIAS, connection, connections
+from django.core.cache.backends.dummy import DummyCache
+from django.db import DEFAULT_DB_ALIAS, connection, connections, transaction
 from django.test import TestCase, TransactionTestCase
+from django.utils import translation
 from django_tenants.utils import get_public_schema_name
 from hypothesis import HealthCheck
 from hypothesis import settings as hypothesis_settings
+from meilisearch import _httprequests
+from meilisearch.errors import MeilisearchCommunicationError
 from pytest_django.fixtures import validate_django_db
 from redis.exceptions import ConnectionError as RedisConnectionError
 
+import order.payments.payment_events as payment_events_module
+from emails import send
+from meili import _client as meili_client_module
+from meili.models import IndexMixin
+from meili.tasks import sync_meilisearch_indexes
+from shipping_acs.factories import AcsStationFactory
 from tests.db_lifecycle import django_db_keepdb  # noqa: F401
 from tests.response_contract import (  # noqa: F401
     known_schema_drifts,
@@ -24,9 +36,15 @@ from tests.response_contract import (  # noqa: F401
     pytest_testnodedown,
     responses_match_the_schema,
 )
+from tests.utils.legal import publish_checkout_legal_documents
 from tests.utils.mock_leaks import (  # noqa: F401
     pytest_runtest_setup,
     pytest_runtest_teardown,
+)
+from tests.utils.openapi import (
+    openapi_document,
+    response_schema,
+    validate_against,
 )
 
 # The logger Django reports a failed robust ``on_commit`` callback to.
@@ -115,9 +133,7 @@ settings.MIDDLEWARE = [
 # to rebuild against the test settings instead of the production
 # Redis-backed registry the tests assume.
 def _dummy_extra_settings_cache():
-    from django.core.cache.backends.dummy import DummyCache as _DummyCache
-
-    return _DummyCache("extra-settings-dummy", {})
+    return DummyCache("extra-settings-dummy", {})
 
 
 import extra_settings.cache as _extra_settings_cache  # noqa: E402
@@ -279,10 +295,7 @@ def is_meilisearch_available():
     reads ``MEILI_HOST``, which CI sets correctly.
     """
     try:
-        import meilisearch
-        from django.conf import settings as django_settings
-
-        config = django_settings.MEILISEARCH
+        config = settings.MEILISEARCH
         scheme = "https" if config.get("HTTPS") else "http"
         host = f"{scheme}://{config['HOST']}:{config['PORT']}"
         # No API key: ``/health`` is a public route (verified against a
@@ -368,9 +381,6 @@ def _queued_search_syncs_do_not_run(monkeypatch):
     on_commit callbacks run at once and Celery eager. A test that means the
     sync patches it itself.
     """
-    from unittest.mock import MagicMock
-
-    from meili.tasks import sync_meilisearch_indexes
 
     monkeypatch.setattr(sync_meilisearch_indexes, "apply_async", MagicMock())
 
@@ -416,7 +426,6 @@ def _assert_english_locale_if_marked(request):
     Pinning the default makes unmarked tests deterministic and surfaces any
     English-asserting test that is missing the ``assert_english`` marker.
     """
-    from django.utils import translation
 
     language = (
         "en"
@@ -522,8 +531,6 @@ def _run_transaction_on_commit_immediately(request, monkeypatch):
     if _is_transactional(request):
         return
 
-    from django.db import transaction as _tx
-
     def _immediate(func, using=None, robust=False):
         if not robust:
             func()
@@ -535,7 +542,7 @@ def _run_transaction_on_commit_immediately(request, monkeypatch):
                 "Error calling %s in on_commit().", func.__qualname__
             )
 
-    monkeypatch.setattr(_tx, "on_commit", _immediate)
+    monkeypatch.setattr(transaction, "on_commit", _immediate)
 
 
 @pytest.fixture(autouse=True)
@@ -585,7 +592,6 @@ def _reset_payment_events_redis_client():
     ``patch('redis.Redis')`` mocks aren't bypassed by a stale instance
     saved by an earlier test in the same process.
     """
-    import order.payments.payment_events as payment_events_module
 
     payment_events_module._redis_client = None
     yield
@@ -610,9 +616,6 @@ def _tests_run_as_one_store(monkeypatch):
     ``tenant.membership.bound_tenant`` itself. Real per-store binding is
     ``tests_mt``'s job.
     """
-    from emails import send
-    from tenant.models import Tenant
-
     bound = send.bound_tenant
     default_store = SimpleNamespace(
         schema_name="default_test_store", cache_generation=0
@@ -620,7 +623,7 @@ def _tests_run_as_one_store(monkeypatch):
 
     def bound_or_default():
         tenant = bound()
-        return tenant if isinstance(tenant, Tenant) else default_store
+        return tenant if isinstance(tenant, _Tenant) else default_store
 
     monkeypatch.setattr(send, "bound_tenant", bound_or_default)
 
@@ -717,7 +720,6 @@ def acs_locker_station(db):
     true only while the nightly sync has left such a row behind, so a
     test that expects ACS locker pickup to be offered asks for this.
     """
-    from shipping_acs.factories import AcsStationFactory
 
     return AcsStationFactory(country_code="GR")
 
@@ -800,14 +802,9 @@ def _widen_meilisearch_timeout():
     value on ``config.timeout``. Verified by probe: settings said 60
     while ``client.settings.timeout`` was still 10.
     """
-    try:
-        from meili._client import client as meili_client
-    except Exception:  # pragma: no cover - meili not importable
-        yield
-        return
-
     _retry_meili_connection_errors()
 
+    meili_client = meili_client_module.client
     targets = [meili_client, getattr(meili_client, "client", None)]
     targets.append(getattr(meili_client, "search_client", None))
     for obj in targets:
@@ -848,8 +845,6 @@ def provision_meilisearch_indexes(attempts: int = 3) -> None:
     sent. ``flush_tasks`` clears the failed task off the process-wide
     client first, or the retry would re-await it and re-raise.
     """
-    from meili._client import client as meili_client
-    from meili.models import IndexMixin
 
     for model in IndexMixin.__subclasses__():
         for remaining in range(attempts - 1, -1, -1):
@@ -857,7 +852,7 @@ def provision_meilisearch_indexes(attempts: int = 3) -> None:
                 model.update_meili_settings()
                 break
             except Exception:
-                meili_client.flush_tasks()
+                meili_client_module.client.flush_tasks()
                 if remaining == 0:
                     raise
 
@@ -867,8 +862,6 @@ def openapi_schema() -> dict:
     """The OpenAPI document ``manage.py spectacular`` writes, built once per
     worker (``tests.utils.openapi.openapi_document``). Read it, never
     mutate it."""
-    from tests.utils.openapi import openapi_document
-
     return openapi_document()
 
 
@@ -901,8 +894,6 @@ def _retry_meili_connection_errors(attempts: int = 3) -> None:
     complete, so replaying it cannot double-apply anything. Timeouts are
     deliberately NOT retried: there the server may already have acted.
     """
-    from meilisearch import _httprequests
-    from meilisearch.errors import MeilisearchCommunicationError
 
     original = _httprequests.HttpRequests.send_request
     if getattr(original, "_retry_wrapped", False):
@@ -927,8 +918,6 @@ def checkout_legal_documents(db):
     language, as every store that takes orders has them. A checkout test
     that creates an order needs them
     (``tests/utils/legal.py``)."""
-    from tests.utils.legal import publish_checkout_legal_documents
-
     return publish_checkout_legal_documents()
 
 
@@ -942,7 +931,6 @@ def documented(openapi_schema):
     such (``nullable``, a boolean ``exclusiveMaximum``), which a plain
     JSON Schema validator misreads on every decimal and nullable field.
     """
-    from tests.utils.openapi import response_schema, validate_against
 
     def check(response, path, method):
         declared = response_schema(

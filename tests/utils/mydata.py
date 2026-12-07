@@ -23,6 +23,10 @@ from xml.etree.ElementTree import fromstring
 from extra_settings.models import Setting
 
 from order.accounting.mydata.config import MyDataConfig
+from order.accounting.mydata.exceptions import MyDataTransportError
+from order.enum.document_type import OrderDocumentTypeEnum
+from order.enum.status import OrderStatus
+from order.models.invoice import MyDataStatus
 
 AADE_NS = "{http://www.aade.gr/myDATA/invoice/v1.0}"
 #: The seller VAT the store issues under (``INVOICE_SELLER_VAT_ID``).
@@ -95,8 +99,6 @@ def issuable(order):
     Written with ``update()``: shipping it through the state machine would
     signal ``order_shipped``, which dispatches the issuing task itself.
     """
-    from order.enum.document_type import OrderDocumentTypeEnum
-    from order.enum.status import OrderStatus
 
     type(order).objects.filter(pk=order.pk).update(
         document_type=OrderDocumentTypeEnum.RECEIPT.value,
@@ -111,7 +113,6 @@ def registered(invoice):
     """``invoice`` as AADE registered it (CONFIRMED, with a MARK): the one
     state in which a receipt reaches the customer
     (``Invoice.is_deliverable``)."""
-    from order.models.invoice import MyDataStatus
 
     type(invoice).objects.filter(pk=invoice.pk).update(
         mydata_status=MyDataStatus.CONFIRMED,
@@ -218,7 +219,6 @@ class FakeAade:
         ).encode()
 
     def _cancel(self, mark: int, entity_vat_number: str | None = None) -> bytes:
-        from order.accounting.mydata.exceptions import MyDataTransportError
 
         if mark in self.cancellations:
             return (

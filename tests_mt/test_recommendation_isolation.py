@@ -17,7 +17,9 @@ from django.db import transaction
 from django.db.utils import ProgrammingError
 from django_tenants.utils import schema_context
 
-from recommendation.context import _CACHE_KEY
+from recommendation.context import _CACHE_KEY, tenant_context
+from recommendation.models import RecommendationSlot
+from recommendation.presets import seed_recommendation_slots
 
 
 @pytest.fixture(autouse=True)
@@ -30,9 +32,6 @@ def _cleanup_context_key(mt_tenant):
 
 @pytest.mark.django_db
 def test_slots_are_schema_local(mt_tenant):
-    from recommendation.models import RecommendationSlot
-    from recommendation.presets import seed_recommendation_slots
-
     with schema_context(mt_tenant.schema_name):
         seed_recommendation_slots(mt_tenant.vertical)
         assert RecommendationSlot.objects.exists()
@@ -47,8 +46,6 @@ def test_slots_are_schema_local(mt_tenant):
 
 @pytest.mark.django_db
 def test_tenant_context_cache_is_schema_scoped(mt_tenant):
-    from recommendation.context import tenant_context
-
     with schema_context(mt_tenant.schema_name):
         tenant_context()
         assert cache.get(_CACHE_KEY) is not None

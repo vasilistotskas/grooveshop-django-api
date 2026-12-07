@@ -21,6 +21,8 @@ from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from tenant.models import TenantDomain
+
 pytestmark = pytest.mark.django_db
 
 PLATFORM_DOMAIN = "platform-staff-pages-mt.test"
@@ -44,8 +46,6 @@ def _back_to_public():
 
 @pytest.fixture
 def platform(mt_public_tenant):
-    from tenant.models import TenantDomain
-
     with schema_context(get_public_schema_name()):
         TenantDomain.objects.get_or_create(
             domain=PLATFORM_DOMAIN,

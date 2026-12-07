@@ -17,6 +17,7 @@ from django_tenants.utils import get_public_schema_name, schema_context
 from admin import staff_mfa
 from tenant.auth_backends import PlatformStaffBackend
 from tenant.staff_login_limits import StaffLoginLocked
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -31,8 +32,6 @@ def _fresh_counters():
 
 
 def _staff():
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         return UserAccount.objects.create_user(
             email="platform-wide-limits@example.com",

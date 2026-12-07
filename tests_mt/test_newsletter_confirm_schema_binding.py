@@ -16,10 +16,10 @@ from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import schema_context
 
+from user.models.subscription import SubscriptionTopic, UserSubscription
+
 
 def _pending_row(tenant, slug):
-    from user.models.subscription import SubscriptionTopic, UserSubscription
-
     with schema_context(tenant.schema_name):
         topic = SubscriptionTopic.objects.create(
             slug=slug,
@@ -40,8 +40,6 @@ def _status(tenant, row):
 
 @pytest.mark.django_db
 def test_another_tenants_valid_token_is_unknown_here(mt_tenant, mt_tenant_b):
-    from user.models.subscription import UserSubscription
-
     topic_b, row_b = _pending_row(mt_tenant_b, "mt-b-newsletter")
     url = reverse(
         "user-subscription-confirm-by-token", args=[row_b.confirmation_token]

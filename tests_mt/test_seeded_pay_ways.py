@@ -21,6 +21,7 @@ from django_tenants.utils import schema_context
 from order.payments.payment import get_payment_provider
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
+from pay_way.models import PayWay
 
 # provider_code -> (active, settlement). Only cash on delivery ships
 # usable: the online providers' credentials live on the Tenant row and are
@@ -34,8 +35,6 @@ SEEDED = {
 
 
 def _seeded(tenant):
-    from pay_way.models import PayWay
-
     with schema_context(tenant.schema_name):
         return list(PayWay.objects.filter(provider_code__in=SEEDED))
 

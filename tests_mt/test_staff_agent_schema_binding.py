@@ -26,6 +26,7 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
+from allauth.idp.oidc.models import Client, Token
 from django.test import Client as HttpClient
 from django.test import override_settings
 from django.urls import reverse
@@ -36,6 +37,10 @@ from django_tenants.utils import (
     schema_context,
     tenant_context,
 )
+
+from tenant.models import TenantDomain, UserTenantMembership
+from tests.utils.store_settings import switch_store_settings
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -56,8 +61,6 @@ STAFF_ENDPOINTS = (
 
 def _allow(tenant, on: bool = True) -> None:
     """The store's own switch for its team's AI apps (off by default)."""
-    from tests.utils.store_settings import switch_store_settings
-
     with tenant_context(tenant):
         switch_store_settings(STAFF_AI_ACCESS_ENABLED=on)
 
@@ -74,9 +77,6 @@ def _resource(tenant) -> str:
 
 
 def _staff_member(email: str, tenant, role: str):
-    from tenant.models import UserTenantMembership
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         user = UserAccount.objects.create_user(
             email=email, password=PASSWORD, is_staff=True
@@ -89,9 +89,6 @@ def _staff_member(email: str, tenant, role: str):
 
 def _join_team(email: str, tenant, role: str = "staff") -> None:
     """Put an existing staff member on another store's team too."""
-    from tenant.models import UserTenantMembership
-    from user.models import UserAccount
-
     with schema_context(get_public_schema_name()):
         UserTenantMembership.objects.create(
             user=UserAccount.objects.get(email=email),
@@ -103,8 +100,6 @@ def _join_team(email: str, tenant, role: str = "staff") -> None:
 
 def _mint(user, *, resource: str | None, scopes: list[str]) -> str:
     """An access token in the schema the connection is bound to."""
-    from allauth.idp.oidc.models import Client, Token
-
     client = Client.objects.create(name="Staff test agent")
     client.set_scopes(scopes)
     client.save()
@@ -161,8 +156,6 @@ def test_a_staff_token_from_public_reads_its_store(mt_tenant):
 def test_a_customer_token_never_opens_a_staff_tool(mt_tenant):
     """Even bound to the staff resource and holding every staff scope: it
     sits in the store's schema, where staff tokens are never looked up."""
-    from user.models import UserAccount
-
     with tenant_context(mt_tenant):
         customer = UserAccount.objects.create_user(
             email="mt-staff-customer@example.com", password=PASSWORD
@@ -186,8 +179,6 @@ def test_a_staff_token_never_opens_the_shopper_surface(mt_tenant):
 
 def test_a_token_connected_to_another_store_is_refused(mt_tenant, mt_tenant_b):
     """Staff of both stores, token connected to B, presented at A."""
-    from tenant.models import UserTenantMembership
-
     member = _staff_member("mt-staff-two@example.com", mt_tenant_b, "owner")
     with schema_context(get_public_schema_name()):
         UserTenantMembership.objects.create(
@@ -209,8 +200,6 @@ def test_staff_of_another_store_is_refused(mt_tenant, mt_tenant_b):
 
 
 def test_leaving_the_team_ends_access_at_the_next_call(mt_tenant):
-    from tenant.models import UserTenantMembership
-
     staff = _staff_member("mt-staff-leaver@example.com", mt_tenant, "staff")
     token = _staff_token(staff, mt_tenant, ALL_READ)
     assert _get(mt_tenant, "agent-staff-orders", token).status_code == 200
@@ -250,8 +239,6 @@ def test_the_connect_host_serves_the_staff_issuer_and_nothing_else(
 
 
 def test_the_platform_host_serves_no_issuer(mt_public_tenant):
-    from tenant.models import TenantDomain
-
     with schema_context(get_public_schema_name()):
         TenantDomain.objects.create(
             domain="platform.test", tenant=mt_public_tenant, is_primary=True
@@ -290,8 +277,6 @@ def _staff_client() -> str:
     """A public staff client as DCR leaves it, made directly: allauth limits
     registration per address, and only the end-to-end test needs to prove
     DCR itself."""
-    from allauth.idp.oidc.models import Client
-
     with schema_context(get_public_schema_name()):
         client = Client(name="MT staff app", type=Client.Type.PUBLIC)
         client.set_redirect_uris([REDIRECT_URI])
@@ -563,8 +548,6 @@ def test_a_refresh_without_a_resource_keeps_its_grants_store(
     """RFC 8707 leaves the resource to the client on a refresh, and some
     MCP connectors omit it there: the token is issued for the store the
     grant was connected to, as is the refresh token that replaces it."""
-    from allauth.idp.oidc.models import Token
-
     client, client_id, first = _connected(
         mt_tenant, "mt-staff-refresh-bare@example.com"
     )

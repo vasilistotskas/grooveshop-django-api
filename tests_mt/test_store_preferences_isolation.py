@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 from django_tenants.utils import schema_context
+from extra_settings.models import Setting
 
 from tenant.features import effective_preferences
 
@@ -17,8 +18,6 @@ KEY = "MOBILE_BOTTOM_NAV_ENABLED"
 
 
 def _set(enabled: bool) -> None:
-    from extra_settings.models import Setting
-
     Setting.objects.update_or_create(
         name=KEY, defaults={"value_type": "bool", "value_bool": enabled}
     )
@@ -27,8 +26,6 @@ def _set(enabled: bool) -> None:
 @pytest.fixture(autouse=True)
 def _cleanup(mt_tenant, mt_tenant_b):
     yield
-    from extra_settings.models import Setting
-
     for schema in (mt_tenant.schema_name, mt_tenant_b.schema_name, "public"):
         with schema_context(schema):
             Setting.objects.filter(name=KEY).delete()

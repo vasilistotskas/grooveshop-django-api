@@ -16,6 +16,8 @@ from unittest import mock
 
 import requests
 
+from builder.models import BuilderDocument
+
 HASH = "catalogue-hash-1"
 
 
@@ -315,8 +317,6 @@ def reviewed_now(*keys: str) -> dict[str, int]:
     of *keys* sends with a publish, schedule or share (the editor's
     ``draftRevision`` of each). A key with no document is left out, so the
     call still meets the refusal it is testing."""
-    from builder.models import BuilderDocument
-
     return dict(
         BuilderDocument.objects.filter(key__in=keys).values_list(
             "key", "draft_revision"

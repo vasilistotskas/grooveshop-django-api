@@ -147,7 +147,7 @@ settings.
 | `promotions` | `promotions_enabled` | `PROMOTIONS_ENABLED` | `src/promotion/views.py`, cart coupon actions |
 | `gift_cards` | `gift_cards_enabled` | `CATALOGUE_ENABLED`, `GIFT_CARDS_ENABLED` | `src/giftcard/views.py` (a purchase's status stays open) |
 | `wholesale` | `b2b_enabled` | `CUSTOMER_ACCOUNTS_ENABLED`, `B2B_WHOLESALE_ENABLED` | `src/b2b/views.py`; pricing through `B2BService.is_enabled` |
-| `b2b_invoicing` | | `B2B_INVOICING_ENABLED` | `src/order/serializers/order.py` (`document_type=INVOICE` is a 400, through `feature_on`) |
+| `b2b_invoicing` | | `B2B_INVOICING_ENABLED` | `src/order/checkout/billing.py` (`billing_fields`: `document_type=INVOICE` is a 400, through `feature_on`) |
 | `product_suggestions` | `recommendations_enabled` | `CATALOGUE_ENABLED`, `PRODUCT_SUGGESTIONS_ENABLED` | `src/recommendation/views.py`, `src/search/views/`; the order email, candidate rebuilds and weight learning through `recommendation.context.recommendations_active` |
 | `product_alerts` | | `CATALOGUE_ENABLED`, `PRODUCT_ALERTS_ENABLED` | `src/product/views/alert.py` |
 | `price_history` | | `PRICE_HISTORY_ENABLED` | `src/product/views/product.py` (`price_history`, `GET /product/{id}/price-history`) |

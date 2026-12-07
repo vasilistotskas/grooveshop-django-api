@@ -2313,11 +2313,20 @@ class OrderAdmin(BaseModelAdmin):
             return hx_redirect(self._order_change_url(object_id))
 
         existing = Invoice.objects.filter(order=order).first()
-        if (why := receipt_refusal(order, existing)) is not None:
+        blockers = ""
+        why = receipt_refusal(order, existing)
+        if why is None and existing is None:
+            blockers = receipt_blockers(order)
+            if not blockers:
+                # Deciding the refunds left undecided may show the order
+                # refunded in full: ask again, as generate_invoice does
+                # after it allocates.
+                why = receipt_refusal(order, existing)
+        if why is not None:
             messages.warning(request, why)
             return hx_redirect(self._order_change_url(object_id))
 
-        if existing is None and (blockers := receipt_blockers(order)):
+        if blockers:
             from order.tasks.fiscal import set_receipt_deferred
 
             set_receipt_deferred(order.id, True)

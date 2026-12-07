@@ -23,7 +23,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 import order.payments.payment_events as payment_events_module
 from emails import send
-from meili._client import client as meili_client
+from meili import _client as meili_client_module
 from meili.models import IndexMixin
 from meili.tasks import sync_meilisearch_indexes
 from shipping_acs.factories import AcsStationFactory
@@ -804,6 +804,7 @@ def _widen_meilisearch_timeout():
     """
     _retry_meili_connection_errors()
 
+    meili_client = meili_client_module.client
     targets = [meili_client, getattr(meili_client, "client", None)]
     targets.append(getattr(meili_client, "search_client", None))
     for obj in targets:
@@ -851,7 +852,7 @@ def provision_meilisearch_indexes(attempts: int = 3) -> None:
                 model.update_meili_settings()
                 break
             except Exception:
-                meili_client.flush_tasks()
+                meili_client_module.client.flush_tasks()
                 if remaining == 0:
                     raise
 

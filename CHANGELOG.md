@@ -3,6 +3,88 @@
 
 
 
+## v3.292.14 (2026-12-07)
+
+### Bug fixes
+
+* fix(order): the payment-after-cancel and payment-mismatch alerts are sent after the settlement commits, once per payment (#965) ([`50fcaca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50fcaca628dd1d0e4bd16aa4509daf7931095180))
+
+* fix(order): the payment-after-cancel and payment-mismatch alerts are sent after the settlement commits, once per payment ([`50fcaca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50fcaca628dd1d0e4bd16aa4509daf7931095180))
+
+* fix(order): payment alerts send once through the delivery record, and the payment-without-order claim survives a killed worker
+
+The payment-after-cancel and payment-mismatch alert tasks no longer take a
+cache claim: a worker killed mid-send left the claim and the redelivered
+message found it and told nobody. Copies of one task already send once
+through the mail pipeline (emails.log.delivering, keyed on the task id), and
+the settlement's committed metadata marker stops a second dispatch.
+
+The payment-without-order alert keeps its claim, since every Stripe
+redelivery queues a new task and no order marker exists, but the claim's
+value is now the task id: a copy of the same task proceeds and the delivery
+record dedupes it, another task's claim still stands the send down.
+
+The tests run the real send_email twice under one task id and assert one
+message and one EmailLog row. ([`50fcaca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50fcaca628dd1d0e4bd16aa4509daf7931095180))
+
+* fix(order): add_tracking_info chooses its branch from the locked order, not the caller's copy (#963) ([`1ba4bd5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1ba4bd56c0667dd8ac07694800797b66de58a6e7))
+
+* fix(order): add_tracking_info chooses its branch from the locked order, not the caller's copy ([`1ba4bd5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1ba4bd56c0667dd8ac07694800797b66de58a6e7))
+
+* fix(order): add_tracking answers from the detail queryset and leaves a real error to Django
+
+The view's blanket except turned every error into a 500 body of ours.
+add_tracking_info now decides from the locked row, so a carrier sync
+that shipped the order is no conflict, and what it raises is a real
+error. The response reloads the order through for_detail(), keeping the
+annotations and prefetches the detail serializer reads. ([`1ba4bd5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1ba4bd56c0667dd8ac07694800797b66de58a6e7))
+
+### Refactoring
+
+* refactor(tenant): imports at the top of the module (#970) ([`248351f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/248351fd7d7532ad1d9508ca3d97b9166a468507))
+
+* refactor(tenant): imports at the top of the module
+
+Move all 588 function-local imports (216 in src/tenant, 173 in tests/integration/tenant, 199 in tests/unit/tenant) and 8 TYPE_CHECKING blocks in tenant to module level, and remove the tenant PLC0415 per-file ignore from pyproject.toml.
+
+Lazy imports:
+- src/tenant/ai_providers.py: lazy from tenant.models.tenant import Tenant -- replaces TYPE_CHECKING block (annotation only).
+- src/tenant/cache.py: lazy from rest_framework import serializers, lazy from tenant.models import Tenant, lazy from tenant.serializers import TenantConfigSerializer -- tenant.cache is loaded early as CACHES['default']['KEY_FUNCTION'] before the Django app registry is ready.
+- src/tenant/celery.py: lazy from core import celery_app, lazy from core.monitored_task import safe_task_arguments, lazy from tenant.models import DeferredDispatch, Tenant, TenantArchive -- tenant.celery is imported during early Celery/app setup before models are ready, and core.monitored_task inherits from TenantTask (cycle).
+- src/tenant/credentials.py: lazy from builder import published, seeding, lazy from builder.contrast import HEX -- tenant.credentials is imported by builder and most other apps; eager imports would close a cycle with builder.
+- src/tenant/lifecycle.py: lazy from meili import tasks as meili_tasks, lazy from tenant import tasks as tenant_tasks -- breaks the two-way cycle between tenant.lifecycle and tenant.tasks (and defers meili.tasks) while keeping patches on those task modules reaching the consumer.
+- src/tenant/membership.py: lazy from tenant.auth_backends import PLATFORM_IDENTITY_ATTR, lazy from tenant.models import Tenant, UserTenantMembership -- breaks the cycle tenant.auth_backends -> tenant.membership -> tenant.auth_backends and keeps tenant.membership importable before models are ready.
+- src/tenant/middleware.py: lazy from core.urls import CUSTOMER_IDENTITY_VIEWS -- avoids loading the entire root URLconf at middleware import time.
+- src/tenant/models/tenant.py: lazy from indexnow.service import published_key, lazy from tenant.lifecycle import is_protected_tenant -- breaks cycles with tenant.lifecycle and indexnow.service.
+- src/tenant/models/tenant_rules.py: lazy from emails import setup, lazy from page_config import content_pages, lazy from page_config.legal_documents import missing_legal_translations, lazy from tenant.models.tenant import Tenant -- breaks cycles with tenant.models.tenant, emails, and page_config.
+- src/tenant/tasks.py: lazy from admin.password_reset import StaffPasswordResetForm -- breaks the cycle admin.password_reset -> tenant.tasks -> admin.password_reset.
+
+Retargeted patches and test updates:
+- tests/integration/tenant/test_offboarding.py: replaced 5 patch.dict('sys.modules', {'meili._client': ...}) calls with patch('tenant.offboarding.meili_client_module', ...) now that meili._client is imported at module level.
+- tests/unit/tenant/test_dispatch_on_commit.py: updated test_helper_is_importable_without_touching_models to allow PEP 810 lazy imports of .models.
+
+Part of #595. ([`248351f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/248351fd7d7532ad1d9508ca3d97b9166a468507))
+
+* refactor(tenant): the allauth adapter reads the demo account through its module
+
+tests/unit/devtools/test_demo_account.py replaces
+core.demo_account.demo_account_emails on the module; a name imported
+from it at the top of the adapter no longer saw the replacement. ([`248351f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/248351fd7d7532ad1d9508ca3d97b9166a468507))
+
+* refactor(tenant): eager imports where no cycle needs a lazy one
+
+Measured one by one (django.setup, the Celery app with its task modules,
+a first import after setup): DRF serializers in tenant.cache,
+core.celery_app, meili.tasks, the builder helpers in credentials,
+indexnow's published_key, page_config's content pages and legal checks,
+and the annotation-only Tenant in ai_providers import eagerly without a
+cycle. credentials.py's docstring now gives the real reason tenant.models
+stays lazy. ([`248351f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/248351fd7d7532ad1d9508ca3d97b9166a468507))
+
+### Testing
+
+* test(order): the stale-copy tracking test proves the PENDING branch never ran ([`1ba4bd5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1ba4bd56c0667dd8ac07694800797b66de58a6e7))
+
 ## v3.292.13 (2026-12-06)
 
 ### Bug fixes

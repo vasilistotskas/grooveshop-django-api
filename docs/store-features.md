@@ -116,6 +116,7 @@ consumed by tasks and integrations.
 | `B2B_INVOICING_ENABLED` | (a) `b2b_invoicing` | no plan flag; refused by order validation (400, `invoicing_disabled`), not a 404 gate |
 | `MOBILE_BOTTOM_NAV_ENABLED` | (b) `mobile_bottom_nav` | |
 | `STICKY_ADD_TO_CART_ENABLED` | (b) `sticky_add_to_cart` | |
+| `CART_DRAWER_SUGGESTIONS_ENABLED` | (b) `cart_drawer_suggestions` | the cart drawer's "finishing touch" suggestions; they also need the `product_suggestions` feature, and the cart page's strip is unaffected |
 | `RECENTLY_VIEWED_ENABLED` | (b) `recently_viewed` | history is client-side |
 | `PRODUCT_ASSURANCES_ENABLED` | (b) `product_assurances` | the product page's delivery / payment / returns box; each row hides itself without data |
 | `DEMO_ACCOUNT_ENABLED` | (b) `demo_account` | demo credentials card on the sign-in page |

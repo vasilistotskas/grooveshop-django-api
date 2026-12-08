@@ -68,7 +68,8 @@ READ_ONLY: dict[str, str] = {
     "src/admin/export.py::ExportActionMixin.export_xml": (
         "streams the selected rows as XML"
     ),
-    "src/order/admin/order.py::OrderAdmin.view_customer_orders_row": (
+    "src/order/admin/order_status_actions.py::"
+    "OrderStatusActionsMixin.view_customer_orders_row": (
         "a redirect to the order list filtered by the row's customer"
     ),
     "src/shipping_boxnow/admin.py::BoxNowShipmentAdmin.resync_label": (

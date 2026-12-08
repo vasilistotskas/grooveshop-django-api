@@ -1,0 +1,328 @@
+"""The order admin's receipt and myDATA actions."""
+
+import logging
+
+from django.contrib import messages
+from django.http import HttpRequest, HttpResponse
+from django.utils.translation import gettext_lazy as _
+from unfold.dataclasses import ActionDialog
+from unfold.decorators import action
+from unfold.enums import ActionVariant
+
+from admin.responses import hx_redirect
+from order.accounting.invoicing import (
+    ReceiptNotIssuable,
+    generate_invoice,
+    receipt_blockers,
+    receipt_refusal,
+)
+from order.admin.order_helpers import OrderAdminHelpers
+from order.models.invoice import Invoice
+from order.models.order import Order
+from order.tasks.fiscal import (
+    cancel_mydata_invoice,
+    credit_receipt_held_for_staff,
+    generate_order_invoice,
+    issue_pending_credits,
+    send_invoice_to_mydata,
+    set_receipt_deferred,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class OrderFiscalActionsMixin(OrderAdminHelpers):
+    """The order admin's receipt and myDATA actions."""
+
+    def has_issuing_permission(self, request, object_id=None):
+        """The "Invoicing & myDATA" actions exist only for a store whose
+        retail receipts the platform can ISSUE (``MyDataConfig.is_ready``:
+        enabled, environment, FHM ground, credentials). Any other store
+        issues them outside the platform, so the actions are hidden and
+        refused. Whether the receipt pages are SHOWN is the weaker
+        ``retail_documents`` feature (``MYDATA_ENABLED``,
+        ``admin.features``): a store that switched myDATA on but is not
+        ready still sees where its receipts will appear."""
+        return self._issues_receipts(request)
+
+    @action(
+        description=_("Issue receipt (myDATA)"),
+        variant=ActionVariant.PRIMARY,
+        icon="receipt_long",
+        permissions=["change", "issuing"],
+        dialog=ActionDialog(
+            title=_("Issue the receipt"),
+            description=_(
+                "Generates the order's retail receipt, registers it with AADE and "
+                "emails it to the customer. Only for an order that has shipped and "
+                "has no receipt yet."
+            ),
+        ),
+    )
+    def issue_receipt_now(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        """Issue the order's retail receipt now (generate, register with
+        AADE, email).
+
+        The platform issues it by itself when the order ships while
+        ``MYDATA_AUTO_SUBMIT`` is on; this is for a store that issues by
+        hand, and for an order whose receipt never got a row (a failure
+        before it was created). Exactly once per order: an order that
+        already has its receipt is not issued a second one.
+        """
+
+        try:
+            order = Order.objects.get(pk=object_id)
+        except Order.DoesNotExist:
+            messages.error(request, _("Order not found."))
+            return hx_redirect(self._order_change_url(object_id))
+
+        existing = Invoice.objects.filter(order=order).first()
+        blockers = ""
+        why = receipt_refusal(order, existing)
+        if why is None and existing is None:
+            blockers = receipt_blockers(order)
+            if not blockers:
+                # Deciding the refunds left undecided may show the order
+                # refunded in full: ask again, as generate_invoice does
+                # after it allocates.
+                why = receipt_refusal(order, existing)
+        if why is not None:
+            messages.warning(request, why)
+            return hx_redirect(self._order_change_url(object_id))
+
+        if blockers:
+            set_receipt_deferred(order.id, True)
+            messages.warning(
+                request,
+                _(
+                    "The receipt of order #%(order_id)s is deferred: it "
+                    "waits for %(blockers)s to be settled, and is "
+                    "issued by itself once it is."
+                )
+                % {
+                    "order_id": order.id,
+                    "blockers": blockers,
+                },
+            )
+            return hx_redirect(self._order_change_url(object_id))
+
+        generate_order_invoice.delay(order.id)
+        messages.success(
+            request,
+            _("Scheduled the receipt for order #%(order_id)s.")
+            % {"order_id": order.id},
+        )
+        return hx_redirect(self._order_change_url(object_id))
+
+    @action(
+        description=_("Issue credit documents (myDATA)"),
+        variant=ActionVariant.PRIMARY,
+        icon="receipt",
+        permissions=["change", "issuing"],
+        dialog=ActionDialog(
+            title=_("Issue the credit documents"),
+            description=_(
+                "Issues the retail credit documents this order owes and sends to "
+                "AADE any that it has not registered. Nothing is issued before the "
+                "receipt is registered."
+            ),
+        ),
+    )
+    def issue_credit_documents_now(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        """Issue the retail credit documents the order owes, and resubmit
+        any that AADE has not registered.
+
+        Automatic while ``MYDATA_AUTO_SUBMIT`` is on (one per refund, once
+        the receipt is registered); this is for a store that issues by
+        hand and for a credit that was refused or never answered, and it
+        releases a canceled order's receipt myDATA could not see, held for
+        staff (``order.tasks.fiscal.credit_receipt_held_for_staff``), to the
+        credit path.
+        """
+
+        try:
+            order = Order.objects.get(pk=object_id)
+        except Order.DoesNotExist:
+            messages.error(request, _("Order not found."))
+            return hx_redirect(self._order_change_url(object_id))
+
+        # A receipt myDATA could not see, held for staff, is released to
+        # the credit path, which issues them itself.
+        if not credit_receipt_held_for_staff(order):
+            issue_pending_credits.delay(order.id)
+        messages.success(
+            request,
+            _(
+                "Scheduled the credit documents for order #%(order_id)s. "
+                "Nothing is issued before the receipt is registered with "
+                "AADE."
+            )
+            % {"order_id": order.id},
+        )
+        return hx_redirect(self._order_change_url(object_id))
+
+    @action(
+        description=_("Regenerate receipt (same number)"),
+        variant=ActionVariant.WARNING,
+        icon="refresh",
+        permissions=["change", "issuing"],
+        dialog=ActionDialog(
+            title=_("Regenerate the receipt"),
+            description=_(
+                "Renders the receipt PDF again under the same number and date. Use "
+                "it to fix a damaged PDF or to apply an updated seller address or "
+                "VAT number."
+            ),
+        ),
+    )
+    def regenerate_invoice(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        """Re-render the receipt PDF + snapshots in place.
+
+        Preserves the original ``invoice_number`` and ``issue_date`` so
+        the sequential register stays gap-free (Greek tax law). Only
+        the PDF, seller / buyer snapshots, and derived totals are
+        refreshed — use this to fix a corrupted PDF or to apply an
+        updated seller address/VAT ID without breaking audit traceability.
+        An order with no receipt has nothing to regenerate: issuing one is
+        "Issue receipt".
+        """
+        try:
+            order = Order.objects.get(pk=object_id)
+        except Order.DoesNotExist:
+            messages.error(request, _("Order not found."))
+            return hx_redirect(self._order_change_url(object_id))
+
+        try:
+            invoice = generate_invoice(order, force=True)
+        except ReceiptNotIssuable as refusal:
+            messages.warning(request, str(refusal))
+            return hx_redirect(self._order_change_url(object_id))
+        except Exception as exc:
+            logger.exception(
+                "Admin invoice regeneration failed for order %s", order.id
+            )
+            messages.error(
+                request,
+                _("Invoice regeneration failed: %(err)s") % {"err": str(exc)},
+            )
+            return hx_redirect(self._order_change_url(object_id))
+
+        messages.success(
+            request,
+            _(
+                "Invoice %(num)s refreshed for order #%(order_id)s "
+                "(number preserved; PDF + snapshots regenerated)."
+            )
+            % {"num": invoice.invoice_number, "order_id": order.id},
+        )
+        return hx_redirect(self._order_change_url(object_id))
+
+    @action(
+        description=_("Send receipt to myDATA"),
+        variant=ActionVariant.PRIMARY,
+        icon="cloud_upload",
+        permissions=["change", "issuing"],
+        dialog=ActionDialog(
+            title=_("Send the receipt to myDATA"),
+            description=_(
+                "Submits this order's receipt to AADE now. Its status and MARK "
+                "appear on the receipt once AADE answers."
+            ),
+        ),
+    )
+    def send_invoice_to_mydata_now(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        """Dispatch a manual myDATA submission for this order.
+
+        Fire-and-forget via the Celery task so the admin response
+        returns instantly. Status becomes visible on the Invoice
+        admin's ``myDATA`` column within seconds.
+        """
+        try:
+            order = Order.objects.select_related("invoice").get(pk=object_id)
+        except Order.DoesNotExist:
+            messages.error(request, _("Order not found."))
+            return hx_redirect(self._order_change_url(object_id))
+
+        invoice = getattr(order, "invoice", None)
+        if invoice is None or not invoice.has_document():
+            messages.warning(
+                request,
+                _(
+                    "Order #%(order_id)s has no rendered invoice yet — "
+                    "generate the invoice first, then submit to myDATA."
+                )
+                % {"order_id": order.id},
+            )
+            return hx_redirect(self._order_change_url(object_id))
+
+        send_invoice_to_mydata.delay(order.id)
+        messages.success(
+            request,
+            _(
+                "Scheduled myDATA submission for invoice %(num)s "
+                "(order #%(order_id)s). Refresh the Invoice admin to "
+                "see the MARK once AADE responds."
+            )
+            % {"num": invoice.invoice_number, "order_id": order.id},
+        )
+        return hx_redirect(self._order_change_url(object_id))
+
+    @action(
+        description=_("Cancel receipt in myDATA (issued in error)"),
+        variant=ActionVariant.DANGER,
+        icon="cancel",
+        permissions=["change", "issuing"],
+        dialog=ActionDialog(
+            title=_("Cancel the receipt in myDATA"),
+            description=_(
+                "Cancels this receipt at AADE. It cannot be undone. Only "
+                "for a receipt issued in error and never used: a sale that "
+                "did not happen is undone by a credit document instead."
+            ),
+        ),
+    )
+    def cancel_mydata_invoice_now(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        """Schedule a ``CancelInvoice`` call for this order's MARK.
+
+        Only for a receipt issued in error, and only once it has been
+        registered. A sale that did not happen is undone by a credit
+        document, never by cancelling the receipt.
+        """
+        try:
+            order = Order.objects.select_related("invoice").get(pk=object_id)
+        except Order.DoesNotExist:
+            messages.error(request, _("Order not found."))
+            return hx_redirect(self._order_change_url(object_id))
+
+        invoice = getattr(order, "invoice", None)
+        if invoice is None or not invoice.mydata_mark:
+            messages.warning(
+                request,
+                _(
+                    "No myDATA MARK on file for order #%(order_id)s — "
+                    "nothing to cancel."
+                )
+                % {"order_id": order.id},
+            )
+            return hx_redirect(self._order_change_url(object_id))
+
+        cancel_mydata_invoice.delay(order.id)
+        messages.success(
+            request,
+            _(
+                "Scheduled myDATA cancellation for MARK %(mark)s "
+                "(order #%(order_id)s)."
+            )
+            % {"mark": invoice.mydata_mark, "order_id": order.id},
+        )
+        return hx_redirect(self._order_change_url(object_id))

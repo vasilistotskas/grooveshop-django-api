@@ -1,5 +1,5 @@
 [project]
-version = "3.292.22"
+version = "3.293.0"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -388,8 +388,8 @@ ignore = [
     # tuples — "# (slug, name, price)" heading a data table,
     # "#   SOCIALACCOUNT_EMAIL_AUTHENTICATION = True" recording a
     # setting. One hit is worse than noise: `# xgettext:no-python-format`
-    # in src/order/admin/order.py is a FUNCTIONAL directive, and ERA001's fix
-    # deletes it, which hard-fails msgfmt on the Greek catalogue.
+    # in src/order/admin/order_displays.py is a FUNCTIONAL directive, and
+    # ERA001's fix deletes it, which hard-fails msgfmt on the Greek catalogue.
     # A rule that is 1-in-13 right and can break the build on the
     # remainder is not worth its suppressions.
     "ERA001",

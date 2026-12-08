@@ -117,7 +117,7 @@ class AcsOutcomeUnknownError(AcsRetryableError):
 
     Retrying a read is harmless, so this stays retryable. A write that is
     not idempotent must not be re-sent: ``ACS_Create_Voucher`` has no
-    idempotency key, and ``AcsService.create_voucher_for_order`` turns
+    idempotency key, and ``AcsVoucherMinting.create_voucher_for_order`` turns
     this error into a voucher request of unknown outcome instead.
     """
 
@@ -148,7 +148,7 @@ class AcsVoucherRequestHeldError(AcsVoucherRequestNotSentError):
 class AcsVoucherRequestUnknownError(AcsError):
     """The shipment's voucher request has an unknown outcome.
 
-    Raised by ``AcsService.create_voucher_for_order`` when it records the
+    Raised by ``AcsVoucherMinting.create_voucher_for_order`` when it records the
     state (``AcsShipment.voucher_request_unknown_at``) and every time a
     caller asks for a voucher while it holds. Not retryable: only staff
     end it, by adopting the voucher ACS holds or by requesting again.
@@ -193,7 +193,7 @@ class AcsAuthError(AcsRetryableError):
 class AcsCodSettlementError(AcsError):
     """A COD parcel cannot be recorded as received outside ACS.
 
-    Raised by ``AcsService.record_cod_received_outside_acs`` with a
+    Raised by ``AcsCod.record_cod_received_outside_acs`` with a
     message an operator can act on (the admin action shows it verbatim).
     """
 
@@ -201,6 +201,6 @@ class AcsCodSettlementError(AcsError):
 class AcsPayoutReconciliationError(AcsError):
     """A COD payout row cannot be marked as reconciled.
 
-    Raised by ``AcsService.reconcile_cod_payout`` with a message an
+    Raised by ``AcsCod.reconcile_cod_payout`` with a message an
     operator can act on (the admin action shows it verbatim).
     """

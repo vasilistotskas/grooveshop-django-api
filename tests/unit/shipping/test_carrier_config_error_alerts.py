@@ -39,7 +39,7 @@ class TestCarrierConfigErrorsAlert:
     def test_acs_missing_credentials_alerts_and_stops(self, order):
         with (
             patch(
-                "shipping_acs.services.AcsService.create_voucher_for_order",
+                "shipping_acs.services.minting.AcsVoucherMinting.create_voucher_for_order",
                 side_effect=AcsConfigError("ACS_API_KEY is not set"),
             ),
             patch(

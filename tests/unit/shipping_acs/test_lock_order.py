@@ -20,11 +20,16 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from order.enum.status import OrderStatus, PaymentStatus
-from shipping_acs import services
+from shipping_acs import client as acs_client
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
+from shipping_acs.services.mint_claims import AcsMintClaims
+from shipping_acs.services.minting import AcsVoucherMinting
+from shipping_acs.services.tracking import AcsTracking
+from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
+from tenant import celery as tenant_celery
 from tests.utils.orders import courier_cash_order
 
 pytestmark = pytest.mark.django_db
@@ -56,7 +61,7 @@ class _Acs:
 
 @pytest.fixture(autouse=True)
 def _acs(monkeypatch):
-    monkeypatch.setattr(services, "AcsClient", _Acs)
+    monkeypatch.setattr(acs_client, "AcsClient", _Acs)
 
 
 def _locks(run) -> list[str]:
@@ -96,7 +101,7 @@ def test_the_voucher_creation_claims_and_saves_under_the_order_lock():
     order = _order()
     AcsShipmentFactory(order=order, item_quantity=1)
 
-    locks = _locks(lambda: AcsService.create_voucher_for_order(order))
+    locks = _locks(lambda: AcsVoucherMinting.create_voucher_for_order(order))
 
     claim = locks.index("shipping_acs_acsshipment")
     save = locks.index("shipping_acs_acsshipment", claim + 1)
@@ -109,7 +114,7 @@ def test_the_tracking_poll():
         order=_order(), voucher_no=VOUCHER, shipment_state=AcsShipmentState.NEW
     )
 
-    locks = _locks(lambda: AcsService.poll_shipment_tracking(shipment))
+    locks = _locks(lambda: AcsTracking.poll_shipment_tracking(shipment))
 
     assert locks[:2] == ORDER_THEN_SHIPMENT
 
@@ -128,7 +133,7 @@ def test_a_poll_that_finds_the_shipment_canceled_cancels_the_order():
             "from_tracking_summary",
             return_value=AcsShipmentState.CANCELED,
         ):
-            AcsService.poll_shipment_tracking(shipment)
+            AcsTracking.poll_shipment_tracking(shipment)
 
     locks = _locks(poll_a_canceled_shipment)
 
@@ -141,10 +146,12 @@ def test_adopting_a_voucher():
     shipment = _unknown()
 
     with patch.object(
-        AcsService, "_confirm_voucher_at_acs", return_value="acs"
+        AcsVoucherRepairs, "_confirm_voucher_at_acs", return_value="acs"
     ):
         locks = _locks(
-            lambda: AcsService.adopt_voucher(shipment, VOUCHER, user=None)
+            lambda: AcsVoucherRepairs.adopt_voucher(
+                shipment, VOUCHER, user=None
+            )
         )
 
     assert locks[:2] == ORDER_THEN_SHIPMENT
@@ -158,10 +165,12 @@ def test_replacing_a_voucher():
     )
 
     with patch.object(
-        AcsService, "_confirm_voucher_at_acs", return_value="acs"
+        AcsVoucherRepairs, "_confirm_voucher_at_acs", return_value="acs"
     ):
         locks = _locks(
-            lambda: AcsService.replace_voucher(shipment, VOUCHER, user=None)
+            lambda: AcsVoucherRepairs.replace_voucher(
+                shipment, VOUCHER, user=None
+            )
         )
 
     assert locks[:2] == ORDER_THEN_SHIPMENT
@@ -170,9 +179,9 @@ def test_replacing_a_voucher():
 def test_requesting_a_voucher_again():
     shipment = _unknown()
 
-    with patch.object(services, "dispatch_on_commit"):
+    with patch.object(tenant_celery, "dispatch_on_commit"):
         locks = _locks(
-            lambda: AcsService.request_voucher_again(
+            lambda: AcsMintClaims.request_voucher_again(
                 shipment, user=None, note="nothing at ACS"
             )
         )
@@ -184,7 +193,7 @@ def test_closing_a_voucher_request():
     shipment = _unknown(status=OrderStatus.CANCELED)
 
     locks = _locks(
-        lambda: AcsService.close_voucher_request(
+        lambda: AcsMintClaims.close_voucher_request(
             shipment, user=None, note="nothing at ACS"
         )
     )
@@ -203,7 +212,7 @@ def test_recording_cash_received_outside_acs(django_user_model):
     staff = django_user_model(pk=1)
 
     locks = _locks(
-        lambda: AcsService.record_cod_received_outside_acs(
+        lambda: AcsCod.record_cod_received_outside_acs(
             shipment, user=staff, note="paid by bank transfer"
         )
     )
@@ -218,7 +227,9 @@ def test_a_voucher_cancel_locks_the_shipment_alone():
         order=_order(), voucher_no=VOUCHER, shipment_state=AcsShipmentState.NEW
     )
 
-    locks = _locks(lambda: AcsService.cancel_voucher(shipment, reason="x"))
+    locks = _locks(
+        lambda: AcsVoucherRepairs.cancel_voucher(shipment, reason="x")
+    )
 
     assert set(locks) == {"shipping_acs_acsshipment"}
     shipment.refresh_from_db()

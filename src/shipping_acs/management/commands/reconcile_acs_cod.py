@@ -28,7 +28,7 @@ from django.utils import timezone
 
 from core.management.tenant_mixin import TenantCommandMixin
 from shipping_acs import config as acs_config
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
 
 
 class Command(TenantCommandMixin, BaseCommand):
@@ -104,7 +104,7 @@ class Command(TenantCommandMixin, BaseCommand):
         # Oldest first so payment flips replay in chronological order.
         for offset in range(days - 1, -1, -1):
             payment_date = yesterday - timedelta(days=offset)
-            result = AcsService.reconcile_cod_payouts(
+            result = AcsCod.reconcile_cod_payouts(
                 cod_payment_date=payment_date,
                 silent_for_customer=silent,
             )

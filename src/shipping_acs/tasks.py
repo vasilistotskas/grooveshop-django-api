@@ -74,7 +74,14 @@ from shipping_acs.exceptions import (
 )
 from shipping_acs.models import AcsApiCall, AcsShipment, AcsTrackingEvent
 from shipping_acs.models.api_call import AcsApiCallOutcome
-from shipping_acs.services import TERMINAL_ORDER_STATUSES, AcsService
+from shipping_acs.services.cod import AcsCod
+from shipping_acs.services.common import TERMINAL_ORDER_STATUSES
+from shipping_acs.services.mint_claims import AcsMintClaims
+from shipping_acs.services.minting import AcsVoucherMinting
+from shipping_acs.services.pickup_lists import AcsPickupLists
+from shipping_acs.services.stations import AcsStations
+from shipping_acs.services.tracking import AcsTracking
+from shipping_acs.services.unrecognised import AcsUnrecognisedVouchers
 from tenant.celery import TenantTask, run_for_all_tenants
 
 logger = logging.getLogger(__name__)
@@ -133,7 +140,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
         return {"status": "order_not_found", "order_id": order_id}
 
     try:
-        shipment = AcsService.create_voucher_for_order(order)
+        shipment = AcsVoucherMinting.create_voucher_for_order(order)
     except ShipmentAwaitingPaymentError as exc:
         # Not a failure: the payment webhook dispatches this task again
         # once the shopper pays. No retry, no "creation failed" alert.
@@ -354,7 +361,7 @@ def issue_held_acs_vouchers(*, max_per_run: int = 80) -> dict[str, Any]:
     if hold is not None and hold.trial_allowed_at is None:
         if (
             timezone.now() < hold.retry_after
-            or not AcsService.acs_answers_a_read()
+            or not AcsMintClaims.acs_answers_a_read()
         ):
             return {"status": "held", "dispatched": 0}
         voucher_hold.allow_trial()
@@ -426,7 +433,7 @@ def sync_acs_stations(self) -> dict[str, int]:
     )
     totals = {"upserted": 0, "deactivated": 0}
     for country in countries:
-        result = AcsService.sync_stations(country=country)
+        result = AcsStations.sync_stations(country=country)
         for key in totals:
             totals[key] += result.get(key, 0)
     logger.info("ACS station sync complete: %s", totals, extra=totals)
@@ -574,7 +581,7 @@ def issue_daily_acs_pickup_list(self) -> dict[str, Any]:
         return {"status": "skipped_unconfigured"}
 
     try:
-        pickup_list = AcsService.issue_daily_pickup_list()
+        pickup_list = AcsPickupLists.issue_daily_pickup_list()
     except AcsUnprintedVouchersError as exc:
         # ACS refused the day over unprinted labels. That is the normal
         # state of the merchant's routine, not an incident: labels are
@@ -593,7 +600,7 @@ def issue_daily_acs_pickup_list(self) -> dict[str, Any]:
             "order_ids": [row["order_id"] for row in rows],
             # Named by ACS, matching no shipment: recorded and raised to
             # staff by the service (``AcsUnrecognisedVoucher``).
-            "unrecognised": AcsService.vouchers_matching_no_shipment(
+            "unrecognised": AcsUnrecognisedVouchers.vouchers_matching_no_shipment(
                 named or []
             ),
             "acs_message": exc.error_message,
@@ -734,7 +741,7 @@ def poll_acs_tracking_one(shipment_id: int) -> dict[str, Any]:
         return {"status": "not_found", "shipment_id": shipment_id}
 
     try:
-        shipment = AcsService.poll_shipment_tracking(shipment)
+        shipment = AcsTracking.poll_shipment_tracking(shipment)
     except (AcsRetryableError, ConnectionError) as exc:
         # Before AcsAPIError, which AcsRetryableError subclasses.
         logger.warning(
@@ -848,7 +855,7 @@ def check_stale_acs_shipments(self) -> dict[str, Any]:
     claimed atomically (``stale_alert_sent=True``) before the email so
     concurrent runs can't double-send, and the claim is released when
     the email cannot be sent. The flag is re-armed by
-    ``AcsService.poll_shipment_tracking`` when a new event arrives, so
+    ``AcsTracking.poll_shipment_tracking`` when a new event arrives, so
     a shipment that moves and stalls again alerts afresh.
 
     Alerted shipments keep polling — the alert asks a human to either
@@ -956,7 +963,7 @@ def reconcile_acs_cod_payouts(self) -> dict[str, int]:
     # the DELIVERED notification days earlier and paid the courier in
     # person, so a "completed" email now adds nothing (site-owner
     # decision 2026-07-11: COD reconcile must never email customers).
-    result = AcsService.reconcile_cod_payouts(
+    result = AcsCod.reconcile_cod_payouts(
         cod_payment_date=yesterday, silent_for_customer=True
     )
     # ``extra=result`` would crash because ``result['created'/'updated']``

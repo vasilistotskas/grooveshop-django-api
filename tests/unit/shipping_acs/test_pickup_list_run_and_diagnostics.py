@@ -10,7 +10,7 @@ from django.contrib.admin.sites import AdminSite
 from django.test import RequestFactory
 from django.utils import timezone
 
-from shipping_acs import services
+from shipping_acs import client as acs_client
 from shipping_acs.admin import (
     AcsApiCallAdmin,
     AcsPickupListRunAdmin,
@@ -26,7 +26,7 @@ from shipping_acs.models import (
     AcsShipment,
 )
 from shipping_acs.models.pickup_list_run import AcsPickupListRunOutcome
-from shipping_acs.services import AcsService
+from shipping_acs.services.pickup_lists import AcsPickupLists
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -53,7 +53,7 @@ def _acs_returns(monkeypatch, payload, *, lists=None, vouchers=None):
         def get_pickup_list_vouchers(self, *, pickup_list_no, pickup_date):
             return (vouchers or {}).get(pickup_list_no, [])
 
-    monkeypatch.setattr(services, "AcsClient", _Client)
+    monkeypatch.setattr(acs_client, "AcsClient", _Client)
 
 
 SILENT = {
@@ -73,7 +73,7 @@ class TestRunRecord:
             vouchers={"PL1": ["7001"]},
         )
 
-        pickup_list = AcsService.issue_daily_pickup_list(issued_by_id=5)
+        pickup_list = AcsPickupLists.issue_daily_pickup_list(issued_by_id=5)
 
         run = AcsPickupListRun.objects.get()
         assert run.outcome == AcsPickupListRunOutcome.ISSUED
@@ -90,7 +90,7 @@ class TestRunRecord:
             vouchers={"PL9": ["7001"]},
         )
 
-        AcsService.issue_daily_pickup_list()
+        AcsPickupLists.issue_daily_pickup_list()
 
         run = AcsPickupListRun.objects.get()
         assert run.outcome == AcsPickupListRunOutcome.ADOPTED
@@ -109,7 +109,7 @@ class TestRunRecord:
         )
 
         with pytest.raises(AcsUnprintedVouchersError):
-            AcsService.issue_daily_pickup_list()
+            AcsPickupLists.issue_daily_pickup_list()
 
         run = AcsPickupListRun.objects.get()
         assert run.outcome == AcsPickupListRunOutcome.BLOCKED_UNPRINTED
@@ -122,7 +122,7 @@ class TestRunRecord:
         _acs_returns(monkeypatch, dict(SILENT))
 
         with pytest.raises(AcsUnprintedVouchersError):
-            AcsService.issue_daily_pickup_list()
+            AcsPickupLists.issue_daily_pickup_list()
 
         run = AcsPickupListRun.objects.get()
         assert run.outcome == AcsPickupListRunOutcome.BLOCKED_UNPRINTED_SILENT
@@ -134,14 +134,14 @@ class TestRunRecord:
         _acs_returns(monkeypatch, dict(SILENT))
 
         with pytest.raises(AcsAPIError):
-            AcsService.issue_daily_pickup_list()
+            AcsPickupLists.issue_daily_pickup_list()
 
         run = AcsPickupListRun.objects.get()
         assert run.outcome == AcsPickupListRunOutcome.ERROR
         assert "no PickupList_No" in run.error_message
 
     def test_nothing_to_issue(self):
-        AcsService.issue_daily_pickup_list()
+        AcsPickupLists.issue_daily_pickup_list()
 
         run = AcsPickupListRun.objects.get()
         assert run.outcome == AcsPickupListRunOutcome.NOTHING_TO_ISSUE
@@ -157,10 +157,12 @@ class TestRunRecord:
                 "create",
                 side_effect=RuntimeError("db"),
             ),
-            caplog.at_level(logging.WARNING, logger="shipping_acs.services"),
+            caplog.at_level(
+                logging.WARNING, logger="shipping_acs.services.pickup_lists"
+            ),
             pytest.raises(AcsAPIError),
         ):
-            AcsService.issue_daily_pickup_list()
+            AcsPickupLists.issue_daily_pickup_list()
 
         assert any(
             "Could not record the ACS pickup list run" in r.getMessage()
@@ -191,7 +193,7 @@ class TestTimeline:
         _acs_returns(monkeypatch, dict(SILENT))
         AcsShipment.objects.filter(pk=shipment.pk).update(label_printed_at=None)
         with pytest.raises(AcsUnprintedVouchersError):
-            AcsService.issue_daily_pickup_list()
+            AcsPickupLists.issue_daily_pickup_list()
         shipment.refresh_from_db()
 
         kinds = [entry.kind for entry in shipment_timeline(shipment)]

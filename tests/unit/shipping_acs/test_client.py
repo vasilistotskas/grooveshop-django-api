@@ -224,7 +224,7 @@ class TestOutcomeOfAFailedCall:
     only a connection that was never established proves the request
     never reached ACS. Every other failure after the request may have
     left is an unknown outcome: retryable for a read, never re-sent for
-    ``ACS_Create_Voucher`` (``AcsService.create_voucher_for_order``).
+    ``ACS_Create_Voucher`` (``AcsVoucherMinting.create_voucher_for_order``).
     """
 
     @staticmethod

@@ -19,7 +19,7 @@ class AcsPickupList(TimeStampMixinModel):
 
     Once a pickup list is finalised, member vouchers can no longer be
     cancelled via ``ACS_Delete_Voucher`` — that's why
-    ``AcsService.cancel_voucher`` guards on ``pickup_list_id IS NULL``.
+    ``AcsVoucherRepairs.cancel_voucher`` guards on ``pickup_list_id IS NULL``.
     """
 
     pickup_list_no = models.CharField(

@@ -36,7 +36,7 @@ from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsCodSettlementError
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsCodPayout, AcsShipment
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
 from shipping_acs.tasks import (
     _unremitted_cod_rows,
     alert_unremitted_cod_payouts,
@@ -107,7 +107,7 @@ def test_recording_stamps_the_shipment_and_pays_the_order_silently(
     with patch.object(
         OrderLifecycleService, "maybe_advance_to_completed"
     ) as advance:
-        AcsService.record_cod_received_outside_acs(
+        AcsCod.record_cod_received_outside_acs(
             shipment, user=staff_user, note="Bank transfer 2026-05-30"
         )
 
@@ -130,7 +130,7 @@ def test_recording_is_a_noop_for_an_order_already_marked_paid(staff_user):
     with patch.object(
         OrderLifecycleService, "maybe_advance_to_completed"
     ) as advance:
-        AcsService.record_cod_received_outside_acs(
+        AcsCod.record_cod_received_outside_acs(
             shipment, user=staff_user, note="Paid in cash at the shop"
         )
 
@@ -155,7 +155,7 @@ def test_a_failing_ledger_insert_rolls_the_whole_settlement_back(staff_user):
         ),
         pytest.raises(DatabaseError),
     ):
-        AcsService.record_cod_received_outside_acs(
+        AcsCod.record_cod_received_outside_acs(
             shipment, user=staff_user, note="Bank transfer 2026-05-30"
         )
 
@@ -181,7 +181,7 @@ def test_refuses_a_parcel_that_is_not_a_delivered_cod_with_an_amount(
     shipment = _shipment(**kwargs)
 
     with pytest.raises(AcsCodSettlementError):
-        AcsService.record_cod_received_outside_acs(
+        AcsCod.record_cod_received_outside_acs(
             shipment, user=staff_user, note="x"
         )
 
@@ -203,7 +203,7 @@ def test_refuses_when_acs_already_reported_a_payout(staff_user):
         translation.override("en"),
         pytest.raises(AcsCodSettlementError, match="payout"),
     ):
-        AcsService.record_cod_received_outside_acs(
+        AcsCod.record_cod_received_outside_acs(
             shipment, user=staff_user, note="x"
         )
 
@@ -213,7 +213,7 @@ def test_refuses_when_acs_already_reported_a_payout(staff_user):
 
 def test_refuses_a_second_recording_and_keeps_the_first(staff_user):
     shipment = _shipment()
-    AcsService.record_cod_received_outside_acs(
+    AcsCod.record_cod_received_outside_acs(
         shipment, user=staff_user, note="first"
     )
 
@@ -222,7 +222,7 @@ def test_refuses_a_second_recording_and_keeps_the_first(staff_user):
         translation.override("en"),
         pytest.raises(AcsCodSettlementError, match="already recorded"),
     ):
-        AcsService.record_cod_received_outside_acs(
+        AcsCod.record_cod_received_outside_acs(
             shipment, user=staff_user, note="second"
         )
 
@@ -237,7 +237,7 @@ def test_refuses_a_blank_note(staff_user):
         translation.override("en"),
         pytest.raises(AcsCodSettlementError, match="note"),
     ):
-        AcsService.record_cod_received_outside_acs(
+        AcsCod.record_cod_received_outside_acs(
             shipment, user=staff_user, note="   "
         )
 
@@ -254,7 +254,7 @@ def test_the_watcher_skips_a_settled_shipment_and_still_reports_others(
     _shipment(voucher="9775922531", amount="24.97")
     assert len(_unremitted_cod_rows(older_than_days=10)) == 2
 
-    AcsService.record_cod_received_outside_acs(
+    AcsCod.record_cod_received_outside_acs(
         settled, user=staff_user, note="Bank transfer"
     )
 

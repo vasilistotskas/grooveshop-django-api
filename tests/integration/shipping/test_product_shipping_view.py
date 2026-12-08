@@ -28,7 +28,7 @@ from shipping.enum import ShippingKind
 from shipping.models import ShippingProvider, ShippingRate
 from shipping.services import ShippingService
 from shipping_acs import config as acs_config
-from shipping_acs.services import _kg_from_grams
+from shipping_acs.services.common import kg_from_grams
 from vat.factories import VatFactory
 
 pytestmark = pytest.mark.django_db
@@ -251,7 +251,7 @@ def test_a_live_priced_carrier_is_priced_live():
 
     assert estimate["price"] == 5.21
     (payload,), _kwargs = client.return_value.price_calculation.call_args
-    assert payload["Weight"] == _kg_from_grams(2000)
+    assert payload["Weight"] == kg_from_grams(2000)
 
 
 def test_an_inactive_product_is_not_found():

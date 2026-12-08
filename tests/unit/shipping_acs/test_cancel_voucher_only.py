@@ -24,7 +24,7 @@ from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
-from shipping_acs.services import AcsService
+from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 
 pytestmark = pytest.mark.django_db
 
@@ -54,7 +54,7 @@ def test_it_cancels_the_voucher_and_not_the_order():
         shipment_state=AcsShipmentState.NEW,
     )
 
-    with patch.object(AcsService, "cancel_voucher") as cancel:
+    with patch.object(AcsVoucherRepairs, "cancel_voucher") as cancel:
         response, say = _call(shipment, reason="new address")
 
     cancel.assert_called_once()
@@ -73,7 +73,7 @@ def test_a_voucher_on_an_issued_pickup_list_is_refused_with_the_reason():
         error_message="Voucher is in a pickup list",
     )
 
-    with patch.object(AcsService, "cancel_voucher", side_effect=refusal):
+    with patch.object(AcsVoucherRepairs, "cancel_voucher", side_effect=refusal):
         _response, say = _call(shipment)
 
     assert say.call_args.args[2] == messages.ERROR
@@ -85,7 +85,7 @@ def test_an_already_cancelled_voucher_is_not_sent_to_acs_again():
         voucher_no="9700000103", shipment_state=AcsShipmentState.CANCELED
     )
 
-    with patch.object(AcsService, "cancel_voucher") as cancel:
+    with patch.object(AcsVoucherRepairs, "cancel_voucher") as cancel:
         _response, say = _call(shipment)
 
     cancel.assert_not_called()

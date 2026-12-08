@@ -24,7 +24,7 @@ from shipping_acs.attention import unattributed_payouts
 from shipping_acs.exceptions import AcsPayoutReconciliationError
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsCodPayout
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
 from tests.utils.staff import stamp_platform_identity
 from user.factories import UserAccountFactory
 
@@ -78,7 +78,7 @@ class TestService:
     def test_stamps_who_when_and_why(self, staff_user):
         payout = _payout()
 
-        AcsService.reconcile_cod_payout(
+        AcsCod.reconcile_cod_payout(
             payout, user=staff_user, note="  Sold at the counter  "
         )
 
@@ -91,7 +91,7 @@ class TestService:
         payout = _payout()
 
         with pytest.raises(AcsPayoutReconciliationError):
-            AcsService.reconcile_cod_payout(payout, user=staff_user, note="   ")
+            AcsCod.reconcile_cod_payout(payout, user=staff_user, note="   ")
 
         payout.refresh_from_db()
         assert payout.reconciled_at is None
@@ -100,7 +100,7 @@ class TestService:
         payout = _payout(shipment=AcsShipmentFactory(voucher_no="2431665832"))
 
         with pytest.raises(AcsPayoutReconciliationError):
-            AcsService.reconcile_cod_payout(payout, user=staff_user, note="x")
+            AcsCod.reconcile_cod_payout(payout, user=staff_user, note="x")
 
         payout.refresh_from_db()
         assert payout.reconciled_at is None
@@ -109,12 +109,10 @@ class TestService:
         self, staff_user
     ):
         payout = _payout()
-        AcsService.reconcile_cod_payout(payout, user=staff_user, note="first")
+        AcsCod.reconcile_cod_payout(payout, user=staff_user, note="first")
 
         with pytest.raises(AcsPayoutReconciliationError):
-            AcsService.reconcile_cod_payout(
-                payout, user=staff_user, note="second"
-            )
+            AcsCod.reconcile_cod_payout(payout, user=staff_user, note="second")
 
         payout.refresh_from_db()
         assert payout.reconciliation_note == "first"

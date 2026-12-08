@@ -69,7 +69,7 @@ from shipping_acs.models import (
     AcsShipment,
     AcsTrackingEvent,
 )
-from shipping_acs.services import _audit_envelope, _delivery_notes
+from shipping_acs.services.common import audit_envelope, delivery_notes
 from shipping_boxnow.factories import (
     BoxNowParcelEventFactory,
     BoxNowShipmentFactory,
@@ -338,7 +338,7 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
     (one restocks a line and refunds its payment, both cancel their
     parcel), and the carriers' records carry what each carrier writes.
     A third order is soft-deleted, as an admin delete leaves it."""
-    monkeypatch.setattr("shipping_acs.services.AcsClient", _Couriers())
+    monkeypatch.setattr("shipping_acs.client.AcsClient", _Couriers())
     monkeypatch.setattr("shipping_boxnow.services.BoxNowClient", _Couriers())
 
     name = "Ζηνοβία Αρβανιτάκη"
@@ -401,8 +401,8 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
             "multipart_vouchers": ["7400000002"],
             # A voucher a re-mint replaced: its polls still name the buyer.
             "previous_vouchers": ["7400000008"],
-            "create_request": _audit_envelope(
-                {"Delivery_Notes": _delivery_notes(by_acs).sent, "Weight": "1"},
+            "create_request": audit_envelope(
+                {"Delivery_Notes": delivery_notes(by_acs).sent, "Weight": "1"},
                 by_acs,
             ),
             "last_error": {

@@ -29,7 +29,7 @@ def _retire(*shipments):
     request.user = get_user_model()(id=7, username="staff", is_superuser=True)
     with (
         patch.object(admin, "message_user") as message,
-        patch("shipping_acs.services.AcsClient") as client,
+        patch("shipping_acs.client.AcsClient") as client,
     ):
         admin.retire_shipments(
             request,

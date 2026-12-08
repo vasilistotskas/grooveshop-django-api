@@ -43,7 +43,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
   REFUNDED.
 - Auto-transitions wired in code:
   - `PENDING → PROCESSING` on COD voucher mint
-    (`AcsService._advance_pending_order_to_processing`,
+    (`AcsOrderStatus._advance_pending_order_to_processing`,
     `BoxNowService._advance_pending_order_to_processing`).
   - `PROCESSING → SHIPPED` from carrier events
     (`_apply_order_status_transition` in both services).
@@ -68,11 +68,11 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     orders to refund" (`OrderQuerySet.refund_owed`) and staff refund it) —
     stock back, payment settled, cancellation recorded — never a bare status
     write. Reached from `manage.py reconcile_acs_order_status`, and only for an
-    order not yet shipped (`AcsService.order_status_for_shipment_state`): a
+    order not yet shipped (`AcsOrderStatus.order_status_for_shipment_state`): a
     voucher retired after the order shipped is a fact about the voucher, so the
     order keeps its status and the replay lists the pair as its own
     informational line (dry run and `--apply`;
-    `AcsService.voucher_retired_on_shipped_order`), not as drift.
+    `AcsOrderStatus.voucher_retired_on_shipped_order`), not as drift.
   - A BoxNow `canceled` parcel event (webhook or poll) **never moves the
     order** (`BoxNowService._apply_order_status_transition`). BoxNow defines it
     as "Parcel has been canceled by the sender" (Webhook-Based Parcel Tracking
@@ -105,7 +105,7 @@ No explicit table — flips are direct assignments. Common paths:
 | `PENDING → FAILED` | `PaymentSettlementService.handle_payment_failed` (Stripe `payment_intent.payment_failed`), Viva's 1798; a poll that reads the payment failed or canceled (`PaymentPollService._apply_polled_payment_status`, [§4.1](payments.md)). Recorded only: nobody is emailed or notified |
 | `COMPLETED / PARTIALLY_REFUNDED → PARTIALLY_REFUNDED / REFUNDED` | Every refund path writes a `PaymentTransaction` REFUND row and `PaymentLedger.record_refund` derives the status from the ledger's sums in that one place ([§7.3](payment-ledger.md)): `RefundService.refund_order` (the in-app refund, the staff "Refund" action, a cancel), `handle_stripe_refund_made` ([§4.2](payments.md)) and the Viva reversal webhook (`_handle_reversal_created`, event 1797, [§4.3](payments-viva.md)). (continues under the table) |
 | `PENDING / PROCESSING / FAILED → CANCELED` | `Order.save()` on the `status → CANCELED` **or `RETURNED`** transition (`PAYMENT_CLOSING_STATUSES`, `Order.settle_unpaid_payment`, `src/order/models/order.py`) — one save shared by the service, the admin form and any script, never a second save from the cascade (that re-fires the transition). (continues under the table) |
-| `PENDING → COMPLETED` | `AcsService._mark_cod_order_paid_if_pending` (COD reconcile) |
+| `PENDING → COMPLETED` | `AcsCod._mark_cod_order_paid_if_pending` (COD reconcile) |
 | `CANCELED → COMPLETED` on a CANCELED order | `PaymentReviewService.record_payment_after_cancel` — a confirmed Stripe (`handle_payment_succeeded`, `checkout.session.completed`) or Viva (`viva_settlement.handle_payment_created`) charge for an order that is already canceled. (continues under the table) |
 
 **Starting a payment.** A FAILED payment stays FAILED until a new attempt

@@ -16,8 +16,9 @@ from unittest.mock import patch
 import pytest
 from django.utils import timezone
 
+from emails import send
 from order.enum.status import OrderStatus
-from shipping_acs import services
+from shipping_acs import client as acs_client
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError, AcsVoucherResolutionError
 from shipping_acs.factories import AcsShipmentFactory
@@ -25,7 +26,7 @@ from shipping_acs.models import AcsUnrecognisedVoucher
 from shipping_acs.models.unrecognised_voucher import (
     AcsUnrecognisedVoucherResolution,
 )
-from shipping_acs.services import AcsService
+from shipping_acs.services.unrecognised import AcsUnrecognisedVouchers
 from shipping_acs.tasks import issue_daily_acs_pickup_list
 from tests.utils.orders import courier_cash_order
 
@@ -66,7 +67,7 @@ def acs(monkeypatch):
     _Acs.named = [OURS, CHILD, FOREIGN]
     _Acs.deleted = []
     _Acs.delete_error = None
-    monkeypatch.setattr(services, "AcsClient", _Acs)
+    monkeypatch.setattr(acs_client, "AcsClient", _Acs)
     monkeypatch.setattr(
         "shipping_acs.tasks._skip_if_acs_unconfigured", lambda name: False
     )
@@ -81,7 +82,7 @@ def acs(monkeypatch):
 
 @pytest.fixture
 def sent():
-    with patch("shipping_acs.services.send_email") as send_email:
+    with patch.object(send, "send_email") as send_email:
         yield send_email
 
 
@@ -150,7 +151,9 @@ class TestResolution:
     def test_deleting_at_acs_resolves_it(self, acs):
         row = self._row()
 
-        AcsService.delete_unrecognised_voucher(row, user=None, note=DELETE_NOTE)
+        AcsUnrecognisedVouchers.delete_unrecognised_voucher(
+            row, user=None, note=DELETE_NOTE
+        )
 
         row.refresh_from_db()
         assert acs.deleted == [FOREIGN]
@@ -167,7 +170,9 @@ class TestResolution:
         )
         row = self._row()
 
-        AcsService.delete_unrecognised_voucher(row, user=None, note=DELETE_NOTE)
+        AcsUnrecognisedVouchers.delete_unrecognised_voucher(
+            row, user=None, note=DELETE_NOTE
+        )
 
         assert acs.deleted == [FOREIGN]
 
@@ -180,7 +185,7 @@ class TestResolution:
         row = self._row()
 
         with pytest.raises(AcsAPIError):
-            AcsService.delete_unrecognised_voucher(
+            AcsUnrecognisedVouchers.delete_unrecognised_voucher(
                 row, user=None, note=DELETE_NOTE
             )
 
@@ -196,7 +201,7 @@ class TestResolution:
         )
 
         with pytest.raises(AcsVoucherResolutionError):
-            AcsService.delete_unrecognised_voucher(
+            AcsUnrecognisedVouchers.delete_unrecognised_voucher(
                 row, user=None, note=DELETE_NOTE
             )
 
@@ -218,7 +223,7 @@ class TestResolution:
         )
 
         with pytest.raises(AcsVoucherResolutionError) as exc_info:
-            AcsService.delete_unrecognised_voucher(
+            AcsUnrecognisedVouchers.delete_unrecognised_voucher(
                 row, user=None, note=DELETE_NOTE
             )
 
@@ -230,7 +235,7 @@ class TestResolution:
     def test_marking_it_checked_keeps_the_note(self, acs):
         row = self._row()
 
-        AcsService.mark_unrecognised_voucher_checked(
+        AcsUnrecognisedVouchers.mark_unrecognised_voucher_checked(
             row, user=None, note="Made in the ACS portal for a return."
         )
 
@@ -240,10 +245,12 @@ class TestResolution:
 
     def test_a_resolved_voucher_cannot_be_resolved_again(self, acs):
         row = self._row()
-        AcsService.mark_unrecognised_voucher_checked(row, user=None, note="x")
+        AcsUnrecognisedVouchers.mark_unrecognised_voucher_checked(
+            row, user=None, note="x"
+        )
 
         with pytest.raises(AcsVoucherResolutionError):
-            AcsService.delete_unrecognised_voucher(
+            AcsUnrecognisedVouchers.delete_unrecognised_voucher(
                 row, user=None, note=DELETE_NOTE
             )
 

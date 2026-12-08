@@ -41,7 +41,7 @@ from shipping_acs.admin import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
-from shipping_acs.services import AcsService
+from shipping_acs.services.minting import AcsVoucherMinting
 from shipping_acs.tasks import (
     check_stale_acs_shipments,
     create_acs_voucher_for_order,
@@ -86,10 +86,10 @@ class TestAcsMint:
         client = MagicMock()
 
         with (
-            patch("shipping_acs.services.AcsClient", client),
+            patch("shipping_acs.client.AcsClient", client),
             pytest.raises(ShipmentAwaitingPaymentError),
         ):
-            AcsService.create_voucher_for_order(order)
+            AcsVoucherMinting.create_voucher_for_order(order)
 
         client.return_value.create_voucher.assert_not_called()
         shipment.refresh_from_db()
@@ -109,8 +109,8 @@ class TestAcsMint:
             "Voucher_No": "9810000001"
         }
 
-        with patch("shipping_acs.services.AcsClient", client):
-            shipment = AcsService.create_voucher_for_order(order)
+        with patch("shipping_acs.client.AcsClient", client):
+            shipment = AcsVoucherMinting.create_voucher_for_order(order)
 
         assert shipment.voucher_no == "9810000001"
 
@@ -121,7 +121,7 @@ class TestAcsMint:
         AcsShipmentFactory(order=order)
 
         with (
-            patch("shipping_acs.services.AcsClient"),
+            patch("shipping_acs.client.AcsClient"),
             patch(
                 "shipping.alerts.alert_admins_shipment_creation_failed"
             ) as alert,
@@ -333,8 +333,8 @@ class TestSettledPaymentGetsItsVoucher:
             "Voucher_No": "9810000002"
         }
 
-        with patch("shipping_acs.services.AcsClient", client):
-            shipment = AcsService.create_voucher_for_order(order)
+        with patch("shipping_acs.client.AcsClient", client):
+            shipment = AcsVoucherMinting.create_voucher_for_order(order)
 
         assert shipment.voucher_no == "9810000002"
 
@@ -403,10 +403,10 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
         client = MagicMock()
 
         with (
-            patch("shipping_acs.services.AcsClient", client),
+            patch("shipping_acs.client.AcsClient", client),
             pytest.raises(ShipmentNotNeededError),
         ):
-            AcsService.create_voucher_for_order(order)
+            AcsVoucherMinting.create_voucher_for_order(order)
 
         client.return_value.create_voucher.assert_not_called()
 
@@ -418,7 +418,7 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
         AcsShipmentFactory(order=order)
 
         with pytest.raises(ShipmentNotNeededError):
-            AcsService.create_voucher_for_order(order)
+            AcsVoucherMinting.create_voucher_for_order(order)
 
     def test_no_movement_receipt_for_an_order_paid_back_in_full(self):
         """A voucher held for an order refunded in full is not to leave, so
@@ -455,7 +455,7 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
         client = MagicMock()
 
         with (
-            patch("shipping_acs.services.AcsClient", client),
+            patch("shipping_acs.client.AcsClient", client),
             patch(
                 "shipping.alerts.alert_admins_shipment_creation_failed"
             ) as alert,

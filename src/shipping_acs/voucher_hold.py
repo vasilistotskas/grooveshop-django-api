@@ -23,7 +23,7 @@ ACS, a known outcome), the shipment is marked as held, and
                                            └ never reached ACS: the turn is free at once
 
 **What each outcome of a voucher request does**, by what it proves. This
-table is the rule; ``AcsService.create_voucher_for_order`` only reports
+table is the rule; ``AcsVoucherMinting.create_voucher_for_order`` only reports
 which row happened. The last column is for the request that has the turn
 (see "Whose outcome" below).
 

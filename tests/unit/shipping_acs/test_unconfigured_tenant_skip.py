@@ -25,7 +25,9 @@ pytestmark = pytest.mark.django_db
 
 
 def test_sync_acs_stations_skips_when_unconfigured():
-    with patch("shipping_acs.services.AcsService.sync_stations") as mock_sync:
+    with patch(
+        "shipping_acs.services.stations.AcsStations.sync_stations"
+    ) as mock_sync:
         result = sync_acs_stations.run()
 
     assert result == {"upserted": 0, "deactivated": 0}
@@ -34,7 +36,7 @@ def test_sync_acs_stations_skips_when_unconfigured():
 
 def test_sync_acs_stations_runs_when_configured(acs_configured_tenant):
     with patch(
-        "shipping_acs.services.AcsService.sync_stations",
+        "shipping_acs.services.stations.AcsStations.sync_stations",
         return_value={"upserted": 1, "deactivated": 0},
     ) as mock_sync:
         result = sync_acs_stations.run()
@@ -45,7 +47,7 @@ def test_sync_acs_stations_runs_when_configured(acs_configured_tenant):
 
 def test_issue_daily_acs_pickup_list_skips_when_unconfigured():
     with patch(
-        "shipping_acs.services.AcsService.issue_daily_pickup_list"
+        "shipping_acs.services.pickup_lists.AcsPickupLists.issue_daily_pickup_list"
     ) as mock_issue:
         result = issue_daily_acs_pickup_list.run()
 
@@ -55,7 +57,7 @@ def test_issue_daily_acs_pickup_list_skips_when_unconfigured():
 
 def test_reconcile_acs_cod_payouts_skips_when_unconfigured():
     with patch(
-        "shipping_acs.services.AcsService.reconcile_cod_payouts"
+        "shipping_acs.services.cod.AcsCod.reconcile_cod_payouts"
     ) as mock_reconcile:
         result = reconcile_acs_cod_payouts.run()
 

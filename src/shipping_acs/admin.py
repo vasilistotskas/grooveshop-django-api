@@ -69,7 +69,12 @@ from shipping_acs.models import (
     AcsUnrecognisedVoucher,
     AcsVoucherHold,
 )
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
+from shipping_acs.services.documents import AcsDocuments
+from shipping_acs.services.mint_claims import AcsMintClaims
+from shipping_acs.services.pickup_lists import AcsPickupLists
+from shipping_acs.services.unrecognised import AcsUnrecognisedVouchers
+from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -569,7 +574,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
         the pre-flight warning and the manifest see the same truth.
         """
         shipments = list(queryset.order_by("order_id"))
-        pdf_bytes, failures = AcsService.fetch_labels_pdf(shipments)
+        pdf_bytes, failures = AcsDocuments.fetch_labels_pdf(shipments)
 
         for failure in failures:
             self.message_user(
@@ -723,7 +728,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
         """
         changelist = _back_to_changelist(self)
         try:
-            pickup_list = AcsService.issue_daily_pickup_list(
+            pickup_list = AcsPickupLists.issue_daily_pickup_list(
                 issued_by_id=request.user.id
                 if request.user.is_authenticated
                 else None
@@ -798,7 +803,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
-            AcsService.record_cod_received_outside_acs(
+            AcsCod.record_cod_received_outside_acs(
                 shipment,
                 user=request.user,
                 note=form.cleaned_data["note"],
@@ -850,7 +855,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
             )
         else:
             try:
-                AcsService.cancel_voucher(
+                AcsVoucherRepairs.cancel_voucher(
                     shipment,
                     reason=form.cleaned_data["reason"] or "admin cancel",
                 )
@@ -902,7 +907,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
-            AcsService.adopt_voucher(
+            AcsVoucherRepairs.adopt_voucher(
                 shipment,
                 form.cleaned_data["voucher_no"],
                 user=request.user,
@@ -942,7 +947,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
-            replaced = AcsService.replace_voucher(
+            replaced = AcsVoucherRepairs.replace_voucher(
                 shipment,
                 form.cleaned_data["voucher_no"],
                 user=request.user,
@@ -992,7 +997,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
-            AcsService.request_voucher_again(
+            AcsMintClaims.request_voucher_again(
                 shipment, user=request.user, note=form.cleaned_data["note"]
             )
         except AcsError as exc:
@@ -1024,7 +1029,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         shipment = AcsShipment.objects.get(pk=object_id)
         try:
-            AcsService.close_voucher_request(
+            AcsMintClaims.close_voucher_request(
                 shipment, user=request.user, note=form.cleaned_data["note"]
             )
         except AcsError as exc:
@@ -1059,7 +1064,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
         # The mint itself refuses an order that ships nothing
         # (``ShipmentNotNeededError``) and an unpaid online order
         # (``ShipmentAwaitingPaymentError``) in
-        # ``AcsService.create_voucher_for_order``, but it runs in a
+        # ``AcsVoucherMinting.create_voucher_for_order``, but it runs in a
         # Celery task, so its refusal never reaches this page. Say so
         # here, before resetting anything, instead of reporting a
         # dispatch that is bound to be refused.
@@ -1097,7 +1102,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
         # delete → re-create reissue flow.
         if shipment.shipment_state == AcsShipmentState.CANCELED:
             try:
-                AcsService.reset_shipment_for_remint(shipment)
+                AcsVoucherRepairs.reset_shipment_for_remint(shipment)
             except AcsVoucherRequestUnknownError:
                 # The reset found the last request's outcome unknown,
                 # recorded it and reset nothing: nothing is queued.
@@ -1347,7 +1352,7 @@ class AcsUnrecognisedVoucherAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         row = AcsUnrecognisedVoucher.objects.get(pk=object_id)
         try:
-            AcsService.delete_unrecognised_voucher(
+            AcsUnrecognisedVouchers.delete_unrecognised_voucher(
                 row, user=request.user, note=form.cleaned_data["note"]
             )
         except AcsError as exc:
@@ -1380,7 +1385,7 @@ class AcsUnrecognisedVoucherAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         row = AcsUnrecognisedVoucher.objects.get(pk=object_id)
         try:
-            AcsService.mark_unrecognised_voucher_checked(
+            AcsUnrecognisedVouchers.mark_unrecognised_voucher_checked(
                 row, user=request.user, note=form.cleaned_data["note"]
             )
         except AcsError as exc:
@@ -1667,7 +1672,7 @@ class AcsCodPayoutAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
     ) -> HttpResponse:
         payout = AcsCodPayout.objects.get(pk=object_id)
         try:
-            AcsService.reconcile_cod_payout(
+            AcsCod.reconcile_cod_payout(
                 payout, user=request.user, note=form.cleaned_data["note"]
             )
         except AcsPayoutReconciliationError as exc:

@@ -50,7 +50,7 @@ from shipping.models import ShippingProvider
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
-from shipping_acs.services import AcsService
+from shipping_acs.services.tracking import AcsTracking
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from tests.utils.concurrency import in_thread, wait_for_a_blocked_backend
@@ -182,7 +182,7 @@ def _shipment(provider_code: str):
 
 def _courier(monkeypatch, shipment, **kwargs) -> Courier:
     courier = Courier(shipment, **kwargs)
-    monkeypatch.setattr("shipping_acs.services.AcsClient", courier)
+    monkeypatch.setattr("shipping_acs.client.AcsClient", courier)
     monkeypatch.setattr("shipping_boxnow.services.BoxNowClient", courier)
     return courier
 
@@ -668,7 +668,7 @@ def test_an_acs_tracking_poll_and_a_staff_cancel_do_not_deadlock(monkeypatch):
     )
     assert order_is_locked.wait(WAIT)
     poll = in_thread(
-        lambda: AcsService.poll_shipment_tracking(
+        lambda: AcsTracking.poll_shipment_tracking(
             AcsShipment.objects.get(pk=shipment.pk)
         ),
         errors,

@@ -345,7 +345,7 @@ myDATA document is a filing that did not happen: that log line is what to act
 on.
 
 A step that must run only after a publish was handed over is the helper's
-`then` (`shipping_acs.services.AcsService._maybe_notify_arrival` passes the
+`then` (`shipping_acs.services.tracking.AcsTracking._maybe_notify_arrival` passes the
 `arrival_notified_at` mark). It runs in the pinned schema once the task is
 published or its row is written, and not when the row could not be written
 either, so the mark never outlives a message that was neither sent nor kept.

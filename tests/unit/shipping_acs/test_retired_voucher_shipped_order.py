@@ -20,7 +20,7 @@ from order.factories.order import OrderFactory
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.management.commands import reconcile_acs_order_status
-from shipping_acs.services import AcsService
+from shipping_acs.services.order_status import AcsOrderStatus
 
 pytestmark = pytest.mark.django_db
 
@@ -54,7 +54,7 @@ def test_a_canceled_shipment_cancels_only_an_order_that_has_not_shipped(
     status, expected
 ):
     assert (
-        AcsService.order_status_for_shipment_state(
+        AcsOrderStatus.order_status_for_shipment_state(
             AcsShipmentState.CANCELED, status.value
         )
         == expected
@@ -182,6 +182,6 @@ def test_a_cancel_that_failed_on_the_way_still_propagates():
         ),
         pytest.raises(OrderCancellationError),
     ):
-        AcsService._apply_order_status_transition(
+        AcsOrderStatus._apply_order_status_transition(
             order, AcsShipmentState.CANCELED
         )

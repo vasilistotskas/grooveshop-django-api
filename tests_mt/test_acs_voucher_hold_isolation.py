@@ -16,6 +16,7 @@ import pytest
 import requests
 from django_tenants.utils import tenant_context
 
+from emails import send
 from order.enum.status import OrderStatus
 from order.models.order import Order
 from shipping_acs import attention, voucher_hold
@@ -98,10 +99,10 @@ def _request_a_voucher(tenant, remote: _Acs) -> dict:
     with (
         tenant_context(tenant),
         patch(
-            "shipping_acs.services.AcsClient",
+            "shipping_acs.client.AcsClient",
             _client_of(remote, tenant.schema_name),
         ),
-        patch("shipping_acs.services.send_email"),
+        patch.object(send, "send_email"),
     ):
         shipment = AcsShipmentFactory(
             order=courier_cash_order(status=OrderStatus.PENDING),
@@ -150,10 +151,10 @@ def test_the_sweep_of_one_store_sends_only_its_own_held_requests(two_stores):
         tenant_context(first),
         patch("shipping_acs.config.is_configured", return_value=True),
         patch(
-            "shipping_acs.services.AcsClient",
+            "shipping_acs.client.AcsClient",
             _client_of(remote, first.schema_name),
         ),
-        patch("shipping_acs.services.send_email"),
+        patch.object(send, "send_email"),
     ):
         assert voucher_hold.allow_trial()
         result = issue_held_acs_vouchers.run()

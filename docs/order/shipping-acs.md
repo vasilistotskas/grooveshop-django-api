@@ -33,18 +33,18 @@ and says which file holds each § number used here.
   not sent there until an ACS stage voucher shows how a value lands; then it
   moves to that field and out of the notes.
 - Voucher mint: 3-phase `claim → API → persist` design in
-  `AcsService.create_voucher_for_order`. Survives
+  `AcsVoucherMinting.create_voucher_for_order`. Survives
   `idle_in_transaction_session_timeout`: a row lock held across the ACS
   call would let Postgres kill the transaction, roll the saved number back
   while ACS kept the voucher, and the retry would make a second one. So no
   lock and no transaction are open during the call. **TTL 300s**
-  (`AcsService._MINT_CLAIM_TTL_SECONDS`). The
+  (`AcsMintClaims._MINT_CLAIM_TTL_SECONDS`). The
   claim keeps two workers from minting at once; it is no defence
   against a lost answer. An answer no shipment uses (another worker saved
   a voucher first, or staff resolved the check while it was out) is
   recorded in `metadata["orphan_vouchers"]` under the lock, and only after
   that transaction commits is ACS asked to delete it
-  (`AcsService._delete_unused_voucher`): deleted, it comes off the list;
+  (`AcsVoucherMinting._delete_unused_voucher`): deleted, it comes off the list;
   any failure of the delete keeps it there and records it as our own
   unused voucher. No ACS call runs while the row is locked.
 - **A voucher request of unknown outcome is never sent again.**
@@ -86,7 +86,7 @@ and says which file holds each § number used here.
   (`src/shipping_acs/voucher_hold.py`). One lost answer costs one staff check;
   an outage that answers 5xx or hangs would cost one for every order
   placed while it lasts. So the unknown outcome of a create this store
-  SENT (`AcsService._voucher_request_lost`: not an expired claim, which
+  SENT (`AcsMintClaims._voucher_request_lost`: not an expired claim, which
   says a worker stopped, and not another alias) begins an
   `AcsVoucherHold`, one row per span in the store's schema, at most one
   in force (a database constraint).
@@ -242,11 +242,11 @@ and says which file holds each § number used here.
   shows within a twelfth of the time it took (6 h at most). Before this, every unknown
   voucher was polled every 15 minutes: most of the tracking calls, and
   most of the polls that queued for a slot (django #897).
-- Cancel: `AcsService.cancel_voucher` is three-phase too (claim under the
+- Cancel: `AcsVoucherRepairs.cancel_voucher` is three-phase too (claim under the
   shipment's lock, `ACS_Delete_Voucher` with no transaction, save) and
   locks the shipment alone. An order cancel calls it after its own
   transaction has committed ([§7.1.2](cancel.md)).
-- **Replace with a portal voucher** (`AcsService.replace_voucher`, admin
+- **Replace with a portal voucher** (`AcsVoucherRepairs.replace_voucher`, admin
   detail action **Replace with a portal voucher**): use when store staff
   shipped an order under a voucher they made by hand in the ACS portal
   while the shipment already holds our unused voucher. Unlike **Cancel ACS
@@ -324,7 +324,7 @@ and says which file holds each § number used here.
   from the payout list with "Mark as reconciled" (a dialog asking for a
   note; stamps `reconciled_at` / `reconciled_by` /
   `reconciliation_note`, never edits the payout; service
-  `AcsService.reconcile_cod_payout`). Backfill missed dates with
+  `AcsCod.reconcile_cod_payout`). Backfill missed dates with
   `manage.py reconcile_acs_cod --days N [--silent]` (`--silent`
   suppresses customer COMPLETED notifications — mandatory for
   backfills).
@@ -334,7 +334,7 @@ and says which file holds each § number used here.
   paid by another route and ACS never reports it, an
   operator uses the **Record COD received outside ACS** detail action on
   the `AcsShipment` admin (a note is required). It calls
-  `AcsService.record_cod_received_outside_acs`, which refuses unless the
+  `AcsCod.record_cod_received_outside_acs`, which refuses unless the
   shipment is a DELIVERED COD with an amount due, has no `AcsCodPayout`
   and is not already recorded; it stamps `cod_received_outside_acs_at/_by/
   _note` (audited by simple-history) under the shipment row lock and marks
@@ -422,7 +422,7 @@ and says which file holds each § number used here.
   operation that unblocks it. The shipment changelist action "Print
   labels for selected shipments" returns ONE merged PDF (ACS has no
   bulk print alias — `ACS_Print_Voucher` takes a single `Voucher_No`,
-  so `AcsService.fetch_labels_pdf` concatenates them); pair it with the
+  so `AcsDocuments.fetch_labels_pdf` concatenates them); pair it with the
   `Label printed at` / empty filter. A voucher that fails is reported
   and the rest still print. Downloading stamps `label_printed_at`
   through the same `fetch_label_bytes` choke point as the per-order

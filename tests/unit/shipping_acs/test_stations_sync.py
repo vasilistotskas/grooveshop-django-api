@@ -1,4 +1,4 @@
-"""Unit tests for AcsService.sync_stations.
+"""Unit tests for AcsStations.sync_stations.
 
 Regression guards for the 2026-07-25 locker-collapse fix: the
 (external_id, branch_code) PAIR is the locker identity — external_id
@@ -13,11 +13,11 @@ import logging
 
 import pytest
 
-from shipping_acs import services
+from shipping_acs import client as acs_client
 from shipping_acs.enum.shop_kind import AcsShopKind
 from shipping_acs.factories import AcsStationFactory
 from shipping_acs.models import AcsStation
-from shipping_acs.services import AcsService
+from shipping_acs.services.stations import AcsStations
 
 pytestmark = pytest.mark.django_db
 
@@ -60,7 +60,7 @@ def stations_client(monkeypatch):
 
     _StationsClient.responses = {}
     _StationsClient.timeouts = []
-    monkeypatch.setattr(services, "AcsClient", _StationsClient)
+    monkeypatch.setattr(acs_client, "AcsClient", _StationsClient)
     return _StationsClient
 
 
@@ -79,7 +79,7 @@ class TestPairUpsert:
             ],
         }
 
-        result = AcsService.sync_stations(country="GR", kinds=(8,))
+        result = AcsStations.sync_stations(country="GR", kinds=(8,))
 
         assert result["upserted"] == 3
         rows = AcsStation.objects.filter(external_id="ATH").order_by(
@@ -92,12 +92,12 @@ class TestPairUpsert:
         stations_client.responses = {
             8: [_locker_row("ATH", 521, address="Old Address")],
         }
-        AcsService.sync_stations(country="GR", kinds=(8,))
+        AcsStations.sync_stations(country="GR", kinds=(8,))
 
         stations_client.responses = {
             8: [_locker_row("ATH", 521, address="New Address")],
         }
-        AcsService.sync_stations(country="GR", kinds=(8,))
+        AcsStations.sync_stations(country="GR", kinds=(8,))
 
         rows = AcsStation.objects.filter(external_id="ATH")
         assert rows.count() == 1
@@ -113,10 +113,10 @@ class TestPairUpsert:
                 _locker_row("ATH", 567),
             ],
         }
-        AcsService.sync_stations(country="GR", kinds=(8,))
+        AcsStations.sync_stations(country="GR", kinds=(8,))
 
         stations_client.responses = {8: [_locker_row("ATH", 521)]}
-        result = AcsService.sync_stations(country="GR", kinds=(8,))
+        result = AcsStations.sync_stations(country="GR", kinds=(8,))
 
         assert result["deactivated"] == 1
         assert not AcsStation.objects.get(
@@ -134,7 +134,7 @@ def test_download_reads_with_its_own_timeout(stations_client, settings):
     settings.ACS_STATIONS_HTTP_TIMEOUT = 45
     stations_client.responses = {8: [_locker_row("ATH", 521)]}
 
-    AcsService.sync_stations(country="GR", kinds=(8,))
+    AcsStations.sync_stations(country="GR", kinds=(8,))
 
     assert stations_client.timeouts == [45]
 
@@ -151,8 +151,10 @@ class TestZeroRowsLogging:
     ):
         stations_client.responses = {7: [], 8: [_locker_row("ATH", 521)]}
 
-        with caplog.at_level(logging.INFO, logger="shipping_acs.services"):
-            AcsService.sync_stations(country="GR", kinds=(7, 8))
+        with caplog.at_level(
+            logging.INFO, logger="shipping_acs.services.stations"
+        ):
+            AcsStations.sync_stations(country="GR", kinds=(7, 8))
 
         kind7_records = [
             r for r in caplog.records if "kind=7" in r.getMessage()
@@ -172,8 +174,10 @@ class TestZeroRowsLogging:
         )
         stations_client.responses = {8: []}
 
-        with caplog.at_level(logging.INFO, logger="shipping_acs.services"):
-            result = AcsService.sync_stations(country="GR", kinds=(8,))
+        with caplog.at_level(
+            logging.INFO, logger="shipping_acs.services.stations"
+        ):
+            result = AcsStations.sync_stations(country="GR", kinds=(8,))
 
         warning_records = [
             r

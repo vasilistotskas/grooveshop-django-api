@@ -937,7 +937,7 @@ class TestAStationTheCatalogueDoesNotHoldYet:
             }
         ]
         with (
-            patch("shipping_acs.services.AcsClient", client),
+            patch("shipping_acs.client.AcsClient", client),
             patch("shipping_acs.config.is_configured", return_value=True),
             patch("django.core.cache.cache", private_cache()),
         ):

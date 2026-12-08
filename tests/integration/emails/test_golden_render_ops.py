@@ -52,7 +52,9 @@ from shipping.alerts import (
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
+from shipping_acs.services.mint_claims import AcsMintClaims
+from shipping_acs.services.unrecognised import AcsUnrecognisedVouchers
 from shipping_acs.tasks import (
     alert_unremitted_cod_payouts,
     check_stale_acs_shipments,
@@ -190,14 +192,14 @@ class TestAcsAlerts:
         assert_sent("ops_unremitted_cod", language)
 
     def test_unattributable_cod_payouts(self, language):
-        AcsService._alert_admins_unmatched_payouts(
+        AcsCod._alert_admins_unmatched_payouts(
             unmatched=2, skipped=1, cod_payment_date=date(2026, 3, 13)
         )
 
         assert_sent("ops_unattributable_cod_payouts", language)
 
     def test_voucher_request_unknown(self, language):
-        AcsService._alert_voucher_request_unknown(
+        AcsMintClaims._alert_voucher_request_unknown(
             1234,
             "ACS [ACS_Create_Voucher]: ACS timeout after 15s: Read timed out.",
         )
@@ -207,7 +209,7 @@ class TestAcsAlerts:
     def test_voucher_request_unknown_after_its_check_was_resolved(
         self, language
     ):
-        AcsService._alert_voucher_request_unknown(
+        AcsMintClaims._alert_voucher_request_unknown(
             1234,
             "ACS [ACS_Create_Voucher]: ACS timeout after 15s: Read timed out.",
             after_resolution=True,
@@ -218,7 +220,7 @@ class TestAcsAlerts:
         )
 
     def test_unrecognised_vouchers(self, language):
-        AcsService._raise_unrecognised_vouchers(
+        AcsUnrecognisedVouchers._raise_unrecognised_vouchers(
             ["7401573174", "7401573175"], date(2026, 3, 13)
         )
 

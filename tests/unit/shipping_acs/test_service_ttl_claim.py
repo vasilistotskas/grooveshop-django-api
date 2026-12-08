@@ -1,4 +1,4 @@
-"""Unit tests for the 3-phase orphan-prevention pattern in AcsService.
+"""Unit tests for the 3-phase orphan-prevention pattern in AcsVoucherMinting.
 
 Covers:
 * ``create_voucher_for_order`` — mint_started_at claim lifecycle
@@ -40,7 +40,7 @@ from django.db import IntegrityError
 from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
-from shipping_acs import services
+from shipping_acs import client as acs_client
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
     AcsRetryableError,
@@ -48,7 +48,9 @@ from shipping_acs.exceptions import (
 )
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
-from shipping_acs.services import AcsService
+from shipping_acs.services.mint_claims import AcsMintClaims
+from shipping_acs.services.minting import AcsVoucherMinting
+from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 from tests.utils.orders import courier_cash_order
 
 pytestmark = pytest.mark.django_db
@@ -61,7 +63,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def acs_client_mock(monkeypatch):
-    """Patch ``shipping_acs.services.AcsClient`` with a minimal stub."""
+    """Patch ``shipping_acs.client.AcsClient`` with a minimal stub."""
 
     class _StubClient:
         billing_code = "TEST_BILLING"
@@ -79,7 +81,7 @@ def acs_client_mock(monkeypatch):
             _StubClient.calls.append(f"delete_voucher:{voucher_no}")
 
     _StubClient.calls = []
-    monkeypatch.setattr(services, "AcsClient", _StubClient)
+    monkeypatch.setattr(acs_client, "AcsClient", _StubClient)
     return _StubClient
 
 
@@ -124,9 +126,9 @@ class TestCreateVoucherSetsMintStartedAtBeforeApiCall:
             def get_multipart_vouchers(self, voucher_no):
                 return []
 
-        monkeypatch.setattr(services, "AcsClient", _TrackingClient)
+        monkeypatch.setattr(acs_client, "AcsClient", _TrackingClient)
 
-        AcsService.create_voucher_for_order(order)
+        AcsVoucherMinting.create_voucher_for_order(order)
 
         assert "mint_started_at_already_set" in call_order, (
             "mint_started_at must be persisted before ACS API is called. "
@@ -177,7 +179,7 @@ class TestCreateVoucherPersistsMetadataWhenDbSaveFails:
             def delete_voucher(self, voucher_no):
                 pass
 
-        monkeypatch.setattr(services, "AcsClient", _SuccessClient)
+        monkeypatch.setattr(acs_client, "AcsClient", _SuccessClient)
 
         # Track how many times save() is called on the model.
         original_save = AcsShipment.save
@@ -194,7 +196,7 @@ class TestCreateVoucherPersistsMetadataWhenDbSaveFails:
         monkeypatch.setattr(AcsShipment, "save", _save_spy)
 
         with pytest.raises(IntegrityError):
-            AcsService.create_voucher_for_order(order)
+            AcsVoucherMinting.create_voucher_for_order(order)
 
         # Phase 1 committed metadata['mint_started_at'] before the API
         # call.  That commit survives the Phase 3 IntegrityError because
@@ -233,7 +235,7 @@ class TestCreateVoucherTreatsExpiredMintStartedAtAsUnknownOutcome:
         shipment.save(update_fields=["metadata"])
 
         with pytest.raises(AcsVoucherRequestUnknownError):
-            AcsService.create_voucher_for_order(order)
+            AcsVoucherMinting.create_voucher_for_order(order)
 
         assert "create_voucher" not in acs_client_mock.calls
         shipment.refresh_from_db()
@@ -259,7 +261,7 @@ class TestCreateVoucherTreatsExpiredMintStartedAtAsUnknownOutcome:
         shipment.save(update_fields=["metadata"])
 
         with pytest.raises(AcsRetryableError) as exc_info:
-            AcsService.create_voucher_for_order(order)
+            AcsVoucherMinting.create_voucher_for_order(order)
 
         assert "already in progress" in str(exc_info.value).lower()
         # API client must NOT have been called.
@@ -279,13 +281,13 @@ class TestCreateVoucherTreatsExpiredMintStartedAtAsUnknownOutcome:
         shipment = AcsShipmentFactory(order=order)
 
         boundary_time = timezone.now() - timedelta(
-            seconds=AcsService._MINT_CLAIM_TTL_SECONDS
+            seconds=AcsMintClaims._MINT_CLAIM_TTL_SECONDS
         )
         shipment.metadata = {"mint_started_at": boundary_time.isoformat()}
         shipment.save(update_fields=["metadata"])
 
         with pytest.raises(AcsVoucherRequestUnknownError):
-            AcsService.create_voucher_for_order(order)
+            AcsVoucherMinting.create_voucher_for_order(order)
         assert "create_voucher" not in acs_client_mock.calls
 
 
@@ -325,9 +327,9 @@ class TestCancelVoucherClaimPattern:
                     call_order.append("cancel_started_at_NOT_set")
                 call_order.append("delete_voucher_called")
 
-        monkeypatch.setattr(services, "AcsClient", _TrackingClient)
+        monkeypatch.setattr(acs_client, "AcsClient", _TrackingClient)
 
-        AcsService.cancel_voucher(shipment)
+        AcsVoucherRepairs.cancel_voucher(shipment)
 
         assert "cancel_started_at_already_set" in call_order, (
             f"cancel_started_at must be set before the API call. "
@@ -359,9 +361,9 @@ class TestCancelVoucherClaimPattern:
             def delete_voucher(self, voucher_no):
                 pass
 
-        monkeypatch.setattr(services, "AcsClient", _NullClient)
+        monkeypatch.setattr(acs_client, "AcsClient", _NullClient)
 
-        AcsService.cancel_voucher(shipment)
+        AcsVoucherRepairs.cancel_voucher(shipment)
 
         shipment.refresh_from_db()
         assert shipment.metadata.get("cancel_started_at") is None
@@ -391,7 +393,7 @@ class TestCancelVoucherClaimPattern:
             def delete_voucher(self, voucher_no):
                 pass
 
-        monkeypatch.setattr(services, "AcsClient", _NullClient)
+        monkeypatch.setattr(acs_client, "AcsClient", _NullClient)
 
         original_save = AcsShipment.save
         call_count = {"n": 0}
@@ -410,7 +412,7 @@ class TestCancelVoucherClaimPattern:
         monkeypatch.setattr(AcsShipment, "save", _save_spy)
 
         with pytest.raises(IntegrityError):
-            AcsService.cancel_voucher(shipment)
+            AcsVoucherRepairs.cancel_voucher(shipment)
 
         # Phase 1 cancel_started_at should survive the Phase 3 error.
         row = AcsShipment.objects.values("metadata").get(pk=shipment_pk)
@@ -442,14 +444,14 @@ class TestCancelVoucherClaimPattern:
             def delete_voucher(self, voucher_no):
                 pass
 
-        monkeypatch.setattr(services, "AcsClient", _NullClient)
+        monkeypatch.setattr(acs_client, "AcsClient", _NullClient)
 
         recent_time = timezone.now() - timedelta(seconds=5)
         shipment.metadata = {"cancel_started_at": recent_time.isoformat()}
         shipment.save(update_fields=["metadata"])
 
         with pytest.raises(AcsRetryableError) as exc_info:
-            AcsService.cancel_voucher(shipment)
+            AcsVoucherRepairs.cancel_voucher(shipment)
 
         assert "already in progress" in str(exc_info.value).lower()
 
@@ -475,14 +477,14 @@ class TestCancelVoucherClaimPattern:
             def delete_voucher(self, voucher_no):
                 pass
 
-        monkeypatch.setattr(services, "AcsClient", _NullClient)
+        monkeypatch.setattr(acs_client, "AcsClient", _NullClient)
 
         stale_time = timezone.now() - timedelta(seconds=310)
         shipment.metadata = {"cancel_started_at": stale_time.isoformat()}
         shipment.save(update_fields=["metadata"])
 
         # Should NOT raise — stale claim is ignored.
-        AcsService.cancel_voucher(shipment)
+        AcsVoucherRepairs.cancel_voucher(shipment)
 
         shipment.refresh_from_db()
         assert shipment.shipment_state == AcsShipmentState.CANCELED
@@ -517,10 +519,10 @@ class TestCancelVoucherClaimPattern:
             def delete_voucher(self, voucher_no):
                 raise RuntimeError("ACS unavailable")
 
-        monkeypatch.setattr(services, "AcsClient", _FailingClient)
+        monkeypatch.setattr(acs_client, "AcsClient", _FailingClient)
 
         with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError):
-            AcsService.cancel_voucher(shipment)
+            AcsVoucherRepairs.cancel_voucher(shipment)
 
         assert "failed to release cancel claim" not in caplog.text, (
             "The claim release itself raised — see the log record above."

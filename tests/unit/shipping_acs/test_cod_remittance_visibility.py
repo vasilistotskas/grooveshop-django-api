@@ -40,7 +40,8 @@ from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.management.commands import reconcile_acs_order_status
 from shipping_acs.models import AcsCodPayout
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
+from shipping_acs.services.order_status import AcsOrderStatus
 from shipping_acs.tasks import (
     _unremitted_cod_rows,
     alert_unremitted_cod_payouts,
@@ -248,13 +249,13 @@ _ROW = {
 def test_a_payout_for_an_unknown_voucher_alerts():
     """It used to be counted a success and never mentioned."""
     with (
-        patch("shipping_acs.services.AcsClient") as client,
+        patch("shipping_acs.client.AcsClient") as client,
         patch(
-            "shipping_acs.services.AcsService._alert_admins_unmatched_payouts"
+            "shipping_acs.services.cod.AcsCod._alert_admins_unmatched_payouts"
         ) as alert,
     ):
         client.return_value.cod_beneficiary_info.return_value = [_ROW]
-        result = AcsService.reconcile_cod_payouts()
+        result = AcsCod.reconcile_cod_payouts()
 
     assert result["unmatched"] == 1
     assert result["linked"] == 0
@@ -263,9 +264,9 @@ def test_a_payout_for_an_unknown_voucher_alerts():
 
 def test_the_unknown_voucher_row_is_still_persisted():
     """It is real money — dropping the only record of it is worse."""
-    with patch("shipping_acs.services.AcsClient") as client:
+    with patch("shipping_acs.client.AcsClient") as client:
         client.return_value.cod_beneficiary_info.return_value = [_ROW]
-        AcsService.reconcile_cod_payouts()
+        AcsCod.reconcile_cod_payouts()
 
     payout = AcsCodPayout.objects.get(voucher_no="2431665832")
     assert payout.shipment_id is None
@@ -274,11 +275,11 @@ def test_the_unknown_voucher_row_is_still_persisted():
 
 def test_the_warning_carries_what_identifies_the_row():
     with (
-        patch("shipping_acs.services.AcsClient") as client,
-        patch("shipping_acs.services.logger") as log,
+        patch("shipping_acs.client.AcsClient") as client,
+        patch("shipping_acs.services.cod.logger") as log,
     ):
         client.return_value.cod_beneficiary_info.return_value = [_ROW]
-        AcsService.reconcile_cod_payouts()
+        AcsCod.reconcile_cod_payouts()
 
     logged = " ".join(str(c) for c in log.warning.call_args_list)
     for needle in ("2431665832", "2AK89587", "24.97", "WEBSIDE.GR"):
@@ -294,13 +295,13 @@ def test_a_matched_payout_alerts_nobody():
     )
 
     with (
-        patch("shipping_acs.services.AcsClient") as client,
+        patch("shipping_acs.client.AcsClient") as client,
         patch(
-            "shipping_acs.services.AcsService._alert_admins_unmatched_payouts"
+            "shipping_acs.services.cod.AcsCod._alert_admins_unmatched_payouts"
         ) as alert,
     ):
         client.return_value.cod_beneficiary_info.return_value = [_ROW]
-        result = AcsService.reconcile_cod_payouts()
+        result = AcsCod.reconcile_cod_payouts()
 
     assert result["unmatched"] == 0
     assert result["linked"] == 1
@@ -315,33 +316,33 @@ def test_a_matched_payout_alerts_nobody():
 def test_the_mapping_is_asked_not_re_derived():
     """One function answers for both the poll and the replay."""
     assert (
-        AcsService.order_status_for_shipment_state(
+        AcsOrderStatus.order_status_for_shipment_state(
             AcsShipmentState.RETURNED, "PROCESSING"
         )
         == "RETURNED"
     )
     assert (
-        AcsService.order_status_for_shipment_state(
+        AcsOrderStatus.order_status_for_shipment_state(
             AcsShipmentState.DELIVERED, "SHIPPED"
         )
         == "DELIVERED"
     )
     # A failed attempt proves the parcel shipped (prod order 267).
     assert (
-        AcsService.order_status_for_shipment_state(
+        AcsOrderStatus.order_status_for_shipment_state(
             AcsShipmentState.ATTEMPTED, "PROCESSING"
         )
         == "SHIPPED"
     )
     # Already agreed, or already terminal — leave it alone.
     assert (
-        AcsService.order_status_for_shipment_state(
+        AcsOrderStatus.order_status_for_shipment_state(
             AcsShipmentState.RETURNED, "RETURNED"
         )
         is None
     )
     assert (
-        AcsService.order_status_for_shipment_state(
+        AcsOrderStatus.order_status_for_shipment_state(
             AcsShipmentState.DELIVERED, "CANCELED"
         )
         is None
@@ -391,7 +392,7 @@ def test_the_replay_never_emails_the_customer():
     order = _stranded_order()
 
     with patch(
-        "shipping_acs.services.AcsService._apply_order_status_transition"
+        "shipping_acs.services.order_status.AcsOrderStatus._apply_order_status_transition"
     ) as transition:
         _run_replay(orders=[order.id], apply=True)
 

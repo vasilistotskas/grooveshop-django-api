@@ -117,8 +117,9 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
     )
     def mark_as_refunded(self, request, queryset):
         # The order status only; the money moves through the "Refund"
-        # action below (``RefundService.refund_order``) or the provider's
-        # refund webhook, neither of which changes ``status``
+        # action (``OrderPaymentActionsMixin.refund_payment``, which calls
+        # ``RefundService.refund_order``) or the provider's refund webhook,
+        # neither of which changes ``status``
         # (docs/order/payments.md §4.2).
         self._bulk_update_status(
             request,

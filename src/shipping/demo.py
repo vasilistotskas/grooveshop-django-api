@@ -20,8 +20,8 @@ The models are written with ``create()``, not ``bulk_create``: both
 shipments keep an audit history (``simple_history``), which only a real
 save records. Neither shipment model, nor their event models, has a
 ``post_save`` receiver — the carrier side effects live in the services,
-which these bypass — and ``tests/unit/devtools/test_demo_account.py``
-pins that.
+which these bypass — and
+``tests/unit/devtools/test_demo_account_seeding.py`` pins that.
 """
 
 from __future__ import annotations

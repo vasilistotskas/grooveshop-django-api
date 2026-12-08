@@ -23,7 +23,7 @@ from django_tenants.utils import schema_context
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
-from devtools.demo_account import reset_demo_account
+from devtools.demo_account.reset import reset_demo_account
 
 logger = logging.getLogger(__name__)
 

@@ -3,6 +3,14 @@
 
 
 
+## v3.292.21 (2026-12-08)
+
+### Refactoring
+
+* refactor(builder): split the builder services and the product translation model (#981)
+
+Part of #976 (checkpoint 1, batch F): builder/services becomes a package of six modules; ProductTranslation moves to product/models/translation.py; tenant, order and store-settings models say why they stay one unit. ([`a05d45c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a05d45cc3fb772838096ba6aaf0c0d77ae2cee88))
+
 ## v3.292.20 (2026-12-08)
 
 ### Refactoring

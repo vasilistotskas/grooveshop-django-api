@@ -30,11 +30,9 @@ from order.accounting.chargebacks import (
 )
 from order.accounting.credit_documents import create_pending_credits
 from order.accounting.invoicing import ReceiptNotIssuable, generate_invoice
-from order.admin.order import (
-    ChargebackDecisionFilter,
-    OrderAdmin,
-    PaymentTransactionInline,
-)
+from order.admin.order import OrderAdmin
+from order.admin.order_filters import ChargebackDecisionFilter
+from order.admin.order_inlines import PaymentTransactionInline
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus
 from order.factories import PaymentTransactionFactory

@@ -95,7 +95,7 @@ PLATFORM_EXCLUDED_MODELS: frozenset[str] = frozenset(
 # ``UserAccount`` rows are shoppers in a store and platform identities in
 # public, and the store's admin reads store-only tables.
 PLATFORM_ADMIN_CLASSES: dict[str, str] = {
-    "user.UserAccount": "user.admin.PlatformUserAdmin",
+    "user.UserAccount": "user.admin.platform_user.PlatformUserAdmin",
     "emails.EmailSwitch": "emails.admin.PlatformEmailSwitchAdmin",
 }
 

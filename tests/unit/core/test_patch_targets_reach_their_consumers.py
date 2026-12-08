@@ -53,7 +53,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "tests/integration/builder/test_persist_block_upgrades.py",
         "core.store_settings.store_setting",
     ): (
-        "admin.dashboard.store.widgets",
         "b2b.services",
         "cart.managers.cart",
         "cart.managers.item",
@@ -142,10 +141,8 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "recommendation.admin",
         "shipping_acs.admin",
         "shipping_boxnow.admin",
-        "tenant.admin",
         "tenant.deletion",
         "texts.admin",
-        "user.admin",
     ),
     (
         "tests/integration/giftcard/test_giftcard_views.py",
@@ -755,10 +752,7 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/tenant/test_legal_identity.py",
         "tenant.legal_identity.merchant_legal_identity",
-    ): (
-        "admin.dashboard.store.widgets",
-        "tenant.views",
-    ),
+    ): ("tenant.views",),
     (
         "tests/integration/tenant/test_offboarding.py",
         "django_tenants.utils.schema_context",
@@ -967,7 +961,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "shipping_acs.tasks",
         "shipping_boxnow.locks",
         "shipping_boxnow.tasks",
-        "tenant.admin",
         "tenant.ai_usage",
         "tenant.cache",
         "tenant.celery",

@@ -13,7 +13,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 
-from tenant.admin import TenantDomainAdmin
+from tenant.admin.domain import TenantDomainAdmin
 from tenant.models import TenantDomain
 from tenant.provisioning import ensure_api_domain
 from tenant.validators import validate_store_hostname

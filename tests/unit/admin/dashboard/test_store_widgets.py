@@ -15,6 +15,7 @@ from django_celery_results.models import TaskResult
 from extra_settings.models import Setting
 
 from admin.dashboard.store import queries, widgets
+from admin.dashboard.store.alerts import StoreAlerts
 from contact.factories import ContactFactory
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
@@ -236,7 +237,7 @@ class TestAttention:
         )
         titles = [
             str(alert["title"])
-            for alert in _context(widgets.StoreAlerts, _superuser())["alerts"]
+            for alert in _context(StoreAlerts, _superuser())["alerts"]
         ]
 
         assert not any("rejected" in title for title in titles)
@@ -296,7 +297,7 @@ class TestAlerts:
         with translation.override("en"):
             return {
                 str(alert["title"]): alert
-                for alert in _context(widgets.StoreAlerts, user)["alerts"]
+                for alert in _context(StoreAlerts, user)["alerts"]
             }
 
     def test_a_store_that_issues_no_tax_documents_gets_only_the_notice(self):
@@ -394,7 +395,7 @@ class TestAlerts:
         with translation.override("en"):
             html = render_to_string(
                 "admin/dashboard/components/alerts.html",
-                _context(widgets.StoreAlerts, UserAccountFactory(admin=True)),
+                _context(StoreAlerts, UserAccountFactory(admin=True)),
             )
 
         assert "bg-orange-100" in html
@@ -409,7 +410,7 @@ class TestAlerts:
         bind_tenant(tenant)
         superuser = UserAccountFactory(admin=True)
         with translation.override("en"):
-            for alert in _context(widgets.StoreAlerts, superuser)["alerts"]:
+            for alert in _context(StoreAlerts, superuser)["alerts"]:
                 if "myDATA is enabled" in str(alert["title"]):
                     return list(alert["items"])
         return None
@@ -455,7 +456,7 @@ class TestAlerts:
         with translation.override("en"):
             return [
                 str(alert["title"])
-                for alert in _context(widgets.StoreAlerts, superuser)["alerts"]
+                for alert in _context(StoreAlerts, superuser)["alerts"]
             ]
 
     def test_mydata_on_without_an_exemption_ground_is_a_danger_alert(
@@ -625,7 +626,7 @@ class TestAlerts:
         with translation.override("en"):
             titles = [
                 str(alert["title"]).lower()
-                for alert in _context(widgets.StoreAlerts, superuser)["alerts"]
+                for alert in _context(StoreAlerts, superuser)["alerts"]
             ]
         assert titles
         assert not any("task" in title for title in titles)

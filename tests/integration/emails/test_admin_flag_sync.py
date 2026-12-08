@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
-from user.admin import UserAdmin
+from user.admin.user import UserAdmin
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
 from user.services.subscription import opt_out_of_marketing

@@ -91,7 +91,7 @@ import stripe
 from django.db.models import Q
 from django.utils import timezone
 
-from admin.dashboard.store import widgets
+from admin.dashboard.store import alerts
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from loyalty.enum import TransactionType
@@ -1452,7 +1452,7 @@ def test_a_refund_reversed_after_the_receipt_netted_it_is_flagged():
     ).exists()
     titles = [
         str(a["title"])
-        for a in _context(widgets.StoreAlerts, _superuser())["alerts"]
+        for a in _context(alerts.StoreAlerts, _superuser())["alerts"]
     ]
     assert "Receipts short of goods the customer kept" in titles
     assert "Refunded money beyond the receipt" not in titles

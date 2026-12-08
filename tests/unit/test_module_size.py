@@ -29,7 +29,6 @@ ONE_UNIT = "One unit:"
 
 _WAITING = frozenset(
     {
-        "src/admin/dashboard/store/widgets.py",
         "src/order/accounting/credit_allocation.py",
         "src/order/accounting/invoicing.py",
         "src/order/accounting/mydata/service.py",
@@ -51,8 +50,6 @@ _WAITING = frozenset(
         "src/shipping_acs/services.py",
         "src/shipping_acs/tasks.py",
         "src/shipping_boxnow/services.py",
-        "src/tenant/admin.py",
-        "src/user/admin.py",
         "tests/integration/admin/test_action_permissions.py",
         "tests/integration/builder/test_agent_writes.py",
         "tests/integration/order/test_checkout_quote.py",

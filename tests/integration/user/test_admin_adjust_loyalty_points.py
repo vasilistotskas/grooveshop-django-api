@@ -14,7 +14,7 @@ from loyalty.models.transaction import PointsTransaction
 from loyalty.services import LoyaltyService
 from tests.utils.staff import stamp_platform_identity
 from tests.utils.store_settings import switch_store_settings
-from user.admin import UserAdmin
+from user.admin.user import UserAdmin
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
 

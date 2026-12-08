@@ -23,7 +23,7 @@ from django.contrib import messages as django_messages
 from django.contrib.auth import get_user_model
 from django.contrib.messages import storage as messages_storage
 
-from tenant.admin import TenantAdmin
+from tenant.admin.tenant import TenantAdmin
 from tenant.models import Tenant, TenantDomain, UserTenantMembership
 from tests.utils.staff import store_tenant
 

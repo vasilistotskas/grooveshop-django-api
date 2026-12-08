@@ -19,7 +19,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone, translation
 
 from admin.dashboard.platform import PlatformAlerts
-from admin.dashboard.store.widgets import StoreAlerts
+from admin.dashboard.store.alerts import StoreAlerts
 from emails import checks, setup
 from tenant.enum import TenantMembershipRole
 from tests.utils.staff import store_staff, store_tenant

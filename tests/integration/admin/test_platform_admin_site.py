@@ -42,7 +42,7 @@ from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
 from tests.utils.staff import store_tenant
-from user.admin import PlatformUserAdmin
+from user.admin.platform_user import PlatformUserAdmin
 from user.models import UserAccount
 
 

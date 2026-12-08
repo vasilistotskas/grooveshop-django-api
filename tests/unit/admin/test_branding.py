@@ -17,7 +17,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory
 
 from admin import branding
-from tenant.admin import TenantAdmin
+from tenant.admin.tenant import TenantAdmin
 from tenant.models import Tenant
 
 

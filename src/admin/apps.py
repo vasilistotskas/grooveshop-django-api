@@ -14,9 +14,10 @@ class MyAdminConfig(AdminConfig):
 
     def ready(self):
         super().ready()
-        # Importing the widget modules registers their Unfold components
+        # Importing the widget and alert modules registers their Unfold components
         # and their cached queries; connect the queries' invalidation.
         import admin.dashboard.platform
+        import admin.dashboard.store.alerts
         import admin.dashboard.store.widgets  # noqa: F401
         from admin.dashboard.cache import connect_invalidation
         from admin.log_actors import patch_admin_history_actors

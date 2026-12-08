@@ -18,7 +18,7 @@ from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase
 
-from admin.dashboard.store.widgets import StoreAlerts
+from admin.dashboard.store.alerts import StoreAlerts
 from core.utils.sanitize import sanitize_html
 from page_config import admin as page_admin
 from page_config.admin import ContentPageAdmin

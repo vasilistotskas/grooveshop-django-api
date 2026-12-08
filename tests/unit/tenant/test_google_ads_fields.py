@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 from django.core.exceptions import ValidationError
 
-from tenant.admin import TenantAdmin
+from tenant.admin.tenant import TenantAdmin
 from tenant.models import Tenant
 from tenant.models.tenant_rules import GOOGLE_ADS_LABEL_FIELDS
 from tenant.serializers import TenantAdminSerializer, TenantConfigSerializer

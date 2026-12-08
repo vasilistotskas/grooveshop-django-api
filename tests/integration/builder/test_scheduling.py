@@ -17,7 +17,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from rest_framework import status
 
-from admin.dashboard.store import widgets
+from admin.dashboard.store import alerts
 from builder import scheduling
 from builder.errors import BuilderError, DocumentInvalid, NotFoundError
 from builder.factories import BuilderScheduledPublishFactory
@@ -668,9 +668,7 @@ class TestAcknowledging:
             request = RequestFactory().get("/admin/")
             request.user = user
             with translation.override("en"):
-                context = widgets.StoreAlerts(
-                    request=request
-                ).get_context_data()
+                context = alerts.StoreAlerts(request=request).get_context_data()
                 return [str(a["title"]) for a in context["alerts"]]
 
         assert "A scheduled publish failed" in titles(admin)

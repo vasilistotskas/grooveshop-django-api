@@ -31,7 +31,7 @@ from admin.mixins import FeatureGatedModelAdmin, FeatureInline
 from admin.navigation import store_sidebar
 from giftcard.factories import GiftCardFactory
 from loyalty.factories.transaction import PointsTransactionFactory
-from order.admin.order import WholesaleOrderFilter
+from order.admin.order_filters import WholesaleOrderFilter
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice

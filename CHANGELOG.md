@@ -3,6 +3,14 @@
 
 
 
+## v3.292.22 (2026-12-08)
+
+### Refactoring
+
+* refactor(order): split the order views, order serializers and cart view schema (#982)
+
+Part of #976 (checkpoint 2, batch B). schema.yml unchanged. ([`739aa30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/739aa305233f5be504846b25791b0b55a2a49bb0))
+
 ## v3.292.21 (2026-12-08)
 
 ### Refactoring

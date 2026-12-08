@@ -2,8 +2,11 @@
 
 ## Writes
 
-`src/builder/services.py` is the only writer (permission first, then the
-catalogue, then the write):
+`src/builder/services/` is the only writer (permission first, then the
+catalogue, then the write; `access.py` the permissions, `review.py` the
+catalogue and the preview, `drafts.py` the draft and its versions,
+`releases.py` which release is current, `publishing.py` the releases,
+`pages.py` the page delete):
 
 | Function | What |
 |---|---|
@@ -19,7 +22,7 @@ catalogue, then the write):
 **What the person reviewed is what goes out** (#856). `publish`,
 `schedule_publish` and `preview_links.create` take `revisions`, each named
 document's `draftRevision` as its person reviewed it, and check it under the
-documents' row locks before anything else (`services.check_reviewed`): a
+documents' row locks before anything else (`drafts.check_reviewed`): a
 draft that moved since, such as an AI app's save between the person's last
 look and their click, is `409 revision_conflict` (the body `save_draft`
 answers), so the editor reloads and the person sees the change first,
@@ -158,14 +161,14 @@ publishes.
   catalogue``: the storefront's catalogue its writes are validated against
   and the document limits (below). The media library it may only read
   (``docs/builder/media.md``).
-- **It never publishes.** ``services.require_permission`` refuses an AI app
+- **It never publishes.** ``access.require_permission`` refuses an AI app
   the publish and delete permissions (``AGENT_REFUSED_PERMISSIONS``) with
   ``403 agent_cannot_publish`` before anything is read, so every path that
   releases or schedules is covered by the one check: publish, publish a
   version, rollback, deleting a page (a release when the page is released),
   and scheduling, rescheduling, cancelling or acknowledging a schedule.
   ``POST publish/check`` stays open to it with the change permission instead
-  of the publish one (``services.check_publish``), so it can tell its person
+  of the publish one (``publishing.check_publish``), so it can tell its person
   what a publish would answer. Presence, the live preview and share-preview
   links stay open: a link shows the drafts to whoever the person gives it to
   and puts nothing in front of visitors; an AI app's link opens for
@@ -237,7 +240,7 @@ the editor, which saves it at once through the editor's own session with
 
 ## The live preview
 
-`POST builder/preview/resolve` (`src/builder/services.py: preview`,
+`POST builder/preview/resolve` (`src/builder/services/review.py: preview`,
 `src/builder/published.py: preview`) answers what the public read would answer if
 the editor's **unsaved working copies** were released now, so the editor can
 render a page without saving or publishing it.
@@ -372,7 +375,7 @@ lock: the draft's `If-Match` revision still decides a save.
 ## The catalogue
 
 `GET catalogue` (`src/builder/views/catalogue.py`,
-`services.offered_catalogue`, any store role) is what an AI app writes blocks
+`review.offered_catalogue`, any store role) is what an AI app writes blocks
 with: `{catalogue, limits, languages}`. `catalogue` is the body the storefront answered
 for this store (`Catalogue.payload`, the copy `builder.storefront` holds and
 validates every save against), served as it came (`CatalogueRenderer`: its

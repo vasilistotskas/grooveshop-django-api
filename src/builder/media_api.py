@@ -36,7 +36,7 @@ from builder.errors import BuilderError
 from builder.localization import LOCALE_PARAM, requested_locale
 from builder.models import BuilderReference, MediaAsset, ReferenceKind
 from builder.serializers import BuilderMediaInUseSerializer, StaffSerializer
-from builder.services import staff_summary
+from builder.services.access import staff_summary
 from builder.views.base import STAFF_AUTHENTICATION
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer

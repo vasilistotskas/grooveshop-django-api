@@ -1,4 +1,15 @@
-"""``Tenant``: a store, the control plane's row, and its queryset."""
+"""``Tenant``: a store, the control plane's row, and its queryset.
+
+One unit: this is one Django model, the row of the public schema that
+every request resolves a store from. Its length is its columns, most of
+the file: the plan and billing state, branding, analytics and pixel
+ids, edge-cache and payment credentials, the feature gates and the social
+links, each with its help text and validators. Django needs the
+columns on the one class, and the few methods that follow (``save``,
+``delete``, ``clean``, ``served_locales``) act on those columns, so a split
+would only separate a column from the rule that guards it. The queryset
+is three filters over the same rows.
+"""
 
 from __future__ import annotations
 

@@ -25,7 +25,8 @@ from builder.models import (
     FormOfAddress,
     VersionKind,
 )
-from builder.services import release_documents, staff_summary
+from builder.services.access import staff_summary
+from builder.services.publishing import release_documents
 from core.api.url_field import WebURLField
 from tenant.staff_actors import UnknownActor
 

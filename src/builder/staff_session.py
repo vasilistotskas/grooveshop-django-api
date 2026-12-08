@@ -34,7 +34,7 @@ from django.utils.translation import gettext_lazy as _
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from builder.errors import BuilderError
-from builder.services import VIEW_PERMISSION
+from builder.services.access import VIEW_PERMISSION
 from core import tickets
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import StaffTokenScope, TenantMembershipRole

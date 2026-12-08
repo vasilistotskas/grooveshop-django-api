@@ -28,7 +28,8 @@ from django.db.models.signals import post_delete, post_save, pre_save
 from blog.models.post import BlogPost, BlogPostTranslation
 from core.publication import went_live
 from indexnow.service import is_enabled, queue
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
+from product.models.translation import ProductTranslation
 
 logger = logging.getLogger(__name__)
 

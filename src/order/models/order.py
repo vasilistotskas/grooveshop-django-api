@@ -1,3 +1,17 @@
+"""``Order``: one customer purchase, the row every order flow reads.
+
+One unit: this is one Django model, and an order's state is one thing seen
+from its columns. Part of the file is the columns (customer,
+address, totals, status, payment, the agent-checkout and guest-access
+fields) and the rest are the values derived from them (``is_paid``,
+``remaining_amount``, ``awaits_online_payment``, ``grand_total``,
+``can_be_canceled``, the guest-access rules) and the checks ``save`` and
+``clean`` make so no row is stored inconsistent. Each of those reads the
+same columns, so a split would move a property away from the field it
+interprets, and every caller of a method on an order instance would need
+to learn its new home.
+"""
+
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any, ClassVar, cast

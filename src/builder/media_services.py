@@ -42,7 +42,7 @@ from builder.errors import (
     StorefrontUnavailableError,
 )
 from builder.models import MediaAsset, ReferenceKind
-from builder.services import require_permission
+from builder.services.access import require_permission
 from core import storefront
 from core.cache.invalidation import mark_surface_stale
 from core.uploads import image_limits, prepare_servable_image

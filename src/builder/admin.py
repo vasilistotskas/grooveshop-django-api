@@ -23,7 +23,7 @@ from builder.models import (
     BuilderScheduledPublish,
     ScheduleStatus,
 )
-from builder.services import PUBLISH_PERMISSION
+from builder.services.access import PUBLISH_PERMISSION
 
 
 class ReadOnlyAdmin(BaseModelAdmin):

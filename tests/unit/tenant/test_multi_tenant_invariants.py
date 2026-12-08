@@ -20,7 +20,7 @@ from unittest.mock import MagicMock, patch
 
 from django.db import DEFAULT_DB_ALIAS, connections
 
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from tenant.celery import TenantTask
 
 

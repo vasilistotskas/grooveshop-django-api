@@ -24,7 +24,8 @@ from rest_framework.test import APIClient
 
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
+from product.models.translation import ProductTranslation
 from promotion.enum import (
     BenefitType,
     OfferKind,

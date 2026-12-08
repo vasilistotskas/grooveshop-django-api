@@ -3,7 +3,7 @@
 Each tenant owns four indexes: `{schema}__ProductTranslation`,
 `{schema}__BlogPostTranslation`, `{schema}__BuilderPageText` and
 `{schema}__ContentPageTranslation`. Their settings come from each model's
-`MeiliMeta` (`src/product/models/product.py`, `src/blog/models/post.py`,
+`MeiliMeta` (`src/product/models/translation.py`, `src/blog/models/post.py`,
 `src/builder/models.py`, `src/page_config/models.py`), are turned
 into a payload by `MeiliIndexSettings` (`src/meili/dataclasses.py`) and
 `Client.with_settings` (`src/meili/_client.py`), and are PATCHed whole by

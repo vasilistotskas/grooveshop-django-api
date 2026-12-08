@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from builder.storefront import clear_catalogue_cache
 from core import uploads
+from tenant import features
 from tenant.enum import TenantMembershipRole
 from tests.utils.builder import FakeCatalogue
 from tests.utils.staff import (
@@ -39,7 +40,7 @@ def tenant():
 @pytest.fixture
 def features_on():
     """Every feature a block names is on, unless a test says otherwise."""
-    with mock.patch("builder.services.feature_on", return_value=True) as fake:
+    with mock.patch.object(features, "feature_on", return_value=True) as fake:
         yield fake
 
 

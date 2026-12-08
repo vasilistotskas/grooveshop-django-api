@@ -18,13 +18,14 @@ from rest_framework.test import APIClient
 
 from agent.staff import STAFF_CLIENT_SCOPES
 from blog.factories.post import BlogPostFactory
-from builder import services, storefront
+from builder import storefront
 from builder.models import ReferenceKind
+from builder.services import drafts, publishing
 from page_config.models import ContentPage, ContentPageTranslation
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
-from product.models.product import ProductTranslation
 from product.models.review import ProductReview
+from product.models.translation import ProductTranslation
 from tenant.enum import TenantMembershipRole
 from tenant.models import TenantDomain
 from tests.conftest import requires_meilisearch
@@ -168,7 +169,7 @@ def test_hits_carry_reference_kind_refs_that_a_link_setting_accepts(
 
     parsed = storefront.parse_catalogue(FakeCatalogue().get("x").json())
     with patch("builder.storefront.pinned_catalogue", return_value=parsed):
-        story = services.save_draft(
+        story = drafts.save_draft(
             admin,
             key="page:story",
             draft={
@@ -197,7 +198,7 @@ def test_hits_carry_reference_kind_refs_that_a_link_setting_accepts(
             i18n={},
             expected_revision=0,
         )
-        services.publish(
+        publishing.publish(
             admin,
             keys=[story.key],
             reviewed={story.key: story.draft_revision},
@@ -253,7 +254,7 @@ def test_hits_carry_reference_kind_refs_that_a_link_setting_accepts(
     # Save a hero on template:home whose link is {"ref": hit["ref"]} for each
     # kind and check publish reports no problem.
     for index, hit in enumerate(results):
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key="template:home",
             draft={
@@ -272,7 +273,8 @@ def test_hits_carry_reference_kind_refs_that_a_link_setting_accepts(
             expected_revision=index,
         )
         assert (
-            services.check_publish(admin, keys=["template:home"]).problems == ()
+            publishing.check_publish(admin, keys=["template:home"]).problems
+            == ()
         )
 
 

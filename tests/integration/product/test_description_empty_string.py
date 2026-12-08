@@ -11,7 +11,7 @@ import pytest
 from django.db import IntegrityError, transaction
 
 from product.factories.product import ProductFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from product.serializers.product import ProductWriteSerializer
 
 pytestmark = pytest.mark.django_db

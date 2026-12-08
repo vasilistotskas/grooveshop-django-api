@@ -9,7 +9,7 @@ from django.http import Http404, HttpRequest, HttpResponseRedirect
 from django.views.decorators.cache import never_cache
 
 from builder import staff_session
-from builder.services import VIEW_PERMISSION
+from builder.services.access import VIEW_PERMISSION
 from core.utils.tenant_urls import get_tenant_base_url
 from tenant.membership import get_current_tenant
 

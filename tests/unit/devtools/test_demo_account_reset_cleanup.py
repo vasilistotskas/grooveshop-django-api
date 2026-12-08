@@ -39,7 +39,7 @@ from order.models.stock_log import StockLog
 from order.models.stock_reservation import StockReservation
 from product.factories.product import ProductFactory
 from product.models import Product
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from product.signals import product_back_in_stock
 from tests.utils.demo_account import prepare_store
 

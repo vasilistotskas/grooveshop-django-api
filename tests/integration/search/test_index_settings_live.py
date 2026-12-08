@@ -10,7 +10,7 @@ import pytest
 
 from blog.models.post import BlogPostTranslation
 from meili._client import client as meili_client
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from tests.conftest import requires_meilisearch
 
 

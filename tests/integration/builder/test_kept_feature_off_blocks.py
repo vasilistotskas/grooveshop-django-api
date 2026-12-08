@@ -26,9 +26,9 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from agent.staff import STAFF_CLIENT_SCOPES, STAFF_SCOPE_PERMISSIONS
-from builder import services
 from builder.errors import DocumentInvalid
 from builder.models import BuilderDocument, BuilderVersion, DocumentKind
+from builder.services import drafts, publishing
 from builder.storefront import clear_catalogue_cache
 from tenant.features import feature_on
 from tenant.models import TenantDomain
@@ -211,7 +211,7 @@ def test_person_can_edit_unrelated_section_text_on_home(admin, home_doc):
     updated = copy.deepcopy(home_doc.draft)
     updated["sections"]["hero_1"]["settings"]["title"] = "Summer sale"
 
-    saved = services.save_draft(
+    saved = drafts.save_draft(
         admin,
         key=HOME,
         draft=updated,
@@ -228,7 +228,7 @@ def test_person_can_edit_unrelated_section_text_on_home(admin, home_doc):
 
 
 def test_publishing_home_with_kept_feature_off_blocks_succeeds(admin, home_doc):
-    result = services.publish(
+    result = publishing.publish(
         admin,
         keys=[HOME],
         reviewed=reviewed_now(HOME),
@@ -245,7 +245,7 @@ def test_introducing_a_new_feature_off_node_is_refused(admin, home_doc):
     with_new["order"].append("loyalty_2")
 
     with pytest.raises(DocumentInvalid) as exc:
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=with_new,
@@ -265,7 +265,7 @@ def test_changing_a_kept_nodes_type_to_a_feature_off_block_is_refused(
     replaced["sections"]["hero_1"] = section("loyalty_hero@1")
 
     with pytest.raises(DocumentInvalid) as exc:
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=replaced,
@@ -283,13 +283,11 @@ def test_a_person_restoring_a_version_holding_a_feature_off_block_succeeds(
 ):
     """A person's restore never validates, so this proves the checkpoint and
     the restored draft keep the blocks, not the validation."""
-    checkpoint = services.create_checkpoint(
-        admin, key=HOME, note="With loyalty"
-    )
+    checkpoint = drafts.create_checkpoint(admin, key=HOME, note="With loyalty")
     assert checkpoint.number == 1
 
     # Remove the feature-off blocks from the draft.
-    services.save_draft(
+    drafts.save_draft(
         admin,
         key=HOME,
         draft=document(("hero_1", hero("Clean"))),
@@ -297,7 +295,7 @@ def test_a_person_restoring_a_version_holding_a_feature_off_block_succeeds(
         expected_revision=1,
     )
 
-    restored = services.restore_version(
+    restored = drafts.restore_version(
         admin, key=HOME, number=1, expected_revision=2
     )
 
@@ -324,12 +322,12 @@ def test_an_ai_app_restoring_over_a_draft_holding_feature_off_blocks_succeeds(
     """An AI app's restore first freezes the draft it replaces
     (``_keep_before_ai``), and that draft is checked against the catalogue
     with its own nodes kept: it holds the feature-off blocks."""
-    services.create_checkpoint(admin, key=HOME, note="Before")
+    drafts.create_checkpoint(admin, key=HOME, note="Before")
     # The person edits an unrelated section, so the newest version no longer
     # holds the draft and the freeze has something to record.
     edited = copy.deepcopy(home_doc.draft)
     edited["sections"]["hero_1"]["settings"]["title"] = "Summer sale"
-    services.save_draft(
+    drafts.save_draft(
         admin, key=HOME, draft=edited, i18n={}, expected_revision=1
     )
 
@@ -360,14 +358,14 @@ def test_the_ai_restore_fails_when_the_kept_nodes_are_not_passed(
 ):
     """The control: without ``kept`` the frozen draft holds feature-off
     blocks the validator refuses, so the restore itself fails."""
-    services.create_checkpoint(admin, key=HOME, note="Before")
+    drafts.create_checkpoint(admin, key=HOME, note="Before")
     edited = copy.deepcopy(home_doc.draft)
     edited["sections"]["hero_1"]["settings"]["title"] = "Summer sale"
-    services.save_draft(
+    drafts.save_draft(
         admin, key=HOME, draft=edited, i18n={}, expected_revision=1
     )
 
-    with patch("builder.services.validation.node_types", return_value={}):
+    with patch("builder.validation.node_types", return_value={}):
         restored = _restore(_agent_client(admin), number=1, revision=2)
 
     assert restored.status_code == status.HTTP_400_BAD_REQUEST

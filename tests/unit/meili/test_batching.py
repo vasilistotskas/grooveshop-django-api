@@ -19,7 +19,7 @@ from meili.batching import collect_if_active, collect_reindex
 from meili.exceptions import MeiliTaskFailed
 from meili.tasks import index_documents_task
 from product.factories.product import ProductFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from product.signals import reindex_products_by_pk
 
 pytestmark = pytest.mark.django_db

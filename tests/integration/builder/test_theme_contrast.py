@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from django.utils import translation
 
-from builder import services
 from builder.errors import DocumentInvalid, InvalidCatalogueError, message_for
+from builder.services import drafts, publishing
 from tests.utils.builder import reviewed_now
 
 pytestmark = pytest.mark.django_db
@@ -44,7 +44,7 @@ def theme_catalogue(catalogue):
 
 
 def save(admin, settings_, revision=0):
-    return services.save_draft(
+    return drafts.save_draft(
         admin,
         key=THEME,
         draft={"sections": {}, "order": [], "settings": settings_},
@@ -65,7 +65,7 @@ class TestPublishing:
         save(admin, GOOD)
 
         assert (
-            services.publish(
+            publishing.publish(
                 admin, keys=[THEME], reviewed=reviewed_now(THEME)
             ).release.number
             >= 1
@@ -77,7 +77,9 @@ class TestPublishing:
         save(admin, PALE_LIGHT)
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[THEME], reviewed=reviewed_now(THEME))
+            publishing.publish(
+                admin, keys=[THEME], reviewed=reviewed_now(THEME)
+            )
 
         (issue,) = caught.value.issues
         assert issue.code == "insufficient_contrast"
@@ -117,10 +119,10 @@ class TestPublishing:
 
         with translation.override(language):
             with pytest.raises(DocumentInvalid) as caught:
-                services.publish(
+                publishing.publish(
                     admin, keys=[THEME], reviewed=reviewed_now(THEME)
                 )
-            check = services.check_publish(admin, keys=[THEME])
+            check = publishing.check_publish(admin, keys=[THEME])
 
         assert [i.message for i in caught.value.issues] == [sentence]
         assert [i.message for i in check.problems] == [sentence]
@@ -133,7 +135,7 @@ class TestPublishing:
         save(admin, PALE_LIGHT)
         with translation.override("el"):
             with pytest.raises(DocumentInvalid) as caught:
-                services.publish(
+                publishing.publish(
                     admin, keys=[THEME], reviewed=reviewed_now(THEME)
                 )
         (issue,) = caught.value.issues
@@ -149,7 +151,9 @@ class TestPublishing:
         save(admin, DIM_DARK)
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[THEME], reviewed=reviewed_now(THEME))
+            publishing.publish(
+                admin, keys=[THEME], reviewed=reviewed_now(THEME)
+            )
 
         assert [i.params["rule"] for i in caught.value.issues] == [
             "body-text-dark"
@@ -161,7 +165,7 @@ class TestPublishing:
         save(admin, YELLOW)
 
         assert (
-            services.publish(
+            publishing.publish(
                 admin, keys=[THEME], reviewed=reviewed_now(THEME)
             ).release.number
             >= 1
@@ -172,7 +176,7 @@ class TestPublishing:
     ):
         save(admin, PALE_LIGHT)
 
-        check = services.check_publish(admin, keys=[THEME])
+        check = publishing.check_publish(admin, keys=[THEME])
 
         assert [(i.document, i.code) for i in check.problems] == [
             (THEME, "insufficient_contrast")
@@ -196,4 +200,6 @@ class TestAContradictoryCatalogue:
         save(admin, GOOD)
 
         with pytest.raises(InvalidCatalogueError):
-            services.publish(admin, keys=[THEME], reviewed=reviewed_now(THEME))
+            publishing.publish(
+                admin, keys=[THEME], reviewed=reviewed_now(THEME)
+            )

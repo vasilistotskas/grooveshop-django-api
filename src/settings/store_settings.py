@@ -1,7 +1,14 @@
 """The per-store settings and their declared defaults.
 
 ``EXTRA_SETTINGS_DEFAULTS`` is read through
-``core.store_settings.store_setting``; its validator paths are data."""
+``core.store_settings.store_setting``; its validator paths are data.
+
+One unit: this is one data catalogue, a single list of the settings
+django-extra-settings reads as a whole (each a ``name``, ``type``, default
+``value``, optional ``validator`` path and ``description``). It holds no
+logic to separate, and the one place a default lives is this list, so
+splitting it across modules would only mean joining the pieces back into
+the one list the library takes."""
 
 # Store settings are per-store rows read through
 # ``core.store_settings.store_setting``, which falls back to the value

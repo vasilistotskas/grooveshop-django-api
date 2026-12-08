@@ -15,7 +15,8 @@ from product.enum.review import ReviewStatus
 from product.factories.favourite import ProductFavouriteFactory
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
+from product.models.translation import ProductTranslation
 from user.factories.account import UserAccountFactory
 
 

@@ -14,13 +14,14 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 
-from builder import preview_links, services
+from builder import preview_links
 from builder.models import (
     BuilderDocument,
     BuilderPreviewLink,
     BuilderRelease,
     BuilderScheduledPublish,
 )
+from builder.services import drafts
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero
 from tests.utils.sql_locks import document_lock_statements, in_key_order
@@ -37,7 +38,7 @@ def save(user, title: str, key: str = HOME) -> int:
         .first()
         or 0
     )
-    return services.save_draft(
+    return drafts.save_draft(
         user,
         key=key,
         draft=document(("a", hero(title))),
@@ -133,7 +134,7 @@ class TestTheRevisionsReviewed:
         self, client, admin, send, made
     ):
         key = "page:sale2026"
-        revision = services.save_draft(
+        revision = drafts.save_draft(
             admin,
             key=key,
             draft={"sections": {}, "order": []},

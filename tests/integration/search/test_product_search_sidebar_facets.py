@@ -30,7 +30,7 @@ from rest_framework.test import APIClient
 from product.factories.brand import BrandFactory
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from tests.conftest import requires_meilisearch
 from tests.utils.attributes import assign_values, create_values
 from tests.utils.meilisearch import (

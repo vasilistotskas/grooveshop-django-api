@@ -21,7 +21,7 @@ call in a transaction the caller rolls back, so it takes every step the real
 run does.
 
 **Lock order.** Every writer of a release takes the store's release sequence
-(``services._lock_release_sequence``) and then its documents: ``publish``,
+(``publishing.lock_release_sequence``) and then its documents: ``publish``,
 ``rollback``, ``delete_page``, a scheduled publish. A rewrite and a restore
 take the release sequence first as well, before any document
 (:func:`lock_store`): locking documents first would deadlock with a publish
@@ -54,7 +54,8 @@ from builder.models import (
     BuilderVersion,
     ScheduleStatus,
 )
-from builder.services import _lock_release_sequence, published_versions
+from builder.services.publishing import lock_release_sequence
+from builder.services.releases import published_versions
 from tenant.features import STORE_FEATURES
 
 #: A document, its overlay and how a report names it (``template:home version
@@ -199,7 +200,7 @@ def _rewritten(
     What is stored is what ``validate_document`` returns against the
     catalogue of TODAY, which is where its references and its hash come
     from. A version was valid when it was made and nothing validates it
-    again (``services.publish_version``, ``services.rollback``), so one can
+    again (``publishing.publish_version``, ``publishing.rollback``), so one can
     fail today for a reason this run did not cause: a block the storefront
     has since dropped or changed. Nobody can edit a version. What happens
     then depends on who reads it:
@@ -214,7 +215,7 @@ def _rewritten(
       pre-existing invalidity from one this run caused.
     * *dead* is the draft of a deleted page. Nothing reads it again: a page
       that is brought back starts with an empty draft
-      (``services._create_document``). It is left as it is and said, and
+      (``drafts.create_document``). It is left as it is and said, and
       stops nothing.
     """
 
@@ -269,7 +270,7 @@ def lock_store() -> None:
     made or pruned and no release is cut while they are held, so what is read
     after this call is what is there when the rewrite writes. A page created
     meanwhile is the one thing that can still appear."""
-    _lock_release_sequence()
+    lock_release_sequence()
     list(
         BuilderDocument.objects.all_with_deleted()
         .select_for_update()
@@ -471,7 +472,7 @@ def restore_run(run: UUID, *, leave_changed: bool) -> Restored:
     whose document or version no longer exists has nothing to restore, and
     goes.
     """
-    _lock_release_sequence()
+    lock_release_sequence()
     result = Restored()
     record = BuilderRewriteRun.objects.filter(run=run).first()
     if record is None:

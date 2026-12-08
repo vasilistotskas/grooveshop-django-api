@@ -21,8 +21,9 @@ from django.db.models import QuerySet
 
 from meili.querysets import IndexQuerySet
 from product.models.attribute_value import AttributeValue
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
 from product.models.product_attribute import ProductAttribute
+from product.models.translation import ProductTranslation
 
 # The product index field that lists every attribute value of a product.
 ATTRIBUTE_VALUES_FIELD = "attribute_values"

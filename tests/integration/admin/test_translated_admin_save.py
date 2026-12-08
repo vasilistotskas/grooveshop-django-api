@@ -24,7 +24,8 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from product.factories.product import ProductFactory
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
+from product.models.translation import ProductTranslation
 from tag.factories.tag import TagFactory
 from tag.models.tag import Tag
 from tenant.enum import TenantMembershipRole

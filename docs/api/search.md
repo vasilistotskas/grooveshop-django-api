@@ -177,7 +177,7 @@ sibling that a product holds together with a selected value is replaced by the
 count query's wider number.
 
 **The facet value cap.** Every facet returns at most `maxValuesPerFacet` values
-(500, `MeiliMeta.faceting` in `src/product/models/product.py`), taken in ascending
+(500, `MeiliMeta.faceting` in `src/product/models/translation.py`), taken in ascending
 alphanumeric order of the key unless `sortFacetValuesBy` says otherwise.
 `attribute_values` lists the values of every attribute side by side, so a
 catalogue with more than 500 distinct attribute values loses the rest from
@@ -293,7 +293,7 @@ word effectively mandatory and only considers the first 10 words.
 
 ### Search cutoff
 
-Both indexes set `search_cutoff_ms = 1500` (`src/product/models/product.py`,
+Both indexes set `search_cutoff_ms = 1500` (`src/product/models/translation.py`,
 `src/blog/models/post.py`). Meilisearch returns whatever it found within the
 budget; the response carries no timeout flag, so a cut-off search is
 indistinguishable from a complete one at the API level.

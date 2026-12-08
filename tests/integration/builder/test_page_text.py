@@ -17,7 +17,6 @@ from builder import (
     published,
     scheduling,
     seeding,
-    services,
     storefront,
 )
 from builder.models import (
@@ -25,6 +24,7 @@ from builder.models import (
     BuilderRelease,
     BuilderScheduledPublish,
 )
+from builder.services import drafts, pages, publishing
 from tests.utils.builder import FakeCatalogue
 
 pytestmark = pytest.mark.django_db
@@ -62,7 +62,7 @@ def _doc(label: str, *, seo_title: str = "") -> dict:
 def _save(
     admin, key: str, label: str, *, revision: int = 0, seo_title: str = ""
 ):
-    return services.save_draft(
+    return drafts.save_draft(
         admin,
         key=key,
         draft=_doc(label, seo_title=seo_title),
@@ -72,7 +72,7 @@ def _save(
 
 
 def _publish(admin, *docs):
-    return services.publish(
+    return publishing.publish(
         admin,
         keys=[d.key for d in docs],
         reviewed={d.key: d.draft_revision for d in docs},
@@ -124,7 +124,7 @@ def test_page_text_follows_every_release_path(
             ).body
             == "Second"
         )
-        services.publish_version(admin, key=d2.key, number=1)
+        publishing.publish_version(admin, key=d2.key, number=1)
         assert (
             BuilderPageText.objects.get(
                 document_key="page:v", language_code="el"
@@ -143,7 +143,7 @@ def test_page_text_follows_every_release_path(
             ).body
             == "Changed"
         )
-        services.rollback(admin, release_id=r1.pk)
+        publishing.rollback(admin, release_id=r1.pk)
         assert (
             BuilderPageText.objects.get(
                 document_key="page:rb", language_code="el"
@@ -155,7 +155,7 @@ def test_page_text_follows_every_release_path(
         doc = _save(admin, "page:temp", "Temporary")
         _publish(admin, doc)
         assert BuilderPageText.objects.filter(document_key="page:temp").exists()
-        services.delete_page(
+        pages.delete_page(
             admin, key="page:temp", expected_revision=doc.draft_revision
         )
         assert not BuilderPageText.objects.filter(
@@ -166,7 +166,7 @@ def test_page_text_follows_every_release_path(
         doc = _save(admin, "page:ra", "Steady")
         _publish(admin, doc)
         BuilderPageText.objects.all().delete()
-        services.release_again(note="re-release")
+        publishing.release_again(note="re-release")
         assert (
             BuilderPageText.objects.get(
                 document_key="page:ra", language_code="el"

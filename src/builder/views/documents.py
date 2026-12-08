@@ -17,9 +17,6 @@ from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from builder import (
-    services,
-)
 from builder.errors import (
     InvalidKind,
 )
@@ -46,6 +43,7 @@ from builder.serializers import (
     VersionDetailSerializer,
     VersionListSerializer,
 )
+from builder.services import drafts, pages, releases
 from builder.views.base import (
     StaffListView,
     StaffView,
@@ -93,7 +91,7 @@ class DocumentListView(StaffListView):
     def get_serializer_context(self) -> dict[str, Any]:
         return {
             **super().get_serializer_context(),
-            "published_numbers": services.published_numbers(),
+            "published_numbers": releases.published_numbers(),
         }
 
 
@@ -107,7 +105,7 @@ class DocumentView(StaffView):
             Response(
                 DocumentDetailSerializer(
                     document,
-                    context={"published_numbers": services.published_numbers()},
+                    context={"published_numbers": releases.published_numbers()},
                 ).data
             ),
             document.draft_revision,
@@ -129,7 +127,7 @@ class DocumentView(StaffView):
         "comma-separated, for the client to name).",
     )
     def delete(self, request: Request, key: str) -> Response:
-        services.delete_page(
+        pages.delete_page(
             request.user, key=key, expected_revision=expected_revision(request)
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -158,7 +156,7 @@ class DraftView(StaffView):
     def put(self, request: Request, key: str) -> Response:
         body = DraftWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        document = services.save_draft(
+        document = drafts.save_draft(
             request.user,
             key=key,
             draft=body.validated_data["draft"],
@@ -185,7 +183,7 @@ class DiscardView(StaffView):
         },
     )
     def post(self, request: Request, key: str) -> Response:
-        document = services.discard_draft(
+        document = drafts.discard_draft(
             request.user, key=key, expected_revision=expected_revision(request)
         )
         return etagged(
@@ -229,7 +227,7 @@ class CheckpointView(StaffView):
     def post(self, request: Request, key: str) -> Response:
         body = CheckpointWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        version = services.create_checkpoint(
+        version = drafts.create_checkpoint(
             request.user, key=key, note=body.validated_data["note"]
         )
         return Response(
@@ -268,7 +266,7 @@ class RestoreView(StaffView):
         ),
     )
     def post(self, request: Request, key: str, number: int) -> Response:
-        document = services.restore_version(
+        document = drafts.restore_version(
             request.user,
             key=key,
             number=number,

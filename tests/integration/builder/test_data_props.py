@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from builder import services
 from builder.errors import DocumentInvalid
 from builder.models import BuilderReference, ReferenceKind
+from builder.services import drafts, publishing
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from tests.utils.builder import document, reviewed_now, section
@@ -45,7 +45,7 @@ def hero_with(**settings_):
 
 
 def save(user, *sections):
-    return services.save_draft(
+    return drafts.save_draft(
         user,
         key=HOME,
         draft=document(*sections),
@@ -124,7 +124,7 @@ class TestWhatItIndexes:
             admin,
             ("a", hero_with(rail=rail, pick=product.pk)),
         )
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         rows = {
             (r.kind, r.target, r.node_path)
@@ -154,7 +154,7 @@ class TestWhatItIndexes:
     ):
         rail = {"mode": "filter", "ordering": "mostViewed", "limit": 4}
         save(admin, ("a", hero_with(rail=rail)))
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         row = BuilderReference.objects.get()
 
@@ -167,7 +167,7 @@ class TestWhatItIndexes:
         save(admin, ("a", hero_with(rail=rail, pick=987654)))
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+            publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert {i.code for i in caught.value.issues} == {"reference_not_found"}
         assert {i.params["kind"] for i in caught.value.issues if i.params} == {

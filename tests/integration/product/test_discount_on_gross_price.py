@@ -14,7 +14,8 @@ import pytest
 from djmoney.money import Money
 
 from product.factories import ProductFactory
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
+from product.models.translation import ProductTranslation
 from vat.factories import VatFactory
 from vat.models import Vat
 

@@ -39,7 +39,7 @@ live content pages (`master.is_live`).
 
 ## Freshness and first fill
 
-- **Builder releases**: `builder.services._create_release` calls
+- **Builder releases**: `builder.services.publishing.create_release` calls
   `page_text.rebuild(versions)` right after `references.rebuild_index`,
   saving only new or changed rows inside `meili.batching.collect_reindex()`
   and deleting removed rows. That single hook covers `publish`,

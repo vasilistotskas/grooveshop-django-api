@@ -21,8 +21,9 @@ from product.models.attribute import Attribute
 from product.models.attribute_value import AttributeValue
 from product.models.brand import Brand
 from product.models.category import ProductCategory
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
 from product.models.product_attribute import ProductAttribute
+from product.models.translation import ProductTranslation
 from tenant.celery import dispatch_on_commit
 from vat.models import Vat
 lazy from product import tasks as product_tasks

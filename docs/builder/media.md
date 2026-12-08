@@ -149,7 +149,7 @@ no store the command reaches holds, given to `--restore` or `--delete`, exits
   as those (`src/devtools/anonymise/rules.py`), and Django deletes it with its
   document or its version.
 
-**Why a backup has no database constraint.** A release that predates a backup deletes versions (checkpoint pruning in `src/builder/services.py`) and pages without knowing the backups exist. Django's cascade is Django's: the database would
+**Why a backup has no database constraint.** A release that predates a backup deletes versions (checkpoint pruning in `src/builder/services/drafts.py`) and pages without knowing the backups exist. Django's cascade is Django's: the database would
 not delete a backup, it would refuse the delete of the version. A
 database-level cascade is not available here (`DB_CASCADE` is refused by the
 system check `fields.E323`, because `BuilderVersion` reaches its document

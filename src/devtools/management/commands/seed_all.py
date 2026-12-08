@@ -56,9 +56,6 @@ class Command(BaseCommand):
         self.profiler = FactoryProfiler()
         self.orchestrator = FactoryOrchestrator()
         self.dependency_analyzer = DependencyAnalyzer()
-        self.reset_manager = ResetManager(self.stdout, self.style)
-        self.factory_discovery = FactoryDiscovery(self.stdout, self.style)
-        self.factory_executor = FactoryExecutor(self.stdout, self.style)
 
         self.session_start_time: float | None = None
         self.total_created: int = 0
@@ -234,9 +231,9 @@ class Command(BaseCommand):
 
             self._print_header()
 
-            factory_classes = self.factory_discovery.discover_factories(
-                seeding_options
-            )
+            factory_classes = FactoryDiscovery(
+                self.stdout, self.style
+            ).discover_factories(seeding_options)
 
             if not factory_classes:
                 self.stdout.write(
@@ -322,7 +319,7 @@ class Command(BaseCommand):
             self.stdout.write(
                 self.style.WARNING("WARNING: Resetting all seeded data...")
             )
-            self.reset_manager.reset_all_data()
+            ResetManager(self.stdout, self.style).reset_all_data()
 
         elif options.reset_apps:
             reset_apps = options.reset_apps.split(",")
@@ -331,7 +328,7 @@ class Command(BaseCommand):
                     f"WARNING: Resetting data for apps: {reset_apps}"
                 )
             )
-            self.reset_manager.reset_apps_data(reset_apps)
+            ResetManager(self.stdout, self.style).reset_apps_data(reset_apps)
 
     def _show_execution_plan(
         self, ordered_factories: list[type[F]], options: SeedingOptions
@@ -512,7 +509,7 @@ class Command(BaseCommand):
         model_name = factory._meta.model.__name__
         count = model_counts.get(model_name, options.count)
 
-        result = self.factory_executor.execute_factory(
+        result = FactoryExecutor(self.stdout, self.style).execute_factory(
             factory, count, options, execution_context, self.profiler
         )
 

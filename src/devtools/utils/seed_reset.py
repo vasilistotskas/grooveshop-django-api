@@ -1,5 +1,8 @@
-"""``seed_all --reset`` and ``--reset-apps``: delete the rows of the selected
-models for good, in dependency order."""
+"""``seed_all --reset`` and ``--reset-apps``: delete rows for good.
+
+``--reset`` deletes the rows of every model that is not a system model,
+in foreign-key dependency order; ``--reset-apps`` deletes those of the
+named apps' models in the order the app config lists them."""
 
 from collections import defaultdict, deque
 

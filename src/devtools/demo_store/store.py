@@ -14,8 +14,8 @@ BoxNow, Meta, chat, OAuth): those are per-environment secrets and stay
 out of version control.
 
 Idempotent throughout — ``get_or_create``/``update_or_create`` keyed on
-a natural key, so a second run is a no-op and a partial run resumes.
-Rows this module owns are marked with the ``DEMO_MARKER`` prefix on
+a natural key, so a second run is a no-op and a partial run resumes (the
+one exception is ``seed_demo_account``, below). Rows this module owns are marked with the ``DEMO_MARKER`` prefix on
 their natural key wherever the model has a free-text key, so a human
 reading the admin can tell seeded demo rows from prod-cloned ones.
 
@@ -31,10 +31,12 @@ The package
 ``catalogue`` seeds what the store sells, ``pages`` its pages, ``purge``
 evicts the caches, and this module the store's own settings, locales,
 branding, newsletter topic, carrier, pay ways and demo account, plus the
-ACP token. Every function is idempotent and must be called inside the
-target tenant's schema (``django_tenants.utils.schema_context``), except
-``ensure_acp_token``, which writes a ``Tenant`` row in the public schema.
-Each returns a ``{action: count}`` dict so the command can report what it
+ACP token. Every function is idempotent, except ``seed_demo_account``:
+it runs the nightly reset (``devtools.demo_account.reset``), which also
+deletes the visitor data and the guest checkouts placed since the last
+run. Each must be called inside the target tenant's schema
+(``django_tenants.utils.schema_context``), except ``ensure_acp_token``,
+which writes a ``Tenant`` row in the public schema. Each returns a ``{action: count}`` dict so the command can report what it
 actually changed rather than claiming success. ``seed_demo_store`` lists
 the steps in order.
 """

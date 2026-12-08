@@ -69,7 +69,33 @@ def test_every_permission_an_action_declares_has_its_method(order_admin):
     assert missing == []
 
 
+def _slot_names(model_admin, slot: str) -> set[str]:
+    """The action names one slot lists, dropdown items included."""
+    names = set()
+    for entry in getattr(model_admin, slot, None) or []:
+        if isinstance(entry, dict):
+            names.update(entry.get("items", ()))
+        elif isinstance(entry, str):
+            names.add(entry)
+    return names
+
+
 @pytest.mark.parametrize("slot", ["actions", "actions_detail", "actions_row"])
 def test_the_slots_name_actions(order_admin, slot):
-    """A guard that walked an empty slot would pass with every action gone."""
-    assert getattr(order_admin, slot)
+    """A guard that walked an empty slot would pass with every action gone,
+    and so would one whose only entry is an empty dropdown."""
+    assert _slot_names(order_admin, slot) != set()
+
+
+@pytest.mark.parametrize(
+    "mixin",
+    [
+        OrderStatusActionsMixin,
+        OrderPaymentActionsMixin,
+        OrderFiscalActionsMixin,
+    ],
+)
+def test_each_actions_mixin_has_a_listed_action(order_admin, mixin):
+    """A mixin whose actions were all dropped from the slots would leave
+    the resolution guards above nothing of its own to check."""
+    assert set(vars(mixin)) & _slot_entries(order_admin) != set()

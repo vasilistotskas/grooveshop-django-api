@@ -20,7 +20,7 @@ from product.enum.review import ReviewStatus
 from product.factories.brand import BrandFactory
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from search.serializers import ProductTranslationSerializer
 from tenant.features import feature_on
 from tests.conftest import requires_meilisearch

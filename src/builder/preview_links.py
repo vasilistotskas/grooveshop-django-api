@@ -34,13 +34,9 @@ from django.utils.translation import gettext as _
 from builder import published, validation
 from builder.errors import DocumentInvalid, Issue, NotFoundError
 from builder.models import BuilderDocument, BuilderPreviewLink, ReferenceKind
-from builder.services import (
-    CHANGE_PERMISSION,
-    _catalogue,
-    _issues,
-    check_reviewed,
-    require_permission,
-)
+from builder.services.access import CHANGE_PERMISSION, require_permission
+from builder.services.drafts import check_reviewed
+from builder.services.review import current_catalogue, issues_of
 from core.retention import delete_in_batches
 from tenant.staff_actors import agent_client, agent_client_id, staff_id
 
@@ -107,7 +103,7 @@ def create(
             _("A store can have at most %(limit)s open preview links.")
             % {"limit": limit},
         )
-    catalogue = _catalogue()
+    catalogue = current_catalogue()
     token = secrets.token_urlsafe(32)
     with transaction.atomic():
         # Locked, so the drafts checked against *reviewed* are the drafts
@@ -130,7 +126,7 @@ def create(
         snapshots: dict[str, dict[str, Any]] = {}
         for key in wanted:
             document = documents[key]
-            issues, validated = _issues(
+            issues, validated = issues_of(
                 key,
                 document.draft,
                 document.draft_i18n,

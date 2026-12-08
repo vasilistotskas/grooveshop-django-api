@@ -15,10 +15,12 @@ from django_tenants.test.client import TenantClient
 from django_tenants.utils import schema_context
 from PIL import Image
 
-from builder import media_services, preview_links, services
+from builder import media_services, preview_links
 from builder.errors import BuilderError
 from builder.models import MediaAsset
+from builder.services import drafts
 from builder.storefront import clear_catalogue_cache
+from tenant import features
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tests.utils.builder import FakeCatalogue, document, hero, reviewed_now
 
@@ -45,7 +47,7 @@ def _storefront(settings):
     fake = FakeCatalogue()
     with (
         mock.patch("builder.storefront.requests.get", side_effect=fake.get),
-        mock.patch("builder.services.feature_on", return_value=True),
+        mock.patch.object(features, "feature_on", return_value=True),
     ):
         yield
     clear_catalogue_cache()
@@ -88,7 +90,7 @@ def test_a_links_media_is_not_reachable_from_another_store(
 ):
     with schema_context(mt_tenant.schema_name):
         asset = media_services.create_asset(_Staff(), upload=png()).asset
-        services.save_draft(
+        drafts.save_draft(
             _Staff(),
             key=HOME,
             draft=document(("h", hero("T", mediaId=asset.pk))),

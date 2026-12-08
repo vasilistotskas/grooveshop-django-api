@@ -18,7 +18,7 @@ from django.utils import timezone, translation
 from rest_framework import status
 
 from admin.dashboard.store import widgets
-from builder import scheduling, services
+from builder import scheduling
 from builder.errors import BuilderError, DocumentInvalid, NotFoundError
 from builder.factories import BuilderScheduledPublishFactory
 from builder.models import (
@@ -28,6 +28,7 @@ from builder.models import (
     BuilderVersion,
     ScheduleStatus,
 )
+from builder.services import drafts, pages, publishing, releases
 from builder.tasks import run_due_publishes
 from emails.registry import registry
 from product.factories.product import ProductFactory
@@ -46,7 +47,7 @@ def soon(**delta) -> datetime:
 
 
 def save(admin, title="Welcome", revision=0, **settings_):
-    return services.save_draft(
+    return drafts.save_draft(
         admin,
         key=HOME,
         draft=document(("a", hero(title, **settings_))),
@@ -129,7 +130,7 @@ class TestScheduling:
 
     def test_something_must_change_and_something_must_be_named(self, admin):
         save(admin)
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         with pytest.raises(DocumentInvalid) as same:
             scheduling.schedule_publish(
@@ -183,7 +184,7 @@ class TestScheduling:
         revision = 1
         for n in range(3):
             revision = save(admin, f"v{n}", revision).draft_revision
-            services.create_checkpoint(admin, key=HOME)
+            drafts.create_checkpoint(admin, key=HOME)
 
         frozen = schedule.versions[HOME]
         assert BuilderVersion.objects.filter(pk=frozen).exists()
@@ -248,7 +249,7 @@ class TestExecuting:
         scheduling.execute(schedule.pk)
 
         live = BuilderVersion.objects.get(
-            pk=services.published_versions()[HOME]
+            pk=releases.published_versions()[HOME]
         )
         assert live.data["sections"]["a"]["settings"]["title"] == "Scheduled"
         document_ = BuilderDocument.objects.get(key=HOME)
@@ -313,7 +314,7 @@ class TestExecuting:
         assert scheduling.run_due() == {"due": 2, "published": 2}
 
         live = BuilderVersion.objects.get(
-            pk=services.published_versions()[HOME]
+            pk=releases.published_versions()[HOME]
         )
         assert live.data["sections"]["a"]["settings"]["title"] == "Two"
 
@@ -341,7 +342,7 @@ class TestExecuting:
         banner = document(
             ("b", {"type": "banner@1", "settings": {"text": "x"}})
         )
-        page = services.save_draft(
+        page = drafts.save_draft(
             admin, key="page:about", draft=banner, i18n={}, expected_revision=0
         )
         schedule = scheduling.schedule_publish(
@@ -350,7 +351,7 @@ class TestExecuting:
             reviewed=reviewed_now("page:about"),
             when=soon(),
         )
-        services.delete_page(
+        pages.delete_page(
             admin, key="page:about", expected_revision=page.draft_revision
         )
         due(schedule)
@@ -365,7 +366,7 @@ class TestExecuting:
         schedule = scheduling.schedule_publish(
             admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
         )
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         due(schedule)
 
         scheduling.execute(schedule.pk)

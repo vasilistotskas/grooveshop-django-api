@@ -80,7 +80,7 @@ from pay_way.factories import PayWayFactory
 from pay_way.models import PayWay
 from product.factories.product import ProductFactory
 from product.models import Product, ProductReview
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from product.signals import product_back_in_stock
 from promotion.enum import BenefitType
 from promotion.factories.promotion import (

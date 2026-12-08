@@ -28,7 +28,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from agent.staff import STAFF_CLIENT_SCOPES, STAFF_SCOPE_PERMISSIONS
-from builder import media_services, scheduling, services, staff_session
+from builder import media_services, scheduling, staff_session
 from builder.errors import AgentCannotPublish, AssistantIsTheEditors
 from builder.models import (
     BuilderDocument,
@@ -39,6 +39,7 @@ from builder.models import (
     MediaAsset,
     ScheduleStatus,
 )
+from builder.services import access, drafts, publishing
 from core.utils.i18n import available_language_codes
 from tenant.auth_backends import AGENT_CLIENT_ATTR
 from tenant.enum import TenantMembershipRole
@@ -112,7 +113,7 @@ def bearer(
 
 
 def save(user, title: str, revision: int, key: str = HOME) -> None:
-    services.save_draft(
+    drafts.save_draft(
         user,
         key=key,
         draft=document(("a", hero(title))),
@@ -208,7 +209,7 @@ class TestAnAiWriteIsCreditedToTheApp:
 
     def test_a_draft_a_version_holds_is_not_frozen_twice(self, admin, app):
         save(admin, "mine", 0)
-        services.create_checkpoint(admin, key=HOME)
+        drafts.create_checkpoint(admin, key=HOME)
 
         put(bearer(app, admin), "from the app", 1)
 
@@ -219,7 +220,7 @@ class TestAnAiWriteIsCreditedToTheApp:
 
     def test_a_restore_keeps_the_draft_it_replaces(self, admin, app):
         save(admin, "one", 0)
-        services.create_checkpoint(admin, key=HOME)
+        drafts.create_checkpoint(admin, key=HOME)
         save(admin, "two", 1)
 
         response = bearer(app, admin).post(
@@ -242,7 +243,7 @@ class TestAnAiWriteIsCreditedToTheApp:
 
     def test_a_discard_keeps_the_draft_it_throws_away(self, admin, app):
         save(admin, "one", 0)
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         save(admin, "two", 1)
 
         response = bearer(app, admin).post(
@@ -265,7 +266,7 @@ class TestAnAiWriteIsCreditedToTheApp:
         self, admin, app
     ):
         save(admin, "one", 0)
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         client = bearer(app, admin)
         for step in range(3):
             revision = BuilderDocument.objects.get(key=HOME).draft_revision
@@ -306,7 +307,7 @@ class TestAnAiWriteIsCreditedToTheApp:
 def world(admin) -> dict[str, Any]:
     """A release, a newer draft, a pending schedule and a page."""
     save(admin, "one", 0)
-    release = services.publish(
+    release = publishing.publish(
         admin, keys=[HOME], reviewed=reviewed_now(HOME)
     ).release
     save(admin, "two", 1)
@@ -316,7 +317,7 @@ def world(admin) -> dict[str, Any]:
         reviewed=reviewed_now(HOME),
         when=timezone.now() + timedelta(days=1),
     )
-    services.save_draft(
+    drafts.save_draft(
         admin,
         key=PAGE,
         draft=document(("b", section("banner@1", {"text": "x"}))),
@@ -423,10 +424,10 @@ class TestAnAiAppNeverPublishes:
         setattr(owner, AGENT_CLIENT_ATTR, "Claude")
 
         with pytest.raises(AgentCannotPublish):
-            services.require_permission(owner, services.PUBLISH_PERMISSION)
+            access.require_permission(owner, access.PUBLISH_PERMISSION)
         with pytest.raises(AgentCannotPublish):
-            services.require_permission(owner, services.DELETE_PERMISSION)
-        services.require_permission(owner, services.CHANGE_PERMISSION)
+            access.require_permission(owner, access.DELETE_PERMISSION)
+        access.require_permission(owner, access.CHANGE_PERMISSION)
 
     def test_presence_stays_open(self, admin, app):
         response = bearer(app, admin).post(

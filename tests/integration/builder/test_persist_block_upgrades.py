@@ -11,7 +11,6 @@ import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
-from builder import services
 from builder.models import (
     BuilderDocument,
     BuilderReference,
@@ -19,6 +18,7 @@ from builder.models import (
     BuilderRewriteRun,
     BuilderVersion,
 )
+from builder.services import drafts, publishing
 from builder.storefront import clear_catalogue_cache
 from tests.utils.builder import TEXT, _schema, document, reviewed_now, section
 
@@ -98,10 +98,10 @@ def published(admin, catalogue, upgraded_catalogue, features_on):
     draft = document(
         ("a", section("offers_preview@1", {"title": "Προσφορές", "limit": 4}))
     )
-    services.save_draft(
+    drafts.save_draft(
         admin, key=HOME, draft=draft, i18n={}, expected_revision=0
     )
-    services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+    publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
     upgraded_catalogue()
     return BuilderDocument.objects.get(key=HOME)
 
@@ -252,14 +252,14 @@ def test_a_translation_moves_with_its_setting(
     draft = document(
         ("a", section("offers_preview@1", {"title": "Προσφορές", "limit": 4}))
     )
-    services.save_draft(
+    drafts.save_draft(
         admin,
         key=HOME,
         draft=draft,
         i18n={"en": {"a": {"/title": "Offers"}}},
         expected_revision=0,
     )
-    services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+    publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
     upgraded_catalogue()
     current = offers(2)
     catalogue.blocks = [
@@ -287,7 +287,7 @@ def test_a_translation_moves_with_its_setting(
     assert stored.draft_i18n == moved
     assert version.i18n == moved
     assert version.data["sections"]["a"]["settings"]["heading"] == "Προσφορές"
-    assert services.check_publish(admin, keys=[HOME]).problems[0].code == (
+    assert publishing.check_publish(admin, keys=[HOME]).problems[0].code == (
         "nothing_to_publish"
     )
 
@@ -295,7 +295,7 @@ def test_a_translation_moves_with_its_setting(
 def test_the_upgraded_draft_is_the_upgraded_release(admin, published, run):
     run()
 
-    check = services.check_publish(admin, keys=[HOME])
+    check = publishing.check_publish(admin, keys=[HOME])
 
     assert [issue.code for issue in check.problems] == ["nothing_to_publish"]
 
@@ -305,7 +305,7 @@ def test_an_edit_of_the_upgraded_draft_publishes(admin, published, run):
     published.refresh_from_db()
     draft = published.draft
     draft["sections"]["a"]["settings"]["title"] = "Νέες προσφορές"
-    services.save_draft(
+    drafts.save_draft(
         admin,
         key=HOME,
         draft=draft,
@@ -313,7 +313,7 @@ def test_an_edit_of_the_upgraded_draft_publishes(admin, published, run):
         expected_revision=published.draft_revision,
     )
 
-    assert services.check_publish(admin, keys=[HOME]).ok
+    assert publishing.check_publish(admin, keys=[HOME]).ok
 
 
 def test_a_dry_run_writes_nothing(published, run):

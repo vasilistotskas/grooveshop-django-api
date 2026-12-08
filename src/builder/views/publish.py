@@ -15,9 +15,6 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from agent.staff_auth import AgentBuilderAccess
-from builder import (
-    services,
-)
 from builder.models import (
     BuilderRelease,
 )
@@ -37,6 +34,7 @@ from builder.serializers import (
     ReleaseSerializer,
     RollbackWriteSerializer,
 )
+from builder.services import publishing
 from builder.views.base import StaffListView, StaffView
 from core.api.permissions import IsStoreStaff
 
@@ -64,7 +62,7 @@ class PublishVersionView(StaffView):
     def post(self, request: Request, key: str, number: int) -> Response:
         body = PublishVersionWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        release = services.publish_version(
+        release = publishing.publish_version(
             request.user,
             key=key,
             number=number,
@@ -97,7 +95,7 @@ class PublishView(StaffView):
     def post(self, request: Request) -> Response:
         body = PublishWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        result = services.publish(
+        result = publishing.publish(
             request.user,
             keys=body.validated_data["documents"],
             note=body.validated_data["note"],
@@ -139,7 +137,7 @@ class PublishCheckView(StaffView):
     def post(self, request: Request) -> Response:
         body = PublishCheckWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        result = services.check_publish(
+        result = publishing.check_publish(
             request.user, keys=body.validated_data["documents"]
         )
         return Response(
@@ -170,7 +168,7 @@ class RollbackView(StaffView):
     def post(self, request: Request) -> Response:
         body = RollbackWriteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        release = services.rollback(
+        release = publishing.rollback(
             request.user,
             release_id=body.validated_data["release"],
             note=body.validated_data["note"],
@@ -195,7 +193,7 @@ class ReleaseListView(StaffListView):
     def paginate_queryset(self, queryset: Any) -> Any:
         page = super().paginate_queryset(queryset)
         if page is not None:
-            self._release_documents = services.release_documents(
+            self._release_documents = publishing.release_documents(
                 cast("list[BuilderRelease]", page)
             )
         return page

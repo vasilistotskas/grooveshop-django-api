@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 
-from builder import scheduling, services
+from builder import scheduling
 from builder.errors import Issue
 from builder.models import (
     BuilderDocument,
@@ -22,6 +22,7 @@ from builder.models import (
     ScheduleStatus,
 )
 from builder.serializers import PublishProblemSerializer
+from builder.services import drafts
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero, reviewed_now
 from tests.utils.openapi import assert_matches_response, validate_against
@@ -36,7 +37,7 @@ HOME = "template:home"
 
 @pytest.fixture
 def client(admin):
-    services.save_draft(
+    drafts.save_draft(
         admin,
         key=HOME,
         draft=document(("a", hero("one"))),
@@ -49,7 +50,7 @@ def client(admin):
 def change(admin, title: str) -> None:
     """Edit the draft, so the next publish has something to release."""
     revision = BuilderDocument.objects.get(key=HOME).draft_revision
-    services.save_draft(
+    drafts.save_draft(
         admin,
         key=HOME,
         draft=document(("a", hero(title))),

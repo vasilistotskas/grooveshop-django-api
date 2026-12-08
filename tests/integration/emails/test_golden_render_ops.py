@@ -25,8 +25,9 @@ from django.utils import translation
 from django.utils.translation import gettext
 from djmoney.money import Money
 
-from builder import scheduling, services
+from builder import scheduling
 from builder.models import BuilderScheduledPublish
+from builder.services import drafts
 from builder.storefront import clear_catalogue_cache
 from emails.send import send_email
 from giftcard.emails import GiftCardReversal
@@ -56,6 +57,7 @@ from shipping_acs.tasks import (
     alert_unremitted_cod_payouts,
     check_stale_acs_shipments,
 )
+from tenant import features
 from tenant.enum import TenantMembershipRole
 from tests.utils.builder import FakeCatalogue, document, hero, reviewed_now
 from tests.utils.golden import assert_golden, snapshot
@@ -381,9 +383,9 @@ class TestBuilderAlerts:
                 "builder.storefront.requests.get",
                 side_effect=FakeCatalogue().get,
             ),
-            patch("builder.services.feature_on", return_value=True),
+            patch.object(features, "feature_on", return_value=True),
         ):
-            services.save_draft(
+            drafts.save_draft(
                 admin,
                 key="template:home",
                 draft=document(("hero", hero("Spring", productId=product.pk))),

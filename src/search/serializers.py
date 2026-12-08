@@ -5,7 +5,7 @@ from functools import cached_property
 from rest_framework import serializers
 
 from blog.models.post import BlogPostTranslation
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from promotion.enum import OfferKind
 from tenant.features import feature_on
 

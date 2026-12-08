@@ -40,9 +40,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.db.models import Count
 
-from builder import services
 from builder.document_rewrite import RunNotRestorable, restore_run
 from builder.models import BuilderRewriteBackup, BuilderRewriteRun
+from builder.services.publishing import release_again
 from core.management.tenant_mixin import TenantCommandMixin
 from core.retention import delete_in_batches
 
@@ -179,7 +179,7 @@ class Command(TenantCommandMixin, BaseCommand):
             with transaction.atomic():
                 result = restore_run(run, leave_changed=leave_changed)
                 if result.changed:
-                    services.release_again(RELEASE_NOTE)
+                    release_again(RELEASE_NOTE)
                 if dry_run:
                     transaction.set_rollback(True)
         except RunNotRestorable as exc:

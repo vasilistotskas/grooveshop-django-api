@@ -184,7 +184,7 @@ class TestChecking:
 
     def test_it_needs_the_catalogue_like_a_publish(self, drafts):
         with mock.patch(
-            "builder.services.storefront.fetch_catalogue",
+            "builder.storefront.fetch_catalogue",
             side_effect=StorefrontUnavailable(),
         ):
             response = check(drafts, HOME)

@@ -379,7 +379,7 @@ store's `BrandGuide` (`src/builder/brand_guide.py`,
 `docs/builder/brand-guide.md`).
 It serves the staff API and the public read of the current release
 (`src/builder/views/`, one module per resource); the writes go through
-`src/builder/services.py` and `src/builder/brand_guide.py`. The block
+`src/builder/services/` and `src/builder/brand_guide.py`. The block
 catalogue is the storefront's. Read `docs/builder/index.md`.
 
 ### `recommendation/`

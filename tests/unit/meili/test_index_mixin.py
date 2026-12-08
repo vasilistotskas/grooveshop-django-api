@@ -21,7 +21,7 @@ from django.db import DEFAULT_DB_ALIAS, connections
 from meili.exceptions import MeiliSettingsError
 from meili.querysets import IndexQuerySet
 from product.factories.product import ProductFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 class TestIndexName:

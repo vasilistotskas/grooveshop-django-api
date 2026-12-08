@@ -1,0 +1,169 @@
+"""The catalogue a document is validated against, and what that finds.
+
+Validation against the storefront's catalogue (refused when the storefront
+cannot answer), the catalogue as an AI app is offered it, and the preview
+of unsaved working copies. Nothing here writes.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+
+from django import db
+from django.conf import settings
+from django.utils.translation import gettext as _
+
+from builder import published, storefront, validation
+from builder.errors import (
+    DocumentInvalid,
+    Issue,
+    StorefrontUnavailableError,
+)
+from builder.models import BuilderDocument
+from builder.services.access import VIEW_PERMISSION, require_permission
+from core.storefront import StorefrontUnavailable
+from core.utils.i18n import available_language_codes
+from tenant import features
+from tenant.membership import bound_tenant
+
+
+def current_catalogue() -> storefront.Catalogue:
+    try:
+        return storefront.fetch_catalogue(db.connection.schema_name)
+    except StorefrontUnavailable as exc:
+        raise StorefrontUnavailableError() from exc
+
+
+def offered_catalogue() -> dict[str, Any]:
+    """What this store's documents are validated against, for an AI app
+    that writes them: the storefront's catalogue as it answered it, less
+    the blocks whose store feature is off or unknown here (a save refuses
+    introducing one, ``feature_disabled`` / ``unknown_feature``; a stored
+    one is kept), and the limits from settings that a document is held to,
+    and its languages: the one a draft's settings are written in
+    (``base``), those its ``i18n`` overlay may hold (``overlays``), the
+    platform's, whatever the store's own default language, and those the
+    store serves (``served``, ``Tenant.served_locales``): a text is written
+    in ``base`` and in each served overlay, the other overlays may stay
+    empty. Refused like a save
+    when the storefront cannot answer."""
+    catalogue = current_catalogue()
+
+    def offered(raw: dict[str, Any]) -> bool:
+        feature = raw.get("feature")
+        if feature is None:
+            return True
+        try:
+            return features.feature_on(feature)
+        except KeyError:
+            return False
+
+    return {
+        "catalogue": {
+            **catalogue.payload,
+            "blocks": [
+                raw for raw in catalogue.payload["blocks"] if offered(raw)
+            ],
+        },
+        "limits": {
+            "max_sections_per_document": (
+                settings.BUILDER_MAX_SECTIONS_PER_DOCUMENT
+            ),
+            "max_blocks_per_node": settings.BUILDER_MAX_BLOCKS_PER_NODE,
+            "max_depth": settings.BUILDER_MAX_DEPTH,
+            "max_document_bytes": settings.BUILDER_MAX_DOCUMENT_BYTES,
+        },
+        "languages": {
+            "base": settings.PARLER_DEFAULT_LANGUAGE_CODE,
+            "overlays": sorted(
+                available_language_codes()
+                - {settings.PARLER_DEFAULT_LANGUAGE_CODE}
+            ),
+            "served": sorted(bound_tenant().served_locales),
+        },
+    }
+
+
+def issues_of(
+    key: str,
+    data: Any,
+    i18n: Any,
+    catalogue: storefront.Catalogue,
+    *,
+    kept: Mapping[str, str],
+) -> tuple[list[Issue], validation.Validated | None]:
+    return validation.validate_document(
+        key=key,
+        data=data,
+        i18n=i18n,
+        catalogue=catalogue,
+        feature_on=features.feature_on,
+        kept=kept,
+    )
+
+
+def validated_of(
+    key: str,
+    data: Any,
+    i18n: Any,
+    catalogue: storefront.Catalogue,
+    *,
+    kept: Mapping[str, str],
+) -> validation.Validated:
+    issues, validated = issues_of(key, data, i18n, catalogue, kept=kept)
+    if validated is None:
+        raise DocumentInvalid(issues)
+    return validated
+
+
+def preview(
+    user: Any,
+    *,
+    page_key: str,
+    locale: str,
+    copies: dict[str, tuple[Any, Any]],
+) -> dict[str, Any] | None:
+    """The page *page_key* as the public read would answer it if the
+    editor's unsaved working copies *copies* (``{key: (draft, i18n)}``)
+    were released now, resolved through ``published.preview``. Each copy is
+    validated like a draft save (references are not checked, as on a save)
+    and nothing is stored. ``None`` when the page does not exist."""
+    require_permission(user, VIEW_PERMISSION)
+    if len(copies) > settings.BUILDER_PREVIEW_MAX_DOCUMENTS:
+        raise DocumentInvalid(
+            [
+                Issue(
+                    path="/documents",
+                    code="too_many_documents",
+                    message=_(
+                        "A preview can carry at most %(limit)s documents."
+                    )
+                    % {"limit": settings.BUILDER_PREVIEW_MAX_DOCUMENTS},
+                )
+            ]
+        )
+    sources: dict[str, published.Source] = {}
+    if copies:
+        catalogue = current_catalogue()
+        stored = dict(
+            BuilderDocument.objects.filter(key__in=copies).values_list(
+                "key", "draft"
+            )
+        )
+        problems: list[Issue] = []
+        for key, (draft, i18n) in copies.items():
+            issues, validated = issues_of(
+                key,
+                draft,
+                i18n,
+                catalogue,
+                kept=validation.node_types(stored.get(key)),
+            )
+            problems.extend(replace(issue, document=key) for issue in issues)
+            if validated is not None:
+                sources[key] = published.Source(validated.data, validated.i18n)
+        if problems:
+            raise DocumentInvalid(problems)
+    return published.preview(page_key, locale, sources)

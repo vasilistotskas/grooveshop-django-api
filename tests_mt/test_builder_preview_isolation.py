@@ -18,9 +18,10 @@ from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from builder import services
 from builder.models import BuilderDocument, BuilderVersion
+from builder.services import drafts, publishing
 from builder.storefront import clear_catalogue_cache
+from tenant import features
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import StaffTokenScope, TenantMembershipRole
 from tenant.models import PlatformStaffToken, UserTenantMembership
@@ -58,7 +59,7 @@ def _storefront(settings):
     fake = FakeCatalogue()
     with (
         mock.patch("builder.storefront.requests.get", side_effect=fake.get),
-        mock.patch("builder.services.feature_on", return_value=True),
+        mock.patch.object(features, "feature_on", return_value=True),
     ):
         yield
     clear_catalogue_cache()
@@ -67,14 +68,14 @@ def _storefront(settings):
 def _publish(schema: str, documents: dict[str, dict]) -> None:
     with schema_context(schema):
         for key, content in documents.items():
-            services.save_draft(
+            drafts.save_draft(
                 _Publisher(),
                 key=key,
                 draft=content,
                 i18n={},
                 expected_revision=0,
             )
-        services.publish(
+        publishing.publish(
             _Publisher(),
             keys=list(documents),
             reviewed=reviewed_now(*documents),

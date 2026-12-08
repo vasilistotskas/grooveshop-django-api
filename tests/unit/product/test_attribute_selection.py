@@ -16,7 +16,8 @@ from product.attribute_selection import (
 )
 from product.factories.product import ProductFactory
 from product.factories.product_attribute import ProductAttributeFactory
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
+from product.models.translation import ProductTranslation
 from tests.utils.attributes import GRID, assign_values, create_values
 
 UNKNOWN_VALUE_ID = 2**40

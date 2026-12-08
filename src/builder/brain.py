@@ -33,8 +33,8 @@ from meili._client import client
 from meili.models import IndexMixin
 from page_config.models import ContentPageTranslation
 from product.enum.review import ReviewStatus
-from product.models.product import ProductTranslation
 from product.models.review import ProductReview
+from product.models.translation import ProductTranslation
 from tenant.features import feature_on
 
 logger = logging.getLogger(__name__)

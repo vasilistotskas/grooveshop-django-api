@@ -360,7 +360,7 @@ class TestRefusing:
 
     def test_the_catalogue_must_answer_for_a_copy(self, released):
         with mock.patch(
-            "builder.services.storefront.fetch_catalogue",
+            "builder.storefront.fetch_catalogue",
             side_effect=StorefrontUnavailable(),
         ):
             response = preview(released, {HOME: copy_of(("a", hero()))})
@@ -369,7 +369,7 @@ class TestRefusing:
 
     def test_no_copies_need_no_catalogue(self, released):
         with mock.patch(
-            "builder.services.storefront.fetch_catalogue",
+            "builder.storefront.fetch_catalogue",
             side_effect=StorefrontUnavailable(),
         ):
             response = preview(released)

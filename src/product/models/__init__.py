@@ -12,6 +12,7 @@ from .product import Product
 from .product_attribute import ProductAttribute
 from .relation import ProductRelation
 from .review import ProductReview
+from .translation import ProductTranslation
 from .variant_group import ProductVariantGroup
 
 __all__ = [
@@ -30,5 +31,6 @@ __all__ = [
     "ProductPriceSpell",
     "ProductRelation",
     "ProductReview",
+    "ProductTranslation",
     "ProductVariantGroup",
 ]

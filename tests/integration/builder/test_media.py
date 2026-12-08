@@ -11,8 +11,9 @@ from PIL import Image
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from builder import services
+from builder.errors import DocumentInvalid
 from builder.models import MediaAsset
+from builder.services import drafts, publishing
 from tenant.models import Tenant
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero, reviewed_now
@@ -247,14 +248,14 @@ class TestMaintain:
     ):
         old = upload(client).json()["id"]
         new = upload(client, upload_file("new.png", size=(41, 20))).json()["id"]
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=document(("a", hero(mediaId=old))),
             i18n={},
             expected_revision=0,
         )
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         results = client.get(reverse("builder:media-list")).json()["results"]
 
@@ -276,14 +277,14 @@ class TestUsed:
     @pytest.fixture
     def published(self, client, admin, catalogue, features_on):
         asset_id = upload(client, alt='{"el": "Κόκκινο"}').json()["id"]
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=document(("a", hero(mediaId=asset_id))),
             i18n={},
             expected_revision=0,
         )
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         return asset_id
 
     def test_a_used_asset_cannot_be_deleted_silently(self, client, published):
@@ -347,7 +348,7 @@ class TestAsAReference:
     def test_a_draft_may_name_an_asset_but_publish_needs_it_to_exist(
         self, admin, catalogue, features_on
     ):
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=document(("a", hero(mediaId=987654))),
@@ -355,8 +356,8 @@ class TestAsAReference:
             expected_revision=0,
         )
 
-        with pytest.raises(services.DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        with pytest.raises(DocumentInvalid) as caught:
+            publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert [e["code"] for e in caught.value.detail["errors"]] == [
             "reference_not_found"
@@ -379,7 +380,7 @@ class TestResolve:
         unused = upload(
             client, upload_file("unused.png", size=(42, 20))
         ).json()["id"]
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=document(
@@ -389,7 +390,7 @@ class TestResolve:
             i18n={},
             expected_revision=0,
         )
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         return used, greek_only, unused
 
     def test_it_answers_for_assets_the_current_release_uses(self, assets):

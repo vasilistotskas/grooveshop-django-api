@@ -17,9 +17,11 @@ from django.utils import timezone
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import schema_context
 
-from builder import preview_links, services
+from builder import preview_links
 from builder.models import BuilderPreviewLink
+from builder.services import drafts
 from builder.storefront import clear_catalogue_cache
+from tenant import features
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tests.utils.builder import FakeCatalogue, document, reviewed_now, section
 
@@ -46,7 +48,7 @@ def _storefront(settings):
     fake = FakeCatalogue()
     with (
         mock.patch("builder.storefront.requests.get", side_effect=fake.get),
-        mock.patch("builder.services.feature_on", return_value=True),
+        mock.patch.object(features, "feature_on", return_value=True),
     ):
         yield
     clear_catalogue_cache()
@@ -54,7 +56,7 @@ def _storefront(settings):
 
 def _share(schema: str, text: str) -> str:
     with schema_context(schema):
-        services.save_draft(
+        drafts.save_draft(
             _Staff(),
             key=HOME,
             draft=document(("b", section("banner@1", {"text": text}))),

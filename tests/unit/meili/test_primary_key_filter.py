@@ -11,7 +11,7 @@ import pytest
 from meili._client import Client
 from meili.dataclasses import MeiliIndexSettings
 from meili.filters import primary_key_filter, quote_value
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 def test_the_payload_makes_the_primary_key_filterable_by_equality_only():

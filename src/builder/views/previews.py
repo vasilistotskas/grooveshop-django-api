@@ -16,10 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from agent.staff_auth import AgentBuilderAccess
-from builder import (
-    preview_links,
-    services,
-)
+from builder import preview_links
 from builder.errors import (
     NotFoundError,
 )
@@ -49,6 +46,7 @@ from builder.serializers import (
     PreviewResolveSerializer,
     PublishedPageSerializer,
 )
+from builder.services import review
 from builder.views.base import StaffView
 from core.api.permissions import IsStoreStaff
 from core.api.serializers import ErrorResponseSerializer
@@ -93,7 +91,7 @@ class PreviewResolveView(StaffView):
         body = PreviewResolveSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
-        payload = services.preview(
+        payload = review.preview(
             request.user,
             page_key=data["page_key"],
             locale=resolve_locale(data.get("locale")),

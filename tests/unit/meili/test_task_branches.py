@@ -25,7 +25,7 @@ from meili.tasks import (
     reindex_model_task,
 )
 from product.factories.product import ProductFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 def _client(*, statuses=(), error=None):

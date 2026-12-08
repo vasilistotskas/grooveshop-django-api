@@ -11,15 +11,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from agent.staff_auth import AgentBuilderAccess
-from builder import (
-    services,
-)
 from builder.schema import NOT_FOUND, TAGS
 from builder.serializers import (
     BuilderDocumentInvalidErrorSerializer,
     PresenceSerializer,
     PresenceWriteSerializer,
 )
+from builder.services import drafts
 from builder.views.base import StaffView
 from core.api.permissions import IsStoreStaff
 
@@ -52,7 +50,7 @@ class PresenceView(StaffView):
         body.is_valid(raise_exception=True)
         return Response(
             {
-                "documents": services.heartbeat(
+                "documents": drafts.heartbeat(
                     request.user, documents=body.validated_data["documents"]
                 )
             }
@@ -60,5 +58,5 @@ class PresenceView(StaffView):
 
     @extend_schema(tags=TAGS, request=None, responses={204: None, **NOT_FOUND})
     def delete(self, request: Request) -> Response:
-        services.leave_presence(request.user)
+        drafts.leave_presence(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)

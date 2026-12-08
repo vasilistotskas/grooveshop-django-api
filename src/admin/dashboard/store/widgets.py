@@ -45,7 +45,7 @@ from admin.displays import ORDER_STATUS_VARIANT, label_cell, link_cell, money
 from admin.features import RETAIL_DOCUMENTS, store_features
 from admin.navigation import changelist_link
 from builder.models import BuilderScheduledPublish, document_label
-from builder.services import PUBLISH_PERMISSION
+from builder.services.access import PUBLISH_PERMISSION
 from core.store_settings import store_setting
 from emails import setup
 from order.accounting.credit_allocation import (

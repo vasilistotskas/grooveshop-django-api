@@ -7,7 +7,6 @@ from django.core.exceptions import PermissionDenied
 
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
-from builder import services
 from builder.errors import (
     DocumentInvalid,
     NotFoundError,
@@ -21,6 +20,7 @@ from builder.models import (
     BuilderVersion,
     VersionKind,
 )
+from builder.services import drafts, pages, publishing, releases
 from page_config.models import ContentPage
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
@@ -34,7 +34,7 @@ HEADER = "group:header"
 
 
 def save(user, key=HOME, *, draft=None, i18n=None, revision=0):
-    return services.save_draft(
+    return drafts.save_draft(
         user,
         key=key,
         draft=draft if draft is not None else document(("a", hero())),
@@ -161,7 +161,7 @@ class TestSaveDraft:
     ):
         banner = document(("a", section("banner@1", {"text": "x"})))
         first = save(admin, key="page:about", draft=banner)
-        services.delete_page(
+        pages.delete_page(
             admin, key="page:about", expected_revision=first.draft_revision
         )
 
@@ -178,9 +178,7 @@ class TestCheckpoints:
     ):
         save(admin, draft=document(("a", hero(productId=5))))
 
-        version = services.create_checkpoint(
-            admin, key=HOME, note="before sale"
-        )
+        version = drafts.create_checkpoint(admin, key=HOME, note="before sale")
 
         assert (version.number, version.kind) == (1, VersionKind.CHECKPOINT)
         assert version.block_types == ["hero@2"]
@@ -196,15 +194,15 @@ class TestCheckpoints:
     ):
         save(admin)
 
-        first = services.create_checkpoint(admin, key=HOME)
-        second = services.create_checkpoint(admin, key=HOME)
+        first = drafts.create_checkpoint(admin, key=HOME)
+        second = drafts.create_checkpoint(admin, key=HOME)
 
         assert first.pk == second.pk
         assert BuilderVersion.objects.count() == 1
 
     def test_versions_are_immutable(self, admin, catalogue, features_on):
         save(admin)
-        version = services.create_checkpoint(admin, key=HOME)
+        version = drafts.create_checkpoint(admin, key=HOME)
         version.note = "edited"
 
         with pytest.raises(ValueError, match="immutable"):
@@ -220,7 +218,7 @@ class TestCheckpoints:
                 admin, draft=document(("a", hero(f"v{n}"))), revision=revision
             )
             revision = saved.draft_revision
-            services.create_checkpoint(admin, key=HOME)
+            drafts.create_checkpoint(admin, key=HOME)
 
         kept = BuilderVersion.objects.order_by("number").values_list(
             "number", flat=True
@@ -232,15 +230,15 @@ class TestCheckpoints:
     ):
         settings.BUILDER_UNRELEASED_CHECKPOINTS_KEPT = 1
         save(admin, draft=document(("a", hero("v0"))))
-        services.create_checkpoint(admin, key=HOME)
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        drafts.create_checkpoint(admin, key=HOME)
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         revision = 1
         for n in (1, 2, 3):
             saved = save(
                 admin, draft=document(("a", hero(f"v{n}"))), revision=revision
             )
             revision = saved.draft_revision
-            services.create_checkpoint(admin, key=HOME)
+            drafts.create_checkpoint(admin, key=HOME)
 
         numbers = set(BuilderVersion.objects.values_list("number", flat=True))
         assert numbers == {1, 4}
@@ -253,7 +251,7 @@ class TestCheckpoints:
         )
 
         with pytest.raises(DocumentInvalid):
-            services.create_checkpoint(admin, key=HOME)
+            drafts.create_checkpoint(admin, key=HOME)
 
 
 class TestRestoreAndDiscard:
@@ -261,14 +259,14 @@ class TestRestoreAndDiscard:
         self, admin, catalogue, features_on
     ):
         first = save(admin, draft=document(("a", hero("one"))))
-        services.create_checkpoint(admin, key=HOME)
+        drafts.create_checkpoint(admin, key=HOME)
         save(
             admin,
             draft=document(("a", hero("two"))),
             revision=first.draft_revision,
         )
 
-        restored = services.restore_version(
+        restored = drafts.restore_version(
             admin, key=HOME, number=1, expected_revision=2
         )
 
@@ -280,15 +278,15 @@ class TestRestoreAndDiscard:
         self, admin, catalogue, features_on
     ):
         first = save(admin, draft=document(("a", hero("one"))))
-        services.create_checkpoint(admin, key=HOME)
+        drafts.create_checkpoint(admin, key=HOME)
         second = save(
             admin,
             draft=document(("a", hero("two"))),
             revision=first.draft_revision,
         )
-        services.create_checkpoint(admin, key=HOME)
+        drafts.create_checkpoint(admin, key=HOME)
 
-        services.restore_version(
+        drafts.restore_version(
             admin, key=HOME, number=1, expected_revision=second.draft_revision
         )
 
@@ -311,9 +309,9 @@ class TestRestoreAndDiscard:
         self, admin, catalogue, features_on
     ):
         first = save(admin, draft=document(("a", hero("one"))))
-        services.create_checkpoint(admin, key=HOME)
+        drafts.create_checkpoint(admin, key=HOME)
 
-        services.restore_version(
+        drafts.restore_version(
             admin, key=HOME, number=1, expected_revision=first.draft_revision
         )
 
@@ -325,11 +323,11 @@ class TestRestoreAndDiscard:
         save(admin)
 
         with pytest.raises(RevisionConflict):
-            services.restore_version(
+            drafts.restore_version(
                 admin, key=HOME, number=1, expected_revision=9
             )
         with pytest.raises(NotFoundError):
-            services.restore_version(
+            drafts.restore_version(
                 admin, key=HOME, number=9, expected_revision=1
             )
 
@@ -337,10 +335,10 @@ class TestRestoreAndDiscard:
         self, admin, catalogue, features_on
     ):
         save(admin, draft=document(("a", hero("live"))))
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         save(admin, draft=document(("a", hero("wip"))), revision=1)
 
-        discarded = services.discard_draft(admin, key=HOME, expected_revision=2)
+        discarded = drafts.discard_draft(admin, key=HOME, expected_revision=2)
 
         assert discarded.draft["sections"]["a"]["settings"]["title"] == "live"
         assert discarded.draft_revision == 3
@@ -351,7 +349,7 @@ class TestRestoreAndDiscard:
     ):
         save(admin)
 
-        discarded = services.discard_draft(admin, key=HOME, expected_revision=1)
+        discarded = drafts.discard_draft(admin, key=HOME, expected_revision=1)
 
         assert discarded.draft == {"sections": {}, "order": []}
 
@@ -367,7 +365,7 @@ class TestPublish:
             draft=document(("n", section("announcement@1", {"text": "Sale"}))),
         )
 
-        result = services.publish(
+        result = publishing.publish(
             admin,
             keys=[HOME, HEADER],
             reviewed=reviewed_now(HOME, HEADER),
@@ -396,7 +394,7 @@ class TestPublish:
         )
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(
+            publishing.publish(
                 admin, keys=[HOME, HEADER], reviewed=reviewed_now(HOME, HEADER)
             )
 
@@ -413,12 +411,12 @@ class TestPublish:
             HEADER,
             draft=document(("n", section("announcement@1", {"text": "Sale"}))),
         )
-        services.publish(
+        publishing.publish(
             admin, keys=[HOME, HEADER], reviewed=reviewed_now(HOME, HEADER)
         )
         save(admin, HOME, draft=document(("a", hero("new"))), revision=1)
 
-        second = services.publish(
+        second = publishing.publish(
             admin, keys=[HOME], reviewed=reviewed_now(HOME)
         ).release
 
@@ -431,10 +429,10 @@ class TestPublish:
         self, admin, catalogue, features_on
     ):
         save(admin, HOME)
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+            publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(None, "nothing_to_publish")}
 
@@ -442,9 +440,9 @@ class TestPublish:
         self, admin, catalogue, features_on
     ):
         with pytest.raises(DocumentInvalid):
-            services.publish(admin, keys=[], reviewed=reviewed_now())
+            publishing.publish(admin, keys=[], reviewed=reviewed_now())
         with pytest.raises(NotFoundError):
-            services.publish(
+            publishing.publish(
                 admin,
                 keys=["template:missing"],
                 reviewed=reviewed_now("template:missing"),
@@ -454,7 +452,7 @@ class TestPublish:
         save(admin, HOME)
 
         with pytest.raises(PermissionDenied):
-            services.publish(staff, keys=[HOME], reviewed=reviewed_now(HOME))
+            publishing.publish(staff, keys=[HOME], reviewed=reviewed_now(HOME))
 
     def test_references_must_exist_to_be_published(
         self, admin, catalogue, features_on
@@ -462,7 +460,7 @@ class TestPublish:
         save(admin, HOME, draft=document(("a", hero(productId=987654))))
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+            publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         errors = caught.value.detail["errors"]
         assert errors == [
@@ -488,7 +486,7 @@ class TestPublish:
         product = ProductFactory(active=True)
         save(admin, HOME, draft=document(("a", hero(productId=product.pk))))
 
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         row = BuilderReference.objects.get()
         assert (row.kind, row.target, row.document, row.node_path) == (
@@ -499,7 +497,7 @@ class TestPublish:
         )
 
         save(admin, HOME, draft=document(("a", hero())), revision=1)
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert not BuilderReference.objects.exists()
 
     def test_a_page_reference_is_a_page_the_store_built(
@@ -514,7 +512,7 @@ class TestPublish:
             draft=document(("a", section("banner@1", {"text": "x"}))),
         )
 
-        services.publish(
+        publishing.publish(
             admin,
             keys=[HOME, "page:about"],
             reviewed=reviewed_now(HOME, "page:about"),
@@ -528,7 +526,7 @@ class TestPublish:
         save(admin, HOME)
         before = Tenant.objects.get(pk=tenant.pk).cache_generation
 
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert Tenant.objects.get(pk=tenant.pk).cache_generation > before
 
@@ -547,13 +545,13 @@ class TestRollback:
         self, admin, catalogue, features_on
     ):
         save(admin, HOME, draft=document(("a", hero("one"))))
-        first = services.publish(
+        first = publishing.publish(
             admin, keys=[HOME], reviewed=reviewed_now(HOME)
         ).release
         save(admin, HOME, draft=document(("a", hero("two"))), revision=1)
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
-        rolled = services.rollback(admin, release_id=first.pk, note="oops")
+        rolled = publishing.rollback(admin, release_id=first.pk, note="oops")
 
         assert rolled.number == 3
         assert rolled.rolled_back_from == first
@@ -565,28 +563,28 @@ class TestRollback:
         self, admin, catalogue, features_on
     ):
         save(admin, HOME)
-        current = services.publish(
+        current = publishing.publish(
             admin, keys=[HOME], reviewed=reviewed_now(HOME)
         ).release
 
         with pytest.raises(DocumentInvalid):
-            services.rollback(admin, release_id=current.pk)
+            publishing.rollback(admin, release_id=current.pk)
         with pytest.raises(NotFoundError):
-            services.rollback(admin, release_id=999999)
+            publishing.rollback(admin, release_id=999999)
 
     def test_a_rollback_rebuilds_the_reference_index(
         self, admin, catalogue, features_on
     ):
         product = ProductFactory(active=True)
         save(admin, HOME, draft=document(("a", hero(productId=product.pk))))
-        first = services.publish(
+        first = publishing.publish(
             admin, keys=[HOME], reviewed=reviewed_now(HOME)
         ).release
         save(admin, HOME, draft=document(("a", hero())), revision=1)
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert not BuilderReference.objects.exists()
 
-        services.rollback(admin, release_id=first.pk)
+        publishing.rollback(admin, release_id=first.pk)
 
         assert BuilderReference.objects.count() == 1
 
@@ -598,14 +596,14 @@ class TestDeletePage:
         self, admin, catalogue, features_on
     ):
         save(admin, "page:about", draft=self.banner)
-        services.publish(
+        publishing.publish(
             admin, keys=["page:about"], reviewed=reviewed_now("page:about")
         )
 
-        services.delete_page(admin, key="page:about", expected_revision=1)
+        pages.delete_page(admin, key="page:about", expected_revision=1)
 
         assert not BuilderDocument.objects.filter(key="page:about").exists()
-        assert services.published_versions() == {}
+        assert releases.published_versions() == {}
         assert BuilderRelease.objects.count() == 2
 
     def test_a_page_that_another_released_document_links_to_stays(
@@ -625,14 +623,14 @@ class TestDeletePage:
                 )
             ),
         )
-        services.publish(
+        publishing.publish(
             admin,
             keys=[HOME, "page:about", "group:header"],
             reviewed=reviewed_now(HOME, "page:about", "group:header"),
         )
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.delete_page(admin, key="page:about", expected_revision=1)
+            pages.delete_page(admin, key="page:about", expected_revision=1)
 
         assert issue_codes(caught.value) == {(None, "page_in_use")}
         [issue] = caught.value.issues
@@ -646,7 +644,7 @@ class TestDeletePage:
         save(admin, HOME)
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.delete_page(admin, key=HOME, expected_revision=1)
+            pages.delete_page(admin, key=HOME, expected_revision=1)
 
         assert issue_codes(caught.value) == {(None, "not_a_page")}
 
@@ -657,7 +655,7 @@ class TestBlogCategoryReference:
         save(
             admin, HOME, draft=document(("a", hero(blogCategoryId=category.pk)))
         )
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert BuilderReference.objects.get().kind == "blogCategory"
 
         save(
@@ -667,7 +665,7 @@ class TestBlogCategoryReference:
             revision=1,
         )
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+            publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(HOME, "reference_not_found")}
 
@@ -702,7 +700,7 @@ class TestLinkReferences:
             HOME,
             draft=document(("a", hero(**self.link(kind, targets[kind])))),
         )
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         row = BuilderReference.objects.get()
         assert (row.kind, row.target, row.node_path) == (
             kind,
@@ -718,7 +716,7 @@ class TestLinkReferences:
             revision=1,
         )
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+            publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(HOME, "reference_not_found")}
 
@@ -733,7 +731,7 @@ class TestLinkReferences:
             draft=document(("a", hero(**self.link("page", "kelari")))),
         )
 
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         row = BuilderReference.objects.get()
         assert (row.kind, row.target) == ("page", "kelari")
@@ -748,7 +746,7 @@ class TestLinkReferences:
         ]
         save(admin, HOME, draft=document(("a", hero(cards=cards))))
 
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert {
             (r.kind, r.node_path) for r in BuilderReference.objects.all()
@@ -769,7 +767,7 @@ class TestLinkReferences:
             ),
         )
 
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert not BuilderReference.objects.exists()
 
@@ -782,7 +780,7 @@ class TestPageReferences:
         save(admin, "template:about", draft=banner)
         save(admin, HOME, draft=document(("a", hero(pageSlug="about"))))
 
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert BuilderReference.objects.get().target == "about"
 
@@ -792,7 +790,7 @@ class TestPageReferences:
         save(admin, HOME, draft=document(("a", hero(pageSlug="nowhere"))))
 
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+            publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(HOME, "reference_not_found")}
 
@@ -805,7 +803,7 @@ class TestPageReferences:
             HOME,
             draft=document(("a", hero(contentSlug="privacy-policy"))),
         )
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert BuilderReference.objects.get().kind == "contentPage"
 
         save(
@@ -815,6 +813,6 @@ class TestPageReferences:
             revision=1,
         )
         with pytest.raises(DocumentInvalid) as caught:
-            services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+            publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
         assert issue_codes(caught.value) == {(HOME, "reference_not_found")}

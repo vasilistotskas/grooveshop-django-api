@@ -8,7 +8,7 @@ from blog.models.post import BlogPostTranslation
 from builder.models import BuilderPageText
 from meili.models import IndexMixin
 from page_config.models import ContentPageTranslation
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 def test_every_indexed_model_pins_the_shared_typo_tolerance():

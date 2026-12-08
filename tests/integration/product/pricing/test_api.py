@@ -19,7 +19,7 @@ from rest_framework.test import APIClient
 
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from search.serializers import ProductTranslationSerializer
 from vat.models import Vat
 

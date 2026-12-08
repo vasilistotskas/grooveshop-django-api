@@ -24,7 +24,8 @@ from django.test import RequestFactory, override_settings
 
 from product.admin.product import ProductAdmin
 from product.factories.product import ProductFactory
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
+from product.models.translation import ProductTranslation
 from product.signals import reindex_products_by_pk
 
 pytestmark = pytest.mark.django_db

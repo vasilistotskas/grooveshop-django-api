@@ -23,7 +23,7 @@ from product.attribute_selection import (
     AttributeSelection,
 )
 from product.models.category import ProductCategory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from search.analytics import (
     COUNT_ONLY_MAX_LIMIT,
     mark_count_only,

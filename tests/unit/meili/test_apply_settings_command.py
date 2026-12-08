@@ -16,7 +16,7 @@ from django.db import connection
 
 from core.management.tenant_mixin import NO_ACTIVE_TENANTS_RETURNCODE
 from meili.management.commands import meilisearch_apply_settings
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from tenant.models import Tenant
 
 
@@ -77,7 +77,7 @@ def test_update_meili_settings_ensures_index_with_primary_key_first():
 def test_apply_settings_command_exists_and_updates_both_indexes():
     with (
         patch(
-            "product.models.product.ProductTranslation.update_meili_settings"
+            "product.models.translation.ProductTranslation.update_meili_settings"
         ) as product_update,
         patch(
             "blog.models.post.BlogPostTranslation.update_meili_settings"
@@ -99,7 +99,7 @@ def test_apply_settings_command_exists_and_updates_both_indexes():
 def test_apply_settings_updates_every_indexed_model():
     with (
         patch(
-            "product.models.product.ProductTranslation.update_meili_settings"
+            "product.models.translation.ProductTranslation.update_meili_settings"
         ) as product_update,
         patch(
             "blog.models.post.BlogPostTranslation.update_meili_settings"
@@ -121,7 +121,7 @@ def test_apply_settings_updates_every_indexed_model():
 def test_index_argument_takes_any_indexed_model_name():
     with (
         patch(
-            "product.models.product.ProductTranslation.update_meili_settings"
+            "product.models.translation.ProductTranslation.update_meili_settings"
         ) as product_update,
         patch(
             "blog.models.post.BlogPostTranslation.update_meili_settings"
@@ -141,7 +141,7 @@ def test_index_argument_takes_any_indexed_model_name():
 
     with (
         patch(
-            "product.models.product.ProductTranslation.update_meili_settings"
+            "product.models.translation.ProductTranslation.update_meili_settings"
         ) as product_update,
         patch(
             "blog.models.post.BlogPostTranslation.update_meili_settings"
@@ -181,7 +181,7 @@ def test_a_failing_tenant_does_not_stop_the_remaining_ones():
         ),
         patch("django_tenants.utils.tenant_context", _fake_tenant_context),
         patch(
-            "product.models.product.ProductTranslation.update_meili_settings",
+            "product.models.translation.ProductTranslation.update_meili_settings",
             side_effect=[RuntimeError("boom"), None],
         ) as product_update,
         patch(
@@ -212,7 +212,7 @@ def test_the_failure_names_the_schema_that_is_still_drifted():
         ),
         patch("django_tenants.utils.tenant_context", _fake_tenant_context),
         patch(
-            "product.models.product.ProductTranslation.update_meili_settings",
+            "product.models.translation.ProductTranslation.update_meili_settings",
             side_effect=RuntimeError("boom"),
         ),
         patch("blog.models.post.BlogPostTranslation.update_meili_settings"),
@@ -233,7 +233,7 @@ def test_an_unknown_index_argument_fails_the_command():
     """It used to print "Unknown index" and then exit 0, applying nothing."""
     with (
         patch(
-            "product.models.product.ProductTranslation.update_meili_settings"
+            "product.models.translation.ProductTranslation.update_meili_settings"
         ) as product_update,
         patch(
             "blog.models.post.BlogPostTranslation.update_meili_settings"
@@ -288,7 +288,7 @@ def test_genuine_failure_keeps_the_default_returncode(db):
     the no-tenants code, or the PreSync job would swallow it."""
     with (
         patch(
-            "product.models.product.ProductTranslation.update_meili_settings",
+            "product.models.translation.ProductTranslation.update_meili_settings",
             side_effect=RuntimeError("meili unreachable"),
         ),
         patch(

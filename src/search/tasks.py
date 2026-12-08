@@ -11,7 +11,8 @@ from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_DB_ERRORS
 from meili._client import client as meili_client
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
+from product.models.translation import ProductTranslation
 from search.models import SearchClick, SearchQuery
 
 logger = logging.getLogger(__name__)

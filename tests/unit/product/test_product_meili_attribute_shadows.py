@@ -12,7 +12,7 @@ from product.factories.attribute import AttributeFactory
 from product.factories.attribute_value import AttributeValueFactory
 from product.factories.product import ProductFactory
 from product.factories.product_attribute import ProductAttributeFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 def _set_el(instance, field, value):

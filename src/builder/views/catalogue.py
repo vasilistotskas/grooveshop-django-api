@@ -6,10 +6,10 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from builder import services
 from builder.rendering import CatalogueRenderer
 from builder.schema import NOT_FOUND, STORE_UNAVAILABLE, TAGS
 from builder.serializers import BuilderCatalogueSerializer
+from builder.services.review import offered_catalogue
 from builder.views.base import StaffView
 
 
@@ -49,4 +49,4 @@ class CatalogueView(StaffView):
         ),
     )
     def get(self, request: Request) -> Response:
-        return Response(services.offered_catalogue())
+        return Response(offered_catalogue())

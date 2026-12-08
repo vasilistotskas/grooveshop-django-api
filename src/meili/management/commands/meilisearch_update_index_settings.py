@@ -11,7 +11,7 @@ from django.utils.translation import gettext as _
 from blog.models.post import BlogPostTranslation
 from core.management.tenant_mixin import TenantCommandMixin
 from meili._client import client as meili_client
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 class Command(TenantCommandMixin, BaseCommand):

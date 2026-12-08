@@ -9,7 +9,7 @@ from meilisearch.errors import MeilisearchApiError
 from blog.models.post import BlogPostTranslation
 from core.management.tenant_mixin import TenantCommandMixin
 from meili._client import client
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 def _filterable_lines(filterable_attributes: list) -> list[str]:

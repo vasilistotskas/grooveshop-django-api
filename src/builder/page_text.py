@@ -5,7 +5,7 @@
 pinned catalogue (``builder.storefront.pinned_catalogue``) so no release path
 ever makes a live storefront HTTP call.
 
-Rebuilt inside ``builder.services._create_release`` so every release path
+Rebuilt inside ``builder.services.publishing.create_release`` so every release path
 (publish, publish_version, rollback, delete_page, release_again, scheduled
 publish, seeding and theme install) keeps the table and Meilisearch in sync.
 """

@@ -12,7 +12,9 @@ from __future__ import annotations
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from builder import page_text, services
+from builder import page_text
+from builder.services.publishing import lock_release_sequence
+from builder.services.releases import published_versions
 from core.management.tenant_mixin import TenantCommandMixin
 
 
@@ -31,5 +33,5 @@ class Command(TenantCommandMixin, BaseCommand):
     def handle(self, *args, **options):
         for ctx in self.iter_tenant_contexts(options):
             with ctx, transaction.atomic():
-                services._lock_release_sequence()
-                page_text.rebuild(services.published_versions())
+                lock_release_sequence()
+                page_text.rebuild(published_versions())

@@ -49,7 +49,7 @@ SCOPE_STAFF_REVIEWS_READ = "admin:reviews:read"
 SCOPE_STAFF_MESSAGES_READ = "admin:messages:read"
 # The page builder: reading its pages, catalogue and media library, and
 # editing drafts. An AI app never publishes
-# (``builder.services.require_permission``).
+# (``builder.services.access.require_permission``).
 SCOPE_STAFF_BUILDER_READ = "admin:builder:read"
 SCOPE_STAFF_BUILDER_WRITE = "admin:builder:write"
 

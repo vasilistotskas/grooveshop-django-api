@@ -21,7 +21,8 @@ from product.factories.category import ProductCategoryFactory
 from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models.image import ProductImage
-from product.models.product import Product, ProductTranslation
+from product.models.product import Product
+from product.models.translation import ProductTranslation
 from search.serializers import ProductTranslationSerializer
 from tenant.features import feature_on
 

@@ -6,9 +6,10 @@ from __future__ import annotations
 
 import pytest
 
-from builder import seeding, services
+from builder import seeding
 from builder.errors import DocumentInvalid
 from builder.models import BuilderDocument, BuilderReference, BuilderRelease
+from builder.services import drafts
 from product.factories.product import ProductFactory
 from tests.utils.builder import document, hero, section
 
@@ -40,7 +41,7 @@ class TestAcceptsContent:
         self, tenant, catalogue, features_on, admin
     ):
         seeding.seed_store()
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=document(("a", hero(title="Mine"))),
@@ -53,7 +54,7 @@ class TestAcceptsContent:
     def test_a_store_with_only_a_draft_refuses_content(
         self, tenant, catalogue, features_on, admin
     ):
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=document(("a", hero())),
@@ -115,7 +116,7 @@ class TestSeedWithContent:
         self, tenant, catalogue, features_on, admin
     ):
         seeding.seed_store()
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=document(("a", hero(title="Mine"))),
@@ -131,7 +132,7 @@ class TestSeedWithContent:
     def test_a_store_with_only_a_draft_is_left_alone(
         self, tenant, catalogue, features_on, admin
     ):
-        services.save_draft(
+        drafts.save_draft(
             admin,
             key=HOME,
             draft=document(("a", hero())),

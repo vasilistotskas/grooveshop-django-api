@@ -41,7 +41,7 @@ from builder.document_rewrite import (
     Run,
     rewrite_store,
 )
-from builder.services import published_versions
+from builder.services.releases import published_versions
 from core.management.tenant_mixin import TenantCommandMixin
 
 

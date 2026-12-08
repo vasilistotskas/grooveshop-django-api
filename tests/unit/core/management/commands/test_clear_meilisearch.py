@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from meili.management.commands.meilisearch_drop import Command
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 class TestClearMeiliSearchCommand(TestCase):

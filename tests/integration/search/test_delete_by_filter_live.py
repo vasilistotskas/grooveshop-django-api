@@ -9,7 +9,7 @@ import pytest
 
 from meili._client import client as meili_client
 from product.factories.product import ProductFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from tests.conftest import requires_meilisearch
 from tests.utils.meilisearch import LiveSearchIndex, private_index
 

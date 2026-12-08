@@ -156,7 +156,7 @@ class AgentBuilderAccess(BasePermission):
     ``admin:builder:read`` (``view``) or ``admin:builder:write``
     (``change``), anything else ``admin:builder:write`` alone, so a STAFF
     member's app may read and never write. The builder's services then
-    refuse it every publish (``builder.services.require_permission``) and
+    refuse it every publish (``builder.services.access.require_permission``) and
     every change to the media library (``builder.media_services``).
     """
 

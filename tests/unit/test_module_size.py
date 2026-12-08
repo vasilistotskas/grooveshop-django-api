@@ -30,7 +30,6 @@ ONE_UNIT = "One unit:"
 _WAITING = frozenset(
     {
         "src/admin/dashboard/store/widgets.py",
-        "src/builder/services.py",
         "src/cart/views/cart.py",
         "src/devtools/demo_account.py",
         "src/devtools/demo_blog.py",
@@ -46,7 +45,6 @@ _WAITING = frozenset(
         "src/order/emails.py",
         "src/order/inventory/stock.py",
         "src/order/lifecycle/service.py",
-        "src/order/models/order.py",
         "src/order/payments/payment.py",
         "src/order/payments/payment_ledger.py",
         "src/order/refunds/service.py",
@@ -55,8 +53,6 @@ _WAITING = frozenset(
         "src/order/views/order.py",
         "src/order/webhooks/stripe.py",
         "src/order/webhooks/viva.py",
-        "src/product/models/product.py",
-        "src/settings/store_settings.py",
         "src/shipping/services.py",
         "src/shipping_acs/admin.py",
         "src/shipping_acs/carrier.py",
@@ -64,7 +60,6 @@ _WAITING = frozenset(
         "src/shipping_acs/tasks.py",
         "src/shipping_boxnow/services.py",
         "src/tenant/admin.py",
-        "src/tenant/models/tenant.py",
         "src/user/admin.py",
         "tests/integration/admin/test_action_permissions.py",
         "tests/integration/builder/test_agent_writes.py",

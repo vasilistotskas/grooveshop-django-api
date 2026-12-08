@@ -20,7 +20,7 @@ from product.factories import (
     ProductAttributeFactory,
     ProductFactory,
 )
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 @pytest.mark.django_db

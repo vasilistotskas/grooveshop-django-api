@@ -15,7 +15,7 @@ from meili._client import Client
 from meili._settings import _MeiliSettings
 from meili.dataclasses import MeiliIndexSettings
 from product.factories.product import ProductFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 
 
 def _entry(patterns, comparison, facet_search=False):

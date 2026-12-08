@@ -12,8 +12,8 @@ from unittest import mock
 import pytest
 from django.db import transaction
 
-from builder import services
 from builder.errors import DocumentInvalid
+from builder.services import drafts, publishing
 from core.cache.invalidation import (
     _pending_codes,
     connect_surface_invalidation,
@@ -60,7 +60,7 @@ def _generation(tenant) -> int:
 
 
 def _save(admin, revision=0, title="Welcome"):
-    return services.save_draft(
+    return drafts.save_draft(
         admin,
         key=HOME,
         draft=document(("a", hero(title))),
@@ -91,7 +91,7 @@ def test_a_publish_purges_the_surface_after_commit_and_moves_the_generation(
     before = _generation(tenant)
 
     with transaction.atomic():
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         assert queued.call_count == 0, "must wait for commit"
 
     assert queued.call_count == 1
@@ -103,16 +103,16 @@ def test_a_rollback_moves_both_too(
     tenant, admin, catalogue, features_on, purge
 ):
     _save(admin)
-    first = services.publish(
+    first = publishing.publish(
         admin, keys=[HOME], reviewed=reviewed_now(HOME)
     ).release
     _save(admin, 1, "Other")
-    services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+    publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
     run_queued_purge()
     purge.reset_mock()
     before = _generation(tenant)
 
-    services.rollback(admin, release_id=first.pk)
+    publishing.rollback(admin, release_id=first.pk)
 
     assert run_queued_purge() == ["builder"]
     assert _generation(tenant) == before + 1
@@ -124,7 +124,7 @@ def test_a_draft_save_and_a_checkpoint_purge_nothing(
     before = _generation(tenant)
 
     _save(admin)
-    services.create_checkpoint(admin, key=HOME)
+    drafts.create_checkpoint(admin, key=HOME)
 
     assert run_queued_purge() == []
     assert purge.call_count == 0
@@ -134,7 +134,7 @@ def test_a_draft_save_and_a_checkpoint_purge_nothing(
 def test_a_refused_publish_moves_nothing(
     tenant, admin, catalogue, features_on, purge
 ):
-    services.save_draft(
+    drafts.save_draft(
         admin,
         key=HOME,
         draft=document(("a", hero(productId=987654))),
@@ -144,7 +144,7 @@ def test_a_refused_publish_moves_nothing(
     before = _generation(tenant)
 
     with pytest.raises(DocumentInvalid):
-        services.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+        publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
     assert run_queued_purge() == []
     assert _generation(tenant) == before

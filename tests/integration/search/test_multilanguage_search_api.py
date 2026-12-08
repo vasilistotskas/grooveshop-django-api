@@ -19,7 +19,7 @@ from blog.factories.post import BlogPostFactory
 from blog.models.post import BlogPostTranslation
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
-from product.models.product import ProductTranslation
+from product.models.translation import ProductTranslation
 from tests.conftest import requires_meilisearch
 from tests.utils.meilisearch import (
     LiveSearchIndex,

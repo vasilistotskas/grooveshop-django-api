@@ -42,14 +42,10 @@ from builder.models import (
     VersionKind,
     kind_of_key,
 )
-from builder.services import (
-    _catalogue,
-    _create_release,
-    _issues,
-    _lock_release_sequence,
-    _new_version,
-    published_versions,
-)
+from builder.services.drafts import new_version
+from builder.services.publishing import create_release, lock_release_sequence
+from builder.services.releases import published_versions
+from builder.services.review import current_catalogue, issues_of
 
 SEEDS = Path(__file__).parent / "seeds"
 #: The storefront's catalogue as each design is served it (pinned):
@@ -148,7 +144,7 @@ def seed_store() -> BuilderRelease | None:
                 draft_revision=1,
                 published_revision=1,
             )
-            versions[seed.key] = _new_version(
+            versions[seed.key] = new_version(
                 None,
                 document,
                 validated,
@@ -156,7 +152,7 @@ def seed_store() -> BuilderRelease | None:
                 note=NOTE,
                 catalogue_hash="",
             ).pk
-        return _create_release(None, versions, note=NOTE)
+        return create_release(None, versions, note=NOTE)
 
 
 def _untouched_defaults() -> dict[str, int] | None:
@@ -210,16 +206,16 @@ def seed_with_content(seeds: list[Seed], *, note: str) -> BuilderRelease | None:
     the rule of every builder write. A default document no seed names stays
     as it was.
     """
-    catalogue = _catalogue()
+    catalogue = current_catalogue()
     with transaction.atomic():
-        _lock_release_sequence()
+        lock_release_sequence()
         base = _untouched_defaults()
         if base is None:
             return None
         problems: list[Issue] = []
         checked: dict[str, validation.Validated] = {}
         for seed in seeds:
-            issues, validated = _issues(
+            issues, validated = issues_of(
                 seed.key, seed.data, seed.i18n, catalogue, kept={}
             )
             if validated is not None:
@@ -254,7 +250,7 @@ def seed_with_content(seeds: list[Seed], *, note: str) -> BuilderRelease | None:
             raise DocumentInvalid(problems)
         versions = dict(base)
         for key, document in documents.items():
-            versions[key] = _new_version(
+            versions[key] = new_version(
                 None,
                 document,
                 checked[key],
@@ -262,7 +258,7 @@ def seed_with_content(seeds: list[Seed], *, note: str) -> BuilderRelease | None:
                 note=note,
                 catalogue_hash=catalogue.hash,
             ).pk
-        return _create_release(None, versions, note=note)
+        return create_release(None, versions, note=note)
 
 
 def install_document(
@@ -277,12 +273,12 @@ def install_document(
     write. For the content a store starts with that is not a default seed:
     its design's theme defaults.
     """
-    catalogue = _catalogue()
+    catalogue = current_catalogue()
     with transaction.atomic():
-        _lock_release_sequence()
+        lock_release_sequence()
         if BuilderDocument.objects.all_with_deleted().filter(key=key).exists():
             return None
-        issues, validated = _issues(key, data, i18n, catalogue, kept={})
+        issues, validated = issues_of(key, data, i18n, catalogue, kept={})
         if validated is not None:
             issues = validation.check_before_release(key, validated, catalogue)
         if issues:
@@ -301,7 +297,7 @@ def install_document(
             draft_revision=1,
             published_revision=1,
         )
-        version = _new_version(
+        version = new_version(
             None,
             document,
             validated,
@@ -310,7 +306,7 @@ def install_document(
             catalogue_hash=catalogue.hash,
         )
         versions = {**published_versions(), key: version.pk}
-        return _create_release(None, versions, note=note)
+        return create_release(None, versions, note=note)
 
 
 def install_theme_defaults() -> BuilderRelease | None:
@@ -318,7 +314,7 @@ def install_theme_defaults() -> BuilderRelease | None:
     (``documentKinds.theme.defaults``), installed as its theme document.
     ``None`` when the catalogue states no defaults or the store already has
     a theme document."""
-    root = _catalogue().roots.get("theme")
+    root = current_catalogue().roots.get("theme")
     if root is None or root.defaults is None:
         return None
     return install_document(

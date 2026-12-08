@@ -27,8 +27,8 @@ from loyalty.tasks import notify_loyalty_tier_up_live
 from meili.tasks import index_document_task, index_documents_task
 from product.factories.product import ProductFactory
 from product.factories.product_attribute import ProductAttributeFactory
-from product.models.product import ProductTranslation
 from product.models.product_attribute import ProductAttribute
+from product.models.translation import ProductTranslation
 from product.signals import (
     reindex_products_by_pk,
     update_product_search_index_on_attribute_change,

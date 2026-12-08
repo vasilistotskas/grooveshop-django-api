@@ -21,9 +21,11 @@ from django.test.utils import CaptureQueriesContext
 from django_tenants.utils import schema_context
 from PIL import Image
 
-from builder import media_services, published, services
+from builder import media_services, published
 from builder.models import BuilderDocument
+from builder.services import drafts, publishing
 from builder.storefront import clear_catalogue_cache
+from tenant import features
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tests.utils.builder import FakeCatalogue, document, reviewed_now, section
 
@@ -49,7 +51,7 @@ def _storefront(settings):
     fake = FakeCatalogue()
     with (
         mock.patch("builder.storefront.requests.get", side_effect=fake.get),
-        mock.patch("builder.services.feature_on", return_value=True),
+        mock.patch.object(features, "feature_on", return_value=True),
     ):
         yield
     clear_catalogue_cache()
@@ -57,14 +59,14 @@ def _storefront(settings):
 
 def _publish(text: str) -> None:
     staff = _Staff()
-    services.save_draft(
+    drafts.save_draft(
         staff,
         key=HOME,
         draft=document(("b", section("banner@1", {"text": text}))),
         i18n={},
         expected_revision=0,
     )
-    services.publish(staff, keys=[HOME], reviewed=reviewed_now(HOME))
+    publishing.publish(staff, keys=[HOME], reviewed=reviewed_now(HOME))
 
 
 @pytest.mark.django_db
@@ -110,7 +112,7 @@ def test_the_release_lock_is_taken_per_schema(mt_tenant, mt_tenant_b):
     for tenant in (mt_tenant, mt_tenant_b):
         with schema_context(tenant.schema_name):
             with CaptureQueriesContext(connection) as queries:
-                services._lock_release_sequence()
+                publishing.lock_release_sequence()
             seen.append(
                 next(
                     q["sql"]

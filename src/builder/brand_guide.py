@@ -25,12 +25,12 @@ from rest_framework.settings import api_settings
 
 from builder.errors import NotFoundError, RevisionConflict
 from builder.models import BrandGuide, FormOfAddress
-from builder.services import (
-    NEW_DOCUMENT_REVISION,
+from builder.services.access import (
     require_permission,
     require_person,
     staff_summary,
 )
+from builder.services.drafts import NEW_DOCUMENT_REVISION
 from tenant.membership import bound_tenant
 
 VIEW_PERMISSION = "builder.view_brandguide"

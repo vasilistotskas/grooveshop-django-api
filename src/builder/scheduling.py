@@ -44,17 +44,15 @@ from builder.models import (
     ScheduleStatus,
     VersionKind,
 )
-from builder.services import (
-    PUBLISH_PERMISSION,
-    _catalogue,
-    _create_release,
-    _lock_release_sequence,
-    _new_version,
-    prune_unreleased_checkpoints,
-    published_versions,
-    require_permission,
+from builder.services.access import PUBLISH_PERMISSION, require_permission
+from builder.services.drafts import new_version, prune_unreleased_checkpoints
+from builder.services.publishing import (
+    create_release,
+    lock_release_sequence,
     validated_drafts,
 )
+from builder.services.releases import published_versions
+from builder.services.review import current_catalogue
 from emails.send import send_email
 from tenant.staff_actors import staff_id
 
@@ -114,7 +112,7 @@ def schedule_publish(
             _("Choose at least one document to publish."),
             "/documents",
         )
-    catalogue = _catalogue()
+    catalogue = current_catalogue()
     with transaction.atomic():
         pending = BuilderScheduledPublish.objects.filter(
             status=ScheduleStatus.PENDING
@@ -130,7 +128,7 @@ def schedule_publish(
             wanted, catalogue, reviewed=reviewed
         )
         versions = {
-            document.key: _new_version(
+            document.key: new_version(
                 user,
                 document,
                 checked[document.key],
@@ -248,7 +246,7 @@ def execute(pk: int) -> int | None:
     or ``None`` when there was nothing to do or it failed (recorded on the
     row). Safe to call twice and from two workers."""
     with transaction.atomic():
-        _lock_release_sequence()
+        lock_release_sequence()
         schedule = (
             BuilderScheduledPublish.objects.select_for_update()
             .filter(
@@ -312,7 +310,7 @@ def execute(pk: int) -> int | None:
             _fail(schedule, issues)
             return None
 
-        release = _create_release(
+        release = create_release(
             schedule.created_by_staff_id, merged, note=schedule.note
         )
         # Key order, like every lock on several documents (publish,

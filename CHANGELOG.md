@@ -3,6 +3,12 @@
 
 
 
+## v3.293.0 (2026-12-08)
+
+### Features
+
+* feat(tenant): a store preference for the cart drawer's suggestions (#994) ([`4e81ca9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4e81ca97ddd184026ab2ebf193aa73753cb6a90d))
+
 ## v3.292.23 (2026-12-08)
 
 ### Documentation

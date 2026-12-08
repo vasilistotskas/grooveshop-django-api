@@ -3,6 +3,30 @@
 
 
 
+## v3.292.23 (2026-12-08)
+
+### Documentation
+
+* docs(order): point the refund comment at its mixin and say where the shared restock permission lives ([`84a9f06`](https://github.com/vasilistotskas/grooveshop-django-api/commit/84a9f0690a66c5e0161f758bace0bcb1dda007bb))
+
+### Refactoring
+
+* refactor(order): split the order admin into mixins per concern (#984) ([`84a9f06`](https://github.com/vasilistotskas/grooveshop-django-api/commit/84a9f0690a66c5e0161f758bace0bcb1dda007bb))
+
+* refactor(order): split the order admin into mixins per concern
+
+OrderAdmin keeps its fieldsets, querysets, URLs and downloads. Its list
+filters, inlines, displays and actions move to order_filters,
+order_inlines and one mixin per concern (displays, status, payment and
+fiscal actions) over shared helpers, each action with the permission
+methods it names. Actions stay methods because Unfold resolves them by
+name on the admin instance. A test holds that every action and every
+permission method the admin lists resolves. ([`84a9f06`](https://github.com/vasilistotskas/grooveshop-django-api/commit/84a9f0690a66c5e0161f758bace0bcb1dda007bb))
+
+### Testing
+
+* test(order): check each admin slot's action names and each actions mixin, not a slot's truthiness ([`84a9f06`](https://github.com/vasilistotskas/grooveshop-django-api/commit/84a9f0690a66c5e0161f758bace0bcb1dda007bb))
+
 ## v3.292.22 (2026-12-08)
 
 ### Refactoring

@@ -1,7 +1,7 @@
 """``Order``: one customer purchase, the row every order flow reads.
 
 One unit: this is one Django model, and an order's state is one thing seen
-from its columns. About 400 of the 1,370 lines are the columns (customer,
+from its columns. Part of the file is the columns (customer,
 address, totals, status, payment, the agent-checkout and guest-access
 fields) and the rest are the values derived from them (``is_paid``,
 ``remaining_amount``, ``awaits_online_payment``, ``grand_total``,

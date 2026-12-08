@@ -28,13 +28,11 @@ from order.factories.order import OrderFactory
 from order.lifecycle.follow_up import last_carrier_event_at
 from order.models.attribution import OrderAttribution
 from order.models.order import Order
-from order.serializers.order import (
-    OrderAttributionSerializer,
-    OrderCreateFromCartSerializer,
-    OrderDetailSerializer,
-)
+from order.serializers.order import OrderAttributionSerializer
+from order.serializers.order_create import OrderCreateFromCartSerializer
+from order.serializers.order_detail import OrderDetailSerializer
 from order.serializers.quote import PickupPointSerializer
-from order.views.order import OrderViewSet
+from order.views.order.viewset import OrderViewSet
 from shipping.exceptions import CarrierAPIError
 from shipping.interfaces import (
     _REGISTRY,

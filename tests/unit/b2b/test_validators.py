@@ -15,7 +15,7 @@ from b2b.validators import (
     normalise_greek_vat,
     validate_greek_vat,
 )
-from order.serializers.order import OrderCreateFromCartSerializer
+from order.serializers.order_create import OrderCreateFromCartSerializer
 
 
 class TestIsValidGreekVat:

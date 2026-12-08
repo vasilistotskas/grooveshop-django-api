@@ -17,10 +17,8 @@ from django.core.exceptions import ValidationError
 
 from country.factories import CountryFactory
 from order.factories.order import OrderFactory
-from order.serializers.order import (
-    OrderCreateFromCartSerializer,
-    OrderWriteSerializer,
-)
+from order.serializers.order_create import OrderCreateFromCartSerializer
+from order.serializers.order_write import OrderWriteSerializer
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from region.factories import RegionFactory

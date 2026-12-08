@@ -14,7 +14,7 @@ from djmoney.money import Money
 
 from order.enum.status import PaymentStatus
 from order.factories.order import OrderFactory
-from order.serializers.order import OrderDetailSerializer
+from order.serializers.order_detail import OrderDetailSerializer
 
 pytestmark = pytest.mark.django_db
 

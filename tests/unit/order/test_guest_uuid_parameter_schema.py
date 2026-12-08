@@ -6,7 +6,10 @@ from __future__ import annotations
 
 import pytest
 
-from order.views.order import GUEST_UUID_QUERY_ACTIONS, serializers_config
+from order.views.order.schema import (
+    GUEST_UUID_QUERY_ACTIONS,
+    serializers_config,
+)
 
 
 def _operation(schema, operation_id):

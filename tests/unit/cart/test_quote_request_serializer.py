@@ -12,7 +12,7 @@ import pytest
 
 from cart.serializers.cart import CartQuoteRequestSerializer
 from country.factories import CountryFactory
-from order.serializers.order import OrderCreateFromCartSerializer
+from order.serializers.order_create import OrderCreateFromCartSerializer
 from region.factories import RegionFactory
 from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST

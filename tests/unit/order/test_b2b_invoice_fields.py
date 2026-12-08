@@ -13,7 +13,7 @@ from extra_settings.models import Setting
 
 from country.factories import CountryFactory
 from order.models.order import Order
-from order.serializers.order import OrderCreateFromCartSerializer
+from order.serializers.order_create import OrderCreateFromCartSerializer
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
 
 BASE_PAYLOAD = {

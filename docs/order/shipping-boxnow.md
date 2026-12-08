@@ -441,7 +441,7 @@ and says which file holds each § number used here.
   on the tenant for this API's own BoxNow calls. The same 503 answers an outage on ACS address
   validation and on every staff cancel endpoint: the carriers' own
   (`cancelBoxNowShipment`, `cancelAcsShipment`) and the order's
-  provider-agnostic `shipment_cancel` (`src/order/views/order.py`), all
+  provider-agnostic `shipment_cancel` (`src/order/views/order/fulfilment.py`), all
   through
   `shipping.api_errors.unanswered`.
   A refusal raised here with no carrier call because the same work is

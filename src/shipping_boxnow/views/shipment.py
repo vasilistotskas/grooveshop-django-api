@@ -60,7 +60,7 @@ class BoxNowLabelView(APIView):
         # key inherits the view's JSON renderer and put an
         # ``application/json`` 200 in the schema. Same correction, and
         # the same reasoning, as ``getShipmentLabelForOrder`` in
-        # ``src/order/views/order.py``.
+        # ``src/order/views/order/schema.py``.
         responses={
             (200, "application/pdf"): OpenApiTypes.BINARY,
             403: None,

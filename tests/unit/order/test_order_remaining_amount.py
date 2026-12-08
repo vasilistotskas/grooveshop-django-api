@@ -24,7 +24,7 @@ from order.factories.order import OrderFactory
 from order.factories.payment_transaction import PaymentTransactionFactory
 from order.payments.offline_settlement import OfflineSettlementService
 from order.refunds.service import RefundService
-from order.serializers.order import OrderDetailSerializer
+from order.serializers.order_detail import OrderDetailSerializer
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 

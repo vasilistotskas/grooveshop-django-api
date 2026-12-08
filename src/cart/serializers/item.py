@@ -7,7 +7,7 @@ from rest_framework import serializers
 from cart.models import CartItem
 from cart.services import CartAttributionService
 from order.checkout.attribution_service import OrderAttributionService
-from order.serializers.order import OrderAttributionInputSerializer
+from order.serializers.order_create import OrderAttributionInputSerializer
 from product.serializers.product import ProductSerializer
 
 

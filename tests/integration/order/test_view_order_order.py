@@ -20,10 +20,8 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import InsufficientStockError, InvalidOrderDataError
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.serializers.order import (
-    OrderDetailSerializer,
-    OrderSerializer,
-)
+from order.serializers.order import OrderSerializer
+from order.serializers.order_detail import OrderDetailSerializer
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
@@ -471,7 +469,7 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
 
         with (
             patch(
-                "order.views.order.add_tracking_info",
+                "order.views.order.fulfilment.add_tracking_info",
                 side_effect=RuntimeError("carrier table unreadable"),
             ),
             self.assertRaises(RuntimeError),

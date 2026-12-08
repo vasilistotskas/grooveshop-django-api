@@ -2,7 +2,7 @@ from django.urls import path
 from rest_framework.urlpatterns import format_suffix_patterns
 
 from order.views.item import OrderItemViewSet
-from order.views.order import OrderViewSet
+from order.views.order.viewset import OrderViewSet
 
 urlpatterns = [
     # Order endpoints

@@ -32,7 +32,7 @@ from order.exceptions import (
     InvalidOrderDataError,
     StockReservationError,
 )
-from order.views.order import OrderViewSet
+from order.views.order.viewset import OrderViewSet
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory

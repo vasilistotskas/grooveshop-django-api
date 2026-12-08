@@ -47,9 +47,10 @@ and says which file holds each § number used here.
 
 ### 9.3 Surfacing a new field on the order detail API
 
-1. Add the field on `OrderSerializer` (list shape) or `OrderDetailSerializer`
-   (detail-only) in `src/order/serializers/order.py`. Use `extend_schema_field`
-   so spectacular emits it.
+1. Add the field on `OrderSerializer` (`src/order/serializers/order.py`) when
+   list responses need it too (the detail serializer inherits it), or on
+   `OrderDetailSerializer` (`src/order/serializers/order_detail.py`) for a
+   detail-only field. Use `extend_schema_field` so spectacular emits it.
 2. `uv run python manage.py spectacular --color --file schema.yml`.
 3. In Nuxt: `pnpm generate:schema && pnpm openapi-ts && pnpm sync:schema`.
 4. Type-safe consumption in `app/pages/account/orders/[id].vue`.

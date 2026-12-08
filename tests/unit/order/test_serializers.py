@@ -9,10 +9,8 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.history import OrderHistory
 from order.serializers.item import OrderItemDetailSerializer
-from order.serializers.order import (
-    OrderDetailSerializer,
-    OrderWriteSerializer,
-)
+from order.serializers.order_detail import OrderDetailSerializer
+from order.serializers.order_write import OrderWriteSerializer
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory

@@ -10,7 +10,7 @@ from extra_settings.models import Setting
 from rest_framework.fields import empty
 
 from order.factories.order import OrderFactory
-from order.serializers.order import OrderCreateFromCartSerializer
+from order.serializers.order_create import OrderCreateFromCartSerializer
 from shipping.enum import ShippingKind
 from shipping.interfaces import get_provider, is_registered
 from shipping_acs.carrier import AcsCarrier

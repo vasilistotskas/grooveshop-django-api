@@ -22,7 +22,7 @@ from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from country.factories import CountryFactory
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
-from order.serializers.order import OrderCreateFromCartSerializer
+from order.serializers.order_create import OrderCreateFromCartSerializer
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory, PayWayShippingExclusionFactory
 from product.factories.product import ProductFactory

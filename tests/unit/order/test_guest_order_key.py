@@ -17,7 +17,7 @@ from rest_framework.test import APIRequestFactory
 
 from core.api.permissions import IsOwnerOrAdminOrGuest
 from order.models.order import Order
-from order.views.order import OrderViewSet
+from order.views.order.viewset import OrderViewSet
 from tests.utils.store_settings import switch_store_settings
 
 

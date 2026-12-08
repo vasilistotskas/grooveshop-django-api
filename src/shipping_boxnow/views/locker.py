@@ -18,7 +18,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from cart.services import cart_item_pairs
-from cart.views.cart import CART_TOKEN_HEADERS
+from cart.views.cart_schema import CART_TOKEN_HEADERS
 from core.api.action_config import (
     ActionConfig,
     SerializersConfig,

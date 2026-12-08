@@ -13,7 +13,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.managers.order import OrderQuerySet
 from order.models.order import Order
-from order.serializers.order import OrderDetailSerializer
+from order.serializers.order_detail import OrderDetailSerializer
 from pay_way.enum.settlement import PaySettlement
 
 

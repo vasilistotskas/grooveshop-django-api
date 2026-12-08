@@ -155,7 +155,7 @@ settings.
 | `chat_widget` | `agent_commerce_enabled` | `AGENT_COMMERCE_ENABLED`, `CHAT_WIDGET_ENABLED` | `/api/v1/agent/*` by the agent-commerce gates; the gateway's own `/chat` is enforced there |
 | `catalogue` | | `CATALOGUE_ENABLED` | `src/product/views/` (products and their public actions, categories, category images, product images, brands, attributes, attribute values), `src/search/views/` (`product_meili_search` in `product.py`, and `search_trending` in `trending.py` for the product queries) |
 | `staff_ai_access` | | `STAFF_AI_ACCESS_ENABLED` | `src/agent/staff_views.py` (all of `/api/v1/agent/staff/*`, a connected app's token included), and the staff consent on the connect host (`src/agent/staff_connect.py`); the gateway refuses `/mcp/admin` on the same answer |
-| `cart` | | `CATALOGUE_ENABLED`, `CART_ENABLED` | `src/cart/views/` (every cart and cart-item action but the staff `cart/list`), `src/order/views/order.py` (`create`; listing, reading and paying existing orders stay open) |
+| `cart` | | `CATALOGUE_ENABLED`, `CART_ENABLED` | `src/cart/views/` (every cart and cart-item action but the staff `cart/list`), `src/order/views/order/viewset.py` (`get_permissions`; listing, reading and paying existing orders stay open) |
 
 `chat_widget` is the one feature whose consumer endpoint is not Django's:
 the widget talks to the agent gateway, which refuses a store whose agent

@@ -31,7 +31,8 @@ from loyalty.serializers.loyalty import LoyaltySummarySerializer
 from loyalty.services import LoyaltyService
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
-from order.serializers.order import OrderDetailSerializer, OrderSerializer
+from order.serializers.order import OrderSerializer
+from order.serializers.order_detail import OrderDetailSerializer
 from product.models.favourite import ProductFavourite
 from tenant.customer_accounts import customer_accounts_on
 from tenant.features import feature_gates

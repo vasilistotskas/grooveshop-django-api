@@ -5,9 +5,7 @@ import logging
 from django.conf import settings
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
-from drf_spectacular.openapi import OpenApiTypes
 from drf_spectacular.utils import (
-    OpenApiParameter,
     extend_schema_view,
 )
 from knox.models import get_token_model
@@ -16,19 +14,12 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from cart.agent_token import CART_TOKEN_PARAMETER, mint_cart_token
+from cart.agent_token import mint_cart_token
 from cart.filters.cart import CartFilter
 from cart.models import Cart
 from cart.serializers.cart import (
-    CartAgentTokenResponseSerializer,
-    CartQuoteRequestSerializer,
     CartSerializer,
-    CartWriteSerializer,
-    CouponApplyRequestSerializer,
-    CouponErrorResponseSerializer,
     ReleaseReservationsRequestSerializer,
-    ReleaseReservationsResponseSerializer,
-    ReserveStockResponseSerializer,
 )
 from cart.services import CartService
 from cart.throttles import (
@@ -39,9 +30,8 @@ from cart.throttles import (
     CartQuoteThrottle,
     CouponApplyThrottle,
 )
+from cart.views.cart_schema import serializers_config
 from core.api.action_config import (
-    ActionConfig,
-    SerializersConfig,
     create_schema_view_config,
 )
 from core.api.permissions import StoreStaffModelPermissions
@@ -68,7 +58,6 @@ from order.exceptions import (
 )
 from order.inventory.stock import StockManager
 from order.models import StockReservation
-from order.serializers.quote import CartQuoteSerializer
 from pay_way.models import PayWay
 from promotion.coupon_picker import CouponPickerService
 from promotion.coupons import CouponError, CouponService
@@ -81,189 +70,6 @@ from tenant.permissions import (
 )
 
 logger = logging.getLogger(__name__)
-
-GUEST_CART_HEADERS = [
-    OpenApiParameter(
-        name="X-Cart-Id",
-        type=OpenApiTypes.UUID,
-        location=OpenApiParameter.HEADER,
-        description=(
-            "Cart UUID for guest users. Used to identify and maintain "
-            "guest cart sessions. Sequential integer IDs were enumerable "
-            "metadata, so the public identifier is the UUID inherited "
-            "from ``UUIDModel``."
-        ),
-        required=False,
-    ),
-]
-
-CART_TOKEN_HEADERS = [*GUEST_CART_HEADERS, CART_TOKEN_PARAMETER]
-
-serializers_config: SerializersConfig = {
-    "list": ActionConfig(
-        response=CartSerializer,
-        many=True,
-        operation_id="listCart",
-        summary=_("Get cart"),
-        description=_(
-            "Get a cart. For guest users, include X-Cart-Id header to maintain cart session."
-        ),
-        tags=["Cart"],
-        parameters=GUEST_CART_HEADERS,
-    ),
-    "retrieve": ActionConfig(
-        response=CartSerializer,
-        operation_id="retrieveCart",
-        summary=_("Get cart"),
-        description=_(
-            "Get a cart. For guest users, include X-Cart-Id header to maintain cart session."
-        ),
-        tags=["Cart"],
-        parameters=CART_TOKEN_HEADERS,
-    ),
-    "update": ActionConfig(
-        request=CartWriteSerializer,
-        response=CartSerializer,
-        operation_id="updateCart",
-        summary=_("Update cart"),
-        description=_(
-            "Update a cart. For guest users, include X-Cart-Id header to maintain cart session."
-        ),
-        tags=["Cart"],
-        parameters=GUEST_CART_HEADERS,
-    ),
-    "partial_update": ActionConfig(
-        request=CartWriteSerializer,
-        response=CartSerializer,
-        operation_id="partialUpdateCart",
-        summary=_("Update cart"),
-        description=_(
-            "Update a cart. For guest users, include X-Cart-Id header to maintain cart session."
-        ),
-        tags=["Cart"],
-        parameters=GUEST_CART_HEADERS,
-    ),
-    "destroy": ActionConfig(
-        operation_id="destroyCart",
-        summary=_("Delete cart"),
-        description=_(
-            "Delete a cart. For guest users, include X-Cart-Id header to maintain cart session."
-        ),
-        tags=["Cart"],
-        parameters=GUEST_CART_HEADERS,
-    ),
-    "create": ActionConfig(
-        operation_id="createCart",
-        summary=_("Create cart"),
-        description=_("Cart creation is not allowed via API."),
-        tags=["Cart"],
-        responses={405: ErrorResponseSerializer},
-    ),
-    "reserve_stock": ActionConfig(
-        response=ReserveStockResponseSerializer,
-        operation_id="reserveCartStock",
-        summary=_("Reserve stock for cart items"),
-        description=_(
-            "Reserve stock for all items in the cart during checkout. "
-            "Creates temporary stock reservations that last the store's "
-            "reservation time. "
-            "Returns list of reservation IDs to be used during order creation."
-        ),
-        tags=["Cart"],
-        parameters=GUEST_CART_HEADERS,
-    ),
-    "release_reservations": ActionConfig(
-        request=ReleaseReservationsRequestSerializer,
-        response=ReleaseReservationsResponseSerializer,
-        operation_id="releaseCartReservations",
-        summary=_("Release stock reservations"),
-        description=_(
-            "Release stock reservations when checkout is abandoned or payment fails. "
-            "This makes the reserved stock available for other customers."
-        ),
-        tags=["Cart"],
-        parameters=GUEST_CART_HEADERS,
-    ),
-    "quote": ActionConfig(
-        request=CartQuoteRequestSerializer,
-        response=CartQuoteSerializer,
-        operation_id="quoteCart",
-        summary=_("Quote the cart's checkout total"),
-        description=_(
-            "What checkout charges for the cart with the choices made so "
-            "far, computed by the function order creation uses: the "
-            "products, the promotions, the delivery, the pay-way fee, the "
-            "loyalty discount and the gift cards, and the amount due. A "
-            "row that depends on a choice the request did not make is "
-            "null. Also lists every delivery and pay way on "
-            "offer at the price this cart would be charged. Send "
-            "``expectedTotal`` back when creating the order: it is then "
-            "created only at this total. A quote asked with "
-            "``X-Cart-Token`` is the cart owner's price."
-        ),
-        tags=["Cart"],
-        parameters=CART_TOKEN_HEADERS,
-    ),
-    "apply_coupon": ActionConfig(
-        request=CouponApplyRequestSerializer,
-        response=CartSerializer,
-        responses={400: CouponErrorResponseSerializer},
-        operation_id="applyCartCoupon",
-        summary=_("Apply a coupon code to the cart"),
-        description=_(
-            "Attach a coupon code to the cart. Returns the updated cart "
-            "with promotion discount fields. Rejections carry a "
-            "machine-readable reason."
-        ),
-        tags=["Cart"],
-        parameters=CART_TOKEN_HEADERS,
-    ),
-    "remove_coupon": ActionConfig(
-        response=CartSerializer,
-        operation_id="removeCartCoupon",
-        summary=_("Remove the applied coupon code from the cart"),
-        tags=["Cart"],
-        parameters=CART_TOKEN_HEADERS,
-    ),
-    "agent_token": ActionConfig(
-        response=CartAgentTokenResponseSerializer,
-        operation_id="createCartAgentToken",
-        summary=_("Mint a cart token for the shopping assistant"),
-        description=_(
-            "Mint a short-lived token that lets the shopping assistant act "
-            "on the signed-in shopper's own cart: read it, add, update and "
-            "remove items, apply and remove coupons. Nothing else: not "
-            "payment, stock reservation, checkout or deleting the cart. "
-            "Send it as the ``X-Cart-Token`` header. It stops working when "
-            "it expires or the shopper signs out; mint a new one when a "
-            "call is refused with 401."
-        ),
-        tags=["Cart"],
-    ),
-    "list_coupons": ActionConfig(
-        response=CartCouponSerializer,
-        many=True,
-        # A deliberately unpaginated array: the picker is one modal of
-        # at most ``CouponPickerService.MAX_COUPONS`` rows, and a page
-        # boundary inside it would hide the coupon a shopper came for.
-        paginated=False,
-        operation_id="listCartCoupons",
-        summary=_("List the coupons available for this cart"),
-        description=_(
-            "Every coupon the shopper may be offered — the codes the "
-            "store advertises publicly, plus the personal coupons "
-            "assigned to the signed-in customer — each pre-judged "
-            "against the cart as it stands. ``eligible`` is exactly "
-            "what applying the code would do, so a disabled row and a "
-            "refusal at apply time can never disagree; ``reason`` "
-            "carries the ACP discount vocabulary and "
-            "``discountAmount`` what the code would take off right "
-            "now. Empty when the store has promotions disabled."
-        ),
-        tags=["Cart"],
-        parameters=CART_TOKEN_HEADERS,
-    ),
-}
 
 
 @extend_schema_view(

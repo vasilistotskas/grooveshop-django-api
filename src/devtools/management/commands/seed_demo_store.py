@@ -26,11 +26,11 @@ What it does NOT do, deliberately:
   the ACP token (below).
 
 One credential it does create: when the ``"settings"`` step runs,
-``demo_store.ensure_acp_token`` mints the demo tenant's own ACP bearer
-token. It is a first-party credential, not a third-party one, written
-on the ``Tenant`` row in the ``public`` schema (outside the tenant
-schema) and never rotated if one already exists. On a staging refresh
-this token is minted here, not supplied by ``staging-tenant-credentials``.
+``devtools.demo_store.store.ensure_acp_token`` mints the demo tenant's
+own ACP bearer token. It is a first-party credential, not a third-party
+one, written on the ``Tenant`` row in the ``public`` schema (outside the
+tenant schema) and never rotated if one already exists. On a staging
+refresh this token is minted here, not supplied by ``staging-tenant-credentials``.
 
 The tenant guard is deliberately conservative: a schema whose domains
 all look like staging/local hosts, or an explicit ``--force``. Demo
@@ -40,11 +40,12 @@ products in a live catalogue is not a recoverable mistake.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from django.core.management.base import BaseCommand, CommandError
 from django_tenants.utils import schema_context
 
-from devtools import demo_store
+from devtools.demo_store import catalogue, pages, purge, store
 from tenant.models import Tenant, TenantDomain
 
 # Hostnames that never belong to a live store. Matching is anchored
@@ -71,64 +72,64 @@ def is_non_production_domain(domain: str) -> bool:
     return any(_STAGING_LABEL.fullmatch(label) for label in host.split("."))
 
 
-# (label, callable) — ordered by dependency: brands before products
+# (label, step function) — ordered by dependency: brands before products
 # (products reference them), products before reviews/tags/price lists.
-STEPS: tuple[tuple[str, str], ...] = (
-    ("settings", "seed_settings"),
-    ("brands", "seed_brands"),
-    ("categories", "seed_categories"),
-    ("products", "seed_products"),
-    ("category-images", "seed_category_images"),
-    ("reviews", "seed_reviews"),
+STEPS: tuple[tuple[str, Callable[[], dict[str, int]]], ...] = (
+    ("settings", store.seed_settings),
+    ("brands", catalogue.seed_brands),
+    ("categories", catalogue.seed_categories),
+    ("products", catalogue.seed_products),
+    ("category-images", catalogue.seed_category_images),
+    ("reviews", catalogue.seed_reviews),
     # After reviews: the readers who like and comment are the same
     # reviewer accounts (`demo_reviews.ensure_reviewers` makes them for
     # either step, so this one can also run alone).
-    ("blog", "seed_blog"),
+    ("blog", catalogue.seed_blog),
     # After the blog: it tags the newest posts, so run before the blog
     # step it tagged the previous run's posts and a first run left the
     # new ones untagged until a second.
-    ("tags", "seed_tags"),
-    ("feedback", "seed_feedback"),
-    ("b2b", "seed_b2b"),
+    ("tags", catalogue.seed_tags),
+    ("feedback", catalogue.seed_feedback),
+    ("b2b", catalogue.seed_b2b),
     # Before anything a shopper touches: without an active carrier the
     # delivery step renders an empty panel.
-    ("shipping", "activate_default_carrier"),
-    ("pay-ways", "seed_pay_ways"),
+    ("shipping", store.activate_default_carrier),
+    ("pay-ways", store.seed_pay_ways),
     # After products and categories: every offer names the slugs it
     # targets and the step RAISES on one it cannot resolve, which is
     # the whole point — the rows this replaces were made by hand and
     # several had come to target deactivated products.
-    ("promotions", "seed_promotions"),
+    ("promotions", catalogue.seed_promotions),
     # After products and promotions: it back-dates each marked-down
     # product's price history so the platform's own Omnibus evaluation
     # can announce the reduction (see `src/devtools/demo_price_history.py`).
-    ("price-history", "seed_price_history"),
-    ("content-pages", "publish_content_pages"),
+    ("price-history", catalogue.seed_price_history),
+    ("content-pages", pages.publish_content_pages),
     # After products and content pages: the pages name a product and the
     # AI-ready content page, and a release refuses a reference to nothing.
-    ("pages", "seed_pages"),
+    ("pages", pages.seed_pages),
     # Before `locales`: the Tenant model refuses a locale whose legal
     # documents have no body in it, so the locale step is blocked
     # until these exist.
-    ("legal-english", "seed_legal_english"),
+    ("legal-english", pages.seed_legal_english),
     # Before the account step, after everything translated: the
     # storefront 404s a locale the tenant does not list, so English
     # content is unreachable until this runs.
-    ("locales", "seed_locales"),
+    ("locales", store.seed_locales),
     # The demo store's favicon, on its own primary domain.
-    ("branding", "seed_branding"),
+    ("branding", store.seed_branding),
     # The topic the home page's newsletter band subscribes to.
-    ("newsletter", "seed_newsletter"),
+    ("newsletter", store.seed_newsletter),
     # Before the purge: the account references products, and writing
     # the DEMO_ACCOUNT_* settings publishes credentials, so it should
     # only happen once everything it advertises exists.
-    ("demo-account", "seed_demo_account"),
+    ("demo-account", store.seed_demo_account),
     # Last, and only ever last: every step above writes through the ORM
     # (some of it around the signals on purpose), so nothing invalidates
     # the two caches the storefront reads. Skip this and the seed is
     # invisible — `/blog` answered "no articles yet" for hours after
     # eight posts existed, off a handler cache recorded before the run.
-    ("cache-purge", "purge_caches"),
+    ("cache-purge", purge.purge_caches),
 )
 
 STEP_NAMES = tuple(label for label, _ in STEPS)
@@ -194,11 +195,11 @@ class Command(BaseCommand):
         # Tenant lives in the public schema, so this runs outside the
         # schema_context below.
         if "settings" in {label for label, _ in steps}:
-            self._report("acp-token", demo_store.ensure_acp_token(tenant))
+            self._report("acp-token", store.ensure_acp_token(tenant))
 
         with schema_context(schema):
-            for label, function_name in steps:
-                report = getattr(demo_store, function_name)()
+            for label, step in steps:
+                report = step()
                 self._report(label, report)
 
         self.stdout.write(
@@ -264,7 +265,9 @@ class Command(BaseCommand):
             f"certain this is not a live store."
         )
 
-    def _resolve_steps(self, options) -> list[tuple[str, str]]:
+    def _resolve_steps(
+        self, options
+    ) -> list[tuple[str, Callable[[], dict[str, int]]]]:
         only = self._split(options.get("only"))
         skip = self._split(options.get("skip"))
         unknown = (only | skip) - set(STEP_NAMES)
@@ -274,8 +277,8 @@ class Command(BaseCommand):
                 f"Available: {', '.join(STEP_NAMES)}"
             )
         return [
-            (label, function_name)
-            for label, function_name in STEPS
+            (label, step)
+            for label, step in STEPS
             if (not only or label in only) and label not in skip
         ]
 

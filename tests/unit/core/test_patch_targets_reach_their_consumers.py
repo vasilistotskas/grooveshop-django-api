@@ -92,7 +92,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "agent.staff_connect",
         "core.management.commands.media_reference_audit",
-        "devtools.demo_store",
         "order.webhooks.viva",
         "shipping_boxnow.views.webhook",
     ),
@@ -720,8 +719,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "core.management.commands.check_store_settings",
         "core.management.commands.clear_cache",
         "devtools.anonymise.engine",
-        "devtools.demo_store",
-        "devtools.management.commands.seed_all",
         "devtools.management.commands.seed_demo_store",
         "devtools.tasks",
         "emails.events",
@@ -752,7 +749,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "agent.staff_connect",
         "core.management.commands.media_reference_audit",
-        "devtools.demo_store",
         "order.webhooks.viva",
         "shipping_boxnow.views.webhook",
     ),
@@ -779,8 +775,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "core.management.commands.check_store_settings",
         "core.management.commands.clear_cache",
         "devtools.anonymise.engine",
-        "devtools.demo_store",
-        "devtools.management.commands.seed_all",
         "devtools.management.commands.seed_demo_store",
         "devtools.tasks",
         "emails.events",
@@ -829,7 +823,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "agent.staff_connect",
         "core.management.commands.media_reference_audit",
-        "devtools.demo_store",
         "order.webhooks.viva",
         "shipping_boxnow.views.webhook",
     ),
@@ -892,7 +885,7 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "recommendation.context",
     ),
     (
-        "tests/unit/devtools/test_demo_account.py",
+        "tests/unit/devtools/test_demo_account_reset_cleanup.py",
         "core.cache.invalidation.mark_surface_stale",
     ): (
         "builder.media_services",
@@ -935,8 +928,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "country.filters",
         "devtools.anonymise.engine",
         "devtools.anonymise.scan",
-        "devtools.demo_store",
-        "devtools.management.commands.seed_all",
         "devtools.utils.profiler",
         "emails.admin",
         "emails.events",
@@ -1042,7 +1033,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "agent.staff_connect",
         "core.management.commands.media_reference_audit",
-        "devtools.demo_store",
         "order.webhooks.viva",
         "shipping_boxnow.views.webhook",
     ),
@@ -1440,8 +1430,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "core.management.commands.check_store_settings",
         "core.management.commands.clear_cache",
         "devtools.anonymise.engine",
-        "devtools.demo_store",
-        "devtools.management.commands.seed_all",
         "devtools.management.commands.seed_demo_store",
         "devtools.tasks",
         "emails.events",
@@ -1476,7 +1464,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     ): (
         "agent.staff_connect",
         "core.management.commands.media_reference_audit",
-        "devtools.demo_store",
         "order.webhooks.viva",
         "shipping_boxnow.views.webhook",
     ),
@@ -1500,8 +1487,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "core.management.commands.check_store_settings",
         "core.management.commands.clear_cache",
         "devtools.anonymise.engine",
-        "devtools.demo_store",
-        "devtools.management.commands.seed_all",
         "devtools.management.commands.seed_demo_store",
         "devtools.tasks",
         "emails.events",

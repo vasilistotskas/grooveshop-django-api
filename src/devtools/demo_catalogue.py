@@ -14,6 +14,13 @@ Two rules run through it:
 * **Every row carries Greek AND English.** The store serves both, and a
   half-translated catalogue is what a prospect actually notices — one
   English page with Greek product names in it.
+
+One unit: this is a data catalogue (the categories, about 1,040 lines of
+products, their specs and arrival dates) that every demo seeder reads. The
+few functions only derive a value from those rows (``specs_for``,
+``stable_number``, ``arrival_days_ago``, ``arrival_hour``, ``view_count``),
+so a split would move data away from the helpers that read it and give
+every importer a second module to name.
 """
 
 from __future__ import annotations

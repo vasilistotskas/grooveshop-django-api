@@ -157,7 +157,7 @@ rules that read them.
 
 No models. `CustomDjangoModelFactory` (`src/devtools/factories.py`), the
 base class for the factories of translatable models; the demo store's
-data (`src/devtools/demo_store.py` and the other `demo_*` modules); the
+data (`src/devtools/demo_store/` and the other `demo_*` modules); the
 staging anonymiser (`src/devtools/anonymise/`); the seed commands. Read
 `docs/testing.md` and `docs/staging-anonymise.md`.
 

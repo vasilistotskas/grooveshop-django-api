@@ -1,5 +1,5 @@
 [project]
-version = "3.292.19"
+version = "3.292.20"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -439,7 +439,6 @@ ignore = [
 # to, and routing operator-facing progress into the log would hide it.
 "src/country/factories.py" = ["T201"]
 "src/region/factories.py" = ["T201"]
-"src/devtools/management/commands/seed_all.py" = ["T201"]
 # CI maintenance scripts run on a bare GitHub runner with no Django and
 # no logging config — stdout IS the interface, and the workflow log is
 # where an operator reads what a prune selected before it deletes it.

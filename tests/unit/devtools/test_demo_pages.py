@@ -21,8 +21,10 @@ from django.test import TestCase
 from builder import seeding
 from builder.models import BuilderDocument, MediaAsset, kind_of_key
 from builder.validation import validate_document
-from devtools import demo_media, demo_store
+from devtools import demo_media
 from devtools.demo_catalogue import PRODUCTS
+from devtools.demo_store import content as store_content
+from devtools.demo_store import pages
 from product.factories.product import ProductFactory
 from tests.utils.real_catalogues import catalogue
 
@@ -31,16 +33,16 @@ from tests.utils.real_catalogues import catalogue
 CATALOGUE = catalogue("default")
 LOCK = json.loads(
     (
-        Path(demo_store.__file__).resolve().parent
+        Path(demo_media.__file__).resolve().parent
         / "demo_assets"
         / "manifest.lock.json"
     ).read_text(encoding="utf-8")
 )
-SEEDS = seeding.load_seeds(demo_store.DEMO_PAGES)
+SEEDS = seeding.load_seeds(pages.DEMO_PAGES)
 #: Stand-in library ids, one per photograph the pages show.
 IMAGE_IDS = {
     key: 900 + index
-    for index, key in enumerate(sorted(demo_store.PAGE_IMAGE_ALT))
+    for index, key in enumerate(sorted(store_content.PAGE_IMAGE_ALT))
 }
 
 
@@ -68,12 +70,12 @@ def _values_of(name: str, value) -> list:
 
 def _resolved(seed: seeding.Seed) -> seeding.Seed:
     """The seed as a store would get it, with stand-in values."""
-    ids = {slug: 1 for slug in demo_store._product_slugs(seed.data)}
-    images = {key: 1 for key in demo_store._image_keys(seed.data)}
+    ids = {slug: 1 for slug in pages._product_slugs(seed.data)}
+    images = {key: 1 for key in pages._image_keys(seed.data)}
     return seeding.Seed(
         key=seed.key,
-        data=demo_store._resolve_placeholders(seed.data, ids, images),
-        i18n=demo_store._resolve_placeholders(seed.i18n, ids, images),
+        data=pages._resolve_placeholders(seed.data, ids, images),
+        i18n=pages._resolve_placeholders(seed.i18n, ids, images),
     )
 
 
@@ -113,15 +115,15 @@ class TestTheDataset(TestCase):
             for value in _strings(seed.data) + _strings(seed.i18n):
                 assert not value.startswith("media/"), (seed.key, value)
             for value in _values_of("product", seed.data):
-                assert demo_store._PRODUCT_RE.match(str(value)), seed.key
+                assert pages._PRODUCT_RE.match(str(value)), seed.key
 
     def test_every_image_is_a_committed_asset_with_its_alt_text(self):
-        keys = set().union(*(demo_store._image_keys(s.data) for s in SEEDS))
+        keys = set().union(*(pages._image_keys(s.data) for s in SEEDS))
 
-        assert keys == demo_store.PAGE_IMAGE_ALT.keys()
+        assert keys == store_content.PAGE_IMAGE_ALT.keys()
         for key in keys:
             assert key in LOCK, key
-            alt = demo_store.PAGE_IMAGE_ALT[key]
+            alt = store_content.PAGE_IMAGE_ALT[key]
             assert alt.keys() == {"el", "en"}, key
             assert all(text.strip() for text in alt.values()), key
 
@@ -131,7 +133,7 @@ class TestTheDataset(TestCase):
         catalogue or show nothing."""
         for seed in SEEDS:
             for value in _strings(seed.data) + _strings(seed.i18n):
-                assert "{{image:" not in value or demo_store._IMAGE_RE.match(
+                assert "{{image:" not in value or pages._IMAGE_RE.match(
                     value
                 ), (seed.key, value)
                 assert "{{asset:" not in value, (seed.key, value)
@@ -139,7 +141,7 @@ class TestTheDataset(TestCase):
     def test_every_product_placeholder_is_a_demo_product(self):
         slugs = {row.slug for row in PRODUCTS}
         named = set().union(
-            *(demo_store._product_slugs(seed.data) for seed in SEEDS)
+            *(pages._product_slugs(seed.data) for seed in SEEDS)
         )
         assert named
         assert named <= slugs
@@ -159,7 +161,7 @@ class TestSeedPages:
         with (
             mock.patch.object(seeding, "seed_with_content", side_effect=fake),
             mock.patch.object(
-                demo_store,
+                pages,
                 "_library_image",
                 side_effect=lambda key, _data, _alt: IMAGE_IDS[key],
             ) as library,
@@ -170,10 +172,10 @@ class TestSeedPages:
     def test_placeholders_become_this_stores_values(self, written):
         product = ProductFactory(slug="demo-powerbank-20k")
 
-        report = demo_store.seed_pages()
+        report = pages.seed_pages()
 
         assert report == {"pages_seeded": len(SEEDS)}
-        assert written["note"] == demo_store.DEMO_PAGES_NOTE
+        assert written["note"] == pages.DEMO_PAGES_NOTE
         text = json.dumps([seed.data for seed in written["seeds"]])
         assert "{{" not in text
         assert f'"product": {product.pk}' in text
@@ -186,7 +188,7 @@ class TestSeedPages:
         ProductFactory(slug="demo-powerbank-20k")
 
         with mock.patch.object(seeding, "seed_with_content", return_value=None):
-            report = demo_store.seed_pages()
+            report = pages.seed_pages()
 
         assert report == {"pages_left_alone": len(SEEDS)}
 
@@ -196,7 +198,7 @@ class TestSeedPages:
             draft_revision=2
         )
 
-        report = demo_store.seed_pages()
+        report = pages.seed_pages()
 
         assert report == {"pages_left_alone": len(SEEDS)}
         written["library"].assert_not_called()
@@ -206,33 +208,33 @@ class TestSeedPages:
         photograph = (
             "hero-audio",
             demo_media.asset_bytes("hero-audio"),
-            demo_store.PAGE_IMAGE_ALT["hero-audio"],
+            store_content.PAGE_IMAGE_ALT["hero-audio"],
         )
-        first = demo_store._library_image(*photograph)
-        second = demo_store._library_image(*photograph)
+        first = pages._library_image(*photograph)
+        second = pages._library_image(*photograph)
 
         assert first == second
         assert MediaAsset.objects.count() == 1
         asset = MediaAsset.objects.get(pk=first)
         assert asset.uploaded_by_staff_id is None
-        for code, text in demo_store.PAGE_IMAGE_ALT["hero-audio"].items():
+        for code, text in store_content.PAGE_IMAGE_ALT["hero-audio"].items():
             assert asset.safe_translation_getter("alt", language_code=code) == (
                 text
             )
 
     def test_a_missing_product_is_named(self, written):
         with pytest.raises(KeyError, match="demo-powerbank-20k"):
-            demo_store.seed_pages()
+            pages.seed_pages()
 
         written["library"].assert_not_called()
 
     def test_a_missing_asset_writes_no_library_image(self, monkeypatch):
         ProductFactory(slug="demo-powerbank-20k")
-        missing = max(demo_store.PAGE_IMAGE_ALT)
+        missing = max(store_content.PAGE_IMAGE_ALT)
         without_last = {k: v for k, v in LOCK.items() if k != missing}
         monkeypatch.setattr(demo_media, "_lock_cache", without_last)
 
         with pytest.raises(demo_media.AssetMissing, match=missing):
-            demo_store.seed_pages()
+            pages.seed_pages()
 
         assert MediaAsset.objects.count() == 0

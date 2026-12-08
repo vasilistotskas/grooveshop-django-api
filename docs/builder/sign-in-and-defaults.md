@@ -97,7 +97,7 @@ about, contact, feedback, the footer and the mobile menu) in the same
 differs per store is a placeholder: `{{image:<key>}}` names a committed demo
 asset (`src/devtools/demo_assets/manifest.lock.json`), and
 `{{product:<slug>}}` a product id. `manage.py seed_demo_store` (step `pages`,
-after products and content pages, calling `devtools.demo_store.seed_pages`)
+after products and content pages, calling `devtools.demo_store.pages.seed_pages`)
 checks `seeding.accepts_content()` first: a store whose builder data someone
 changed (a draft saved, a named save, a schedule, a deleted page or a person's
 release) gets no library image and no page, and the step reports

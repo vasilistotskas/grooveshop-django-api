@@ -12,7 +12,7 @@ Every order created by either checkout path gets exactly one
 creation transaction. A checkout order with no signal at all gets a
 `direct` row, so for checkout orders **no row** means placed before the
 table existed (`0059_orderattribution`, no backfill), never "direct".
-Orders made outside checkout — the demo seed (`src/devtools/demo_account.py`,
+Orders made outside checkout — the demo seed (`src/devtools/demo_account/seeding.py`,
 `bulk_create`) and the test factories — have no row either.
 
 - **Input.** `OrderCreateFromCartSerializer.attribution`

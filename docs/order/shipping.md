@@ -386,7 +386,7 @@ accepting Cyprus orders at the Greek flat rate.
    - `create_demo_shipment(order, row, ...)` writes the shipment a demo
      account's order shipped under (`shipping.demo.ShipmentRow`, timed by
      `shipping.demo.event_times`), from the carrier's own `demo.py`; the demo
-     seed (`devtools.demo_account`) asks the order's carrier for it.
+     seed (`devtools.demo_account.seeding`) asks the order's carrier for it.
    - Webhook-based carriers handle events in their own service (BoxNow:
      `BoxNowService.apply_webhook_event`); it is not part of the interface.
 3. Decorate the adapter with `@register_provider` and import it in the app's

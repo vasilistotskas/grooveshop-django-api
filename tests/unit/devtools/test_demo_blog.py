@@ -23,12 +23,13 @@ from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
 from blog.models.tag import BlogTag
 from core.utils.sanitize import lost_content, removed_markup, sanitize_html
-from devtools import demo_blog, demo_reviews, demo_store
+from devtools import demo_blog, demo_reviews
+from devtools.demo_store import common
 from notification.models import Notification, NotificationUser
 
 LOCK = json.loads(
     (
-        Path(demo_store.__file__).resolve().parent
+        Path(demo_blog.__file__).resolve().parent
         / "demo_assets"
         / "manifest.lock.json"
     ).read_text(encoding="utf-8")
@@ -231,7 +232,7 @@ class TestBlogSeed(TestCase):
     @staticmethod
     def _seed():
         return demo_blog.seed_blog(
-            demo_store._translate, lambda key: f"uploads/blog/{key}.avif"
+            common.translate, lambda key: f"uploads/blog/{key}.avif"
         )
 
     def test_every_post_is_published_with_its_body_intact(self):

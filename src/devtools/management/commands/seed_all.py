@@ -22,7 +22,6 @@ from devtools.factories import (
     TranslationUtilities,
 )
 from devtools.utils.dependencies import (
-    DependencyAnalyzer,
     F,
     FactoryOrchestrator,
 )
@@ -55,7 +54,6 @@ class Command(BaseCommand):
         super().__init__(*args, **kwargs)
         self.profiler = FactoryProfiler()
         self.orchestrator = FactoryOrchestrator()
-        self.dependency_analyzer = DependencyAnalyzer()
 
         self.session_start_time: float | None = None
         self.total_created: int = 0
@@ -314,7 +312,18 @@ class Command(BaseCommand):
         self.stdout.write(report)
 
     def _handle_reset(self, options: SeedingOptions) -> None:
-        """Handle data reset"""
+        """Handle data reset; a dry run only says what it would reset"""
+        if options.dry_run:
+            what = (
+                "all seeded data"
+                if options.reset
+                else f"data for apps: {options.reset_apps.split(',')}"
+            )
+            self.stdout.write(
+                self.style.NOTICE(f"[*] Dry run: would reset {what}")
+            )
+            return
+
         if options.reset:
             self.stdout.write(
                 self.style.WARNING("WARNING: Resetting all seeded data...")

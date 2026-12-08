@@ -121,7 +121,6 @@ class ResetManager:
             "extra_settings",
             "knox",
         }
-        self.stdout.write(f"model._meta.app_label:  {model._meta.app_label}")
         return not (
             model._meta.app_label in system_apps
             or model.__name__.endswith("Translation")

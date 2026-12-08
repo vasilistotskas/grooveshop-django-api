@@ -5,8 +5,9 @@ rows; ``devtools.demo_store.catalogue`` writes them. A review pointing
 at a slug that was renamed, or a wholesale net price above retail, fails
 silently at runtime, so these tests hold the dataset's integrity and
 check what a second seed run does not repeat: it removes or retires no
-category, reuses the variant groups, adds no product attribute, dates no
-arrival again and stacks no second price spell.
+category (``TestCategoryTree``), reuses the variant groups, adds no
+product attribute, dates no arrival and retires no product
+(``TestRicherCatalogueSeed``), and stacks no second price spell.
 """
 
 from __future__ import annotations
@@ -289,8 +290,8 @@ class TestRicherCatalogue(TestCase):
 
 
 class TestRicherCatalogueSeed:
-    """The seeder writes the new rows; a second run adds no attribute and
-    dates no arrival again."""
+    """The seeder writes the new rows; a second run adds no attribute,
+    dates no arrival and retires no product."""
 
     @pytest.fixture
     def seeded(self, demo_tenant, monkeypatch):
@@ -378,7 +379,7 @@ class TestRicherCatalogueSeed:
         assert newest.view_count == view_count(newest.slug)
         assert newest.created_at < timezone.now()
 
-    def test_a_second_run_adds_no_attribute_and_dates_no_arrival(
+    def test_a_second_run_adds_no_attribute_dates_no_arrival_retires_none(
         self, demo_tenant, seeded
     ):
 

@@ -45,12 +45,12 @@ def purge_caches() -> dict[str, int]:
     Runs under ``tenant_context``, not the command's ``schema_context``:
     the Nitro cache is shared by every tenant, and ``core.cache.nuxt``
     scopes the eviction to the purging store by reading the primary
-    domain of ``tenant.membership.bound_tenant()``. ``tenant_context``
-    binds the store's row itself; ``schema_context`` installs a bare
-    ``FakeTenant`` that ``bound_tenant`` upgrades by schema name, one
-    more query. A store with no primary domain is never purged
-    store-wide-by-mistake: the Nitro purge is skipped and reported as an
-    error (``StoreHostUnresolvedError``).
+    domain of ``tenant.membership.bound_tenant()``. The store's row is
+    already in hand here, and ``tenant_context`` binds it itself;
+    ``schema_context`` would bind a bare ``FakeTenant`` that
+    ``bound_tenant`` upgrades by schema name. A store with no primary
+    domain is never purged store-wide by mistake: the Nitro purge is
+    skipped and reported as an error (``StoreHostUnresolvedError``).
     """
     schema = db.connection.schema_name
     with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):

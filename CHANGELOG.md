@@ -3,6 +3,28 @@
 
 
 
+## v3.292.20 (2026-12-08)
+
+### Refactoring
+
+* refactor(devtools): split the demo store, demo account and seed_all modules (#979)
+
+Part of #976 (checkpoint 1, batch E). Also fixes, found in review: a seed_all dry run with --reset or --reset-apps deleted rows; seed_all's helpers wrote to the stream of construction instead of the one passed to call_command; a leftover per-model debug line. ([`fd50c9d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/fd50c9deca81ae1add57cf02717ba8ce206111ae))
+
+### Testing
+
+* test(arch): guard module size and start-up discovery before the #976 splits (#978) ([`94eea8b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/94eea8bcf3517d86070cc45e2099e783c7d9026a))
+
+* test(arch): guard module size and start-up discovery before the #976 splits
+
+- tests/unit/test_module_size.py: no module of src/, tests/ or tests_mt/ over 1,000 lines unless a docstring paragraph starts with 'One unit:'; the 57 modules over it today wait in _WAITING, which only shrinks.
+- tests/unit/core/test_discovery_is_complete.py: a fresh process sets Django up and runs Celery's discovery, then imports every module of src/; anything registered only then (admin sites, Celery tasks, a late email declaration) fails. The task-name lock passes when a test imports a submodule a package's __init__ forgot; this does not.
+- meili: drop the package's lazy re-exports of IndexMixin and IndexQuerySet, which nothing imports.
+
+Part of #976. ([`94eea8b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/94eea8bcf3517d86070cc45e2099e783c7d9026a))
+
+* test(arch): accept whitespace blank lines before One unit and document the migration exemption ([`94eea8b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/94eea8bcf3517d86070cc45e2099e783c7d9026a))
+
 ## v3.292.19 (2026-12-07)
 
 ### Refactoring

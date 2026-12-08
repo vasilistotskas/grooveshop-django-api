@@ -661,6 +661,17 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "CART_DRAWER_SUGGESTIONS_ENABLED",
+        "type": "bool",
+        "value": True,
+        "description": (
+            'Show up to two suggested products ("Add the finishing '
+            'touch") in the cart drawer, when product suggestions are on. '
+            "A store UI preference: off keeps the drawer to the cart's own "
+            "lines; the cart page's suggestions are unaffected."
+        ),
+    },
+    {
         "name": "STICKY_ADD_TO_CART_ENABLED",
         "type": "bool",
         "value": True,

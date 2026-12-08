@@ -32,7 +32,6 @@ _WAITING = frozenset(
         "src/order/accounting/credit_allocation.py",
         "src/order/accounting/invoicing.py",
         "src/order/accounting/mydata/service.py",
-        "src/order/admin/order.py",
         "src/order/checkout/quote.py",
         "src/order/checkout/service.py",
         "src/order/emails.py",

@@ -102,6 +102,7 @@ SETTING_CATEGORIES: list[tuple[str, tuple[str, ...]]] = [
         (
             "MOBILE_BOTTOM_NAV_",
             "STICKY_ADD_TO_CART_",
+            "CART_DRAWER_SUGGESTIONS_",
             "RECENTLY_VIEWED_",
             "PRODUCT_ASSURANCES_",
             "EXTERNAL_LINKS_NEW_TAB_",

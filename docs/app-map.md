@@ -252,7 +252,12 @@ shipping price and the pay-way fee),
 `src/order/tasks/`, `src/order/emails.py`, `src/order/communications/notifications.py`
 (live toasts), `src/order/accounting/mydata/` and `src/order/views/`. The
 admin is the package `src/order/admin/`, one module per model admin (its
-forms in `forms.py`).
+forms in `forms.py`); `OrderAdmin` (`order.py`) is composed of mixins, one
+per concern: displays, status, payment and fiscal actions, each with the
+`has_<permission>_permission` methods its actions name (one that two mixins
+use, `has_restock_permission`, sits with the shared helpers), over the shared
+helpers in `order_helpers.py`, with its list filters and inlines in
+`order_filters.py` and `order_inlines.py`.
 
 ### `cart/`
 

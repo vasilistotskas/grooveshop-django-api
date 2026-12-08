@@ -226,8 +226,8 @@ its creation). An order whose receipt cannot be derived is named and skipped,
 never guessed. `manage.py backfill_turnover_snapshots --all-tenants` fills any
 order that still lacks a snapshot; it is idempotent. The seeded demo orders
 (`src/devtools/demo_orders.py`) write both snapshots, and a `REFUNDED` demo
-order gets its charge and refund ledger rows (`src/devtools/demo_account.py:
-_seed_refund`).
+order gets its charge and refund ledger rows
+(`src/devtools/demo_account/seeding.py: _seed_refund`).
 
 ## Performance
 

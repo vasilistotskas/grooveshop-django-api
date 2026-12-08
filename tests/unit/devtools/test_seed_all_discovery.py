@@ -12,7 +12,7 @@ import io
 from django.core.management.color import no_style
 
 from country.factories import CountryFactory
-from devtools.management.commands.seed_all import FactoryDiscovery
+from devtools.utils.factory_discovery import FactoryDiscovery
 
 
 def test_a_factory_imported_from_another_app_is_not_discovered_as_its_own():

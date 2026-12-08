@@ -1,34 +1,42 @@
-import importlib
+"""``manage.py seed_all``: seed every model through its factory.
+
+Discovers the factories of the selected apps, orders them by dependency
+and runs each in batches, with retries and an optional profile. The
+pieces live in ``devtools.utils``: ``seed_options`` (the options and a
+factory's result), ``factory_discovery``, ``factory_executor`` and
+``seed_reset`` (``--reset``, ``--reset-apps``).
+"""
+
 import logging
 import time
 import traceback
-from collections import defaultdict, deque
-from dataclasses import dataclass
-from dataclasses import field as dataclass_field
-from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
-import factory
-from django.apps import AppConfig, apps
+from django import db
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
-from django.db import (
-    IntegrityError,
-    models,
-    transaction,
-)
-from django.db import connection as db_connection
-from django.db.models import Model
-from django_tenants.utils import schema_context
+from django_tenants import utils as tenant_utils
 
 from devtools.factories import (
-    CustomDjangoModelFactory,
     SeedingStrategyRegistry,
     TranslationUtilities,
 )
-from devtools.utils.dependencies import DependencyAnalyzer, FactoryOrchestrator
+from devtools.utils.dependencies import (
+    DependencyAnalyzer,
+    F,
+    FactoryOrchestrator,
+)
+from devtools.utils.factory_discovery import FactoryDiscovery
+from devtools.utils.factory_executor import FactoryExecutor
 from devtools.utils.profiler import FactoryProfiler
+from devtools.utils.seed_options import (
+    BATCH_SIZE,
+    DEFAULT_COUNT,
+    MAX_RETRY_ATTEMPTS,
+    FactoryResult,
+    SeedingOptions,
+)
+from devtools.utils.seed_reset import ResetManager
 from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -38,496 +46,6 @@ languages = [
 ]
 
 languages_comma_separated = ",".join(languages)
-
-F = TypeVar("F", bound=factory.django.DjangoModelFactory)
-
-DEFAULT_COUNT = getattr(settings, "SEED_DEFAULT_COUNT", 10)
-BATCH_SIZE = getattr(settings, "SEED_BATCH_SIZE", 10)
-MAX_RETRY_ATTEMPTS = getattr(settings, "SEED_MAX_RETRY_ATTEMPTS", 3)
-
-
-@dataclass
-class SeedingOptions:
-    """Encapsulates all seeding options for better type safety"""
-
-    count: int = DEFAULT_COUNT
-    model_counts: str | None = None
-    locales: str | None = None
-    market: str = "global"
-    batch_size: int = BATCH_SIZE
-    max_retries: int = MAX_RETRY_ATTEMPTS
-    dry_run: bool = False
-    apps: str | None = None
-    exclude_apps: str | None = None
-    models: str | None = None
-    exclude_models: str | None = None
-    show_dependencies: bool = False
-    performance_report: bool = False
-    skip_translation_validation: bool = False
-    reset: bool = False
-    reset_apps: str | None = None
-    continue_on_error: bool = True
-    debug: bool = False
-
-    @classmethod
-    def from_dict(cls, options: dict[str, Any]) -> SeedingOptions:
-        """Create SeedingOptions from command options dict"""
-        return cls(**{k: v for k, v in options.items() if hasattr(cls, k)})
-
-
-@dataclass
-class FactoryResult:
-    """Result of factory execution"""
-
-    factory_name: str
-    model_name: str
-    created: int
-    requested: int
-    errors: list[str] = dataclass_field(default_factory=list)
-
-    @property
-    def success_rate(self) -> float:
-        return (
-            (self.created / self.requested * 100) if self.requested > 0 else 0.0
-        )
-
-
-class ResetManager:
-    """Handles data reset operations"""
-
-    def __init__(self, stdout, style):
-        self.stdout = stdout
-        self.style = style
-
-    def reset_all_data(self) -> None:
-        """Reset all seeded data with dependency-aware deletion order"""
-        self.stdout.write(
-            self.style.WARNING(
-                "WARNING: This will delete ALL data. Are you sure? (yes/no): "
-            )
-        )
-
-        if input().lower() != "yes":
-            self.stdout.write("Reset cancelled.")
-            return
-
-        with transaction.atomic():
-            models_to_reset = self._get_deletion_order()
-
-            for model in models_to_reset:
-                if self._should_reset_model(model):
-                    # ``_base_manager``: a reset removes every row for
-                    # good, soft-deleted ones included, and a soft-delete
-                    # model's own queryset would only mark them deleted.
-                    count = model._base_manager.count()
-                    if count > 0:
-                        model._base_manager.all().delete()
-                        self.stdout.write(
-                            f"  Deleted {count} {model.__name__} records"
-                        )
-
-    def reset_apps_data(self, app_names: list[str]) -> None:
-        """Reset data for specific apps"""
-        for app_name in app_names:
-            try:
-                app_config = apps.get_app_config(app_name)
-                self._reset_app_models(app_config)
-            except LookupError:
-                self.stdout.write(
-                    self.style.ERROR(f"App '{app_name}' not found")
-                )
-
-    def _reset_app_models(self, app_config: AppConfig) -> None:
-        """Reset all models in an app"""
-        with transaction.atomic():
-            for model in app_config.get_models():
-                if self._should_reset_model(model):
-                    count = model._base_manager.count()
-                    model._base_manager.all().delete()
-                    self.stdout.write(
-                        f"  Deleted {count} {model.__name__} records from {app_config.name}"
-                    )
-
-    def _get_deletion_order(self) -> list[type[Model]]:
-        all_models = [
-            model
-            for model in apps.get_models()
-            if self._should_reset_model(model)
-        ]
-
-        model_dependencies = defaultdict(set)
-        model_dependents = defaultdict(set)
-
-        for model in all_models:
-            for field in model._meta.get_fields():
-                if isinstance(field, models.ForeignKey | models.OneToOneField):
-                    related_model = field.related_model
-                    if related_model in all_models and related_model != model:
-                        model_dependencies[model].add(related_model)
-                        model_dependents[related_model].add(model)
-
-        deletion_order = []
-        in_degree = {
-            model: len(model_dependencies[model]) for model in all_models
-        }
-        queue = deque([model for model in all_models if in_degree[model] == 0])
-
-        while queue:
-            model = queue.popleft()
-            deletion_order.append(model)
-
-            for dependent in model_dependents[model]:
-                in_degree[dependent] -= 1
-                if in_degree[dependent] == 0:
-                    queue.append(dependent)
-
-        return list(reversed(deletion_order))
-
-    def _should_reset_model(self, model: type[Model]) -> bool:
-        """Determine if a model should be reset"""
-        system_apps = {
-            "admin",
-            "auth",
-            "sessions",
-            "sites",
-            "contenttypes",
-            "authtoken",
-            "account",
-            "socialaccount",
-            "mfa",
-            "usersessions",
-            "extra_settings",
-            "knox",
-        }
-        print("model._meta.app_label: ", model._meta.app_label)
-        return not (
-            model._meta.app_label in system_apps
-            or model.__name__.endswith("Translation")
-        )
-
-
-class FactoryDiscovery:
-    """Handles factory discovery and filtering"""
-
-    def __init__(self, stdout, style):
-        self.stdout = stdout
-        self.style = style
-
-    def discover_factories(self, options: SeedingOptions) -> list[type[F]]:
-        """Discover all factories matching the given options"""
-        self.stdout.write(self.style.NOTICE("[*] Discovering factories..."))
-
-        all_factories = []
-        discovery_stats = defaultdict(int)
-
-        target_apps = self._get_target_apps(options)
-
-        for app_config in apps.get_app_configs():
-            if app_config.name not in target_apps:
-                continue
-
-            app_factories = self._discover_app_factories(app_config)
-            filtered_factories = self._filter_factories(app_factories, options)
-
-            all_factories.extend(filtered_factories)
-            discovery_stats[app_config.name] = len(filtered_factories)
-
-            if filtered_factories:
-                self.stdout.write(
-                    f"  [+] {app_config.name:<15}: {len(filtered_factories):>3} factories"
-                )
-
-        self.stdout.write(
-            f"\n[OK] Discovered {len(all_factories)} factories across {len(discovery_stats)} apps\n"
-        )
-
-        return all_factories
-
-    def _get_target_apps(self, options: SeedingOptions) -> set[str]:
-        """Get the set of apps to process"""
-        all_apps = {app.name for app in apps.get_app_configs()}
-
-        if options.apps:
-            target_apps = set(options.apps.split(","))
-            invalid_apps = target_apps - all_apps
-            if invalid_apps:
-                raise CommandError(f"Invalid apps: {invalid_apps}")
-            return target_apps
-
-        target_apps = all_apps.copy()
-
-        if options.exclude_apps:
-            exclude_apps = set(options.exclude_apps.split(","))
-            target_apps -= exclude_apps
-
-        return target_apps
-
-    def _discover_app_factories(self, app_config: AppConfig) -> list[type[F]]:
-        """Discover factories in a specific app"""
-        factories = []
-        app_path = Path(app_config.path)
-
-        factories_file = app_path / "factories.py"
-        if factories_file.exists():
-            module_name = f"{app_config.name}.factories"
-            factories.extend(self._extract_factories_from_module(module_name))
-
-        factories_dir = app_path / "factories"
-        if factories_dir.exists() and factories_dir.is_dir():
-            for factory_file in factories_dir.glob("*.py"):
-                if factory_file.name == "__init__.py":
-                    continue
-
-                module_name = f"{app_config.name}.factories.{factory_file.stem}"
-                factories.extend(
-                    self._extract_factories_from_module(module_name)
-                )
-
-        return factories
-
-    def _extract_factories_from_module(self, module_name: str) -> list[type[F]]:
-        """Extract factory classes from a module"""
-        try:
-            module = importlib.import_module(module_name)
-            factories = []
-
-            # A factory imported from another app's module (country's
-            # factories create regions) belongs to that app: counting it
-            # here would seed it for an app the operator did not select.
-            for attr_name in dir(module):
-                attr = getattr(module, attr_name)
-                if (
-                    self._is_valid_factory(attr)
-                    and attr.__module__ == module_name
-                ):
-                    factories.append(attr)
-
-            return factories
-
-        except ImportError as e:
-            logger.warning(f"Could not import {module_name}: {e}")
-            return []
-
-    def _is_valid_factory(self, attr: Any) -> bool:
-        """Check if an attribute is a valid factory class"""
-        return (
-            hasattr(attr, "_meta")
-            and hasattr(attr._meta, "model")
-            and attr._meta.model is not None
-            and "Factory" in attr.__name__
-            and not TranslationUtilities.is_translation_factory(attr)
-        )
-
-    def _filter_factories(
-        self, factories: list[type[F]], options: SeedingOptions
-    ) -> list[type[F]]:
-        """Filter factories based on options"""
-        if not options.models and not options.exclude_models:
-            return factories
-
-        filtered = []
-
-        for factory_class in factories:
-            model_name = factory_class._meta.model.__name__
-
-            if options.models:
-                target_models = set(options.models.split(","))
-                if model_name not in target_models:
-                    continue
-
-            if options.exclude_models:
-                exclude_models = set(options.exclude_models.split(","))
-                if model_name in exclude_models:
-                    continue
-
-            filtered.append(factory_class)
-
-        return filtered
-
-
-class FactoryExecutor:
-    """Handles factory execution with error handling and retries"""
-
-    def __init__(self, stdout, style):
-        self.stdout = stdout
-        self.style = style
-
-    def execute_factory(
-        self,
-        factory: type[F],
-        count: int,
-        options: SeedingOptions,
-        execution_context: dict[str, Any],
-        profiler: FactoryProfiler | None = None,
-    ) -> FactoryResult:
-        """Execute a factory and return results"""
-        model_name = factory._meta.model.__name__
-        result = FactoryResult(
-            factory_name=factory.__name__,
-            model_name=model_name,
-            created=0,
-            requested=count,
-        )
-
-        if profiler and options.performance_report:
-            with profiler.profile_factory(factory, count) as metrics:
-                result.created = self._create_records(
-                    factory, count, options, execution_context, result, metrics
-                )
-        else:
-            result.created = self._create_records(
-                factory, count, options, execution_context, result
-            )
-
-        return result
-
-    def _create_records(
-        self,
-        factory: type[F],
-        count: int,
-        options: SeedingOptions,
-        execution_context: dict[str, Any],
-        result: FactoryResult,
-        metrics=None,
-    ) -> int:
-        """Create records in batches"""
-        created_count = 0
-
-        for batch_start in range(0, count, options.batch_size):
-            batch_end = min(batch_start + options.batch_size, count)
-            batch_count = batch_end - batch_start
-
-            batch_created = self._create_batch(
-                factory,
-                batch_count,
-                options,
-                execution_context,
-                result,
-                metrics,
-            )
-            created_count += batch_created
-
-            if count > 50:
-                progress = (batch_end / count) * 100
-                self.stdout.write(f"    Progress: {progress:.1f}%", ending="\r")
-
-        return created_count
-
-    @transaction.atomic
-    def _create_batch(
-        self,
-        factory: type[F],
-        batch_count: int,
-        options: SeedingOptions,
-        execution_context: dict[str, Any],
-        result: FactoryResult,
-        metrics=None,
-    ) -> int:
-        """Create a batch of records"""
-        created_count = 0
-
-        for _ in range(batch_count):
-            try:
-                instance = self._create_instance(factory, execution_context)
-
-                if not options.skip_translation_validation:
-                    self._validate_instance_translations(instance, factory)
-
-                created_count += 1
-
-                if metrics:
-                    metrics.success_count += 1
-
-            except Exception as e:
-                self._handle_creation_error(e, factory, result, metrics)
-
-                if self._should_retry(e, options):
-                    retry_result = self._retry_creation(
-                        factory, execution_context, options
-                    )
-                    if retry_result:
-                        created_count += 1
-
-        return created_count
-
-    def _create_instance(
-        self, factory: type[F], context: dict[str, Any]
-    ) -> Model:
-        """Create a single instance with context"""
-        if (
-            isinstance(factory, type)
-            and issubclass(factory, CustomDjangoModelFactory)
-            and hasattr(factory, "locale_aware")
-            and factory.locale_aware
-        ):
-            self._apply_locale_context(factory, context)
-
-        return factory.create()
-
-    def _apply_locale_context(
-        self, factory: type[F], context: dict[str, Any]
-    ) -> None:
-        """Apply locale-specific context to factory"""
-        market = context.get("market", "global")
-
-        # This could be enhanced to actually configure the factory
-        # based on market/locale settings
-        logger.debug(
-            f"Applying locale context for market {market} to {factory.__name__}"
-        )
-
-    def _validate_instance_translations(
-        self, instance: Model, factory: type[F]
-    ) -> None:
-        """Validate translation completeness"""
-        if TranslationUtilities.validate_translation_completeness(
-            instance, factory._meta.model
-        ):
-            logger.debug(f"Translations validated for {instance}")
-        else:
-            logger.warning(f"Incomplete translations for {instance}")
-
-    def _handle_creation_error(
-        self,
-        error: Exception,
-        factory: type[F],
-        result: FactoryResult,
-        metrics=None,
-    ) -> None:
-        """Handle errors during instance creation"""
-        error_msg = f"Failed to create {factory._meta.model.__name__}: {error}"
-        logger.error(error_msg)
-        result.errors.append(str(error))
-
-        if metrics:
-            metrics.error_count += 1
-            metrics.errors.append(str(error))
-
-    def _should_retry(self, error: Exception, options: SeedingOptions) -> bool:
-        """Determine if creation should be retried"""
-        retry_errors = (IntegrityError, ValidationError)
-        return isinstance(error, retry_errors) and options.max_retries > 0
-
-    def _retry_creation(
-        self, factory: type[F], context: dict[str, Any], options: SeedingOptions
-    ) -> bool:
-        """Retry instance creation with exponential backoff"""
-        for attempt in range(options.max_retries):
-            try:
-                time.sleep(0.1 * (2**attempt))
-                self._create_instance(factory, context)
-                logger.info(
-                    f"Retry successful for {factory.__name__} on attempt {attempt + 1}"
-                )
-                return True
-
-            except Exception as e:
-                logger.warning(
-                    f"Retry {attempt + 1} failed for {factory.__name__}: {e}"
-                )
-
-        logger.error(f"All retries failed for {factory.__name__}")
-        return False
 
 
 class Command(BaseCommand):
@@ -679,7 +197,7 @@ class Command(BaseCommand):
         if schema:
             if not Tenant.objects.filter(schema_name=schema).exists():
                 raise CommandError(f"Tenant schema {schema!r} not found.")
-            with schema_context(schema):
+            with tenant_utils.schema_context(schema):
                 return self._handle_seed(*args, **options)
 
         # No --schema: seed whatever schema the connection is on. That is
@@ -688,7 +206,7 @@ class Command(BaseCommand):
         # TENANT_APPS model, so a bare run fills the PUBLIC copies of
         # those tables — where no request is ever served from, so the
         # work is invisible. Refuse rather than guess.
-        current = getattr(db_connection, "schema_name", "public")
+        current = getattr(db.connection, "schema_name", "public")
         if current == "public":
             tenants = list(
                 Tenant.objects.stores().values_list("schema_name", flat=True)[

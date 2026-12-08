@@ -13,6 +13,13 @@ switch into a dead end.
 Bodies are HTML because `BlogPostTranslation.body` is an `HTMLField`
 that sanitises on save; the markup stays to what the storefront's
 `.article` typography styles (headings, paragraphs, lists).
+
+One unit: this is the blog's content catalogue (the authors, the
+categories, the tags, about 1,060 lines of posts and about 260 of
+comments) and the one seeder that writes exactly that catalogue. A split
+would put the data in one module and its only reader in another, and the
+posts alone are over the limit, so each part of the data would be a
+module of its own with nothing to say but a list.
 """
 
 from __future__ import annotations

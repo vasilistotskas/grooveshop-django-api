@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from devtools import demo_store
+from devtools.demo_store import store
 from user.models.subscription import SubscriptionTopic
 from user.services.subscription import (
     DEFAULT_NEWSLETTER_TOPIC_SLUG,
@@ -79,5 +79,5 @@ def test_never_takes_over_a_merchant_topic_using_the_slug():
 
 
 def test_the_demo_seed_reports_what_it_did():
-    assert demo_store.seed_newsletter() == {"created": 1}
-    assert demo_store.seed_newsletter() == {"unchanged": 1}
+    assert store.seed_newsletter() == {"created": 1}
+    assert store.seed_newsletter() == {"unchanged": 1}

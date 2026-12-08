@@ -11,7 +11,7 @@ import io
 import pytest
 from django.core.management.color import no_style
 
-from devtools.management.commands.seed_all import ResetManager
+from devtools.utils.seed_reset import ResetManager
 from product.factories.product import ProductFactory
 from product.models.product import Product
 

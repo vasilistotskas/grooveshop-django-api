@@ -16,7 +16,7 @@ from country.factories import CountryFactory
 from order.checkout.quote import ShippingChoice
 from order.checkout.service import CheckoutService
 from order.factories.order import OrderFactory
-from order.serializers.order import OrderDetailSerializer
+from order.serializers.order_detail import OrderDetailSerializer
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory

@@ -25,7 +25,7 @@ from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
 from order.throttles import OrderLookupThrottle
-from order.views.order import OrderViewSet
+from order.views.order.viewset import OrderViewSet
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db

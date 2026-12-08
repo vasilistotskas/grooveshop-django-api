@@ -17,7 +17,7 @@ from emails.render import render
 from emails.types import RenderEnv
 from order.accounting.invoicing import _buyer_snapshot
 from order.models.order import Order
-from order.serializers.order import OrderCreateFromCartSerializer
+from order.serializers.order_create import OrderCreateFromCartSerializer
 from tests.integration.order.test_checkout_quote import _checkout, _post_order
 
 pytestmark = [

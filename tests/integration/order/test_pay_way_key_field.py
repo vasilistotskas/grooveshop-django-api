@@ -18,7 +18,8 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from order.factories.order import OrderFactory
-from order.serializers.order import OrderDetailSerializer, OrderSerializer
+from order.serializers.order import OrderSerializer
+from order.serializers.order_detail import OrderDetailSerializer
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory

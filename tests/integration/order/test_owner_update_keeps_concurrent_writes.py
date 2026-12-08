@@ -21,7 +21,7 @@ from country.factories import CountryFactory
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.serializers.order import OrderWriteSerializer
+from order.serializers.order_write import OrderWriteSerializer
 from pay_way.factories import PayWayFactory
 from region.factories import RegionFactory
 from shipping.enum.shipping_kind import ShippingKind

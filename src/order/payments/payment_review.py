@@ -101,9 +101,9 @@ class PaymentReviewService:
         shipment is dispatched (G0281). ``metadata[PAYMENTS_AFTER_CANCEL_KEY]``
         is the reconciliation record, one entry per charge, an ERROR log the monitored channel,
         an ops email (after the commit) the prompt, and an ``OrderHistory`` note the trace on
-        the order page. Idempotent per ``payment_id``, for every charge the
-        order took: a redelivered event, even one older than the latest
-        charge, neither re-books nor re-alerts.
+        the order page. Idempotent per ``payment_id``, for every charge
+        recorded after the cancel: a redelivered event, even one older than
+        the latest such charge, neither re-books nor re-alerts.
 
         The ops email is not sent here: the handler's transaction holds the
         cart and order row locks, and a rollback after a send would undo the

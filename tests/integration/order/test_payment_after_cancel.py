@@ -148,16 +148,18 @@ class TestVivaChargeOnACanceledOrder:
         order = _canceled_order(metadata={})
 
         with patch("order.signals.handlers.dispatch_on_commit") as queued:
-            for payment_id in ("txn_a", "txn_b", "txn_a"):
+            for delivery, payment_id in enumerate(("txn_a", "txn_b", "txn_a")):
                 order.refresh_from_db()
-                # A caller stamps its own mark before it settles.
-                order.metadata[f"webhook_processed_{payment_id}"] = True
+                # A caller stamps its own mark, one per delivery, before it
+                # settles.
+                order.metadata[f"webhook_processed_{delivery}"] = True
                 PaymentReviewService.record_payment_after_cancel(
                     order, payment_id=payment_id, payment_method="viva_wallet"
                 )
 
         order.refresh_from_db()
-        assert order.metadata["webhook_processed_txn_a"] is True
+        # The redelivery's own mark, stamped on the early-return path.
+        assert order.metadata["webhook_processed_2"] is True
         assert order.payment_id == "txn_b"
         assert [
             entry["payment_id"]

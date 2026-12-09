@@ -61,7 +61,6 @@ from shipping.zones import (
 lazy from cart.models import Cart
 lazy from order.models.order import Order
 lazy from product.models.product import Product
-lazy from promotion.engine.results import CartDiscountResult
 
 logger = logging.getLogger(__name__)
 
@@ -775,16 +774,20 @@ class ShippingService:
 
     @classmethod
     def cart_shipping_from(
-        cls, cart: Cart, promotion: CartDiscountResult
+        cls, cart: Cart, *, user
     ) -> CartShippingEstimate | None:
         """The cheapest delivery checkout would charge ``cart`` as it is.
 
-        The cart's lines and the gifts its promotions add (``promotion``,
-        the cart's own evaluation), at the products value every "free
-        above X" rule is judged on (:meth:`OrderQuoteService.
-        threshold_value`), with a free-shipping promotion waiving every
-        carrier; priced by :meth:`cheapest_delivery`, for a shopper whose
-        address is not known yet.
+        One read of the cart's lines, as checkout's quote takes it
+        (:meth:`OrderQuoteService.quote`): the promotions ``user`` gets
+        are evaluated over those lines, and the products value every
+        "free above X" rule is judged on (:meth:`OrderQuoteService.
+        threshold_value`) and the parcel (the lines and the gifts the
+        promotions add) come from the same lines, so a quantity changed
+        by another request meanwhile cannot mix two carts. A
+        free-shipping promotion waives every carrier. Priced by
+        :meth:`cheapest_delivery`, for a shopper whose address is not
+        known yet.
 
         ``None`` when the cart is empty, the store ships nowhere, or no
         delivery it offers to that country can take the cart.
@@ -793,16 +796,21 @@ class ShippingService:
         country_code = cls.initial_country_code()
         if country_code is None:
             return None
-        lines = [(item.product, item.quantity) for item in cart.get_items()]
-        if not lines:
+        items = tuple(cart.get_items())
+        if not items:
             return None
 
+        promotion = PromotionEngine.evaluate(cart, user=user, items=items)
+        lines = OrderQuoteService.priced_lines(items, promotion)
         order_value = OrderQuoteService.threshold_value(
-            cart.total_price, promotion.discount_total
+            OrderQuoteService.items_subtotal(lines), promotion.discount_total
         )
         price = cls.cheapest_delivery(
             country_code,
-            items=[*lines, *gift_pairs(promotion)],
+            items=[
+                *((line.product, line.quantity) for line in lines),
+                *gift_pairs(promotion),
+            ],
             order_value=order_value,
             free=promotion.free_shipping,
         )

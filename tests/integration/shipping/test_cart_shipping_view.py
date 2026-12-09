@@ -14,6 +14,8 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from djmoney.money import Money
 from rest_framework import status
@@ -149,3 +151,18 @@ def test_a_store_that_ships_nowhere_has_no_estimate():
     ShippingProvider.objects.update(is_active=False)
 
     assert _estimate_for(_cart((Decimal("10.00"), 1))) is None
+
+
+def test_the_queries_do_not_grow_with_the_carts_lines():
+    """The promotions are evaluated over the lines read once with their
+    VAT (``Cart.get_items``), so a longer cart costs no query per line."""
+
+    def queries(cart):
+        with CaptureQueriesContext(connection) as captured:
+            assert _estimate_for(cart) is not None
+        return len(captured)
+
+    one_line = queries(_cart((Decimal("5.00"), 1)))
+    five_lines = queries(_cart(*[(Decimal("1.00"), 1)] * 5))
+
+    assert five_lines == one_line

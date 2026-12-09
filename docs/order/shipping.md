@@ -296,11 +296,13 @@ accepting Cyprus orders at the Greek flat rate.
   the TTL.
 - **`GET /shipping/cart`** is the cart's "shipping from X", shown in the
   cart and its drawer while free shipping does not apply:
-  `ShippingService.cart_shipping_from(cart, promotion)` prices the cart as
-  it is through the same `cheapest_delivery`, to `initial_country_code()`,
-  at `threshold_value` of the cart's `total_price` after its own
-  promotion evaluation (codes included), with that evaluation's free
-  shipping and gifts. The cart is found as every cart endpoint finds it
+  `ShippingService.cart_shipping_from(cart, user=...)` prices the cart as
+  it is through the same `cheapest_delivery`, to `initial_country_code()`.
+  Like checkout's quote it reads the lines once and evaluates the
+  promotions (codes included) over those lines, so the value judged by
+  `threshold_value` (`items_subtotal` of the priced lines, less the
+  discount), the free shipping and the parcel (lines and gifts) all
+  describe one cart. The cart is found as every cart endpoint finds it
   (`CartService`, an `X-Cart-Token` accepted), and the answer is never
   cached: it moves with every line. `{estimate}` is `countryCode`,
   `price`, `currency` and `free`, or null when the request names no cart,

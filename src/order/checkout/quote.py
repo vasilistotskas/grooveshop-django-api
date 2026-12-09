@@ -357,10 +357,7 @@ class OrderQuoteService:
                 raise InvalidCouponError(code=code, reason=reason)
 
         lines = cls.priced_lines(items, promotion)
-        items_subtotal = Money(
-            sum((line.total_price.amount for line in lines), Decimal(0)),
-            settings.DEFAULT_CURRENCY,
-        )
+        items_subtotal = cls.items_subtotal(lines)
         currency = items_subtotal.currency
         parcel_items, weight_grams = cls._parcel(lines, promotion)
         threshold_value = cls.threshold_value(
@@ -492,6 +489,16 @@ class OrderQuoteService:
                 promotion_discount=line_discounts.get(item.pk, Decimal(0)),
             )
             for item in items
+        )
+
+    @staticmethod
+    def items_subtotal(lines: Iterable[QuoteLine]) -> Money:
+        """What ``lines`` cost at the prices checkout charges, before any
+        promotion: the products value :meth:`threshold_value` starts
+        from."""
+        return Money(
+            sum((line.total_price.amount for line in lines), Decimal(0)),
+            settings.DEFAULT_CURRENCY,
         )
 
     @staticmethod

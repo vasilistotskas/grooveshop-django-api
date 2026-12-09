@@ -34,7 +34,6 @@ from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from core.utils.views import cache_methods
 from product.models.product import Product
-from promotion.engine.evaluation import PromotionEngine
 from shipping.models import ShippingProvider
 from shipping.serializers import (
     CartShippingSerializer,
@@ -320,8 +319,9 @@ class CartShippingView(APIView):
         cart = service.cart
         estimate = None
         if cart is not None:
-            promotion = PromotionEngine.evaluate(cart, user=service.owner)
-            estimate = ShippingService.cart_shipping_from(cart, promotion)
+            estimate = ShippingService.cart_shipping_from(
+                cart, user=service.owner
+            )
         return Response(CartShippingSerializer({"estimate": estimate}).data)
 
 

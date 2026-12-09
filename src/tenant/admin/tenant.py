@@ -336,8 +336,8 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
 
         ``Tenant.delete()`` raises ``ValidationError`` for protected
         schemas, but the admin delete view does not catch it (only
-        ``ProtectedError``), so the red delete button on ``public`` /
-        ``webside`` was a 500 waiting behind a confirm page. Withhold
+        ``ProtectedError``), so the red delete button on a protected
+        store was a 500 waiting behind a confirm page. Withhold
         the permission instead: the button disappears and the delete
         view answers 403, mirroring how the bulk actions skip these
         schemas.

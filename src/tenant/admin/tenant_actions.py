@@ -6,8 +6,9 @@ ACTIVE  --[suspend_tenants]--> SUSPENDED  --[activate_tenants]--> ACTIVE
 SUSPENDED (>24 h) --[destroy_tenants]--> DELETED
 
 Safety invariants:
-- ``public`` and ``webside`` tenants are protected: suspend, activate,
-  and destroy actions skip them with a warning message.
+- Protected tenants (``is_protected_tenant``: the public schema, or a
+  row with ``Tenant.is_protected`` set) are skipped by suspend, activate
+  and destroy, with a warning message.
 - Destroy requires the tenant to be suspended (``is_active=False``)
   AND ``suspended_at`` to be at least 24 hours in the past. This
   prevents fat-finger destruction immediately after suspension.

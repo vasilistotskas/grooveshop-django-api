@@ -3,6 +3,21 @@
 
 
 
+## v3.293.2 (2026-12-09)
+
+### Documentation
+
+* docs(tenant): name the protected-tenant rule in the tenant admin's docstrings
+
+Protection is is_protected_tenant: the public schema or the
+Tenant.is_protected row flag. No store is named in code. ([`4063523`](https://github.com/vasilistotskas/grooveshop-django-api/commit/40635232199db2b46b23b0d048f95312ed72c693))
+
+### Refactoring
+
+* refactor(admin): split the tenant and user admins and the store dashboard alerts (#996) ([`4063523`](https://github.com/vasilistotskas/grooveshop-django-api/commit/40635232199db2b46b23b0d048f95312ed72c693))
+
+* refactor(admin): split the tenant and user admins and the store dashboard alerts ([`4063523`](https://github.com/vasilistotskas/grooveshop-django-api/commit/40635232199db2b46b23b0d048f95312ed72c693))
+
 ## v3.293.1 (2026-12-09)
 
 ### Refactoring

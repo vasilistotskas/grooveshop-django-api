@@ -10,6 +10,7 @@ from django.urls import include, path
 
 from shipping.interfaces import registered_providers
 from shipping.views import (
+    CartShippingView,
     FreeShippingInfoView,
     ProductShippingView,
     ShippingOptionsView,
@@ -32,6 +33,11 @@ urlpatterns = [
         "shipping/policy",
         ShippingPolicyView.as_view(),
         name="shipping-policy",
+    ),
+    path(
+        "shipping/cart",
+        CartShippingView.as_view(),
+        name="shipping-cart",
     ),
     path(
         "shipping/product/<int:product_id>",

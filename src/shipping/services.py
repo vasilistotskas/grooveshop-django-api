@@ -58,7 +58,9 @@ from shipping.zones import (
     reaching,
     standing_destinations,
 )
+lazy from cart.models import Cart
 lazy from order.models.order import Order
+lazy from product.models.product import Product
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +177,23 @@ class ProductShippingEstimate:
     country_code: str
     price: Money
     free_shipping_threshold: Decimal | None
+
+    @property
+    def free(self) -> bool:
+        return self.price.amount == 0
+
+
+@dataclass(frozen=True, slots=True)
+class CartShippingEstimate:
+    """What shipping a cart costs as it is, at the cheapest.
+
+    ``price`` is the cheapest delivery checkout would charge the cart to
+    ``country_code``, the store's first shipping country, before the
+    shopper has given an address.
+    """
+
+    country_code: str
+    price: Money
 
     @property
     def free(self) -> bool:
@@ -710,19 +729,11 @@ class ShippingService:
         """The cheapest delivery of ``product`` bought on its own.
 
         Priced as checkout prices a cart holding one unit of it and
-        nothing else (:meth:`available_options`), for a shopper not known
-        yet: to the store's first shipping country, the one checkout
-        preselects (:meth:`initial_country_code`), at its standing
-        destinations (``shipping.zones.standing_destinations``: the base
-        zone for what it offers, each region zone for a home delivery it
-        does not, the cheapest winning); at the products value
-        every "free above X" rule is judged on, after the automatic
-        promotions such a cart gets
+        nothing else (:meth:`cheapest_delivery`), for a shopper not known
+        yet, after the automatic promotions such a cart gets
         (``PromotionEngine.evaluate_single_unit``), whose free shipping
         waives every carrier; weighed and sized with the gifts those
-        promotions add, so a delivery that cannot carry the parcel
-        (``exceeds_max_weight`` / ``exceeds_parcel_size``) does not
-        count. A carrier priced live is asked as checkout asks it.
+        promotions add.
 
         ``None`` when the store ships nowhere, or no delivery it offers
         to that country can take the product.
@@ -734,10 +745,103 @@ class ShippingService:
 
         promotion = PromotionEngine.evaluate_single_unit(product)
         items = [(product, 1), *gift_pairs(promotion)]
-        weight_grams = compute_total_weight_grams(items)
         order_value = OrderQuoteService.threshold_value(
             product.final_price, promotion.discount_total
         )
+        price = cls.cheapest_delivery(
+            country_code,
+            items=items,
+            order_value=order_value,
+            free=promotion.free_shipping,
+        )
+        if price is None:
+            return None
+
+        free_rates = cls.free_threshold_rates(
+            country_code,
+            weight_grams=compute_total_weight_grams(items),
+            items=items,
+        )
+        return ProductShippingEstimate(
+            country_code=country_code,
+            price=price,
+            free_shipping_threshold=(
+                free_rates[0].free_shipping_threshold.amount
+                if free_rates
+                else None
+            ),
+        )
+
+    @classmethod
+    def cart_shipping_from(
+        cls, cart: Cart, *, user
+    ) -> CartShippingEstimate | None:
+        """The cheapest delivery checkout would charge ``cart`` as it is.
+
+        One read of the cart's lines, as checkout's quote takes it
+        (:meth:`OrderQuoteService.quote`): the promotions ``user`` gets
+        are evaluated over those lines, and the products value every
+        "free above X" rule is judged on (:meth:`OrderQuoteService.
+        threshold_value`) and the parcel (the lines and the gifts the
+        promotions add) come from the same lines, so a quantity changed
+        by another request meanwhile cannot mix two carts. A
+        free-shipping promotion waives every carrier. Priced by
+        :meth:`cheapest_delivery`, for a shopper whose address is not
+        known yet.
+
+        ``None`` when the cart is empty, the store ships nowhere, or no
+        delivery it offers to that country can take the cart.
+        """
+
+        country_code = cls.initial_country_code()
+        if country_code is None:
+            return None
+        items = tuple(cart.get_items())
+        if not items:
+            return None
+
+        promotion = PromotionEngine.evaluate(cart, user=user, items=items)
+        lines = OrderQuoteService.priced_lines(items, promotion)
+        order_value = OrderQuoteService.threshold_value(
+            OrderQuoteService.items_subtotal(lines), promotion.discount_total
+        )
+        parcel_items, _weight_grams = OrderQuoteService.parcel(lines, promotion)
+        price = cls.cheapest_delivery(
+            country_code,
+            items=list(parcel_items),
+            order_value=order_value,
+            free=promotion.free_shipping,
+        )
+        if price is None:
+            return None
+        return CartShippingEstimate(country_code=country_code, price=price)
+
+    @classmethod
+    def cheapest_delivery(
+        cls,
+        country_code: str,
+        *,
+        items: list[tuple[Product, int]],
+        order_value: Money,
+        free: bool,
+    ) -> Money | None:
+        """The cheapest delivery checkout would charge ``items`` to
+        ``country_code``, before the shopper has given an address.
+
+        Priced as checkout prices it (:meth:`available_options`), at the
+        country's standing destinations (``shipping.zones.
+        standing_destinations``: the base zone for what it offers, each
+        region zone for a home delivery it does not, the cheapest
+        winning), at ``order_value``, the products value every "free
+        above X" rule is judged on; ``free`` is a free-shipping promotion,
+        which waives every carrier. A delivery that cannot carry the
+        parcel (``exceeds_max_weight`` / ``exceeds_parcel_size``) does
+        not count. A carrier priced live is asked as checkout asks it.
+
+        ``None`` when no delivery the store offers there can take them.
+        """
+
+        weight_grams = compute_total_weight_grams(items)
         prices = [
             option["price"]
             for destination in standing_destinations([country_code])[
@@ -750,7 +854,7 @@ class ShippingService:
                 currency=str(order_value.currency),
                 weight_grams=weight_grams,
                 items=items,
-                free=promotion.free_shipping,
+                free=free,
             )
             if option["kind"] in destination.kinds
             and not option["exceeds_max_weight"]
@@ -758,19 +862,7 @@ class ShippingService:
         ]
         if not prices:
             return None
-
-        free_rates = cls.free_threshold_rates(
-            country_code, weight_grams=weight_grams, items=items
-        )
-        return ProductShippingEstimate(
-            country_code=country_code,
-            price=Money(min(prices), order_value.currency),
-            free_shipping_threshold=(
-                free_rates[0].free_shipping_threshold.amount
-                if free_rates
-                else None
-            ),
-        )
+        return Money(min(prices), order_value.currency)
 
     @classmethod
     def offered_rates(

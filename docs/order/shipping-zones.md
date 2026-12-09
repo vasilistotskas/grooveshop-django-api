@@ -55,7 +55,7 @@ does any other rate.
   resolved and the region, as before.
 - **Without a region**, `/shipping/options` without `regionId` is priced
   by the base zone. Every surface that knows no address (`/shipping/policy`,
-  `/shipping/free-shipping-info`, `/shipping/product/<id>`, the cart's
+  `/shipping/free-shipping-info`, `/shipping/product/<id>`, `/shipping/cart`, the cart's
   `freeShippingProgress`) is judged at the country's standing destinations
   (`standing_destinations`, every country in two queries). Only offered
   rates count, by the gate the shippable countries use (`offered`): the

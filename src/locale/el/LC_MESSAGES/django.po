@@ -1833,9 +1833,6 @@ msgstr "Παρουσιάστηκε σφάλμα κατά την ανάκτηση
 msgid "An error occurred while processing your request."
 msgstr "Παρουσιάστηκε σφάλμα κατά την επεξεργασία του αιτήματός σας."
 
-msgid "An error occurred while restocking the item. Please try again later."
-msgstr "Παρουσιάστηκε σφάλμα κατά την επαναφορά του προϊόντος στο απόθεμα. Δοκιμάστε ξανά αργότερα."
-
 msgid "An impression's id is minted when it is recorded."
 msgstr "Το αναγνωριστικό μιας προβολής δημιουργείται όταν αυτή καταγράφεται."
 
@@ -4057,6 +4054,9 @@ msgstr "Το νόμισμα πρέπει να είναι το νόμισμα τ�
 
 msgid "Currency of ``price`` and ``free_shipping_threshold``."
 msgstr "Νόμισμα των ``price`` και ``free_shipping_threshold``."
+
+msgid "Currency of ``price``."
+msgstr "Νόμισμα του ``price``."
 
 msgid "Currency the response should advertise. Defaults to the platform default (settings.DEFAULT_CURRENCY)."
 msgstr "Νόμισμα που πρέπει να δηλώνει η απόκριση. Προεπιλογή το προεπιλεγμένο νόμισμα της πλατφόρμας (settings.DEFAULT_CURRENCY)."
@@ -7989,9 +7989,6 @@ msgstr "Μη έγκυρη τιμή ποσοστού."
 msgid "Invalid refund quantity. Please enter a quantity greater than 0."
 msgstr "Μη έγκυρη ποσότητα επιστροφής. Παρακαλούμε εισαγάγετε ποσότητα μεγαλύτερη από 0."
 
-msgid "Invalid shipping address"
-msgstr "Μη έγκυρη διεύθυνση αποστολής"
-
 msgid "Invalid staff token."
 msgstr "Μη έγκυρο token προσωπικού."
 
@@ -9787,6 +9784,9 @@ msgstr "Ειδοποιήθηκε στις"
 
 msgid "Null until the enquiry that claims this upload is submitted."
 msgstr "Null μέχρι να υποβληθεί το μήνυμα επικοινωνίας που δεσμεύει αυτό το ανεβασμένο αρχείο."
+
+msgid "Null when the request names no cart, the cart is empty, the store ships nowhere, or no delivery it offers can take the cart."
+msgstr "Null όταν το αίτημα δεν ορίζει καλάθι, το καλάθι είναι άδειο, το κατάστημα δεν αποστέλλει πουθενά ή καμία αποστολή που προσφέρει δεν μπορεί να πάρει το καλάθι."
 
 msgid "Null when the store ships nowhere, or no delivery it offers can take this product."
 msgstr "Null όταν το κατάστημα δεν αποστέλλει πουθενά ή όταν καμία αποστολή που προσφέρει δεν μπορεί να πάρει αυτό το προϊόν."
@@ -15031,6 +15031,9 @@ msgstr "Το καλάθι είναι πολύ μεγάλο για την επι�
 msgid "The cart item the line is."
 msgstr "Το στοιχείο του καλαθιού που είναι η γραμμή."
 
+msgid "The cart ships free as it is: ``price`` is 0."
+msgstr "Το καλάθι αποστέλλεται δωρεάν όπως είναι: το ``price`` είναι 0."
+
 msgid "The cart token is invalid or has expired."
 msgstr "Το διακριτικό καλαθιού δεν είναι έγκυρο ή έχει λήξει."
 
@@ -15061,6 +15064,9 @@ msgstr "Το κανάλι από το οποίο ξεκίνησε το καλά�
 
 msgid "The cheapest delivery checkout would charge a cart holding this product alone, after its free-shipping threshold and free-shipping promotions."
 msgstr "Η φθηνότερη αποστολή που θα χρέωνε η ολοκλήρωση αγοράς σε ένα καλάθι μόνο με αυτό το προϊόν, μετά το όριο δωρεάν αποστολής και τις προωθήσεις δωρεάν αποστολής."
+
+msgid "The cheapest delivery checkout would charge this cart, after its free-shipping threshold and free-shipping promotions."
+msgstr "Η φθηνότερη αποστολή που θα χρέωνε η ολοκλήρωση αγοράς σε αυτό το καλάθι, μετά το όριο δωρεάν αποστολής του και τις προσφορές δωρεάν αποστολής."
 
 msgid "The closed gate's label, for a skipped feature."
 msgstr "Η ετικέτα της κλειστής πύλης, για παραλειφθείσα λειτουργία."
@@ -19009,6 +19015,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "An error occurred while processing the refund."
 #~ msgstr "Παρουσιάστηκε σφάλμα κατά την επεξεργασία της επιστροφής χρημάτων."
 
+#~ msgid "An error occurred while restocking the item. Please try again later."
+#~ msgstr "Παρουσιάστηκε σφάλμα κατά την επαναφορά του προϊόντος στο απόθεμα. Δοκιμάστε ξανά αργότερα."
+
 #~ msgid "An i-* icon name, e.g. i-heroicons-light-bulb."
 #~ msgstr "Όνομα εικονιδίου i-*, π.χ. i-heroicons-light-bulb."
 
@@ -19550,6 +19559,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #, python-format
 #~ msgid "Invalid points amount: %(val)s"
 #~ msgstr "Μη έγκυρο ποσό πόντων: %(val)s"
+
+#~ msgid "Invalid shipping address"
+#~ msgstr "Μη έγκυρη διεύθυνση αποστολής"
 
 #~ msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. Returns 200 OK regardless of token validity (silent per RFC 8058)."
 #~ msgstr "Καλείται από προγράμματα email που τηρούν το List-Unsubscribe-Post=One-Click. Επιστρέφει 200 OK ανεξάρτητα από την εγκυρότητα του token (σιωπηλά, κατά RFC 8058)."

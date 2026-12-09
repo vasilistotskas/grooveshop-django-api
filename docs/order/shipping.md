@@ -274,8 +274,9 @@ accepting Cyprus orders at the Greek flat rate.
     and no `first_order_only` promotion, as for any anonymous cart), so a
     free-shipping promotion covering the product waives every carrier and
     a carrier's threshold is judged after the discount;
-  - through `available_options` with the parcel the cart would ship (the
-    product plus the promotions' gifts, `gift_pairs`): a row flagged
+  - through `cheapest_delivery`, which runs `available_options` with the
+    parcel the cart would ship (the product plus the promotions' gifts,
+    `gift_pairs`) at each standing destination: a row flagged
     `exceeds_max_weight` or `exceeds_parcel_size` cannot carry it and does
     not count, and a live-priced carrier (ACS) is asked for the parcel's
     weight bracket as checkout asks it.
@@ -293,6 +294,19 @@ accepting Cyprus orders at the Greek flat rate.
   purge it (`PRODUCT_SHIPPING_VIEW` / `PRODUCT_SHIPPING_HANDLER` in
   `src/shipping/cache_surfaces.py`). A live ACS price can move within
   the TTL.
+- **`GET /shipping/cart`** is the cart's "shipping from X", shown in the
+  cart and its drawer while free shipping does not apply:
+  `ShippingService.cart_shipping_from(cart, user=...)` prices the cart as
+  it is through the same `cheapest_delivery`, to `initial_country_code()`.
+  Like checkout's quote it reads the lines once and evaluates the
+  promotions (codes included) over those lines, so the value judged by
+  `threshold_value` (`items_subtotal` of the priced lines, less the
+  discount), the free shipping and the parcel (lines and gifts) all
+  describe one cart. The cart is found as every cart endpoint finds it
+  (`CartService`, an `X-Cart-Token` accepted), and the answer is never
+  cached: it moves with every line. `{estimate}` is `countryCode`,
+  `price`, `currency` and `free`, or null when the request names no cart,
+  the cart is empty or no delivery can take it.
 - **`?shippable=true` on `/country`** filters to
   `shippable_country_codes()`; always empty on the platform host,
   which has no tenant schema of its own to hold a rate.

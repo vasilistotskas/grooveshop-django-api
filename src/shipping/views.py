@@ -11,6 +11,8 @@
 * ``GET /api/v1/shipping/product/<product_id>`` — the cheapest
   delivery of one product bought on its own, for the product page's
   "shipping from X" line.
+* ``GET /api/v1/shipping/cart`` — the cheapest delivery of the cart
+  the request names, as it is, for the cart's "shipping from X" line.
 * ``GET /api/v1/shipping/providers`` — admin-only list of provider rows
   for diagnostics.
 """
@@ -26,7 +28,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from cart.services import cart_item_pairs
+from cart.services import CartService, cart_item_pairs
 from cart.views.cart_schema import CART_TOKEN_HEADERS
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
@@ -34,6 +36,7 @@ from core.utils.views import cache_methods
 from product.models.product import Product
 from shipping.models import ShippingProvider
 from shipping.serializers import (
+    CartShippingSerializer,
     FreeShippingInfoQuerySerializer,
     FreeShippingInfoSerializer,
     ProductShippingSerializer,
@@ -276,6 +279,50 @@ class ProductShippingView(APIView):
             {"estimate": ShippingService.product_shipping_from(product)}
         )
         return Response(serializer.data)
+
+
+class CartShippingView(APIView):
+    """The cheapest delivery of the cart the request names, as it is.
+
+    Found the way every cart endpoint finds the cart (``X-Cart-Id``, the
+    signed-in shopper, or the chat's ``X-Cart-Token``), and priced with
+    the cart's own promotion evaluation, so it is never cached: it moves
+    with every line, coupon and promotion.
+    """
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        operation_id="getCartShipping",
+        summary="What shipping the cart costs",
+        description=(
+            "The cheapest delivery checkout would charge the cart as it "
+            "is, to the store's first shipping country, before the "
+            "shopper has given an address: after the free-shipping "
+            "threshold and the cart's free-shipping promotions, leaving "
+            "out every delivery that cannot carry it (weight cap, parcel "
+            "size). ``estimate`` is null when the request names no cart, "
+            "the cart is empty, the store ships nowhere or no delivery "
+            "can take the cart."
+        ),
+        parameters=[*CART_TOKEN_HEADERS],
+        responses={
+            200: CartShippingSerializer,
+            # An ``X-Cart-Token`` that is unknown, expired or revoked
+            # (never answered with another cart).
+            401: ErrorResponseSerializer,
+        },
+        tags=["Shipping"],
+    )
+    def get(self, request: Request) -> Response:
+        service = CartService(request, accepts_cart_token=True)
+        cart = service.cart
+        estimate = None
+        if cart is not None:
+            estimate = ShippingService.cart_shipping_from(
+                cart, user=service.owner
+            )
+        return Response(CartShippingSerializer({"estimate": estimate}).data)
 
 
 class ShippingProviderListView(generics.ListAPIView):

@@ -18,7 +18,7 @@ from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.utils import timezone
 
-from admin.dashboard.store import widgets
+from admin.dashboard.store import alerts
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from loyalty.enum import TransactionType
@@ -588,7 +588,7 @@ class TestCreditsAreIssuedNetOfReversals:
 
         titles = [
             str(alert["title"])
-            for alert in _context(widgets.StoreAlerts, _superuser())["alerts"]
+            for alert in _context(alerts.StoreAlerts, _superuser())["alerts"]
         ]
         assert "A refunded credit document was reversed" in titles
 
@@ -1287,7 +1287,7 @@ class TestMoneyBeyondTheReceiptIsAnAlert:
         assert uncovered.uncovered == Decimal("50.00")
         titles = [
             str(alert["title"])
-            for alert in _context(widgets.StoreAlerts, _superuser())["alerts"]
+            for alert in _context(alerts.StoreAlerts, _superuser())["alerts"]
         ]
         assert "Refunded money beyond the receipt" in titles
 
@@ -1406,7 +1406,7 @@ class TestUncoveredFollowsWhatStands:
         assert not credit_allocation.uncovered_orders().exists()
         titles = [
             str(alert["title"])
-            for alert in _context(widgets.StoreAlerts, _superuser())["alerts"]
+            for alert in _context(alerts.StoreAlerts, _superuser())["alerts"]
         ]
         assert "Refunded money beyond the receipt" not in titles
         assert OrderHistory.objects.filter(
@@ -1436,7 +1436,7 @@ class TestADeferredReceiptIsVisible:
 
         [alert] = [
             a
-            for a in _context(widgets.StoreAlerts, _superuser())["alerts"]
+            for a in _context(alerts.StoreAlerts, _superuser())["alerts"]
             if str(a["title"]) == "Receipts waiting for a refund"
         ]
         assert any(
@@ -1586,7 +1586,7 @@ class TestAStoredValueReturnLeftUnfinishedIsVisible:
         def titles():
             return [
                 str(a["title"])
-                for a in _context(widgets.StoreAlerts, _superuser())["alerts"]
+                for a in _context(alerts.StoreAlerts, _superuser())["alerts"]
             ]
 
         assert "Gift card and points refunds left unfinished" not in titles()
@@ -1643,7 +1643,7 @@ class TestTheUnfinishedReturnsAlertListsEachOrderOnce:
 
         [alert] = [
             a
-            for a in _context(widgets.StoreAlerts, _superuser())["alerts"]
+            for a in _context(alerts.StoreAlerts, _superuser())["alerts"]
             if str(a["title"]) == "Gift card and points refunds left unfinished"
         ]
 

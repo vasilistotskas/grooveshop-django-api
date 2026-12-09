@@ -16,7 +16,7 @@ from django.utils.translation import gettext
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
 from tests.utils.staff import store_tenant
-from user.admin import TenantMembershipInline
+from user.admin.platform_user import TenantMembershipInline
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
 

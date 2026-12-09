@@ -24,7 +24,7 @@ from django.test import RequestFactory
 from django.utils import timezone
 from extra_settings.models import Setting
 
-from admin.dashboard.store import widgets
+from admin.dashboard.store import alerts
 from meta_capi.client import MetaCapiResponse
 from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
@@ -783,7 +783,7 @@ class TestTheDashboardAlert:
     def _titles(self):
         return [
             str(alert["title"])
-            for alert in _context(widgets.StoreAlerts, _superuser())["alerts"]
+            for alert in _context(alerts.StoreAlerts, _superuser())["alerts"]
         ]
 
     def test_a_refund_with_an_unknown_outcome_is_listed(self):

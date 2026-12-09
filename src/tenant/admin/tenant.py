@@ -1,0 +1,723 @@
+"""The store (``Tenant``) admin: its form, fieldsets, querysets and secrets.
+
+Provisioning a NEW tenant (the "New Store" add form) runs the same
+``tenant.provisioning`` steps as ``manage.py tenant_create`` — see
+``save_related`` below — so the two entry points can never drift.
+
+The lifecycle actions (suspend, activate, destroy, export, Stripe
+provisioning) are in ``tenant.admin.tenant_actions``.
+"""
+
+from __future__ import annotations
+
+from django import db, forms
+from django.contrib import admin, messages
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+from unfold.admin import TabularInline
+from unfold.contrib.filters.admin import ChoicesRadioFilter
+from unfold.decorators import display
+from unfold.widgets import UnfoldAdminPasswordWidget
+
+from admin.base import BaseModelAdmin
+from admin.branding import store_mark_url
+from admin.displays import format_dt, header_two_line
+from core.db.encrypted_fields import EncryptedCharField
+from tenant import membership as tenant_membership
+from tenant import provisioning as tenant_provisioning
+from tenant.admin.tenant_actions import TenantActionsMixin
+from tenant.admin_labels import billing_badge, plan_badge, status_badge
+from tenant.ai_usage import month_tokens
+from tenant.billing import billing_state
+from tenant.lifecycle import (
+    is_protected_tenant,
+)
+from tenant.models import (
+    Tenant,
+    TenantDomain,
+)
+from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
+
+
+class TenantDomainInline(TabularInline):
+    model = TenantDomain
+    extra = 1
+    tab = True
+
+
+def self_service_tenant(request):
+    """The store a non-platform operator is administering, else None.
+
+    Returns None for platform superusers (who are unrestricted, and
+    bypass permission checks anyway) and on the public schema, so every
+    caller can read a non-None result as "restrict to this one store".
+
+    This is the object-scoping half of role-derived permissions:
+    ``TenantRolePermissionBackend`` decides that a store ADMIN/OWNER may
+    reach ``Tenant`` at all, and this decides that they may only reach
+    THEIR row. Without it, ``change_tenant`` would be a licence to edit
+    every merchant's payment credentials.
+    """
+    # ``request.user`` is guaranteed on any real admin request
+    # (AuthenticationMiddleware), but not on a bare RequestFactory one —
+    # and a missing user must not raise from inside a formfield hook.
+    user = getattr(request, "user", None)
+    if getattr(user, "is_superuser", False):
+        return None
+
+    return tenant_membership.get_current_tenant()
+
+
+def _platform_secret_fields() -> tuple[str, ...]:
+    """Encrypted fields the store's own operators may not change.
+
+    They belong to the platform (the chat and ACP agent credentials, the
+    Cloudflare token for a store's own zone), so a store role has no
+    business reading them either: a read-only field is still rendered,
+    and rendered decrypted.
+    """
+    return tuple(
+        field.name
+        for field in Tenant._meta.fields
+        if isinstance(field, EncryptedCharField)
+        and field.name not in TENANT_SELF_EDITABLE_FIELDS
+    )
+
+
+def _secret_is_set(field_name: str):
+    """A read-only "set / not set" column standing in for a secret."""
+    verbose_name = Tenant._meta.get_field(field_name).verbose_name
+
+    @admin.display(boolean=True, description=verbose_name)
+    def is_set(self, obj):
+        return bool(getattr(obj, field_name))
+
+    return is_set
+
+
+class TenantAdminForm(forms.ModelForm):
+    """The store form, with a write-only AI API key.
+
+    The key's input never shows the saved key, so a blank input keeps it.
+    Clearing the provider and the model switches AI off, and the key goes
+    with them.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        field = self.fields.get("ai_api_key")
+        if field is not None and self.instance.ai_api_key:
+            field.help_text = _(
+                "A key is saved. Leave this blank to keep it, or enter a "
+                "new key to replace it."
+            )
+
+    def clean(self):
+        super().clean()
+        cleaned = self.cleaned_data
+        if (
+            "ai_api_key" not in self.fields
+            or "ai_api_key" in self.errors
+            or cleaned.get("ai_api_key")
+        ):
+            return cleaned
+        switched_off = not (
+            cleaned.get("ai_provider") or cleaned.get("ai_model")
+        )
+        cleaned["ai_api_key"] = (
+            "" if switched_off else self._stored_ai_api_key()
+        )
+        return cleaned
+
+    def _stored_ai_api_key(self) -> str:
+        """The key saved now, not when the form was loaded.
+
+        ``validate_ai_profile`` compares the provider with the same row, so
+        a key changed by another save since the form loaded is never kept
+        under a provider it was not issued for.
+        """
+        if self.instance.pk is None:
+            return ""
+        return (
+            Tenant.objects.filter(pk=self.instance.pk)
+            .values_list("ai_api_key", flat=True)
+            .first()
+            or ""
+        )
+
+
+@admin.register(Tenant)
+class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
+    form = TenantAdminForm
+    list_display = [
+        "display_store",
+        "display_plan",
+        "display_status",
+        "display_billing_state",
+        "display_last_activity",
+        "schema_name",
+        "created_at",
+    ]
+    list_display_links = ["display_store"]
+    list_filter = [
+        ("plan", ChoicesRadioFilter),
+        "is_active",
+    ]
+    search_fields = ["name", "slug", "owner_email"]
+    # ``is_active`` changes only through the Suspend / Activate actions
+    # (``tenant.lifecycle``), as on the platform API: ticking it in the
+    # form skipped the media flush and left ``suspended_at`` behind, a store
+    # active by one rule and suspended by another.
+    readonly_fields = [
+        "schema_name",
+        "uuid",
+        "created_at",
+        "updated_at",
+        "is_active",
+        "suspended_at",
+        "suspended_reason",
+        "billing_notice_stage",
+        "billing_notice_term",
+        "display_ai_month_tokens",
+    ]
+    inlines = [TenantDomainInline]
+
+    # Disable the default bulk-delete action — use our explicit
+    # suspend / destroy actions instead so safety checks always run.
+    actions = [
+        "suspend_tenants",
+        "activate_tenants",
+        "destroy_tenants",
+        "provision_stripe_webhook",
+        "export_tenant_data_action",
+    ]
+
+    @display(description=_("Store"), ordering="name", header=True)
+    def display_store(self, obj):
+        """Store name over its primary domain, with the store's own mark.
+
+        ``header=True`` renders two lines plus a leading square avatar:
+        the store's square mark (``admin.branding.store_mark_url``),
+        otherwise its initials. On a control plane listing every
+        merchant, the mark is the fastest way to identify a row. Domains
+        are prefetched (``get_queryset``).
+        """
+        primary = next(
+            (domain for domain in obj.domains.all() if domain.is_primary),
+            None,
+        )
+        name = obj.store_name or obj.name
+        return header_two_line(
+            name,
+            primary.domain if primary else obj.schema_name,
+            image_path=store_mark_url(obj),
+            squared=True,
+        )
+
+    @display(description=_("Plan"), ordering="plan")
+    def display_plan(self, obj):
+        return plan_badge(obj)
+
+    @display(description=_("Status"), ordering="is_active")
+    def display_status(self, obj):
+        return status_badge(obj)
+
+    @display(description=_("Billing"))
+    def display_billing_state(self, obj):
+        """The same classifier the Plan & Billing page renders (see
+        ``tenant.billing.billing_state``) — surfaced here too so a
+        past-due store is visible without leaving the Tenants list."""
+        return billing_badge(billing_state(obj, timezone.localdate()))
+
+    @display(description=_("AI tokens this month"))
+    def display_ai_month_tokens(self, obj):
+        """What the store's AI key spent this calendar month, the figure
+        ``ai_monthly_token_budget`` is held to (``tenant.ai_usage``)."""
+        if obj is None or obj.pk is None:
+            return "—"
+        return f"{month_tokens(obj):n}"
+
+    @display(description=_("Last order"))
+    def display_last_activity(self, obj):
+        """The store's latest order, from its ``TenantStatsSnapshot``.
+
+        Read inside the store's schema by ``refresh_stats_snapshot``
+        rather than here: this column used to switch schema per row. "—"
+        until the first refresh, and for the platform's own row, which
+        has no orders.
+        """
+        snapshot = getattr(obj, "stats_snapshot", None)
+        if snapshot is None or snapshot.last_order_at is None:
+            return "—"
+        return format_dt(snapshot.last_order_at)
+
+    def get_queryset(self, request):
+        """A store operator sees only their own row."""
+        qs = (
+            super()
+            .get_queryset(request)
+            .select_related("stats_snapshot")
+            .prefetch_related("domains")
+        )
+        scope = self_service_tenant(request)
+        if scope is None:
+            return qs
+        return qs.filter(pk=scope.pk)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "ai_api_key":
+            kwargs["widget"] = UnfoldAdminPasswordWidget(
+                attrs={"autocomplete": "new-password"}
+            )
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+    def get_readonly_fields(self, request, obj=None):
+        """Everything except the merchant's own settings.
+
+        An ALLOWLIST (``TENANT_SELF_EDITABLE_FIELDS``), so a field added
+        to ``Tenant`` later is read-only until someone decides it is the
+        merchant's to change. A denylist would silently expose it.
+        """
+        readonly = super().get_readonly_fields(request, obj)
+        if self_service_tenant(request) is None:
+            return readonly
+
+        model_fields = {field.name for field in self.model._meta.fields}
+        return (
+            *(
+                name
+                for name in model_fields
+                if name not in TENANT_SELF_EDITABLE_FIELDS
+            ),
+            # Computed columns (``display_*``) are never editable.
+            *(name for name in readonly if name not in model_fields),
+            *(f"{name}_is_set" for name in _platform_secret_fields()),
+        )
+
+    def get_fieldsets(self, request, obj=None):
+        """A secret the viewer may not change shows as "set / not set".
+
+        A read-only field is rendered decrypted, so a platform secret is
+        swapped for its "set / not set" column for a store role, and the
+        write-only AI key for anyone who can only view the store (the
+        platform operator still edits the real fields).
+        """
+        fieldsets = super().get_fieldsets(request, obj)
+        secrets = (
+            set(_platform_secret_fields())
+            if self_service_tenant(request) is not None
+            else set()
+        )
+        if obj is not None and not self.has_change_permission(request, obj):
+            secrets.add("ai_api_key")
+        return [
+            (
+                name,
+                {
+                    **options,
+                    "fields": [
+                        f"{field}_is_set" if field in secrets else field
+                        for field in options["fields"]
+                    ],
+                },
+            )
+            for name, options in fieldsets
+        ]
+
+    def has_add_permission(self, request):
+        """Only the platform creates stores."""
+        if self_service_tenant(request) is not None:
+            return False
+        return super().has_add_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        """Only the platform destroys stores — and never protected ones.
+
+        ``Tenant.delete()`` raises ``ValidationError`` for protected
+        schemas, but the admin delete view does not catch it (only
+        ``ProtectedError``), so the red delete button on a protected
+        store was a 500 waiting behind a confirm page. Withhold
+        the permission instead: the button disappears and the delete
+        view answers 403, mirroring how the bulk actions skip these
+        schemas.
+        """
+        if self_service_tenant(request) is not None:
+            return False
+        if obj is not None and is_protected_tenant(obj):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def get_inlines(self, request, obj):
+        """Domains are platform-controlled — they steer routing and TLS."""
+        if self_service_tenant(request) is not None:
+            return []
+        return super().get_inlines(request, obj)
+
+    def save_related(self, request, form, formsets, change):
+        """Provision a brand-new tenant the same way ``tenant_create`` does.
+
+        The stock Unfold "add" form only creates the ``Tenant`` row (and,
+        via ``TenantMixin.save()``, the Postgres schema). Everything a
+        store actually needs to be usable — the ``api.<domain>``
+        TenantDomain, the owner's OWNER membership, and the tenant's
+        default data — used to only happen on the CLI path
+        (``manage.py tenant_create``), so a store created here left its
+        owner locked out and realtime/social-login 404ing. See
+        ``tenant.provisioning`` for the shared steps.
+
+        Runs in ``save_related`` (not ``save_model``) so the
+        ``TenantDomainInline`` primary domain is already persisted —
+        ``ensure_api_domain`` needs it to derive the API host. Deferred
+        to ``transaction.on_commit`` so a Meilisearch/page_config hiccup
+        can never roll back the tenant row itself, and so the
+        provisioning queries (some of which switch into the new
+        tenant's own schema) only run once the row + inline domains are
+        durably committed.
+
+        Guarded to ADD only — editing an existing tenant must never
+        re-derive its API domain or re-grant OWNER membership.
+        """
+        super().save_related(request, form, formsets, change)
+        if change:
+            return
+
+        tenant_pk = form.instance.pk
+        transaction.on_commit(
+            lambda: self._provision_new_tenant(request, tenant_pk)
+        )
+
+    def _provision_new_tenant(self, request, tenant_pk) -> None:
+        try:
+            tenant = Tenant.objects.get(pk=tenant_pk)
+        except Tenant.DoesNotExist:  # pragma: no cover - defensive
+            return
+
+        try:
+            result = tenant_provisioning.provision_tenant(tenant)
+        except Exception as exc:
+            self.message_user(
+                request,
+                _(
+                    "Tenant created, but automatic provisioning failed: "
+                    "%(error)s. Provision the API domain, owner "
+                    "membership, and defaults manually."
+                )
+                % {"error": str(exc)},
+                level=messages.ERROR,
+            )
+            return
+
+        parts = []
+        if result["api_domain"] is not None:
+            parts.append(
+                _("API domain %(domain)s created.")
+                % {"domain": result["api_domain"]}
+            )
+        else:
+            self.message_user(
+                request,
+                _(
+                    "No primary domain was set — could not derive the "
+                    "API domain (api.<domain>). Add a primary domain, "
+                    "then add the api.<domain> row manually: without "
+                    "it, WebSocket notifications and social login will "
+                    "fail."
+                ),
+                level=messages.WARNING,
+            )
+
+        if result["seeding_failures"]:
+            self.message_user(
+                request,
+                _(
+                    "The store was created but these defaults did not "
+                    "seed: %(steps)s. It is usable, but check the server "
+                    "log — a missing Meilisearch index makes EVERY search "
+                    "on this store return an error until the nightly sync "
+                    "repairs it."
+                )
+                % {"steps": ", ".join(result["seeding_failures"])},
+                level=messages.WARNING,
+            )
+
+        membership_result = result["membership"]
+        if membership_result is None:
+            self.message_user(
+                request,
+                _(
+                    "No UserAccount exists yet for owner %(email)s — "
+                    "OWNER membership was skipped. Grant it manually "
+                    "once the owner has registered."
+                )
+                % {"email": tenant.owner_email},
+                level=messages.WARNING,
+            )
+        else:
+            _membership, created = membership_result
+            parts.append(
+                _("OWNER membership %(verb)s for %(email)s.")
+                % {
+                    "verb": _("granted") if created else _("updated"),
+                    "email": tenant.owner_email,
+                }
+            )
+
+        if parts:
+            self.message_user(
+                request,
+                " ".join(str(part) for part in parts),
+                level=messages.INFO,
+            )
+
+    # Eight tabs, not seventeen collapsed sections: Unfold gives every
+    # tabbed fieldset its own tab, and the tab bar does not wrap.
+    fieldsets = [
+        (
+            _("Store"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "name",
+                    "slug",
+                    "schema_name",
+                    "owner_email",
+                    "is_active",
+                    # Here rather than under Features on purpose: it
+                    # gates no storefront behaviour, it declares what
+                    # KIND of tenant this row is.
+                    "is_demo",
+                    "is_protected",
+                    "is_platform_storefront",
+                    # What the store sells — selects the recommendation
+                    # preset it starts from.
+                    "vertical",
+                    "suspended_at",
+                    "suspended_reason",
+                    "uuid",
+                    "created_at",
+                    "updated_at",
+                ],
+            },
+        ),
+        (
+            _("Plan & Billing"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "plan",
+                    "paid_until",
+                    "billing_notice_stage",
+                    "billing_notice_term",
+                    "stripe_connect_account_id",
+                ],
+            },
+        ),
+        (
+            _("Branding"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "store_name",
+                    "store_description",
+                    "store_description_i18n",
+                    "default_locale",
+                    "available_locales",
+                    "default_currency",
+                    "logo_light_url",
+                    "logo_dark_url",
+                    "favicon_url",
+                    "socials_discord",
+                    "socials_facebook",
+                    "socials_instagram",
+                    "socials_linkedin",
+                    "socials_pinterest",
+                    "socials_reddit",
+                    "socials_tiktok",
+                    "socials_twitter",
+                    "socials_youtube",
+                ],
+            },
+        ),
+        (
+            _("Features"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "loyalty_enabled",
+                    "blog_enabled",
+                    "promotions_enabled",
+                    "gift_cards_enabled",
+                    # Was absent entirely, so the wholesale plan gate
+                    # could only be flipped from a shell — every other
+                    # plan gate is here.
+                    "b2b_enabled",
+                    "recommendations_enabled",
+                    "agent_commerce_enabled",
+                    "agent_hosted_payment_enabled",
+                    "acp_bearer_token",
+                ],
+            },
+        ),
+        (
+            _("Marketing"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "seo_author",
+                    "google_site_verification",
+                    "bing_site_verification",
+                    "pinterest_domain_verify",
+                    "meta_pixel_id",
+                    "tiktok_pixel_id",
+                    "clarity_project_id",
+                    "ga_tracking_id",
+                    "google_ads_conversion_id",
+                    "google_ads_purchase_label",
+                    "google_ads_add_to_cart_label",
+                    "google_ads_begin_checkout_label",
+                    "google_ads_add_payment_info_label",
+                    "google_ads_page_view_label",
+                    "meta_capi_access_token",
+                    "indexnow_key",
+                ],
+            },
+        ),
+        (
+            _("Email & Security"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "from_email",
+                    "from_email_verified",
+                    "resend_api_key",
+                    "resend_webhook_secret",
+                    "contact_email",
+                    "totp_issuer",
+                    "allowed_csp_sources",
+                    "cloudflare_zone_id",
+                    "cloudflare_api_token",
+                ],
+                "description": _(
+                    "The Cloudflare fields are only for a store on its own "
+                    "domain in its own Cloudflare account. Leave them empty "
+                    "on a platform hostname."
+                ),
+            },
+        ),
+        (
+            _("Payments"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "viva_wallet_merchant_id",
+                    "viva_wallet_api_key",
+                    "viva_wallet_client_id",
+                    "viva_wallet_client_secret",
+                    "viva_wallet_webhook_verification_key",
+                    "viva_wallet_source_code",
+                    "viva_wallet_live_mode",
+                    "stripe_publishable_key",
+                    "stripe_secret_key",
+                ],
+            },
+        ),
+        (
+            _("Shipping"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "acs_api_key",
+                    "acs_company_id",
+                    "acs_company_password",
+                    "acs_user_id",
+                    "acs_user_password",
+                    "acs_billing_code",
+                    "acs_station_origin",
+                    "box_now_partner_id",
+                    "box_now_client_id",
+                    "box_now_client_secret",
+                    "box_now_warehouse_id",
+                    "box_now_notify_phone",
+                    "box_now_webhook_secret",
+                    "box_now_live_mode",
+                ],
+            },
+        ),
+        (
+            _("Invoicing & myDATA"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "mydata_user_id",
+                    "mydata_subscription_key",
+                ],
+            },
+        ),
+        (
+            _("AI"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "ai_provider",
+                    "ai_model",
+                    "ai_api_key",
+                    "ai_reasoning_effort",
+                    "ai_monthly_token_budget",
+                    "display_ai_month_tokens",
+                ],
+                "description": _(
+                    "The AI provider, model, API key and reasoning effort "
+                    "used by the storefront chat assistant and "
+                    "page-builder AI tools, and the monthly token budget "
+                    "they are held to. Clear the provider, the model "
+                    "and the reasoning effort to switch AI features off; "
+                    "the saved key is removed with them. "
+                    "There is no platform fallback. A saved key is never "
+                    "shown again."
+                ),
+            },
+        ),
+    ]
+
+    def has_module_permission(self, request):
+        """Public always; a tenant host only for its own ADMIN/OWNER.
+
+        This was public-only, which made "ADMIN — full admin within the
+        tenant (settings, team)" unreachable: a merchant could not edit
+        their own store name, branding or payment credentials. The grant
+        comes from the role (``TenantRolePermissionBackend`` withholds
+        it from STAFF), and ``get_queryset`` plus ``get_readonly_fields``
+        confine it to their own row and their own fields.
+        """
+        if db.connection.schema_name == "public":
+            return True
+        return request.user.has_perm("tenant.change_tenant")
+
+    def get_actions(
+        self, request, action_location=admin.ActionLocation.CHANGE_LIST
+    ):
+        """Drop delete_selected, and platform lifecycle for merchants.
+
+        Suspend/activate/destroy are the platform's levers; leaving them
+        exposed would let a merchant suspend — or destroy — their own
+        store from the store admin.
+        """
+        actions = super().get_actions(request, action_location=action_location)
+        actions.pop("delete_selected", None)
+        if self_service_tenant(request) is not None:
+            for name in (
+                "suspend_tenants",
+                "activate_tenants",
+                "destroy_tenants",
+                # Whole-schema dump written to the private volume — an
+                # operator offboarding step, not a merchant self-service
+                # download.
+                "export_tenant_data_action",
+            ):
+                actions.pop(name, None)
+        return actions
+
+
+for _secret in (*_platform_secret_fields(), "ai_api_key"):
+    setattr(TenantAdmin, f"{_secret}_is_set", _secret_is_set(_secret))

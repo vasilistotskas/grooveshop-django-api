@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% comment %}
 The STORE dashboard: layout only. Every block is a widget - an Unfold
-component class in admin/dashboard/store/widgets.py rendering a partial
+component class in admin/dashboard/store/widgets.py (the alerts: alerts.py) rendering a partial
 under admin/dashboard/ - that loads its own data (cached queries in
 admin/dashboard/store/queries.py) for the period in ?period=. A widget
 with nothing to show for this store, this user or this period draws its

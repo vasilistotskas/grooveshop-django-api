@@ -30,7 +30,7 @@ from django.contrib.sites.models import Site
 from django.test import override_settings
 
 from tenant import provisioning
-from tenant.admin import TenantAdmin
+from tenant.admin.tenant import TenantAdmin
 from tenant.management.commands import bootstrap_stripe
 from tenant.provisioning import ensure_site, provision_stripe
 

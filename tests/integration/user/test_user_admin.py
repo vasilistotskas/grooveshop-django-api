@@ -15,18 +15,20 @@ from emails import optout
 from emails.models import EmailOptOut
 from loyalty.models.tier import LoyaltyTier
 from region.factories import RegionFactory
-from user.admin import (
-    AddressCountFilter,
-    SocialMediaFilter,
+from user.admin.address import UserAddressAdmin
+from user.admin.subscription import (
     SubscriberKindFilter,
-    SubscriptionCountFilter,
     SubscriptionTopicAdmin,
     TopicCategoryFilter,
-    UserAddressAdmin,
+    UserSubscriptionAdmin,
+)
+from user.admin.user import (
+    AddressCountFilter,
+    SocialMediaFilter,
+    SubscriptionCountFilter,
     UserAddressInline,
     UserAdmin,
     UserStatusFilter,
-    UserSubscriptionAdmin,
     UserSubscriptionInline,
 )
 from user.factories import (
@@ -790,7 +792,9 @@ class TestUserSubscriptionAdmin:
             status=UserSubscription.SubscriptionStatus.UNSUBSCRIBED,
         )
 
-        with patch("user.admin.dispatch_confirmation") as mock_dispatch:
+        with patch(
+            "user.admin.subscription.dispatch_confirmation"
+        ) as mock_dispatch:
             admin.resend_confirmation(
                 admin_request,
                 UserSubscription.objects.filter(
@@ -931,7 +935,9 @@ class TestSubscriptionActionsFromTheChangelist:
             confirmation_token="old-token",
         )
 
-        with patch("user.admin.dispatch_confirmation") as mock_dispatch:
+        with patch(
+            "user.admin.subscription.dispatch_confirmation"
+        ) as mock_dispatch:
             response = self._run(staff_client, "resend_confirmation", pending)
 
         assert response.status_code == 302

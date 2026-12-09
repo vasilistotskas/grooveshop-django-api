@@ -30,7 +30,7 @@ from django.utils import timezone, translation
 
 from core import celery_app
 from meili.tasks import sync_meilisearch_indexes
-from tenant.admin import TenantAdmin
+from tenant.admin.tenant import TenantAdmin
 from tenant.celery import TenantTask, _store_lock_key
 from tenant.lifecycle import DestroyRefused, activate_tenant, destroy_tenant
 from tenant.models import Tenant

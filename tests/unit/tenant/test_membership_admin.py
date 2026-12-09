@@ -18,7 +18,10 @@ from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils.translation import gettext
 
-from tenant.admin import StoreTeamMemberForm, UserTenantMembershipAdmin
+from tenant.admin.membership import (
+    StoreTeamMemberForm,
+    UserTenantMembershipAdmin,
+)
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
 from tests.utils.staff import store_tenant
@@ -39,7 +42,9 @@ def _admin():
 
 
 def _form(data, tenant):
-    with mock.patch("tenant.admin.bound_tenant", return_value=tenant):
+    with mock.patch(
+        "tenant.admin.membership.bound_tenant", return_value=tenant
+    ):
         form = StoreTeamMemberForm(data)
         form.is_valid()
     return form
@@ -150,14 +155,16 @@ class TestFormSelectionByHost:
 
     def test_a_store_host_gets_the_email_form(self, tenant):
         with mock.patch(
-            "tenant.admin.self_service_tenant", return_value=tenant
+            "tenant.admin.membership.self_service_tenant", return_value=tenant
         ):
             form = _admin().get_form(self._request(), None)
 
         assert issubclass(form, StoreTeamMemberForm)
 
     def test_the_platform_host_keeps_the_account_chooser(self):
-        with mock.patch("tenant.admin.self_service_tenant", return_value=None):
+        with mock.patch(
+            "tenant.admin.membership.self_service_tenant", return_value=None
+        ):
             form = _admin().get_form(self._request(), None)
 
         assert not issubclass(form, StoreTeamMemberForm)
@@ -166,7 +173,7 @@ class TestFormSelectionByHost:
 
     def test_a_store_host_lists_neither_stores_nor_a_search_box(self):
         with mock.patch(
-            "tenant.admin.self_service_tenant", return_value=object()
+            "tenant.admin.membership.self_service_tenant", return_value=object()
         ):
             request = self._request()
             columns = _admin().get_list_display(request)
@@ -178,7 +185,9 @@ class TestFormSelectionByHost:
         assert search == []
 
     def test_the_platform_host_keeps_all_of_them(self):
-        with mock.patch("tenant.admin.self_service_tenant", return_value=None):
+        with mock.patch(
+            "tenant.admin.membership.self_service_tenant", return_value=None
+        ):
             request = self._request()
             columns = _admin().get_list_display(request)
             filters = _admin().get_list_filter(request)
@@ -190,7 +199,7 @@ class TestFormSelectionByHost:
 
     def test_an_existing_member_is_shown_not_chosen(self):
         with mock.patch(
-            "tenant.admin.self_service_tenant", return_value=object()
+            "tenant.admin.membership.self_service_tenant", return_value=object()
         ):
             request = self._request()
             fields = _admin().get_fields(request, object())

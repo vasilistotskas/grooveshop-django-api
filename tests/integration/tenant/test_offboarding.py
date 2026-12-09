@@ -31,7 +31,7 @@ from django.utils import timezone
 from meili._client import Client as MeiliWrapper
 from meili._settings import _MeiliSettings
 from tenant import offboarding
-from tenant.admin import TenantAdmin
+from tenant.admin.tenant import TenantAdmin
 from tenant.lifecycle import destroy_tenant
 from tenant.models import Tenant, TenantArchive
 from tenant.tasks import purge_expired_tenant_archives

@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
 from contextlib import ExitStack, contextmanager
 from unittest.mock import MagicMock, patch
 
@@ -586,19 +585,45 @@ class TestALockerTheCatalogueDoesNotHoldYet:
         self, locker_checkout, resync, settings, caplog
     ):
         settings.PICKUP_POINT_RESYNC_TIMEOUT_SECONDS = 1
-        resync.side_effect = lambda **_kw: time.sleep(2) or []
+        # The resync runs until the test lets it go, so "the request did
+        # not wait for it" is a fact to check, not a race against a clock
+        # (a busy CI runner took longer than any fixed margin).
+        let_go = threading.Event()
+        finished = threading.Event()
 
-        started = time.monotonic()
-        with caplog.at_level(logging.WARNING, logger="shipping.services"):
-            response = _post_locker_order(
-                locker_checkout, boxnow_locker_id="77"
-            )
+        def stuck_resync(**_kw):
+            let_go.wait(timeout=30)
+            finished.set()
+            return []
+
+        resync.side_effect = stuck_resync
+        # The deadline itself: the request waits on the resync thread for
+        # the configured time, and only for that.
+        joins: list[tuple[str, float | None]] = []
+        real_join = threading.Thread.join
+
+        def recorded_join(thread, timeout=None):
+            joins.append((thread.name, timeout))
+            return real_join(thread, timeout)
+
+        try:
+            with (
+                caplog.at_level(logging.WARNING, logger="shipping.services"),
+                patch.object(threading.Thread, "join", recorded_join),
+            ):
+                response = _post_locker_order(
+                    locker_checkout, boxnow_locker_id="77"
+                )
+            answered_while_running = not finished.is_set()
+        finally:
+            let_go.set()
 
         assert response.status_code == 400, response.content
         assert response.json()["fields"]["boxnowLockerId"][0]["code"] == (
             "pickup_point_unknown"
         )
-        assert time.monotonic() - started < 2
+        assert answered_while_running
+        assert ("pickup-point-resync", 1) in joins
         assert "did not finish within 1 s" in caplog.text
 
     def test_a_malformed_id_never_starts_a_resync(

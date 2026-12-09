@@ -29,6 +29,7 @@ from order.models.history import OrderHistory
 from order.models.order import (
     AMOUNT_MISMATCH_FLAG,
     MISMATCH_ALERTED_PAYMENTS_KEY,
+    PAYMENTS_AFTER_CANCEL_KEY,
     UNBOOKED_PAYMENTS_KEY,
     Order,
 )
@@ -97,11 +98,12 @@ class PaymentReviewService:
         The money is recorded as received (``mark_as_paid``), which is
         what lets ``refund_order`` act on the order — it refuses one that
         ``is_paid`` says is unpaid. The order stays CANCELED and no courier
-        shipment is dispatched (G0281). ``metadata["payment_after_cancel"]``
-        is the reconciliation record, an ERROR log the monitored channel,
+        shipment is dispatched (G0281). ``metadata[PAYMENTS_AFTER_CANCEL_KEY]``
+        is the reconciliation record, one entry per charge, an ERROR log the monitored channel,
         an ops email (after the commit) the prompt, and an ``OrderHistory`` note the trace on
-        the order page. Idempotent per ``payment_id``: a redelivered event
-        neither re-books nor re-alerts.
+        the order page. Idempotent per ``payment_id``, for every charge
+        recorded after the cancel: a redelivered event, even one older than
+        the latest such charge, neither re-books nor re-alerts.
 
         The ops email is not sent here: the handler's transaction holds the
         cart and order row locks, and a rollback after a send would undo the
@@ -113,23 +115,28 @@ class PaymentReviewService:
         Called with the order row locked by the payment handler.
         """
 
-        recorded = (order.metadata or {}).get("payment_after_cancel") or {}
-        if recorded.get("payment_id") == payment_id:
+        recorded = (order.metadata or {}).get(PAYMENTS_AFTER_CANCEL_KEY, [])
+        if any(entry["payment_id"] == payment_id for entry in recorded):
             logger.info(
                 "Payment %s for CANCELED order %s already recorded",
                 payment_id,
                 order.id,
             )
+            # What the caller stamped (a webhook's processed mark) is kept,
+            # as on the settled-payment duplicate path; nothing is booked.
+            order.save(update_fields=["metadata"])
             return
 
         order.mark_as_paid(payment_id=payment_id, payment_method=payment_method)
         if not order.metadata:
             order.metadata = {}
-        order.metadata["payment_after_cancel"] = {
-            "payment_id": payment_id,
-            "payment_method": payment_method,
-            "recorded_at": timezone.now().isoformat(),
-        }
+        order.metadata.setdefault(PAYMENTS_AFTER_CANCEL_KEY, []).append(
+            {
+                "payment_id": payment_id,
+                "payment_method": payment_method,
+                "recorded_at": timezone.now().isoformat(),
+            }
+        )
         order.save(update_fields=["metadata"])
         logger.error(
             "Payment %s (%s) received for CANCELED order %s — manual refund "
@@ -334,8 +341,8 @@ class PaymentReviewService:
         a settlement. Copies of the task send once: the mail pipeline keys
         the delivery on the task id (``emails.log.delivering``) and skips one
         its ``EmailLog`` row says was sent. A second dispatch for the same
-        payment never happens: the settlement committed
-        ``metadata["payment_after_cancel"]``, which a redelivery finds.
+        payment never happens: the settlement committed the payment in
+        ``metadata[PAYMENTS_AFTER_CANCEL_KEY]``, which a redelivery finds.
         """
         send.send_email(
             "ops.payment_after_cancel",

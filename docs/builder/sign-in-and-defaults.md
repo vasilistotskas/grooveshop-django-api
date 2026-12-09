@@ -108,7 +108,11 @@ anything; it then stores each photograph in the store's media library with its
 alt text, writes the asset's id into the placeholders, and calls
 `seeding.seed_with_content`, which releases all documents in ONE release (note
 "Demo content"). A staging refresh restores production first, so there it
-never overwrites the demo pages the editor keeps. Unlike the defaults, this
+never overwrites the demo pages the editor keeps. It holds every document row
+(in key order) before it checks that the store is untouched, so an editor's
+save in flight either lands first and the seed writes nothing, or waits and is
+then refused by its revision check; a document it does not hold it inserts,
+never adopts. Unlike the defaults, this
 content names the store's records, so every document is validated against the
 store's catalogue, references included, like a publish. The library images are
 stored BEFORE the release, and stored assets are found again by content hash,

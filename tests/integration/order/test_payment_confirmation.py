@@ -227,8 +227,8 @@ class TestPaymentConfirmationActualTransition:
         order.refresh_from_db()
         assert order.status == OrderStatus.CANCELED
         assert order.payment_status == PaymentStatus.COMPLETED
-        assert "payment_after_cancel" in (order.metadata or {})
-        assert order.metadata["payment_after_cancel"]["payment_id"] == (
+        assert "payments_after_cancel" in (order.metadata or {})
+        assert order.metadata["payments_after_cancel"][-1]["payment_id"] == (
             payment_id
         )
 

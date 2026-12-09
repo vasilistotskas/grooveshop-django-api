@@ -25,6 +25,7 @@ from djstripe.models import Event
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models.history import OrderHistory
+from order.payments.payment_review import PaymentReviewService
 from order.payments.service import PaymentSettlementService
 from order.payments.viva_settlement import handle_payment_created
 from order.tasks.email import alert_payment_after_cancel_task
@@ -103,7 +104,7 @@ class TestVivaChargeOnACanceledOrder:
         assert order.payment_status == PaymentStatus.COMPLETED
         assert order.payment_id == "viva_txn_9"
         assert order.payment_method == "viva_wallet"
-        record = order.metadata["payment_after_cancel"]
+        [record] = order.metadata["payments_after_cancel"]
         assert record["payment_id"] == "viva_txn_9"
         assert record["payment_method"] == "viva_wallet"
         assert order.metadata["viva_transaction_id"] == "viva_txn_9"
@@ -137,6 +138,45 @@ class TestVivaChargeOnACanceledOrder:
 
         alert.assert_called_once()
 
+    def test_an_earlier_charge_redelivered_after_a_later_one_is_not_booked_again(
+        self,
+    ):
+        """Two charges on one canceled order (a second payment link, a retry):
+        the first one's redelivery, after the second, books nothing, notes
+        nothing and pages nobody, and the order keeps the latest payment
+        and what the caller stamped."""
+        order = _canceled_order(metadata={})
+
+        with patch("order.signals.handlers.dispatch_on_commit") as queued:
+            for delivery, payment_id in enumerate(("txn_a", "txn_b", "txn_a")):
+                order.refresh_from_db()
+                # A caller stamps its own mark, one per delivery, before it
+                # settles.
+                order.metadata[f"webhook_processed_{delivery}"] = True
+                PaymentReviewService.record_payment_after_cancel(
+                    order, payment_id=payment_id, payment_method="viva_wallet"
+                )
+
+        order.refresh_from_db()
+        # The redelivery's own mark, stamped on the early-return path.
+        assert order.metadata["webhook_processed_2"] is True
+        assert order.payment_id == "txn_b"
+        assert [
+            entry["payment_id"]
+            for entry in order.metadata["payments_after_cancel"]
+        ] == ["txn_a", "txn_b"]
+        assert sorted(
+            n.split()[1]
+            for n in _notes(order)
+            if "after the order was canceled" in n
+        ) == ["txn_a", "txn_b"]
+        assert [
+            c.kwargs["kwargs"]["payment_id"] for c in queued.call_args_list
+        ] == [
+            "txn_a",
+            "txn_b",
+        ]
+
     def test_a_refunded_canceled_order_still_ignores_a_stale_success(self):
         """The money already went back: a late success event is stale and
         must not flip the order to paid or page anybody."""
@@ -157,7 +197,7 @@ class TestVivaChargeOnACanceledOrder:
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.REFUNDED
-        assert "payment_after_cancel" not in order.metadata
+        assert "payments_after_cancel" not in order.metadata
         alert.assert_not_called()
 
 
@@ -180,7 +220,7 @@ class TestStripeChargeOnACanceledOrder:
         order.refresh_from_db()
         assert order.status == OrderStatus.CANCELED
         assert order.payment_status == PaymentStatus.COMPLETED
-        assert order.metadata["payment_after_cancel"]["payment_id"] == (
+        assert order.metadata["payments_after_cancel"][-1]["payment_id"] == (
             "pi_after_cancel"
         )
         alert.assert_called_once()
@@ -212,7 +252,7 @@ class TestStripeChargeOnACanceledOrder:
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.COMPLETED
-        assert order.metadata["payment_after_cancel"]["payment_id"] == (
+        assert order.metadata["payments_after_cancel"][-1]["payment_id"] == (
             "pi_cs_after_cancel"
         )
         assert order.metadata[f"webhook_processed_evt_cs_{order.id}"] is True

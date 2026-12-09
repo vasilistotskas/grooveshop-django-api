@@ -209,6 +209,19 @@ def seed_with_content(seeds: list[Seed], *, note: str) -> BuilderRelease | None:
     catalogue = current_catalogue()
     with transaction.atomic():
         lock_release_sequence()
+        # ``save_draft`` takes the document's row lock, not the release lock:
+        # hold every document row, in key order like every lock on several
+        # documents, so an editor's save either committed before the check
+        # below sees it or waits for this release and then fails its
+        # revision check. A document created meanwhile is never adopted:
+        # the seed inserts what it does not hold, and the unique key refuses
+        # the second insert.
+        held = {
+            document.key: document
+            for document in BuilderDocument.objects.all_with_deleted()
+            .select_for_update()
+            .order_by("key")
+        }
         base = _untouched_defaults()
         if base is None:
             return None
@@ -229,8 +242,8 @@ def seed_with_content(seeds: list[Seed], *, note: str) -> BuilderRelease | None:
         for seed in seeds:
             kind = kind_of_key(seed.key)
             assert kind is not None, seed.key
-            document, _ = BuilderDocument.objects.get_or_create(
-                key=seed.key, defaults={"kind": kind, "draft_revision": 0}
+            document = held.get(seed.key) or BuilderDocument(
+                key=seed.key, kind=kind, draft_revision=0
             )
             document.draft = checked[seed.key].data
             document.draft_i18n = checked[seed.key].i18n

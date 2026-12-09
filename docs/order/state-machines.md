@@ -143,10 +143,13 @@ COMPLETED until the refund moves it to REFUNDED.
 **`CANCELED → COMPLETED` on a CANCELED order.** Checked **before** the
 settled-state guard (`PaymentReviewService.is_payment_after_cancel`), because a
 canceled order always carries a settled payment and behind the guard the charge
-was dropped with a WARNING. Books the money (`mark_as_paid`), records
-`metadata["payment_after_cancel"]`, logs ERROR, notes the order and sends the signal
+was dropped with a WARNING. Books the money (`mark_as_paid`), appends the
+charge to `metadata[PAYMENTS_AFTER_CANCEL_KEY]` (one entry per charge: an order
+can take several), logs ERROR, notes the order and sends the signal
 `payment_after_cancel_recorded`, whose receiver queues the ops email after the
-settlement commits (see [§4.1 of payments](payments.md)); the order stays CANCELED and nothing ships. Idempotent per payment id. A
+settlement commits (see [§4.1 of payments](payments.md)); the order stays
+CANCELED and nothing ships. Idempotent per payment id, for every charge recorded
+after the cancel, an earlier one redelivered after a later one included. A
 REFUNDED / PARTIALLY_REFUNDED canceled order still ignores a stale success.
 
 `Order.clean()` refuses a COMPLETED payment with `amount_due` 0.00

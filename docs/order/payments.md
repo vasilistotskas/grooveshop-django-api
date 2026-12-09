@@ -180,7 +180,7 @@ it books nothing and calls `PaymentReviewService.report_payment_without_order`.
   was lost) send once through the mail pipeline's delivery record
   (`emails.log.delivering`, which keys the delivery on the task id and skips
   one its `EmailLog` row says was sent), and the settlement's own marker
-  (`metadata["payment_after_cancel"]`, `MISMATCH_ALERTED_PAYMENTS_KEY`),
+  (`PAYMENTS_AFTER_CANCEL_KEY`, `MISMATCH_ALERTED_PAYMENTS_KEY`: every payment, not only the latest),
   committed with it, stops a second dispatch for the same payment, so a
   transient mail error is retried and a worker killed mid-send loses nothing.
   A mismatch's amounts travel as JSON

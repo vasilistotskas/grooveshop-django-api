@@ -805,12 +805,10 @@ class ShippingService:
         order_value = OrderQuoteService.threshold_value(
             OrderQuoteService.items_subtotal(lines), promotion.discount_total
         )
+        parcel_items, _weight_grams = OrderQuoteService.parcel(lines, promotion)
         price = cls.cheapest_delivery(
             country_code,
-            items=[
-                *((line.product, line.quantity) for line in lines),
-                *gift_pairs(promotion),
-            ],
+            items=list(parcel_items),
             order_value=order_value,
             free=promotion.free_shipping,
         )

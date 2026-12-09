@@ -359,7 +359,7 @@ class OrderQuoteService:
         lines = cls.priced_lines(items, promotion)
         items_subtotal = cls.items_subtotal(lines)
         currency = items_subtotal.currency
-        parcel_items, weight_grams = cls._parcel(lines, promotion)
+        parcel_items, weight_grams = cls.parcel(lines, promotion)
         threshold_value = cls.threshold_value(
             items_subtotal, promotion.discount_total
         )
@@ -579,7 +579,7 @@ class OrderQuoteService:
         ).hexdigest()
 
     @staticmethod
-    def _parcel(lines: Iterable[QuoteLine], promotion: CartDiscountResult):
+    def parcel(lines: Iterable[QuoteLine], promotion: CartDiscountResult):
         """What ships and what it weighs: the cart's lines and the gifts
         the promotions add. Gifts ride in the parcel, so they count for
         the weight bracket, the weight cap and the carrier's parcel size.
@@ -660,7 +660,7 @@ class OrderQuoteService:
         promotion = PromotionEngine.evaluate(
             cart, user=user, email=email, items=items
         )
-        _parcel_items, weight_grams = cls._parcel(
+        _parcel_items, weight_grams = cls.parcel(
             cls.priced_lines(items, promotion), promotion
         )
         kind, provider_code = cls._carrier(

@@ -1,3 +1,7 @@
+from shipping.serializers.cart_estimate import (
+    CartShippingEstimateSerializer,
+    CartShippingSerializer,
+)
 from shipping.serializers.free_shipping_info import (
     FreeShippingInfoQuerySerializer,
     FreeShippingInfoSerializer,
@@ -15,6 +19,8 @@ from shipping.serializers.product_estimate import (
 from shipping.serializers.provider import ShippingProviderSerializer
 
 __all__ = [
+    "CartShippingEstimateSerializer",
+    "CartShippingSerializer",
     "FreeShippingInfoQuerySerializer",
     "FreeShippingInfoSerializer",
     "FreeShippingProviderEntrySerializer",

@@ -3,6 +3,55 @@
 
 
 
+## v3.294.1 (2026-12-09)
+
+### Bug fixes
+
+* fix(order,builder): keep every after-cancel charge; hold the seed's documents before its check (#998) ([`b48884d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b48884d52a755aee9d8bfae301e042f0ed66180f))
+
+* fix(order,builder): keep every after-cancel charge; hold the seed's documents before its check
+
+Order (#968): an order canceled and then charged twice kept only the
+latest charge's marker, so a redelivery of the earlier one re-booked it,
+moved the order's payment id back, noted it again and mailed staff again.
+Every charge is now kept in PAYMENTS_AFTER_CANCEL_KEY and a redelivery of
+any of them is recognised. No stored marker exists on any environment.
+
+Builder (#980): seed_with_content checked that the store was untouched
+under the release lock, but save_draft takes only the document's row
+lock, so an editor's save in flight was overwritten and published. The
+seed now holds every document row, in key order, before its check, and
+inserts the documents it does not hold instead of adopting one created
+meanwhile.
+
+Closes #968
+Closes #980 ([`b48884d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b48884d52a755aee9d8bfae301e042f0ed66180f))
+
+* fix(order): keep the caller's metadata when an after-cancel charge repeats
+
+Review of #998: the new early return for an earlier charge dropped what
+the caller stamped (a webhook's processed mark); it is now saved, as on
+the settled-payment duplicate path. The pickup resync test checks the
+deadline again, by the timeout the resync thread is joined with, and the
+state-machines doc limits the idempotency claim to charges recorded
+after the cancel. ([`b48884d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b48884d52a755aee9d8bfae301e042f0ed66180f))
+
+### Testing
+
+* test(order): the pickup resync deadline test checks the request did not wait, not a clock
+
+It gave the whole order request 1 s beside a 1 s timeout and failed on a
+busy CI runner (2.5 s). The resync now runs until the test lets it go,
+so the assertion is that the request answered while it still ran.
+Also wraps a long state-machines paragraph the doc check refused. ([`b48884d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b48884d52a755aee9d8bfae301e042f0ed66180f))
+
+* test(order): the repeated after-cancel charge's own mark proves its save
+
+Independent review of #998: the test stamped the same key the first
+delivery had already saved, so it passed without the early-return save.
+Each delivery now stamps its own mark, and the docstring matches the doc:
+idempotent for every charge recorded after the cancel. ([`b48884d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b48884d52a755aee9d8bfae301e042f0ed66180f))
+
 ## v3.294.0 (2026-12-09)
 
 ### Bug fixes

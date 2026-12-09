@@ -4,7 +4,11 @@ like a publish, and never over anything an editor did."""
 
 from __future__ import annotations
 
+import threading
+
 import pytest
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 from builder import seeding
 from builder.errors import DocumentInvalid
@@ -12,6 +16,12 @@ from builder.models import BuilderDocument, BuilderReference, BuilderRelease
 from builder.services import drafts
 from product.factories.product import ProductFactory
 from tests.utils.builder import document, hero, section
+from tests.utils.sql_locks import (
+    document_lock_statements,
+    first_lock_position,
+    in_key_order,
+)
+from tests.utils.staff import bind_store_tenant
 
 HOME = "template:home"
 ABOUT = "page:about"
@@ -198,3 +208,84 @@ class TestSeedWithContent:
 
         assert release is not None
         assert set(release.versions) == {HOME, ABOUT}
+
+
+@pytest.mark.django_db
+def test_it_holds_every_document_before_it_checks_the_store(
+    tenant, catalogue, features_on
+):
+    """The untouched check reads every document, so every document row is
+    held, in key order, before that check runs."""
+    seeding.seed_store()
+
+    with CaptureQueriesContext(connection) as queries:
+        assert seeding.seed_with_content([_about()], note=NOTE) is not None
+
+    locks = document_lock_statements(queries.captured_queries)
+    assert locks
+    assert all(in_key_order(sql) for sql in locks), locks
+    first_release_read = next(
+        position
+        for position, query in enumerate(queries.captured_queries)
+        if 'FROM "builder_builderrelease"' in query["sql"]
+    )
+    held_at = first_lock_position(
+        queries.captured_queries, "builder_builderdocument"
+    )
+    assert held_at is not None
+    assert held_at < first_release_read
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_editors_save_in_flight_is_never_overwritten(
+    tenant, catalogue, features_on, admin
+):
+    """Real commits on real connections: an editor's save holds the home
+    document while the seed runs. The seed waits for it, then finds a
+    touched store and writes nothing; the editor's draft stays. Each thread
+    has its own connection, so each binds the store, as a request would."""
+    seeding.seed_store()
+    saved = threading.Event()
+    commit = threading.Event()
+    outcome: dict[str, object] = {}
+
+    def editor() -> None:
+        bind_store_tenant(tenant)
+        try:
+            with transaction.atomic():
+                drafts.save_draft(
+                    admin,
+                    key=HOME,
+                    draft=document(("a", hero(title="Mine"))),
+                    i18n={},
+                    expected_revision=1,
+                )
+                saved.set()
+                commit.wait(timeout=10)
+        finally:
+            connection.close()
+
+    def seed() -> None:
+        bind_store_tenant(tenant)
+        try:
+            outcome["release"] = seeding.seed_with_content(
+                [_seed(HOME, document(("a", hero(title="Seeded"))))], note=NOTE
+            )
+        finally:
+            connection.close()
+
+    editing = threading.Thread(target=editor)
+    editing.start()
+    assert saved.wait(timeout=10)
+    seeding_thread = threading.Thread(target=seed)
+    seeding_thread.start()
+    seeding_thread.join(timeout=1)
+    assert seeding_thread.is_alive(), "the seed did not wait for the editor"
+    commit.set()
+    editing.join(timeout=10)
+    seeding_thread.join(timeout=10)
+
+    assert outcome["release"] is None
+    home = BuilderDocument.objects.get(key=HOME)
+    assert home.draft == document(("a", hero(title="Mine")))
+    assert BuilderRelease.objects.count() == 1

@@ -710,7 +710,7 @@ class TestALatePaymentAfterTheHoldIsBookedSafely:
         order.refresh_from_db()
         assert order.status == OrderStatus.CANCELED
         assert order.payment_status == PaymentStatus.COMPLETED
-        assert order.metadata["payment_after_cancel"]["payment_id"] == (
+        assert order.metadata["payments_after_cancel"][-1]["payment_id"] == (
             "viva_txn_late"
         )
         alert.assert_called_once()

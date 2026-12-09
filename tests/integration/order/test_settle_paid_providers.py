@@ -191,7 +191,7 @@ class TestTheSameOutcomeForEveryProvider:
 
         order.refresh_from_db()
         assert order.status == OrderStatus.CANCELED
-        assert order.metadata["payment_after_cancel"]["payment_id"] == (
+        assert order.metadata["payments_after_cancel"][-1]["payment_id"] == (
             PAYMENT_ID
         )
         dispatch.assert_not_called()

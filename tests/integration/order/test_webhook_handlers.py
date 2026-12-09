@@ -929,5 +929,5 @@ class TestHandleStripeCheckoutCompleted:
         # never shipped.
         assert order.payment_status == PaymentStatus.COMPLETED
         assert order.status == OrderStatus.CANCELED
-        assert "payment_after_cancel" in order.metadata
+        assert "payments_after_cancel" in order.metadata
         mock_dispatch.assert_not_called()

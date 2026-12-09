@@ -260,7 +260,7 @@ class TestEverySenderUsesItsSwitch:
         assert mail.outbox == []
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.COMPLETED
-        assert order.metadata["payment_after_cancel"]["payment_id"] == (
+        assert order.metadata["payments_after_cancel"][-1]["payment_id"] == (
             "pi_late"
         )
 

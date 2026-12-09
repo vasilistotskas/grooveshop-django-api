@@ -77,6 +77,13 @@ UNBOOKED_PAYMENTS_KEY = "unbooked_payment_ids"
 # is told from news by this list.
 MISMATCH_ALERTED_PAYMENTS_KEY = "payment_mismatch_alerted_ids"
 
+# ``Order.metadata`` key holding every charge booked on the order after it
+# was canceled (``PaymentReviewService.record_payment_after_cancel``), each
+# with its method and time: one order can take several (a second payment
+# link, a retry on another method), and a redelivered event for any of
+# them is told from a new charge by this list.
+PAYMENTS_AFTER_CANCEL_KEY = "payments_after_cancel"
+
 # Prefix of the ``Order.metadata`` key that claims a status-update email.
 # Lives here for the same reason: the email task claims it
 # (``order.tasks``) and ``CheckoutService`` stamps it ahead of a transition

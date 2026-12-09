@@ -3,6 +3,30 @@
 
 
 
+## v3.293.1 (2026-12-09)
+
+### Refactoring
+
+* refactor(shipping_acs): split the ACS service into one class per concern (#995) ([`751d64e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/751d64ea94054e19c96bf252a69bc38ed11ee10b))
+
+* refactor(shipping_acs): split the ACS service into one class per concern
+
+AcsService becomes the package shipping_acs/services/: common,
+mint_claims (AcsMintClaims), unrecognised (AcsUnrecognisedVouchers),
+order_status (AcsOrderStatus), minting (AcsVoucherMinting),
+voucher_repairs (AcsVoucherRepairs), pickup_lists (AcsPickupLists),
+tracking (AcsTracking), stations (AcsStations), documents (AcsDocuments)
+and cod (AcsCod). Every caller and test calls the class that owns the
+method; the client, mail, cache and dispatch seams are reached through
+their modules. The service's three test modules become the test
+packages services/, voucher_hold/ and voucher_request_unknown/.
+
+Part of #976. ([`751d64e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/751d64ea94054e19c96bf252a69bc38ed11ee10b))
+
+### Testing
+
+* test(order): keep voucher minting out of the live-price checkout tests ([`751d64e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/751d64ea94054e19c96bf252a69bc38ed11ee10b))
+
 ## v3.293.0 (2026-12-08)
 
 ### Features

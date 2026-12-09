@@ -148,8 +148,8 @@ charge to `metadata[PAYMENTS_AFTER_CANCEL_KEY]` (one entry per charge: an order
 can take several), logs ERROR, notes the order and sends the signal
 `payment_after_cancel_recorded`, whose receiver queues the ops email after the
 settlement commits (see [§4.1 of payments](payments.md)); the order stays
-CANCELED and nothing ships. Idempotent per payment id, for every charge on the
-order, an earlier one redelivered after a later one included. A
+CANCELED and nothing ships. Idempotent per payment id, for every charge recorded
+after the cancel, an earlier one redelivered after a later one included. A
 REFUNDED / PARTIALLY_REFUNDED canceled order still ignores a stale success.
 
 `Order.clean()` refuses a COMPLETED payment with `amount_due` 0.00

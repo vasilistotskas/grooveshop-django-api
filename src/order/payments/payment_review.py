@@ -122,6 +122,9 @@ class PaymentReviewService:
                 payment_id,
                 order.id,
             )
+            # What the caller stamped (a webhook's processed mark) is kept,
+            # as on the settled-payment duplicate path; nothing is booked.
+            order.save(update_fields=["metadata"])
             return
 
         order.mark_as_paid(payment_id=payment_id, payment_method=payment_method)

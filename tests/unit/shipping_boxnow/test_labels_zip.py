@@ -1,7 +1,7 @@
 """The "Download voucher PDFs (zip)" changelist action.
 
 ``BoxNowService.fetch_labels_zip`` builds the archive, the way
-``AcsService.fetch_labels_pdf`` merges the ACS labels; the admin action
+``AcsDocuments.fetch_labels_pdf`` merges the ACS labels; the admin action
 only reports the outcome and returns the download.
 """
 

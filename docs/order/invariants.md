@@ -92,8 +92,9 @@ These invariants need more than a table row. Each ends with its anchor.
 - ACS COD numeric fields use Greek-locale (comma decimal). ACS reads a dot as
   the thousands separator: `47.01` is taken as 4701 and refused by the 1500 €
   cash cap, and a weight of `0.5` prints as 5 kg and is billed as such
-  (`_kg_from_grams` and the `Cod_Ammount` line of
-  `_build_create_voucher_params` in `src/shipping_acs/services.py`)
+  (`kg_from_grams` in `src/shipping_acs/services/common.py` and the
+  `Cod_Ammount` line of `_build_create_voucher_params` in
+  `src/shipping_acs/services/minting.py`)
   - Anchor: commits `61dd09854` (2026-04-29, the amount) and `ffe1718e4`
     (2026-04-30, the weight)
 - The default cache fails open on a Redis outage (reads miss, writes no-op —

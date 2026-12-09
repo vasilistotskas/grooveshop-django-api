@@ -15,7 +15,7 @@ from django.db import connection
 from django.utils import timezone
 
 from order.enum.status import OrderStatus
-from shipping_acs import services
+from shipping_acs import client as acs_client
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError, AcsOutcomeUnknownError
 from shipping_acs.factories import AcsShipmentFactory
@@ -24,7 +24,7 @@ from shipping_acs.models.unrecognised_voucher import (
     AcsUnrecognisedVoucherResolution,
     AcsUnrecognisedVoucherSource,
 )
-from shipping_acs.services import AcsService
+from shipping_acs.services.minting import AcsVoucherMinting
 from tests.utils.orders import courier_cash_order
 
 pytestmark = pytest.mark.django_db
@@ -77,12 +77,12 @@ def shipment(monkeypatch):
     _Acs.seen_by_delete = {}
     _Acs.delete_error = None
     _Acs.deleted = []
-    monkeypatch.setattr(services, "AcsClient", _Acs)
+    monkeypatch.setattr(acs_client, "AcsClient", _Acs)
     return shipment
 
 
 def _mint(shipment) -> AcsShipment:
-    AcsService.create_voucher_for_order(shipment.order)
+    AcsVoucherMinting.create_voucher_for_order(shipment.order)
     return AcsShipment.objects.get(pk=shipment.pk)
 
 

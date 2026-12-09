@@ -39,7 +39,7 @@ from shipping.emails import WebhookFailed
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
 from shipping_acs.tasks import (
     alert_unremitted_cod_payouts,
     check_stale_acs_shipments,
@@ -197,15 +197,11 @@ class TestEverySenderUsesItsSwitch:
         assert mail.outbox == []
 
     def test_unattributable_cod_payouts(self, tenant):
-        AcsService._alert_admins_unmatched_payouts(
-            skipped=1, cod_payment_date=None
-        )
+        AcsCod._alert_admins_unmatched_payouts(skipped=1, cod_payment_date=None)
         assert len(mail.outbox) == 1
 
         switch_off(tenant, "ops.unattributable_cod_payouts")
-        AcsService._alert_admins_unmatched_payouts(
-            skipped=1, cod_payment_date=None
-        )
+        AcsCod._alert_admins_unmatched_payouts(skipped=1, cod_payment_date=None)
         assert mail.outbox == []
 
     def test_shipment_rejected_keeps_the_order_note(self, tenant):

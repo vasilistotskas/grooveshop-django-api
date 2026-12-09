@@ -14,7 +14,7 @@ Rules both carriers share:
 
 - **No shipment before payment.** Every order gets its carrier row in
   `pending_creation` at checkout, but the mint choke points
-  (`AcsService.create_voucher_for_order`,
+  (`AcsVoucherMinting.create_voucher_for_order`,
   `BoxNowService.create_shipment_for_order`) raise
   `shipping.exceptions.ShipmentAwaitingPaymentError` while
   `Order.awaits_online_payment` holds — checked on the order row loaded
@@ -81,7 +81,7 @@ Rules both carriers share:
   transactions that take the same rows in opposite orders wait on each
   other until PostgreSQL aborts one (#613: an ACS poll and a staff
   cancel, reproduced with two connections). A path that touches the
-  shipment alone locks the shipment alone (`AcsService.cancel_voucher`,
+  shipment alone locks the shipment alone (`AcsVoucherRepairs.cancel_voucher`,
   `BoxNowService.cancel_shipment`) and must not write the order in that
   transaction. `tests/unit/shipping_acs/test_lock_order.py` and
   `TestEveryPathLocksTheOrderFirst` (BoxNow) fail for a path that goes
@@ -97,13 +97,13 @@ Rules both carriers share:
   Nothing retries a business error, so re-dispatching is that button.
 - **Cancelling only the ACS voucher**: the voucher detail page has
   "Cancel ACS voucher" (`AcsShipmentAdmin.cancel_voucher_only` →
-  `AcsService.cancel_voucher`, `ACS_Delete_Voucher`). The order is not
+  `AcsVoucherRepairs.cancel_voucher`, `ACS_Delete_Voucher`). The order is not
   touched; ACS refuses a voucher already on an issued pickup list and the
   refusal is shown. "Issue ACS voucher now" then mints a fresh one
   (`reset_shipment_for_remint`).
 - **Replacing an ACS voucher with a portal voucher**: the voucher detail
   page has "Replace with a portal voucher"
-  (`AcsShipmentAdmin.replace_voucher` → `AcsService.replace_voucher`). Use
+  (`AcsShipmentAdmin.replace_voucher` → `AcsVoucherRepairs.replace_voucher`). Use
   when staff shipped the parcel under a voucher created in the ACS portal
   while our unused voucher is still on no pickup list; it switches the
   shipment to the portal voucher and then deletes our unused voucher at
@@ -429,9 +429,9 @@ is the whole list:
 |---|---|---|
 | `ops.stale_shipments` | `check_stale_acs_shipments` digest, 09:00 | Dashboard "Stale ACS shipments" (`shipping_acs.attention.stale_shipment_q`) |
 | `ops.unremitted_cod` | `alert_unremitted_cod_payouts`, 03:00 | "COD cash ACS has not paid out" (`unremitted_cod_shipments`) |
-| `ops.unattributable_cod_payouts` | `AcsService._alert_admins_unmatched_payouts` | "ACS payouts matching no shipment" (`unattributed_payouts`: every payout with no shipment and no reconciliation, no time window) |
-| `ops.acs_voucher_request_unknown` | `AcsService._alert_voucher_request_unknown`, once when the state begins | "ACS voucher requests to check" (`voucher_requests_unknown`), until staff adopt or request again; plus the order note |
-| `ops.acs_unrecognised_vouchers` | `AcsService._raise_unrecognised_vouchers`, the first time ACS names each voucher | "ACS vouchers matching no order" (`unrecognised_vouchers`), until staff adopt, delete or mark it checked |
+| `ops.unattributable_cod_payouts` | `AcsCod._alert_admins_unmatched_payouts` | "ACS payouts matching no shipment" (`unattributed_payouts`: every payout with no shipment and no reconciliation, no time window) |
+| `ops.acs_voucher_request_unknown` | `AcsMintClaims._alert_voucher_request_unknown`, once when the state begins | "ACS voucher requests to check" (`voucher_requests_unknown`), until staff adopt or request again; plus the order note |
+| `ops.acs_unrecognised_vouchers` | `AcsUnrecognisedVouchers._raise_unrecognised_vouchers`, the first time ACS names each voucher | "ACS vouchers matching no order" (`unrecognised_vouchers`), until staff adopt, delete or mark it checked |
 | `ops.shipment_rejected` | `alert_admins_shipment_creation_failed` | An `OrderHistory` note on the order, written whether or not the email is on |
 | `ops.webhook_failed` | `alert_admins_webhook_processing_failed` | The ERROR log only |
 | `ops.payment_after_cancel` | `PaymentReviewService.record_payment_after_cancel` | "Canceled orders to refund" (`OrderQuerySet.refund_owed`), until refunded; plus the order note |

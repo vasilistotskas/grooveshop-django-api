@@ -184,7 +184,7 @@ class TestStaffCancels:
     def test_an_acs_outage_is_a_503(self, staff_client, error):
         shipment = AcsShipmentFactory(voucher_no="9001999001")
         with patch(
-            "shipping_acs.services.AcsService.cancel_voucher",
+            "shipping_acs.services.voucher_repairs.AcsVoucherRepairs.cancel_voucher",
             side_effect=error,
         ):
             response = staff_client.post(
@@ -273,7 +273,7 @@ class TestOrderScopedStaffCancels:
         order = _order_with("acs")
         AcsShipmentFactory(order=order, voucher_no="9001999001")
         with patch(
-            "shipping_acs.services.AcsService.cancel_voucher",
+            "shipping_acs.services.voucher_repairs.AcsVoucherRepairs.cancel_voucher",
             side_effect=error,
         ):
             response = staff_client.post(
@@ -345,7 +345,7 @@ class TestOrderScopedStaffCancels:
         order = _order_with("acs")
         AcsShipmentFactory(order=order, voucher_no="9001999001")
         with patch(
-            "shipping_acs.services.AcsService.cancel_voucher",
+            "shipping_acs.services.voucher_repairs.AcsVoucherRepairs.cancel_voucher",
             side_effect=AcsAPIError(
                 alias="ACS_Delete_Voucher",
                 error_message="Already in a pickup list.",

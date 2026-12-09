@@ -33,7 +33,7 @@ from shipping.interfaces import get_provider
 from shipping_acs import config as acs_config
 from shipping_acs.carrier import AcsCarrier
 from shipping_acs.exceptions import AcsAPIError
-from shipping_acs.services import _kg_from_grams
+from shipping_acs.services.common import kg_from_grams
 
 pytestmark = pytest.mark.django_db
 
@@ -258,9 +258,9 @@ def test_live_quote_forwards_bucketed_weight_to_acs(
     dynamic_pricing_on, pin_station_origin
 ):
     """Heavy cart → bucketed weight reaches the ACS price-calculation
-    endpoint via ``_kg_from_grams``. The voucher mint uses the SAME
+    endpoint via ``kg_from_grams``. The voucher mint uses the SAME
     helper, so quote and charge line up exactly — the assertion below
-    walks the bucket through ``_kg_from_grams`` rather than hardcoding
+    walks the bucket through ``kg_from_grams`` rather than hardcoding
     a literal so a future locale-format tweak fails one place, not two.
     """
 
@@ -278,10 +278,10 @@ def test_live_quote_forwards_bucketed_weight_to_acs(
 
     assert instance.price_calculation.called
     payload = instance.price_calculation.call_args[0][0]
-    # 3.2 kg buckets to 4 kg → whatever ``_kg_from_grams`` formats it as.
-    assert payload["Weight"] == _kg_from_grams(4000)
+    # 3.2 kg buckets to 4 kg → whatever ``kg_from_grams`` formats it as.
+    assert payload["Weight"] == kg_from_grams(4000)
     # Sanity: quote + voucher mint must NEVER diverge here.
-    assert payload["Weight"] != _kg_from_grams(3200)  # raw weight not sent
+    assert payload["Weight"] != kg_from_grams(3200)  # raw weight not sent
 
 
 def test_live_quote_floor_when_weight_omitted(
@@ -305,8 +305,8 @@ def test_live_quote_floor_when_weight_omitted(
         )
 
     payload = instance.price_calculation.call_args[0][0]
-    # 500g formatted via _kg_from_grams (Greek-locale comma-decimal).
-    assert payload["Weight"] == _kg_from_grams(500)
+    # 500g formatted via kg_from_grams (Greek-locale comma-decimal).
+    assert payload["Weight"] == kg_from_grams(500)
 
 
 def test_quote_cache_buckets_collapse_near_weights(

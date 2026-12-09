@@ -22,7 +22,8 @@ from rest_framework.views import APIView
 from core.api.permissions import StoreStaffModelPermissions
 from shipping_acs.models import AcsPickupList
 from shipping_acs.serializers import AcsPickupListSerializer
-from shipping_acs.services import AcsService
+from shipping_acs.services.documents import AcsDocuments
+from shipping_acs.services.pickup_lists import AcsPickupLists
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ class AcsPickupListIssueView(APIView):
         summary="Issue today's ACS pickup list",
         description=(
             "Admin override for the daily Celery beat task. Calls "
-            "AcsService.issue_daily_pickup_list. Returns the new "
+            "AcsPickupLists.issue_daily_pickup_list. Returns the new "
             "pickup list, or 204 when no candidate vouchers exist."
         ),
         request=None,
@@ -58,7 +59,7 @@ class AcsPickupListIssueView(APIView):
         tags=["ACS pickup lists"],
     )
     def post(self, request: Request) -> Response:
-        pickup_list = AcsService.issue_daily_pickup_list(
+        pickup_list = AcsPickupLists.issue_daily_pickup_list(
             issued_by_id=request.user.id
             if request.user.is_authenticated
             else None
@@ -109,7 +110,7 @@ class AcsPickupListManifestView(APIView):
                 code="pickup_list_not_found",
             ) from exc
 
-        pdf_bytes = AcsService.fetch_pickup_list_pdf(pickup_list)
+        pdf_bytes = AcsDocuments.fetch_pickup_list_pdf(pickup_list)
         return FileResponse(
             io.BytesIO(pdf_bytes),
             content_type="application/pdf",

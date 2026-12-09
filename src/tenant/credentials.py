@@ -440,7 +440,8 @@ def acs_credentials() -> dict[str, str]:
     The raw strings are returned unchanged — Greek billing codes (e.g.
     ``ΑΚ12345678``) are preserved as-is. The locale-decimal conversion
     required by ACS numeric fields (``Cod_Ammount``, ``Weight``) is the
-    caller's responsibility (see ``shipping_acs.services._kg_from_grams``).
+    caller's responsibility (see
+    ``shipping_acs.services.common.kg_from_grams``).
 
     Returns:
         {

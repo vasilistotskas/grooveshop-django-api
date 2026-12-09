@@ -24,7 +24,7 @@ class AcsPickupListRun(TimeStampMixinModel):
 
     ``AcsPickupList`` only exists when a manifest was issued, so "why was
     no list issued on date X" had no answer in the database. This is
-    written by ``AcsService.issue_daily_pickup_list`` on every outcome,
+    written by ``AcsPickupLists.issue_daily_pickup_list`` on every outcome,
     for the 16:30 beat task and the admin "Issue ACS pickup list now"
     action alike.
     """

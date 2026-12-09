@@ -402,7 +402,7 @@ class TestPollTasks:
         due = timezone.now() - timedelta(minutes=5)
         shipment = AcsShipmentFactory(with_voucher=True, next_poll_at=due)
         with patch(
-            "shipping_acs.services.AcsService.poll_shipment_tracking",
+            "shipping_acs.services.tracking.AcsTracking.poll_shipment_tracking",
             side_effect=error,
         ):
             result = poll_acs_tracking_one.run(shipment.id)

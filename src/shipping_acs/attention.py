@@ -142,7 +142,7 @@ def voucher_requests_waiting() -> QuerySet[AcsShipment]:
 
     Only these can adopt a voucher or request one again, and only these
     hold back deleting a voucher that matches no order: it may be theirs.
-    The others are closed by staff (``AcsService.close_voucher_request``).
+    The others are closed by staff (``AcsMintClaims.close_voucher_request``).
     """
     return voucher_requests_unknown().exclude(needs_no_voucher_q())
 
@@ -228,7 +228,7 @@ def unremitted_cod_shipments(
     reports having remitted, and writing it is what flips the order paid.
 
     The one other way out is an operator's explicit settlement,
-    ``AcsService.record_cod_received_outside_acs``: such a parcel carries
+    ``AcsCod.record_cod_received_outside_acs``: such a parcel carries
     ``cod_received_outside_acs_at`` and is excluded; no ``AcsCodPayout`` is
     ever invented for it.
     """

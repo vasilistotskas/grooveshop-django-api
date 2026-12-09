@@ -57,7 +57,7 @@ def test_shipment_label_dispatches_to_acs_adapter():
     client.force_authenticate(user=user)
 
     with patch(
-        "shipping_acs.services.AcsService.fetch_label_bytes"
+        "shipping_acs.services.documents.AcsDocuments.fetch_label_bytes"
     ) as mock_fetch:
         mock_fetch.return_value = b"%PDF-1.7 fake bytes"
         response = client.get(
@@ -100,7 +100,7 @@ def test_shipment_label_404_until_acs_mints_the_voucher():
     order = OrderFactory(user=UserAccountFactory(), num_order_items=0)
     _attach_acs_shipment(order, voucher_no=None)
 
-    with patch("shipping_acs.services.AcsClient") as acs_client:
+    with patch("shipping_acs.client.AcsClient") as acs_client:
         response = _get_label(order)
 
     _assert_no_label_yet(response)
@@ -126,7 +126,7 @@ def test_shipment_label_streams_the_acs_voucher():
     order = OrderFactory(user=UserAccountFactory(), num_order_items=0)
     shipment = _attach_acs_shipment(order, voucher_no="7227895630")
 
-    with patch("shipping_acs.services.AcsClient") as acs_client:
+    with patch("shipping_acs.client.AcsClient") as acs_client:
         acs_client.return_value.print_voucher.return_value = PDF
         response = _get_label(order)
 
@@ -179,7 +179,7 @@ def test_shipment_cancel_dispatches_to_acs_adapter_for_admin():
     client.force_authenticate(user=admin)
 
     with patch(
-        "shipping_acs.services.AcsService.cancel_voucher"
+        "shipping_acs.services.voucher_repairs.AcsVoucherRepairs.cancel_voucher"
     ) as mock_cancel:
         response = client.post(
             reverse("order-shipment-cancel", kwargs={"pk": order.id}),
@@ -327,7 +327,7 @@ def test_shipment_cancel_404_when_the_carrier_has_no_shipment():
     client = APIClient()
     client.force_authenticate(user=admin)
     with patch(
-        "shipping_acs.services.AcsService.cancel_voucher"
+        "shipping_acs.services.voucher_repairs.AcsVoucherRepairs.cancel_voucher"
     ) as mock_cancel:
         response = client.post(
             reverse("order-shipment-cancel", kwargs={"pk": order.id}),

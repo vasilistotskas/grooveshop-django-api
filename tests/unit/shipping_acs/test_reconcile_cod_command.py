@@ -52,7 +52,7 @@ def test_an_unconfigured_tenant_is_skipped_not_raised(db, capsys):
             return_value=False,
         ),
         patch(
-            "shipping_acs.services.AcsService.reconcile_cod_payouts"
+            "shipping_acs.services.cod.AcsCod.reconcile_cod_payouts"
         ) as reconcile,
     ):
         _call()
@@ -71,7 +71,7 @@ def test_a_configured_tenant_still_reconciles(db, capsys):
             return_value=True,
         ),
         patch(
-            "shipping_acs.services.AcsService.reconcile_cod_payouts",
+            "shipping_acs.services.cod.AcsCod.reconcile_cod_payouts",
             return_value={"upserted": 2, "linked": 2, "skipped": 0, "rows": 2},
         ) as reconcile,
     ):
@@ -91,7 +91,7 @@ def test_days_replays_oldest_first(db):
             return_value=True,
         ),
         patch(
-            "shipping_acs.services.AcsService.reconcile_cod_payouts",
+            "shipping_acs.services.cod.AcsCod.reconcile_cod_payouts",
             return_value={"upserted": 0, "linked": 0, "skipped": 0, "rows": 0},
         ) as reconcile,
     ):
@@ -113,7 +113,7 @@ def test_silent_is_forwarded_so_a_backfill_never_emails(db):
             return_value=True,
         ),
         patch(
-            "shipping_acs.services.AcsService.reconcile_cod_payouts",
+            "shipping_acs.services.cod.AcsCod.reconcile_cod_payouts",
             return_value={"upserted": 0, "linked": 0, "skipped": 0, "rows": 0},
         ) as reconcile,
     ):
@@ -129,7 +129,7 @@ def test_zero_days_is_rejected_before_any_api_call(db, capsys):
             return_value=True,
         ),
         patch(
-            "shipping_acs.services.AcsService.reconcile_cod_payouts"
+            "shipping_acs.services.cod.AcsCod.reconcile_cod_payouts"
         ) as reconcile,
     ):
         _call(days=0)

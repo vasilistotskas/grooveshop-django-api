@@ -304,7 +304,7 @@ and says which file holds each § number used here.
   archive `BoxNowService.fetch_labels_zip` builds: one cached
   `fetch_label_bytes` call per parcel, a shipment with no parcel left
   out, a label that fails reported and the rest still bundled (the
-  counterpart of `AcsService.fetch_labels_pdf`).
+  counterpart of `AcsDocuments.fetch_labels_pdf`).
 - **The compartment size is derived from the products' dimensions**
   (`src/shipping_boxnow/packing.py`). `Product.length` / `width` / `height`
   are nullable `Distance` fields (stored in metres, edited in cm, mm, m or

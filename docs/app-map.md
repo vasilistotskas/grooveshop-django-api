@@ -23,9 +23,8 @@ named here, and when a path named here does not exist.
 - **A module becomes a package at about 500 lines.** `services.py` turns
   into `services/` with one module per subject, and every import site
   moves in the same change (no re-export shim). The modules that are far
-  past that today (`src/shipping_acs/services.py` and
-  others) are being split by the architecture
-  programme, epic #558.
+  past that today (the `_WAITING` list of `tests/unit/test_module_size.py`)
+  are being split by the architecture programme, epic #558.
 - **Tasks live in `tasks`, receivers in `signals`.** A Celery task is
   defined in the app's `tasks` module (or package), a signal receiver in
   its `signals` module (or package), and the receivers are connected by
@@ -322,8 +321,11 @@ the cross-service view is
 - `shipping_acs/`: `AcsShipment`, `AcsPickupList`, `AcsPickupListRun`,
   `AcsCodPayout`, `AcsStation`, `AcsTrackingEvent`, `AcsApiCall`,
   `AcsVoucherHold` and `AcsUnrecognisedVoucher`; the HTTP client
-  (`src/shipping_acs/client.py`), `AcsService`
-  (`src/shipping_acs/services.py`), the tasks with their per-store
+  (`src/shipping_acs/client.py`), the service classes of
+  `src/shipping_acs/services/` (one per concern: `AcsVoucherMinting`,
+  `AcsMintClaims`, `AcsVoucherRepairs`, `AcsUnrecognisedVouchers`,
+  `AcsPickupLists`, `AcsTracking`, `AcsOrderStatus`, `AcsStations`,
+  `AcsDocuments`, `AcsCod`), the tasks with their per-store
   fan-outs and the demo shipment (`src/shipping_acs/demo.py`). Read
   `docs/order/shipping-acs.md` and `docs/acs-debugging.md`.
 - `shipping_boxnow/`: `BoxNowShipment`, `BoxNowLocker` and

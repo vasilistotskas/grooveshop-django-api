@@ -40,7 +40,7 @@ def _issue(admin, request, **patch_kwargs):
     """Run the action with the service patched, capturing messages."""
     with (
         patch(
-            "shipping_acs.services.AcsService.issue_daily_pickup_list",
+            "shipping_acs.services.pickup_lists.AcsPickupLists.issue_daily_pickup_list",
             **patch_kwargs,
         ) as mock_issue,
         patch.object(admin, "message_user") as mock_message,

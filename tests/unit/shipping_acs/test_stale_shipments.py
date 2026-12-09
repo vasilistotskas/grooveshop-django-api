@@ -19,11 +19,11 @@ import pytest
 from django.core import mail
 from django.utils import timezone
 
-from shipping_acs import services
+from shipping_acs import client as acs_client
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
-from shipping_acs.services import AcsService
+from shipping_acs.services.tracking import AcsTracking
 from shipping_acs.tasks import check_stale_acs_shipments
 from tests.utils.orders import courier_cash_order
 
@@ -186,9 +186,9 @@ class TestStaleFlagRearm:
                     }
                 ]
 
-        monkeypatch.setattr(services, "AcsClient", _MovingClient)
+        monkeypatch.setattr(acs_client, "AcsClient", _MovingClient)
 
         shipment = _stale_shipment(stale_alert_sent=True)
-        result = AcsService.poll_shipment_tracking(shipment)
+        result = AcsTracking.poll_shipment_tracking(shipment)
 
         assert result.stale_alert_sent is False

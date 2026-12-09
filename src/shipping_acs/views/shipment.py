@@ -29,7 +29,8 @@ from shipping.exceptions import CarrierUnavailableError
 from shipping_acs.exceptions import AcsAPIError
 from shipping_acs.models import AcsShipment
 from shipping_acs.serializers import AcsShipmentDetailSerializer
-from shipping_acs.services import AcsService
+from shipping_acs.services.documents import AcsDocuments
+from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ class AcsLabelView(APIView):
 
         self.check_object_permissions(request, shipment.order)
 
-        pdf_bytes = AcsService.fetch_label_bytes(shipment)
+        pdf_bytes = AcsDocuments.fetch_label_bytes(shipment)
         return FileResponse(
             io.BytesIO(pdf_bytes),
             content_type="application/pdf",
@@ -133,7 +134,7 @@ class AcsCancelView(APIView):
 
         reason: str = request.data.get("reason", "")
         try:
-            AcsService.cancel_voucher(shipment, reason=reason)
+            AcsVoucherRepairs.cancel_voucher(shipment, reason=reason)
         except CarrierUnavailableError as exc:
             # ACS gave no answer, or the work is already running here:
             # retry later, not a refusal (#650).

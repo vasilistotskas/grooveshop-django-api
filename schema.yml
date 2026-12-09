@@ -30562,7 +30562,7 @@ paths:
   /api/v1/shipping/acs/pickup-lists/issue:
     post:
       operationId: issueAcsPickupList
-      description: Admin override for the daily Celery beat task. Calls AcsService.issue_daily_pickup_list.
+      description: Admin override for the daily Celery beat task. Calls AcsPickupLists.issue_daily_pickup_list.
         Returns the new pickup list, or 204 when no candidate vouchers exist.
       summary: Issue today's ACS pickup list
       tags:

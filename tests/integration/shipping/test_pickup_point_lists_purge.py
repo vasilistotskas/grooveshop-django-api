@@ -18,10 +18,10 @@ from core.cache.invalidation import (
     connect_surface_invalidation,
     disconnect_surface_invalidation,
 )
-from shipping_acs import services
+from shipping_acs import client as acs_client
 from shipping_acs.enum.shop_kind import AcsShopKind
 from shipping_acs.factories import AcsStationFactory
-from shipping_acs.services import AcsService
+from shipping_acs.services.stations import AcsStations
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowLocker
 from shipping_boxnow.services import BoxNowService
@@ -127,9 +127,9 @@ class TestTheStationSync:
             def stations(self, **_kw):
                 return [row]
 
-        monkeypatch.setattr(services, "AcsClient", _Client)
+        monkeypatch.setattr(acs_client, "AcsClient", _Client)
         with mock.patch("core.cache.invalidation.mark_surface_stale") as mark:
-            result = AcsService.sync_stations(
+            result = AcsStations.sync_stations(
                 country="GR", kinds=(AcsShopKind.SMARTPOINT_LOCKER.value,)
             )
 

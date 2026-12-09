@@ -92,7 +92,7 @@ def test_acs_business_error_tells_staff_to_fix_the_address(
     }
 
     with (
-        patch("shipping_acs.services.AcsClient", client),
+        patch("shipping_acs.client.AcsClient", client),
         patch("shipping.alerts.send_email"),
     ):
         result = create_acs_voucher_for_order.run(order.id)

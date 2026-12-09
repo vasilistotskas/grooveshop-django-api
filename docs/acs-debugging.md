@@ -48,7 +48,7 @@ Pickup List Runs, visible to store staff): date, start time, outcome
 `blocked_unprinted_silent`, `error`), the candidate vouchers, the vouchers ACS
 named as unprinted, the candidates unprinted locally, ACS's message, the
 error, the `AcsPickupList` when one exists and who pressed the button (empty
-for the 16:30 beat task). Written by `AcsService.issue_daily_pickup_list` on
+for the 16:30 beat task). Written by `AcsPickupLists.issue_daily_pickup_list` on
 every outcome, the admin "Issue ACS pickup list now" action included. A run
 skipped because another run holds the single-flight lock writes nothing.
 

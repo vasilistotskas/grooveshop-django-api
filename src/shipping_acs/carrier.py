@@ -57,7 +57,11 @@ from shipping_acs.models import (
     AcsTrackingEvent,
 )
 from shipping_acs.serializers.shipment import AcsShipmentDetailSerializer
-from shipping_acs.services import AcsService, _kg_from_grams
+from shipping_acs.services.common import kg_from_grams
+from shipping_acs.services.documents import AcsDocuments
+from shipping_acs.services.minting import AcsVoucherMinting
+from shipping_acs.services.stations import AcsStations
+from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 from tenant import celery as tenant_celery
 lazy from shipping_acs.admin import AcsShipmentOrderInline
 
@@ -120,19 +124,19 @@ class AcsCarrier(ShippingCarrierInterface):
         payload: dict[str, Any] | None = None,
     ) -> AcsShipment:
 
-        return AcsService.create_voucher_for_order(order)
+        return AcsVoucherMinting.create_voucher_for_order(order)
 
     def cancel_shipment(self, shipment: Any, *, reason: str = "") -> None:
-        AcsService.cancel_voucher(shipment, reason=reason)
+        AcsVoucherRepairs.cancel_voucher(shipment, reason=reason)
 
     def can_cancel_shipment(self, shipment: Any) -> bool:
-        return AcsService.can_cancel_voucher(shipment)
+        return AcsVoucherRepairs.can_cancel_voucher(shipment)
 
     def has_label(self, shipment: Any) -> bool:
         return bool(shipment.voucher_no)
 
     def fetch_label_bytes(self, shipment: Any) -> bytes:
-        return AcsService.fetch_label_bytes(shipment)
+        return AcsDocuments.fetch_label_bytes(shipment)
 
     def fetch_tracking_events(self, shipment: Any) -> list[dict[str, Any]]:
         # Polling-only — caller dispatches via the Celery task.
@@ -171,7 +175,7 @@ class AcsCarrier(ShippingCarrierInterface):
     def refresh_pickup_points(self, *, country_code: str) -> None:
         """``sync_acs_stations`` for the order's country, now: ACS lists
         its stations per country and kind, with no lookup of one by id."""
-        AcsService.sync_stations(country=country_code)
+        AcsStations.sync_stations(country=country_code)
 
     def address_of_pickup_point(
         self, location: Mapping[str, str]
@@ -799,7 +803,7 @@ class AcsCarrier(ShippingCarrierInterface):
         ACS rejects PREPAID calls with "Μη αποδεκτή τιμή χρέωσης
         μεταφορικών". What the courier collects at the door depends on
         the pay-way: COD pay-ways sync ``cod_amount`` to the order
-        total at mint time (see ``AcsService.create_voucher_for_order``);
+        total at mint time (see ``AcsVoucherMinting.create_voucher_for_order``);
         online pay-ways (Viva, Stripe) leave it at 0 so the voucher
         mints but nothing is collected on delivery.
 
@@ -1086,11 +1090,11 @@ class AcsCarrier(ShippingCarrierInterface):
                     "Acs_Station_Origin": origin,
                     "Acs_Station_Destination": destination,
                     # ACS reads numeric strings with the Greek locale
-                    # (comma-decimal). ``_kg_from_grams`` returns the
+                    # (comma-decimal). ``kg_from_grams`` returns the
                     # already-formatted ``"0,5"`` / ``"2,5"`` string —
                     # use the same helper that the voucher mint uses
                     # so the quote and the charge match exactly.
-                    "Weight": _kg_from_grams(bucketed_grams),
+                    "Weight": kg_from_grams(bucketed_grams),
                     "Charge_Type": 2,
                     "Pickup_Date": timezone.localdate().isoformat(),
                 }

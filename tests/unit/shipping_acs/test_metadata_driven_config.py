@@ -20,7 +20,8 @@ from rest_framework.test import APIClient
 from shipping.models import ShippingProvider
 from shipping_acs import config as acs_config
 from shipping_acs.factories import AcsShipmentFactory, AcsStationFactory
-from shipping_acs.services import AcsService, _kg_from_grams
+from shipping_acs.services.common import kg_from_grams
+from shipping_acs.services.documents import AcsDocuments
 
 
 @pytest.fixture
@@ -115,7 +116,7 @@ class TestWeightBounds:
 
         # 100 g would normally clamp to 0.5 kg; with min raised to 1.5
         # the clamp-up is 1.5.
-        assert _kg_from_grams(100) == "1,5"
+        assert kg_from_grams(100) == "1,5"
 
     def test_max_kg_clamps_kg_from_grams(self, acs_provider):
         acs_provider.metadata = {
@@ -127,7 +128,7 @@ class TestWeightBounds:
         # 50 kg shouldn't reach ACS — clamp to 10. The helper always
         # adds a ",0" suffix when the result has no fractional part
         # so ACS's parser still treats it as a kg decimal.
-        assert _kg_from_grams(50_000) == "10,0"
+        assert kg_from_grams(50_000) == "10,0"
 
     def test_decimal_returned(self, acs_provider):
         assert isinstance(acs_config.min_voucher_weight_kg(), Decimal)
@@ -181,13 +182,15 @@ class TestPrintType:
         # Patch ``AcsClient`` at the import site in services so the
         # real constructor (which requires ACS_API_KEY / etc.) is
         # bypassed — those env vars aren't set in CI's test environment.
-        with patch("shipping_acs.services.AcsClient") as MockClient:
+        with patch("shipping_acs.client.AcsClient") as MockClient:
             instance = MagicMock()
             MockClient.return_value = instance
             instance.print_voucher.return_value = b"%PDF-1.7 thermal"
 
             # Default thermal call.
-            assert AcsService.fetch_label_bytes(shipment) == b"%PDF-1.7 thermal"
+            assert (
+                AcsDocuments.fetch_label_bytes(shipment) == b"%PDF-1.7 thermal"
+            )
             instance.print_voucher.assert_called_once_with(
                 "TEST_9999999999", print_type=1
             )
@@ -202,7 +205,7 @@ class TestPrintType:
             }
             acs_provider.save(update_fields=["metadata"])
 
-            assert AcsService.fetch_label_bytes(shipment) == b"%PDF-1.7 laser"
+            assert AcsDocuments.fetch_label_bytes(shipment) == b"%PDF-1.7 laser"
             instance.print_voucher.assert_called_once_with(
                 "TEST_9999999999", print_type=2
             )

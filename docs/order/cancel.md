@@ -343,7 +343,7 @@ the parcel, so a customer cancel is only accepted once the courier agrees:
 1. `OrderLifecycleService._ask_courier_to_cancel` re-reads the order's status (an order
    that no longer allows a cancel gets the usual status error and the courier
    is not asked), then calls `ShippingService.cancel_shipment` — the same
-   carrier path a staff cancel uses (`AcsService.cancel_voucher`,
+   carrier path a staff cancel uses (`AcsVoucherRepairs.cancel_voucher`,
    `BoxNowService.cancel_shipment`). An order with no voucher has nothing to
    ask, and goes on; a BoxNow shipment with no parcel number whose creation
    was sent is first looked up at BoxNow by `orderNumber`, and a parcel
@@ -391,7 +391,7 @@ the parcel, so a customer cancel is only accepted once the courier agrees:
 Both carriers' cancel is idempotent on an already canceled shipment, so a
 customer who retries after a cancel that stopped half way is not refused
 (`BoxNowService.cancel_shipment` returns on a CANCELED parcel, as
-`AcsService.cancel_voucher` already did).
+`AcsVoucherRepairs.cancel_voucher` already did).
 
 ### 7.1.2 A staff or system cancel asks the courier after it has committed
 
@@ -506,7 +506,7 @@ database from a second connection while the courier is being asked.
 **`canBeCanceled`** (order list and detail) is
 `Order.can_be_canceled_by_customer`: the status rule (`Order.can_be_canceled`)
 AND `ShippingService.can_cancel_shipment(order)`. The second half reads local
-rows only, never the carrier: `AcsService.can_cancel_voucher` (false once the
+rows only, never the carrier: `AcsVoucherRepairs.can_cancel_voucher` (false once the
 voucher is on a pickup list, `AcsShipment.pickup_list`) and
 `BoxNowService.can_cancel_shipment` (false once a parcel with a `parcel_id` is
 past `NEW`). These are the exact guards the carriers apply before they call the

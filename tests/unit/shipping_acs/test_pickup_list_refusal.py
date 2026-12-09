@@ -18,7 +18,7 @@ import pytest
 from django.utils import timezone
 
 from order.models.history import OrderHistory
-from shipping_acs import services
+from shipping_acs import client as acs_client
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError, AcsUnprintedVouchersError
 from shipping_acs.factories import AcsPickupListFactory, AcsShipmentFactory
@@ -68,7 +68,7 @@ class TestPickupListRefusal:
         mailoutbox.clear()
 
         with patch(
-            "shipping_acs.services.AcsService.issue_daily_pickup_list",
+            "shipping_acs.services.pickup_lists.AcsPickupLists.issue_daily_pickup_list",
             side_effect=_refusal(["9800000001"]),
         ):
             result = issue_daily_acs_pickup_list.run()
@@ -86,7 +86,7 @@ class TestPickupListRefusal:
         blocking = _candidate("9800000001")
 
         with patch(
-            "shipping_acs.services.AcsService.issue_daily_pickup_list",
+            "shipping_acs.services.pickup_lists.AcsPickupLists.issue_daily_pickup_list",
             side_effect=_refusal(["9800000001"]),
         ):
             issue_daily_acs_pickup_list.run()
@@ -106,7 +106,7 @@ class TestPickupListRefusal:
         local_guess = _candidate("9800000002")
 
         with patch(
-            "shipping_acs.services.AcsService.issue_daily_pickup_list",
+            "shipping_acs.services.pickup_lists.AcsPickupLists.issue_daily_pickup_list",
             side_effect=_refusal(["9800000001"]),
         ):
             result = issue_daily_acs_pickup_list.run()
@@ -120,7 +120,7 @@ class TestPickupListRefusal:
     ):
         pickup_list = AcsPickupListFactory()
         with patch(
-            "shipping_acs.services.AcsService.issue_daily_pickup_list",
+            "shipping_acs.services.pickup_lists.AcsPickupLists.issue_daily_pickup_list",
             return_value=pickup_list,
         ):
             result = issue_daily_acs_pickup_list.run()
@@ -142,7 +142,7 @@ class TestRefusalWithNothingUnprinted:
         self, acs_configured_tenant, mailoutbox
     ):
         with patch(
-            "shipping_acs.services.AcsService.issue_daily_pickup_list",
+            "shipping_acs.services.pickup_lists.AcsPickupLists.issue_daily_pickup_list",
             return_value=None,
         ):
             result = issue_daily_acs_pickup_list.run()
@@ -162,7 +162,7 @@ class TestRefusalWithNothingUnprinted:
 
         with (
             patch(
-                "shipping_acs.services.AcsService.issue_daily_pickup_list",
+                "shipping_acs.services.pickup_lists.AcsPickupLists.issue_daily_pickup_list",
                 side_effect=AcsAPIError(
                     alias="ACS_Issue_Pickup_List",
                     error_message="",
@@ -202,7 +202,7 @@ class TestSilentRefusalEndToEnd:
             def get_pickup_lists(self, *, pickup_date):
                 return []
 
-        monkeypatch.setattr(services, "AcsClient", _Client)
+        monkeypatch.setattr(acs_client, "AcsClient", _Client)
 
     def test_reports_blocked_notes_the_order_and_emails_nobody(
         self, acs_configured_tenant, mailoutbox, monkeypatch

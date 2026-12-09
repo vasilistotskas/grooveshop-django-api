@@ -58,7 +58,7 @@ TRACKING_ALIASES = (TRACKING_SUMMARY_ALIAS, TRACKING_DETAILS_ALIAS)
 # second voucher in stage (order 682, 2026-04-29). The caller decides:
 # ``_exchange`` raises ``AcsOutcomeUnknownError`` for every failure
 # after the request may have left, and
-# ``AcsService.create_voucher_for_order`` records such a voucher
+# ``AcsVoucherMinting.create_voucher_for_order`` records such a voucher
 # request as one of unknown outcome that nothing sends again.
 
 
@@ -381,7 +381,7 @@ class AcsClient:
         request that waited for its slot behind one that failed is then
         held, so a failing ACS costs the requests in flight and not the
         ones queued behind them. ``request_id`` is the request's
-        identity (``AcsService._request_id``): the one let through first
+        identity (``AcsMintClaims._request_id``): the one let through first
         takes the turn under it, and only its outcome settles the turn.
         Nothing was sent when this raises, and that includes a hold that
         could not be read: it must never look like a request of unknown
@@ -464,7 +464,7 @@ class AcsClient:
         """Cancel a voucher via ``ACS_Delete_Voucher``.
 
         Per PDF: only valid before the voucher is included in a pickup
-        list.  Caller (``AcsService.cancel_voucher``) enforces this.
+        list.  Caller (``AcsVoucherRepairs.cancel_voucher``) enforces this.
         """
         self._call("ACS_Delete_Voucher", {"Voucher_No": voucher_no})
 
@@ -553,7 +553,7 @@ class AcsClient:
         which vouchers a manifest actually covers. Needed to reconcile a
         list ACS created but did not echo back from
         ``ACS_Issue_Pickup_List`` — see
-        ``AcsService._adopt_pickup_lists_from_acs``.
+        ``AcsPickupLists._adopt_pickup_lists_from_acs``.
         """
         envelope = self._call(
             "ACS_Pickup_List_Display_Voucher",

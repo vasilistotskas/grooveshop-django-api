@@ -26,7 +26,7 @@ from order.models import Order
 from order.payments.payment_ledger import PaymentLedger
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.services import BoxNowService
 
@@ -58,7 +58,7 @@ class TestAcsCodReconcile:
         shipment = self._shipment()
 
         with patch.object(OrderLifecycleService, "maybe_advance_to_completed"):
-            AcsService._mark_cod_order_paid_if_pending(shipment)
+            AcsCod._mark_cod_order_paid_if_pending(shipment)
 
         [row] = shipment.order.payment_transactions.all()
         assert row.kind == COLLECTION
@@ -74,10 +74,10 @@ class TestAcsCodReconcile:
         shipment = self._shipment()
 
         with patch.object(OrderLifecycleService, "maybe_advance_to_completed"):
-            AcsService._mark_cod_order_paid_if_pending(shipment)
+            AcsCod._mark_cod_order_paid_if_pending(shipment)
             # The order is paid now, so the reconcile stops there; and had
             # it not, the ledger key would absorb the repeat.
-            AcsService._mark_cod_order_paid_if_pending(shipment)
+            AcsCod._mark_cod_order_paid_if_pending(shipment)
 
         assert shipment.order.payment_transactions.count() == 1
 
@@ -157,7 +157,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
             patch("order.signals.order_paid.send") as order_paid,
             pytest.raises(DatabaseError),
         ):
-            AcsService._mark_cod_order_paid_if_pending(shipment)
+            AcsCod._mark_cod_order_paid_if_pending(shipment)
 
         order = self._saved(shipment.order)
         assert order.payment_status == PaymentStatus.PENDING
@@ -180,10 +180,10 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
             ),
             pytest.raises(DatabaseError),
         ):
-            AcsService._mark_cod_order_paid_if_pending(shipment)
+            AcsCod._mark_cod_order_paid_if_pending(shipment)
 
         with patch.object(OrderLifecycleService, "maybe_advance_to_completed"):
-            AcsService._mark_cod_order_paid_if_pending(shipment)
+            AcsCod._mark_cod_order_paid_if_pending(shipment)
 
         order = self._saved(shipment.order)
         assert order.payment_status == PaymentStatus.COMPLETED
@@ -226,7 +226,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
                 OrderLifecycleService, "maybe_advance_to_completed"
             ) as advance,
         ):
-            AcsService._mark_cod_order_paid_if_pending(shipment)
+            AcsCod._mark_cod_order_paid_if_pending(shipment)
 
         assert not shipment.order.payment_transactions.exists()
         order_paid.assert_not_called()
@@ -254,7 +254,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
                 OrderLifecycleService, "maybe_advance_to_completed"
             ) as advance,
         ):
-            AcsService._mark_cod_order_paid_if_pending(shipment)
+            AcsCod._mark_cod_order_paid_if_pending(shipment)
 
         order_paid.assert_called_once()
         advance.assert_called_once()

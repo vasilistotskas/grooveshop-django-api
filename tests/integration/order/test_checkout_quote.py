@@ -1414,7 +1414,11 @@ def _acs_prices_live(answer):
     """ACS as a live-priced home-delivery carrier whose
     ``ACS_Price_Calculation`` gives ``answer`` (or raises it). Yields the
     savepoint depth of every call: 0 extra means no transaction of the
-    code under test was open, so no row lock was held."""
+    code under test was open, so no row lock was held.
+
+    The client double answers pricing only, so an order placed here does
+    not go on to mint its voucher: these tests are about the price, and a
+    voucher minted through the double would be one ACS never issued."""
     depths: list[int] = []
     outside = len(connection.savepoint_ids)
 
@@ -1429,6 +1433,9 @@ def _acs_prices_live(answer):
         patch.object(acs_config, "is_configured", return_value=True),
         patch.object(acs_config, "station_origin", return_value="ΑΚ"),
         patch("shipping_acs.client.AcsClient") as client,
+        patch(
+            "shipping.services.ShippingService.dispatch_create_shipment_task"
+        ),
     ):
         client.return_value.price_calculation.side_effect = price_calculation
         cache.clear()

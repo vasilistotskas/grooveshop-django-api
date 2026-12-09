@@ -17,7 +17,7 @@ class AcsVoucherHold(models.Model):
 
     It begins when an ``ACS_Create_Voucher`` this store sent ends with an
     unknown outcome (``AcsOutcomeUnknownError`` and the other cases of
-    ``AcsService._voucher_request_lost``): ACS is failing in a way that
+    ``AcsMintClaims._voucher_request_lost``): ACS is failing in a way that
     leaves every further request as one more order for staff to check at
     the ACS portal, so the requests wait instead
     (``shipping_acs.voucher_hold``). At most one span is in force

@@ -13,7 +13,7 @@ That is not hypothetical. On 2026-09-08 production held nine orders in
 PROCESSING whose ACS parcel had come back months earlier — 67, 68, 97, 98,
 107, 120, 126, 135 and 156, the oldest returned 2026-05-29. All nine
 predate the SHIPPED-bridging fix in
-``AcsService._apply_order_status_transition``: the state machine forbids
+``AcsOrderStatus._apply_order_status_transition``: the state machine forbids
 PROCESSING -> RETURNED, every poll's attempt was rejected, and by the time
 bridging existed the shipments were terminal and out of scope.
 
@@ -40,7 +40,7 @@ from django.db import connection
 from core.management.tenant_mixin import TenantCommandMixin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
-from shipping_acs.services import AcsService
+from shipping_acs.services.order_status import AcsOrderStatus
 
 
 class Command(TenantCommandMixin, BaseCommand):
@@ -108,11 +108,11 @@ class Command(TenantCommandMixin, BaseCommand):
             # The SAME function the live poll uses to decide, asked
             # without writing. A None means order and shipment already
             # agree, or the order is somewhere the mapping won't move it.
-            expected = AcsService.order_status_for_shipment_state(
+            expected = AcsOrderStatus.order_status_for_shipment_state(
                 shipment.shipment_state, before
             )
             if expected is None:
-                if AcsService.voucher_retired_on_shipped_order(
+                if AcsOrderStatus.voucher_retired_on_shipped_order(
                     shipment.shipment_state, before
                 ):
                     retired_on_shipped.append((shipment, order))
@@ -176,7 +176,7 @@ class Command(TenantCommandMixin, BaseCommand):
         failed = 0
         for shipment, order, before, expected in drifted:
             try:
-                AcsService._apply_order_status_transition(
+                AcsOrderStatus._apply_order_status_transition(
                     order,
                     shipment.shipment_state,
                     silent_for_customer=True,
@@ -210,7 +210,7 @@ class Command(TenantCommandMixin, BaseCommand):
                     self.style.ERROR(
                         f"  order {order.id}: still {before} — the state "
                         "machine rejected the transition, see the "
-                        "shipping_acs.services warnings"
+                        "shipping_acs.services.order_status warnings"
                     )
                 )
                 continue

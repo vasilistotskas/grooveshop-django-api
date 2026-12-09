@@ -1,4 +1,4 @@
-"""Phase 4c — AcsService.reconcile_cod_payouts upsert behaviour.
+"""Phase 4c — AcsCod.reconcile_cod_payouts upsert behaviour.
 
 The row fixture mirrors the REAL ``ACS_COD_Beneficiary_Info``
 ``Table_Data`` schema from the ACS PDF: the voucher number travels in
@@ -26,7 +26,7 @@ from order.factories.order import OrderFactory
 from order.signals import order_paid
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsCodPayout
-from shipping_acs.services import AcsService
+from shipping_acs.services.cod import AcsCod
 from shipping_acs.tasks import reconcile_acs_cod_payouts
 
 pytestmark = pytest.mark.django_db
@@ -60,10 +60,10 @@ _BASE_ROW = {
 
 
 def _reconcile(rows, **kwargs):
-    with patch("shipping_acs.services.AcsClient") as mock_class:
+    with patch("shipping_acs.client.AcsClient") as mock_class:
         instance = mock_class.return_value
         instance.cod_beneficiary_info.return_value = rows
-        return AcsService.reconcile_cod_payouts(**kwargs)
+        return AcsCod.reconcile_cod_payouts(**kwargs)
 
 
 def test_reconcile_matches_shipment_by_pod_voucher():
@@ -143,7 +143,7 @@ def test_reconcile_falls_back_to_customer_ref_order_uuid():
 def test_reconcile_creates_orphan_row_when_shipment_missing(caplog):
     """ACS reports parcels we don't have AcsShipment rows for —
     those still need to be persisted, just without a FK link."""
-    with caplog.at_level("WARNING", logger="shipping_acs.services"):
+    with caplog.at_level("WARNING", logger="shipping_acs.services.cod"):
         result = _reconcile([{**_BASE_ROW, "POD": "9999000111"}])
 
     assert result == {
@@ -256,7 +256,7 @@ def test_nightly_beat_task_is_silent_for_customers(acs_configured_tenant):
     COD reconcile never emails customers (site-owner decision
     2026-07-11)."""
     with patch(
-        "shipping_acs.services.AcsService.reconcile_cod_payouts",
+        "shipping_acs.services.cod.AcsCod.reconcile_cod_payouts",
         return_value={"upserted": 0, "linked": 0, "skipped": 0, "rows": 0},
     ) as mock_reconcile:
         reconcile_acs_cod_payouts.run()

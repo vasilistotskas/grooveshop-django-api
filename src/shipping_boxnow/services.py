@@ -343,14 +343,14 @@ class BoxNowService:
     # ------------------------------------------------------------------
 
     # ------------------------------------------------------------------
-    # 3-phase mint design constants — mirrors AcsService
+    # 3-phase mint design constants — mirrors AcsMintClaims
     # ------------------------------------------------------------------
 
     # How long another Celery worker waits before re-attempting a mint
     # that another instance has already started. Larger than the BoxNow
     # HTTP timeout + retry budget so a healthy mint always wins; shorter
     # than the Celery soft-timeout so a crashed worker never permanently
-    # strands a shipment. Mirrors AcsService — see the rationale there
+    # strands a shipment. Mirrors AcsMintClaims — see the rationale there
     # for the 300s sizing (stage order 682, 2026-04-29).
     _MINT_CLAIM_TTL_SECONDS = 300
 
@@ -360,7 +360,8 @@ class BoxNowService:
         Call BoxNow's delivery-request API and persist the IDs on the
         shipment row.
 
-        Three-phase design — mirrors :meth:`AcsService.create_voucher_for_order`
+        Three-phase design — mirrors
+        :meth:`AcsVoucherMinting.create_voucher_for_order`
         — that survives a connection-level failure between the API
         success and the local save:
 
@@ -495,8 +496,8 @@ class BoxNowService:
             # Using total_price overcharged every discounted COD order by
             # the discount and disagreed with ``invoiceValue`` below
             # (also amount_due). Mirrors the ACS COD sync
-            # (src/shipping_acs/services.py) including the ``> 0`` guard that
-            # keeps the amount inside BoxNow's valid (0, 5000) range.
+            # (src/shipping_acs/services/minting.py) including the ``> 0`` guard
+            # that keeps the amount inside BoxNow's valid (0, 5000) range.
             # Filled here (not at row creation) because amount_due is
             # only persisted after the create_shipment_row hook fires.
             # Idempotent: re-runs see the existing non-zero amount and
@@ -693,7 +694,7 @@ class BoxNowService:
         sent_notes = payload.get("description", "") or ""
         raw_notes_len = len(order.customer_notes or "")
         # ``notes_truncated`` derives from the post-sanitize length —
-        # mirrors AcsService for the same reason.
+        # mirrors AcsVoucherMinting for the same reason.
         logger.info(
             "create_shipment_for_order: parcel minted for order=%s "
             "delivery_request_id=%s parcel_id=%s",
@@ -2202,7 +2203,7 @@ class BoxNowService:
         ``parcel_id``, and :meth:`create_shipment_for_order` returns the
         existing shipment as soon as it sees a delivery request, so a
         cancelled-before-pickup order could never be re-shipped (the same
-        dead end ``AcsService.reset_shipment_for_remint`` removes). If
+        dead end ``AcsVoucherRepairs.reset_shipment_for_remint`` removes). If
         BoxNow still answers the new request with P410 (duplicate order
         number), the creation task raises its usual alert.
 
@@ -3264,7 +3265,7 @@ class BoxNowService:
         # up immediately). The order state machine requires
         # PROCESSING → SHIPPED → DELIVERED, so a direct jump is
         # rejected. Walk the missing SHIPPED step first. Mirrors
-        # ``AcsService._apply_order_status_transition`` — same gap.
+        # ``AcsOrderStatus._apply_order_status_transition`` — same gap.
         #
         # RETURNED-family events (returned / expired / missing / lost /
         # accepted-for-return) share the gap: the parcel physically
@@ -3333,7 +3334,7 @@ class BoxNowService:
         # COD reconcile confirms the payout — BoxNow's API has no
         # payout endpoint, and none is needed.)
         #
-        # Then mirror AcsService: auto-complete paid orders when the
+        # Then mirror AcsOrderStatus: auto-complete paid orders when the
         # carrier hands them DELIVERED. ``silent_for_customer=True``
         # because the customer just got the DELIVERED notifications in
         # this same transition.
@@ -3352,7 +3353,7 @@ class BoxNowService:
         compartment opens, so a ``delivered`` parcel event is proof of
         payment — no later remittance-reconcile step exists (or is
         offered by the BoxNow API). Mirrors
-        ``AcsService._mark_cod_order_paid_if_pending``: idempotent on
+        ``AcsCod._mark_cod_order_paid_if_pending``: idempotent on
         ``payment_status == PENDING`` and fires ``order_paid`` so the
         Meta CAPI Purchase dispatch runs (COD orders are past the
         PENDING → PROCESSING transition that normally emits it).
@@ -3380,7 +3381,7 @@ class BoxNowService:
     def _advance_pending_order_to_processing(cls, order: Order) -> None:
         """Bump a PENDING order to PROCESSING after voucher mint.
 
-        See AcsService._advance_pending_order_to_processing for the
+        See AcsOrderStatus._advance_pending_order_to_processing for the
         rationale — same UX guarantee for COD shoppers on the BoxNow
         path.
         """

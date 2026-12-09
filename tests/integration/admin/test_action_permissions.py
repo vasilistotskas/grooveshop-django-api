@@ -439,7 +439,7 @@ class TestStoreStaffStillWorkTheirShipments:
         )
 
         with patch(
-            "shipping_acs.services.AcsService.replace_voucher",
+            "shipping_acs.services.voucher_repairs.AcsVoucherRepairs.replace_voucher",
             return_value=replaced,
         ) as replace:
             response = client.post(
@@ -469,7 +469,7 @@ class TestStoreStaffStillWorkTheirShipments:
         assert success_msgs == [(messages.SUCCESS, expected_success)]
 
         with patch(
-            "shipping_acs.services.AcsService.replace_voucher",
+            "shipping_acs.services.voucher_repairs.AcsVoucherRepairs.replace_voucher",
             side_effect=AcsVoucherResolutionError("Refused by rule"),
         ):
             error_response = client.post(
@@ -586,7 +586,7 @@ class TestADeletionNeedsTheDeletePermission:
         )
 
         with patch(
-            "shipping_acs.services.AcsService.delete_unrecognised_voucher"
+            "shipping_acs.services.unrecognised.AcsUnrecognisedVouchers.delete_unrecognised_voucher"
         ) as delete_at_acs:
             response = _signed_in(user).post(
                 reverse(

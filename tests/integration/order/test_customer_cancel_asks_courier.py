@@ -132,7 +132,7 @@ class FakeAcs:
 @pytest.fixture
 def acs(monkeypatch) -> FakeAcs:
     fake = FakeAcs()
-    monkeypatch.setattr("shipping_acs.services.AcsClient", fake)
+    monkeypatch.setattr("shipping_acs.client.AcsClient", fake)
     return fake
 
 
@@ -343,7 +343,7 @@ class TestACustomerCancelTheCourierDoesNotConfirm:
                 ),
             }.get(case)
             monkeypatch.setattr(
-                "shipping_acs.services.AcsClient", FakeAcs(delete_error=error)
+                "shipping_acs.client.AcsClient", FakeAcs(delete_error=error)
             )
             order = _acs_order(
                 user=user, on_pickup_list=case == "acs_on_pickup_list"
@@ -447,7 +447,7 @@ class TestAFaultOfOursIsNotTheCouriersAnswer:
     @pytest.fixture
     def order(self, monkeypatch) -> Order:
         monkeypatch.setattr(
-            "shipping_acs.services.AcsClient",
+            "shipping_acs.client.AcsClient",
             FakeAcs(delete_error=KeyError("cod_amount")),
         )
         return _acs_order(user=UserAccountFactory())
@@ -485,7 +485,7 @@ class TestTheOrderMovesOnWhileTheCourierAnswers:
             confirm(voucher_no)
 
         courier.delete_voucher = delete_voucher
-        monkeypatch.setattr("shipping_acs.services.AcsClient", courier)
+        monkeypatch.setattr("shipping_acs.client.AcsClient", courier)
         return courier
 
     @staticmethod

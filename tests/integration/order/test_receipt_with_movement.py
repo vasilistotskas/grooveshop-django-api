@@ -102,7 +102,7 @@ from shipping.interfaces import PickupPointUnknown
 from shipping.models import ShippingProvider
 from shipping_acs.factories import AcsShipmentFactory, AcsStationFactory
 from shipping_acs.models import AcsShipment
-from shipping_acs.services import AcsService
+from shipping_acs.services.minting import AcsVoucherMinting
 from shipping_boxnow.factories import BoxNowLockerFactory, BoxNowShipmentFactory
 from tenant.models import DeferredDispatch
 from tests.utils.concurrency import in_thread, wait_for_a_blocked_backend
@@ -583,11 +583,11 @@ class TestIssuedWhenTheShipmentIsLive:
         with (
             mydata_enabled(ready=ready),
             FakeAade() as aade,
-            patch("shipping_acs.services.AcsClient", client),
+            patch("shipping_acs.client.AcsClient", client),
             patch("django.db.transaction.on_commit", _deferred_on_commit),
         ):
             with django_capture_on_commit_callbacks(execute=False) as hooks:
-                shipment = AcsService.create_voucher_for_order(order)
+                shipment = AcsVoucherMinting.create_voucher_for_order(order)
 
             assert shipment.voucher_no == "9810000748"
             assert aade.sent == []

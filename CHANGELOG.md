@@ -3,6 +3,45 @@
 
 
 
+## v3.294.0 (2026-12-09)
+
+### Bug fixes
+
+* fix(shipping): price the cart's shipping over one read of its lines
+
+The promotions were evaluated over one read of the cart and the subtotal
+and parcel taken from another, so a quantity changed in between could mix
+two carts, and the engine's own read cost a VAT query per line. Read the
+lines once, as checkout's quote does, and share its subtotal. ([`5a25cdb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5a25cdbbd4ac665f9352bfbb2b7c8dcc0837994b))
+
+### Chores
+
+* chore(i18n): Greek for the cart shipping estimate's help texts
+
+Also drops two messages the source no longer uses. ([`5a25cdb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5a25cdbbd4ac665f9352bfbb2b7c8dcc0837994b))
+
+### Features
+
+* feat(shipping): what shipping the cart costs as it is (#997) ([`5a25cdb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5a25cdbbd4ac665f9352bfbb2b7c8dcc0837994b))
+
+* feat(shipping): what shipping the cart costs as it is
+
+GET /api/v1/shipping/cart answers the cheapest delivery checkout would
+charge the cart the request names, to the store's first shipping country,
+after its free-shipping threshold and its own promotions, for the cart's
+"shipping from X" line. ShippingService.cheapest_delivery is the pricing
+the product estimate already used, now shared by both.
+
+Part of vasilistotskas/grooveshop-storefront-ui-node-nuxt#607. ([`5a25cdb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5a25cdbbd4ac665f9352bfbb2b7c8dcc0837994b))
+
+### Refactoring
+
+* refactor(shipping): weigh the cart estimate's parcel as checkout does
+
+OrderQuoteService.parcel is the one definition of what ships (the lines and
+the promotion's gifts); the cart's shipping estimate now uses it instead of
+building the list again. ([`5a25cdb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5a25cdbbd4ac665f9352bfbb2b7c8dcc0837994b))
+
 ## v3.293.2 (2026-12-09)
 
 ### Documentation

@@ -3359,6 +3359,17 @@ class BoxNowService:
         PENDING → PROCESSING transition that normally emits it).
         """
         order = shipment.order
+        # BoxNow reports a delivery by the parcel id, so a delivered
+        # parcel has one; the collection is recorded under it.
+        parcel_id = shipment.parcel_id
+        if not parcel_id:
+            logger.error(
+                "BoxNow COD delivered without a parcel id: shipment=%s "
+                "order=%s not settled",
+                shipment.pk,
+                order.pk,
+            )
+            return
         # The status flip and the ledger row are one atomic step under the
         # order lock (``settle_cod_payment``); ``order_paid`` is only sent
         # by the call that settled it.
@@ -3366,7 +3377,7 @@ class BoxNowService:
             order,
             amount=shipment.amount_to_be_collected,
             provider=_COD_PAYMENT_METHOD,
-            reference=shipment.parcel_id,
+            reference=parcel_id,
         ):
             return
         logger.info(

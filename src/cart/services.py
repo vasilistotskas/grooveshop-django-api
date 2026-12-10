@@ -15,6 +15,7 @@ from cart.agent_token import CartTokenNotPermitted, resolve_cart_token
 from cart.models import Cart, CartAttribution, CartItem
 from core.cart_id import cart_token_from_request, cart_uuid_from_request
 from order.checkout.attribution import ClassifiedAttribution
+from order.enum.attribution import OrderSourceType
 from order.models.order import Order
 from order.models.stock_reservation import StockReservation
 from order.payments.cart_clear import ordered_cart_quantities
@@ -334,7 +335,7 @@ class CartService:
             CartAttributionService.capture(
                 target_cart,
                 ClassifiedAttribution(
-                    source_type=source_touch.source_type,
+                    source_type=OrderSourceType(source_touch.source_type),
                     source=source_touch.source,
                     medium=source_touch.medium,
                     campaign=source_touch.campaign,

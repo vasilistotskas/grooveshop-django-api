@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from django.conf import settings
 from django.db import connection, models
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
@@ -33,7 +32,7 @@ class CachePurgeLog(models.Model):
     """
 
     actor = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        "user.UserAccount",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

@@ -236,10 +236,11 @@ def request_groups(order: Order) -> dict[UUID, list[RefundAttempt]]:
     """Every refund-by-lines request of the order (all statuses), by its
     ``request_id``, shares oldest first."""
     groups: dict[UUID, list[RefundAttempt]] = defaultdict(list)
-    for attempt in RefundAttempt.objects.filter(
-        order=order, request_id__isnull=False
-    ).order_by("created_at", "id"):
-        groups[attempt.request_id].append(attempt)
+    for attempt in RefundAttempt.objects.filter(order=order).order_by(
+        "created_at", "id"
+    ):
+        if attempt.request_id is not None:
+            groups[attempt.request_id].append(attempt)
     return groups
 
 

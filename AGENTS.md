@@ -243,7 +243,11 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request (docs-onl
 - **Formatter/Linter**: Ruff (`target-version = "py315"`)
 - **Type checker**: `ty` (config under `[tool.ty]`). Not in pre-commit — run
   `uv run ty check` yourself before committing; the `.claude` PostToolUse hook
-  reports per-file findings as you edit but never blocks.
+  reports per-file findings as you edit but never blocks. ty types Django
+  models from django-stubs (field types, nullability, forward foreign keys).
+  A dependency that ships no types gets a partial stub package (PEP 561) in
+  `typings/` (`djmoney-stubs` types `MoneyField`), found through
+  `extra-paths`; a string foreign-key target needs an explicit annotation.
 - **Max POSITIONAL args**: 6 (`PLR0917` via ruff). Deliberately not
   `PLR0913`, which counts every parameter and so penalises
   keyword-only arguments — the very shape that removes the hazard,

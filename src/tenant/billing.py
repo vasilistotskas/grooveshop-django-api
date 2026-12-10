@@ -111,7 +111,9 @@ def _send_stage_email(tenant: Any, stage: int, *, grace_days: int) -> None:
     slug, copy_operators = _STAGES[stage]
     send_email(
         f"platform.billing_{slug}",
-        BillingNotice(tenant=tenant, grace_days=grace_days),
+        BillingNotice(
+            tenant=tenant, grace_days=grace_days, paid_until=tenant.paid_until
+        ),
     )
 
     if copy_operators:

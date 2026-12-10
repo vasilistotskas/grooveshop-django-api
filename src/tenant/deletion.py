@@ -62,10 +62,8 @@ def delete_public(queryset: QuerySet[Any]) -> tuple[int, dict[str, int]]:
     collector = PublicSchemaCollector(
         using=router.db_for_write(queryset.model), origin=queryset
     )
-    # QuerySet.delete hands its collector a QuerySet the same way; ty
-    # cannot match the overloaded __getitem__ against the stub's
-    # _IndexableCollection protocol.
-    collector.collect(queryset)  # ty: ignore[invalid-argument-type]
+    # QuerySet.delete hands its collector a QuerySet the same way.
+    collector.collect(queryset)
     return collector.delete()
 
 

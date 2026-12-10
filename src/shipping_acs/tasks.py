@@ -494,22 +494,31 @@ def _unremitted_cod_rows(older_than_days: int) -> list[dict]:
     :func:`shipping_acs.attention.unremitted_cod_shipments`, shared with
     the dashboard counter."""
 
-    return [
-        {
-            "order_id": shipment.order_id,
-            "voucher_no": shipment.voucher_no,
-            "cod_amount": str(shipment.cod_amount),
-            "delivered_on": shipment.delivery_date.date().isoformat(),
-            "days_since_delivery": (
-                timezone.now() - shipment.delivery_date
-            ).days,
-            "order_status": getattr(shipment.order, "status", None),
-            "payment_status": getattr(shipment.order, "payment_status", None),
-        }
-        for shipment in unremitted_cod_shipments(older_than_days)
+    rows = []
+    for shipment in (
+        unremitted_cod_shipments(older_than_days)
         .select_related("order")
         .order_by("delivery_date")
-    ]
+    ):
+        delivered = shipment.delivery_date
+        # The rule selects by ``delivery_date__lt``, which no row without
+        # a delivery date matches.
+        if delivered is None:
+            continue
+        rows.append(
+            {
+                "order_id": shipment.order_id,
+                "voucher_no": shipment.voucher_no,
+                "cod_amount": str(shipment.cod_amount),
+                "delivered_on": delivered.date().isoformat(),
+                "days_since_delivery": (timezone.now() - delivered).days,
+                "order_status": getattr(shipment.order, "status", None),
+                "payment_status": getattr(
+                    shipment.order, "payment_status", None
+                ),
+            }
+        )
+    return rows
 
 
 @shared_task(bind=True, base=TenantTask)

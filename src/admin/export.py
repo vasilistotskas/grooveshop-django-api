@@ -24,7 +24,7 @@ from django.db.models import QuerySet
 from django.db.models.options import Options
 from django.http import HttpRequest, HttpResponse
 from django.utils.translation import gettext_lazy as _
-from djmoney.models.fields import Money
+from djmoney.money import Money
 from mptt.fields import TreeForeignKey
 from parler.models import TranslatableModel
 from unfold.decorators import action

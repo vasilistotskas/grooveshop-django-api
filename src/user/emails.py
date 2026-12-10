@@ -48,6 +48,10 @@ SAMPLE_USER_ID = 12345
 
 
 def _data_export(export: UserDataExport, env: RenderEnv) -> dict[str, Any]:
+    # Sent once the file is written (``file_size`` is set with it); an
+    # export without one is not ready, and its email is refused.
+    if export.file_size is None:
+        raise ValueError(f"Data export {export.pk} has no file yet")
     return {
         "user": export.user,
         "download_url": get_tenant_frontend_url(

@@ -3,6 +3,59 @@
 
 
 
+## v3.294.3 (2026-12-10)
+
+### Bug fixes
+
+* fix(typing): type Django models with django-stubs 6.1.3 (#1001) ([`744f40e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/744f40e7e6b08e63115273352e288e6906f1ad65))
+
+* fix(shipping_acs): name the missing voucher when an outside-ACS settlement is refused
+
+A delivered shipment with no voucher was refused with 'Only a delivered
+shipment can be settled (this one is Delivered)', which tells the staff
+member the opposite of the cause. The delivery check and the voucher
+check are now separate, and the second has its own message. The English
+catalogue also gains the four cart-delivery messages main's catalogue
+was missing (and drops two that no code uses), so makemessages leaves
+it unchanged. ([`744f40e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/744f40e7e6b08e63115273352e288e6906f1ad65))
+
+### Chores
+
+* chore(typing): type Django models with django-stubs 6.1.3
+
+django-stubs 6.1.3 declares model field types (PEP 696 defaults and
+typed constructor overloads), and ty reads them: field get/set types,
+nullable fields, forward foreign keys. ty found 36 places the old stubs
+let through; each is fixed at its cause, with no ignores.
+
+- typings/djmoney-stubs: a partial stub package (PEP 561) gives
+  MoneyField its real types, Money on read and Money or an amount on
+  write, where django-stubs read it as a plain DecimalField. ty finds it
+  through extra-paths. Money is imported from djmoney.money, its home.
+- Choice strings become their enums where an enum is expected
+  (OrderSourceType, ProductAlertKind).
+- The active language comes from active_language_code() (the dashboard
+  cache key, builder error wording, the email preview admin), which is
+  always a served language; get_language() may return None. The cache
+  key now always matches what all_keys() clears.
+- Values that are set by the time a path runs are passed or checked
+  where they are read: the polled payment id is handed to
+  settle_polled_completion, the ACS voucher to the COD helper (a
+  delivered shipment without one is refused), a BoxNow COD delivery
+  without a parcel id is logged and not settled, the billing notice
+  carries its term, and a data-export email without a file is refused.
+- The two ForeignKeys to settings.AUTH_USER_MODEL with null=True name
+  "user.UserAccount" like the other 21: ty reads the setting as Any and
+  could not pick the nullable overload. No migration (both deconstruct
+  to the setting).
+- A ty: ignore in tenant/deletion.py is no longer needed.
+- The [tool.ty.rules] comment says what ty still cannot read; switching
+  those rules back on is #1000.
+
+Closes #892 ([`744f40e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/744f40e7e6b08e63115273352e288e6906f1ad65))
+
+* chore(typing): import TypeVar and Unpack from typing in the djmoney stub ([`744f40e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/744f40e7e6b08e63115273352e288e6906f1ad65))
+
 ## v3.294.2 (2026-12-10)
 
 ### Bug fixes

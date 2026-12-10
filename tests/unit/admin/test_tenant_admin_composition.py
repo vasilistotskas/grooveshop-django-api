@@ -5,7 +5,7 @@ The store admin's lifecycle actions live in ``TenantActionsMixin``
 admin instance: ``getattr(admin, name)`` for an action a list names, and
 ``getattr(admin, "has_<permission>_permission")`` for every permission the
 action's decorator declares, all of which must pass
-(``unfold.mixins.action_model_admin``, ``unfold.decorators.action``). A
+(``unfold.admin.mixins.action_model_admin``, ``unfold.decorators.action``). A
 mixin dropped from ``TenantAdmin``'s bases is not an import error: the
 action only fails when someone uses it.
 """

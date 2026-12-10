@@ -5,7 +5,7 @@ The order admin's actions live in mixin classes, one per concern
 instance: ``getattr(admin, name)`` for an action a list names, and
 ``getattr(admin, "has_<permission>_permission")`` for every permission the
 action's decorator declares, all of which must pass
-(``unfold.mixins.action_model_admin``, ``unfold.decorators.action``). A
+(``unfold.admin.mixins.action_model_admin``, ``unfold.decorators.action``). A
 mixin dropped from ``OrderAdmin``'s bases is not an import error: the
 action only fails when someone opens the order page.
 """

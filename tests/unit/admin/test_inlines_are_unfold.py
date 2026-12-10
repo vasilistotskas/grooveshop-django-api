@@ -13,7 +13,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib import admin as django_admin
-from unfold.admin import BaseInlineMixin
+from unfold.admin.base import BaseInlineMixin
 
 from admin.platform_site import platform_admin_site
 

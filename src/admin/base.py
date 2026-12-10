@@ -23,7 +23,9 @@ from parler.admin import TranslatableAdmin, TranslatableTabularInline
 from parler.models import TranslatableModel
 from tinymce.models import HTMLField
 from tinymce.widgets import AdminTinyMCE
-from unfold.admin import BaseInlineMixin, ModelAdmin
+from unfold.admin import ModelAdmin
+from unfold.admin.base import BaseInlineMixin
+from unfold.admin.mixins import FormFieldModelAdminMixin
 from unfold.contrib.filters.admin import (
     AllValuesCheckboxFilter,
     BooleanRadioFilter,
@@ -33,7 +35,6 @@ from unfold.contrib.filters.admin import (
 )
 from unfold.contrib.forms.widgets import ArrayWidget
 from unfold.fields import UnfoldAdminJSONSchemaField
-from unfold.mixins import FormFieldModelAdminMixin
 from unfold.widgets import UnfoldAdminJSONSchemaWidget
 
 from admin.filters import RelatedDropdownFilter

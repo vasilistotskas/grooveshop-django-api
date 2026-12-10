@@ -451,19 +451,22 @@ class AcsCod:
                         "can be settled."
                     )
                 )
-            # ACS reports a delivery against the voucher, so a delivered
-            # shipment has one.
-            voucher_no = locked.voucher_no
-            if (
-                locked.shipment_state != AcsShipmentState.DELIVERED
-                or not voucher_no
-            ):
+            if locked.shipment_state != AcsShipmentState.DELIVERED:
                 raise AcsCodSettlementError(
                     gettext(
                         "Only a delivered shipment can be settled "
                         "(this one is %(state)s)."
                     )
                     % {"state": locked.get_shipment_state_display()}
+                )
+            # ACS reports a delivery against the voucher, so a delivered
+            # shipment has one; the settlement is booked against it.
+            voucher_no = locked.voucher_no
+            if not voucher_no:
+                raise AcsCodSettlementError(
+                    gettext(
+                        "This shipment has no ACS voucher to settle against."
+                    )
                 )
             if locked.cod_received_outside_acs_at is not None:
                 raise AcsCodSettlementError(

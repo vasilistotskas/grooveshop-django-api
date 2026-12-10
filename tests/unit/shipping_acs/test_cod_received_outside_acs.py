@@ -191,6 +191,28 @@ def test_refuses_a_parcel_that_is_not_a_delivered_cod_with_an_amount(
     assert shipment.order.payment_status == PaymentStatus.PENDING
 
 
+def test_a_delivered_parcel_without_a_voucher_is_refused_for_that_reason(
+    staff_user,
+):
+    """The settlement is booked against the voucher; the refusal names the
+    missing voucher, not the delivery state the parcel does have."""
+    shipment = _shipment(voucher=None)
+
+    with pytest.raises(AcsCodSettlementError) as refused:
+        AcsCod.record_cod_received_outside_acs(
+            shipment, user=staff_user, note="x"
+        )
+
+    assert str(refused.value) == gettext(
+        "This shipment has no ACS voucher to settle against."
+    )
+
+    shipment.refresh_from_db()
+    assert shipment.cod_received_outside_acs_at is None
+    shipment.order.refresh_from_db()
+    assert shipment.order.payment_status == PaymentStatus.PENDING
+
+
 def test_refuses_when_acs_already_reported_a_payout(staff_user):
     shipment = _shipment()
     AcsCodPayout.objects.create(

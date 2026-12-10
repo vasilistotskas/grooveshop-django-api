@@ -34,6 +34,9 @@ jobs:
     name: Coverage badge
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # A badge is never why main is red: release_target.sh refuses to
+    # release while a newer main run failed. A failure still shows here.
+    continue-on-error: true
     permissions:
       contents: write
     # Two pushes to main in a row: the second waits, so neither push of the
@@ -57,6 +60,8 @@ jobs:
           if [[ -n $BRANCHES ]]; then
             is_number "$BRANCHES" || { echo "::error::branches is not a percentage: '$BRANCHES'"; exit 1; }
           fi
+          # Written into the SVG as is, so letters and spaces only.
+          [[ $LINES_LABEL =~ ^[a-z][a-z\ ]*$ ]] || { echo "::error::lines-label is not a plain word: '$LINES_LABEL'"; exit 1; }
 
           label="coverage"
           value="$LINES_LABEL $(printf '%.0f' "$LINES")%"
@@ -90,12 +95,25 @@ jobs:
           echo "badge: $label: $value ($colour)"
 
       - name: Publish it on the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git fetch --quiet --depth 1 origin badges; then
             git switch --quiet -C badges FETCH_HEAD
+            # Runs finish out of order: a long run of an older commit must
+            # not replace the badge a newer commit already drew. Each badge
+            # commit names the commit it measured.
+            drawn=$(git log -1 --format=%s | awk '{ print $NF }')
+            if [[ $drawn =~ ^[0-9a-f]{40}$ && $drawn != "$GITHUB_SHA" ]]; then
+              order=$(gh api "repos/$GITHUB_REPOSITORY/compare/$drawn...$GITHUB_SHA" --jq .status)
+              if [[ $order != ahead ]]; then
+                echo "The badge already shows $drawn, which this commit does not follow ($order)."
+                exit 0
+              fi
+            fi
           else
             git switch --quiet --orphan badges
           fi
@@ -106,5 +124,5 @@ jobs:
             echo "The badge is unchanged."
             exit 0
           fi
-          git commit --quiet -m "Coverage of ${GITHUB_SHA::9}"
+          git commit --quiet -m "Coverage of $GITHUB_SHA"
           git push --quiet origin badges

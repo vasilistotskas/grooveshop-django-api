@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints ``tested=true`` when CI already passed on exactly the code a push
-# to main carries, else ``tested=false``; the reason goes to stderr.
+# to main carries, with ``run-id=`` naming that pull request run, else
+# ``tested=false``; the reason goes to stderr.
 #
 #   tested_in_pr.sh <pushed sha> <previous main tip>
 #

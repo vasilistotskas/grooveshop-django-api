@@ -6,7 +6,6 @@ from product.filters.product import ProductFilter
 from product.serializers.image import ProductImageSerializer
 from product.serializers.product import (
     ProductCardSerializer,
-    ProductDetailSerializer,
     ProductFeedSerializer,
     ProductRetrieveSerializer,
     ProductWriteSerializer,
@@ -130,7 +129,6 @@ class ProductViewSetTestCase(TestCase):
             "retrieve": ProductRetrieveSerializer,
             "update": ProductRetrieveSerializer,
             "partial_update": ProductRetrieveSerializer,
-            "update_view_count": ProductDetailSerializer,
             "reviews": ProductReviewSerializer,
             "images": ProductImageSerializer,
             "tags": TagSerializer,
@@ -146,6 +144,12 @@ class ProductViewSetTestCase(TestCase):
                 expected_serializer,
                 f"Action '{action}' should use {expected_serializer.__name__}",
             )
+
+    def test_update_view_count_answers_an_empty_204(self):
+        cfg = self.viewset.serializers_config["update_view_count"]
+
+        self.assertIsNone(cfg.response)
+        self.assertEqual(cfg.responses, {204: None})
 
     def test_queryset_optimization(self):
         queryset = self.viewset.get_queryset()

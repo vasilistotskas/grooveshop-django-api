@@ -1,5 +1,7 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -469,11 +471,43 @@ class BlogPostViewSetTestCase(TestURLFixerMixin, APITestCase):
     def test_update_view_count_action(self):
         original_view_count = self.post.view_count
         url = reverse("blog-post-update_view_count", args=[self.post.id])
-        response = self.client.post(url)
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.post(url)
 
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(response.content, b"")
         self.post.refresh_from_db()
         self.assertEqual(self.post.view_count, original_view_count + 1)
+        # One UPDATE and no read of the post (it was 38 queries when the
+        # action serialised the whole post back).
+        sql = [query["sql"] for query in queries.captured_queries]
+        self.assertEqual(
+            [q for q in sql if '"blog_blogpost"' in q],
+            [q for q in sql if q.startswith('UPDATE "blog_blogpost"')],
+        )
+        self.assertEqual(
+            len([q for q in sql if q.startswith('UPDATE "blog_blogpost"')]), 1
+        )
+
+    def test_update_view_count_of_a_draft_is_404_and_counts_nothing(self):
+        draft = BlogPostFactory(
+            author=self.author, category=self.category, is_published=False
+        )
+        original_view_count = draft.view_count
+        url = reverse("blog-post-update_view_count", args=[draft.id])
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        draft.refresh_from_db()
+        self.assertEqual(draft.view_count, original_view_count)
+
+    def test_update_view_count_of_a_missing_post_is_404(self):
+        url = reverse("blog-post-update_view_count", args=[2_000_000_000])
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_liked_posts_action_authenticated(self):
         self.client.force_authenticate(user=self.user)

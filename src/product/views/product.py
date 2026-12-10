@@ -9,6 +9,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -32,7 +33,6 @@ from product.serializers.image import ProductImageSerializer
 from product.serializers.price_history import ProductPriceHistorySerializer
 from product.serializers.product import (
     ProductCardSerializer,
-    ProductDetailSerializer,
     ProductFeedSerializer,
     ProductRetrieveSerializer,
     ProductWriteSerializer,
@@ -68,7 +68,7 @@ serializers_config: SerializersConfig = {
         tags=["Products"],
     ),
     "update_view_count": ActionConfig(
-        response=ProductDetailSerializer,
+        responses={204: None},
         operation_id="incrementProductViews",
         summary=_("Increment product view count"),
         description=_("Increment the view count for a product."),
@@ -302,6 +302,10 @@ class ProductViewSet(BaseModelViewSet):
         """
         if self.action == "reviews":
             return self._reviews_queryset()
+        if self.action == "update_view_count":
+            # Counting a view is one UPDATE: nothing is read or serialised,
+            # so nothing is joined, annotated or prefetched.
+            return self._visible_products()
 
         if self.action == "list":
             # A product card: no attributes, no gallery, no offer kind.
@@ -330,6 +334,17 @@ class ProductViewSet(BaseModelViewSet):
         )
         return queryset
 
+    def _visible_products(self):
+        """The products this caller may reach by id, loaded bare.
+
+        Not deleted, plus ``active`` for everyone but store staff: the
+        detail route's rule, without its joins and prefetches.
+        """
+        products = Product.objects.exclude_deleted()
+        if not is_store_staff(self.request.user):
+            products = products.active()
+        return products
+
     def _reviews_queryset(self):
         """The reviews of the product in the URL, as this caller may see them.
 
@@ -348,10 +363,7 @@ class ProductViewSet(BaseModelViewSet):
         pk = self.kwargs.get("pk")
         if pk is None:
             return ProductReview.objects.none()
-        products = Product.objects.exclude_deleted()
-        if not is_store_staff(self.request.user):
-            products = products.active()
-        product = get_object_or_404(products, pk=pk)
+        product = get_object_or_404(self._visible_products(), pk=pk)
         self.check_object_permissions(self.request, product)
         # ``visible_to`` is the same rule ProductReviewViewSet applies —
         # shared rather than restated, because this action used to do
@@ -377,17 +389,18 @@ class ProductViewSet(BaseModelViewSet):
         throttle_classes=[ViewCountThrottle],
     )
     def update_view_count(self, request, pk=None):
-        product = self.get_object()
-        Product.objects.filter(pk=product.pk).update(
-            view_count=F("view_count") + 1
+        # One atomic UPDATE through the visibility-scoped queryset: a
+        # product this caller may not see counts nothing and is a 404, as
+        # on the detail route. Nothing is loaded or sent back; no caller
+        # reads it.
+        counted = (
+            self.get_queryset()
+            .filter(pk=pk)
+            .update(view_count=F("view_count") + 1)
         )
-        product.refresh_from_db(fields=["view_count"])
-
-        response_serializer_class = self.get_response_serializer()
-        response_serializer = response_serializer_class(
-            product, context=self.get_serializer_context()
-        )
-        return Response(response_serializer.data, status=status.HTTP_200_OK)
+        if not counted:
+            raise NotFound
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=False, methods=["GET"])
     def feed(self, request, *args, **kwargs):

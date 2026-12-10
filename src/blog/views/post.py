@@ -14,6 +14,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -64,7 +65,7 @@ serializers_config: SerializersConfig = {
         tags=["Blog Posts"],
     ),
     "update_view_count": ActionConfig(
-        response=BlogPostDetailSerializer,
+        responses={204: None},
         operation_id="incrementBlogPostViews",
         summary=_("Increment post view count"),
         description=_("Increment the view count for a blog post."),
@@ -252,12 +253,17 @@ class BlogPostViewSet(BaseModelViewSet):
 
         Uses BlogPost.objects.for_list() for the actions that answer with
         the list serializer and BlogPost.objects.for_detail() for the rest
-        (the likers are prefetched for those alone) to avoid N+1 queries.
+        (the likers are prefetched for those alone) to avoid N+1 queries;
+        counting a view reads nothing, so it gets the bare table.
         """
         if self.action in LIST_SHAPED_ACTIONS:
             queryset = BlogPost.objects.for_list()
         elif self.action == "feed":
             queryset = BlogPost.objects.for_feed()
+        elif self.action == "update_view_count":
+            # Counting a view is one UPDATE: nothing is read or serialised,
+            # so nothing is joined or prefetched.
+            queryset = BlogPost.objects.all()
         else:
             queryset = BlogPost.objects.for_detail()
 
@@ -330,19 +336,17 @@ class BlogPostViewSet(BaseModelViewSet):
         throttle_classes=[ViewCountThrottle],
     )
     def update_view_count(self, request, pk=None):
-        post = self.get_object()
-        # Use F() expression for atomic increment to prevent lost updates
-        # when multiple requests increment concurrently
-        BlogPost.objects.filter(pk=post.pk).update(
-            view_count=F("view_count") + 1
+        # One atomic UPDATE through the visibility-scoped queryset: a post
+        # this caller may not see counts nothing and is a 404, as on the
+        # detail route. Nothing is loaded or sent back; no caller reads it.
+        counted = (
+            self.get_queryset()
+            .filter(pk=pk)
+            .update(view_count=F("view_count") + 1)
         )
-        post.refresh_from_db()
-
-        response_serializer_class = self.get_response_serializer()
-        response_serializer = response_serializer_class(
-            post, context=self.get_serializer_context()
-        )
-        return Response(response_serializer.data, status=status.HTTP_200_OK)
+        if not counted:
+            raise NotFound
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["GET"], pagination_class=None)
     def related_posts(self, request, pk=None):

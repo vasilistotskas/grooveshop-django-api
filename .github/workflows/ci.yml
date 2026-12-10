@@ -194,7 +194,7 @@ jobs:
         # compiles them in the Dockerfile). gettext provides msgfmt, which
         # the runner image does not ship.
         run: |
-          sudo apt-get install -y --no-install-recommends gettext
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends gettext
           uv run python manage.py compilemessages --ignore=.venv
 
       - name: OpenAPI schema validate
@@ -343,7 +343,7 @@ jobs:
             **/uv.lock
 
       - name: Install psycopg prerequisites
-        run: sudo apt-get install -y --no-install-recommends libpq-dev
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev
 
       - name: Resolve the deploy base
         id: base
@@ -477,7 +477,7 @@ jobs:
       - name: Install psycopg and gettext prerequisites
         # gettext for ``compilemessages`` below; the runner image does
         # not ship msgfmt.
-        run: sudo apt-get install -y --no-install-recommends libpq-dev gettext
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev gettext
 
       - name: Install Dependencies
         run: uv sync --locked --all-extras --dev
@@ -706,7 +706,7 @@ jobs:
       - name: Install psycopg and gettext prerequisites
         # gettext for ``compilemessages`` below; the runner image does
         # not ship msgfmt.
-        run: sudo apt-get install -y --no-install-recommends libpq-dev gettext
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev gettext
 
       - name: Install Dependencies
         run: uv sync --locked --all-extras --dev

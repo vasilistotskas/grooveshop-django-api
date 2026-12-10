@@ -94,7 +94,17 @@ _WORKFLOW = yaml.safe_load(
     (_GITHUB / "workflows" / "ci.yml").read_text(encoding="utf-8")
 )
 _JOBS = _WORKFLOW["jobs"]
-_GATE_EXEMPT = {"changes", "tested-in-pr", "gate", "release"}
+# ``coverage-figures`` and ``coverage-badge`` run after the tests, on a
+# push to ``main`` only, like ``release``: they draw the README badge and
+# gate nothing.
+_GATE_EXEMPT = {
+    "changes",
+    "tested-in-pr",
+    "gate",
+    "release",
+    "coverage-figures",
+    "coverage-badge",
+}
 
 
 def test_the_gate_needs_every_job_that_tests_code():
@@ -128,7 +138,8 @@ def test_every_job_that_tests_code_is_skipped_on_a_docs_only_change():
     """A new job runs on docs-only pull requests unless it is named here.
 
     The named jobs are the cheap ones that must always run: the detection,
-    the push-only check, the gate, and the release (``main`` only).
+    the push-only check, the gate, and the ``main``-only release and
+    coverage badge.
     ``coverage`` is skipped with ``testing``, which it needs.
     """
     for name in set(_JOBS) - _GATE_EXEMPT:
@@ -260,7 +271,7 @@ def test_tested_in_pr_requires_the_jobs_the_gate_waits_for():
     ``Coverage Gate`` stands for the ``Testing`` shards: it needs them, so
     it is skipped unless they all ran.
     """
-    tested = set(_JOBS) - {"changes", "tested-in-pr", "gate", "release"}
+    tested = set(_JOBS) - _GATE_EXEMPT
     names = {_JOBS[job]["name"] for job in tested} - {"Testing"}
 
     assert set(_required_jobs()) == names
@@ -321,7 +332,11 @@ def _certify(tmp_path: Path, jobs: dict[str, str], **env: str) -> str:
 
 
 def test_a_full_green_run_is_a_certificate(tmp_path):
-    assert _certify(tmp_path, _TESTS_RAN).strip() == "tested=true"
+    """It names the run it trusted: the coverage badge reads its figures."""
+    assert _certify(tmp_path, _TESTS_RAN).splitlines() == [
+        "run-id=123",
+        "tested=true",
+    ]
 
 
 def test_a_green_run_with_skipped_tests_is_no_certificate(tmp_path):
@@ -339,7 +354,10 @@ def test_one_skipped_or_cancelled_test_job_is_no_certificate(tmp_path):
 def test_a_job_cancelled_and_re_run_counts_by_its_re_run(tmp_path):
     """The script asks for the latest attempt, whose jobs are all green."""
     # The stub refuses (exit 3) a jobs request without ``filter=latest``.
-    assert _certify(tmp_path, _TESTS_RAN).strip() == "tested=true"
+    assert _certify(tmp_path, _TESTS_RAN).splitlines() == [
+        "run-id=123",
+        "tested=true",
+    ]
 
 
 def test_an_api_error_certifies_nothing(tmp_path):

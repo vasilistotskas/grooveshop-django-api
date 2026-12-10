@@ -1,6 +1,7 @@
 # GrooveShop Django API
 
 [![CI](https://github.com/vasilistotskas/grooveshop-django-api/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vasilistotskas/grooveshop-django-api/actions/workflows/ci.yml)
+[![Coverage](https://raw.githubusercontent.com/vasilistotskas/grooveshop-django-api/badges/coverage.svg)](https://github.com/vasilistotskas/grooveshop-django-api/actions/workflows/ci.yml)
 
 The headless, multi-tenant e-commerce backend of GrooveShop: a Django 6 and
 Django REST Framework API with the store admin, background jobs and real-time

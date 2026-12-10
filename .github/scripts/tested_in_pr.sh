@@ -80,4 +80,6 @@ for job in "${REQUIRED_JOBS[@]}"; do
 done
 
 echo "tested in $run_url (PR head $head, same tree, tests ran)" >&2
+# The run whose results stand for this push (its coverage feeds the badge).
+echo "run-id=$run_id"
 echo "tested=true"

@@ -3,6 +3,26 @@
 
 
 
+## v3.294.2 (2026-12-10)
+
+### Bug fixes
+
+* fix(deps): run on Python 3.15.3 and Alpine 3.25; bump Django 6.1.4, Unfold 0.112 and uv 0.13.13 (#999)
+
+- Python 3.15.3 (.python-version, both Dockerfiles), Alpine 3.25 for the
+  production image, Node 26.15.0 for the Tailwind stage, uv 0.13.13
+  (images, CI, required-version), setup-uv v10.4.2.
+- Django 6.1.4, allauth 65.23.1, django-tenants 4.1.3, Unfold 0.112.0,
+  psycopg 3.3.10, cryptography 51.0.1, pypdf 7.3.1, uvicorn 0.56.0,
+  standardwebhooks 1.4.2, phonenumbers, disposable-email-domains; dev:
+  django-debug-toolbar 9.0.0, ty 1.3.0, faker, hypothesis; redis 8.2 and
+  the rest of the transitive set.
+- Unfold 0.112 moved its mixins: FormFieldModelAdminMixin is imported from
+  unfold.admin.mixins and BaseInlineMixin from unfold.admin.base.
+- Held: django-stubs/-ext 6.1.2 (6.1.3 types model fields, 36 new ty
+  findings in the money code: #892); fido2 2.2.1 (2.3 warns from allauth's
+  own WebAuthn server setup, which passes no verify_top_origin). ([`f6f7444`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f6f7444e6e46389e52bf3f072e19796c8fab6be5))
+
 ## v3.294.1 (2026-12-09)
 
 ### Bug fixes

@@ -1,0 +1,128 @@
+name: Coverage badge
+
+# Draws the test-coverage badge a README shows and commits it, as
+# ``coverage.svg``, to the repository's ``badges`` branch, which holds that
+# file alone. Called by every GrooveShop code repository's CI on a push to
+# main (this one's, the storefront's, media-stream's and the gateway's), so
+# the badge describes main's code. Nothing third party: GitHub serves the
+# file at raw.githubusercontent.com/<owner>/<repo>/badges/coverage.svg.
+#
+# The colour follows the lowest figure shown.
+
+on:
+  workflow_call:
+    inputs:
+      lines:
+        description: Line (or, for Go, statement) coverage in percent.
+        required: true
+        type: string
+      branches:
+        description: Branch coverage in percent; empty when not measured.
+        required: false
+        type: string
+        default: ''
+      lines-label:
+        description: What the first figure counts.
+        required: false
+        type: string
+        default: lines
+
+permissions: {}
+
+jobs:
+  badge:
+    name: Coverage badge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # A badge is never why main is red: release_target.sh refuses to
+    # release while a newer main run failed. A failure still shows here.
+    continue-on-error: true
+    permissions:
+      contents: write
+    # Two pushes to main in a row: the second waits, so neither push of the
+    # branch is refused for being behind.
+    concurrency:
+      group: coverage-badge-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Draw the badge
+        env:
+          LINES: ${{ inputs.lines }}
+          BRANCHES: ${{ inputs.branches }}
+          LINES_LABEL: ${{ inputs.lines-label }}
+        run: |
+          set -euo pipefail
+          is_number() { [[ $1 =~ ^[0-9]+(\.[0-9]+)?$ ]]; }
+          is_number "$LINES" || { echo "::error::lines is not a percentage: '$LINES'"; exit 1; }
+          if [[ -n $BRANCHES ]]; then
+            is_number "$BRANCHES" || { echo "::error::branches is not a percentage: '$BRANCHES'"; exit 1; }
+          fi
+          # Written into the SVG as is, so letters and spaces only.
+          [[ $LINES_LABEL =~ ^[a-z][a-z\ ]*$ ]] || { echo "::error::lines-label is not a plain word: '$LINES_LABEL'"; exit 1; }
+
+          label="coverage"
+          value="$LINES_LABEL $(printf '%.0f' "$LINES")%"
+          lowest=$LINES
+          if [[ -n $BRANCHES ]]; then
+            value="$value · branches $(printf '%.0f' "$BRANCHES")%"
+            lowest=$(awk -v a="$LINES" -v b="$BRANCHES" 'BEGIN { print (a < b) ? a : b }')
+          fi
+          # The badge colours shields.io's own badges use, by percentage.
+          colour=$(awk -v p="$lowest" 'BEGIN {
+            if (p >= 90) print "#4c1"; else if (p >= 80) print "#97ca00";
+            else if (p >= 70) print "#a4a61d"; else if (p >= 60) print "#dfb317";
+            else if (p >= 50) print "#fe7d37"; else print "#e05d44" }')
+          # About 6.5 px a character at 11 px Verdana, 10 px padding on each
+          # side; ``textLength`` makes the text fill exactly that width, so a
+          # viewer without Verdana draws the same box.
+          width() { awk -v n="${#1}" 'BEGIN { printf "%d", n * 6.5 + 0.5 }'; }
+          lw=$(width "$label"); vw=$(width "$value")
+          left=$((lw + 20)); right=$((vw + 20)); total=$((left + right))
+          {
+            printf '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="20" role="img" aria-label="%s: %s">' "$total" "$label" "$value"
+            printf '<title>%s: %s</title>' "$label" "$value"
+            printf '<linearGradient id="s" x2="0" y2="100%%"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>'
+            printf '<clipPath id="r"><rect width="%d" height="20" rx="3" fill="#fff"/></clipPath>' "$total"
+            printf '<g clip-path="url(#r)"><rect width="%d" height="20" fill="#555"/><rect x="%d" width="%d" height="20" fill="%s"/><rect width="%d" height="20" fill="url(#s)"/></g>' "$left" "$left" "$right" "$colour" "$total"
+            printf '<g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">'
+            printf '<text x="%d" y="15" fill="#010101" fill-opacity=".3" textLength="%d">%s</text><text x="%d" y="14" textLength="%d">%s</text>' $((left / 2)) "$lw" "$label" $((left / 2)) "$lw" "$label"
+            printf '<text x="%d" y="15" fill="#010101" fill-opacity=".3" textLength="%d">%s</text><text x="%d" y="14" textLength="%d">%s</text>' $((left + right / 2)) "$vw" "$value" $((left + right / 2)) "$vw" "$value"
+            printf '</g></svg>\n'
+          } > "$RUNNER_TEMP/coverage.svg"
+          echo "badge: $label: $value ($colour)"
+
+      - name: Publish it on the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --quiet --depth 1 origin badges; then
+            git switch --quiet -C badges FETCH_HEAD
+            # Runs finish out of order: a long run of an older commit must
+            # not replace the badge a newer commit already drew. Each badge
+            # commit names the commit it measured.
+            drawn=$(git log -1 --format=%s | awk '{ print $NF }')
+            if [[ $drawn =~ ^[0-9a-f]{40}$ && $drawn != "$GITHUB_SHA" ]]; then
+              order=$(gh api "repos/$GITHUB_REPOSITORY/compare/$drawn...$GITHUB_SHA" --jq .status)
+              if [[ $order != ahead ]]; then
+                echo "The badge already shows $drawn, which this commit does not follow ($order)."
+                exit 0
+              fi
+            fi
+          else
+            git switch --quiet --orphan badges
+          fi
+          git rm -rq --cached --ignore-unmatch .
+          cp "$RUNNER_TEMP/coverage.svg" coverage.svg
+          git add coverage.svg
+          if git diff --cached --quiet; then
+            echo "The badge is unchanged."
+            exit 0
+          fi
+          git commit --quiet -m "Coverage of $GITHUB_SHA"
+          git push --quiet origin badges

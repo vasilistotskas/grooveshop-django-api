@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints ``tested=true`` when CI already passed on exactly the code a push
-# to main carries, else ``tested=false``; the reason goes to stderr.
+# to main carries, with ``run-id=`` naming that pull request run, else
+# ``tested=false``; the reason goes to stderr.
 #
 #   tested_in_pr.sh <pushed sha> <previous main tip>
 #
@@ -80,4 +81,6 @@ for job in "${REQUIRED_JOBS[@]}"; do
 done
 
 echo "tested in $run_url (PR head $head, same tree, tests ran)" >&2
+# The run whose results stand for this push (its coverage feeds the badge).
+echo "run-id=$run_id"
 echo "tested=true"

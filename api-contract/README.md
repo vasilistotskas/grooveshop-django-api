@@ -116,6 +116,16 @@ not declare yet. The pull request must show that the response judge
 schema declared none such, and that the live consumers' routes never read the
 status or the body (or read a body of the same shape).
 
+**A success body the consumers stopped reading, replaced by a `204`.** An
+action stops sending a body that no consumer uses (django #1004: counting a
+view sent the whole post or product back). The consumers stop reading it
+first, and that release reaches production, as for a removed field. Even so
+no order passes the gate: their documents are generated from this schema, so
+they cannot declare the `204` before Django does, and Django first adds a
+success status and removes one. The pull request must show, with the release,
+that the live consumers' routes no longer read the status or the body, and
+that the response judge receives the `204` in the suite.
+
 **A declaration that never matched the body.** The schema declared a response
 field the server never sent (a comment's parent author declared as the full
 account while the body carried the public author). The consumer generates its

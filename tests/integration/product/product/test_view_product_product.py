@@ -2,6 +2,8 @@ import json
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -436,25 +438,45 @@ class ProductViewSetTestCase(APITestCase):
     def test_update_view_count_action(self):
         initial_count = self.product.view_count
         url = reverse("product-update-view-count", args=[self.product.pk])
-        response = self.client.post(url)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.post(url)
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(response.content, b"")
         self.product.refresh_from_db()
         self.assertEqual(self.product.view_count, initial_count + 1)
+        # One UPDATE and no read of the product: nothing is serialised back.
+        sql = [query["sql"] for query in queries.captured_queries]
+        updates = [q for q in sql if q.startswith('UPDATE "product_product"')]
+        self.assertEqual(len(updates), 1)
+        self.assertEqual([q for q in sql if '"product_product"' in q], updates)
 
-        expected_fields = {
-            "id",
-            "slug",
-            "category",
-            "price",
-            "vat",
-            "view_count",
-            "stock",
-            "active",
-            "translations",
-        }
-        self.assertTrue(expected_fields.issubset(set(response.data.keys())))
+    def test_update_view_count_of_an_inactive_product_is_404_for_shoppers(
+        self,
+    ):
+        draft = ProductFactory(
+            category=self.category, vat=self.vat, active=False
+        )
+        initial_count = draft.view_count
+        self.client.force_authenticate(user=None)
+        url = reverse("product-update-view-count", args=[draft.pk])
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        draft.refresh_from_db()
+        self.assertEqual(draft.view_count, initial_count)
+
+    def test_update_view_count_of_a_deleted_product_is_404(self):
+        initial_count = self.product.view_count
+        Product.objects.filter(pk=self.product.pk).update(is_deleted=True)
+        url = reverse("product-update-view-count", args=[self.product.pk])
+
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.view_count, initial_count)
 
     def test_reviews_action(self):
         url = reverse("product-reviews", args=[self.product.pk])

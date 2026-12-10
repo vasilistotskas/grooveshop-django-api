@@ -1263,7 +1263,7 @@ wheels = [
 
 [[package]]
 name = "grooveshop-django-api"
-version = "3.294.3"
+version = "3.294.4"
 source = { virtual = "." }
 dependencies = [
     { name = "argon2-cffi" },

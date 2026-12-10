@@ -3,6 +3,72 @@
 
 
 
+## v3.294.4 (2026-12-10)
+
+### Continuous integration
+
+* ci(coverage): draw a coverage badge for the README with our own CI (#1003) ([`d02d1fe`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d02d1fee314844cdb6f3d626f431d1df3d3a935e))
+
+* ci(coverage): draw a coverage badge for the README with our own CI
+
+A reusable workflow, coverage-badge.yml, draws the badge as an SVG and
+commits it to the badges branch with the run's own token. GitHub serves
+it from raw.githubusercontent.com: no third-party service. The
+storefront, media-stream and the gateway call the same workflow.
+
+On a push to main the Coverage Gate's line and branch percentages
+(coverage json, saved as the coverage-figures artifact) feed it. When
+main skipped its tests because the PR run tested the same tree, the
+figures come from that run: tested_in_pr.sh now also reports its run-id.
+The two new jobs run after the tests on main only, so the gate does not
+wait for them (test_release_target_ignores exempts them like release).
+
+Refs #1002 ([`d02d1fe`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d02d1fee314844cdb6f3d626f431d1df3d3a935e))
+
+* ci: refresh the apt package lists before installing gettext and libpq-dev
+
+A runner can start with package lists that do not name gettext; the
+install then fails with 'no installation candidate' before any test
+runs (Testing (3) on this pull request, runner image 20261207). Each
+install now runs apt-get update first. ([`d02d1fe`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d02d1fee314844cdb6f3d626f431d1df3d3a935e))
+
+* ci: redraw the coverage badge after a push its PR already tested
+
+A skip applies to every job after it in a needs chain, so when a push
+skips its tests (tested in its PR), Coverage badge was skipped too,
+even though Coverage figures ran with always(). It now runs on that
+job's success alone. The figures are kept 90 days instead of 30, so the
+PR run a push points at still holds them. ([`d02d1fe`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d02d1fee314844cdb6f3d626f431d1df3d3a935e))
+
+* ci: the coverage badge never turns main red or goes back in time
+
+release_target.sh refuses to release while a newer main run failed, so
+a failed badge would have held up the next release: the figures job and
+the drawer's job are continue-on-error now. Runs finish out of order, so
+the drawer names the full commit it measured and skips its push when the
+badge already shows a commit this one does not follow (compare API). The
+label is checked to be a plain word before it is written into the SVG,
+and tested_in_pr.sh's header names its run-id output. ([`d02d1fe`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d02d1fee314844cdb6f3d626f431d1df3d3a935e))
+
+### Performance improvements
+
+* perf(api): count a view with one UPDATE and answer 204 (#1005)
+
+update_view_count on posts and products loaded the row through the
+detail queryset, incremented it, reloaded it and serialised it back:
+38 queries for a post, 14 for a product, for a body no consumer reads.
+Both actions now run one UPDATE through the viewset's visibility scope
+(a draft, inactive or deleted row still counts nothing and is a 404)
+and answer 204 with no body.
+
+The product viewset's "not deleted, active unless store staff" rule is
+one helper shared by the reviews action and view counting.
+
+The storefront stopped reading the body first (storefront v3.375.2,
+live in production). Its schema document cannot declare the 204 before
+this one does, so the four contract lines are accepted until its next
+release, and api-contract/README.md documents the case. ([`bb3032e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bb3032e9569135baa69909f81ecee1b9d726f912))
+
 ## v3.294.3 (2026-12-10)
 
 ### Bug fixes

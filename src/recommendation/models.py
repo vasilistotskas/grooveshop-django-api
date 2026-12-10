@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
 from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
@@ -284,7 +283,7 @@ class RecommendationEvent(models.Model):
     # rule for FKs to it is no database constraint (see
     # ``Product.changed_by``).
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        "user.UserAccount",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

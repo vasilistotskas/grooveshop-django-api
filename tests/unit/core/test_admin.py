@@ -10,7 +10,7 @@ from django.db import models
 from django.db.models.options import Options
 from django.http import HttpRequest
 from django.test import TestCase, override_settings
-from djmoney.models.fields import Money
+from djmoney.money import Money
 from parler.models import TranslatableModel
 
 from admin.base import BaseModelAdmin

@@ -31,7 +31,7 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.decorators import method_decorator
-from django.utils.translation import get_language, gettext
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from django_tenants.utils import get_public_schema_name
@@ -50,6 +50,7 @@ from unfold.widgets import (
 
 from admin.base import BaseModelAdmin
 from admin.displays import label_cell, relative_time
+from core.utils.i18n import active_language_code
 from emails import figures, switches, testsend
 from emails.models import (
     EmailEvent,
@@ -370,7 +371,7 @@ class EmailSwitchAdmin(BaseModelAdmin):
             ),
         )
         form = EmailPreviewForm(
-            initial={"type_key": key, "language": get_language()},
+            initial={"type_key": key, "language": active_language_code()},
             owner=self.owner,
             with_orders=self._may_pick_orders(request),
         )
@@ -479,7 +480,7 @@ class EmailSwitchAdmin(BaseModelAdmin):
         email_type = self._type_or_404(request.POST.get("type_key", ""))
         language = request.POST.get("language", "")
         if language not in dict(settings.LANGUAGES):
-            language = get_language()
+            language = active_language_code()
         order = request.POST.get("order", "")
         order_id = (
             int(order)

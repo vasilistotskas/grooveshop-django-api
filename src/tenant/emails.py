@@ -12,7 +12,7 @@ language, an operators' alert to ``settings.ADMINS`` in the platform's.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from django.conf import settings
@@ -43,6 +43,9 @@ class BillingNotice:
 
     tenant: Tenant
     grace_days: int
+    # The term the notice is about: billing runs only over stores that
+    # have one (``paid_until__isnull=False``).
+    paid_until: date
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,8 +94,8 @@ def _notice(notice: BillingNotice, env: RenderEnv) -> dict[str, Any]:
         "store_name": store,
         "plan_display": tenant.get_plan_display(),
         "is_trial": tenant.plan == TenantPlan.TRIAL,
-        "paid_until": tenant.paid_until,
-        "date": date_format(tenant.paid_until),
+        "paid_until": notice.paid_until,
+        "date": date_format(notice.paid_until),
         "grace_days": notice.grace_days,
     }
 
@@ -119,6 +122,7 @@ def _staff_reset(reset: StaffPasswordReset, env: RenderEnv) -> dict[str, Any]:
 
 
 def _sample_notice(env: RenderEnv) -> BillingNotice:
+    paid_until = timezone.localdate() + timedelta(days=7)
     return BillingNotice(
         tenant=Tenant(
             schema_name="acme",
@@ -126,10 +130,11 @@ def _sample_notice(env: RenderEnv) -> BillingNotice:
             store_name=SAMPLE_STORE_NAME,
             owner_email=SAMPLE_OWNER_EMAIL,
             plan=TenantPlan.PRO,
-            paid_until=timezone.localdate() + timedelta(days=7),
+            paid_until=paid_until,
             default_locale=env.language,
         ),
         grace_days=7,
+        paid_until=paid_until,
     )
 
 

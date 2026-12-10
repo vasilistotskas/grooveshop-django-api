@@ -120,7 +120,8 @@ class PaymentPollService:
         provider could not be asked: the order keeps its state and the
         caller asks again later.
         """
-        if not order.payment_id:
+        payment_id = order.payment_id
+        if not payment_id:
             raise PaymentError(_("This order has no payment ID."))
 
         if not order.pay_way:
@@ -132,12 +133,12 @@ class PaymentPollService:
             order.pay_way.provider_code
         )
         payment_status_enum, status_data = provider.get_payment_status(
-            payment_id=order.payment_id
+            payment_id=payment_id
         )
 
         if update_order and payment_status_enum != order.payment_status:
             if payment_status_enum == PaymentStatus.COMPLETED:
-                cls.settle_polled_completion(order, status_data)
+                cls.settle_polled_completion(order, payment_id, status_data)
             else:
                 cls._apply_polled_payment_status(order, payment_status_enum)
         if update_order and payment_status_enum == PaymentStatus.COMPLETED:
@@ -149,10 +150,11 @@ class PaymentPollService:
 
     @classmethod
     def settle_polled_completion(
-        cls, order: Order, status_data: dict[str, Any]
+        cls, order: Order, payment_id: str, status_data: dict[str, Any]
     ) -> None:
         """Settle an order the provider reports as paid, through the same
-        handler the webhook uses.
+        handler the webhook uses. *payment_id* is the order's
+        ``payment_id``, which the caller has read and found set.
 
         A poll used to write ``COMPLETED`` straight onto the row: no
         amount check, no ledger charge, no status advance and no
@@ -167,9 +169,7 @@ class PaymentPollService:
 
         if (
             order.pay_way.provider_code != StripePaymentProvider.code
-            or GiftCardPurchase.objects.filter(
-                payment_id=order.payment_id
-            ).exists()
+            or GiftCardPurchase.objects.filter(payment_id=payment_id).exists()
         ):
             logger.info(
                 "Not settling order %s from a poll: its payment is settled "
@@ -182,11 +182,11 @@ class PaymentPollService:
         if amount is None or not currency:
             return
         outcome = PaymentSettlementService.handle_payment_succeeded(
-            order.payment_id,
+            payment_id,
             captured=Money(Decimal(str(amount)), currency),
         )
         order_stripe_payment_polled.send(
-            sender=cls, outcome=outcome, payment_intent_id=order.payment_id
+            sender=cls, outcome=outcome, payment_intent_id=payment_id
         )
         if outcome is not None:
             order.refresh_from_db()

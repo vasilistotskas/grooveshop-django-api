@@ -157,6 +157,7 @@ def settle_landed_payment(order: Order) -> LandedPayment:
             )
             PaymentPollService.settle_polled_completion(
                 order,
+                payment_id,
                 {
                     "amount": received.amount,
                     "currency": str(received.currency),

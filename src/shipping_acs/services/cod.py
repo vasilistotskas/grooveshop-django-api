@@ -301,7 +301,9 @@ class AcsCod:
             # reconciled are no-ops.
             if shipment is not None:
                 cls._mark_cod_order_paid_if_pending(
-                    shipment, silent_for_customer=silent_for_customer
+                    shipment,
+                    voucher_no=voucher_no,
+                    silent_for_customer=silent_for_customer,
                 )
             else:
                 # ACS remitted money for a voucher that is not ours to
@@ -457,6 +459,15 @@ class AcsCod:
                     )
                     % {"state": locked.get_shipment_state_display()}
                 )
+            # ACS reports a delivery against the voucher, so a delivered
+            # shipment has one; the settlement is booked against it.
+            voucher_no = locked.voucher_no
+            if not voucher_no:
+                raise AcsCodSettlementError(
+                    gettext(
+                        "This shipment has no ACS voucher to settle against."
+                    )
+                )
             if locked.cod_received_outside_acs_at is not None:
                 raise AcsCodSettlementError(
                     gettext(
@@ -464,12 +475,7 @@ class AcsCod:
                         "outside ACS."
                     )
                 )
-            if (
-                locked.voucher_no
-                and AcsCodPayout.objects.filter(
-                    voucher_no=locked.voucher_no
-                ).exists()
-            ):
+            if AcsCodPayout.objects.filter(voucher_no=voucher_no).exists():
                 raise AcsCodSettlementError(
                     gettext(
                         "ACS already reported a payout for this voucher; "
@@ -489,7 +495,7 @@ class AcsCod:
                 ]
             )
             cls._mark_cod_order_paid_if_pending(
-                locked, silent_for_customer=True
+                locked, voucher_no=voucher_no, silent_for_customer=True
             )
 
         logger.info(
@@ -557,9 +563,17 @@ class AcsCod:
 
     @classmethod
     def _mark_cod_order_paid_if_pending(
-        cls, shipment: AcsShipment, *, silent_for_customer: bool = False
+        cls,
+        shipment: AcsShipment,
+        *,
+        voucher_no: str,
+        silent_for_customer: bool = False,
     ) -> None:
         """Flip the linked order from PENDING payment to COMPLETED.
+
+        *voucher_no* is the shipment's voucher, which the caller's evidence
+        names (the payout row, or the delivered shipment's own); the
+        collection is recorded under it.
 
         Mirrors what ``Order.mark_as_paid`` does for online payments,
         but adapted for the COD path where the customer pays the
@@ -584,7 +598,7 @@ class AcsCod:
             order,
             amount=shipment.cod_amount,
             provider=_COD_PAYMENT_METHOD,
-            reference=shipment.voucher_no,
+            reference=voucher_no,
         ):
             return
         logger.info(

@@ -75,7 +75,8 @@ def confirmation_url(alert: ProductAlert, *, language: str) -> str:
 
 def _opted_out(alert: ProductAlert) -> bool:
     return optout.is_opted_out(
-        alert.email, registry.get(ALERT_EMAIL_TYPES[alert.kind])
+        alert.email,
+        registry.get(ALERT_EMAIL_TYPES[ProductAlertKind(alert.kind)]),
     )
 
 
@@ -241,7 +242,7 @@ def confirm_guest_alert(
             account_pk=UserAccount.objects.filter(email__iexact=alert.email)
             .values_list("pk", flat=True)
             .first(),
-            choices={ALERT_EMAIL_TYPES[alert.kind]: True},
+            choices={ALERT_EMAIL_TYPES[ProductAlertKind(alert.kind)]: True},
         )
     return ConfirmOutcome.CONFIRMED, alert
 

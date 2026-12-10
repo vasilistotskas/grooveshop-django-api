@@ -42,8 +42,8 @@ from django.core.cache import cache
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
-from django.utils.translation import get_language
 
+from core.utils.i18n import active_language_code
 from shipping.interfaces import carrier_registered, registered_providers
 
 KEY_PREFIX = "admin:dashboard"
@@ -77,7 +77,7 @@ class DashboardQuery:
         if self.variants:
             parts.append(self._variant(variant))
         if self.per_language:
-            parts.append(language or get_language())
+            parts.append(language or active_language_code())
         return ":".join(parts)
 
     def all_keys(self) -> list[str]:

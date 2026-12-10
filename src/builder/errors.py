@@ -11,13 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from django.utils.translation import (
-    get_language,
-    get_supported_language_variant,
-)
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.exceptions import APIException
+
+from core.utils.i18n import active_language_code
 
 
 class BuilderError(APIException):
@@ -217,7 +215,7 @@ def per_language(name: str, language: str) -> str:
 def _in_active_language(params: dict[str, str]) -> dict[str, str]:
     """*params* with each per-language param also under its bare name, in
     the active language."""
-    suffix = per_language("", get_supported_language_variant(get_language()))
+    suffix = per_language("", active_language_code())
     return params | {
         key.removesuffix(suffix): value
         for key, value in params.items()

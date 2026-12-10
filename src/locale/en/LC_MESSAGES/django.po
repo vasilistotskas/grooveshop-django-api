@@ -1828,9 +1828,6 @@ msgstr "An error occurred while fetching payment status."
 msgid "An error occurred while processing your request."
 msgstr "An error occurred while processing your request."
 
-msgid "An error occurred while restocking the item. Please try again later."
-msgstr "An error occurred while restocking the item. Please try again later."
-
 msgid "An impression's id is minted when it is recorded."
 msgstr "An impression's id is minted when it is recorded."
 
@@ -4053,6 +4050,9 @@ msgstr "Currency must match the store's own currency (%(currency)s)."
 
 msgid "Currency of ``price`` and ``free_shipping_threshold``."
 msgstr "Currency of ``price`` and ``free_shipping_threshold``."
+
+msgid "Currency of ``price``."
+msgstr "Currency of ``price``."
 
 msgid "Currency the response should advertise. Defaults to the platform default (settings.DEFAULT_CURRENCY)."
 msgstr "Currency the response should advertise. Defaults to the platform default (settings.DEFAULT_CURRENCY)."
@@ -7982,9 +7982,6 @@ msgstr "Invalid rate value."
 msgid "Invalid refund quantity. Please enter a quantity greater than 0."
 msgstr "Invalid refund quantity. Please enter a quantity greater than 0."
 
-msgid "Invalid shipping address"
-msgstr "Invalid shipping address"
-
 msgid "Invalid staff token."
 msgstr "Invalid staff token."
 
@@ -9781,6 +9778,9 @@ msgstr "Notified at"
 
 msgid "Null until the enquiry that claims this upload is submitted."
 msgstr "Null until the enquiry that claims this upload is submitted."
+
+msgid "Null when the request names no cart, the cart is empty, the store ships nowhere, or no delivery it offers can take the cart."
+msgstr "Null when the request names no cart, the cart is empty, the store ships nowhere, or no delivery it offers can take the cart."
 
 msgid "Null when the store ships nowhere, or no delivery it offers can take this product."
 msgstr "Null when the store ships nowhere, or no delivery it offers can take this product."
@@ -15029,6 +15029,9 @@ msgstr "The cart is too large for the selected shipping method."
 msgid "The cart item the line is."
 msgstr "The cart item the line is."
 
+msgid "The cart ships free as it is: ``price`` is 0."
+msgstr "The cart ships free as it is: ``price`` is 0."
+
 msgid "The cart token is invalid or has expired."
 msgstr "The cart token is invalid or has expired."
 
@@ -15059,6 +15062,9 @@ msgstr "The channel the order's cart was started from, named like the order sour
 
 msgid "The cheapest delivery checkout would charge a cart holding this product alone, after its free-shipping threshold and free-shipping promotions."
 msgstr "The cheapest delivery checkout would charge a cart holding this product alone, after its free-shipping threshold and free-shipping promotions."
+
+msgid "The cheapest delivery checkout would charge this cart, after its free-shipping threshold and free-shipping promotions."
+msgstr "The cheapest delivery checkout would charge this cart, after its free-shipping threshold and free-shipping promotions."
 
 msgid "The closed gate's label, for a skipped feature."
 msgstr "The closed gate's label, for a skipped feature."
@@ -16067,6 +16073,9 @@ msgstr "This setting is the same in every language."
 
 msgid "This shipment already has a BoxNow parcel."
 msgstr "This shipment already has a BoxNow parcel."
+
+msgid "This shipment has no ACS voucher to settle against."
+msgstr "This shipment has no ACS voucher to settle against."
 
 msgid "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
 msgstr "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
@@ -18880,6 +18889,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "An absolute https URL on another site."
 #~ msgstr "An absolute https URL on another site."
 
+#~ msgid "An error occurred while restocking the item. Please try again later."
+#~ msgstr "An error occurred while restocking the item. Please try again later."
+
 #~ msgid "An i-* icon name, e.g. i-heroicons-light-bulb."
 #~ msgstr "An i-* icon name, e.g. i-heroicons-light-bulb."
 
@@ -19209,6 +19221,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Invalid or expired unsubscribe link"
 #~ msgstr "Invalid or expired unsubscribe link"
+
+#~ msgid "Invalid shipping address"
+#~ msgstr "Invalid shipping address"
 
 #~ msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. Returns 200 OK regardless of token validity (silent per RFC 8058)."
 #~ msgstr "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. Returns 200 OK regardless of token validity (silent per RFC 8058)."

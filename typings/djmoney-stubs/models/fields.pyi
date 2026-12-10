@@ -9,14 +9,13 @@
 # The overloads follow django-stubs' guide to typing a custom field.
 import decimal
 from collections.abc import Callable, Iterable
-from typing import Any, Literal, overload
+from typing import Any, Literal, TypeVar, Unpack, overload
 
 from django.db import models
 from django.db.models.expressions import Expression
 from django.db.models.fields import NOT_PROVIDED, FieldInitKwargs
 from django.utils.functional import _StrOrPromise
 from djmoney.money import Money
-from typing_extensions import TypeVar, Unpack
 
 _ST_contra = TypeVar(
     "_ST_contra",

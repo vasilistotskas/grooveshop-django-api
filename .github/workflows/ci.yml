@@ -195,9 +195,10 @@ jobs:
         # the runner image does not ship. The runner's own
         # packages.microsoft.com apt source answers 403 at times (Dec 2026)
         # and fails apt-get update; nothing here comes from it, so every
-        # apt step drops it first.
+        # apt step drops it first (find, not grep | xargs: it exits 0 when
+        # the image no longer ships that source).
         run: |
-          grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f && sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends gettext
+          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete && sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends gettext
           uv run python manage.py compilemessages --ignore=.venv
 
       - name: OpenAPI schema validate
@@ -348,7 +349,7 @@ jobs:
       - name: Install psycopg prerequisites
         # Drops the runner's packages.microsoft.com source first (see the
         # gettext step above).
-        run: grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f && sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev
+        run: sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete && sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev
 
       - name: Resolve the deploy base
         id: base
@@ -483,7 +484,7 @@ jobs:
         # gettext for ``compilemessages`` below; the runner image does
         # not ship msgfmt. The runner's packages.microsoft.com source is
         # dropped first (see the gettext step in the lint job).
-        run: grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f && sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev gettext
+        run: sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete && sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev gettext
 
       - name: Install Dependencies
         run: uv sync --locked --all-extras --dev
@@ -713,7 +714,7 @@ jobs:
         # gettext for ``compilemessages`` below; the runner image does
         # not ship msgfmt. The runner's packages.microsoft.com source is
         # dropped first (see the gettext step in the lint job).
-        run: grep -l packages.microsoft.com /etc/apt/sources.list.d/* | xargs -r sudo rm -f && sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev gettext
+        run: sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -delete && sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpq-dev gettext
 
       - name: Install Dependencies
         run: uv sync --locked --all-extras --dev

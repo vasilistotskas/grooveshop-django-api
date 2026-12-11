@@ -50,7 +50,7 @@ dependencies = [
   "urllib3==2.8.0",
   "uvicorn==0.56.0",
   "celery[redis] >=5.7.0,<6.0.0",
-  "disposable-email-domains==0.0.301",
+  "disposable-email-domains==0.0.302",
   "django-stubs-ext==6.1.3",
   "dj-stripe==2.11.0",
   "defusedxml>=0.7.1",
@@ -92,12 +92,12 @@ dev = [
     "pytest-timeout==2.4.0",
     "pytest-cov==7.1.0",
     "python-semantic-release==10.7.0",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "celery-stubs==0.1.3",
     "psutil==7.2.2",
-    "hypothesis==6.170.35",
+    "hypothesis==6.171.0",
     "import-linter==2.17",
-    "ty==1.3.0",
+    "ty==1.4.0",
     "pytest-split==0.11.0",
     # Uvicorn's `--reload` (local dev server) uses it, and only with it
     # do `.*` directories such as `.venv` stay out of the watch set.
@@ -288,7 +288,7 @@ markers = [
 # source in every image) until 2026-11-08.
 # ─────────────────────────────────────────────────────────
 [tool.uv]
-required-version = ">=0.13.13"
+required-version = ">=0.13.14"
 constraint-dependencies = [
     # CVE-2026-35536, CVE-2026-31958 (HIGH) — fixed in 6.5.5
     # CVE-2026-49855, CVE-2026-49853 (HIGH) — fixed in 6.5.6

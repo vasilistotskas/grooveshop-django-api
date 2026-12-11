@@ -160,11 +160,16 @@ class TranslationUtilities:
 
                 if not created and translation_fields:
                     updated = False
-                    for field, value in translation_fields.items():
-                        if hasattr(translation, field) and value is not None:
-                            current_value = getattr(translation, field, None)
+                    for field_name, value in translation_fields.items():
+                        if (
+                            hasattr(translation, field_name)
+                            and value is not None
+                        ):
+                            current_value = getattr(
+                                translation, field_name, None
+                            )
                             if current_value != value:
-                                setattr(translation, field, value)
+                                setattr(translation, field_name, value)
                                 updated = True
 
                     if updated:
@@ -442,10 +447,10 @@ class CustomDjangoModelFactory(
         context = kwargs.pop("_context", {})
 
         if hasattr(cls, "unique_model_fields"):
-            for field, generator_func in cls.unique_model_fields:
-                if field not in kwargs:
-                    kwargs[field] = cls.get_unique_value(
-                        model_class, field, generator_func
+            for field_name, generator_func in cls.unique_model_fields:
+                if field_name not in kwargs:
+                    kwargs[field_name] = cls.get_unique_value(
+                        model_class, field_name, generator_func
                     )
 
         if cls.locale_aware and context.get("market"):

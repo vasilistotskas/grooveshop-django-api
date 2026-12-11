@@ -294,6 +294,16 @@ class HealthCheckViewTestCase(TestCase):
 
         self.assertEqual(response.json()["celery"], True)
 
+    def test_the_ping_returns_on_the_first_worker_reply(self):
+        # Without `limit`, Celery's broadcast collects replies until the
+        # timeout passes: the endpoint took the full 3 s whenever workers
+        # answered at once. The timeout stays the bound when none answers.
+        ping = Mock(return_value=[{"worker@a": {"ok": "pong"}}])
+
+        self._get(ping)
+
+        ping.assert_called_once_with(timeout=3, limit=1)
+
     def test_a_programming_error_is_not_reported_as_an_outage(self):
         with self.assertRaises(TypeError):
             self._get(Mock(side_effect=TypeError("bad call")))

@@ -458,11 +458,11 @@ class TestACaptureTheLedgerNeverRecorded:
         with (
             FakeStripeRefunds() as stripe_api,
             mock.patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=intent,
             ) as retrieve,
             mock.patch(
-                "order.payments.payment.PaymentIntent.sync_from_stripe_data"
+                "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
             ),
         ):
             first = RefundService.refund_order(order, amount=_eur("20.00"))
@@ -492,11 +492,11 @@ class TestACaptureTheLedgerNeverRecorded:
         with (
             FakeStripeRefunds() as stripe_api,
             mock.patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=intent,
             ),
             mock.patch(
-                "order.payments.payment.PaymentIntent.sync_from_stripe_data"
+                "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
             ),
         ):
             result = RefundService.refund_order(order)

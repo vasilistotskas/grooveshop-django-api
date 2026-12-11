@@ -45,7 +45,11 @@ from order.models.payment_transaction import PaymentTransaction
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold, viva_settlement
 from order.payments.disputes import announce_chargeback
-from order.payments.payment import (
+from order.payments.payment_events import publish_payment_status
+from order.payments.payment_ledger import PaymentLedger
+from order.payments.payment_review import PaymentReviewService
+from order.payments.provider import alpha_currency, provider_amount
+from order.payments.viva_provider import (
     VIVA_DISPUTE_LOST_STATUS_ID,
     VIVA_DISPUTE_OPEN_STATUS_IDS,
     VIVA_DISPUTE_WON_STATUS_ID,
@@ -53,13 +57,8 @@ from order.payments.payment import (
     VIVA_REFUND_TRANSACTION_TYPE_IDS,
     VIVA_STATUS_FINISHED,
     VivaWalletPaymentProvider,
-    alpha_currency,
     order_viva_codes,
-    provider_amount,
 )
-from order.payments.payment_events import publish_payment_status
-from order.payments.payment_ledger import PaymentLedger
-from order.payments.payment_review import PaymentReviewService
 from order.refunds.service import RefundService
 from order.tasks.email import send_dispute_notification_email
 from order.webhooks.unbooked_payment import (

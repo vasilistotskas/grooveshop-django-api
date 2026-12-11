@@ -36,7 +36,6 @@ from order.payments.cart_clear import (
     clear_locked_cart_for_order,
     lock_cart_for_order_id,
 )
-from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import (
     SUBJECT_KEY,
     PaymentPurpose,
@@ -48,6 +47,7 @@ from order.payments.payment_ledger import (
     PaymentLedger,
 )
 from order.payments.payment_review import PaymentReviewService
+from order.payments.stripe_provider import StripePaymentProvider
 from shipping.interfaces import order_detail_prefetches
 from shipping.services import ShippingService
 

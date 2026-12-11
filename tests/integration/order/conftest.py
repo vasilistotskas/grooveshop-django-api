@@ -52,7 +52,7 @@ def refund_states():
             "tenant.credentials.stripe_credentials", return_value=CREDENTIALS
         ),
         mock.patch(
-            "order.payments.payment.stripe.Refund.retrieve",
+            "order.payments.stripe_provider.stripe.Refund.retrieve",
             side_effect=retrieve,
         ),
     ):

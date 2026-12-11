@@ -66,7 +66,7 @@ from order.models.refund_attempt import (
     RefundAttemptStatus,
 )
 from order.payments import payment as payment_module
-from order.payments.payment import provider_amount
+from order.payments.provider import provider_amount
 from order.signals import order_charged_back
 lazy from order.emails import Overcharged
 

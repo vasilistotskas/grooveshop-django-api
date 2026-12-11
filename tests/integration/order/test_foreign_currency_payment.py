@@ -226,7 +226,7 @@ def test_a_reversal_of_an_unbooked_payment_reads_nothing_from_viva_for_it():
             "order.webhooks.viva._verify_viva_reversal", return_value=True
         ) as verify,
         patch(
-            "order.payments.payment.VivaWalletPaymentProvider.get_payment_status"
+            "order.payments.viva_provider.VivaWalletPaymentProvider.get_payment_status"
         ) as status,
     ):
         answer = _read_reversal(order, {"ParentId": parent}, "refund-1")

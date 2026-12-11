@@ -22,14 +22,14 @@ from unittest.mock import patch
 import pytest
 
 from order.payments.payment import (
-    PaymentProvider,
-    StripePaymentProvider,
-    VivaWalletPaymentProvider,
     get_payment_provider_class,
     payment_provider_label,
     provider_supports,
     registered_provider_codes,
 )
+from order.payments.provider import PaymentProvider
+from order.payments.stripe_provider import StripePaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from pay_way.services import PayWayService
 
 CAPABILITIES = (

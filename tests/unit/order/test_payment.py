@@ -9,13 +9,11 @@ from djstripe.models import PaymentIntent
 from djstripe.settings import djstripe_settings
 
 from order.enum.status import PaymentStatus
-from order.payments.payment import (
-    StripePaymentProvider,
-    VivaWalletPaymentProvider,
-    get_payment_provider,
-    money_from_minor_units,
-)
+from order.payments.payment import get_payment_provider
 from order.payments.payment_binding import PaymentPurpose
+from order.payments.provider import money_from_minor_units
+from order.payments.stripe_provider import StripePaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 
 
 class PaymentModuleTestCase(TestCase):
@@ -75,8 +73,8 @@ class PaymentModuleTestCase(TestCase):
         with self.assertRaises(ImproperlyConfigured):
             StripePaymentProvider()
 
-    @mock.patch("order.payments.payment.stripe.PaymentIntent.create")
-    @mock.patch("order.payments.payment.logger")
+    @mock.patch("order.payments.stripe_provider.stripe.PaymentIntent.create")
+    @mock.patch("order.payments.stripe_provider.logger")
     def test_stripe_process_payment(self, mock_logger, mock_stripe_create):
         mock_payment_intent = mock.Mock()
         mock_payment_intent.id = "pi_test_order_id_mock"
@@ -86,7 +84,7 @@ class PaymentModuleTestCase(TestCase):
         mock_stripe_create.return_value = mock_payment_intent
 
         with mock.patch(
-            "order.payments.payment.PaymentIntent.sync_from_stripe_data"
+            "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
         ):
             provider = StripePaymentProvider()
             amount = Money(
@@ -109,8 +107,8 @@ class PaymentModuleTestCase(TestCase):
             )
             self.assertEqual(payment_data["status"], PaymentStatus.COMPLETED)
 
-    @mock.patch("order.payments.payment.stripe.Refund.create")
-    @mock.patch("order.payments.payment.logger")
+    @mock.patch("order.payments.stripe_provider.stripe.Refund.create")
+    @mock.patch("order.payments.stripe_provider.logger")
     def test_stripe_refund_payment(self, mock_logger, mock_stripe_refund):
         mock_refund = mock.Mock()
         mock_refund.id = "re_test_payment_id_mock"
@@ -119,7 +117,9 @@ class PaymentModuleTestCase(TestCase):
         mock_refund.currency = "eur"
         mock_stripe_refund.return_value = mock_refund
 
-        with mock.patch("order.payments.payment.Refund.sync_from_stripe_data"):
+        with mock.patch(
+            "order.payments.stripe_provider.Refund.sync_from_stripe_data"
+        ):
             provider = StripePaymentProvider()
             payment_id = "test_payment_id"
             amount = Money(
@@ -143,9 +143,11 @@ class PaymentModuleTestCase(TestCase):
                 "order-1-refund-1",
             )
 
-    @mock.patch("order.payments.payment.stripe.PaymentIntent.retrieve")
-    @mock.patch("order.payments.payment.PaymentIntent.sync_from_stripe_data")
-    @mock.patch("order.payments.payment.logger")
+    @mock.patch("order.payments.stripe_provider.stripe.PaymentIntent.retrieve")
+    @mock.patch(
+        "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
+    )
+    @mock.patch("order.payments.stripe_provider.logger")
     def test_stripe_get_payment_status(
         self, mock_logger, mock_sync, mock_retrieve
     ):
@@ -163,7 +165,7 @@ class PaymentModuleTestCase(TestCase):
         mock_sync.return_value = mock_djstripe_pi
 
         with mock.patch(
-            "order.payments.payment.PaymentIntent.objects.get",
+            "order.payments.stripe_provider.PaymentIntent.objects.get",
             side_effect=PaymentIntent.DoesNotExist,
         ):
             provider = StripePaymentProvider()
@@ -284,8 +286,10 @@ class StripePaymentIntentMetadataTestCase(TestCase):
             subject="purchase-uuid",
         )
 
-    @mock.patch("order.payments.payment.stripe.PaymentIntent.create")
-    @mock.patch("order.payments.payment.PaymentIntent.sync_from_stripe_data")
+    @mock.patch("order.payments.stripe_provider.stripe.PaymentIntent.create")
+    @mock.patch(
+        "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
+    )
     def test_the_metadata_names_the_purchase_and_the_buyer(
         self, mock_sync, mock_stripe_create
     ):
@@ -302,8 +306,10 @@ class StripePaymentIntentMetadataTestCase(TestCase):
         self.assertEqual(metadata["purpose"], PaymentPurpose.GIFT_CARD.value)
         self.assertEqual(metadata["subject"], "purchase-uuid")
 
-    @mock.patch("order.payments.payment.stripe.PaymentIntent.create")
-    @mock.patch("order.payments.payment.PaymentIntent.sync_from_stripe_data")
+    @mock.patch("order.payments.stripe_provider.stripe.PaymentIntent.create")
+    @mock.patch(
+        "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
+    )
     def test_the_intent_is_idempotent_on_the_purchase(
         self, mock_sync, mock_stripe_create
     ):
@@ -317,8 +323,10 @@ class StripePaymentIntentMetadataTestCase(TestCase):
             f"order_{self.ORDER_UUID}",
         )
 
-    @mock.patch("order.payments.payment.stripe.PaymentIntent.create")
-    @mock.patch("order.payments.payment.PaymentIntent.sync_from_stripe_data")
+    @mock.patch("order.payments.stripe_provider.stripe.PaymentIntent.create")
+    @mock.patch(
+        "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
+    )
     def test_an_empty_email_is_left_out_of_the_metadata(
         self, mock_sync, mock_stripe_create
     ):
@@ -383,8 +391,12 @@ class MinorUnitsTestCase(TestCase):
     def test_stripe_refund_request_uses_the_currency_exponent(self):
         with (
             mock.patch("tenant.credentials.stripe_credentials") as creds,
-            mock.patch("order.payments.payment.stripe.Refund.create") as create,
-            mock.patch("order.payments.payment.Refund.sync_from_stripe_data"),
+            mock.patch(
+                "order.payments.stripe_provider.stripe.Refund.create"
+            ) as create,
+            mock.patch(
+                "order.payments.stripe_provider.Refund.sync_from_stripe_data"
+            ),
         ):
             creds.return_value = {"secret_key": "sk_test_dummy"}
             create.return_value = mock.Mock(
@@ -404,10 +416,10 @@ class MinorUnitsTestCase(TestCase):
         with (
             mock.patch("tenant.credentials.stripe_credentials") as creds,
             mock.patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve"
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve"
             ) as get,
             mock.patch(
-                "order.payments.payment.PaymentIntent.sync_from_stripe_data"
+                "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
             ),
         ):
             creds.return_value = {"secret_key": "sk_test_dummy"}
@@ -438,8 +450,12 @@ class StripeRefundStatusTestCase(TestCase):
     def _refund(self, status):
         with (
             mock.patch("tenant.credentials.stripe_credentials") as creds,
-            mock.patch("order.payments.payment.stripe.Refund.create") as create,
-            mock.patch("order.payments.payment.Refund.sync_from_stripe_data"),
+            mock.patch(
+                "order.payments.stripe_provider.stripe.Refund.create"
+            ) as create,
+            mock.patch(
+                "order.payments.stripe_provider.Refund.sync_from_stripe_data"
+            ),
         ):
             creds.return_value = {"secret_key": "sk_test_dummy"}
             create.return_value = mock.Mock(

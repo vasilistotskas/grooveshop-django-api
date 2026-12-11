@@ -33,9 +33,9 @@ from giftcard.services import GiftCardService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.service import PaymentSettlementService
+from order.payments.stripe_provider import StripePaymentProvider
 from order.webhooks.stripe import handle_stripe_payment_succeeded
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -251,7 +251,7 @@ class TestEveryIntentWeCreateIsBound:
 class TestTheReverseAndTheOtherIntentKinds:
     def test_a_checkout_session_binds_its_intent_to_the_order(self, stripe):
         with patch(
-            "order.payments.payment.stripe.checkout.Session.create"
+            "order.payments.stripe_provider.stripe.checkout.Session.create"
         ) as create:
             create.return_value.id = "cs_1"
             create.return_value.url = "https://checkout.example/cs_1"

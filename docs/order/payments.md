@@ -86,7 +86,7 @@ opens; one that may still be paid refuses the session.
 
 One payable instrument per order is enforced where every newly opened
 hosted session is written: `OpenPayment.lock_unchanged` (`src/order/payments/
-payment.py`), under the order's row lock (`PaymentStartService.open_hosted_checkout`). Each
+provider.py`), under the order's row lock (`PaymentStartService.open_hosted_checkout`). Each
 request reads `OpenPayment`
 (status, payment status, `payment_id`, the recorded session) before its
 provider call; when anything of it changed meanwhile, it records nothing.

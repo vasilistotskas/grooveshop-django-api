@@ -27,7 +27,6 @@ from order.payments.cart_clear import (
     lock_cart_for_order_id,
 )
 from order.payments.disputes import announce_chargeback
-from order.payments.payment import StripePaymentProvider, money_from_minor_units
 from order.payments.payment_fees import (
     record_stripe_charge_fee,
     record_stripe_fee_for_intent,
@@ -35,7 +34,9 @@ from order.payments.payment_fees import (
 from order.payments.payment_ledger import (
     PaymentLedger,
 )
+from order.payments.provider import money_from_minor_units
 from order.payments.service import PaymentSettlementService
+from order.payments.stripe_provider import StripePaymentProvider
 from order.payments.stripe_settlement import settle_paid_checkout_session
 from order.refunds.service import RefundService
 from order.signals import (

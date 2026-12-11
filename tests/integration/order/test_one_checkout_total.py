@@ -127,7 +127,10 @@ def _stripe_charge(client, order) -> int:
         )
 
     with (
-        patch("order.payments.payment.stripe.checkout.Session.create", create),
+        patch(
+            "order.payments.stripe_provider.stripe.checkout.Session.create",
+            create,
+        ),
     ):
         response = client.post(
             reverse("order-create-checkout-session", kwargs={"pk": order.pk}),

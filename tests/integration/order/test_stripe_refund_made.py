@@ -25,8 +25,8 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import OrderHistory
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
-from order.payments.payment import REFUND_ATTEMPT_METADATA_KEY
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.provider import REFUND_ATTEMPT_METADATA_KEY
 from order.payments.service import PaymentSettlementService
 from order.refunds.refund_reconciliation import reconcile
 from order.refunds.service import RefundService
@@ -207,7 +207,7 @@ class TestRefundWebhook:
 
         with (
             patch(
-                "order.payments.payment.stripe.Refund.retrieve",
+                "order.payments.stripe_provider.stripe.Refund.retrieve",
                 side_effect=stripe.APIConnectionError("down"),
             ),
             pytest.raises(stripe.APIConnectionError),

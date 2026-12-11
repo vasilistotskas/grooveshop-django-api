@@ -40,12 +40,10 @@ from order.factories.order import OrderFactory
 from order.inventory.stock import StockManager
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
-from order.payments.payment import (
-    StripePaymentProvider,
-    VivaWalletPaymentProvider,
-)
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.payment_poll import PaymentPollService
+from order.payments.stripe_provider import StripePaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory

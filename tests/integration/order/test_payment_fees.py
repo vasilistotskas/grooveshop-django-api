@@ -23,12 +23,12 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import PaymentTransaction, PendingPaymentFee
 from order.models.viva_webhook_event import VivaWebhookEvent
-from order.payments.payment import VivaWalletPaymentProvider
 from order.payments.payment_fees import (
     record_stripe_charge_fee,
     record_stripe_fee_for_intent,
 )
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.webhooks.stripe import handle_stripe_charge_fee
 from order.webhooks.viva import (
     VIVA_TRANSACTION_PRICE_CALCULATED,

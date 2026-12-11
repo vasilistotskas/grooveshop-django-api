@@ -46,9 +46,7 @@ from order.models.refund_attempt import (
     RefundReason,
 )
 from order.payments import payment as payment_module
-from order.payments.payment import (
-    registered_provider_codes,
-)
+from order.payments.payment import registered_provider_codes
 from order.payments.payment_ledger import (
     MANUAL_REFUND_PROVIDER,
     REPAYMENT_REFERENCE_MAX_LENGTH,

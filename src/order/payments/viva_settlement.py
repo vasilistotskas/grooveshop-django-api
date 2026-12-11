@@ -36,15 +36,14 @@ from order.payments import payment_hold
 from order.payments.cart_clear import (
     lock_cart_for_order_id,
 )
-from order.payments.payment import (
+from order.payments.payment_review import PaymentReviewService
+from order.payments.provider import LandedCharge, provider_amount
+from order.payments.service import PaymentSettlementService, SettleResult
+from order.payments.viva_provider import (
     VIVA_STATUS_FINISHED,
-    LandedCharge,
     VivaWalletPaymentProvider,
     order_viva_codes,
-    provider_amount,
 )
-from order.payments.payment_review import PaymentReviewService
-from order.payments.service import PaymentSettlementService, SettleResult
 
 logger = logging.getLogger(__name__)
 

@@ -27,8 +27,8 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
-from order.payments.payment import VivaWalletPaymentProvider
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.refunds.service import RefundService
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import FakeStripeRefunds

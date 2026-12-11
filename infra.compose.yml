@@ -97,6 +97,12 @@ services:
     image: getmeili/meilisearch:v1.60.1
     env_file:
       - ./docker/meilisearch/.env
+    environment:
+      # An engine bump opens the existing volume's database and upgrades
+      # it in place (one-way) instead of refusing to start, as production
+      # does. If the upgrade ever fails: remove the meilisearch volume and
+      # rebuild with `manage.py meilisearch_sync_all_indexes`.
+      MEILI_UPGRADE_DB: "true"
     volumes:
       - meilisearch:/meili_data
     ports:

@@ -3,6 +3,30 @@
 
 
 
+## v3.294.6 (2026-12-11)
+
+### Bug fixes
+
+* fix(core): answer the health check on the first Celery reply (#1010) ([`b86d996`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b86d996e6579686141e45bd15d9471eb07425429))
+
+* fix(core): answer the health check on the first Celery reply
+
+celery_app.control.ping(timeout=3) collected replies until the timeout passed, so GET /api/v1/health took the full 3 s even when workers answered at once. Pass limit=1 so the broadcast returns after the first reply; the timeout stays the bound when no worker answers. ([`b86d996`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b86d996e6579686141e45bd15d9471eb07425429))
+
+### Chores
+
+* chore(ci): run RabbitMQ 4.4.1 and Meilisearch 1.60.1 in CI and the dev stack (#1008) ([`70df2cc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/70df2cc490defe70fb7565df06a52855fc5a7dcd))
+
+* chore(ci): run RabbitMQ 4.4.1 and Meilisearch 1.60.1 in CI and the dev stack ([`70df2cc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/70df2cc490defe70fb7565df06a52855fc5a7dcd))
+
+* chore(compose): upgrade the dev Meilisearch database in place on an engine bump ([`70df2cc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/70df2cc490defe70fb7565df06a52855fc5a7dcd))
+
+### Continuous integration
+
+* ci: drop the runner's packages.microsoft.com apt source before apt-get update ([`b86d996`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b86d996e6579686141e45bd15d9471eb07425429))
+
+* ci: drop the Microsoft apt source with find, which passes when the image no longer ships it ([`b86d996`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b86d996e6579686141e45bd15d9471eb07425429))
+
 ## v3.294.5 (2026-12-11)
 
 ### Bug fixes

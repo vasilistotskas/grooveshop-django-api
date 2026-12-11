@@ -1822,9 +1822,6 @@ msgstr "An email address was removed from your account"
 msgid "An email type, or * for every marketing type."
 msgstr "An email type, or * for every marketing type."
 
-msgid "An error occurred while fetching payment status."
-msgstr "An error occurred while fetching payment status."
-
 msgid "An error occurred while processing your request."
 msgstr "An error occurred while processing your request."
 
@@ -1842,9 +1839,6 @@ msgstr "An order is canceled through its cancel action, which releases its stock
 
 msgid "An order placed from this cart is already waiting for its payment. Pay for it or cancel it before placing another."
 msgstr "An order placed from this cart is already waiting for its payment. Pay for it or cancel it before placing another."
-
-msgid "An unexpected error occurred"
-msgstr "An unexpected error occurred"
 
 #, python-format
 msgid "An unexpected error occurred during XML export: %s"
@@ -18889,6 +18883,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "An absolute https URL on another site."
 #~ msgstr "An absolute https URL on another site."
 
+#~ msgid "An error occurred while fetching payment status."
+#~ msgstr "An error occurred while fetching payment status."
+
 #~ msgid "An error occurred while restocking the item. Please try again later."
 #~ msgstr "An error occurred while restocking the item. Please try again later."
 
@@ -18897,6 +18894,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "An order counts once its payment is collected, in the month it was placed. Canceled orders and cash on delivery not yet collected are not counted."
 #~ msgstr "An order counts once its payment is collected, in the month it was placed. Canceled orders and cash on delivery not yet collected are not counted."
+
+#~ msgid "An unexpected error occurred"
+#~ msgstr "An unexpected error occurred"
 
 #~ msgid "Awaiting payment"
 #~ msgstr "Awaiting payment"

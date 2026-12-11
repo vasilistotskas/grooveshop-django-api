@@ -46,6 +46,7 @@ from order.exceptions import (
     PayWayNotFoundError,
     PayWayUnavailableError,
     PickupPointUnfitError,
+    ProductNotFoundError,
     ShippingAddressRefusedError,
     StockReservationError,
     UnpaidOrderLimitError,
@@ -218,6 +219,19 @@ class OrderCreateMixin:
                         "type": OrderCreateErrorType.RESERVATION_UNAVAILABLE,
                     },
                     "code": OrderCreateErrorType.RESERVATION_UNAVAILABLE,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        except ProductNotFoundError as e:
+            # A product of the cart was deleted while its stock was being
+            # taken: the cart is no longer one that can be checked out.
+            logger.warning("Product vanished during checkout: %s", e)
+            return Response(
+                {
+                    "detail": _("The cart cannot be checked out."),
+                    "error": {"type": OrderCreateErrorType.CART_INVALID},
+                    "code": OrderCreateErrorType.CART_INVALID,
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -410,16 +424,6 @@ class OrderCreateMixin:
                     "code": "permission_denied",
                 },
                 status=status.HTTP_403_FORBIDDEN,
-            )
-
-        except Exception:
-            logger.exception("Unexpected error creating order")
-            return Response(
-                {
-                    "detail": _("An unexpected error occurred"),
-                    "code": "server_error",
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
     def _validate_and_create(

@@ -27,6 +27,7 @@ from order.exceptions import (
     CheckoutSessionFailedError,
     OrderChangedDuringPaymentError,
     OrderNotPayableError,
+    PaymentError,
     PaymentInProgressError,
     PaymentMethodNotOnlineError,
     PaymentStatusUnavailableError,
@@ -519,7 +520,9 @@ class OrderPaymentMixin:
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        except ValueError as e:
+        except (ValueError, PaymentError) as e:
+            # ``PaymentError`` itself is what the poll raises for an order
+            # with no payment to ask about (no payment ID, no pay way).
             logger.warning(
                 "Payment status error for order %s: %s",
                 order.id,
@@ -531,18 +534,4 @@ class OrderPaymentMixin:
                     "code": "payment_status_unavailable",
                 },
                 status=status.HTTP_400_BAD_REQUEST,
-            )
-        except Exception:
-            logger.exception(
-                "Error getting payment status for order %s",
-                order.id,
-            )
-            return Response(
-                {
-                    "detail": _(
-                        "An error occurred while fetching payment status."
-                    ),
-                    "code": "payment_status_failed",
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )

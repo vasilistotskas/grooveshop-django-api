@@ -17,7 +17,11 @@ from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
-from order.exceptions import InsufficientStockError, InvalidOrderDataError
+from order.exceptions import (
+    InsufficientStockError,
+    InvalidOrderDataError,
+    ProductNotFoundError,
+)
 from order.factories.order import OrderFactory
 from order.models.order import Order
 from order.serializers.order import OrderSerializer
@@ -480,6 +484,65 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
                 format="json",
             )
 
+    def test_update_status_leaves_an_unexpected_error_to_django(self):
+        self.client.force_authenticate(user=self.admin_user)
+
+        with (
+            patch(
+                "order.lifecycle.service.OrderLifecycleService"
+                ".update_order_status",
+                side_effect=RuntimeError("status table unreadable"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            self.client.post(
+                reverse("order-update-status", kwargs={"pk": self.order.id}),
+                {"status": OrderStatus.PROCESSING},
+                format="json",
+            )
+
+    def test_cancel_leaves_an_unexpected_error_to_django(self):
+        self.client.force_authenticate(user=self.user)
+
+        with (
+            patch(
+                "order.lifecycle.service.OrderLifecycleService.cancel_order",
+                side_effect=RuntimeError("stock table unreadable"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            self.client.post(
+                reverse("order-cancel", kwargs={"pk": self.order.id}),
+                format="json",
+            )
+
+    def test_payment_status_leaves_an_unexpected_error_to_django(self):
+        self.client.force_authenticate(user=self.user)
+
+        with (
+            patch(
+                "order.payments.payment_poll.PaymentPollService"
+                ".get_payment_status",
+                side_effect=RuntimeError("provider table unreadable"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            self.client.get(
+                reverse("order-payment-status", kwargs={"pk": self.order.id})
+            )
+
+    def test_payment_status_of_an_order_without_a_payment_is_a_400(self):
+        # ``get_payment_status`` refuses on purpose an order that has no
+        # payment ID to ask the provider about.
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(
+            reverse("order-payment-status", kwargs={"pk": self.order.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["code"], "payment_status_unavailable")
+
     def test_update_status_action(self):
         self.client.force_authenticate(user=self.admin_user)
         url = reverse("order-update-status", kwargs={"pk": self.order.id})
@@ -723,6 +786,29 @@ class OnlineOrderCreationTestCase(APITestCase):
         self.assertEqual(
             response.data["field_errors"], {"product": ["Product not found"]}
         )
+
+    @patch("order.checkout.service.CheckoutService.create_order_from_cart")
+    def test_a_product_deleted_during_checkout_maps_to_a_typed_400(
+        self, mock_create_order
+    ):
+        mock_create_order.side_effect = ProductNotFoundError(
+            product_id=self.product1.id
+        )
+        self.client.force_authenticate(user=self.user)
+
+        response = self._post(self._order_data())
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["error"], {"type": "cart_invalid"})
+        self.assertEqual(response.data["code"], "cart_invalid")
+
+    @patch("order.checkout.service.CheckoutService.create_order_from_cart")
+    def test_an_unexpected_error_is_left_to_django(self, mock_create_order):
+        mock_create_order.side_effect = RuntimeError("cart table unreadable")
+        self.client.force_authenticate(user=self.user)
+
+        with self.assertRaises(RuntimeError):
+            self._post(self._order_data())
 
 
 def _checkout_session_url(order_pk, uuid_value=None):

@@ -1827,9 +1827,6 @@ msgstr "Αφαιρέθηκε μια διεύθυνση email από τον λο�
 msgid "An email type, or * for every marketing type."
 msgstr "Ένας τύπος email ή * για κάθε τύπο διαφημιστικού email."
 
-msgid "An error occurred while fetching payment status."
-msgstr "Παρουσιάστηκε σφάλμα κατά την ανάκτηση της κατάστασης πληρωμής."
-
 msgid "An error occurred while processing your request."
 msgstr "Παρουσιάστηκε σφάλμα κατά την επεξεργασία του αιτήματός σας."
 
@@ -1847,9 +1844,6 @@ msgstr "Μια παραγγελία ακυρώνεται μέσω της ενέ�
 
 msgid "An order placed from this cart is already waiting for its payment. Pay for it or cancel it before placing another."
 msgstr "Μια παραγγελία από αυτό το καλάθι περιμένει ήδη την πληρωμή της. Πληρώστε την ή ακυρώστε την πριν κάνετε άλλη."
-
-msgid "An unexpected error occurred"
-msgstr "Παρουσιάστηκε απρόσμενο σφάλμα"
 
 #, python-format
 msgid "An unexpected error occurred during XML export: %s"
@@ -19015,6 +19009,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "An error occurred while confirming the subscription."
 #~ msgstr "Παρουσιάστηκε σφάλμα κατά την επιβεβαίωση της εγγραφής."
 
+#~ msgid "An error occurred while fetching payment status."
+#~ msgstr "Παρουσιάστηκε σφάλμα κατά την ανάκτηση της κατάστασης πληρωμής."
+
 #~ msgid "An error occurred while processing the refund."
 #~ msgstr "Παρουσιάστηκε σφάλμα κατά την επεξεργασία της επιστροφής χρημάτων."
 
@@ -19026,6 +19023,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "An order counts once its payment is collected, in the month it was placed. Canceled orders and cash on delivery not yet collected are not counted."
 #~ msgstr "Μια παραγγελία μετράει όταν εισπραχθεί η πληρωμή της, στον μήνα που υποβλήθηκε. Οι ακυρωμένες παραγγελίες και οι αντικαταβολές που δεν έχουν εισπραχθεί δεν μετράνε."
+
+#~ msgid "An unexpected error occurred"
+#~ msgstr "Παρουσιάστηκε απρόσμενο σφάλμα"
 
 #, python-format
 #~ msgid "Analysis complete: %(total)d total tags, %(active)d active, %(used)d in use."

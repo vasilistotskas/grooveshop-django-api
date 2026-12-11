@@ -3,6 +3,16 @@
 
 
 
+## v3.294.5 (2026-12-11)
+
+### Bug fixes
+
+* fix(deps): bump uv 0.13.14, ruff 0.17.7, ty 1.4 and disposable-email-domains (#1007) ([`e381666`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e38166658fc565432564eb6a18cf4cfbbd77215e))
+
+### Chores
+
+* chore(api-contract): drop the overrides storefront v3.375.3 made unnecessary (#1006) ([`19bc66d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/19bc66d741d1254de33c9e8c3426b3a39141916a))
+
 ## v3.294.4 (2026-12-10)
 
 ### Continuous integration

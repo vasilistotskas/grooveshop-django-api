@@ -23,8 +23,8 @@ from order.exceptions import CurrencyMismatchError, PaymentError
 from order.factories import OrderFactory
 from order.models import OrderHistory
 from order.models.order import AMOUNT_MISMATCH_FLAG
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
-from order.payments.payment_ledger import PaymentLedger
 from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
 from order.webhooks.stripe import (
@@ -94,7 +94,7 @@ class TestTheLedgerKeepsOneCurrency:
         order = OrderFactory(num_order_items=0)
 
         with pytest.raises(CurrencyMismatchError) as caught:
-            PaymentLedger.record_charge(
+            LedgerEntries.record_charge(
                 order,
                 amount=Money(10, "USD"),
                 provider="stripe",
@@ -131,7 +131,7 @@ class TestTheLedgerKeepsOneCurrency:
             pytest.raises(CurrencyMismatchError) as caught,
         ):
             provider_class.return_value.captured.return_value = True
-            PaymentLedger.ensure_charge(
+            LedgerEntries.ensure_charge(
                 order, provider_code="stripe", payment_id=PI
             )
 
@@ -203,7 +203,7 @@ class TestTheProvidersLaterEventsAboutIt:
         order.save(update_fields=["metadata"])
 
         with patch(
-            "order.payments.payment_ledger.PaymentLedger.ensure_charge"
+            "order.payments.ledger_entries.LedgerEntries.ensure_charge"
         ) as ensure:
             charge = _viva_charge_for(order, "viva-txn-1", "viva-event-1")
 

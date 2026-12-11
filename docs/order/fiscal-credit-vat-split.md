@@ -41,7 +41,7 @@ allocation's own rates (`invoicing._net_of`).
 **Points owe no credit:** loyalty points are a discount (they lower the lines'
 gross, so the receipt does not hold their value), so a refund's points share is
 left out of the claim's allocation and the headroom check
-(`PaymentLedger.split_stored_value` divides a stored-value share into gift card
+(`StoredValues.split_stored_value` divides a stored-value share into gift card
 and points the same way at claim and at execution) and
 `refunded_before_receipt` counts only the gift-card value; a gift card is
 payment the receipt holds and stays in.
@@ -104,7 +104,7 @@ is not a return of the sale. (2) The **settlement credit** of a closed order
 waits. (3) A **new refund claim** is refused (`PaymentError`, nothing sent to a
 provider) until the older source is decided, and also while a claim still
 PENDING holds part of the duplicate payment the new refund would be decided
-against (`PaymentLedger.refundable_excess` with the claims held exceeds the
+against (`Overcharge.refundable_excess` with the claims held exceeds the
 same with them released, counting only what the new refund itself would take,
 `min(excess, amount)`: a claim holding excess the refund would not take anyway
 never makes it wait; the same comparison, per source, decides whether
@@ -154,17 +154,17 @@ receipt is issued automatically when the store later becomes ready; staff use
 "Issue receipt").
 
 **A duplicate payment owes no credit.** A refund pays the excess the ledger
-holds (`PaymentLedger.excess_held`: `held` above what the order is STILL for,
+holds (`Overcharge.excess_held`: `held` above what the order is STILL for,
 by more than the rounding tolerance; what it is still for is
 `calculate_order_total_amount()` less the goods already returned, which is, for
 each provider source that moved before that moment, the goods it returned
 before any reversal (`CreditAllocation.goods_claimed`: what it owed after the
 duplicate payment, kept on the source's first row and never scaled) less what
 the provider reported failed of it BY THAT CUT
-(`PaymentLedger.goods_returned`; a reversal booked at or after the cut is
+(`Overcharge.goods_returned`; a reversal booked at or after the cut is
 not known there, so a source decided late owes what it would have owed decided
 on time). The excess is also capped by money: at most what the provider still
-holds (captures less refunds less every dispute, `PaymentLedger.excess_held`),
+holds (captures less refunds less every dispute, `Overcharge.excess_held`),
 so no refund can pay back more than is left.
 
 **One cut for every input:** a source owes the same whenever it is decided,
@@ -179,7 +179,7 @@ goods-kept dispute never reduces what the order is still for and never eats the
 duplicate; a goods-returned one takes as much from what is held as from what
 the order is for, so it nets to zero, and is a credit source at its decision.
 The operational overcharge flag is a different figure
-(`PaymentLedger.overcharge_held`: what the customer paid above what the order
+(`Overcharge.overcharge_held`: what the customer paid above what the order
 is for, in money, counting what a dispute took back and the goods of a returned
 one), so a dispute on the duplicate payment itself clears the flag while the
 refund of that payment is still judged against the excess. A duplicate payment
@@ -191,7 +191,7 @@ decide and nothing waits for them; `sync_overcharge` stamps
 `Order.overcharged_at` from `overcharge_held`. A refund pays the duplicate part
 back first: that part gives a duplicate payment back, it
 does not reverse the sale, so it takes no room on the receipt and gets no
-credit document (`PaymentLedger.refundable_excess`, read as it stood at the
+credit document (`Overcharge.refundable_excess`, read as it stood at the
 source's own moment: the ledger rows before that row, ties by id, which already
 hold what every earlier refund took of the excess, less the provider claims
 made before it, each by how it stands and judged by when it was MADE, never by

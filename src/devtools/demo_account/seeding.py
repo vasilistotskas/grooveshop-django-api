@@ -473,7 +473,7 @@ def _seed_refund(order) -> bool:
     The turnover report reads a return from the payment ledger, never from
     ``payment_status``, so an order written REFUNDED with no ledger would
     count as a sale that was never paid back. Written as rows, not through
-    ``PaymentLedger.record_refund``: that saves the order, and a seeded
+    ``LedgerEntries.record_refund``: that saves the order, and a seeded
     order must stay out of its signals (``devtools.demo_orders``).
     """
     if order.payment_status != "REFUNDED" or order.amount_due.amount <= 0:

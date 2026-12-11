@@ -27,7 +27,7 @@ from djstripe.models import Charge
 
 from order.enum.payment_transaction import PaymentFeeSource
 from order.models.payment_transaction import PaymentTransaction
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.provider import money_from_minor_units
 from order.payments.stripe_provider import StripePaymentProvider
 from tenant.credentials import stripe_credentials
@@ -58,7 +58,7 @@ def record_stripe_charge_fee(
     balance_transaction = synced.balance_transaction
     if balance_transaction is None or balance_transaction.fee is None:
         return None
-    return PaymentLedger.record_fee(
+    return LedgerEntries.record_fee(
         provider=StripePaymentProvider.code,
         reference=intent_id,
         fee=money_from_minor_units(

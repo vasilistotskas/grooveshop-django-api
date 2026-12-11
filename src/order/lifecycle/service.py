@@ -51,9 +51,7 @@ from order.models.order import (
 )
 from order.models.stock_log import StockLog
 from order.models.stock_reservation import StockReservation
-from order.payments.payment_ledger import (
-    PaymentLedger,
-)
+from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from order.signals import (
     order_confirmed,

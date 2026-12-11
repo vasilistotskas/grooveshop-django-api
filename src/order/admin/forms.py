@@ -29,6 +29,7 @@ from order.payments.payment_ledger import (
     PaymentLedger,
     is_cash_collection,
 )
+from order.payments.stored_value import StoredValues
 from order.refunds.refund_lines import (
     covered_units,
     held_values,
@@ -114,7 +115,7 @@ class ReturnOrderForm(BaseDialogForm):
             PaymentLedger.refundable(self.order) if self.order else Decimal(0)
         )
         stored = (
-            PaymentLedger.stored_value_refundable(self.order)
+            StoredValues.stored_value_refundable(self.order)
             if self.order
             else Decimal(0)
         )

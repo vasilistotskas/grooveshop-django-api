@@ -45,8 +45,9 @@ from order.models.payment_transaction import PaymentTransaction
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold, viva_settlement
 from order.payments.disputes import announce_chargeback
+from order.payments.ledger_entries import LedgerEntries
+from order.payments.overcharge import Overcharge
 from order.payments.payment_events import publish_payment_status
-from order.payments.payment_ledger import PaymentLedger
 from order.payments.payment_review import PaymentReviewService
 from order.payments.provider import alpha_currency, provider_amount
 from order.payments.viva_provider import (
@@ -1152,7 +1153,7 @@ def _handle_transaction_price_calculated(
     # A report that comes before the payment webhook has booked the charge
     # is kept by the ledger and written when that row is recorded: answering
     # it with a skip would dedup the event and lose the fee for good.
-    PaymentLedger.record_fee(
+    LedgerEntries.record_fee(
         provider=VivaWalletPaymentProvider.code,
         reference=transaction_id,
         fee=Money(commission, currency),
@@ -1223,7 +1224,7 @@ def _handle_reversal_created(
     """Book a refund Viva made against one of this order's payments.
 
     Mirrors ``handle_stripe_refund_made``: the refund becomes a
-    ``PaymentTransaction`` row, ``PaymentLedger.record_refund`` derives
+    ``PaymentTransaction`` row, ``LedgerEntries.record_refund`` derives
     ``payment_status`` from the ledger's sums, and ``order_refunded`` fires
     so the refund email, live WS toast, and Meta CAPI Refund event all run.
     ``Order.status`` is left untouched — deciding whether a reversal also
@@ -1339,7 +1340,7 @@ def _handle_reversal_created(
         or payment_hold.awaits_payment_review(order)
     ):
         return None
-    held = PaymentLedger.held(order)
+    held = Overcharge.held(order)
     if held <= 0:
         OrderLifecycleService.cancel_order(
             order,
@@ -1404,7 +1405,7 @@ def _viva_charge_for(
             order, reported[1]
         ):
             return None
-    charge = PaymentLedger.ensure_charge(
+    charge = LedgerEntries.ensure_charge(
         order,
         provider_code=VivaWalletPaymentProvider.code,
         payment_id=payment_id,
@@ -1442,7 +1443,7 @@ def _record_viva_chargeback(order, charge, amount):
     reference = charge.provider_reference
     if (order.metadata or {}).get("dispute_resolved_id") == reference:
         return VivaWebhookEvent.OUTCOME_SKIPPED
-    outcome = PaymentLedger.record_chargeback(
+    outcome = LedgerEntries.record_chargeback(
         order, charge=charge, amount=amount, reference=reference
     )
     if outcome.row is None:

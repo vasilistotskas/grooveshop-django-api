@@ -84,7 +84,7 @@ from order.models.refund_attempt import (
     RefundAttemptStatus,
 )
 from order.models.retail_credit import CreditReason
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.stored_value import StoredValues
 from tenant.celery import dispatch_on_commit
 lazy from order.tasks import fiscal as fiscal_tasks
 
@@ -340,10 +340,10 @@ def create_pending_credits(order_id: int) -> list[int]:
             status=RefundAttemptStatus.SETTLED,
             credit_document__isnull=True,
         ).order_by("id"):
-            returned_at = PaymentLedger.stored_returned_at(attempt)
+            returned_at = StoredValues.stored_returned_at(attempt)
             # Only what went back onto gift cards is payment the receipt
             # holds: the points are a discount and owe no credit.
-            returned = PaymentLedger.stored_gift_card_returned_by(attempt)
+            returned = StoredValues.stored_gift_card_returned_by(attempt)
             if (
                 returned_at is None
                 or returned_at < invoice.created_at

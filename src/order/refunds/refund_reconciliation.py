@@ -37,8 +37,9 @@ from order.models.history import OrderHistory
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment import get_payment_provider
-from order.payments.payment_ledger import PaymentLedger, is_cash_collection
+from order.payments.payment_ledger import is_cash_collection
 from order.payments.provider import ProviderRefund
 from order.refunds.service import RefundService
 
@@ -259,7 +260,7 @@ def _record_settled(attempt: RefundAttempt, user, reference: str) -> None:
         confirmed = _confirmed(attempt, reference)
         reference = confirmed.refund_id
     taken = (
-        PaymentLedger.has_cod_refund(attempt.order, charge, reference)
+        LedgerEntries.has_cod_refund(attempt.order, charge, reference)
         if cash
         else PaymentTransaction.objects.filter(
             kind=PaymentTransactionKind.REFUND,

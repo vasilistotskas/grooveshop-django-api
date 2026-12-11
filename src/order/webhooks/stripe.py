@@ -27,12 +27,10 @@ from order.payments.cart_clear import (
     lock_cart_for_order_id,
 )
 from order.payments.disputes import announce_chargeback
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_fees import (
     record_stripe_charge_fee,
     record_stripe_fee_for_intent,
-)
-from order.payments.payment_ledger import (
-    PaymentLedger,
 )
 from order.payments.provider import money_from_minor_units
 from order.payments.service import PaymentSettlementService
@@ -853,7 +851,7 @@ def handle_stripe_dispute_closed(sender, **kwargs):
     redelivery adds nothing), the order history gets a red chargeback entry
     and staff are emailed through the same notification as an opened
     dispute. ``payment_status`` does not move and no refund is announced to
-    the customer; ``PaymentLedger.record_chargeback`` lowers what staff can
+    the customer; ``LedgerEntries.record_chargeback`` lowers what staff can
     still refund.
 
     Any other closing status clears the ``disputed`` flag the created
@@ -911,7 +909,7 @@ def handle_stripe_dispute_closed(sender, **kwargs):
                         order, payment_intent_id, "Stripe dispute", dispute_id
                     )
                     return
-                charge = PaymentLedger.ensure_charge(
+                charge = LedgerEntries.ensure_charge(
                     order,
                     provider_code=StripePaymentProvider.code,
                     payment_id=payment_intent_id,
@@ -924,7 +922,7 @@ def handle_stripe_dispute_closed(sender, **kwargs):
                         f"captured payment for {payment_intent_id}"
                     )
                     raise RuntimeError(msg)
-                chargeback = PaymentLedger.record_chargeback(
+                chargeback = LedgerEntries.record_chargeback(
                     order,
                     charge=charge,
                     amount=amount,

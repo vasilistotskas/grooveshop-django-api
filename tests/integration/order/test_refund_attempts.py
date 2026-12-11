@@ -27,6 +27,7 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.refunds.service import RefundService
@@ -139,7 +140,7 @@ class TestTheAttemptHoldsItsAmountBack:
         order = _order()
         with FakeStripeRefunds():
             with mock.patch.object(
-                PaymentLedger, "record_refund", side_effect=RuntimeError("db")
+                LedgerEntries, "record_refund", side_effect=RuntimeError("db")
             ):
                 with pytest.raises(RuntimeError):
                     RefundService.refund_order(order, amount=_eur("80.00"))
@@ -217,7 +218,7 @@ class TestARepeatReusesTheAttempt:
         order = _order()
         with FakeStripeRefunds() as stripe_api:
             with mock.patch.object(
-                PaymentLedger, "record_refund", side_effect=RuntimeError("db")
+                LedgerEntries, "record_refund", side_effect=RuntimeError("db")
             ):
                 with pytest.raises(RuntimeError):
                     RefundService.refund_order(order, amount=_eur("40.00"))
@@ -235,7 +236,7 @@ class TestARepeatReusesTheAttempt:
         order = _order()
         with FakeStripeRefunds() as stripe_api:
             with mock.patch.object(
-                PaymentLedger, "record_refund", side_effect=RuntimeError("db")
+                LedgerEntries, "record_refund", side_effect=RuntimeError("db")
             ):
                 with pytest.raises(RuntimeError):
                     RefundService.refund_order(order)
@@ -253,7 +254,7 @@ class TestARepeatReusesTheAttempt:
         with (
             api,
             mock.patch.object(
-                PaymentLedger, "record_refund", side_effect=RuntimeError("db")
+                LedgerEntries, "record_refund", side_effect=RuntimeError("db")
             ),
         ):
             with pytest.raises(RuntimeError):
@@ -283,7 +284,7 @@ class TestARepeatReusesTheAttempt:
             with (
                 api,
                 mock.patch.object(
-                    PaymentLedger,
+                    LedgerEntries,
                     "record_refund",
                     side_effect=RuntimeError("db"),
                 ),
@@ -310,7 +311,7 @@ class TestARepeatReusesTheAttempt:
         with FakeStripeRefunds() as stripe_api:
             with (
                 mock.patch.object(
-                    PaymentLedger,
+                    LedgerEntries,
                     "record_refund",
                     side_effect=RuntimeError("db"),
                 ),
@@ -356,7 +357,7 @@ class TestARepeatReusesTheAttempt:
         with (
             api,
             mock.patch.object(
-                PaymentLedger, "record_refund", side_effect=RuntimeError("db")
+                LedgerEntries, "record_refund", side_effect=RuntimeError("db")
             ),
         ):
             with pytest.raises(RuntimeError):

@@ -40,7 +40,7 @@ from order.factories.order import OrderFactory
 from order.inventory.stock import StockManager
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_poll import PaymentPollService
 from order.payments.stripe_provider import StripePaymentProvider
 from order.payments.viva_provider import VivaWalletPaymentProvider
@@ -219,7 +219,7 @@ class TestAProviderThatCannotBeAskedIsNotAnOutcome:
         with patch(
             "order.payments.payment.get_payment_provider", return_value=provider
         ):
-            charge = PaymentLedger.ensure_charge(
+            charge = LedgerEntries.ensure_charge(
                 order, provider_code="stripe", payment_id=PAYMENT_ID
             )
 

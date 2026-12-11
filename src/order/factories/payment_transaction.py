@@ -32,7 +32,7 @@ class PaymentTransactionFactory(factory.django.DjangoModelFactory):
 class RefundTransactionFactory(PaymentTransactionFactory):
     """A REFUND of 10.00 against a 50.00 charge of the same order, which it
     creates unless ``charge=`` is given. The row alone: the order's
-    ``payment_status`` is not touched (``PaymentLedger.record_refund`` does
+    ``payment_status`` is not touched (``LedgerEntries.record_refund`` does
     that)."""
 
     kind = PaymentTransactionKind.REFUND

@@ -33,6 +33,7 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from pay_way.factories import PayWayFactory
@@ -626,7 +627,7 @@ class TestARefundAfterAChargeback:
             reference_order=order,
         )
         charge = order.payment_transactions.get()
-        PaymentLedger.record_chargeback(
+        LedgerEntries.record_chargeback(
             order, charge=charge, amount=_eur("20.00"), reference="dp_1"
         )
 

@@ -786,7 +786,11 @@ name = "order credit documents are imported by neither allocation nor ledger"
 type = "forbidden"
 source_modules = [
     "order.accounting.credit_allocation",
+    "order.payments.ledger_entries",
+    "order.payments.ledger_sums",
+    "order.payments.overcharge",
     "order.payments.payment_ledger",
+    "order.payments.stored_value",
 ]
 forbidden_modules = ["order.accounting.credit_documents"]
 allow_indirect_imports = true

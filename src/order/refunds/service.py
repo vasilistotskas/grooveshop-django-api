@@ -46,6 +46,8 @@ from order.models.refund_attempt import (
     RefundReason,
 )
 from order.payments import payment as payment_module
+from order.payments.ledger_entries import LedgerEntries
+from order.payments.overcharge import Overcharge
 from order.payments.payment import registered_provider_codes
 from order.payments.payment_ledger import (
     MANUAL_REFUND_PROVIDER,
@@ -53,6 +55,7 @@ from order.payments.payment_ledger import (
     PaymentLedger,
     is_cash_collection,
 )
+from order.payments.stored_value import StoredValues
 from order.refunds.refund_lines import plan_pieces
 from order.signals import (
     order_refunded,
@@ -178,7 +181,7 @@ class RefundService:
     ) -> tuple[PaymentTransaction, bool]:
         """Book a refund of *amount* on *charge* under *reference* as one
         unit: the ledger row and ``order.payment_status``
-        (``PaymentLedger.record_refund``), the attempt it fulfils, the
+        (``LedgerEntries.record_refund``), the attempt it fulfils, the
         allocation of the order's sources and the overcharge flag. Every
         refund path books here: the refunds this app makes, and those a
         provider reports.
@@ -186,7 +189,7 @@ class RefundService:
         *attempt* is the claim this refund fulfils. A refund booked without
         one (a provider's webhook) settles the oldest PENDING attempt on the
         charge for the same amount, whatever its age, so the attempt that
-        made it cannot book it a second time (``PaymentLedger.settle_attempt``).
+        made it cannot book it a second time (``LedgerEntries.settle_attempt``).
         A caller that knows the refund names an attempt which is not live
         passes ``match_attempt=False``: the refund is then nobody's claim,
         and no other attempt of the same amount may take it.
@@ -197,7 +200,7 @@ class RefundService:
         settled against that row (or dropped, when the row answers another
         attempt).
         """
-        row, created = PaymentLedger.record_refund(
+        row, created = LedgerEntries.record_refund(
             order,
             charge=charge,
             amount=amount,
@@ -213,7 +216,7 @@ class RefundService:
                 .first()
             )
         if attempt is not None:
-            if PaymentLedger.settle_attempt(attempt, row):
+            if LedgerEntries.settle_attempt(attempt, row):
                 credit_allocation.link_attempt(attempt, row)
             else:
                 # The refund is another attempt's and carries that attempt's
@@ -225,7 +228,7 @@ class RefundService:
             # now, oldest first: a refund nobody claimed (a provider's
             # webhook, a dashboard refund) over the headroom of this moment.
             credit_allocation.allocate_order(order)
-            PaymentLedger.sync_overcharge(order, row)
+            Overcharge.sync_overcharge(order, row)
         return row, created
 
     @classmethod
@@ -246,7 +249,7 @@ class RefundService:
             order,
             charge=collection,
             amount=amount,
-            reference=PaymentLedger.cod_refund_reference(
+            reference=LedgerEntries.cod_refund_reference(
                 order, collection, reference
             ),
             description=description,
@@ -264,9 +267,9 @@ class RefundService:
         description: str = "",
     ) -> tuple[PaymentTransaction, bool]:
         """Book that a refund the ledger counted was reported failed by the
-        provider (``PaymentLedger.record_refund_reversal``), then free its
+        provider (``LedgerEntries.record_refund_reversal``), then free its
         allocation and re-derive the overcharge flag."""
-        row, created = PaymentLedger.record_refund_reversal(
+        row, created = LedgerEntries.record_refund_reversal(
             order,
             charge=charge,
             amount=amount,
@@ -281,7 +284,7 @@ class RefundService:
             ).first()
             if refunded is not None:
                 credit_allocation.free_reversed(refunded)
-            PaymentLedger.sync_overcharge(order, row)
+            Overcharge.sync_overcharge(order, row)
         return row, created
 
     @staticmethod
@@ -320,7 +323,7 @@ class RefundService:
         refundable payment."""
         if (
             PaymentLedger.captured(order)
-            or PaymentLedger.stored_value(order).returned > 0
+            or StoredValues.stored_value(order).returned > 0
         ):
             return _("This order has already been refunded.")
         if payment_status in _PAID_PAYMENT_STATUSES:
@@ -393,7 +396,7 @@ class RefundService:
         2. **Call** the provider, with no transaction open.
         3. **Record**, under the lock again: the refund the provider
            accepted becomes a ``PaymentTransaction`` and ``payment_status``
-           follows from the ledger's sums (``PaymentLedger.record_refund``).
+           follows from the ledger's sums (``LedgerEntries.record_refund``).
 
         A request that matches an attempt still pending (a double click, a
         retry after a crash or a timeout) reuses it, key included, so the
@@ -537,7 +540,7 @@ class RefundService:
                 and provider_code in registered_provider_codes()
             ):
                 try:
-                    charge = PaymentLedger.ensure_charge(
+                    charge = LedgerEntries.ensure_charge(
                         order,
                         provider_code=provider_code,
                         payment_id=order.payment_id,
@@ -605,7 +608,7 @@ class RefundService:
         # The value that can still be refunded: the provider's money, then
         # what the order paid with gift cards and points.
         provider_refundable = PaymentLedger.refundable(order)
-        stored_refundable = PaymentLedger.stored_value_refundable(order)
+        stored_refundable = StoredValues.stored_value_refundable(order)
         refundable = provider_refundable + stored_refundable
         if refundable <= 0:
             raise PaymentError(cls._nothing_to_refund(order, payment_status))
@@ -647,7 +650,7 @@ class RefundService:
                     ).format(max_length=REPAYMENT_REFERENCE_MAX_LENGTH)
                 )
             if any(
-                PaymentLedger.has_cod_refund(order, collection, reference)
+                LedgerEntries.has_cod_refund(order, collection, reference)
                 for collection in cash
             ):
                 raise PaymentError(
@@ -732,9 +735,9 @@ class RefundService:
         # Points are a discount, not money returned: their share owes no
         # credit document and takes no room on the receipt. A gift card is
         # payment the receipt holds.
-        stored = PaymentLedger.stored_value(order)
+        stored = StoredValues.stored_value(order)
         owed = [
-            PaymentLedger.split_stored_value(stored, a.amount.amount)[0]
+            StoredValues.split_stored_value(stored, a.amount.amount)[0]
             if a.kind == RefundAttemptKind.STORED_VALUE
             else a.amount.amount
             for a in attempts
@@ -742,7 +745,7 @@ class RefundService:
         # A duplicate payment is paid back first, and giving it back is not
         # reversing the sale: that part owes no credit and takes no room.
         ids = [a.pk for a in attempts]
-        excess = PaymentLedger.refundable_excess(order, exclude=ids)
+        excess = Overcharge.refundable_excess(order, exclude=ids)
         provider_amount = sum(
             (
                 a.amount.amount
@@ -752,9 +755,7 @@ class RefundService:
             Decimal(0),
         )
         if provider_amount > 0 and min(
-            PaymentLedger.refundable_excess(
-                order, exclude=ids, claims_hold=False
-            ),
+            Overcharge.refundable_excess(order, exclude=ids, claims_hold=False),
             provider_amount,
         ) > min(excess, provider_amount):
             # A claim still PENDING holds part of the duplicate payment
@@ -839,14 +840,14 @@ class RefundService:
         Each rate must fit its headroom now: a rate the receipt no longer
         holds is refused before any provider is called, as a bare amount
         the headroom cannot hold is."""
-        stored = PaymentLedger.stored_value(order)
+        stored = StoredValues.stored_value(order)
         per_share = credit_allocation.split_over_shares(
             pieces, [a.amount.amount for a in attempts]
         )
         kept = [
             credit_allocation.scale_pieces(
                 share_pieces,
-                PaymentLedger.split_stored_value(stored, a.amount.amount)[0],
+                StoredValues.split_stored_value(stored, a.amount.amount)[0],
             )
             if a.kind == RefundAttemptKind.STORED_VALUE
             else share_pieces
@@ -1250,11 +1251,11 @@ class RefundService:
             )
             if settled.status == RefundAttemptStatus.SETTLED:
                 return _StoredReturned(
-                    attempt.pk, PaymentLedger.stored_returned_by(order, settled)
+                    attempt.pk, StoredValues.stored_returned_by(order, settled)
                 )
 
-            gift_card_part, points_part = PaymentLedger.split_stored_value(
-                PaymentLedger.stored_value(order), attempt.amount.amount
+            gift_card_part, points_part = StoredValues.split_stored_value(
+                StoredValues.stored_value(order), attempt.amount.amount
             )
             gift_card = (
                 GiftCardService.credit_refund(
@@ -1272,7 +1273,7 @@ class RefundService:
             previous_status = order.payment_status
             order.payment_status = PaymentLedger.refund_status(order)
             order.save(update_fields=["payment_status"])
-            returned = PaymentLedger.stored_returned_by(order, settled)
+            returned = StoredValues.stored_returned_by(order, settled)
             # Only the gift cards are payment the receipt holds: points are
             # a discount and owe no credit document.
             credit_allocation.scale(gift_card, refund_attempt=settled)

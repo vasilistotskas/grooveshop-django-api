@@ -92,7 +92,11 @@ def health_check(request):
         health_status["redis"] = False
 
     try:
-        celery_status = celery_app.control.ping(timeout=3)
+        # `limit=1`: one worker's reply is all the boolean needs. Without
+        # it the broadcast collects replies until the timeout passes, so
+        # every call waited the full 3 s even when each worker answered at
+        # once. The timeout stays the bound when no worker answers.
+        celery_status = celery_app.control.ping(timeout=3, limit=1)
         health_status["celery"] = bool(celery_status)
     except (CeleryError, *_broker_errors()):
         health_status["celery"] = False

@@ -3,6 +3,86 @@
 
 
 
+## v3.294.8 (2026-12-12)
+
+### Bug fixes
+
+* fix(order,tenant,builder): lock rows before whole-row saves, leave unexpected order errors to Django, declare the builder error param (#1017) ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
+* fix(tenant,builder): lock the row before the platform tenant update and the asset edit (#967)
+
+TenantAdminViewSet.update and builder.media_services.update_asset read a
+row without its lock and saved the whole row, so a suspension or an
+asset edit that committed in between was written back with the old
+values.
+
+The row lock of BaseModelViewSet.update moves to LockObjectForUpdateMixin,
+which TenantAdminViewSet now uses inside its own transaction. update_asset
+locks the asset (lock_assets) and reads it again under the lock; an asset
+deleted meanwhile answers 404 instead of being saved back. ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
+* fix(order): leave an unexpected order-action error to Django instead of a 500 body of our own (#969)
+
+create, cancel, update_status and payment_status ended in an except
+Exception that answered {detail, code: server_error} (payment_status:
+payment_status_failed), a body the schema does not declare, hiding real
+bugs behind the same 500 as a refusal that deserved a 4xx.
+
+The catch-alls are removed; Django logs the error and answers the 500.
+The two exceptions the actions raise on purpose that only the catch-all
+caught now have their coded answer: a PaymentError from the status poll
+(an order with no payment to ask about) is a 400
+payment_status_unavailable, and a ProductNotFoundError during checkout
+is a 400 cart_invalid. ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
+* fix(schema): declare the builder error's param, and that createOrder allows guests and reads X-Cart-Id (#960)
+
+The builder's refused-parameter 400 carries param next to detail and code,
+but the operations declared the plain ErrorResponse, so a client generated
+from schema.yml could not read it. They now point at BuilderParamError (an
+optional param), for the documents list, the brain search and review
+summary, and the three link operations.
+
+createOrder took its description from the generic create template
+("Requires authentication") and did not declare the X-Cart-Id header it
+reads the cart from. It now says guests may order, and declares the header
+from the cart views, keeping its language parameter.
+
+Both changes are additive to the API's contract. ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
+* fix(order): answer a 400 only for an order with no payment to ask about, and leave other payment-status failures to Django (#969) ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
+### Chores
+
+* chore(api-contract): accept the declared builder error param until the storefront regenerates (#960) ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
+* chore(api-contract): keep the builder param override until the storefront release after the regeneration (#960) ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
+### Refactoring
+
+* refactor(order): the order-create error responses in their own module (#983)
+
+OrderCreateMixin.create wrapped checkout in a chain of seventeen except
+handlers, about 250 lines that turn each checkout error into its answer.
+They move to order.views.order.create_errors.checkout_error_response, one
+function that returns the Response of a known error, raises the API
+exception of one the API handler answers, or returns None for the caller
+to re-raise. Handler order is kept, a subclass before its parent, and the
+agent replay lookup stays in create before the mapping. ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
+* refactor(shipping_acs): split the ACS admin, tasks and carrier into modules (#1014) ([`b86866b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b86866b623f5c02a8026b14f09ac5942732d589c))
+
+### Testing
+
+* test(cart): the agent token expiry without a wall clock (#1013)
+
+test_expired_token set a one-second Redis TTL and slept past it, so a busy
+runner expired the key before its first request. The TTL the mint sets is
+asserted through the cache client, and a token whose key the cache no longer
+holds is refused without a new cart. ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
+* test(builder): build the media asset of the concurrent-edit test from a factory (#967) ([`2b31e5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2b31e5c3a14abec6177c4ce270671da5efc1dc5f))
+
 ## v3.294.7 (2026-12-12)
 
 ### Refactoring

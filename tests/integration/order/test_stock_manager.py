@@ -1,7 +1,6 @@
 """``StockManager.decrement_stock`` and ``increment_stock``."""
 
 from datetime import timedelta
-from unittest.mock import patch
 
 import pytest
 from django.db import transaction
@@ -17,20 +16,19 @@ from order.inventory.stock import StockManager
 from order.models import StockLog
 from product.factories import ProductFactory
 from product.models.product import Product
+from tests.utils.store_settings import set_store_setting_int
 
 
 @pytest.fixture(autouse=True)
-def _deterministic_reservation_ttl():
-    """Ensure StockReservations.get_reservation_ttl_minutes always returns 15.
+def _deterministic_reservation_ttl(db):
+    """Hold stock for 15 minutes in every test.
 
-    Under parallel execution, Setting.get() from django-extra-settings
-    can return unexpected values (e.g. 0) due to cache or DB state,
-    causing reservations to expire instantly and tests to fail.
+    The store setting row is written, so the real reader and its validation
+    run. Under parallel execution a reader left to the declared default or
+    to cache or DB state can return another value (e.g. 0), making
+    reservations expire instantly and tests fail.
     """
-    with patch.object(
-        StockReservations, "get_reservation_ttl_minutes", return_value=15
-    ):
-        yield
+    set_store_setting_int("STOCK_RESERVATION_TTL_MINUTES", 15)
 
 
 @pytest.mark.django_db

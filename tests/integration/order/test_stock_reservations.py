@@ -3,7 +3,6 @@
 import threading
 import uuid
 from datetime import timedelta
-from unittest.mock import patch
 
 import pytest
 from django.db import connection
@@ -17,21 +16,20 @@ from order.exceptions import (
 from order.inventory.reservations import StockReservations
 from order.models import StockLog, StockReservation
 from product.factories import ProductFactory
+from tests.utils.store_settings import set_store_setting_int
 from user.factories import UserAccountFactory
 
 
 @pytest.fixture(autouse=True)
-def _deterministic_reservation_ttl():
-    """Ensure StockReservations.get_reservation_ttl_minutes always returns 15.
+def _deterministic_reservation_ttl(db):
+    """Hold stock for 15 minutes in every test.
 
-    Under parallel execution, Setting.get() from django-extra-settings
-    can return unexpected values (e.g. 0) due to cache or DB state,
-    causing reservations to expire instantly and tests to fail.
+    The store setting row is written, so the real reader and its validation
+    run. Under parallel execution a reader left to the declared default or
+    to cache or DB state can return another value (e.g. 0), making
+    reservations expire instantly and tests fail.
     """
-    with patch.object(
-        StockReservations, "get_reservation_ttl_minutes", return_value=15
-    ):
-        yield
+    set_store_setting_int("STOCK_RESERVATION_TTL_MINUTES", 15)
 
 
 @pytest.mark.django_db
@@ -44,12 +42,14 @@ class TestStockManagerReserveStock:
         user = UserAccountFactory()
         session_id = "cart-uuid-123"
 
+        before = timezone.now()
         reservation = StockReservations.reserve_stock(
             product_id=product.id,
             quantity=10,
             session_id=session_id,
             user_id=user.id,
         )
+        after = timezone.now()
 
         # Verify reservation created
         assert reservation.id is not None
@@ -60,17 +60,9 @@ class TestStockManagerReserveStock:
         assert reservation.consumed is False
         assert reservation.order is None
 
-        # Verify expiration time is 15 minutes from now
-        now = timezone.now()
-        expected_expiry = now + timedelta(
-            minutes=StockReservations.get_reservation_ttl_minutes()
-        )
-        time_diff = abs(
-            (reservation.expires_at - expected_expiry).total_seconds()
-        )
-        assert (
-            time_diff < 2
-        )  # Allow 2 seconds tolerance for test execution time
+        # Verify the reservation expires one TTL after the call
+        ttl = timedelta(minutes=StockReservations.get_reservation_ttl_minutes())
+        assert before + ttl <= reservation.expires_at <= after + ttl
 
     def test_reserve_stock_creates_audit_log(self):
         """Test that stock reservation creates a StockLog entry."""
@@ -386,27 +378,16 @@ class TestStockManagerReserveStock:
         for thread in threads:
             thread.join()
 
-        # Verify results
-        total_attempts = len(results) + len(errors)
-        assert total_attempts == 5, "All 5 threads should have completed"
-
-        # Calculate total successfully reserved
-        total_reserved = sum(
-            quantity for status, quantity, _ in results if status == "success"
+        # Five shoppers ask for 30 of 100 units, one at a time under the
+        # row lock: three get their hold, the other two are refused for
+        # lack of stock. Anything else (a worker that failed for another
+        # reason) fails the test.
+        assert [kind for kind, _, _ in errors] == ["insufficient_stock"] * 2, (
+            errors
         )
-
-        # Verify we didn't oversell (total reserved should be <= 100)
-        assert total_reserved <= 100, (
-            f"Overselling detected: {total_reserved} units reserved from 100 available"
-        )
-
-        # Verify at least one thread failed (either InsufficientStockError
-        # or a database-level serialization error from SELECT FOR UPDATE).
-        # Both outcomes correctly prevent overselling.
-        assert len(errors) > 0, (
-            "At least one reservation should have failed due to insufficient stock "
-            f"(results={len(results)}, total_reserved={total_reserved})"
-        )
+        assert len(results) == 3, results
+        total_reserved = sum(quantity for _, quantity, _ in results)
+        assert total_reserved == 90
 
         # Verify product stock is unchanged (reservations don't decrement physical stock)
         product.refresh_from_db()

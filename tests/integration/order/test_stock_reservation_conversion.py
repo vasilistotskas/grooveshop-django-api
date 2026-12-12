@@ -16,21 +16,20 @@ from order.factories import OrderFactory
 from order.inventory.reservations import StockReservations
 from order.models import StockLog, StockReservation
 from product.factories import ProductFactory
+from tests.utils.store_settings import set_store_setting_int
 from user.factories import UserAccountFactory
 
 
 @pytest.fixture(autouse=True)
-def _deterministic_reservation_ttl():
-    """Ensure StockReservations.get_reservation_ttl_minutes always returns 15.
+def _deterministic_reservation_ttl(db):
+    """Hold stock for 15 minutes in every test.
 
-    Under parallel execution, Setting.get() from django-extra-settings
-    can return unexpected values (e.g. 0) due to cache or DB state,
-    causing reservations to expire instantly and tests to fail.
+    The store setting row is written, so the real reader and its validation
+    run. Under parallel execution a reader left to the declared default or
+    to cache or DB state can return another value (e.g. 0), making
+    reservations expire instantly and tests fail.
     """
-    with patch.object(
-        StockReservations, "get_reservation_ttl_minutes", return_value=15
-    ):
-        yield
+    set_store_setting_int("STOCK_RESERVATION_TTL_MINUTES", 15)
 
 
 @pytest.mark.django_db
@@ -325,51 +324,39 @@ class TestStockManagerConvertReservationToSale:
         assert log.performed_by is None
 
     def test_convert_reservation_to_sale_atomicity(self):
-        """Test that conversion is atomic - all changes or none."""
+        """A failure after the stock and the reservation were written
+        leaves neither changed: the conversion is atomic."""
+
+        class AuditLogFailed(Exception):
+            pass
 
         product = ProductFactory(stock=100)
-
-        # Create a reservation
         reservation = StockReservations.reserve_stock(
             product_id=product.id,
             quantity=10,
             session_id="cart-uuid",
             user_id=None,
         )
-
-        # Create a valid order
         order = OrderFactory(num_order_items=0)
+        logs_before = StockLog.objects.filter(product=product).count()
 
-        initial_consumed = reservation.consumed
-
-        # Manually set an invalid order_id on the reservation to force a failure
-        # This simulates a database constraint violation during the transaction
-        reservation.order_id = 99999  # Non-existent order
-
-        # The transaction should rollback, but we need to test this differently
-        # since the foreign key constraint is checked at commit time
-        # Instead, let's test that if we manually reduce stock below the reservation
-        # quantity, the transaction fails and nothing changes
-
-        # Reset the reservation
-        reservation.order_id = None
-
-        # Manually reduce stock to below reservation quantity
-        product.stock = 5  # Less than reservation quantity of 10
-        product.save()
-
-        # Try to convert - should fail due to insufficient stock
-        try:
+        # The audit row is the conversion's last write.
+        with (
+            patch.object(
+                StockLog.objects, "create", side_effect=AuditLogFailed
+            ),
+            pytest.raises(AuditLogFailed),
+        ):
             StockReservations.convert_reservation_to_sale(
                 reservation_id=reservation.id, order_id=order.id
             )
-        except InsufficientStockError:
-            pass  # Expected to fail
 
-        # Verify no changes were made to reservation (transaction rolled back)
+        product.refresh_from_db()
         reservation.refresh_from_db()
-        assert reservation.consumed == initial_consumed
+        assert product.stock == 100
+        assert reservation.consumed is False
         assert reservation.order_id is None
+        assert StockLog.objects.filter(product=product).count() == logs_before
 
     def test_convert_reservation_to_sale_updates_timestamp(self):
         """Test that conversion updates the reservation's updated_at timestamp."""

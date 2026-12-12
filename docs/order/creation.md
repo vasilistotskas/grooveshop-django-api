@@ -65,7 +65,7 @@ caller:
   or the entry expired) the creation rolls back
   (`ShippingPriceUnresolvedError`), the cart is priced again with
   nothing locked, and the answer is 409 `total_changed` with that quote
-  (`CheckoutService._refuse_unpriced`): the client orders again, against a
+  (`CheckoutValidation._refuse_unpriced`): the client orders again, against a
   resolved price.
 - **Points pay for goods, never for shipping or a fee.** The most a
   redemption takes off is what the goods cost after the promotions
@@ -74,8 +74,8 @@ caller:
   an existing order.
 - **A pay way is accepted exactly when it is listed.** The quote's
   `payWays`, the pay way a quote accepts, and the one order creation
-  accepts all come from `OrderQuoteService.offered_pay_ways`
-  (`OrderQuoteService.offered_pay_way` names one pay way, or raises
+  accepts all come from `PayWayQuote.offered_pay_ways`
+  (`PayWayQuote.offered_pay_way` names one pay way, or raises
   `PayWayNotFoundError` / `PayWayUnavailableError`, which each view words
   itself): active, through a provider the
   store holds credentials for, and not excluded for the delivery (a home
@@ -84,7 +84,7 @@ caller:
   creation puts its message under `payWayId`. An order sent without a
   `shippingKind` is a home delivery for the price, the carrier it is
   assigned and this rule alike: all three read
-  `OrderQuoteService.delivery_kind`.
+  `ShippingQuote.delivery_kind`.
 - **The order is built from the quote's rows**
   (`CheckoutService._quote_under_lock`): `shipping_price`,
   `payment_method_fee`, the promotion result, the points and the gift-card
@@ -274,7 +274,7 @@ caller:
 - **Product locks are taken in ascending pk order, all in one statement, before
   the first row that references a product is inserted.** The cart-item query
   locks only the cart lines (`of=("self",)`, not the joined products), then
-  `CheckoutService._lock_order_products` → `StockManager.lock_products` locks
+  `CheckoutStockConsumption._lock_order_products` → `StockManager.lock_products` locks
   every product the order touches (cart lines, the cart session's reservations,
   free-gift products) once, `ORDER BY` pk, so two carts holding the same
   products in different line orders never take them in opposite orders, which
@@ -362,14 +362,14 @@ caller:
     `OrderViewSet.create` reads the bare id from the body (through the
     request serializer's own `agent_checkout` field; a malformed value
     names no checkout and the validation refuses it) and looks the
-    checkout up (`CheckoutService.order_for_agent_checkout`) before the body
+    checkout up (`AgentCheckout.order_for_agent_checkout`) before the body
     is validated. The first order took the stock and kept (online), emptied
     or deleted (cash on delivery) the cart, and validation reads rows that
     can change after it (an active carrier, a country, a region), so the
     validation and the pay way, cart, stock and unpaid-cart checks could
     each refuse the repeat of an order that exists.
   - **No live stock hold is needed.** Creation reconciles the cart's holds
-    under the product locks (`_consume_stock_for_order`): a missing or
+    under the product locks (`CheckoutStockConsumption._consume_stock_for_order`): a missing or
     expired hold is released and the cart's quantity is taken from the
     stock that other carts' active holds leave. A call whose first attempt
     never reached Django is an ordinary creation, refused only when that
@@ -394,7 +394,7 @@ caller:
     (`OrderDetailSerializer`; null for any other order), and so does the
     gateway's internal read of an order.
 - **An agent order is refused while its cart's earlier order awaits its
-  online payment** (`CheckoutService._refuse_agent_order_on_unpaid_cart`, #692).
+  online payment** (`AgentCheckout._refuse_agent_order_on_unpaid_cart`, #692).
   The repeat submit above is a person's own act on the storefront ("Back,
   then order again"). Through the agent gateway it is a
   platform that lost its checkout or sent it twice: a second order for the

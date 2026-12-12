@@ -1,0 +1,118 @@
+"""Resuming the unpaid order of a repeated checkout (#694): the order a cart's
+identical checkout already made is returned, and its payment link kept."""
+
+import logging
+from typing import Any
+
+from b2b.services import B2BPricingService
+from core.utils.i18n import active_language_code
+from order.checkout.legal_acceptance import (
+    LegalAcceptance,
+    OrderLegalAcceptanceService,
+)
+from order.checkout.order_fields import CheckoutOrderFields
+from order.checkout.quote import OrderQuoteService
+from order.checkout.quote_types import ExpectedTotal
+from order.checkout.resume import (
+    checkout_fingerprint,
+    order_to_resume,
+    payment_undecided,
+    unpaid_orders_of_cart,
+)
+from order.exceptions import (
+    OrderServiceError,
+)
+from order.inventory.stock import StockManager
+from order.models.order import (
+    Order,
+)
+from pay_way.enum.settlement import PaySettlement
+
+logger = logging.getLogger(__name__)
+
+
+class SameCheckout:
+    @classmethod
+    def _resume_same_checkout(
+        cls,
+        cart,
+        *,
+        user,
+        pay_way,
+        shipping_address: dict[str, Any],
+        loyalty_points_to_redeem: int | None,
+        gift_card_codes: list[str] | None,
+        meta_context: dict[str, Any] | None,
+        legal_acceptance: LegalAcceptance,
+        expected_total: ExpectedTotal,
+        expected_cart_digest: str,
+    ) -> Order | None:
+        """The cart's unpaid online order when this checkout is the one that
+        made it (``order.checkout.resume``), else ``None``.
+
+        A shopper who goes back and orders the same thing again would
+        otherwise place a second order holding the same stock, with its own
+        payment link. The checkout is compared by its fingerprint, which
+        needs its quote: priced here, under the cart lock, only when the
+        cart has such an order. A quote that refuses is a changed checkout,
+        refused again by the creation that follows, in its own order of
+        checks.
+
+        The order takes the repeat's own consent and browser data, language
+        and accepted legal texts while nothing was paid: they are the buyer's
+        latest. The cart's stock holds are released, since the order has its
+        units.
+        """
+        if PaySettlement(pay_way.settlement) != PaySettlement.ONLINE:
+            return None
+        if not unpaid_orders_of_cart(cart, pay_way=pay_way).exists():
+            return None
+
+        B2BPricingService.bind_cart(cart, user)
+        try:
+            quote = OrderQuoteService.quote(
+                cart,
+                user=user,
+                email=shipping_address.get("email") or "",
+                pay_way=pay_way,
+                shipping=CheckoutOrderFields._shipping_choice(shipping_address),
+                loyalty_points=loyalty_points_to_redeem,
+                gift_card_codes=gift_card_codes,
+                lock=True,
+            )
+        except OrderServiceError:
+            return None
+        if (
+            expected_total != quote.expected_total
+            or expected_cart_digest != quote.cart_digest
+        ):
+            return None
+        order = order_to_resume(
+            cart,
+            pay_way=pay_way,
+            fingerprint=checkout_fingerprint(
+                quote,
+                pay_way=pay_way,
+                shipping_address=shipping_address,
+                loyalty_points=loyalty_points_to_redeem,
+                gift_card_codes=gift_card_codes,
+            ),
+        )
+        if order is None:
+            return None
+        StockManager.reserve_cart_stock(cart, {})
+        if payment_undecided(order):
+            meta = CheckoutOrderFields._sanitise_meta_context(meta_context)
+            if meta:
+                order.metadata["meta"] = meta
+            else:
+                order.metadata.pop("meta", None)
+            order.language_code = active_language_code()
+            order.save(update_fields=["metadata", "language_code"])
+            OrderLegalAcceptanceService.record(order, legal_acceptance)
+        logger.info(
+            "Checkout of cart %s resumes its unpaid order %s",
+            cart.uuid,
+            order.id,
+        )
+        return order

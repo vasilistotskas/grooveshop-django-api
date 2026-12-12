@@ -39,12 +39,11 @@ from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
 from giftcard.throttles import gift_card_code_throttles
-from order.checkout.quote import (
-    CheckoutQuote,
-    OrderQuoteService,
-    ShippingChoice,
-)
+from order.checkout.pay_way_quote import PayWayQuote
+from order.checkout.quote import OrderQuoteService
+from order.checkout.quote_types import CheckoutQuote, ShippingChoice
 from order.checkout.resume import quantities_of
+from order.checkout.shipping_quote import ShippingQuote
 from order.exceptions import (
     CartStockUnavailableError,
     InvalidGiftCardError,
@@ -654,12 +653,12 @@ class CartViewSet(BaseModelViewSet):
         """The pay way a checkout call names, or the response refusing it.
 
         Accepted exactly when the quote would list it
-        (``OrderQuoteService.offered_pay_way``); order creation refuses
+        (``PayWayQuote.offered_pay_way``); order creation refuses
         the rest by the same call and words it its own way
         (``OrderViewSet._validate_and_create``).
         """
         try:
-            return OrderQuoteService.offered_pay_way(pay_way_id, shipping)
+            return PayWayQuote.offered_pay_way(pay_way_id, shipping)
         except PayWayNotFoundError:
             return Response(
                 {
@@ -838,13 +837,13 @@ class CartViewSet(BaseModelViewSet):
             quote,
             context={
                 "shipping_options": (
-                    OrderQuoteService.shipping_options(
+                    ShippingQuote.shipping_options(
                         quote, country_id=country_id, region_id=region_id
                     )
                     if country_id
                     else None
                 ),
-                "pay_ways": OrderQuoteService.pay_way_options(quote, shipping),
+                "pay_ways": PayWayQuote.pay_way_options(quote, shipping),
             },
         )
         return Response(response_serializer.data, status=status.HTTP_200_OK)

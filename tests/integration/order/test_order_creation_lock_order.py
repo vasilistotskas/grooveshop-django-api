@@ -38,6 +38,7 @@ from cart.models.item import CartItem
 from cart.services import CartService
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
+from order.checkout.stock_consumption import CheckoutStockConsumption
 from order.enum.status import OrderStatus
 from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
@@ -256,7 +257,7 @@ class TestCheckoutLocksProductsInPkOrder:
         paid = [SimpleNamespace(product_id=self.products[2].pk)]
 
         with CaptureQueriesContext(connection) as capture:
-            CheckoutService._lock_order_products(
+            CheckoutStockConsumption._lock_order_products(
                 cart_items=paid,
                 reservations=[],
                 promo_result=SimpleNamespace(gift_items=[gift]),

@@ -768,8 +768,13 @@ allowed_importers = ["urls", "order.views.order"]
 name = "order's services import neither the tasks nor the refund reconciliation"
 type = "forbidden"
 source_modules = [
+    "order.checkout.agent_checkout",
     "order.checkout.legal_acceptance",
+    "order.checkout.order_fields",
+    "order.checkout.same_checkout",
     "order.checkout.service",
+    "order.checkout.stock_consumption",
+    "order.checkout.validation",
     "order.lifecycle.service",
     "order.lifecycle.tracking",
     "order.payments.offline_settlement",

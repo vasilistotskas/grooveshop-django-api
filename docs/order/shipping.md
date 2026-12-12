@@ -137,8 +137,8 @@ accepting Cyprus orders at the Greek flat rate.
 - **One basis for every "free above X".**
   `ShippingRate.free_shipping_threshold`
   and `PayWay.free_threshold` are both compared with
-  `OrderQuoteService.threshold_value(cart_total, discount_total)`
-  (`src/order/checkout/quote.py`): the products after promotion and
+  `threshold_value(cart_total, discount_total)`
+  (`src/order/checkout/quote_types.py`): the products after promotion and
   coupon discounts, excluding shipping and the pay-way fee (loyalty
   points and gift cards are payment, not discounts, and do not move it).
   `OrderQuoteService.quote` passes it to `shipping_cost` and
@@ -169,7 +169,7 @@ accepting Cyprus orders at the Greek flat rate.
   country, region and weight bracket: a price for five minutes, a
   failed call for one, during which the stored rate is charged and ACS
   is not asked again), and is
-  `OrderQuoteService.shipping_cost`'s only pricing path — no generic
+  `ShippingQuote.shipping_cost`'s only pricing path — no generic
   fallback survives it.
 - **`ShippingCarrierInterface.live_quote(rate, country_code, region_id,
   weight_grams, currency)`** replaces the old
@@ -195,7 +195,7 @@ accepting Cyprus orders at the Greek flat rate.
   nothing invented) are on the rate and on each `/shipping/options`
   row as day counts only, never dates, so the response stays cacheable.
   `Order.estimated_delivery` (a date, the max bound) is fixed at
-  creation by `CheckoutService._seed_estimated_delivery` and read from
+  creation by `CheckoutOrderFields._seed_estimated_delivery` and read from
   `tracking_details.estimated_delivery`; later rate edits do not move
   it. `src/shipping/delivery.py` owns the arithmetic: dispatch is the
   placement day when the order lands before the public
@@ -212,7 +212,7 @@ accepting Cyprus orders at the Greek flat rate.
   `shippable_country_codes()` entry) when no `country_code` is given,
   echoing whichever it used, and lists `free_threshold_rates(country)`.
 - **One distance to free shipping: the cart's `freeShippingProgress`.**
-  `OrderQuoteService.free_shipping_progress(cart, promotion_result)` decides it
+  `ShippingQuote.free_shipping_progress(cart, promotion_result)` decides it
   with the two rules `shipping_cost` charges with, so the cart can never
   promise what checkout will not give:
   - a live free-shipping promotion waives every carrier
@@ -267,7 +267,7 @@ accepting Cyprus orders at the Greek flat rate.
   prices a cart holding that one product and nothing else, as checkout
   would, for a shopper not known yet:
   - to `initial_country_code()`, the country checkout preselects;
-  - at `OrderQuoteService.threshold_value` of the product's
+  - at `threshold_value` of the product's
     `final_price` after the automatic promotions such a cart gets
     (`PromotionEngine.evaluate_single_unit`: the cart's own
     classification, stacking and clamp over a one-line cart; no code,

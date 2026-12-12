@@ -9,7 +9,7 @@ from country import address as address_rules
 from country.models import Country
 from order.checkout.attribution import AGENT_PROTOCOLS, CLICK_ID_PARAMS
 from order.checkout.billing import InvoiceDetailsRefused, billing_fields
-from order.checkout.quote import ShippingChoice
+from order.checkout.quote_types import ShippingChoice
 from order.enum.create_error import OrderCreateErrorType
 from order.enum.document_type import OrderCreateDocumentTypeEnum
 from order.serializers.quote import (
@@ -516,7 +516,7 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
             ) from exc
 
         # NOTE: pay-way active + carrier-compatibility is enforced in the
-        # view (``OrderQuoteService.offered_pay_way``) where the PayWay row is
+        # view (``PayWayQuote.offered_pay_way``) where the PayWay row is
         # resolved from the DB — keeping this cross-field validator free
         # of DB pay-way lookups.
 

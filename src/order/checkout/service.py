@@ -1,50 +1,42 @@
 import logging
-from typing import Any, ClassVar, NoReturn
+from typing import Any
 from uuid import UUID
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
 from b2b.services import B2BPricingService
 from cart.models import Cart
-from core.store_settings import store_setting
-from core.utils.i18n import active_language_code
 from giftcard.services import GiftCardService
 from loyalty.services import LoyaltyService
+from order.checkout.agent_checkout import AgentCheckout
 from order.checkout.attribution import (
     AttributionInput,
 )
 from order.checkout.attribution_service import OrderAttributionService
-from order.checkout.discounts import (
-    add_line_discounts,
-    spread_by_remaining_value,
-)
 from order.checkout.legal_acceptance import (
     LegalAcceptance,
     OrderLegalAcceptanceService,
 )
-from order.checkout.quote import (
-    CheckoutQuote,
-    ExpectedTotal,
-    OrderQuoteService,
-    ShippingChoice,
+from order.checkout.order_fields import (
+    CheckoutOrderFields,
+    log_price_drift_if_needed,
 )
+from order.checkout.quote import OrderQuoteService
+from order.checkout.quote_types import CheckoutQuote, ExpectedTotal
 from order.checkout.resume import (
     FINGERPRINT_KEY,
     address_fingerprint,
     cart_lines,
     checkout_fingerprint,
-    order_to_resume,
-    payment_undecided,
     quantities_of,
-    unpaid_orders_of_cart,
 )
+from order.checkout.same_checkout import SameCheckout
+from order.checkout.stock_consumption import CheckoutStockConsumption
+from order.checkout.validation import CheckoutValidation
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import (
     OrderStatus,
@@ -52,22 +44,18 @@ from order.enum.status import (
 )
 from order.exceptions import (
     AgentCheckoutOrderedError,
-    CartHasUnpaidOrderError,
     CartNotReadyError,
     InsufficientStockError,
     InvalidCouponError,
     InvalidGiftCardError,
     InvalidOrderDataError,
     OrderCartChangedError,
-    OrderServiceError,
     OrderTotalChangedError,
     ProductNotFoundError,
     ShippingAddressRefusedError,
     ShippingPriceUnresolvedError,
     StockReservationError,
-    UnpaidOrderLimitError,
 )
-from order.inventory.stock import StockManager
 from order.models.item import OrderItem
 from order.models.order import (
     AGENT_CHECKOUT_UNIQUE_CONSTRAINT,
@@ -79,16 +67,7 @@ from order.vat_snapshot import write_vat_lines
 from pay_way.enum.settlement import PaySettlement
 from promotion.coupons import CouponService
 from promotion.engine.redemptions import record_redemptions
-from shipping.delivery import configured_cutoff, estimated_delivery
-from shipping.enum import ShippingKind
-from shipping.exceptions import (
-    ShippingProviderNotFoundError,
-    ShippingRegionUnavailableError,
-    ShippingUnavailableError,
-)
-from shipping.models import ShippingProvider
 from shipping.services import ShippingService
-from shipping.zones import destination_rates
 
 logger = logging.getLogger(__name__)
 
@@ -101,155 +80,7 @@ def _violated_constraint(error: IntegrityError) -> str | None:
     return getattr(diagnostics, "constraint_name", None)
 
 
-def _log_price_drift_if_needed(cart_item, current_price) -> None:
-    """Emit a warning when the live product price differs from the price the
-    customer saw at add-to-cart time.
-
-    This is observability only — we still charge the live price. Operators can
-    monitor warnings to detect runaway price changes between add-to-cart and
-    checkout, then decide whether to enforce price-match (block checkout when
-    drift exceeds a threshold) or warn-and-confirm (UX hop) as a follow-up.
-    """
-    frozen = getattr(cart_item, "price_at_add", None)
-    if frozen is None or current_price is None:
-        return
-    try:
-        if (
-            frozen.amount == current_price.amount
-            and frozen.currency == current_price.currency
-        ):
-            return
-    except AttributeError, TypeError:
-        return
-    logger.warning(
-        "Cart price drift at checkout: cart_item=%s product=%s "
-        "price_at_add=%s charged=%s (raw price_at_add=%r charged=%r delta=%s)",
-        getattr(cart_item, "id", "?"),
-        getattr(getattr(cart_item, "product", None), "id", "?"),
-        frozen,
-        current_price,
-        frozen.amount,
-        current_price.amount,
-        current_price.amount - frozen.amount,
-    )
-
-
 class CheckoutService:
-    @classmethod
-    def _consume_stock_for_order(cls, *, order, cart, cart_items, reservations):
-        """Reconcile session reservations against the cart, then decrement
-        physical stock exactly once per product.
-
-        The cart is the source of truth for how much stock each product owes.
-        For each product the session's reservations are converted to sale
-        decrements up to the cart quantity (linking them to the order and
-        keeping the audit trail); any surplus reservation is released, and any
-        shortfall is decremented directly. This guards against duplicate
-        reserve calls (double decrement), missing/expired reservations
-        (skipped decrement), a reservation that now overshoots a reduced cart
-        quantity, and oversell — none of which the previous
-        convert-every-reservation loop caught.
-
-        Must run inside the order-creation ``transaction.atomic`` block,
-        after ``_lock_order_products`` has locked every product the order
-        touches; ``convert_reservation_to_sale``/``decrement_stock`` then
-        re-lock a row this transaction already holds, so an
-        insufficient-stock product raises ``InsufficientStockError`` and
-        rolls the order back. Products are walked in ascending pk order,
-        the order the locks were taken in.
-
-        Returns the list of converted reservation ids (stored on the order for
-        parity with the cancel path).
-        """
-        needed: dict[int, int] = {}
-        for cart_item in cart_items:
-            needed[cart_item.product_id] = (
-                needed.get(cart_item.product_id, 0) + cart_item.quantity
-            )
-
-        reservations_by_product: dict[int, list] = {}
-        for reservation in reservations:
-            reservations_by_product.setdefault(
-                reservation.product_id, []
-            ).append(reservation)
-
-        converted_ids: list[int] = []
-
-        def _release(reservation):
-            try:
-                StockManager.release_reservation(reservation.id)
-            except StockReservationError as exc:
-                # Already consumed/released — nothing physical to undo.
-                logger.debug(
-                    "Reservation %s not released during checkout: %s",
-                    reservation.id,
-                    exc,
-                )
-
-        for product_id, quantity in sorted(needed.items()):
-            covered = 0
-            for reservation in reservations_by_product.pop(product_id, []):
-                if covered >= quantity:
-                    # Surplus hold (e.g. a duplicate reserve call) — free it.
-                    _release(reservation)
-                elif reservation.is_expired:
-                    # An expired hold cannot be converted (convert_reservation_
-                    # to_sale rejects expired reservations). Release it and let
-                    # the shortfall decrement below take the amount still owed
-                    # from physical stock — a lapsed TTL must not fail an
-                    # otherwise-fulfillable checkout.
-                    _release(reservation)
-                elif covered + reservation.quantity <= quantity:
-                    # Reservation fits within what is still owed — convert it.
-                    StockManager.convert_reservation_to_sale(
-                        reservation_id=reservation.id, order_id=order.id
-                    )
-                    converted_ids.append(reservation.id)
-                    covered += reservation.quantity
-                else:
-                    # Reservation overshoots the remaining need — release it
-                    # and let the shortfall decrement below take the exact
-                    # amount still owed.
-                    _release(reservation)
-            if covered < quantity:
-                StockManager.decrement_stock(
-                    product_id=product_id,
-                    quantity=quantity - covered,
-                    order_id=order.id,
-                    reason=f"Order {order.id} created from cart {cart.uuid}",
-                    # Checkout path: don't oversell the shortfall against
-                    # inventory other sessions have actively reserved (G0284).
-                    respect_reservations=True,
-                )
-
-        # Release reservations for products no longer in the cart.
-        for _product_id, leftovers in sorted(reservations_by_product.items()):
-            for reservation in leftovers:
-                _release(reservation)
-
-        return converted_ids
-
-    @classmethod
-    def _lock_order_products(cls, *, cart_items, reservations, promo_result):
-        """Lock every product the order is about to touch, in pk order.
-
-        Called once, right after the cart lines are read and BEFORE the
-        first ``OrderItem`` insert (see ``StockManager.lock_products`` for
-        why that position matters). The set is everything the stock
-        steps below will lock: the cart's lines, the cart session's
-        reservations (a hold on a product no longer in the cart is
-        released at checkout) and the free-gift products.
-        """
-        StockManager.lock_products(
-            {item.product_id for item in cart_items}
-            | {reservation.product_id for reservation in reservations}
-            | {gift.product.id for gift in promo_result.gift_items}
-        )
-
-    @staticmethod
-    def _shipping_choice(shipping_address: dict[str, Any]) -> ShippingChoice:
-        return ShippingChoice.of(shipping_address)
-
     @classmethod
     def _resolve_live_shipping(
         cls, cart, *, user, shipping_address: dict[str, Any]
@@ -273,40 +104,7 @@ class CheckoutService:
             cart,
             user=user,
             email=shipping_address.get("email") or "",
-            shipping=cls._shipping_choice(shipping_address),
-        )
-
-    @classmethod
-    def _refuse_unpriced(
-        cls,
-        cart,
-        *,
-        user,
-        pay_way,
-        shipping_address: dict[str, Any],
-        loyalty_points_to_redeem: int | None,
-        gift_card_codes: list[str] | None,
-    ) -> NoReturn:
-        """Answer a creation whose locked quote could not price the
-        delivery (``ShippingPriceUnresolvedError``): the parcel it weighed
-        was not the one the live price was resolved for, so the cart
-        changed in between, or the cached price expired.
-
-        The transaction has rolled back and nothing is locked. The cart
-        is priced again, which may ask the carrier, and the creation is
-        refused as a changed total with that quote: the client shows it
-        and orders again, now against a resolved price.
-        """
-        raise OrderTotalChangedError(
-            OrderQuoteService.quote(
-                cart,
-                user=user,
-                email=shipping_address.get("email") or "",
-                pay_way=pay_way,
-                shipping=cls._shipping_choice(shipping_address),
-                loyalty_points=loyalty_points_to_redeem,
-                gift_card_codes=gift_card_codes,
-            )
+            shipping=CheckoutOrderFields._shipping_choice(shipping_address),
         )
 
     @classmethod
@@ -351,7 +149,7 @@ class CheckoutService:
             user=user,
             email=shipping_address.get("email") or "",
             pay_way=pay_way,
-            shipping=cls._shipping_choice(shipping_address),
+            shipping=CheckoutOrderFields._shipping_choice(shipping_address),
             loyalty_points=loyalty_points_to_redeem,
             gift_card_codes=gift_card_codes,
             lock=True,
@@ -395,272 +193,6 @@ class CheckoutService:
             raise InvalidOrderDataError(
                 "the order's rows do not add up to the total it was quoted at"
             )
-
-    @classmethod
-    def _inject_promotion_gifts(cls, order, promo_result, target_currency):
-        """Add FREE_GIFT entitlements as zero-price order lines.
-
-        Stock is decremented directly (gifts never went through the
-        reservation flow). An out-of-stock gift is SKIPPED, never a
-        checkout blocker — the paid goods must not be held hostage by
-        a promotional freebie; the skip is recorded for ops.
-        """
-        if not promo_result.gift_items:
-            return
-
-        skipped = []
-        for gift in promo_result.gift_items:
-            try:
-                StockManager.decrement_stock(
-                    product_id=gift.product.id,
-                    quantity=gift.quantity,
-                    order_id=order.id,
-                    reason="promotion_gift",
-                    # Same rule as the paid-line shortfall below (G0284):
-                    # a free gift must not be taken out of stock another
-                    # session is actively holding.
-                    respect_reservations=True,
-                )
-            except Exception as exc:
-                logger.warning(
-                    "Promotion gift %s x%s skipped for order %s "
-                    "(stock decrement failed: %s)",
-                    gift.product.id,
-                    gift.quantity,
-                    order.id,
-                    exc,
-                )
-                skipped.append(gift.product.id)
-                continue
-            OrderItem.objects.create(
-                order=order,
-                product=gift.product,
-                quantity=gift.quantity,
-                price=Money(0, target_currency),
-                vat_rate=gift.product.vat_percent,
-            )
-        if skipped:
-            order.metadata["promotion_gifts_skipped"] = skipped
-
-    @classmethod
-    def _snapshot_line_discounts(
-        cls, order_items: dict[int, OrderItem], promo_result, loyalty_discount
-    ) -> None:
-        """Freeze where the order's discounts landed on its lines.
-
-        Each promotion's money goes to the lines the engine says it
-        covers (``CartDiscountResult.line_discounts``, keyed by cart item
-        pk); the loyalty redemption is order-wide and is spread over the
-        value that is left on every line. The invoice and the myDATA
-        payload read these snapshots (``order.checkout.discounts``), so a coupon
-        for one category can never lower the taxable value of a line of
-        another. The gift-card amount is payment and is not allocated.
-        """
-        line_discounts = promo_result.line_discounts
-        if line_discounts.keys() - order_items.keys():
-            raise InvalidOrderDataError(
-                str(
-                    _(
-                        "A promotion discounts a cart line that is not "
-                        "part of the order."
-                    )
-                )
-            )
-        lines = list(order_items.values())
-        add_line_discounts(
-            lines,
-            {
-                order_items[cart_pk].pk: amount
-                for cart_pk, amount in line_discounts.items()
-            },
-        )
-        if loyalty_discount.amount > 0:
-            add_line_discounts(
-                lines,
-                spread_by_remaining_value(lines, loyalty_discount.amount),
-            )
-
-    @staticmethod
-    def order_for_agent_checkout(agent_checkout: UUID) -> Order | None:
-        """The order this agent checkout placed, if it placed one.
-
-        The agent gateway names its checkout on order creation, and a
-        checkout places one order (``order_agent_checkout_unique``): a
-        repeat of its creation, a retry after an answer that never
-        arrived or a second call that raced the first, is answered with
-        this order. Deleted orders count: the checkout placed it, and
-        deleting it does not let the checkout place another.
-
-        Read by ``OrderViewSet.create`` before anything else (the
-        first order may have emptied or deleted the cart), and under the
-        cart row lock by ``create_order_from_cart``, where two calls of
-        one checkout serialise and the second finds the first's committed
-        order.
-        """
-        return (
-            Order.objects.all_with_deleted()
-            .filter(agent_checkout=agent_checkout)
-            .first()
-        )
-
-    @staticmethod
-    def _enforce_unpaid_order_limit(*, pay_way, user, email: str) -> None:
-        """Refuse a new online-payment order when the customer already has
-        ``ORDER_MAX_UNPAID_ONLINE_ORDERS`` waiting for their payment.
-
-        Such an order holds its stock until it is paid or auto-canceled
-        (``auto_cancel_stuck_pending_orders``), so without a bound anyone
-        can lock stock by starting checkouts they never pay. The customer
-        is the account, or the email for a guest. Per store: the setting
-        is a tenant ``Setting``. Offline methods are not counted (they are
-        expected to sit PENDING until the carrier remits). ``0`` turns it
-        off. Counted under the cart lock, so two carts of one customer
-        racing can overshoot by the number in flight, not without bound.
-        """
-        if PaySettlement(pay_way.settlement) != PaySettlement.ONLINE:
-            return
-        limit = int(store_setting("ORDER_MAX_UNPAID_ONLINE_ORDERS"))
-        if limit <= 0:
-            return
-        waiting = Order.objects.holding_stock_for_online_payment()
-        if user is not None and user.is_authenticated:
-            waiting = waiting.filter(user=user)
-        elif email:
-            waiting = waiting.filter(user__isnull=True, email__iexact=email)
-        else:
-            return
-        if waiting.count() >= limit:
-            raise UnpaidOrderLimitError(limit)
-
-    @classmethod
-    def _resume_same_checkout(
-        cls,
-        cart,
-        *,
-        user,
-        pay_way,
-        shipping_address: dict[str, Any],
-        loyalty_points_to_redeem: int | None,
-        gift_card_codes: list[str] | None,
-        meta_context: dict[str, Any] | None,
-        legal_acceptance: LegalAcceptance,
-        expected_total: ExpectedTotal,
-        expected_cart_digest: str,
-    ) -> Order | None:
-        """The cart's unpaid online order when this checkout is the one that
-        made it (``order.checkout.resume``), else ``None``.
-
-        A shopper who goes back and orders the same thing again would
-        otherwise place a second order holding the same stock, with its own
-        payment link. The checkout is compared by its fingerprint, which
-        needs its quote: priced here, under the cart lock, only when the
-        cart has such an order. A quote that refuses is a changed checkout,
-        refused again by the creation that follows, in its own order of
-        checks.
-
-        The order takes the repeat's own consent and browser data, language
-        and accepted legal texts while nothing was paid: they are the buyer's
-        latest. The cart's stock holds are released, since the order has its
-        units.
-        """
-        if PaySettlement(pay_way.settlement) != PaySettlement.ONLINE:
-            return None
-        if not unpaid_orders_of_cart(cart, pay_way=pay_way).exists():
-            return None
-
-        B2BPricingService.bind_cart(cart, user)
-        try:
-            quote = OrderQuoteService.quote(
-                cart,
-                user=user,
-                email=shipping_address.get("email") or "",
-                pay_way=pay_way,
-                shipping=cls._shipping_choice(shipping_address),
-                loyalty_points=loyalty_points_to_redeem,
-                gift_card_codes=gift_card_codes,
-                lock=True,
-            )
-        except OrderServiceError:
-            return None
-        if (
-            expected_total != quote.expected_total
-            or expected_cart_digest != quote.cart_digest
-        ):
-            return None
-        order = order_to_resume(
-            cart,
-            pay_way=pay_way,
-            fingerprint=checkout_fingerprint(
-                quote,
-                pay_way=pay_way,
-                shipping_address=shipping_address,
-                loyalty_points=loyalty_points_to_redeem,
-                gift_card_codes=gift_card_codes,
-            ),
-        )
-        if order is None:
-            return None
-        StockManager.reserve_cart_stock(cart, {})
-        if payment_undecided(order):
-            meta = cls._sanitise_meta_context(meta_context)
-            if meta:
-                order.metadata["meta"] = meta
-            else:
-                order.metadata.pop("meta", None)
-            order.language_code = active_language_code()
-            order.save(update_fields=["metadata", "language_code"])
-            OrderLegalAcceptanceService.record(order, legal_acceptance)
-        logger.info(
-            "Checkout of cart %s resumes its unpaid order %s",
-            cart.uuid,
-            order.id,
-        )
-        return order
-
-    @staticmethod
-    def _refuse_agent_order_on_unpaid_cart(
-        cart, attribution: AttributionInput | None
-    ) -> None:
-        """Refuse an agent gateway order from a cart whose earlier order
-        still awaits its online payment.
-
-        Such an order keeps its cart until the payment lands
-        (``Order.awaits_online_payment``), so the same lines can be
-        ordered again. A person does that on purpose ("Back, then order
-        again"), and an order without a believed agent protocol is not
-        looked at here. Through the gateway it is a platform that lost
-        its checkout or sent it twice: a second order for the same goods
-        the buyer never asked for, whatever its own pay way.
-
-        The earlier order is any order of this cart that still awaits its
-        online payment (``OrderQuerySet.awaiting_online_payment``), an
-        agent's or not.
-
-        Called by ``create_order_from_cart`` under the cart row lock, so
-        two agent orders racing for one cart are judged one after the
-        other and the second finds the first's committed order.
-        """
-        if attribution is None or not attribution.from_agent:
-            return
-        waiting_id = (
-            Order.objects.awaiting_online_payment()
-            .filter(
-                metadata__contains={
-                    "cart_snapshot": {"cart_uuid": str(cart.uuid)}
-                }
-            )
-            .values_list("id", flat=True)
-            .first()
-        )
-        if waiting_id is None:
-            return
-        logger.warning(
-            "Refused an agent order on cart %s: order %s awaits its "
-            "online payment",
-            cart.uuid,
-            waiting_id,
-        )
-        raise CartHasUnpaidOrderError
 
     @classmethod
     def create_order_from_cart(
@@ -759,7 +291,7 @@ class CheckoutService:
                 agent_checkout=agent_checkout,
             )
         except ShippingPriceUnresolvedError:
-            cls._refuse_unpriced(
+            CheckoutValidation._refuse_unpriced(
                 cart,
                 user=user,
                 pay_way=pay_way,
@@ -800,7 +332,9 @@ class CheckoutService:
             # before the refusals below: that order took the stock, and
             # the cart it kept or emptied would refuse the repeat.
             if agent_checkout is not None:
-                existing_order = cls.order_for_agent_checkout(agent_checkout)
+                existing_order = AgentCheckout.order_for_agent_checkout(
+                    agent_checkout
+                )
                 if existing_order is not None:
                     return existing_order
 
@@ -814,12 +348,12 @@ class CheckoutService:
                     }
                 )
 
-            cls._refuse_agent_order_on_unpaid_cart(cart, attribution)
+            AgentCheckout._refuse_agent_order_on_unpaid_cart(cart, attribution)
 
             # The same checkout made again returns the cart's unpaid order
             # and its payment link (#694), before the cart is validated:
             # that order holds the cart's stock, the last units included.
-            resumed = cls._resume_same_checkout(
+            resumed = SameCheckout._resume_same_checkout(
                 cart,
                 user=user,
                 pay_way=pay_way,
@@ -835,13 +369,17 @@ class CheckoutService:
                 return resumed
 
             # Step 1: Validate cart for checkout
-            validation_result = cls.validate_cart_for_checkout(cart)
+            validation_result = CheckoutValidation.validate_cart_for_checkout(
+                cart
+            )
             if not validation_result.get("valid", False):
                 raise CartNotReadyError.from_validation(validation_result)
 
             # Step 2: Validate shipping address
             try:
-                cls.validate_shipping_address(shipping_address, pay_way=pay_way)
+                CheckoutValidation.validate_shipping_address(
+                    shipping_address, pay_way=pay_way
+                )
             except ValidationError as e:
                 raise ShippingAddressRefusedError.from_validation_error(
                     e
@@ -849,7 +387,7 @@ class CheckoutService:
 
             # Step 2.3: An online order holds its stock until it is paid
             # or auto-canceled; bound how many one customer can hold.
-            cls._enforce_unpaid_order_limit(
+            AgentCheckout._enforce_unpaid_order_limit(
                 pay_way=pay_way,
                 user=user,
                 email=shipping_address.get("email") or "",
@@ -914,7 +452,7 @@ class CheckoutService:
                     "product"
                 )
             )
-            cls._lock_order_products(
+            CheckoutStockConsumption._lock_order_products(
                 cart_items=cart_items,
                 reservations=reservations,
                 promo_result=promo_result,
@@ -986,9 +524,9 @@ class CheckoutService:
             order_data["shipping_price"] = charges.shipping.price
             order_data["payment_method_fee"] = charges.payment_fee.amount
 
-            cls._assign_shipping_provider(order_data, quote)
-            cls._seed_language_code(order_data)
-            cls._seed_estimated_delivery(order_data)
+            CheckoutOrderFields._assign_shipping_provider(order_data, quote)
+            CheckoutOrderFields._seed_language_code(order_data)
+            CheckoutOrderFields._seed_estimated_delivery(order_data)
 
             order = Order.objects.create(**order_data)
             OrderAttributionService.record(
@@ -1058,7 +596,9 @@ class CheckoutService:
                     "group_name": b2b_context.group.name,
                     "discount_percent": str(b2b_context.group.discount_percent),
                 }
-            sanitised_meta = cls._sanitise_meta_context(meta_context)
+            sanitised_meta = CheckoutOrderFields._sanitise_meta_context(
+                meta_context
+            )
             if sanitised_meta:
                 order.metadata["meta"] = sanitised_meta
 
@@ -1098,7 +638,7 @@ class CheckoutService:
                 else:
                     item_price = product_price
 
-                _log_price_drift_if_needed(cart_item, item_price)
+                log_price_drift_if_needed(cart_item, item_price)
 
                 # bulk_create cannot be used here: the post_save signal
                 # on OrderItem (handle_order_item_post_save) writes an
@@ -1124,7 +664,7 @@ class CheckoutService:
             # physical stock exactly once per product (guards against
             # duplicate/missing/expired reservations double-decrementing,
             # over-selling, or skipping the decrement).
-            reservation_ids = cls._consume_stock_for_order(
+            reservation_ids = CheckoutStockConsumption._consume_stock_for_order(
                 order=order,
                 cart=cart,
                 cart_items=cart_items,
@@ -1137,7 +677,9 @@ class CheckoutService:
             # FREE_GIFT entitlements become zero-price lines (stock
             # decremented directly; an out-of-stock gift is skipped,
             # never a blocker).
-            cls._inject_promotion_gifts(order, promo_result, target_currency)
+            CheckoutOrderFields._inject_promotion_gifts(
+                order, promo_result, target_currency
+            )
 
             # Step 6.5: Apply loyalty points redemption if requested
             loyalty_discount = Money(0, target_currency)
@@ -1192,7 +734,7 @@ class CheckoutService:
             # for the evaluation done under lock at Step 2.5.
             order.discount_amount = record_redemptions(order, promo_result)
             order.loyalty_discount = loyalty_discount
-            cls._snapshot_line_discounts(
+            CheckoutOrderFields._snapshot_line_discounts(
                 order_items, promo_result, loyalty_discount
             )
 
@@ -1323,432 +865,3 @@ class CheckoutService:
             raise InvalidOrderDataError(
                 _("Failed to create order: {error}").format(error=str(e))
             ) from e
-
-    @classmethod
-    def validate_cart_for_checkout(cls, cart) -> dict[str, Any]:
-        """
-        Validate cart is ready for checkout.
-
-        Performs comprehensive validation of cart state including:
-        - Cart is not empty
-        - All products still exist
-        - All products are in stock
-
-        Args:
-            cart: Cart object to validate
-
-        Returns:
-            dict: Validation results with structure:
-                {
-                    'valid': bool,
-                    'errors': list[str],
-                    'warnings': list[str],
-                    'insufficient_stock': bool,
-                }
-
-            ``insufficient_stock`` says whether any error is a stock
-            shortfall — the stable fact a client branches on, where
-            ``errors`` is text in the request's language.
-
-        Example:
-            >>> result = CheckoutService.validate_cart_for_checkout(cart)
-            >>> if not result['valid']:
-            ...     print(f"Validation failed: {result['errors']}")
-            >>> if result['warnings']:
-            ...     print(f"Warnings: {result['warnings']}")
-        """
-        errors = []
-        warnings = []
-        insufficient_stock = False
-
-        # Get cart items with optimized prefetching
-        cart_items = cart.get_items()
-
-        # Check 1: Cart not empty
-        if not cart_items.exists():
-            errors.append(_("Cart is empty"))
-            return {
-                "valid": False,
-                "errors": errors,
-                "warnings": warnings,
-                "insufficient_stock": insufficient_stock,
-            }
-
-        # Check 2: All products exist, are active, and are in stock
-        for cart_item in cart_items:
-            product = cart_item.product
-
-            # Check product exists
-            if not product:
-                errors.append(_("Product in cart no longer exists"))
-                continue
-
-            product_display_name = (
-                product.safe_translation_getter("name", any_language=True) or ""
-            )
-
-            # Check product is active and not soft-deleted
-            if not product.is_purchasable:
-                errors.append(
-                    _("Product '{product}' is no longer available").format(
-                        product=product_display_name
-                    )
-                )
-                continue
-
-            # Check product is in stock (exclude this cart's own
-            # reservations so they don't count against itself)
-            available_stock = StockManager.get_available_stock(
-                product.id,
-                exclude_session_id=str(cart.uuid),
-            )
-            if available_stock < cart_item.quantity:
-                insufficient_stock = True
-                errors.append(
-                    _(
-                        "Product '{product}' has insufficient stock. "
-                        "Available: {available}, Requested: {requested}"
-                    ).format(
-                        product=product_display_name,
-                        available=available_stock,
-                        requested=cart_item.quantity,
-                    )
-                )
-
-        # Return validation results
-        return {
-            "valid": len(errors) == 0,
-            "errors": errors,
-            "warnings": warnings,
-            "insufficient_stock": insufficient_stock,
-        }
-
-    @classmethod
-    def validate_shipping_address(
-        cls,
-        address: dict[str, Any],
-        *,
-        pay_way: Any | None = None,
-    ) -> None:
-        """
-        Validate shipping address completeness.
-
-        Validates that all required fields are present and properly formatted.
-        Required fields:
-        - first_name, last_name
-        - email (valid format)
-        - street, city, zipcode, and street_number for a home delivery
-        - country_id
-        - phone
-
-        Args:
-            address: Dictionary containing shipping address fields
-
-        Raises:
-            ValidationError: With field-specific errors if validation fails
-
-        Example:
-            >>> try:
-            ...     CheckoutService.validate_shipping_address({
-            ...         'first_name': 'John',
-            ...         'last_name': 'Doe',
-            ...         'email': 'john@example.com',
-            ...         'street': 'Main St',
-            ...         'street_number': '123',
-            ...         'city': 'Athens',
-            ...         'zipcode': '12345',
-            ...         'country_id': 1,
-            ...         'phone': '+30123456789'
-            ...     })
-            ... except ValidationError as e:
-            ...     print(f"Validation failed: {e.message_dict}")
-        """
-
-        # Values are a mix: `_( ... )` lazy translations from this
-        # method and plain `str` from the shipping provider's validator.
-        # `StrOrPromise` is django-stubs-ext's public spelling for that.
-        errors: dict[str, list[StrOrPromise]] = {}
-
-        # Required fields
-        required_fields = [
-            "first_name",
-            "last_name",
-            "email",
-            "street",
-            "street_number",
-            "city",
-            "zipcode",
-            "country_id",
-            "phone",
-        ]
-
-        # A pickup point's catalogue address may hold its number in the
-        # street line (``address_of_pickup_point``): only a home delivery
-        # needs one of its own.
-        if address.get("shipping_kind") == ShippingKind.PICKUP_POINT:
-            required_fields.remove("street_number")
-
-        # Check for missing required fields
-        for field in required_fields:
-            if not address.get(field):
-                errors[field] = [_("This field is required")]
-
-        # Carrier-specific validation runs through the registry below
-        # (see ``ShippingService.validate_order_payload``) — each
-        # provider adapter owns its own field-level rules so this
-        # method stays carrier-agnostic.
-        validation_payload = dict(address)
-
-        provider_code = address.get("shipping_provider_code")
-        kind_value = address.get("shipping_kind")
-        if provider_code and kind_value:
-            try:
-                provider_errors = ShippingService.validate_order_payload(
-                    provider_code=provider_code,
-                    kind=kind_value,
-                    payload=validation_payload,
-                )
-            except ShippingProviderNotFoundError:
-                errors["shipping_provider_code"] = [
-                    _("Unknown shipping provider.")
-                ]
-            else:
-                for field, messages in provider_errors.items():
-                    errors.setdefault(field, []).extend(messages)
-
-        # Validate email format if provided
-        email = address.get("email")
-        if email:
-            try:
-                validate_email(email)
-            except ValidationError:
-                errors["email"] = [_("Enter a valid email address")]
-
-        # Validate phone format (basic check - not empty and reasonable length)
-        phone = address.get("phone")
-        if phone and (len(phone) < 8 or len(phone) > 20):
-            errors["phone"] = [_("Enter a valid phone number")]
-
-        # Validate country_id is a positive integer or valid string
-        country_id = address.get("country_id")
-        if country_id is not None:
-            # Country ID can be either an integer or a string (alpha_2 code)
-            if isinstance(country_id, str):
-                # String country codes are valid (e.g., 'US', 'GR')
-                if len(country_id) < 2:
-                    errors["country_id"] = [
-                        _("Country ID must be a valid country code")
-                    ]
-            else:
-                try:
-                    country_id = int(country_id)
-                    if country_id <= 0:
-                        errors["country_id"] = [
-                            _("Country ID must be a positive integer")
-                        ]
-                except ValueError, TypeError:
-                    errors["country_id"] = [
-                        _("Country ID must be a valid integer or country code")
-                    ]
-
-        # Availability gate: an active ShippingRate must exist for the
-        # resolved (provider, kind, country). Checked here — without
-        # the weight cap, which isn't known until the cart total is
-        # computed later in order creation — so an unavailable
-        # combination (the common Cyprus case: no rate added yet)
-        # surfaces as a field-scoped 400 before any stock or payment
-        # work happens, rather than only when ``shipping_cost`` is
-        # reached deep inside order creation.
-        if not errors.get("shipping_provider_code") and not errors.get(
-            "country_id"
-        ):
-            # A pickup point is judged by its country; a home delivery by
-            # the zone of its region too.
-            region_id = (
-                address.get("region_id")
-                if kind_value == "home_delivery"
-                else None
-            )
-            resolved_provider_code = provider_code
-            if not resolved_provider_code and kind_value == "home_delivery":
-                resolved_provider_code = (
-                    ShippingService.resolve_home_delivery_provider(
-                        address.get("country_id"), region_id=region_id
-                    )
-                )
-            if resolved_provider_code and kind_value:
-                try:
-                    ShippingService.active_rate(
-                        provider_code=resolved_provider_code,
-                        kind=kind_value,
-                        country_code=address.get("country_id"),
-                        region_id=region_id,
-                    )
-                except ShippingRegionUnavailableError:
-                    errors["shipping_provider_code"] = [
-                        _(
-                            "This shipping method does not deliver to "
-                            "the selected region."
-                        )
-                    ]
-                except ShippingUnavailableError:
-                    errors["shipping_provider_code"] = [
-                        _(
-                            "This shipping method is not available for "
-                            "the selected country."
-                        )
-                    ]
-
-        # If there are errors, raise ValidationError
-        if errors:
-            raise ValidationError(errors)
-
-    @staticmethod
-    def _assign_shipping_provider(
-        order_data: dict[str, Any], quote: CheckoutQuote
-    ) -> None:
-        """Give the order the delivery its quote priced.
-
-        Sets ``shipping_kind`` and the ``shipping_provider`` row of the
-        carrier the quote resolved (``CheckoutQuote.shipping_choice``):
-        the one it charged for, a home delivery that named none included,
-        so the price and the carrier always agree.
-        """
-
-        choice = quote.shipping_choice
-        if choice is None:
-            raise ValueError("a quote without a delivery has no carrier")
-        code = choice.provider_code
-        kind = choice.kind
-
-        if code:
-            provider = ShippingProvider.objects.filter(code=code).first()
-            if provider is None:
-                logger.warning(
-                    "Unknown shipping_provider_code=%r — leaving Order "
-                    "unlinked.",
-                    code,
-                )
-            else:
-                order_data["shipping_provider"] = provider
-
-        order_data["shipping_kind"] = kind
-
-    @staticmethod
-    def _seed_estimated_delivery(order_data: dict[str, Any]) -> None:
-        """Fix ``Order.estimated_delivery`` from the chosen rate at create.
-
-        Runs after :meth:`_assign_shipping_provider`. Left unset when no
-        provider resolved, the rate advertises no estimate, or the
-        stored ``DISPATCH_CUTOFF`` is unreadable.
-        """
-
-        provider = order_data.get("shipping_provider")
-        country_id = order_data.get("country_id")
-        if provider is None or not country_id:
-            return
-        # The rate of the zone the order's destination resolves to: the
-        # islands' own delivery days, where they have their own rate.
-        rate = (
-            destination_rates(country_id, order_data.get("region_id"))
-            .filter(
-                provider=provider,
-                kind=order_data["shipping_kind"],
-                is_active=True,
-            )
-            .first()
-        )
-        try:
-            cutoff = configured_cutoff()
-        except ValueError:
-            # Advisory estimate inside the create-order transaction: a
-            # bad stored setting must not lose the order. No date is
-            # better than one computed from an invented cutoff.
-            logger.exception("Estimated delivery skipped")
-            return
-        order_data["estimated_delivery"] = estimated_delivery(
-            rate, timezone.now(), cutoff
-        )
-
-    @staticmethod
-    def _seed_language_code(order_data: dict[str, Any]) -> None:
-        """Capture the active locale into ``Order.language_code`` at create.
-
-        ``Order.language_code`` exists for the email tasks
-        (``send_order_confirmation_email``, ``send_order_status_update_
-        email``, etc.) — they activate ``translation.override(get_order_
-        language(order))`` before rendering. Without seeding here the
-        column defaults to ``settings.LANGUAGE_CODE`` ("el") regardless
-        of what locale the request was in, so a German shopper would
-        get Greek emails for the rest of their order's lifecycle.
-
-        Pulled from the request language
-        ``core.middleware.locale.RequestLanguageMiddleware`` activates
-        from the storefront's ``X-Language`` (``active_language_code``),
-        so views don't need to thread a ``request`` argument through. A
-        stray unknown code never lands in the DB.
-        """
-        if order_data.get("language_code"):
-            return
-        order_data["language_code"] = active_language_code()
-
-    # Allow-list for keys we accept on ``order.metadata['meta']``. The
-    # storefront proxy can only forward what's here; everything else
-    # is dropped silently. Keeps the column from drifting into a free-
-    # for-all and protects against a malicious client trying to stuff
-    # PII into Meta event logs.
-    _META_CONTEXT_KEYS: ClassVar[frozenset[str]] = frozenset(
-        {
-            "fbp",
-            "fbc",
-            "client_user_agent",
-            "client_ip_address",
-            "event_ids",
-            "consent",
-        }
-    )
-    _META_EVENT_ID_KEYS: ClassVar[frozenset[str]] = frozenset(
-        {"purchase", "initiate_checkout", "add_payment_info"}
-    )
-
-    @classmethod
-    def _sanitise_meta_context(
-        cls, raw: dict[str, Any] | None
-    ) -> dict[str, Any]:
-        """Filter the storefront-supplied meta dict down to known keys.
-
-        Returns an empty dict when input is missing or malformed. The
-        empty result is special-cased upstream to skip the ``meta``
-        field on ``order.metadata`` entirely so it doesn't show up in
-        admin as a phantom empty bag.
-        """
-        if not raw or not isinstance(raw, dict):
-            return {}
-        out: dict[str, Any] = {}
-        for key in cls._META_CONTEXT_KEYS:
-            if key not in raw:
-                continue
-            value = raw[key]
-            if key == "event_ids" and isinstance(value, dict):
-                event_ids = {
-                    sub_key: str(sub_val)
-                    for sub_key, sub_val in value.items()
-                    if sub_key in cls._META_EVENT_ID_KEYS
-                    and isinstance(sub_val, (str, int))
-                    and str(sub_val)
-                }
-                if event_ids:
-                    out["event_ids"] = event_ids
-                continue
-            if key == "consent" and isinstance(value, dict):
-                # Only keep boolean fields we understand. ``ads`` is
-                # the master gate — without it set to True the CAPI
-                # dispatcher refuses to send.
-                consent = {"ads": bool(value.get("ads"))}
-                out["consent"] = consent
-                continue
-            if isinstance(value, str) and value.strip():
-                # Cap raw strings at a sane length so a malicious
-                # client can't bloat order rows.
-                out[key] = value.strip()[:512]
-        return out

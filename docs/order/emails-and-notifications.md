@@ -184,7 +184,7 @@ only the confirmation, never "processing" or a premature "shipped".
 ### 6.2 Locale handling
 
 - `Order.language_code` captured at create time
-  (`CheckoutService._seed_language_code` stores
+  (`CheckoutOrderFields._seed_language_code` stores
   `core.utils.i18n.active_language_code()` — the request language
   `src/core/middleware/locale.py: RequestLanguageMiddleware` activates from
   the storefront's `X-Language`), so an order's emails and invoice come
@@ -212,7 +212,7 @@ only the confirmation, never "processing" or a premature "shipped".
 - A refused create answers 400 with a stable `error.type`
   (`src/order/enum/create_error.py: OrderCreateErrorType`); `detail` and
   `cart` are display text in the request's language, never a contract.
-  A cart that fails `validate_cart_for_checkout` is `insufficient_stock`
+  A cart that fails `CheckoutValidation.validate_cart_for_checkout` is `insufficient_stock`
   or `cart_invalid` (`CartNotReadyError`), and a hold that lapsed between
   the cart check and its conversion is `reservation_unavailable`.
 - Every order-email builder (`src/order/emails.py`) runs under

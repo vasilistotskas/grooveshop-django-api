@@ -11,7 +11,8 @@ from cart.models import Cart
 from cart.serializers.item import CartItemSerializer
 from cart.services import CartService
 from country import address as address_rules
-from order.checkout.quote import OrderQuoteService
+from order.checkout.quote_types import threshold_value
+from order.checkout.shipping_quote import ShippingQuote
 from order.serializers.quote import (
     APPLIED_COUPONS_SCHEMA,
     AppliedCouponSerializer,
@@ -204,7 +205,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
 
     @extend_schema_field(OpenApiTypes.DECIMAL)
     def get_free_threshold_value(self, obj: Cart):
-        return OrderQuoteService.threshold_value(
+        return threshold_value(
             obj.total_price, self._promotion_result(obj).discount_total
         ).amount
 
@@ -286,7 +287,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         }
     )
     def get_free_shipping_progress(self, obj: Cart) -> dict | None:
-        progress = OrderQuoteService.free_shipping_progress(
+        progress = ShippingQuote.free_shipping_progress(
             obj, self._promotion_result(obj)
         )
         if progress is None:

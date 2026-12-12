@@ -21,13 +21,13 @@ from shipping.factories import (
     ShippingZoneFactory,
 )
 from shipping.models import ShippingProvider, ShippingRate, ShippingZone
-from tests.integration.order.test_checkout_quote import (
+from tests.utils.checkout import UNQUOTED
+from tests.utils.checkout_quote import (
     _checkout,
     _choices,
     _post_order,
     _post_quote,
 )
-from tests.utils.checkout import UNQUOTED
 from tests.utils.shipping import enable_rate, registered_carrier
 from user.factories.account import UserAccountFactory
 from user.factories.address import UserAddressFactory

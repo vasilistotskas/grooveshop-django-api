@@ -41,6 +41,7 @@ from rest_framework.test import APIClient
 from cart.models.cart import Cart
 from cart.models.item import CartItem
 from country.factories import CountryFactory
+from order.checkout.agent_checkout import AgentCheckout
 from order.checkout.attribution import AttributionInput
 from order.checkout.service import CheckoutService
 from order.exceptions import AgentCheckoutOrderedError
@@ -230,7 +231,7 @@ class TestTheCheckoutIsUniqueInTheDatabase:
         first_cart, second_cart = _Cart(product), _Cart(product)
 
         with patch.object(
-            CheckoutService, "order_for_agent_checkout", return_value=None
+            AgentCheckout, "order_for_agent_checkout", return_value=None
         ):
             first = first_cart.order(checkout, pay_way=_cod())
             with pytest.raises(AgentCheckoutOrderedError) as caught:
@@ -397,7 +398,7 @@ class TestThroughTheEndpoint:
         ShippingProvider.objects.filter(code="flat_rate").update(
             is_active=False
         )
-        real_lookup = CheckoutService.order_for_agent_checkout
+        real_lookup = AgentCheckout.order_for_agent_checkout
         lookups: list[UUID] = []
 
         def blind_once(agent_checkout):
@@ -405,7 +406,7 @@ class TestThroughTheEndpoint:
             return None if len(lookups) == 1 else real_lookup(agent_checkout)
 
         with patch.object(
-            CheckoutService, "order_for_agent_checkout", side_effect=blind_once
+            AgentCheckout, "order_for_agent_checkout", side_effect=blind_once
         ):
             second = self._post(self.cod, checkout, **carrier)
 
@@ -436,7 +437,7 @@ class TestThroughTheEndpoint:
         checkout = uuid4()
         first = self._post(self.cod, checkout).json()
         other = _Cart()
-        real_lookup = CheckoutService.order_for_agent_checkout
+        real_lookup = AgentCheckout.order_for_agent_checkout
         lookups: list[UUID] = []
 
         def blind_twice(agent_checkout):
@@ -444,7 +445,7 @@ class TestThroughTheEndpoint:
             return None if len(lookups) <= 2 else real_lookup(agent_checkout)
 
         with patch.object(
-            CheckoutService, "order_for_agent_checkout", side_effect=blind_twice
+            AgentCheckout, "order_for_agent_checkout", side_effect=blind_twice
         ):
             second = self._post(self.cod, checkout, cart=other.cart)
 

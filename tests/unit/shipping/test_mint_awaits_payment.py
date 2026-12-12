@@ -37,15 +37,13 @@ from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
 )
-from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
 from shipping_acs.services.minting import AcsVoucherMinting
-from shipping_acs.tasks import (
-    check_stale_acs_shipments,
-    create_acs_voucher_for_order,
-)
+from shipping_acs.tasks.tracking import check_stale_acs_shipments
+from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
 from shipping_boxnow.admin import BoxNowShipmentAdmin
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
@@ -183,7 +181,7 @@ class TestAdminButtons:
 
         with (
             patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ) as task,
             patch("django.contrib.messages.error") as error,
         ):
@@ -497,7 +495,7 @@ class TestAdminButtonsForAnOrderThatShipsNothing:
 
         with (
             patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ) as task,
             patch("django.contrib.messages.error") as error,
         ):

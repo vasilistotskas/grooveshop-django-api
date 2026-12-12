@@ -13,7 +13,7 @@ decremented, the dispatch task fires — and nothing else happens. The
 customer has a confirmed PENDING order and no parcel.
 ``check_stale_acs_shipments`` cannot surface it either, because it keys
 off shipments that already have tracking events. The code comment in
-``src/shipping_acs/tasks.py`` cites a production order stranded for ten days
+``src/shipping_acs/tasks/vouchers.py`` cites a production order stranded for ten days
 on exactly this shape.
 """
 
@@ -25,7 +25,7 @@ import pytest
 
 from order.factories.order import OrderFactory
 from shipping_acs.exceptions import AcsAPIError, AcsConfigError
-from shipping_acs.tasks import create_acs_voucher_for_order
+from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
 from shipping_boxnow.exceptions import BoxNowAPIError, BoxNowConfigError
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 

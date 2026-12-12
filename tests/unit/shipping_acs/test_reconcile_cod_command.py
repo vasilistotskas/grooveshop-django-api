@@ -43,7 +43,7 @@ def _call(**options):
 def test_an_unconfigured_tenant_is_skipped_not_raised(db, capsys):
     """``AcsConfigError`` out of a fanout is an abort, not a skip.
 
-    The beat task guards with ``_skip_if_acs_unconfigured``; the command
+    The beat task guards with ``skip_if_acs_unconfigured``; the command
     had no equivalent and called straight into the service.
     """
     with (

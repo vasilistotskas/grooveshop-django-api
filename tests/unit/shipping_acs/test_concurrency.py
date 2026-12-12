@@ -28,7 +28,10 @@ from shipping_acs.client import AcsClient, worst_case_request_seconds
 from shipping_acs.concurrency import acs_request_slot
 from shipping_acs.exceptions import AcsAuthError, AcsRetryableError
 from shipping_acs.factories import AcsShipmentFactory
-from shipping_acs.tasks import poll_acs_tracking_batch, poll_acs_tracking_one
+from shipping_acs.tasks.tracking import (
+    poll_acs_tracking_batch,
+    poll_acs_tracking_one,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -417,7 +420,7 @@ class TestPollTasks:
         for _ in range(3):
             _open_shipment()
         with patch(
-            "shipping_acs.tasks.poll_acs_tracking_one.apply_async"
+            "shipping_acs.tasks.tracking.poll_acs_tracking_one.apply_async"
         ) as dispatch:
             result = poll_acs_tracking_batch.run()
 
@@ -436,7 +439,9 @@ class TestPollTasks:
     ):
         for _ in range(3):
             _open_shipment()
-        with patch("shipping_acs.tasks.poll_acs_tracking_one.apply_async"):
+        with patch(
+            "shipping_acs.tasks.tracking.poll_acs_tracking_one.apply_async"
+        ):
             result = poll_acs_tracking_batch.run()
 
         assert result == {"dispatched": 2}

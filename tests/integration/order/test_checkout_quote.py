@@ -1444,7 +1444,7 @@ def _acs_prices_live(answer):
 
 class TestLivePrice:
     """ACS prices live, over HTTP. The answer is cached per country,
-    region and weight bracket (``AcsCarrier._fetch_live_quote``)."""
+    region and weight bracket (``shipping_acs.live_quote._fetch_live_quote``)."""
 
     LIVE = {"Total_Ammount": 5.21}
 

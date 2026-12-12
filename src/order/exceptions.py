@@ -779,6 +779,13 @@ class PaymentInProgressError(PaymentError):
     """
 
 
+class OrderHasNoPaymentError(PaymentError):
+    """
+    Raised when an order's payment is asked about and the order has none
+    to ask the provider about: no payment ID, or no pay way.
+    """
+
+
 class PaymentStatusUnavailableError(PaymentError):
     """
     Raised when a payment provider could not be asked where a payment

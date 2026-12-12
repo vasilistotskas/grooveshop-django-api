@@ -455,11 +455,11 @@ class TestAFaultOfOursIsNotTheCouriersAnswer:
     def test_is_a_server_error_and_changes_nothing(self, order):
         order_before = _row(order)
 
-        with FakeVivaApi() as viva:
-            response = _cancel(_owner_client(order), order)
+        # Left to Django, which answers the 500 and logs it with its
+        # traceback: the view has no body of its own for it.
+        with FakeVivaApi() as viva, pytest.raises(KeyError):
+            _cancel(_owner_client(order), order)
 
-        assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
-        assert "error" not in response.data
         assert _row(order) == order_before
         assert viva.sent == []
 

@@ -19,7 +19,7 @@ from django.test import RequestFactory
 
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
-from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError
 from shipping_acs.factories import AcsShipmentFactory

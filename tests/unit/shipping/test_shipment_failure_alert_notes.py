@@ -18,7 +18,7 @@ from order.models.history import OrderHistory
 from pay_way.factories import PayWayFactory
 from shipping.alerts import alert_admins_shipment_creation_failed
 from shipping_acs.factories import AcsShipmentFactory
-from shipping_acs.tasks import create_acs_voucher_for_order
+from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.factories import BoxNowShipmentFactory

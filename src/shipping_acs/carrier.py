@@ -3,30 +3,21 @@
 from __future__ import annotations
 
 import logging
-import re
 from collections.abc import Iterable, Mapping
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
-from urllib.parse import urlencode
 
-from django.core import cache as django_cache
-from django.db.models import Q, TextField
-from django.db.models.functions import Cast
-from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 from rest_framework import serializers
 
 from core import store_settings
-from core.utils.json_paths import drop_paths
-from core.utils.redaction import redact
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
 from shipping.enum import ShippingKind
-from shipping.exceptions import ShippingLivePriceUnresolvedError
 from shipping.interfaces import (
     AdminPage,
     AdminPages,
@@ -39,31 +30,27 @@ from shipping.interfaces import (
     register_provider,
 )
 from shipping.models import ShippingRate
-from shipping.utils import compute_total_weight_grams
-from shipping_acs import attention
-from shipping_acs import client as acs_client
+from shipping_acs import (
+    attention_rows,
+    live_quote,
+    privacy,
+    shipment_rows,
+)
 from shipping_acs import config as acs_config
-from shipping_acs import tasks as acs_tasks
 from shipping_acs.demo import create_demo_shipment
-from shipping_acs.enum.charge_type import AcsChargeType
-from shipping_acs.enum.cod_payment_way import AcsCodPaymentWay
 from shipping_acs.enum.shipment_state import AcsShipmentState
-from shipping_acs.exceptions import AcsAPIError, AcsConfigError
 from shipping_acs.models import (
-    AcsApiCall,
-    AcsCodPayout,
     AcsShipment,
     AcsStation,
-    AcsTrackingEvent,
 )
 from shipping_acs.serializers.shipment import AcsShipmentDetailSerializer
-from shipping_acs.services.common import kg_from_grams
 from shipping_acs.services.documents import AcsDocuments
 from shipping_acs.services.minting import AcsVoucherMinting
 from shipping_acs.services.stations import AcsStations
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
+from shipping_acs.tasks import vouchers as voucher_tasks
 from tenant import celery as tenant_celery
-lazy from shipping_acs.admin import AcsShipmentOrderInline
+lazy from shipping_acs.admin.shipment import AcsShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 
@@ -227,195 +214,15 @@ class AcsCarrier(ShippingCarrierInterface):
     def erase_recipient_data(
         self, order_ids: list[int], *, buyer_values: dict[int, list[str]]
     ) -> dict[str, int]:
-        """The ACS records of the orders, cleared of the recipient:
-
-        - each shipment's ``metadata`` at ``AcsShipment.PERSONAL_METADATA``;
-          the request's operational fields, the billing code and the voucher
-          numbers stay;
-        - the call history (``AcsApiCall``) that names those orders or any
-          voucher they ever had (:func:`_order_vouchers`), by column or, for
-          a voucher, anywhere in the request or answer: deleted, as the
-          diagnostics it is. A COD or pickup-list answer lists many parcels
-          and has no order column, so the voucher in its content is what
-          finds it;
-        - what ACS sent back: the tracking checkpoints' notes and the
-          receiver a COD payout names, in their columns and the raw rows
-          they came in. The checkpoints, the payout amounts and the
-          payout's ``pod`` (the voucher number ACS reported) stay;
-        - what staff wrote about the money (the shipment's note of a COD
-          received outside ACS, its history copies, a payout's
-          reconciliation note), with *buyer_values* redacted.
-
-        Run again for orders already erased (``order.privacy``), it clears
-        what arrived since.
-        """
-        by_order = _order_vouchers(order_ids)
-        vouchers = set().union(*by_order.values()) if by_order else set()
-        scrubbed = 0
-        for shipment in AcsShipment.objects.filter(order_id__in=order_ids):
-            metadata = shipment.metadata or {}
-            texts = buyer_values.get(shipment.order_id, [])
-            note = redact(shipment.cod_received_outside_acs_note, texts)
-            dropped = drop_paths(metadata, AcsShipment.PERSONAL_METADATA)
-            if dropped or note != shipment.cod_received_outside_acs_note:
-                AcsShipment.objects.filter(pk=shipment.pk).update(
-                    metadata=metadata, cod_received_outside_acs_note=note
-                )
-                scrubbed += 1
-            if texts:
-                for row in AcsShipment.history.filter(id=shipment.pk):
-                    redacted = redact(row.cod_received_outside_acs_note, texts)
-                    if redacted != row.cod_received_outside_acs_note:
-                        AcsShipment.history.filter(
-                            history_id=row.history_id
-                        ).update(cod_received_outside_acs_note=redacted)
-
-        # A voucher number is the order's own, exact and unique; a name or
-        # a phone is not (two customers can share one), so the content is
-        # searched for the vouchers alone, as whole numbers.
-        # A call with an order or voucher column is found by it (indexed);
-        # only one with neither (a COD or pickup-list answer) is searched.
-        by_column = AcsApiCall.objects.filter(
-            Q(order_id__in=order_ids) | Q(voucher_no__in=vouchers)
-        ).values_list("pk", flat=True)
-        by_content: list[int] = []
-        if vouchers:
-            content = Q()
-            for voucher in vouchers:
-                token = rf"(^|[^0-9]){re.escape(voucher)}([^0-9]|$)"
-                content |= Q(request_text__regex=token)
-                content |= Q(response_text__regex=token)
-            by_content = list(
-                AcsApiCall.objects.filter(order_id__isnull=True, voucher_no="")
-                .annotate(
-                    request_text=Cast("request_params", TextField()),
-                    response_text=Cast("response", TextField()),
-                )
-                .filter(content)
-                .values_list("pk", flat=True)
-            )
-        deleted = AcsApiCall.objects.filter(
-            pk__in=[*by_column, *by_content]
-        ).delete()[0]
-
-        events = 0
-        for event in AcsTrackingEvent.objects.filter(
-            shipment__order_id__in=order_ids
-        ):
-            raw = (
-                event.raw_payload if isinstance(event.raw_payload, dict) else {}
-            )
-            dropped = drop_paths(raw, (("checkpoint_notes",),))
-            if event.notes or dropped:
-                event.notes = ""
-                event.raw_payload = raw
-                event.save(update_fields=["notes", "raw_payload"])
-                events += 1
-        voucher_order = {
-            voucher: order_id
-            for order_id, numbers in by_order.items()
-            for voucher in numbers
-        }
-        for payout in AcsCodPayout.objects.filter(
-            Q(shipment__order_id__in=order_ids) | Q(voucher_no__in=vouchers)
-        ):
-            raw = (
-                payout.raw_payload
-                if isinstance(payout.raw_payload, dict)
-                else {}
-            )
-            order_id = (
-                payout.shipment.order_id
-                if payout.shipment_id
-                else voucher_order.get(payout.voucher_no)
-            )
-            note = redact(
-                payout.reconciliation_note, buyer_values.get(order_id, [])
-            )
-            dropped = drop_paths(raw, (("Parcel_Receiver",),))
-            if (
-                payout.parcel_receiver
-                or dropped
-                or note != payout.reconciliation_note
-            ):
-                payout.parcel_receiver = ""
-                payout.raw_payload = raw
-                payout.reconciliation_note = note
-                payout.save(
-                    update_fields=[
-                        "parcel_receiver",
-                        "raw_payload",
-                        "reconciliation_note",
-                    ]
-                )
-                events += 1
-
-        return {
-            "carrier_pii_scrubbed": scrubbed,
-            "acs_api_calls": deleted,
-            "carrier_events_scrubbed": events,
-        }
+        return privacy.erase_recipient_data(
+            order_ids, buyer_values=buyer_values
+        )
 
     def orders_written_since(self, since: datetime) -> set[int]:
-        """The orders ACS wrote a record of since *since*: a shipment row,
-        a tracking checkpoint, a COD payout, or a call naming the order or
-        one of its vouchers. Read from the rows written since then (each
-        table's ``created_at``/``updated_at`` index), and a voucher back to
-        its order through :func:`_orders_of_vouchers`."""
-        written = set(
-            AcsShipment.objects.filter(updated_at__gte=since).values_list(
-                "order_id", flat=True
-            )
-        )
-        written |= set(
-            AcsTrackingEvent.objects.filter(updated_at__gte=since).values_list(
-                "shipment__order_id", flat=True
-            )
-        )
-        vouchers: set[str] = set()
-        for order_id, voucher in (
-            AcsCodPayout.objects.filter(updated_at__gte=since)
-            .values_list("shipment__order_id", "voucher_no")
-            .distinct()
-        ):
-            if order_id:
-                written.add(order_id)
-            elif voucher:
-                vouchers.add(voucher)
-        for order_id, voucher in (
-            AcsApiCall.objects.filter(created_at__gte=since)
-            .values_list("order_id", "voucher_no")
-            .distinct()
-        ):
-            if order_id:
-                written.add(order_id)
-            elif voucher:
-                vouchers.add(voucher)
-        written |= _orders_of_vouchers(vouchers)
-        written.discard(None)
-        return written
+        return privacy.orders_written_since(since)
 
     def recipient_data(self, order_ids: list[int]) -> dict[int, dict]:
-        """What ACS reported about the recipient of each order, for a data
-        export: the tracking checkpoints' notes and the receiver a COD
-        payout names (what :meth:`erase_recipient_data` clears)."""
-        data: dict[int, dict] = {}
-        for order_id, notes in (
-            AcsTrackingEvent.objects.filter(shipment__order_id__in=order_ids)
-            .exclude(notes="")
-            .order_by("event_time")
-            .values_list("shipment__order_id", "notes")
-        ):
-            entry = data.setdefault(order_id, {})
-            entry.setdefault("acs_tracking_notes", []).append(notes)
-        for order_id, receiver in (
-            AcsCodPayout.objects.filter(shipment__order_id__in=order_ids)
-            .exclude(parcel_receiver="")
-            .values_list("shipment__order_id", "parcel_receiver")
-        ):
-            entry = data.setdefault(order_id, {})
-            entry.setdefault("acs_cod_receivers", []).append(receiver)
-        return data
+        return privacy.recipient_data(order_ids)
 
     def create_demo_shipment(
         self,
@@ -676,112 +483,12 @@ class AcsCarrier(ShippingCarrierInterface):
         return SHIPMENT_STATE_VARIANT
 
     def attention_counts(self, now: datetime) -> dict[str, int]:
-
-        return {
-            "stale_shipments": attention.stale_shipments(now).count(),
-            "acs_voucher_requests_unknown": (
-                attention.voucher_requests_unknown().count()
-            ),
-            "acs_unrecognised_vouchers": (
-                attention.unrecognised_vouchers().count()
-            ),
-            # One state, however many orders wait behind it: voucher
-            # requests held while ACS is failing (``voucher_hold``).
-            "acs_voucher_holds": (
-                attention.voucher_holds_holding_requests().count()
-            ),
-            "unremitted_cod": attention.unremitted_cod_shipments(
-                now=now
-            ).count(),
-            "unattributed_cod_payouts": attention.unattributed_payouts().count(),
-        }
+        return attention_rows.attention_counts(now)
 
     def attention_rows(
         self, counts: Mapping[str, int]
     ) -> tuple[AttentionRow, ...]:
-        rows = [
-            AttentionRow(
-                "unremitted_cod",
-                "payments",
-                "danger",
-                _("COD cash ACS has not paid out"),
-                _("Delivered, and ACS reports no payout"),
-                "shipping_acs.AcsShipment",
-                urlencode({"attention": "unremitted_cod"}),
-            ),
-            AttentionRow(
-                "unattributed_cod_payouts",
-                "help_center",
-                "danger",
-                _("ACS payouts matching no shipment"),
-                _("Money ACS paid out that no shipment explains"),
-                "shipping_acs.AcsCodPayout",
-                urlencode({"unattributed": "yes"}),
-            ),
-            AttentionRow(
-                "acs_voucher_requests_unknown",
-                "help",
-                "danger",
-                _("ACS voucher requests to check"),
-                _("ACS may hold a voucher: adopt it or request again"),
-                "shipping_acs.AcsShipment",
-                urlencode({"attention": "voucher_unknown"}),
-            ),
-        ]
-        held_since = (
-            self._voucher_held_since() if counts["acs_voucher_holds"] else None
-        )
-        if held_since is not None:
-            rows.append(
-                AttentionRow(
-                    "acs_voucher_holds",
-                    "pause_circle",
-                    "danger",
-                    _("ACS voucher requests are held"),
-                    _(
-                        "Since %(since)s, because ACS is failing. They are "
-                        "sent when it answers again"
-                    )
-                    % {
-                        "since": formats.date_format(
-                            timezone.localtime(held_since),
-                            "SHORT_DATETIME_FORMAT",
-                        )
-                    },
-                    "shipping_acs.AcsVoucherHold",
-                    urlencode({"in_force": "yes"}),
-                )
-            )
-        rows += [
-            AttentionRow(
-                "acs_unrecognised_vouchers",
-                "qr_code",
-                "warning",
-                _("ACS vouchers matching no order"),
-                _("Named by ACS on a refused pickup list"),
-                "shipping_acs.AcsUnrecognisedVoucher",
-                urlencode({"resolved": "no"}),
-            ),
-            AttentionRow(
-                "stale_shipments",
-                "local_shipping",
-                "warning",
-                _("Stale ACS shipments"),
-                _("No tracking movement, or the voucher was never created"),
-                "shipping_acs.AcsShipment",
-                urlencode({"attention": "stale"}),
-            ),
-        ]
-        return tuple(rows)
-
-    @staticmethod
-    def _voucher_held_since() -> datetime | None:
-        """Since when the store's ACS voucher requests are held, or None."""
-        return (
-            attention.voucher_holds_holding_requests()
-            .values_list("started_at", flat=True)
-            .first()
-        )
+        return attention_rows.attention_rows(counts)
 
     def create_shipment_row(
         self,
@@ -791,116 +498,8 @@ class AcsCarrier(ShippingCarrierInterface):
         payload: dict[str, Any],
         items: list[tuple[Any, int]] | None = None,
     ) -> None:
-        """Persist the ACS shipment row attached to ``order``.
-
-        Mirrors what :meth:`CheckoutService._create_acs_shipment_row` did
-        before the abstraction landed: pulls the locker IDs and
-        charge type out of the checkout payload and computes the
-        item quantity / weight from the cart line items.
-
-        ``Charge_Type`` is **always** COD on the ACS voucher because our
-        commercial contract does not enable PREPAID (Charge_Type=1) —
-        ACS rejects PREPAID calls with "Μη αποδεκτή τιμή χρέωσης
-        μεταφορικών". What the courier collects at the door depends on
-        the pay-way: COD pay-ways sync ``cod_amount`` to the order
-        total at mint time (see ``AcsVoucherMinting.create_voucher_for_order``);
-        online pay-ways (Viva, Stripe) leave it at 0 so the voucher
-        mints but nothing is collected on delivery.
-
-        The explicit ``acs_charge_type`` payload key still wins so an
-        admin can force a per-order override if the contract ever gets
-        PREPAID enabled.
-
-        Idempotent — re-runs are no-ops because the order already has
-        a row at that point.
-        """
-        if AcsShipment.objects.filter(order=order).exists():
-            return
-
-        external_id = payload.get("acs_station_external_id", "") or ""
-        branch_code = payload.get("acs_station_branch", "") or ""
-        delivery_kind = order.shipping_kind or kind.value
-
-        pay_way = getattr(order, "pay_way", None)
-        # ACS collects at the door, so ``COURIER_CASH`` is its COD case
-        # — and only its own. A ``CARRIER_TERMINAL`` pay-way (BoxNow PAY
-        # ON THE GO) is settled at a locker machine and must never put
-        # a COD amount on an ACS voucher; ``supported_settlements``
-        # keeps it out of an ACS checkout in the first place.
-        is_cod = bool(
-            pay_way
-            and PaySettlement(pay_way.settlement) == PaySettlement.COURIER_CASH
-        )
-        # Default to COD because the contract is COD-only; admins can
-        # still override per order via the ``acs_charge_type`` payload
-        # key. ``Acs_Delivery_Products="COD"`` only goes on the voucher
-        # for real COD pay-ways — online-paid orders get a COD voucher
-        # with Cod_Ammount=0 but should not carry the COD product flag.
-        charge_type = int(payload.get("acs_charge_type") or AcsChargeType.COD)
-        cod_payment_way = (
-            AcsCodPaymentWay.CASH if charge_type == AcsChargeType.COD else None
-        )
-        delivery_products = "COD" if is_cod else ""
-
-        weight_grams = 0
-        if items is not None:
-            weight_grams = compute_total_weight_grams(list(items))
-
-        # ACS ``Item_Quantity`` is the number of **physical parcels**
-        # in the shipment — NOT the number of cart line items. For a
-        # shop that bundles every order into one box (the default
-        # ours operates under), this is always ``1``. When we sent
-        # ``sum(cart quantities)`` instead, ACS interpreted it as a
-        # multi-parcel shipment and ``get_multipart_vouchers`` minted
-        # one child voucher per "piece" (parent + N-1 children) —
-        # see order #56, which produced 3 vouchers for a 3-item cart.
-        #
-        # ACS PDF p.8 also explicitly forbids ``Item_Quantity > 1``
-        # for Smartpoint pickup, so a single hard default of 1 is
-        # safe everywhere; the Smartpoint clamp the previous version
-        # carried is now redundant.
-        #
-        # Admins who genuinely ship in multiple parcels can pass
-        # ``acs_item_quantity`` in the order payload to override
-        # per-order — same admin-override hatch we use for
-        # ``acs_charge_type``. Lesson from the PREPAID-leak incident:
-        # the serializer field for that override MUST NOT carry a
-        # default (any default leaks past this fallback because
-        # truthy values short-circuit ``or``).
-        raw_qty = payload.get("acs_item_quantity")
-        try:
-            item_quantity = int(raw_qty) if raw_qty is not None else 1
-        except TypeError, ValueError:
-            item_quantity = 1
-        item_quantity = max(item_quantity, 1)
-
-        station = None
-        if external_id:
-            # external_id is the AREA station code shared by every
-            # locker in that area — the (external_id, branch_code)
-            # pair identifies the actual locker the customer picked.
-            # Fall back to code-only matching for payloads without a
-            # branch (physical-shop pickups, stale clients); the
-            # voucher itself always uses the raw payload values, so
-            # this FK is informational either way.
-            station = (
-                AcsStation.objects.filter(
-                    external_id=external_id, branch_code=branch_code
-                ).first()
-                or AcsStation.objects.filter(external_id=external_id).first()
-            )
-
-        AcsShipment.objects.create(
-            order=order,
-            station_destination=station,
-            station_destination_external_id=external_id,
-            station_branch_destination=branch_code,
-            delivery_kind=delivery_kind,
-            charge_type=charge_type,
-            cod_payment_way=cod_payment_way,
-            delivery_products=delivery_products,
-            weight_grams=weight_grams,
-            item_quantity=item_quantity,
+        shipment_rows.create_shipment_row(
+            order, kind=kind, payload=payload, items=items
         )
 
     def dispatch_create_shipment_task(
@@ -918,7 +517,7 @@ class AcsCarrier(ShippingCarrierInterface):
         # broker failure is kept as a ``DeferredDispatch`` instead of
         # leaving a paid order with no voucher.
         tenant_celery.dispatch_on_commit(
-            acs_tasks.create_acs_voucher_for_order,
+            voucher_tasks.create_acs_voucher_for_order,
             [order.id],
             schema_name=schema_name,
         )
@@ -953,7 +552,7 @@ class AcsCarrier(ShippingCarrierInterface):
         ):
             return None
 
-        quote = self._fetch_live_quote(
+        quote = live_quote._fetch_live_quote(
             country_id=country_code,
             region_id=region_id,
             currency=currency,
@@ -964,275 +563,3 @@ class AcsCarrier(ShippingCarrierInterface):
             return None
         amount, _currency = quote
         return Decimal(str(amount))
-
-    # How long a live price is trusted, and how long "ACS gave none"
-    # is: a failed call is remembered briefly, so neither a polled
-    # quote nor every order during an ACS outage asks again, and order
-    # creation (which reads the cache alone) can tell "ACS gave no price,
-    # charge the stored rate" from "nobody asked yet".
-    _QUOTE_TTL_SECONDS: ClassVar[int] = 300
-    _NO_QUOTE_TTL_SECONDS: ClassVar[int] = 60
-    _NO_QUOTE: ClassVar[str] = "none"
-    # The version is in the key because two releases read one Redis
-    # while a deploy rolls. v2 is the first to store ``_NO_QUOTE``; the
-    # release before it calls ``float()`` on whatever it finds under
-    # the unversioned key, so the marker there would fail every
-    # ACS-priced request it served until the entry expired. A release
-    # that changes what an entry holds takes the next version.
-    _QUOTE_KEY_PREFIX: ClassVar[str] = "acs:price_quote:v2"
-
-    # ACS minimum chargeable weight per published tariff. Anything
-    # below 500g is billed at 500g.
-    _MIN_CHARGEABLE_GRAMS: ClassVar[int] = 500
-
-    @classmethod
-    def _bucket_weight_grams(cls, weight_grams: int | None) -> int:
-        """Bucket cart weight to the ACS billing brackets so the cache
-        key collapses ``487g`` and ``499g`` to the same quote without
-        bombarding the ACS API. The brackets mirror the published
-        tariff steps: 0.5, 1, 2, 3, 4, 5, 6 kg, then 1 kg increments.
-        """
-        if weight_grams is None or weight_grams <= 0:
-            return cls._MIN_CHARGEABLE_GRAMS
-        if weight_grams <= 500:
-            return 500
-        if weight_grams <= 1000:
-            return 1000
-        if weight_grams <= 2000:
-            return 2000
-        # 1 kg buckets up to 6 kg.
-        if weight_grams <= 6000:
-            return ((weight_grams + 999) // 1000) * 1000
-        # > 6 kg: round up to next kg.
-        return ((weight_grams + 999) // 1000) * 1000
-
-    @classmethod
-    def _fetch_live_quote(
-        cls,
-        *,
-        country_id: str | None,
-        region_id: str | None,
-        currency: str,
-        weight_grams: int | None = None,
-        cached_only: bool = False,
-    ) -> tuple[float, str] | None:
-        """Call ACS_Price_Calculation with caching + graceful failure.
-
-        The answer is cached either way: a price for
-        ``_QUOTE_TTL_SECONDS``, a failure (``None``: the stored rate is
-        charged) for ``_NO_QUOTE_TTL_SECONDS``. ``cached_only`` reads
-        that cache and never calls ACS; with no entry it raises
-        ``ShippingLivePriceUnresolvedError``.
-
-        Uses ``weight_grams`` bucketed to the ACS billing brackets so
-        the customer-shown quote matches what the voucher API will
-        actually charge. Falls back to the 500g floor when the cart
-        weight isn't known (e.g. quote-only call without items).
-
-        Cache key: (country, region, weight bucket). 5-minute TTL so
-        an admin tariff change propagates without a cache flush.
-        """
-        # ACS_Price_Calculation requires both Origin and Destination
-        # station codes. Empty/missing values return
-        # ``Άγνωστο κατάστημα παραλαβής``. The merchant pickup branch
-        # is parsed from the billing code (or via metadata override —
-        # see ``src/shipping_acs/config.py::station_origin``). When we
-        # don't have a destination yet (sidebar quote pre-address)
-        # we use origin for both — ACS prices intra-region same as
-        # the merchant's home region (~+0.20€ delta to inter-region),
-        # well under the flat-rate baseline.
-        origin = acs_config.station_origin()
-        if not origin:
-            logger.warning(
-                "ACS_STATION_ORIGIN not configured — falling back to "
-                "flat rate. Set ShippingProvider(code='acs').metadata"
-                "['station_origin'] in admin or check the format of "
-                "ACS_BILLING_CODE."
-            )
-            return None
-        destination = origin
-
-        bucketed_grams = cls._bucket_weight_grams(weight_grams)
-        cache_key = (
-            f"{cls._QUOTE_KEY_PREFIX}:{country_id or '-'}:{region_id or '-'}"
-            f":{bucketed_grams}:{origin}:{destination}"
-        )
-        cached = django_cache.cache.get(cache_key)
-        if cached == cls._NO_QUOTE:
-            return None
-        if cached is not None:
-            return (float(cached), currency)
-        if cached_only:
-            raise ShippingLivePriceUnresolvedError
-
-        amount = cls._ask_live_quote(origin, destination, bucketed_grams)
-        if amount is None:
-            django_cache.cache.set(
-                cache_key, cls._NO_QUOTE, timeout=cls._NO_QUOTE_TTL_SECONDS
-            )
-            return None
-        django_cache.cache.set(
-            cache_key, amount, timeout=cls._QUOTE_TTL_SECONDS
-        )
-        return (amount, currency)
-
-    @classmethod
-    def _ask_live_quote(
-        cls, origin: str, destination: str, bucketed_grams: int
-    ) -> float | None:
-        """One ``ACS_Price_Calculation`` call; ``None`` for any failure
-        (logged), which the caller answers with the stored rate."""
-        try:
-            client = acs_client.AcsClient()
-            response = client.price_calculation(
-                {
-                    "Billing_Category": 2,
-                    "Acs_Station_Origin": origin,
-                    "Acs_Station_Destination": destination,
-                    # ACS reads numeric strings with the Greek locale
-                    # (comma-decimal). ``kg_from_grams`` returns the
-                    # already-formatted ``"0,5"`` / ``"2,5"`` string —
-                    # use the same helper that the voucher mint uses
-                    # so the quote and the charge match exactly.
-                    "Weight": kg_from_grams(bucketed_grams),
-                    "Charge_Type": 2,
-                    "Pickup_Date": timezone.localdate().isoformat(),
-                }
-            )
-        except (AcsConfigError, AcsAPIError) as exc:
-            logger.warning(
-                "ACS_Price_Calculation failed (%s) — falling back to "
-                "flat rate.",
-                exc,
-            )
-            return None
-        except Exception as exc:  # pragma: no cover — defensive
-            logger.warning(
-                "Unexpected error during ACS price quote: %s — "
-                "falling back to flat rate.",
-                exc,
-            )
-            return None
-
-        # ACS returns a 200 with ``Error_Message`` populated for
-        # business errors (e.g. unknown station). Surface those in
-        # logs so an operator can correct the metadata, then fall
-        # back to the flat rate.
-        error_message = response.get("Error_Message") if response else None
-        if error_message:
-            # Don't log the station codes themselves — they derive from
-            # ACS_BILLING_CODE (CodeQL py/clear-text-logging-sensitive-
-            # data); the operator can read them from the provider
-            # metadata / billing code directly.
-            logger.warning(
-                "ACS_Price_Calculation business error: %s — falling "
-                "back to flat rate. Check ShippingProvider metadata "
-                "['station_origin'] / ACS_BILLING_CODE.",
-                error_message,
-            )
-            return None
-
-        amount_raw = response.get("Total_Ammount") or response.get(
-            "Basic_Ammount"
-        )
-        if amount_raw is None:
-            return None
-        # ACS responses follow the same Greek locale as their request
-        # body: comma-decimal. ``float("47,01")`` raises ValueError so
-        # without the swap every live quote silently falls back to the
-        # flat rate.
-        normalised = (
-            amount_raw.replace(",", ".")
-            if isinstance(amount_raw, str)
-            else amount_raw
-        )
-        try:
-            amount = float(normalised)
-        except TypeError, ValueError:
-            logger.warning(
-                "Could not parse ACS price quote amount %r — "
-                "falling back to flat rate.",
-                amount_raw,
-            )
-            return None
-        return amount
-
-
-def _order_vouchers(order_ids: list[int]) -> dict[int, set[str]]:
-    """Every ACS voucher number each order ever had: the live one, its
-    multipart children, those replaced by a re-mint
-    (``previous_vouchers``), the unused ones of a lost answer
-    (``orphan_vouchers``), one staff adopted (``adopted_voucher``) and
-    every one replaced with a portal voucher (``replaced_vouchers``, each
-    with its children). A shipment not yet minted has none."""
-    vouchers: dict[int, set[str]] = {}
-    for order_id, voucher_no, metadata in AcsShipment.objects.filter(
-        order_id__in=order_ids
-    ).values_list("order_id", "voucher_no", "metadata"):
-        metadata = metadata if isinstance(metadata, dict) else {}
-        numbers: list[object] = [voucher_no]
-        for key in (
-            "multipart_vouchers",
-            "previous_vouchers",
-            "orphan_vouchers",
-        ):
-            listed = metadata.get(key)
-            if isinstance(listed, list):
-                numbers.extend(listed)
-        adopted = metadata.get("adopted_voucher")
-        if isinstance(adopted, dict):
-            numbers.append(adopted.get("voucher_no"))
-        replaced = metadata.get("replaced_vouchers")
-        if isinstance(replaced, list):
-            for entry in replaced:
-                if isinstance(entry, dict):
-                    numbers.append(entry.get("voucher_no"))
-                    children = entry.get("multipart_vouchers")
-                    if isinstance(children, list):
-                        numbers.extend(children)
-        vouchers.setdefault(order_id, set()).update(
-            str(number) for number in numbers if number
-        )
-    return vouchers
-
-
-def _orders_of_vouchers(vouchers: set[str]) -> set[int]:
-    """The orders any of *vouchers* belongs to, by every place
-    :func:`_order_vouchers` reads a voucher from: the live voucher column
-    first (indexed), and only the vouchers it does not hold (children,
-    replaced, orphaned, adopted, usually none) are looked up in the
-    metadata, with one "any of" test per list."""
-    if not vouchers:
-        return set()
-    orders: set[int] = set()
-    live: set[str] = set()
-    for order_id, voucher in (
-        AcsShipment.objects.filter(voucher_no__in=vouchers)
-        .values_list("order_id", "voucher_no")
-        .distinct()
-    ):
-        orders.add(order_id)
-        live.add(voucher)
-    rest = sorted(vouchers - live)
-    if rest:
-        replaced_q = Q()
-        for number in rest:
-            replaced_q |= Q(
-                metadata__replaced_vouchers__contains=[{"voucher_no": number}]
-            ) | Q(
-                metadata__replaced_vouchers__contains=[
-                    {"multipart_vouchers": [number]}
-                ]
-            )
-        orders |= set(
-            AcsShipment.objects.filter(
-                Q(metadata__multipart_vouchers__has_any_keys=rest)
-                | Q(metadata__previous_vouchers__has_any_keys=rest)
-                | Q(metadata__orphan_vouchers__has_any_keys=rest)
-                | Q(metadata__adopted_voucher__voucher_no__in=rest)
-                | replaced_q
-            )
-            .values_list("order_id", flat=True)
-            .distinct()
-        )
-    return orders

@@ -27,7 +27,7 @@ from order.signals import order_paid
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsCodPayout
 from shipping_acs.services.cod import AcsCod
-from shipping_acs.tasks import reconcile_acs_cod_payouts
+from shipping_acs.tasks.cod import reconcile_acs_cod_payouts
 
 pytestmark = pytest.mark.django_db
 

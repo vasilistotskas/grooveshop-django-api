@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from order.enum.status import OrderStatus
 from order.models.order import Order
-from shipping_acs.admin import AcsShipmentAdmin, voucher_check_message
+from shipping_acs.admin.shipment import AcsShipmentAdmin, voucher_check_message
 from shipping_acs.attention import voucher_requests_unknown
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
@@ -159,7 +159,7 @@ class TestAResetWhileAMintIsInFlight:
 
         with (
             patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ) as dispatched,
             patch("django.contrib.messages.error") as refused,
             patch("django.contrib.messages.info") as told,
@@ -266,7 +266,7 @@ class TestAnOrderThatNoLongerNeedsAVoucher:
     def test_it_is_never_requested_again(self, dead, acs):
         with (
             patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ) as dispatched,
             pytest.raises(AcsVoucherResolutionError),
         ):

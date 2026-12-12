@@ -14,12 +14,12 @@ from unittest.mock import patch
 
 import pytest
 
-from shipping_acs.tasks import (
+from shipping_acs.tasks.cod import reconcile_acs_cod_payouts
+from shipping_acs.tasks.maintenance import (
     issue_daily_acs_pickup_list,
-    poll_acs_tracking_batch,
-    reconcile_acs_cod_payouts,
     sync_acs_stations,
 )
+from shipping_acs.tasks.tracking import poll_acs_tracking_batch
 
 pytestmark = pytest.mark.django_db
 

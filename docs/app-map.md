@@ -330,8 +330,13 @@ the cross-service view is
   `AcsMintClaims`, `AcsVoucherRepairs`, `AcsUnrecognisedVouchers`,
   `AcsPickupLists`, `AcsTracking`, `AcsOrderStatus`, `AcsStations`,
   `AcsDocuments`, `AcsCod`), the tasks with their per-store
-  fan-outs and the demo shipment (`src/shipping_acs/demo.py`). Read
-  `docs/order/shipping-acs.md` and `docs/acs-debugging.md`.
+  fan-outs (`src/shipping_acs/tasks/`: `vouchers`, `tracking`, `cod`,
+  `maintenance`, `fanout`, each imported by the package for Celery), the
+  admins (`src/shipping_acs/admin/`, one module per model group), the
+  carrier adapter (`src/shipping_acs/carrier.py`, delegating to
+  `live_quote.py`, `privacy.py`, `shipment_rows.py` and
+  `attention_rows.py`) and the demo shipment (`src/shipping_acs/demo.py`).
+  Read `docs/order/shipping-acs.md` and `docs/acs-debugging.md`.
 - `shipping_boxnow/`: `BoxNowShipment`, `BoxNowLocker` and
   `BoxNowParcelEvent`; the client, the service classes of
   `src/shipping_boxnow/services/` (one per concern), the tasks with their

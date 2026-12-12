@@ -239,15 +239,6 @@ class OrderFulfilmentMixin:
                 },
                 code="order_update_failed",
             ) from e
-        except Exception:
-            logger.exception("Error updating order status")
-            return Response(
-                {
-                    "detail": _("An unexpected error occurred"),
-                    "code": "server_error",
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
 
     @action(
         detail=True,

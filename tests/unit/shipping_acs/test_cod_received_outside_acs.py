@@ -30,14 +30,14 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.payments.ledger_entries import LedgerEntries
-from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsCodSettlementError
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsCodPayout, AcsShipment
 from shipping_acs.services.cod import AcsCod
-from shipping_acs.tasks import (
+from shipping_acs.tasks.cod import (
     _unremitted_cod_rows,
     alert_unremitted_cod_payouts,
 )

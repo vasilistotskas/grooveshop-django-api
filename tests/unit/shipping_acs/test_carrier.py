@@ -13,7 +13,6 @@ from order.factories.order import OrderFactory
 from order.serializers.order_create import OrderCreateFromCartSerializer
 from shipping.enum import ShippingKind
 from shipping.interfaces import get_provider, is_registered
-from shipping_acs.carrier import AcsCarrier
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.models import AcsShipment
 
@@ -76,8 +75,8 @@ def test_live_quote_uses_the_live_api_when_dynamic_pricing_enabled():
     )
     adapter = get_provider("acs")
 
-    with patch.object(
-        AcsCarrier, "_fetch_live_quote", return_value=(4.20, "EUR")
+    with patch(
+        "shipping_acs.live_quote._fetch_live_quote", return_value=(4.20, "EUR")
     ):
         result = adapter.live_quote(
             rate=None,
@@ -99,7 +98,7 @@ def test_live_quote_falls_back_to_none_when_the_live_call_fails():
     )
     adapter = get_provider("acs")
 
-    with patch.object(AcsCarrier, "_fetch_live_quote", return_value=None):
+    with patch("shipping_acs.live_quote._fetch_live_quote", return_value=None):
         result = adapter.live_quote(
             rate=None,
             country_code="GR",

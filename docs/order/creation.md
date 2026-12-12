@@ -231,8 +231,9 @@ caller:
       keys are counted exactly as they are priced.
   - A polled quote does not reach the carrier each time: ACS's live price
     is cached per country, region and weight bracket
-    (`AcsCarrier._fetch_live_quote`), a price for five minutes and a
-    failed call for one (the stored rate is charged meanwhile).
+    (`shipping_acs.live_quote._fetch_live_quote`), a price for five
+    minutes and a failed call for one (the stored rate is charged
+    meanwhile).
   - **A quote only prices.** Stock, the cart's validity, the wholesale
     minimum, the legal texts and the unpaid-order limit are order
     creation's to judge.

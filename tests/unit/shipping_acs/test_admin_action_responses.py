@@ -27,11 +27,12 @@ from django.http.response import HttpResponseBase
 from django.test import RequestFactory
 from kombu.exceptions import OperationalError
 
-from shipping_acs.admin import AcsCodPayoutAdmin, AcsShipmentAdmin
+from shipping_acs.admin.cod_payout import AcsCodPayoutAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsCodPayout, AcsShipment
-from shipping_acs.tasks import create_acs_voucher_for_order
+from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
 from tenant.models import DeferredDispatch
 from tests.utils.dispatch import assert_published_once
 from tests.utils.orders import courier_cash_order
@@ -53,7 +54,9 @@ class TestRowActionsReturnAResponse:
         shipment = AcsShipmentFactory(voucher_no="9700000101")
 
         with (
-            patch("shipping_acs.tasks.poll_acs_tracking_one.delay") as task,
+            patch(
+                "shipping_acs.tasks.tracking.poll_acs_tracking_one.delay"
+            ) as task,
             patch.object(admin, "message_user"),
             patch("django.contrib.messages.info"),
         ):
@@ -75,7 +78,7 @@ class TestRowActionsReturnAResponse:
 
         with (
             patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ) as task,
             patch("django.contrib.messages.info"),
         ):
@@ -94,7 +97,7 @@ class TestRowActionsReturnAResponse:
 
         with (
             patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async",
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async",
                 side_effect=OperationalError("broker unreachable"),
             ),
             patch("django.contrib.messages.info"),
@@ -120,7 +123,9 @@ class TestRowActionsReturnAResponse:
         admin = AcsCodPayoutAdmin(AcsCodPayout, AdminSite())
 
         with (
-            patch("shipping_acs.tasks.reconcile_acs_cod_payouts.delay") as task,
+            patch(
+                "shipping_acs.tasks.cod.reconcile_acs_cod_payouts.delay"
+            ) as task,
             patch("django.contrib.messages.info"),
         ):
             response = admin.run_reconciliation(_request())

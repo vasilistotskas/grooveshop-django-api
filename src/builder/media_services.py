@@ -39,6 +39,7 @@ from builder import references
 from builder.errors import (
     AgentCannotChangeMedia,
     BuilderError,
+    NotFoundError,
     StorefrontUnavailableError,
 )
 from builder.models import MediaAsset, ReferenceKind
@@ -378,6 +379,12 @@ def update_asset(
     _require_writer(user, CHANGE_PERMISSION)
     new_alt = _checked_alt(alt or {})
     with transaction.atomic():
+        # The caller read the asset before this transaction began: read it
+        # again under its row lock, so the whole-row save below cannot write
+        # back a focal point or an alt text another edit committed since.
+        if not lock_assets([asset.pk]):
+            raise NotFoundError(_("There is no such image."))
+        asset = MediaAsset.objects.get(pk=asset.pk)
         if focal_x is not None:
             asset.focal_x = _checked_focal(focal_x)
         if focal_y is not None:

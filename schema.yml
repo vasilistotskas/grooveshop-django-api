@@ -9389,6 +9389,7 @@ paths:
                 anyOf:
                 - $ref: '#/components/schemas/ApiValidationError'
                 - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/BuilderParamError'
           description: ''
         '404':
           content:
@@ -9453,6 +9454,7 @@ paths:
                 anyOf:
                 - $ref: '#/components/schemas/ApiValidationError'
                 - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/BuilderParamError'
           description: ''
         '404':
           content:
@@ -9793,6 +9795,7 @@ paths:
                 anyOf:
                 - $ref: '#/components/schemas/ApiValidationError'
                 - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/BuilderParamError'
           description: ''
         '404':
           content:
@@ -10406,6 +10409,7 @@ paths:
                 anyOf:
                 - $ref: '#/components/schemas/ApiValidationError'
                 - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/BuilderParamError'
           description: ''
         '404':
           content:
@@ -10463,6 +10467,7 @@ paths:
                 anyOf:
                 - $ref: '#/components/schemas/ApiValidationError'
                 - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/BuilderParamError'
           description: ''
         '404':
           content:
@@ -10520,6 +10525,7 @@ paths:
                 anyOf:
                 - $ref: '#/components/schemas/ApiValidationError'
                 - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/BuilderParamError'
           description: ''
   /api/v1/builder/media:
     get:
@@ -18334,9 +18340,19 @@ paths:
           description: ''
     post:
       operationId: createOrder
-      description: Δημιουργία νέου Παραγγελία. Απαιτεί ταυτοποίηση.
+      description: 'Υποβολή παραγγελίας από το καλάθι που ορίζει η κεφαλίδα X-Cart-Id.
+        Ανοιχτό σε επισκέπτες: δεν απαιτείται σύνδεση, και ο συνδεδεμένος αγοραστής
+        παραγγέλνει από το δικό του καλάθι.'
       summary: Δημιουργία Παραγγελία
       parameters:
+      - in: header
+        name: X-Cart-Id
+        schema:
+          type: string
+          format: uuid
+        description: Cart UUID for guest users. Used to identify and maintain guest
+          cart sessions. Sequential integer IDs were enumerable metadata, so the public
+          identifier is the UUID inherited from ``UUIDModel``.
       - in: query
         name: languageCode
         schema:
@@ -40865,6 +40881,23 @@ components:
       description: |-
         * `page` - Σελίδα
         * `template` - Πρότυπο
+    BuilderParamError:
+      type: object
+      description: |-
+        The 400 of a query parameter the builder refuses: the plain error and
+        the ``param`` that names the parameter (``BuilderError`` extras).
+      properties:
+        detail:
+          type: string
+        code:
+          type: string
+          description: Σταθερός κωδικός σφάλματος. Βασιστείτε σε αυτόν, ποτέ στο ``detail``,
+            που είναι στη γλώσσα του αιτήματος.
+        param:
+          type: string
+          description: The request parameter that was refused.
+      required:
+      - detail
     BuilderRevisionConflict:
       type: object
       description: |-

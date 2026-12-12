@@ -13,7 +13,7 @@ from order.enum.status import OrderStatus
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsVoucherHold
-from shipping_acs.tasks import create_acs_voucher_for_order
+from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
 from tests.utils.orders import courier_cash_order
 
 CREATE = "ACS_Create_Voucher"

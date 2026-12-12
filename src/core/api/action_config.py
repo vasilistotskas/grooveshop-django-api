@@ -158,7 +158,7 @@ def _resolve_display_names(model_class, display_config):
     return display_name, display_name_plural, tag
 
 
-def _build_language_parameter(include_language_param):
+def build_language_parameter(include_language_param):
     """Build language OpenAPI parameter if enabled."""
     if not include_language_param:
         return None
@@ -344,7 +344,7 @@ def create_schema_view_config(
         model_class, display_config
     )
 
-    language_parameter = _build_language_parameter(include_language_param)
+    language_parameter = build_language_parameter(include_language_param)
     pagination_parameters = _build_pagination_parameters(
         include_pagination_params
     )

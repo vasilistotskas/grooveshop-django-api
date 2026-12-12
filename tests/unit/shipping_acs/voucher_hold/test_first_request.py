@@ -18,7 +18,7 @@ from shipping_acs import client as acs_client
 from shipping_acs.exceptions import AcsRetryableError
 from shipping_acs.models import AcsShipment, AcsVoucherHold
 from shipping_acs.services.mint_claims import AcsMintClaims
-from shipping_acs.tasks import (
+from shipping_acs.tasks.vouchers import (
     create_acs_voucher_for_order,
     issue_held_acs_vouchers,
 )
@@ -392,7 +392,7 @@ class TestARequestOwnsItsClaim:
                 "ACS server error 502", support.OTHER
             )
             with patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ):
                 AcsMintClaims.request_voucher_again(
                     fresh, user=None, note="Checked the ACS portal: none."

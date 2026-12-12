@@ -42,7 +42,7 @@ from shipping_acs.management.commands import reconcile_acs_order_status
 from shipping_acs.models import AcsCodPayout
 from shipping_acs.services.cod import AcsCod
 from shipping_acs.services.order_status import AcsOrderStatus
-from shipping_acs.tasks import (
+from shipping_acs.tasks.cod import (
     _unremitted_cod_rows,
     alert_unremitted_cod_payouts,
 )
@@ -216,7 +216,7 @@ def test_a_mail_failure_does_not_lose_the_finding():
 
     with (
         patch("emails.transport.deliver", side_effect=RuntimeError("smtp")),
-        patch("shipping_acs.tasks.logger") as log,
+        patch("shipping_acs.tasks.cod.logger") as log,
     ):
         mail.outbox.clear()
         result = alert_unremitted_cod_payouts()

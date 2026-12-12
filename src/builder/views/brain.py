@@ -6,7 +6,6 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import (
     OpenApiParameter,
-    OpenApiResponse,
     extend_schema,
 )
 from rest_framework.request import Request
@@ -23,6 +22,7 @@ from builder.models import ReferenceKind
 from builder.schema import (
     LOCALE_OPENAPI_PARAMETER,
     NOT_FOUND,
+    PARAM_ERROR,
     STORE_UNAVAILABLE,
     TAGS,
 )
@@ -32,7 +32,6 @@ from builder.serializers import (
 )
 from builder.views.base import StaffView
 from core.api.permissions import StoreStaffModelPermissions
-from core.api.serializers import ErrorResponseSerializer
 from core.utils.redaction import contains_contact_details
 from tenant.features import feature_gates
 from tenant.membership import bound_tenant
@@ -81,7 +80,7 @@ class BrainSearchView(StaffView):
         ],
         responses={
             200: BrainSearchResponseSerializer,
-            400: OpenApiResponse(ErrorResponseSerializer),
+            400: PARAM_ERROR,
             **NOT_FOUND,
             **STORE_UNAVAILABLE,
         },
@@ -201,7 +200,7 @@ class BrainReviewsView(StaffView):
         ],
         responses={
             200: BrainReviewSummarySerializer,
-            400: OpenApiResponse(ErrorResponseSerializer),
+            400: PARAM_ERROR,
             **NOT_FOUND,
         },
         description=(

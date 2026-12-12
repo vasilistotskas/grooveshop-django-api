@@ -14,6 +14,7 @@ from builder.localization import (
 )
 from builder.serializers import (
     BuilderDocumentInvalidErrorSerializer,
+    BuilderParamErrorSerializer,
     BuilderRevisionConflictSerializer,
 )
 from core.api.serializers import ErrorResponseSerializer
@@ -36,6 +37,9 @@ ERRORS = {
 #: Statuses that more than one operation answers, with their plain body.
 _PLAIN = OpenApiResponse(response=ErrorResponseSerializer)
 NOT_FOUND = {404: _PLAIN}
+#: The 400 of an operation that refuses a query parameter by name: the plain
+#: error with the ``param`` it carries.
+PARAM_ERROR = OpenApiResponse(response=BuilderParamErrorSerializer)
 #: An operation an AI app's token is refused: 403 ``agent_cannot_publish``
 #: (``builder.services.access.require_person``).
 AGENT_REFUSED = {403: _PLAIN}

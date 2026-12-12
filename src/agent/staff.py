@@ -24,6 +24,7 @@ nothing more.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -32,6 +33,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from django_tenants.utils import get_public_schema_name
 
+from agent.enum import Tier
 from tenant.auth_backends import TenantRolePermissionBackend
 from tenant.membership import get_current_tenant
 from tenant.models import TenantDomain
@@ -65,6 +67,25 @@ STAFF_SCOPE_PERMISSIONS: dict[str, str] = {
     SCOPE_STAFF_MESSAGES_READ: "contact.view_contact",
     SCOPE_STAFF_BUILDER_READ: "builder.view_builderdocument",
     SCOPE_STAFF_BUILDER_WRITE: "builder.change_builderdocument",
+}
+
+
+@dataclass(frozen=True)
+class WriteScope:
+    """What the actions under a write scope may reach
+    (``agent.actions.registry``): the apps whose permissions they may
+    name, and the highest tier any of them may have. The consent page
+    describes the scope; this holds every action to that description."""
+
+    app_labels: frozenset[str]
+    max_tier: Tier
+
+
+#: Every write scope, each bound to its area. An area's first action adds
+#: its scope here and to ``STAFF_SCOPE_PERMISSIONS`` together.
+STAFF_WRITE_SCOPES: dict[str, WriteScope] = {
+    # Drafts and previews only: an AI app never publishes.
+    SCOPE_STAFF_BUILDER_WRITE: WriteScope(frozenset({"builder"}), Tier.A),
 }
 
 # Asked for by Claude's hosted apps on every authorization. allauth

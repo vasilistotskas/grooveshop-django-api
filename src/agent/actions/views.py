@@ -30,12 +30,17 @@ from agent.staff_auth import granted_scopes
 from agent.staff_views import StaffAgentAPIView
 from agent.throttles import StaffAgentThrottle, StaffAgentWriteThrottle
 from core.api.serializers import ErrorResponseSerializer
+from tenant import features
 from tenant.permissions import IsStaffAiAccessEnabled
 
 _TAGS = ["Agent staff"]
 
 UNKNOWN_ACTION = "unknown_action"
 SCOPE_NOT_GRANTED = "scope_not_granted"
+
+
+def _features_on(action: Action) -> bool:
+    return all(features.feature_on(name) for name in action.features)
 
 
 def _role_allows(user, action: Action) -> bool:
@@ -70,7 +75,9 @@ class StaffAgentActionsView(StaffAgentAPIView):
         usable = {
             action.name
             for action in REGISTRY
-            if action.scope in granted and _role_allows(request.user, action)
+            if action.scope in granted
+            and _features_on(action)
+            and _role_allows(request.user, action)
         }
         return Response(
             StaffActionCatalogueSerializer(
@@ -89,7 +96,8 @@ class StaffAgentActionsView(StaffAgentAPIView):
 class StaffAgentActionRunView(StaffAgentAPIView):
     """Run one action with the AI app's arguments.
 
-    In order: an unknown action is 404 ``unknown_action``; a scope not
+    In order: an unknown action is 404 ``unknown_action``; a store
+    feature the action needs that is off is the feature's 404; a scope not
     granted on the consent page is 403 ``scope_not_granted`` (the person
     connects again and grants it); a role without the scope's or the
     action's permission is 403 ``permission_denied``; an input the
@@ -121,6 +129,12 @@ class StaffAgentActionRunView(StaffAgentAPIView):
         action = REGISTRY.get(name)
         if action is None:
             raise NotFound(_("There is no such action."), code=UNKNOWN_ACTION)
+        # A store feature that is off answers its own 404, logged with the
+        # switch that caused it, as its other routes do.
+        for feature in action.features:
+            for gate in features.feature_gates(feature):
+                if not gate().has_permission(request, self):
+                    raise NotFound()
         if action.scope not in granted_scopes(request):
             raise PermissionDenied(
                 _(

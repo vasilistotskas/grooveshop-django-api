@@ -16,13 +16,28 @@ from agent.actions.registry import (
     Registry,
 )
 from agent.enum import Tier
-from tests.utils.agent_actions import (
-    SET_STOCK,
-    SetStockInputSerializer,
-    SetStockOutputSerializer,
-    declared,
-    set_stock,
+from agent.staff import (
+    SCOPE_STAFF_BUILDER_WRITE,
+    STAFF_SCOPE_PERMISSIONS,
+    STAFF_WRITE_SCOPES,
+    WriteScope,
 )
+from tests.utils.agent_actions import (
+    OWNER_ONLY_PERMISSION,
+    SET_ALERT_LEVEL,
+    TEST_SCOPE,
+    SetAlertLevelInputSerializer,
+    SetAlertLevelOutputSerializer,
+    declared,
+    set_alert_level,
+    with_test_scope,
+)
+
+
+@pytest.fixture(autouse=True)
+def _test_scope():
+    with with_test_scope():
+        yield
 
 
 def _refused(*actions: Action) -> str:
@@ -35,26 +50,32 @@ class TestDeclaration:
     @pytest.mark.parametrize("missing", ["permission", "tier"])
     def test_permission_and_tier_cannot_be_left_out(self, missing):
         fields = {
-            "name": "set_stock",
+            "name": "set_alert_level",
             "title": "t",
             "description": "d",
-            "scope": SET_STOCK.scope,
-            "permission": SET_STOCK.permission,
+            "scope": SET_ALERT_LEVEL.scope,
+            "permission": SET_ALERT_LEVEL.permission,
             "tier": Tier.A,
-            "input_serializer": SetStockInputSerializer,
-            "output_serializer": SetStockOutputSerializer,
-            "run": set_stock,
+            "input_serializer": SetAlertLevelInputSerializer,
+            "output_serializer": SetAlertLevelOutputSerializer,
+            "run": set_alert_level,
         }
         del fields[missing]
         with pytest.raises(TypeError, match=missing):
             Action(**fields)
 
     def test_a_declared_action_is_accepted(self):
-        registry = Registry([SET_STOCK])
+        registry = Registry([SET_ALERT_LEVEL])
 
-        assert registry.get("set_stock") is SET_STOCK
-        assert list(registry) == [SET_STOCK]
+        assert registry.get("set_alert_level") is SET_ALERT_LEVEL
+        assert list(registry) == [SET_ALERT_LEVEL]
         assert registry.get("nothing") is None
+
+    def test_any_permission_inside_the_scope_area_is_accepted(self):
+        Registry([declared(permission=OWNER_ONLY_PERMISSION)])
+
+    def test_a_known_store_feature_is_accepted(self):
+        Registry([declared(features=("newsletter",))])
 
 
 class TestRefusals:
@@ -66,6 +87,30 @@ class TestRefusals:
     )
     def test_a_permission_out_of_form(self, permission):
         assert "app_label.codename" in _refused(declared(permission=permission))
+
+    @pytest.mark.parametrize(
+        "permission", ["order.change_order", "builder.change_builderdocument"]
+    )
+    def test_a_permission_outside_the_scope_area(self, permission):
+        """A scope opens one area: an action under it cannot name another
+        app's permission, whatever the role would allow."""
+        assert (
+            f"outside the apps {TEST_SCOPE!r} covers (product, texts)"
+            in _refused(declared(permission=permission))
+        )
+
+    def test_a_permission_outside_the_builder_area(self):
+        assert "covers (builder)" in _refused(
+            declared(
+                scope=SCOPE_STAFF_BUILDER_WRITE,
+                permission="product.change_product",
+            )
+        )
+
+    def test_a_tier_above_the_scope_ceiling(self):
+        assert "above the ceiling of 'admin:test:write' (A)" in _refused(
+            declared(tier=Tier.B)
+        )
 
     def test_an_unknown_scope(self):
         assert "not a staff scope" in _refused(
@@ -79,7 +124,20 @@ class TestRefusals:
 
     @pytest.mark.parametrize("tier", [Tier.B, Tier.C])
     def test_a_tier_that_needs_a_proposal(self, tier):
-        assert "needs proposals (django#987)" in _refused(declared(tier=tier))
+        """Even under a scope whose ceiling would allow it."""
+        STAFF_WRITE_SCOPES[TEST_SCOPE] = WriteScope(
+            frozenset({"product", "texts"}), Tier.C
+        )
+
+        message = _refused(declared(tier=tier))
+
+        assert "needs proposals (django#987)" in message
+        assert "ceiling" not in message
+
+    def test_an_unknown_store_feature(self):
+        assert "'blogs' is not a store feature" in _refused(
+            declared(features=("blogs",))
+        )
 
     @pytest.mark.parametrize(
         "name", ["SetStock", "set-stock", "_set", "s", "x" * 65, "1set"]
@@ -88,7 +146,7 @@ class TestRefusals:
         assert "name must match" in _refused(declared(name=name))
 
     def test_a_duplicate_name(self):
-        assert "the name is taken" in _refused(SET_STOCK, declared())
+        assert "the name is taken" in _refused(SET_ALERT_LEVEL, declared())
 
     def test_an_audit_field_that_holds_text(self):
         assert "does not hold ids" in _refused(
@@ -97,7 +155,7 @@ class TestRefusals:
 
     def test_an_audit_field_that_holds_an_object(self):
         assert "does not hold ids" in _refused(
-            declared(audit_fields=("restock_window",))
+            declared(audit_fields=("alert_window",))
         )
 
     def test_an_audit_field_that_is_no_input(self):
@@ -120,26 +178,41 @@ class TestRefusals:
         assert "django#987" in message
 
 
+class TestWriteScopes:
+    """The scope tables agree: each write scope has an area, its own
+    permission lies in it, and only ``:write`` scopes are write scopes."""
+
+    def test_every_write_scope_has_an_area_and_no_other(self):
+        writes = {s for s in STAFF_SCOPE_PERMISSIONS if s.endswith(":write")}
+
+        assert writes == set(STAFF_WRITE_SCOPES)
+
+    def test_each_scope_permission_lies_in_its_area(self):
+        for scope, area in STAFF_WRITE_SCOPES.items():
+            app_label = STAFF_SCOPE_PERMISSIONS[scope].partition(".")[0]
+            assert app_label in area.app_labels, scope
+
+
 class TestCatalogueVersion:
     def test_it_is_stable_and_short(self):
-        first = Registry([SET_STOCK]).catalogue().version
+        first = Registry([SET_ALERT_LEVEL]).catalogue().version
 
-        assert first == Registry([SET_STOCK]).catalogue().version
+        assert first == Registry([SET_ALERT_LEVEL]).catalogue().version
         assert len(first) == VERSION_LENGTH
 
     def test_it_moves_with_any_action(self):
-        before = Registry([SET_STOCK]).catalogue().version
+        before = Registry([SET_ALERT_LEVEL]).catalogue().version
 
         assert before != Registry([declared(title="other")]).catalogue().version
         assert (
             before
-            != Registry([SET_STOCK, declared(name="set_stock_too")])
+            != Registry([SET_ALERT_LEVEL, declared(name="set_level_too")])
             .catalogue()
             .version
         )
 
     def test_each_language_has_its_own_catalogue(self):
-        registry = Registry([SET_STOCK])
+        registry = Registry([SET_ALERT_LEVEL])
 
         with translation.override("el"):
             greek = registry.catalogue()
@@ -167,7 +240,17 @@ def test_every_action_names_a_permission_that_exists():
         ]
 
     assert missing(REGISTRY) == []
-    assert missing(Registry([SET_STOCK])) == []
+    assert (
+        missing(
+            Registry(
+                [
+                    SET_ALERT_LEVEL,
+                    declared(name="owner", permission=OWNER_ONLY_PERMISSION),
+                ]
+            )
+        )
+        == []
+    )
     assert missing(Registry([declared(permission="product.fly_product")])) == [
         "product.fly_product"
     ]

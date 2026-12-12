@@ -9,10 +9,12 @@ area module (``agent/actions/<area>.py``) added to ``REGISTRY``'s tuple;
 the gateway reads the catalogue (``GET /api/v1/agent/staff/actions``) and
 needs no release. Read ``docs/agent-actions.md``.
 
-``Registry`` refuses a declaration that could open more than it says: an
-unknown or read-only scope, a permission not in ``app_label.codename``
-form, an audit field that could hold free text, a duplicate name, and,
-until proposals exist (django#987), any tier but A.
+``Registry`` refuses a declaration that could open more than it says: a
+scope that is not a write scope (``agent.staff.STAFF_WRITE_SCOPES``), a
+permission not in ``app_label.codename`` form or outside the apps its
+scope covers, a tier above its scope's ceiling, an unknown store feature,
+an audit field that could hold free text, a duplicate name, and, until
+proposals exist (django#987), any tier but A.
 """
 
 from __future__ import annotations
@@ -33,12 +35,12 @@ from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
 
 from agent.actions.schema import input_schema
 from agent.enum import Tier
-from agent.staff import STAFF_SCOPE_PERMISSIONS
+from agent.staff import STAFF_SCOPE_PERMISSIONS, STAFF_WRITE_SCOPES
+from tenant.features import STORE_FEATURES
 
 #: An action's name is its MCP tool name.
 ACTION_NAME = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 PERMISSION = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
-WRITE_SCOPE_SUFFIX = ":write"
 
 #: The fields whose values are ids, the only input an ``AgentChange``
 #: records: no field that can carry text a person typed.
@@ -63,6 +65,10 @@ class Action:
     it changed; it never takes the request, so a change applied later
     (django#987) runs the same call. The input serializer gets no request
     in its context for the same reason.
+
+    ``features`` names the store features (``tenant.features``) the
+    action needs: while one is off the action is missing from the
+    catalogue and a call answers the feature's own 404.
     """
 
     name: str
@@ -75,6 +81,7 @@ class Action:
     output_serializer: type[serializers.Serializer]
     run: Run
     audit_fields: tuple[str, ...] = ()
+    features: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -88,17 +95,33 @@ class Catalogue:
 def _problems(action: Action) -> Iterable[str]:
     if not ACTION_NAME.match(action.name):
         yield f"name must match {ACTION_NAME.pattern}"
+    write_scope = STAFF_WRITE_SCOPES.get(action.scope)
     if action.scope not in STAFF_SCOPE_PERMISSIONS:
         yield f"scope {action.scope!r} is not a staff scope"
-    elif not action.scope.endswith(WRITE_SCOPE_SUFFIX):
+    elif write_scope is None:
         yield f"scope {action.scope!r} is not a write scope"
     if not PERMISSION.match(action.permission):
         yield (
             f"permission {action.permission!r} is not in "
             "app_label.codename form"
         )
+    elif write_scope is not None and (
+        action.permission.partition(".")[0] not in write_scope.app_labels
+    ):
+        yield (
+            f"permission {action.permission!r} is outside the apps "
+            f"{action.scope!r} covers ({', '.join(sorted(write_scope.app_labels))})"
+        )
+    if write_scope is not None and action.tier.rank > write_scope.max_tier.rank:
+        yield (
+            f"tier {action.tier.upper()} is above the ceiling of "
+            f"{action.scope!r} ({write_scope.max_tier.upper()})"
+        )
     if action.tier != Tier.A:
         yield f"tier {action.tier.upper()} needs proposals (django#987)"
+    for feature in action.features:
+        if feature not in STORE_FEATURES:
+            yield f"feature {feature!r} is not a store feature"
     fields = action.input_serializer().fields
     for name in action.audit_fields:
         audit_field = fields.get(name)

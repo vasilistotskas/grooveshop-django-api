@@ -18,6 +18,11 @@ class Tier(models.TextChoices):
     B = "b", _("Live: changes what customers see")
     C = "c", _("Outward: reaches people outside the store")
 
+    @property
+    def rank(self) -> int:
+        """Its place from A (0) up: a scope's ceiling is compared on it."""
+        return list(Tier).index(self)
+
 
 class ChangeState(models.TextChoices):
     APPLIED = "applied", _("Applied")

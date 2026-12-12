@@ -21,25 +21,35 @@ design is django#986 (epic django#985). The code wins over this page.
 |---|---|
 | `name` | The MCP tool name: `^[a-z][a-z0-9_]{1,63}$`, unique. |
 | `title`, `description` | `gettext_lazy` text, served in the request's language. |
-| `scope` | The consent scope it needs: a key of `STAFF_SCOPE_PERMISSIONS` ending in `:write`. |
+| `scope` | The consent scope it needs: a write scope, a key of `STAFF_WRITE_SCOPES` (and of `STAFF_SCOPE_PERMISSIONS`). |
 | `permission` | `app_label.codename`, which the person's role must hold, read through `TenantRolePermissionBackend` (never `has_perm`, whose superuser short-circuit would open every store). |
 | `tier` | `Tier.A` (draft: changes nothing customers see), `Tier.B` (live) or `Tier.C` (outward). Fixed per action: the gateway derives the tool's annotations from it. |
 | `input_serializer`, `output_serializer` | DRF serializers. The input gets no request in its context. |
 | `run` | `run(user, validated_data) -> Model`: the service call. It never takes the request, so a change applied later (django#987) runs the same call. |
 | `audit_fields` | The input fields recorded on the change: id fields only. |
+| `features` | The store features (`tenant.features.STORE_FEATURES`) it needs; empty by default. While one is off, the action is missing from the catalogue and a call answers the feature's own 404. |
 
 `Registry` checks every declaration when it is built and refuses, naming
 every problem at once: a bad or duplicate name, an unknown or read scope, a
-permission out of form, an audit field that is no id field
+permission out of form or outside its scope's apps, a tier above its
+scope's ceiling, an unknown store feature, an audit field that is no id field
 (`PrimaryKeyRelatedField`, `ManyRelatedField`, `IntegerField`, `UUIDField`)
 or reads another source, and **any tier but A**: tiers B and C need the
 proposal flow of django#987, which removes that guard. A test checks that
 every action's permission exists as a `Permission` row.
 
+Each write scope is bound to its area in `agent.staff.STAFF_WRITE_SCOPES`
+(`WriteScope`): the app labels whose permissions an action under it may
+name, and the highest tier any of them may have. `admin:builder:write`
+covers `builder` up to tier A (drafts and previews, never a publish). The
+consent page describes a scope; this table holds every action to that
+description. A test checks that the `:write` scopes and the table agree and
+that each scope's own permission lies in its area.
+
 `REGISTRY` is built from an explicit tuple, with no import side effects. An
 area adds its module (`agent/actions/<area>.py`) to it with its first
 write, together with its write scope (`STAFF_SCOPE_PERMISSIONS`,
-`STAFF_SCOPE_DISPLAY`) and a migration that widens the registered staff
+`STAFF_SCOPE_DISPLAY`, `STAFF_WRITE_SCOPES`) and a migration that widens the registered staff
 clients, as `src/tenant/migrations/0081_staff_clients_builder_scope.py` does
 for the builder. The page builder is not in the registry: the gateway's
 builder tools call the builder's own staff routes.
@@ -85,8 +95,9 @@ Both sit on the store host behind `StaffAgentTokenAuthentication`
 ### `GET /api/v1/agent/staff/actions` (`listAgentStaffActions`)
 
 `{version, actions: [{name, title, description, tier, scope, inputSchema}]}`.
-An action is listed when its scope is on the token, the role holds the
-scope's permission and the role holds the action's own permission.
+An action is listed when its scope is on the token, its store features are
+on, the role holds the scope's permission and the role holds the action's
+own permission.
 
 `version` is the first 16 hex characters of the sha256 of the whole
 catalogue (every action, whatever the caller may use) in the request's
@@ -102,6 +113,7 @@ The body is the tool call's arguments, JSON only. In order:
 | Check | Answer |
 |---|---|
 | No such action | 404 `unknown_action` |
+| A store feature it needs is off | the feature's 404 `not_found` |
 | The scope is not on the token | 403 `scope_not_granted` (connect the app again) |
 | The role lacks the scope's or the action's permission | 403 `permission_denied` |
 | The input serializer refuses the body | 400 with `code` and `fields` (`docs/error-contract.md`) |

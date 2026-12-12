@@ -18,8 +18,8 @@ from agent.actions.registry import REGISTRY
 from agent.actions.schema import DEFS_REF_PREFIX, input_schema
 from tests.utils.agent_actions import (
     NOTE_MAX_LENGTH,
-    SET_STOCK,
-    SetStockInputSerializer,
+    SET_ALERT_LEVEL,
+    SetAlertLevelInputSerializer,
 )
 
 
@@ -47,7 +47,7 @@ def _assert_usable(schema: dict) -> None:
 
 @pytest.fixture
 def schema():
-    return input_schema(SetStockInputSerializer)
+    return input_schema(SetAlertLevelInputSerializer)
 
 
 def test_it_is_a_2020_12_schema_with_nothing_unresolved(schema):
@@ -58,42 +58,42 @@ def test_it_is_a_2020_12_schema_with_nothing_unresolved(schema):
 def test_properties_carry_the_request_body_names(schema):
     assert set(schema["properties"]) == {
         "product",
-        "newStock",
+        "level",
         "staffNote",
-        "restockWindow",
+        "alertWindow",
     }
-    assert sorted(schema["required"]) == ["newStock", "product"]
-    window = schema["$defs"]["RestockWindowRequest"]
+    assert sorted(schema["required"]) == ["level", "product"]
+    window = schema["$defs"]["AlertWindowRequest"]
     assert set(window["properties"]) == {"startsAt", "reasonCode"}
-    assert schema["properties"]["restockWindow"] == {
-        "$ref": "#/$defs/RestockWindowRequest"
+    assert schema["properties"]["alertWindow"] == {
+        "$ref": "#/$defs/AlertWindowRequest"
     }
 
 
 def test_the_serializer_bounds_are_published(schema):
-    assert schema["properties"]["newStock"]["minimum"] == 0
+    assert schema["properties"]["level"]["minimum"] == 0
     assert schema["properties"]["staffNote"]["maxLength"] == NOTE_MAX_LENGTH
-    reason = schema["$defs"]["RestockWindowRequest"]["properties"]["reasonCode"]
-    assert reason["enum"] == ["delivery", "return"]
+    reason = schema["$defs"]["AlertWindowRequest"]["properties"]["reasonCode"]
+    assert reason["enum"] == ["season", "promotion"]
 
 
 def test_a_valid_call_passes_the_schema_and_an_invalid_one_does_not(schema):
     validator = Draft202012Validator(schema)
     call = {
         "product": 1,
-        "newStock": 4,
-        "restockWindow": {
+        "level": 4,
+        "alertWindow": {
             "startsAt": "2026-12-12T10:00:00Z",
-            "reasonCode": "delivery",
+            "reasonCode": "season",
         },
     }
 
     assert list(validator.iter_errors(call)) == []
-    assert list(validator.iter_errors({**call, "newStock": -1}))
+    assert list(validator.iter_errors({**call, "level": -1}))
     assert list(validator.iter_errors({"product": 1}))
     assert list(
         validator.iter_errors(
-            {**call, "restockWindow": {"startsAt": "x", "reasonCode": "gift"}}
+            {**call, "alertWindow": {"startsAt": "x", "reasonCode": "gift"}}
         )
     )
 
@@ -135,7 +135,7 @@ def test_a_nullable_field_is_caught():
 
 
 @pytest.mark.parametrize(
-    "action", [*REGISTRY, SET_STOCK], ids=lambda action: action.name
+    "action", [*REGISTRY, SET_ALERT_LEVEL], ids=lambda action: action.name
 )
 def test_every_action_has_a_usable_schema(action):
     for language in ("el", "en"):

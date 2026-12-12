@@ -64,6 +64,19 @@ class TestTheGate:
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert ContactAttachment.objects.count() == 0
 
+    @pytest.mark.parametrize("suffix", [".json", ".api"])
+    def test_the_route_has_no_format_suffix_spelling(
+        self, client, private_tree, attachments_on, suffix
+    ):
+        """One spelling only: the path the ingress and the storefront name."""
+        response = client.post(
+            f"{UPLOAD_URL}{suffix}",
+            data={"file": SimpleUploadedFile("plan.pdf", pdf_bytes())},
+            format="multipart",
+        )
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert ContactAttachment.objects.count() == 0
+
     def test_an_allowed_file_is_accepted_anonymously(
         self, client, private_tree, attachments_on
     ):

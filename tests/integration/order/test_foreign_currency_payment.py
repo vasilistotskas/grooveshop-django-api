@@ -27,13 +27,14 @@ from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
-from order.webhooks.stripe import (
-    handle_stripe_dispute_closed,
+from order.webhooks.stripe.disputes import handle_stripe_dispute_closed
+from order.webhooks.stripe.refunds import (
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
 )
 from order.webhooks.unbooked_payment import payment_left_unbooked
-from order.webhooks.viva import _read_reversal, _viva_charge_for
+from order.webhooks.viva import verification
+from order.webhooks.viva.reversals import _viva_charge_for
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import refund_event
 
@@ -175,7 +176,7 @@ class TestTheProvidersLaterEventsAboutIt:
         order = _flagged_order()
 
         with patch(
-            "order.webhooks.stripe.send_dispute_notification_email.apply_async"
+            "order.webhooks.stripe.disputes.send_dispute_notification_email.apply_async"
         ) as email:
             handle_stripe_dispute_closed(sender=None, event=_dispute_event())
 
@@ -221,15 +222,19 @@ def test_a_reversal_of_an_unbooked_payment_reads_nothing_from_viva_for_it():
     read = {"reported": object()}
 
     with (
-        patch("order.webhooks.viva._read_event_transaction", return_value=read),
-        patch(
-            "order.webhooks.viva._verify_viva_reversal", return_value=True
+        patch.object(
+            verification, "_read_event_transaction", return_value=read
+        ),
+        patch.object(
+            verification, "_verify_viva_reversal", return_value=True
         ) as verify,
         patch(
             "order.payments.viva_provider.VivaWalletPaymentProvider.get_payment_status"
         ) as status,
     ):
-        answer = _read_reversal(order, {"ParentId": parent}, "refund-1")
+        answer = verification._read_reversal(
+            order, {"ParentId": parent}, "refund-1"
+        )
 
     assert answer is read
     assert "parent" not in answer
@@ -406,7 +411,7 @@ class TestOneNotePerEventAndEveryUnbookedPayment:
             sender=None, event=refund_event("re_first", PI, 5000)
         )
         with patch(
-            "order.webhooks.stripe.send_dispute_notification_email.apply_async"
+            "order.webhooks.stripe.disputes.send_dispute_notification_email.apply_async"
         ):
             handle_stripe_dispute_closed(sender=None, event=_dispute_event())
 

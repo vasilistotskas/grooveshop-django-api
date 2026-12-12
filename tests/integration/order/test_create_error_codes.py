@@ -25,7 +25,7 @@ from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from core.cache_backend import STRICT_CACHE_UNAVAILABLE_CODE
 from country.factories import CountryFactory
-from order.checkout.service import CheckoutService
+from order.checkout.validation import CheckoutValidation
 from order.enum.create_error import OrderCreateErrorType
 from order.exceptions import (
     CartNotReadyError,
@@ -118,7 +118,9 @@ class TestOrderCreateErrorCodes(APITestCase):
         )
         assert response.json()["code"] == OrderCreateErrorType.CART_INVALID
 
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     @patch("order.checkout.service.CheckoutService.create_order_from_cart")
     def test_a_lapsed_reservation_is_reservation_unavailable(
         self, mock_create, _mock_address
@@ -212,7 +214,7 @@ def test_address_refused_under_cart_lock_matches_precheck_response(caplog):
 
     refusal = DjangoValidationError({"zipcode": ["carrier gone"]})
     with patch.object(
-        CheckoutService,
+        CheckoutValidation,
         "validate_shipping_address",
         side_effect=refusal,
     ):
@@ -237,7 +239,7 @@ def test_address_refused_under_cart_lock_matches_precheck_response(caplog):
     with (
         caplog.at_level(logging.ERROR),
         patch.object(
-            CheckoutService,
+            CheckoutValidation,
             "validate_shipping_address",
             side_effect=[None, refusal],
         ) as mock_validate,
@@ -280,7 +282,7 @@ def test_agent_checkout_address_refused_under_cart_lock(caplog):
         override_settings(AGENT_GATEWAY_INTERNAL_SECRET=gateway_secret),
         caplog.at_level(logging.ERROR),
         patch.object(
-            CheckoutService,
+            CheckoutValidation,
             "validate_shipping_address",
             side_effect=[None, refusal],
         ) as mock_validate,

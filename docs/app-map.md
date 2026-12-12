@@ -224,8 +224,12 @@ covers what you are changing. Models under `src/order/models/`: `Order`,
 `RetailCredit`, `CreditCounter`, `StockReservation`, `StockLog`, `Expense`
 and `VivaWebhookEvent`.
 
-Entry points: `src/order/checkout/service.py` (`CheckoutService`: creation
-and checkout validation; `legal_acceptance.py` beside it),
+Entry points: `src/order/checkout/service.py` (`CheckoutService`: order
+creation; beside it `validation.py` (`CheckoutValidation`: the cart and the
+shipping address), `order_fields.py` (`CheckoutOrderFields`: what an order is
+seeded with), `agent_checkout.py` (`AgentCheckout`), `same_checkout.py`
+(`SameCheckout`: resuming a repeated checkout), `stock_consumption.py`
+(`CheckoutStockConsumption`) and `legal_acceptance.py`),
 `src/order/payments/start.py` (`PaymentStartService`: whether a payment may
 start for an order, and opening its hosted checkout session),
 `src/order/payments/service.py` (`PaymentSettlementService`: the Stripe
@@ -241,8 +245,10 @@ machine, its `ALLOWED_TRANSITIONS`, reorder and cancel),
 `src/order/refunds/service.py` (`RefundService`: claiming,
 allocating, making, booking and declining a refund),
 `src/order/checkout/quote.py` (`OrderQuoteService`: the
-checkout quote, which is the one total, the free-shipping basis, the
-shipping price and the pay-way fee),
+checkout quote, which is the one total; the free-shipping basis is
+`threshold_value` in `quote_types.py`, the shipping price is
+`shipping_quote.py` (`ShippingQuote`) and the pay-way fee is
+`pay_way_quote.py` (`PayWayQuote`)),
 `src/order/inventory/stock.py` (`StockManager`),
 `src/order/payments/provider.py` (the provider contract),
 `src/order/payments/stripe_provider.py` and `viva_provider.py` (the providers),
@@ -427,7 +433,10 @@ delivered by `src/agent/outbox.py` and retried by a per-store sweep
 OAuth-scoped `/api/v1/agent/*` surface that the agent gateway calls: the shopper tools (`src/agent/views.py`, behind the
 gateway's `/mcp`, with the store's own issuer and customers) and the
 read-only store-admin tools (`src/agent/staff_views.py`, `/agent/staff/*`
-behind `/mcp/admin`). Django is the OAuth 2.1
+behind `/mcp/admin`), and the writes a staff member's AI app may make
+there: the action registry (`src/agent/actions/`,
+`/agent/staff/actions`), each run recorded as an `AgentChange`; read
+`docs/agent-actions.md`. Django is the OAuth 2.1
 authorization server through `allauth.idp`. Staff tokens come from the
 platform's staff issuer on `STAFF_CONNECT_HOST` (`src/agent/staff.py`,
 `src/agent/staff_connect.py`, `agent.urls_connect`): `allauth.idp.oidc`
@@ -476,8 +485,8 @@ changed as a `PendingUrl` row, and `submit_pending_urls`
 
 Stripe is dj-stripe (`djstripe` in `TENANT_APPS`, its webhook under
 `stripe/` in `src/urls/__init__.py`, its receivers in
-`src/order/webhooks/stripe.py`). Viva Wallet is
-`src/order/webhooks/viva.py` and `src/order/payments/payment_events.py`. Both
+`src/order/webhooks/stripe/`, one module per concern). Viva Wallet is
+`src/order/webhooks/viva/` (entry point `endpoint.py`) and `src/order/payments/payment_events.py`. Both
 read their credentials from the `Tenant` row through
 `src/tenant/credentials.py`. Read `docs/order/payments.md`, and
 `docs/order/payments-viva.md` for Viva.

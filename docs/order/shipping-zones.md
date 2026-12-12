@@ -46,7 +46,7 @@ does any other rate.
   `quote` / `resolve_live_price`, `offered_rates` (the options and
   `/shipping/policy`), `free_threshold_rates`,
   `resolve_home_delivery_provider` and `Order.estimated_delivery`
-  (`CheckoutService._seed_estimated_delivery`). The quote and both
+  (`CheckoutOrderFields._seed_estimated_delivery`). The quote and both
   order-creation paths pass the order's region for a home delivery, and the
   quote resolves the carrier once and hands it to the order
   (`CheckoutQuote.shipping_choice`), so the price charged and the carrier

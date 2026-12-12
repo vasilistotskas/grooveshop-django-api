@@ -14,7 +14,7 @@ from rest_framework.test import APIClient
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
-from order.checkout.service import CheckoutService
+from order.checkout.validation import CheckoutValidation
 from product.factories.product import ProductFactory
 from user.factories.account import UserAccountFactory
 
@@ -70,7 +70,7 @@ def test_checkout_refuses_a_cart_holding_a_deleted_product():
     CartItemFactory(cart=cart, product=product, quantity=1)
     product.delete()
 
-    result = CheckoutService.validate_cart_for_checkout(cart)
+    result = CheckoutValidation.validate_cart_for_checkout(cart)
 
     assert not result["valid"]
     assert any("no longer available" in str(e) for e in result["errors"])

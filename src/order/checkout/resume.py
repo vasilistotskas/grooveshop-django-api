@@ -30,7 +30,7 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
 from cart.models import Cart, CartItem
-from order.checkout.quote import CheckoutQuote
+from order.checkout.quote_types import CheckoutQuote
 from order.enum.attribution import OrderSourceType
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order

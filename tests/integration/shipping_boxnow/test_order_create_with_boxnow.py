@@ -170,7 +170,7 @@ class TestOrderCreateWithBoxNow(APITestCase):
 
         ``BoxNowCarrier.is_kind_enabled()`` gates on tenant credentials
         (``shipping_boxnow.services.common.is_configured``) — since
-        ``OrderQuoteService.shipping_cost`` now resolves the rate through
+        ``ShippingQuote.shipping_cost`` now resolves the rate through
         the real carrier adapter, a BoxNow pickup_point order needs one
         bound, same as the live checkout flow does.
         """
@@ -189,8 +189,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
         )
         self.addCleanup(setattr, connection, "tenant", previous)
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_create_order_with_boxnow_method_creates_shipment_row(
         self,
         mock_validate_address,
@@ -223,8 +227,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
         assert shipment.locker_external_id == "4"
         assert shipment.compartment_size == 1
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_create_order_with_boxnow_method_accepts_cod_payway(
         self,
         mock_validate_address,
@@ -258,8 +266,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
         shipment = BoxNowShipment.objects.get(order=order)
         assert shipment.payment_mode == BoxNowPaymentMode.COD.value
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_create_order_with_boxnow_rejects_courier_cod_payway(
         self,
         mock_validate_address,
@@ -306,8 +318,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
             "A rejected order must not leave a shipment row behind"
         )
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_create_order_with_boxnow_method_requires_locker_id(
         self,
         mock_validate_address,
@@ -333,8 +349,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
         body_str = str(response.json()).lower()
         assert "locker" in body_str or "boxnow" in body_str
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_create_order_rejected_when_boxnow_disabled_globally(
         self,
         mock_validate_address,
@@ -395,8 +415,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
             expected_total=expected_total,
         )
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_client_sent_compartment_size_is_ignored(
         self,
         mock_validate_address,
@@ -416,8 +440,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
         shipment = BoxNowShipment.objects.get()
         assert shipment.compartment_size == 1
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_compartment_size_is_derived_and_sent_to_boxnow(
         self,
         mock_validate_address,
@@ -457,8 +485,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
             sent["items"][0]["compartmentSize"] == BoxNowCompartmentSize.MEDIUM
         )
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_cart_that_fits_no_compartment_is_refused_at_checkout(
         self,
         mock_validate_address,
@@ -506,8 +538,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
             expected_total=UNQUOTED if refused else None,
         )
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_a_locker_without_the_orders_size_is_refused(
         self, mock_validate_address, mock_validate_cart
     ):
@@ -533,8 +569,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
         assert "boxnowLockerId" in body["fields"]
         assert Order.objects.count() == before
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_a_locker_with_no_known_sizes_is_refused_as_unknown(
         self, mock_validate_address, mock_validate_cart
     ):
@@ -554,8 +594,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["code"] == "pickup_point_size_unknown"
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_a_locker_with_every_size_takes_the_order(
         self, mock_validate_address, mock_validate_cart
     ):
@@ -569,8 +613,12 @@ class TestOrderCreateWithBoxNow(APITestCase):
 
         assert response.status_code == status.HTTP_201_CREATED, response.json()
 
-    @patch("order.checkout.service.CheckoutService.validate_cart_for_checkout")
-    @patch("order.checkout.service.CheckoutService.validate_shipping_address")
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"
+    )
+    @patch(
+        "order.checkout.validation.CheckoutValidation.validate_shipping_address"
+    )
     def test_a_stage_store_checks_no_size(
         self, mock_validate_address, mock_validate_cart
     ):

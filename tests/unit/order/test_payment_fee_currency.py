@@ -14,7 +14,7 @@ from unittest.mock import Mock
 import pytest
 from djmoney.money import Money
 
-from order.checkout.quote import OrderQuoteService
+from order.checkout.pay_way_quote import PayWayQuote
 
 pytestmark = pytest.mark.django_db
 
@@ -24,7 +24,7 @@ def _pay_way(cost, *, free_threshold=None):
 
 
 def test_a_matching_currency_charges_the_fee():
-    fee = OrderQuoteService.calculate_payment_method_fee(
+    fee = PayWayQuote.calculate_payment_method_fee(
         _pay_way(Money(Decimal("3.50"), "EUR")),
         Money(Decimal("45.00"), "EUR"),
     )
@@ -33,7 +33,7 @@ def test_a_matching_currency_charges_the_fee():
 
 
 def test_a_mismatched_currency_charges_nothing():
-    fee = OrderQuoteService.calculate_payment_method_fee(
+    fee = PayWayQuote.calculate_payment_method_fee(
         _pay_way(Money(Decimal("3.50"), "USD")),
         Money(Decimal("45.00"), "EUR"),
     )
@@ -52,14 +52,14 @@ def test_a_threshold_in_another_currency_waives_nothing():
     )
     value = Money(Decimal("50.00"), "EUR")
 
-    assert OrderQuoteService.calculate_payment_method_fee(
-        pay_way, value
-    ) == Money(Decimal("3.50"), "EUR")
-    assert OrderQuoteService._fee_waived(pay_way, value) is False
+    assert PayWayQuote.calculate_payment_method_fee(pay_way, value) == Money(
+        Decimal("3.50"), "EUR"
+    )
+    assert PayWayQuote._fee_waived(pay_way, value) is False
 
 
 def test_the_free_threshold_still_applies():
-    fee = OrderQuoteService.calculate_payment_method_fee(
+    fee = PayWayQuote.calculate_payment_method_fee(
         _pay_way(
             Money(Decimal("3.50"), "EUR"),
             free_threshold=Money(Decimal("40.00"), "EUR"),

@@ -26,7 +26,7 @@ from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_checkout_session
 from order.payments.viva_settlement import handle_payment_created
-from order.webhooks.stripe import announce_stripe_payment_applied
+from order.webhooks.stripe.payments import announce_stripe_payment_applied
 from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
 from tests.utils.viva import verified_payment

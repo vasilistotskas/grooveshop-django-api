@@ -18,8 +18,8 @@ from djmoney.money import Money
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
 from loyalty.models.transaction import PointsTransaction
-from order.checkout.quote import OrderQuoteService
 from order.checkout.service import CheckoutService
+from order.checkout.shipping_quote import ShippingQuote
 from order.enum.status import PaymentStatus
 from order.inventory.stock import StockManager
 from pay_way.enum.settlement import PaySettlement
@@ -260,7 +260,7 @@ class TestLoyaltyOnAnOnlineOrder:
 
         # Expected charge: 100 items − 5.00 loyalty (500 pts @ 100/EUR)
         # + generic shipping (free ≥ threshold at 100 EUR carts).
-        expected_total = OrderQuoteService.shipping_cost(
+        expected_total = ShippingQuote.shipping_cost(
             order_value=Money(Decimal(100), "EUR"),
             country_id=checkout["shipping_address"]["country_id"],
             region_id=None,

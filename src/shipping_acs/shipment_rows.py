@@ -28,10 +28,10 @@ def create_shipment_row(
 ) -> None:
     """Persist the ACS shipment row attached to ``order``.
 
-    Mirrors what :meth:`CheckoutService._create_acs_shipment_row` did
-    before the abstraction landed: pulls the locker IDs and
-    charge type out of the checkout payload and computes the
-    item quantity / weight from the cart line items.
+    Mirrors what order creation did for ACS before the abstraction
+    landed: pulls the locker IDs and charge type out of the checkout
+    payload and computes the item quantity / weight from the cart line
+    items.
 
     ``Charge_Type`` is **always** COD on the ACS voucher because our
     commercial contract does not enable PREPAID (Charge_Type=1) —

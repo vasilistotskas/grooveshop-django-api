@@ -29,10 +29,12 @@ from order.payments import payment_hold, viva_settlement
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from order.signals import order_refunded
-from order.webhooks.viva import (
+from order.webhooks.viva.disputes import (
     _handle_account_transaction_event,
-    _handle_webhook_event,
     _process_dispute_event_in_tenant,
+)
+from order.webhooks.viva.endpoint import (
+    _handle_webhook_event,
     _process_event_in_tenant,
 )
 from pay_way.factories import PayWayFactory
@@ -50,7 +52,9 @@ CLAIM = "99999999-2222-3333-4444-555555555555"
 ORDER_CODE = 7654321098
 CAPTURED = 40.0
 
-EMAIL = "order.webhooks.stripe.send_dispute_notification_email.apply_async"
+EMAIL = (
+    "order.webhooks.stripe.disputes.send_dispute_notification_email.apply_async"
+)
 TASK_EMAIL = "order.tasks.email.send_dispute_notification_email.apply_async"
 
 
@@ -260,11 +264,11 @@ class TestSuspendedStore:
     def test_a_dispute_event_of_a_suspended_store_is_retried(self):
         with (
             patch(
-                "order.webhooks.viva._resolve_tenant_candidates_for_sale",
+                "order.webhooks.viva.disputes._resolve_tenant_candidates_for_sale",
                 return_value=[],
             ),
             patch(
-                "order.webhooks.viva._sale_exists_on_unavailable_tenant",
+                "order.webhooks.viva.disputes._sale_exists_on_unavailable_tenant",
                 return_value=True,
             ),
         ):
@@ -285,11 +289,11 @@ class TestSuspendedStore:
         )
         with (
             patch(
-                "order.webhooks.viva._resolve_tenant_candidates",
+                "order.webhooks.viva.endpoint._resolve_tenant_candidates",
                 return_value=[],
             ),
             patch(
-                "order.webhooks.viva._order_exists_on_unavailable_tenant",
+                "order.webhooks.viva.endpoint._order_exists_on_unavailable_tenant",
                 return_value=True,
             ),
         ):
@@ -325,7 +329,7 @@ class TestEventsThatAreNotOurDisputes:
     def test_a_sale_that_is_no_stores_payment_is_not_retrieved(self):
         with (
             patch(
-                "order.webhooks.viva._resolve_tenant_candidates_for_sale",
+                "order.webhooks.viva.disputes._resolve_tenant_candidates_for_sale",
                 return_value=[],
             ),
             _viva("ML") as fake,

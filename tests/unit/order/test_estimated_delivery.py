@@ -13,7 +13,8 @@ from extra_settings.models import Setting
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
-from order.checkout.quote import ShippingChoice
+from order.checkout.order_fields import CheckoutOrderFields
+from order.checkout.quote_types import ShippingChoice
 from order.checkout.service import CheckoutService
 from order.factories.order import OrderFactory
 from order.serializers.order_detail import OrderDetailSerializer
@@ -34,7 +35,7 @@ MONDAY_1530_ATHENS = datetime(2026, 10, 5, 12, 30, tzinfo=UTC)
 
 def _order_data(country, *, kind="home_delivery", code="flat_rate"):
     data = {"country_id": country.alpha_2}
-    CheckoutService._assign_shipping_provider(
+    CheckoutOrderFields._assign_shipping_provider(
         data,
         SimpleNamespace(
             shipping_choice=ShippingChoice(
@@ -46,8 +47,8 @@ def _order_data(country, *, kind="home_delivery", code="flat_rate"):
 
 
 def _seed(order_data, now):
-    with patch("order.checkout.service.timezone.now", return_value=now):
-        CheckoutService._seed_estimated_delivery(order_data)
+    with patch("order.checkout.order_fields.timezone.now", return_value=now):
+        CheckoutOrderFields._seed_estimated_delivery(order_data)
     return order_data.get("estimated_delivery")
 
 
@@ -151,7 +152,8 @@ class TestSetAtCreation:
             "shipping_kind": "home_delivery",
         }
         with patch(
-            "order.checkout.service.timezone.now", return_value=MONDAY_10_ATHENS
+            "order.checkout.order_fields.timezone.now",
+            return_value=MONDAY_10_ATHENS,
         ):
             return CheckoutService.create_order_from_cart(
                 **priced(
@@ -193,7 +195,8 @@ def _create_online():
     country = _country_with_rate(delivery_days_min=1, delivery_days_max=3)
 
     with patch(
-        "order.checkout.service.timezone.now", return_value=MONDAY_10_ATHENS
+        "order.checkout.order_fields.timezone.now",
+        return_value=MONDAY_10_ATHENS,
     ):
         order = CheckoutService.create_order_from_cart(
             **priced(

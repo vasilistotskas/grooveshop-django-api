@@ -46,11 +46,11 @@ pytestmark = [
 
 @pytest.mark.django_db
 @patch(
-    "order.checkout.service.CheckoutService.validate_shipping_address",
+    "order.checkout.validation.CheckoutValidation.validate_shipping_address",
     return_value=None,
 )
 @patch(
-    "order.checkout.service.CheckoutService.validate_cart_for_checkout",
+    "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout",
     return_value={"valid": True, "errors": [], "warnings": []},
 )
 class TestOrderAttributionOnCreate(APITestCase):

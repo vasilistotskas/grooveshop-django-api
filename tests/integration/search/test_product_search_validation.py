@@ -14,6 +14,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from core.api.query_params import MAX_INT_CSV_ITEMS
+from core.utils.ids import MAX_ID
 
 
 @pytest.mark.django_db
@@ -36,6 +37,21 @@ class TestProductSearchParamValidation:
     def test_invalid_numeric_params_return_400_not_500(self, params):
         response = self.client.get(self.url, {**params, "query": "shoe"})
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.parametrize("route", ["search-product", "search-blog-post"])
+    @pytest.mark.parametrize("name", ["offset", "limit"])
+    @pytest.mark.parametrize(
+        "value", [str(MAX_ID + 1), "9" * 30, "9" * 5000, "abc", "1.5"]
+    )
+    def test_a_paging_number_the_engine_cannot_take_returns_400(
+        self, route, name, value
+    ):
+        response = self.client.get(
+            reverse(route), {name: value, "query": "shoe"}
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert name in str(response.json())
 
     @pytest.mark.parametrize(
         ("param", "error_key"),

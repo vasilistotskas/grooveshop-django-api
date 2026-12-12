@@ -1,11 +1,16 @@
+from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.urls import reverse
+from django.utils import timezone
 from djmoney.money import Money
+from rest_framework import status
 from rest_framework.test import APITestCase
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
+from cart.models import Cart
 from product.factories.product import ProductFactory
 from user.factories.account import UserAccountFactory
 
@@ -32,6 +37,35 @@ class CartFilterTest(APITestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIsInstance(response.data["results"], list)
+
+    def test_days_inactive_keeps_the_carts_idle_for_that_long(self):
+        url = reverse("cart-list")
+        # Not the signed-in user's own cart: a request touches that one.
+        idle = CartFactory(user=UserAccountFactory())
+        Cart.objects.filter(pk=idle.pk).update(
+            last_activity=timezone.now() - timedelta(days=10)
+        )
+
+        response = self.client.get(url, {"days_inactive": 7})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([c["id"] for c in response.data["results"]], [idle.id])
+
+    def test_days_inactive_refuses_what_is_no_window_of_days(self):
+        url = reverse("cart-list")
+        for days in (
+            "abc",
+            "-1",
+            "1.5",
+            "9" * 5000,
+            str(settings.MAX_WINDOW_DAYS + 1),
+        ):
+            with self.subTest(days=days):
+                response = self.client.get(url, {"days_inactive": days})
+
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST
+                )
 
     def test_user_filters(self):
         url = reverse("cart-list")

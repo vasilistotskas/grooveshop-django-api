@@ -11,6 +11,7 @@ from cart.models import Cart
 from cart.models.item import CartItem
 from core.filters.camel_case_filters import CamelCaseTimeStampFilterSet
 from core.filters.core import UUIDFilterMixin
+from core.filters.days import DaysFilter
 
 
 class CartFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
@@ -80,7 +81,7 @@ class CartFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
             "CART_ABANDONED_HOURS store setting."
         ),
     )
-    days_inactive = filters.NumberFilter(
+    days_inactive = DaysFilter(
         method="filter_days_inactive",
         help_text=_("Filter carts inactive for at least X days"),
     )

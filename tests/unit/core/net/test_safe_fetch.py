@@ -73,6 +73,14 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "9" * 5_000)
             self.send_header("Connection", "close")
             self.end_headers()
+        elif self.path == "/declared-superscript":
+            # ``str.isdigit()`` is true for this (latin-1 0xB2); ``int()``
+            # refuses it.
+            self.send_response(200)
+            self.send_header("Content-Length", "\u00b2")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(b"image-bytes")
         elif self.path == "/streamed-big":
             self.send_response(200)
             self.send_header("Connection", "close")
@@ -393,6 +401,18 @@ def test_a_length_too_long_to_be_a_number_is_a_body_over_the_cap(
 ):
     with pytest.raises(ResponseTooLargeError):
         safe_fetch(f"http://{HOST}/declared-huge", max_bytes=MAX_BYTES)
+
+
+def test_a_length_that_is_no_number_is_ignored_and_the_cap_still_holds(
+    server, dns, connections
+):
+    result = safe_fetch(
+        f"http://{HOST}/declared-superscript", max_bytes=MAX_BYTES
+    )
+
+    assert result.content == b"image-bytes"
+    with pytest.raises(ResponseTooLargeError):
+        safe_fetch(f"http://{HOST}/declared-superscript", max_bytes=3)
 
 
 def test_a_body_streamed_past_the_cap_is_refused(server, dns, connections):

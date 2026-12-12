@@ -425,14 +425,11 @@ class BlogPostViewSet(BaseModelViewSet):
     def _trending_cutoff(request):
         """How far back trending looks: ``days`` (a whole number of days, 7
         when left out), as the date it reaches. A value that is no such number,
-        or reaches before the first date, is a 400 rather than a 500."""
+        or lies past ``MAX_WINDOW_DAYS``, is a 400 rather than a 500."""
         raw = request.query_params.get("days")
         days = TRENDING_DEFAULT_DAYS if raw is None else parse_count(raw)
-        if days is not None:
-            try:
-                return timezone.now() - timedelta(days=days)
-            except OverflowError:
-                pass
+        if days is not None and days <= settings.MAX_WINDOW_DAYS:
+            return timezone.now() - timedelta(days=days)
         raise ValidationError(
             {"days": _("Must be a whole number of days.")},
             code="invalid_days",

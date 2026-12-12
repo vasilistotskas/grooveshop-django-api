@@ -440,7 +440,14 @@ class BlogPostViewSetTestCase(TestURLFixerMixin, APITestCase):
 
     def test_trending_action_refuses_a_days_that_is_no_whole_number(self):
         url = reverse("blog-post-trending")
-        for days in ("abc", "-1", "1.5", "", "9" * 5000, str(10**12)):
+        for days in (
+            "abc",
+            "-1",
+            "1.5",
+            "",
+            "9" * 5000,
+            str(settings.MAX_WINDOW_DAYS + 1),
+        ):
             with self.subTest(days=days):
                 response = self.client.get(url, {"days": days})
 

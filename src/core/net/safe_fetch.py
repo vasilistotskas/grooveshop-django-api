@@ -56,6 +56,7 @@ from urllib3.exceptions import (
 )
 
 from core.retry import is_permanent_http_status
+from core.utils.sizes import parse_size
 
 ALLOWED_SCHEMES = frozenset({"http", "https"})
 ALLOWED_PORTS = frozenset({80, 443})
@@ -413,8 +414,8 @@ def _read(
         if is_permanent_http_status(status):
             raise FetchStatusError(status, url)
         raise FetchTemporaryError(f"{url} answered {status}")
-    declared = response.headers.get("Content-Length")
-    if declared and declared.isdigit() and int(declared) > max_bytes:
+    declared = parse_size(response.headers.get("Content-Length", ""))
+    if declared is not None and declared > max_bytes:
         raise ResponseTooLargeError(f"{url} is {declared} bytes")
     body = bytearray()
     for chunk in response.stream(CHUNK_BYTES, decode_content=True):

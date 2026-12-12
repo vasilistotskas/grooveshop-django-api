@@ -47,21 +47,17 @@ from builder.serializers import (
     LinkTargetsResponseSerializer,
 )
 from builder.views.base import StaffView
+from core.utils.ids import parse_id
 from core.utils.string_case import camel_to_snake
 
 
 def _parse_ids(raw: str) -> set[int] | None:
     """The positive ids of a comma-separated list, or ``None`` when it has
     something else in it or more ids than a call may resolve."""
-    try:
-        ids = {int(part) for part in raw.split(",") if part}
-    except ValueError:
+    parsed = {parse_id(part) for part in raw.split(",") if part}
+    if len(parsed) > settings.BUILDER_LINK_TARGETS_MAX_IDS or None in parsed:
         return None
-    if len(ids) > settings.BUILDER_LINK_TARGETS_MAX_IDS or not all(
-        0 < pk <= references.MAX_ID for pk in ids
-    ):
-        return None
-    return ids
+    return {pk for pk in parsed if pk is not None}
 
 
 def _parse_keys(kind: ReferenceKind, raw: str) -> set[str] | None:

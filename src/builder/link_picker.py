@@ -37,6 +37,7 @@ from django.db.models.functions import Coalesce, NullIf, StrIndex, Substr
 
 from builder import references
 from builder.models import BuilderDocument, DocumentKind, ReferenceKind
+from core.utils.ids import parse_id
 
 #: What a link may point at, in the order a search without ``kinds`` answers
 #: them. A page has no parler translation (its label is in the document), a
@@ -145,13 +146,8 @@ def _matching(queryset: QuerySet[Any], kind: str, query: str) -> QuerySet[Any]:
         match |= Q(name__icontains=query)
     else:
         match |= Q(slug__icontains=query)
-        if (
-            kind in NUMERIC_KINDS
-            and query.isascii()
-            and query.isdigit()
-            and int(query) <= references.MAX_ID
-        ):
-            match |= Q(pk=int(query))
+        if kind in NUMERIC_KINDS and (pk := parse_id(query)) is not None:
+            match |= Q(pk=pk)
     return queryset.filter(match)
 
 

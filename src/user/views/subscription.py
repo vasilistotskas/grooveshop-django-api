@@ -30,6 +30,7 @@ from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
 from core.client_ip import edge_client_ip
 from core.utils.i18n import resolve_request_language
+from core.utils.ids import parse_id
 from tenant.celery import dispatch_on_commit
 from tenant.permissions import IsNewsletterEnabled
 from user import tasks
@@ -548,10 +549,11 @@ class NewsletterSubscribeView(APIView):
     def get(self, request):
         # An empty ``topic`` names none: the store's default.
         raw = request.query_params.get("topic") or None
-        if raw is not None and not (raw.isascii() and raw.isdigit()):
-            return Response({"available": False})
-        topic = self._topic(None if raw is None else int(raw))
-        return Response({"available": topic is not None})
+        if raw is None:
+            return Response({"available": self._topic(None) is not None})
+        topic_id = parse_id(raw)
+        available = topic_id is not None and self._topic(topic_id) is not None
+        return Response({"available": available})
 
     @staticmethod
     def _topic(topic_id: int | None) -> SubscriptionTopic | None:

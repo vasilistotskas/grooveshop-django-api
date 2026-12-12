@@ -32,6 +32,7 @@ from builder.models import (
     MediaAsset,
     ReferenceKind,
 )
+from core.utils.ids import MAX_ID
 from page_config.models import ContentPage
 from product.models.category import ProductCategory
 from product.models.product import Product
@@ -41,7 +42,6 @@ from user.models.subscription import SubscriptionTopic
 Refs = dict[str, dict[str, list[str]]]
 
 
-MAX_ID = 2**63 - 1  # a bigint primary key
 _MAX_NAME = 64  # a page or content page slug, as ``BuilderReference.target``
 
 

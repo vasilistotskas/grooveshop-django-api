@@ -21,6 +21,7 @@ from contact.throttles import (
 )
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
+from core.utils.sizes import parse_size
 from tenant.permissions import IsContactAttachmentsEnabled, IsFeedbackEnabled
 
 logger = logging.getLogger(__name__)
@@ -172,7 +173,7 @@ class ContactAttachmentUploadView(generics.CreateAPIView):
         visitor; ``storage_pressure`` is what bounds all of them at
         once, on a volume that also holds the invoices.
         """
-        declared = int(request.headers.get("content-length") or 0)
+        declared = parse_size(request.headers.get("content-length", "")) or 0
         if declared > AttachmentPolicy.MAX_BYTES_CEILING + self.ENVELOPE_SLACK:
             return Response(
                 {

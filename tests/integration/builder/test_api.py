@@ -71,6 +71,14 @@ class TestDraft:
         assert junk.status_code == status.HTTP_400_BAD_REQUEST
         assert junk.json()["code"] == "invalid_revision"
 
+    def test_a_revision_too_long_to_be_a_number_is_refused_like_junk(
+        self, client
+    ):
+        response = put(client, body_of(("a", hero())), revision="9" * 5000)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "invalid_revision"
+
     @pytest.mark.parametrize("header", ['"1"', 'W/"1"', "1"])
     def test_every_spelling_of_the_etag_is_understood(self, client, header):
         put(client, body_of(("a", hero())))

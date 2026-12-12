@@ -24,6 +24,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from user.factories.account import UserAccountFactory
+from user.factories.subscription import SubscriptionTopicFactory
 from user.models.subscription import (
     CONFIRMATION_TTL,
     SubscriptionTopic,
@@ -37,7 +38,7 @@ pytestmark = pytest.mark.django_db
 
 EDGE_SECRET = "edge-shared-secret"
 CONSENT = "I want the store's newsletter. I can unsubscribe at any time."
-URL = "/api/v1/user/subscription/newsletter"
+URL = reverse("user-subscription-newsletter")
 
 Status = UserSubscription.SubscriptionStatus
 
@@ -775,11 +776,8 @@ class TestAnswerStatus:
 
 @pytest.fixture
 def weekly():
-    return SubscriptionTopic.objects.create(
-        slug="weekly",
-        name="Weekly",
-        category=SubscriptionTopic.TopicCategory.NEWSLETTER,
-        is_active=True,
+    return SubscriptionTopicFactory(
+        category=SubscriptionTopic.TopicCategory.NEWSLETTER, is_active=True
     )
 
 
@@ -823,13 +821,11 @@ class TestAFormThatNamesATopic:
     def test_one_it_may_not_subscribe_to_is_like_no_newsletter_at_all(
         self, client, topic, fields
     ):
-        other = SubscriptionTopic.objects.create(
-            slug="other",
-            name="Other",
+        other = SubscriptionTopicFactory(
             **{
                 "category": SubscriptionTopic.TopicCategory.NEWSLETTER,
                 **fields,
-            },
+            }
         )
 
         response = _post(client, topic=other.pk)
@@ -842,11 +838,17 @@ class TestAFormThatNamesATopic:
         assert UserSubscription.objects.count() == 0
 
     def test_an_unknown_one_is_like_no_newsletter_at_all(self, client, topic):
-        response = _post(client, topic=987654)
+        gone = SubscriptionTopicFactory(
+            category=SubscriptionTopic.TopicCategory.NEWSLETTER
+        )
+        gone_id = gone.pk
+        gone.delete()
+
+        response = _post(client, topic=gone_id)
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["code"] == "newsletter_unavailable"
-        assert client.get(URL, {"topic": "987654"}).json() == {
+        assert client.get(URL, {"topic": gone_id}).json() == {
             "available": False
         }
 
@@ -867,8 +869,18 @@ class TestAFormThatNamesATopic:
     ):
         assert client.get(URL, {"topic": ""}).json() == {"available": True}
 
+    def test_a_number_too_long_to_be_an_id_is_like_an_unknown_one(
+        self, client, topic
+    ):
+        assert client.get(URL, {"topic": "9" * 5000}).json() == {
+            "available": False
+        }
+
     def test_a_topic_that_is_no_number_is_refused(self, client, topic):
-        assert _post(client, topic="weekly").status_code == 400
+        assert (
+            _post(client, topic="weekly").status_code
+            == status.HTTP_400_BAD_REQUEST
+        )
         assert client.get(URL, {"topic": "weekly"}).json() == {
             "available": False
         }

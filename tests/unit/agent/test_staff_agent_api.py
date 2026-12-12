@@ -326,6 +326,14 @@ class StaffAgentAPITestCase(APITestCase):
             response = self.client.get(reverse(name), {"search": "²"})
             self.assertEqual(response.status_code, status.HTTP_200_OK, name)
 
+    def test_a_number_too_long_to_be_an_id_is_a_text_search(self) -> None:
+        staff = self._member(TenantMembershipRole.STAFF)
+        self._bearer(staff, ["admin:orders:read", "admin:catalog:read"])
+        for name in ("agent-staff-orders", "agent-staff-products"):
+            response = self.client.get(reverse(name), {"search": "9" * 5000})
+            self.assertEqual(response.status_code, status.HTTP_200_OK, name)
+            self.assertEqual(response.data, [], name)
+
     def test_listing_orders_costs_the_same_for_one_or_many(self) -> None:
         staff = self._member(TenantMembershipRole.STAFF)
         self._bearer(staff, ["admin:orders:read"])

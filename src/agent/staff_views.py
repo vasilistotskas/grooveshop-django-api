@@ -58,6 +58,7 @@ from agent.staff_serializers import (
 from agent.throttles import StaffAgentThrottle
 from contact.models import Contact
 from core.api.serializers import ErrorResponseSerializer
+from core.utils.ids import parse_id
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
 from order.reporting import profit, turnover
@@ -253,8 +254,8 @@ class StaffAgentOrdersView(StaffAgentAPIView):
                 | Q(first_name__icontains=search)
                 | Q(last_name__icontains=search)
             )
-            if search.isascii() and search.isdigit():
-                match |= Q(id=int(search))
+            if (record_id := parse_id(search)) is not None:
+                match |= Q(id=record_id)
             orders = orders.filter(match)
         rows = orders.order_by("-created_at")[: _limit(request)]
         return Response(
@@ -472,8 +473,8 @@ class StaffAgentProductsView(StaffAgentAPIView):
             match = Q(translations__name__icontains=search) | Q(
                 sku__icontains=search
             )
-            if search.isascii() and search.isdigit():
-                match |= Q(id=int(search))
+            if (record_id := parse_id(search)) is not None:
+                match |= Q(id=record_id)
             products = products.filter(match).distinct()
         if request.query_params.get("low_stock") in {"true", "1"}:
             products = products.by_stock_state(*RESTOCK_STATES).order_by(

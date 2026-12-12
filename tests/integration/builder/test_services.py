@@ -26,6 +26,7 @@ from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from tenant.models import Tenant
 from tests.utils.builder import document, hero, reviewed_now, section
+from user.factories.subscription import SubscriptionTopicFactory
 from user.models.subscription import SubscriptionTopic
 
 pytestmark = pytest.mark.django_db
@@ -680,10 +681,8 @@ class TestTopicReference:
         publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
 
     def test_a_newsletter_is_indexed(self, admin, catalogue, features_on):
-        topic = SubscriptionTopic.objects.create(
-            slug="weekly",
-            name="Weekly",
-            category=SubscriptionTopic.TopicCategory.NEWSLETTER,
+        topic = SubscriptionTopicFactory(
+            category=SubscriptionTopic.TopicCategory.NEWSLETTER
         )
 
         self.publish_naming(admin, topic.pk)
@@ -694,10 +693,8 @@ class TestTopicReference:
     def test_one_that_was_deleted_is_refused(
         self, admin, catalogue, features_on
     ):
-        topic = SubscriptionTopic.objects.create(
-            slug="weekly",
-            name="Weekly",
-            category=SubscriptionTopic.TopicCategory.NEWSLETTER,
+        topic = SubscriptionTopicFactory(
+            category=SubscriptionTopic.TopicCategory.NEWSLETTER
         )
         topic_id = topic.pk
         topic.delete()
@@ -718,13 +715,11 @@ class TestTopicReference:
     def test_one_the_form_may_not_subscribe_to_is_refused(
         self, admin, catalogue, features_on, fields
     ):
-        topic = SubscriptionTopic.objects.create(
-            slug="other",
-            name="Other",
+        topic = SubscriptionTopicFactory(
             **{
                 "category": SubscriptionTopic.TopicCategory.NEWSLETTER,
                 **fields,
-            },
+            }
         )
 
         with pytest.raises(DocumentInvalid) as caught:

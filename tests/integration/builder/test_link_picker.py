@@ -17,6 +17,7 @@ from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from tests.integration.builder.conftest import api_as
 from user.factories.account import UserAccountFactory
+from user.factories.subscription import SubscriptionTopicFactory
 from user.models.subscription import SubscriptionTopic
 
 pytestmark = pytest.mark.django_db
@@ -398,12 +399,12 @@ class TestLabelling:
 
 class TestATopic:
     def topic(self, slug="weekly", **fields):
-        topic = SubscriptionTopic.objects.create(
+        topic = SubscriptionTopicFactory(
             slug=slug,
-            category=fields.pop(
-                "category", SubscriptionTopic.TopicCategory.NEWSLETTER
-            ),
-            **fields,
+            **{
+                "category": SubscriptionTopic.TopicCategory.NEWSLETTER,
+                **fields,
+            },
         )
         return named(topic, el="Εβδομαδιαίο", en="Weekly")
 
@@ -413,6 +414,17 @@ class TestATopic:
         response = search(admin, q="εβδομ", kinds="topic", locale="el")
 
         assert found(response) == [("topic", topic.pk, "Εβδομαδιαίο")]
+
+    @pytest.mark.parametrize("kind", ["product", "topic"])
+    def test_a_number_too_long_to_be_an_id_finds_nothing(
+        self, admin, tenant, kind
+    ):
+        self.topic()
+
+        response = search(admin, q="9" * 5000, kinds=kind, locale="el")
+
+        assert response.status_code == status.HTTP_200_OK
+        assert found(response) == []
 
     def test_a_search_for_a_link_never_offers_one(self, admin, tenant):
         self.topic()

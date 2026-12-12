@@ -14,7 +14,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -46,10 +46,14 @@ from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import ViewCountThrottle
 from core.api.views import BaseModelViewSet
 from core.filters.camel_case_ordering import ActionOrdering
+from core.utils.ids import parse_count
 from core.utils.views import cache_methods
 from tenant.features import feature_gates
 from tenant.membership import is_store_staff
 from tenant.permissions import IsBlogEnabled
+
+#: How many days back ``trending`` looks when the request names none.
+TRENDING_DEFAULT_DAYS = 7
 
 serializers_config: SerializersConfig = {
     **crud_config(
@@ -136,7 +140,7 @@ serializers_config: SerializersConfig = {
                 location=OpenApiParameter.QUERY,
                 description="Number of days to look back for trending calculation",
                 required=False,
-                default=7,
+                default=TRENDING_DEFAULT_DAYS,
             ),
         ],
     ),
@@ -417,10 +421,26 @@ class BlogPostViewSet(BaseModelViewSet):
             queryset, request, serializer_class=response_serializer_class
         )
 
+    @staticmethod
+    def _trending_cutoff(request):
+        """How far back trending looks: ``days`` (a whole number of days, 7
+        when left out), as the date it reaches. A value that is no such number,
+        or reaches before the first date, is a 400 rather than a 500."""
+        raw = request.query_params.get("days")
+        days = TRENDING_DEFAULT_DAYS if raw is None else parse_count(raw)
+        if days is not None:
+            try:
+                return timezone.now() - timedelta(days=days)
+            except OverflowError:
+                pass
+        raise ValidationError(
+            {"days": _("Must be a whole number of days.")},
+            code="invalid_days",
+        )
+
     @action(detail=False, methods=["GET"])
     def trending(self, request):
-        days = int(request.query_params.get("days", 7))
-        cutoff_date = timezone.now() - timedelta(days=days)
+        cutoff_date = self._trending_cutoff(request)
 
         queryset = (
             self.get_queryset()

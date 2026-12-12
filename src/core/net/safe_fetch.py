@@ -343,7 +343,15 @@ def _get(
             headers={"Host": host_header},
             preload_content=False,
         )
-        response = conn.getresponse()
+        try:
+            response = conn.getresponse()
+        except ValueError as exc:
+            # ``http.client`` converts ``Content-Length`` with ``int()``,
+            # which refuses a number of more than 4300 digits: a length no
+            # cap can hold.
+            raise ResponseTooLargeError(
+                f"{hostname} declared a length too long to be a number"
+            ) from exc
         result = _read(response, parts, deadline, max_bytes)
         if watchdog.fired:
             raise FetchTimeoutError(f"{hostname} took over {TOTAL_TIMEOUT}s")

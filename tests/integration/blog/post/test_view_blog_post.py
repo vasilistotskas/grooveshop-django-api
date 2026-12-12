@@ -438,6 +438,17 @@ class BlogPostViewSetTestCase(TestURLFixerMixin, APITestCase):
         self.assertIn("results", response.data)
         self.assertIn("count", response.data)
 
+    def test_trending_action_refuses_a_days_that_is_no_whole_number(self):
+        url = reverse("blog-post-trending")
+        for days in ("abc", "-1", "1.5", "", "9" * 5000, str(10**12)):
+            with self.subTest(days=days):
+                response = self.client.get(url, {"days": days})
+
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST
+                )
+                self.assertIn("days", response.content.decode())
+
     def test_popular_action(self):
         url = reverse("blog-post-popular")
         response = self.client.get(url)

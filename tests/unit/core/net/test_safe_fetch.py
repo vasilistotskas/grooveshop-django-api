@@ -66,6 +66,13 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(200, b"image-bytes", {"Content-Type": "image/png"})
         elif self.path == "/declared-big":
             self._send(200, b"x" * 5_000)
+        elif self.path == "/declared-huge":
+            # A length no integer parse may be handed: past what Python
+            # converts from a string.
+            self.send_response(200)
+            self.send_header("Content-Length", "9" * 5_000)
+            self.send_header("Connection", "close")
+            self.end_headers()
         elif self.path == "/streamed-big":
             self.send_response(200)
             self.send_header("Connection", "close")
@@ -379,6 +386,13 @@ def test_a_body_that_declares_more_than_the_cap_is_refused(
 ):
     with pytest.raises(ResponseTooLargeError):
         safe_fetch(f"http://{HOST}/declared-big", max_bytes=MAX_BYTES)
+
+
+def test_a_length_too_long_to_be_a_number_is_a_body_over_the_cap(
+    server, dns, connections
+):
+    with pytest.raises(ResponseTooLargeError):
+        safe_fetch(f"http://{HOST}/declared-huge", max_bytes=MAX_BYTES)
 
 
 def test_a_body_streamed_past_the_cap_is_refused(server, dns, connections):

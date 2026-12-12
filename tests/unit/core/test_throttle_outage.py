@@ -56,6 +56,9 @@ FAIL_CLOSED = {
     "OrderLookupThrottle",
     "StaffLoginThrottle",
     "CartAgentTokenThrottle",
+    # An AI app's writes to a store (src/agent/actions/): the budget is
+    # what stops a looping app, so it is not waived while Redis is down.
+    "StaffAgentWriteThrottle",
 }
 FAIL_OPEN = {
     "UserOrIpRateThrottle",

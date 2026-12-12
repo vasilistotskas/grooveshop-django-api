@@ -42,7 +42,7 @@ from order.payments.payment_review import (
 )
 from order.payments.stripe_provider import StripePaymentProvider
 from order.tasks.email import alert_payment_without_order_task
-from order.webhooks.stripe import handle_stripe_payment_succeeded
+from order.webhooks.stripe.payments import handle_stripe_payment_succeeded
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory

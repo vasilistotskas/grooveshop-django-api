@@ -209,7 +209,9 @@ class TestTheGuardsSeeTheirTarget:
 #: error a shopper's client reads.
 UNCODED_RESPONSE_MODULES = frozenset(
     {
-        "src/order/webhooks/viva.py",
+        "src/order/webhooks/viva/disputes.py",
+        "src/order/webhooks/viva/endpoint.py",
+        "src/order/webhooks/viva/gift_cards.py",
         "src/shipping_boxnow/views/webhook.py",
         "src/core/middleware/allauth_ratelimit.py",
     }

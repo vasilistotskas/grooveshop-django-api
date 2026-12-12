@@ -18,7 +18,7 @@ from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment, AcsTrackingEvent
 from shipping_acs.services.order_status import AcsOrderStatus
 from tenant import celery as tenant_celery
-lazy from shipping_acs import tasks as acs_tasks
+lazy from shipping_acs.tasks import tracking as tracking_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -303,7 +303,7 @@ class AcsTracking:
         # runs under the per-tenant poll fanout, and an `on_commit` hook
         # fires after the request's schema context can unwind.
         tenant_celery.dispatch_on_commit(
-            acs_tasks.acs_send_arrival_notification,
+            tracking_tasks.acs_send_arrival_notification,
             [shipment_pk],
             then=_mark_notified,
         )

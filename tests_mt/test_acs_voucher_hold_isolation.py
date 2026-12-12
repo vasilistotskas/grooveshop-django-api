@@ -24,7 +24,7 @@ from shipping_acs.client import AcsClient
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment, AcsVoucherHold
-from shipping_acs.tasks import (
+from shipping_acs.tasks.vouchers import (
     create_acs_voucher_for_order,
     issue_held_acs_vouchers,
 )

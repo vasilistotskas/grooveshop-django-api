@@ -28,10 +28,11 @@ from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from product.models import Product, ProductReview
 from promotion.models.redemption import PromotionRedemption
-from shipping_acs import tasks as acs_tasks
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
+from shipping_acs.tasks import cod as acs_cod_tasks
+from shipping_acs.tasks import tracking as acs_tracking_tasks
 from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment
@@ -281,10 +282,10 @@ class TestDemoShipmentsAreNeverSwept:
         with (
             mock.patch("shipping_acs.config.is_configured", return_value=True),
             mock.patch.object(
-                acs_tasks.poll_acs_tracking_one, "apply_async"
+                acs_tracking_tasks.poll_acs_tracking_one, "apply_async"
             ) as one,
         ):
-            acs_tasks.poll_acs_tracking_batch()
+            acs_tracking_tasks.poll_acs_tracking_batch()
 
         assert [c.kwargs["args"] for c in one.call_args_list] == [[real.pk]]
 
@@ -312,7 +313,7 @@ class TestDemoShipmentsAreNeverSwept:
         long_ago = timezone.now() - timedelta(days=30)
         AcsShipment.objects.update(last_event_at=long_ago)
 
-        acs_tasks.check_stale_acs_shipments()
+        acs_tracking_tasks.check_stale_acs_shipments()
 
         flagged = set(
             AcsShipment.objects.filter(stale_alert_sent=True).values_list(
@@ -340,7 +341,7 @@ class TestDemoShipmentsAreNeverSwept:
             delivery_date=long_ago,
         )
 
-        rows = acs_tasks._unremitted_cod_rows(older_than_days=1)
+        rows = acs_cod_tasks._unremitted_cod_rows(older_than_days=1)
 
         assert [row["voucher_no"] for row in rows] == [real.voucher_no]
 
@@ -348,7 +349,7 @@ class TestDemoShipmentsAreNeverSwept:
         AcsShipment.objects.update(label_printed_at=None)
         real = AcsShipmentFactory(with_voucher=True)
 
-        rows = acs_tasks._unprinted_rows()
+        rows = acs_cod_tasks.unprinted_rows()
 
         assert [row["voucher_no"] for row in rows] == [real.voucher_no]
 

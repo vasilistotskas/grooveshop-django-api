@@ -58,7 +58,7 @@ from product.factories.product import ProductFactory
 from region.models import Region
 from shipping.models import ShippingProvider
 from shipping_acs.factories import AcsShipmentFactory
-from shipping_acs.tasks import acs_send_arrival_notification
+from shipping_acs.tasks.tracking import acs_send_arrival_notification
 from shipping_boxnow.factories import (
     BoxNowLockerFactory,
     BoxNowParcelEventFactory,

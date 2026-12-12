@@ -68,7 +68,9 @@ def test_a_tracking_poll_is_queued_only_by_the_confirmed_post(client):
         "admin:shipping_acs_acsshipment_repoll_tracking", args=[shipment.pk]
     )
 
-    with patch("shipping_acs.tasks.poll_acs_tracking_one.delay") as poll:
+    with patch(
+        "shipping_acs.tasks.tracking.poll_acs_tracking_one.delay"
+    ) as poll:
         assert client.get(url).status_code == 200
         poll.assert_not_called()
 

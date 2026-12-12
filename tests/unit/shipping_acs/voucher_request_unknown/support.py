@@ -20,7 +20,7 @@ from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment, AcsVoucherHold
 from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.minting import AcsVoucherMinting
-from shipping_acs.tasks import create_acs_voucher_for_order
+from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
 from tests.utils.orders import courier_cash_order
 
 DELETE_NOTE = "Not ours: made in the ACS portal for a return."

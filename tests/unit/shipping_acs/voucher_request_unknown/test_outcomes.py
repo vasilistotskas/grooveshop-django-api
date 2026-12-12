@@ -15,7 +15,7 @@ from devtools.anonymise import rules
 from devtools.anonymise.redaction import key_kind
 from order.models.history import OrderHistory
 from shipping_acs import voucher_hold
-from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
     AcsAPIError,
@@ -29,7 +29,7 @@ from shipping_acs.models import AcsShipment, AcsVoucherHold
 from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.minting import AcsVoucherMinting
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
-from shipping_acs.tasks import create_acs_voucher_for_order
+from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
 from tests.unit.shipping_acs.voucher_request_unknown import support
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -54,7 +54,7 @@ class TestTheTracedSequence:
         )
         with (
             patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ) as dispatched,
             patch("django.contrib.messages.error") as refused,
         ):
@@ -239,7 +239,7 @@ class TestTypedNotesReachStagingReplaced:
             )
         else:
             with patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ):
                 AcsMintClaims.request_voucher_again(
                     shipment, user=None, note=self.TYPED
@@ -337,7 +337,7 @@ class TestTwoLostAnswersWithTheHoldInForce:
         }
         AcsVoucherRepairs.adopt_voucher(first, support.V1, user=None)
         with patch(
-            "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+            "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
         ):
             AcsMintClaims.request_voucher_again(
                 second, user=None, note="Checked the ACS portal: none."
@@ -366,7 +366,7 @@ class TestRequestAgain:
         shipment = support.unknown_shipment(acs)
 
         with patch(
-            "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+            "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
         ) as dispatched:
             AcsMintClaims.request_voucher_again(
                 shipment, user=None, note="Checked the ACS portal: none."

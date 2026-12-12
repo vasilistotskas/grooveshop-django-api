@@ -156,7 +156,7 @@ class TestALateAnswerAfterStaffResolvedTheCheck:
     @staticmethod
     def _request_again(shipment):
         with patch(
-            "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+            "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
         ):
             AcsMintClaims.request_voucher_again(
                 shipment, user=None, note="Nothing in the ACS portal."
@@ -394,7 +394,7 @@ class TestTheUnknownStateBelongsToARequest:
         shipment = support.unknown_shipment(acs)
         if resolve == "request_again":
             with patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ):
                 AcsMintClaims.request_voucher_again(
                     shipment, user=None, note="x"

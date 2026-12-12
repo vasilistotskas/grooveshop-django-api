@@ -21,7 +21,7 @@ from django.utils.module_loading import autodiscover_modules
 from kombu.serialization import dumps
 
 from core import celery_app
-from shipping_acs import tasks as acs_tasks
+from shipping_acs.tasks import fanout as acs_fanout
 from tenant import tasks as tenant_tasks
 from tenant.celery import run_for_all_tenants
 from tenant.enum import SuspendedReason
@@ -333,8 +333,8 @@ class TestFanoutTaskWrappers:
     @pytest.mark.django_db
     def test_fanout_check_stale_acs_shipments(self):
 
-        with patch("shipping_acs.tasks.run_for_all_tenants") as run:
-            acs_tasks.fanout_check_stale_acs_shipments()
+        with patch("shipping_acs.tasks.fanout.run_for_all_tenants") as run:
+            acs_fanout.fanout_check_stale_acs_shipments()
 
         run.assert_called_once_with(
             "shipping_acs.tasks.check_stale_acs_shipments"

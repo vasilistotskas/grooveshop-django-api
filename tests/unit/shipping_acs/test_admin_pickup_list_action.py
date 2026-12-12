@@ -20,7 +20,7 @@ from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 
-from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.exceptions import AcsAPIError, AcsError
 from shipping_acs.factories import AcsPickupListFactory
 from shipping_acs.models import AcsShipment

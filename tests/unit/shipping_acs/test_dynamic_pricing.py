@@ -31,7 +31,7 @@ from extra_settings.models import Setting
 
 from shipping.interfaces import get_provider
 from shipping_acs import config as acs_config
-from shipping_acs.carrier import AcsCarrier
+from shipping_acs import live_quote
 from shipping_acs.exceptions import AcsAPIError
 from shipping_acs.services.common import kg_from_grams
 
@@ -145,7 +145,7 @@ def test_quote_is_cached_per_country_region(
       ``--dist loadfile`` comment in ``pyproject.toml`` describes.
 
     Patches ``django.core.cache.cache`` directly because
-    ``shipping_acs.carrier`` lazy-imports it inside ``_fetch_live_quote``;
+    ``shipping_acs.live_quote`` lazy-imports it inside ``_fetch_live_quote``;
     re-binding the module attribute catches both the first and second
     lookups.
     """
@@ -251,7 +251,7 @@ def test_bucket_weight_grams_matches_acs_brackets(
     by-one errors show up as upstream cache thrashing or undercharging.
     """
 
-    assert AcsCarrier._bucket_weight_grams(weight_grams) == expected_bucket
+    assert live_quote._bucket_weight_grams(weight_grams) == expected_bucket
 
 
 def test_live_quote_forwards_bucketed_weight_to_acs(

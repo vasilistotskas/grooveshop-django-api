@@ -55,10 +55,8 @@ from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.services.cod import AcsCod
 from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.unrecognised import AcsUnrecognisedVouchers
-from shipping_acs.tasks import (
-    alert_unremitted_cod_payouts,
-    check_stale_acs_shipments,
-)
+from shipping_acs.tasks.cod import alert_unremitted_cod_payouts
+from shipping_acs.tasks.tracking import check_stale_acs_shipments
 from tenant import features
 from tenant.enum import TenantMembershipRole
 from tests.utils.builder import FakeCatalogue, document, hero, reviewed_now

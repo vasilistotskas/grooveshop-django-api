@@ -38,11 +38,11 @@ from shipping_acs.models import (
     AcsUnrecognisedVoucher,
     AcsVoucherHold,
 )
-from shipping_acs.tasks import (
+from shipping_acs.tasks.cod import (
     _unremitted_cod_rows,
     alert_unremitted_cod_payouts,
-    check_stale_acs_shipments,
 )
+from shipping_acs.tasks.tracking import check_stale_acs_shipments
 from tests.utils.orders import courier_cash_order
 from tests.utils.staff import stamp_platform_identity
 from user.factories.account import UserAccountFactory

@@ -23,7 +23,7 @@ from django.utils import timezone
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from shipping_acs.factories import AcsShipmentFactory
-from shipping_acs.tasks import poll_acs_tracking_batch
+from shipping_acs.tasks.tracking import poll_acs_tracking_batch
 
 pytestmark = pytest.mark.django_db
 
@@ -35,7 +35,7 @@ def test_batch_skips_when_lock_held(acs_configured_tenant):
     with (
         patch("django.core.cache.cache.add", return_value=False) as mock_add,
         patch(
-            "shipping_acs.tasks.poll_acs_tracking_one.apply_async",
+            "shipping_acs.tasks.tracking.poll_acs_tracking_one.apply_async",
             return_value=None,
         ) as mock_dispatch,
     ):
@@ -54,7 +54,7 @@ def test_batch_releases_lock_after_success(acs_configured_tenant):
         patch("django.core.cache.cache.add", return_value=True),
         patch("django.core.cache.cache.delete") as mock_delete,
         patch(
-            "shipping_acs.tasks.poll_acs_tracking_one.apply_async",
+            "shipping_acs.tasks.tracking.poll_acs_tracking_one.apply_async",
             return_value=None,
         ),
     ):
@@ -70,7 +70,7 @@ def _dispatched_in_order():
         patch("django.core.cache.cache.add", return_value=True),
         patch("django.core.cache.cache.delete"),
         patch(
-            "shipping_acs.tasks.poll_acs_tracking_one.apply_async",
+            "shipping_acs.tasks.tracking.poll_acs_tracking_one.apply_async",
             return_value=None,
         ) as mock_dispatch,
     ):

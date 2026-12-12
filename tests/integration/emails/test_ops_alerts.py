@@ -40,10 +40,8 @@ from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.services.cod import AcsCod
-from shipping_acs.tasks import (
-    alert_unremitted_cod_payouts,
-    check_stale_acs_shipments,
-)
+from shipping_acs.tasks.cod import alert_unremitted_cod_payouts
+from shipping_acs.tasks.tracking import check_stale_acs_shipments
 from tests.utils.staff import store_staff
 
 pytestmark = [

@@ -31,7 +31,7 @@ from shipping_acs.models import AcsShipment
 from shipping_acs.services.common import mint_claim_age, stale_claim_message
 from tenant import celery as tenant_celery
 from tenant.staff_actors import staff_id
-lazy from shipping_acs import tasks as acs_tasks
+lazy from shipping_acs.tasks import vouchers as voucher_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -584,7 +584,7 @@ class AcsMintClaims:
                 ),
             )
             tenant_celery.dispatch_on_commit(
-                acs_tasks.create_acs_voucher_for_order, [fresh.order_id]
+                voucher_tasks.create_acs_voucher_for_order, [fresh.order_id]
             )
         logger.info(
             "request_voucher_again: shipment=%s order=%s by staff=%s",

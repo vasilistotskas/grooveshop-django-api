@@ -1,83 +1,57 @@
-"""Django admin for ACS shipping models — uses unfold for theming.
-
-Mirrors :mod:`shipping_boxnow.admin` so support flows are consistent
-across providers.
-"""
+"""The ACS shipment admin: its inlines, actions and the voucher-check message."""
 
 from __future__ import annotations
 
-import logging
-
-from django import forms
+from django import urls
 from django.contrib import admin, messages
 from django.http import HttpRequest, HttpResponse
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import StackedInline, TabularInline
 from unfold.contrib.filters.admin import (
-    DropdownFilter,
-    RangeDateFilter,
     RangeDateTimeFilter,
 )
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action
 from unfold.enums import ActionVariant
-from unfold.forms import BaseDialogForm
-from unfold.widgets import (
-    UnfoldAdminTextareaWidget,
-    UnfoldAdminTextInputWidget,
-)
 
 from admin.base import BaseModelAdmin
 from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
-from admin.mixins import IsSuperuserOnlyModelAdmin
 from admin.responses import hx_redirect
 from order.models.order import Order
-from shipping_acs import tasks as acs_tasks
 from shipping_acs import voucher_hold
+from shipping_acs.admin.filters import LabelPrintedFilter, NeedsAttentionFilter
+from shipping_acs.admin.forms import (
+    AdoptVoucherForm,
+    CancelVoucherForm,
+    CodReceivedOutsideAcsForm,
+    RequestVoucherAgainForm,
+)
 from shipping_acs.attention import (
     needs_no_voucher,
-    stale_shipment_q,
-    unattributed_payout_q,
-    unremitted_cod_shipments,
-    unresolved_unrecognised_voucher_q,
-    voucher_hold_in_force_q,
-    voucher_request_held_q,
     voucher_request_unknown,
-    voucher_request_unknown_q,
-    voucher_requests_held,
 )
 from shipping_acs.diagnostics import shipment_timeline
 from shipping_acs.enum.shipment_state import TERMINAL_STATES, AcsShipmentState
 from shipping_acs.exceptions import (
     AcsCodSettlementError,
     AcsError,
-    AcsPayoutReconciliationError,
     AcsVoucherRequestUnknownError,
 )
 from shipping_acs.models import (
-    AcsApiCall,
-    AcsCodPayout,
-    AcsPickupList,
-    AcsPickupListRun,
     AcsShipment,
-    AcsStation,
     AcsTrackingEvent,
-    AcsUnrecognisedVoucher,
-    AcsVoucherHold,
 )
 from shipping_acs.services.cod import AcsCod
 from shipping_acs.services.documents import AcsDocuments
 from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.pickup_lists import AcsPickupLists
-from shipping_acs.services.unrecognised import AcsUnrecognisedVouchers
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
-from tenant.celery import dispatch_on_commit
-
-logger = logging.getLogger(__name__)
+from shipping_acs.tasks import tracking as tracking_tasks
+from shipping_acs.tasks import vouchers as voucher_tasks
+from tenant import celery as tenant_celery
 
 
 def voucher_check_message(shipment: AcsShipment) -> str:
@@ -100,7 +74,7 @@ def voucher_check_message(shipment: AcsShipment) -> str:
     return str(message % {"order": shipment.order_id})
 
 
-def _back_to_changelist(model_admin):
+def back_to_changelist(model_admin):
     """Return the response every URL-backed unfold action owes Django.
 
     ``actions_row``, ``actions_list`` and ``actions_detail`` are
@@ -116,91 +90,13 @@ def _back_to_changelist(model_admin):
     """
     opts = model_admin.model._meta
     return hx_redirect(
-        reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist")
+        urls.reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist")
     )
 
 
-def _local_time(moment) -> str:
+def local_time(moment) -> str:
     """``moment`` in the store's time zone, as the admin writes dates."""
     return date_format(timezone.localtime(moment), "SHORT_DATETIME_FORMAT")
-
-
-class CodReceivedOutsideAcsForm(BaseDialogForm):
-    note = forms.CharField(
-        label=_("Note"),
-        widget=UnfoldAdminTextareaWidget(attrs={"rows": 3}),
-        help_text=_(
-            "How the money arrived (bank transfer reference, hand "
-            "delivery, ...). Recorded on the shipment's audit trail."
-        ),
-    )
-
-
-class CancelVoucherForm(BaseDialogForm):
-    reason = forms.CharField(
-        label=_("Reason"),
-        required=False,
-        widget=UnfoldAdminTextareaWidget(attrs={"rows": 3}),
-        help_text=_(
-            "Why the voucher is cancelled (for example a corrected "
-            "address). Kept on the shipment."
-        ),
-    )
-
-
-class AdoptVoucherForm(BaseDialogForm):
-    voucher_no = forms.CharField(
-        label=_("Voucher number"),
-        max_length=20,
-        widget=UnfoldAdminTextInputWidget(),
-        help_text=_("The voucher number as the ACS portal shows it."),
-    )
-    confirmed_by_hand = forms.CharField(
-        label=_("Confirmed by hand"),
-        required=False,
-        widget=UnfoldAdminTextareaWidget(attrs={"rows": 3}),
-        help_text=_(
-            "Only when ACS spells the recipient differently from the voucher "
-            "request: how you confirmed in the ACS portal that this is the "
-            "order's parcel. Kept on the order."
-        ),
-    )
-
-
-class RequestVoucherAgainForm(BaseDialogForm):
-    note = forms.CharField(
-        label=_("How you checked"),
-        widget=UnfoldAdminTextareaWidget(attrs={"rows": 3}),
-        help_text=_(
-            "Where you looked for a voucher of this order at ACS. Kept on "
-            "the order."
-        ),
-    )
-
-
-class ResolveUnrecognisedVoucherForm(BaseDialogForm):
-    note = forms.CharField(
-        label=_("Note"),
-        widget=UnfoldAdminTextareaWidget(attrs={"rows": 3}),
-        help_text=_(
-            "What the voucher is (made in the ACS portal, handled at an "
-            "ACS store, ...). Kept on the voucher."
-        ),
-    )
-
-
-class ReconcilePayoutForm(BaseDialogForm):
-    note = forms.CharField(
-        label=_("Note"),
-        widget=UnfoldAdminTextareaWidget(attrs={"rows": 3}),
-        help_text=_(
-            "How the payout was accounted for (the off-system sale, the "
-            "invoice, the line of the ACS report). Kept on the payout."
-        ),
-    )
-
-
-# ── Inlines ────────────────────────────────────────────────────────────────
 
 
 class AcsTrackingEventInline(TabularInline):
@@ -302,106 +198,6 @@ class AcsShipmentOrderInline(StackedInline):
         # Created at order-creation time by CheckoutService — never spawn
         # one manually from the Order page.
         return False
-
-
-# ── Filters ────────────────────────────────────────────────────────────────
-
-
-class LabelPrintedFilter(DropdownFilter):
-    """ "Not printed" is the pre-flight view for the 16:30 manifest run:
-    ACS rejects a pickup list that contains any unprinted voucher, so
-    this is where you find them first."""
-
-    title = _("Label")
-    parameter_name = "label_printed"
-
-    def lookups(self, request, model_admin):
-        return [("yes", _("Printed")), ("no", _("Not printed"))]
-
-    def queryset(self, request, queryset):
-        match self.value():
-            case "yes":
-                return queryset.filter(label_printed_at__isnull=False)
-            case "no":
-                return queryset.filter(label_printed_at__isnull=True)
-            case _:
-                return queryset
-
-
-class NeedsAttentionFilter(DropdownFilter):
-    """The parcels the alert emails and the dashboard's "Needs attention"
-    counters are about, by the same rules
-    (:mod:`shipping_acs.attention`)."""
-
-    title = _("Needs attention")
-    parameter_name = "attention"
-
-    def lookups(self, request, model_admin):
-        return [
-            ("stale", _("Stale: no tracking movement or never created")),
-            (
-                "voucher_unknown",
-                _("Voucher request with an unknown outcome"),
-            ),
-            (
-                "voucher_held",
-                _("Voucher request held while ACS is failing"),
-            ),
-            ("unremitted_cod", _("Delivered COD never paid out by ACS")),
-        ]
-
-    def queryset(self, request, queryset):
-        match self.value():
-            case "stale":
-                return queryset.filter(stale_shipment_q())
-            case "voucher_unknown":
-                return queryset.filter(voucher_request_unknown_q())
-            case "voucher_held":
-                return queryset.filter(voucher_request_held_q())
-            case "unremitted_cod":
-                return queryset.filter(
-                    pk__in=unremitted_cod_shipments().values("pk")
-                )
-            case _:
-                return queryset
-
-
-class UnattributedPayoutFilter(DropdownFilter):
-    """Payouts that tie to none of the store's shipments and that nobody
-    has reconciled: exactly what the dashboard counter counts."""
-
-    title = _("Shipment")
-    parameter_name = "unattributed"
-
-    def lookups(self, request, model_admin):
-        return [("yes", _("Matches no shipment, not reconciled"))]
-
-    def queryset(self, request, queryset):
-        if self.value() == "yes":
-            return queryset.filter(unattributed_payout_q())
-        return queryset
-
-
-class ReconciledPayoutFilter(DropdownFilter):
-    """Whether staff have reconciled the payout."""
-
-    title = _("Reconciliation")
-    parameter_name = "reconciled"
-
-    def lookups(self, request, model_admin):
-        return [("yes", _("Reconciled")), ("no", _("Not reconciled"))]
-
-    def queryset(self, request, queryset):
-        match self.value():
-            case "yes":
-                return queryset.filter(reconciled_at__isnull=False)
-            case "no":
-                return queryset.filter(reconciled_at__isnull=True)
-            case _:
-                return queryset
-
-
-# ── Admins ─────────────────────────────────────────────────────────────────
 
 
 @admin.register(AcsShipment)
@@ -634,7 +430,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
 
         count = 0
         for shipment_id in queryset.values_list("id", flat=True):
-            acs_tasks.poll_acs_tracking_one.delay(int(shipment_id))
+            tracking_tasks.poll_acs_tracking_one.delay(int(shipment_id))
             count += 1
         self.message_user(
             request,
@@ -726,7 +522,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
         the missing label clears it in seconds — this is the button that
         turns that into a same-day fix instead of a wait until tomorrow.
         """
-        changelist = _back_to_changelist(self)
+        changelist = back_to_changelist(self)
         try:
             pickup_list = AcsPickupLists.issue_daily_pickup_list(
                 issued_by_id=request.user.id
@@ -776,11 +572,11 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def repoll_tracking(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        acs_tasks.poll_acs_tracking_one.delay(
+        tracking_tasks.poll_acs_tracking_one.delay(
             AcsShipment.objects.get(pk=object_id).pk
         )
         messages.info(request, _("Tracking poll dispatched."))
-        return _back_to_changelist(self)
+        return back_to_changelist(self)
 
     @action(
         description=_("Record COD received outside ACS"),
@@ -820,7 +616,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
             )
         return HttpResponse(
             headers={
-                "HX-Redirect": reverse(
+                "HX-Redirect": urls.reverse(
                     "admin:shipping_acs_acsshipment_change",
                     args=[object_id],
                 ),
@@ -870,7 +666,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
                 )
         return HttpResponse(
             headers={
-                "HX-Redirect": reverse(
+                "HX-Redirect": urls.reverse(
                     "admin:shipping_acs_acsshipment_change",
                     args=[object_id],
                 ),
@@ -881,7 +677,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
     def _back_to_shipment(object_id) -> HttpResponse:
         return HttpResponse(
             headers={
-                "HX-Redirect": reverse(
+                "HX-Redirect": urls.reverse(
                     "admin:shipping_acs_acsshipment_change",
                     args=[object_id],
                 ),
@@ -1059,7 +855,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
             shipment = AcsShipment.objects.get(pk=object_id)
         except AcsShipment.DoesNotExist:
             messages.error(request, _("Shipment not found."))
-            return _back_to_changelist(self)
+            return back_to_changelist(self)
 
         # The mint itself refuses an order that ships nothing
         # (``ShipmentNotNeededError``) and an unpaid online order
@@ -1077,7 +873,7 @@ class AcsShipmentAdmin(BaseModelAdmin):
                 )
                 % {"order": shipment.order_id},
             )
-            return _back_to_changelist(self)
+            return back_to_changelist(self)
         if shipment.order.awaits_online_payment:
             messages.error(
                 request,
@@ -1088,13 +884,13 @@ class AcsShipmentAdmin(BaseModelAdmin):
                 )
                 % {"order": shipment.order_id},
             )
-            return _back_to_changelist(self)
+            return back_to_changelist(self)
 
         # The mint refuses it too (``AcsVoucherRequestUnknownError``), but
         # in a Celery task whose refusal never reaches this page.
         if voucher_request_unknown(shipment):
             messages.error(request, voucher_check_message(shipment))
-            return _back_to_changelist(self)
+            return back_to_changelist(self)
 
         # A CANCELED shipment keeps its (now-deleted) voucher_no, which
         # makes the mint task short-circuit and return the dead voucher.
@@ -1108,14 +904,14 @@ class AcsShipmentAdmin(BaseModelAdmin):
                 # recorded it and reset nothing: nothing is queued.
                 shipment.refresh_from_db()
                 messages.error(request, voucher_check_message(shipment))
-                return _back_to_changelist(self)
+                return back_to_changelist(self)
             except Exception as exc:
                 messages.error(
                     request,
                     _("Cannot reset shipment for re-mint: %(err)s")
                     % {"err": str(exc)},
                 )
-                return _back_to_changelist(self)
+                return back_to_changelist(self)
             messages.info(
                 request,
                 _("Cancelled shipment reset — minting a fresh voucher."),
@@ -1130,8 +926,8 @@ class AcsShipmentAdmin(BaseModelAdmin):
         # the task reaches its slot; either way the request is sent by
         # itself, now or once ACS answers again.
         hold = voucher_hold.holding()
-        dispatch_on_commit(
-            acs_tasks.create_acs_voucher_for_order, [shipment.order_id]
+        tenant_celery.dispatch_on_commit(
+            voucher_tasks.create_acs_voucher_for_order, [shipment.order_id]
         )
         if hold is not None:
             messages.warning(
@@ -1141,610 +937,8 @@ class AcsShipmentAdmin(BaseModelAdmin):
                     "ACS is failing. This one is sent automatically once ACS "
                     "answers again."
                 )
-                % {"since": _local_time(hold.started_at)},
+                % {"since": local_time(hold.started_at)},
             )
         else:
             messages.info(request, _("Voucher creation task dispatched."))
-        return _back_to_changelist(self)
-
-
-@admin.register(AcsStation)
-class AcsStationAdmin(BaseModelAdmin):
-    list_display = (
-        "external_id",
-        "name",
-        "shop_kind",
-        "city",
-        "postal_code",
-        "country_code",
-        "is_active",
-    )
-    list_filter = ("shop_kind", "country_code", "is_active")
-    search_fields = ("external_id", "name", "city", "postal_code")
-    readonly_fields = ("last_synced_at", "created_at", "updated_at")
-
-
-@admin.register(AcsPickupList)
-class AcsPickupListAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
-    staff_actor_fields = ("issued_by",)
-    list_display = (
-        "pickup_list_no",
-        "issued_at",
-        "voucher_count",
-        "issued_by",
-    )
-    date_hierarchy = "created_at"
-    search_fields = ("pickup_list_no",)
-    readonly_fields = (
-        "pickup_list_no",
-        "issued_at",
-        "issued_by",
-        "billing_code",
-        "voucher_count",
-        "metadata",
-        "created_at",
-        "updated_at",
-    )
-    # Shown read-only as ``issued_by``.
-    exclude = ("issued_by_id",)
-
-
-@admin.register(AcsPickupListRun)
-class AcsPickupListRunAdmin(BaseModelAdmin):
-    """Every attempt to issue a pickup list and how it ended.
-
-    Readable by the store staff who press "Issue ACS pickup list now":
-    the rows hold voucher numbers and ACS's message, nothing personal.
-    """
-
-    staff_actor_fields = ("issued_by",)
-    list_display = (
-        "pickup_date",
-        "started_at",
-        "outcome",
-        "candidate_count",
-        "pickup_list",
-        "issued_by",
-    )
-    date_hierarchy = "pickup_date"
-    list_filter = ("outcome", ("pickup_date", RangeDateFilter))
-    search_fields = (
-        "pickup_list__pickup_list_no",
-        "acs_message",
-        "error_message",
-    )
-    list_select_related = ("pickup_list",)
-    readonly_fields = (
-        "pickup_date",
-        "started_at",
-        "outcome",
-        "candidate_vouchers",
-        "unprinted_vouchers_acs",
-        "unprinted_vouchers_local",
-        "acs_message",
-        "error_message",
-        "pickup_list",
-        "issued_by",
-        "created_at",
-        "updated_at",
-    )
-    exclude = ("issued_by_id",)
-
-    @admin.display(description=_("Candidates"))
-    def candidate_count(self, obj: AcsPickupListRun) -> int:
-        return len(obj.candidate_vouchers or [])
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
-class UnrecognisedVoucherResolvedFilter(DropdownFilter):
-    """Open vouchers are what the dashboard counter counts, by the same
-    ``Q`` (:func:`shipping_acs.attention.unresolved_unrecognised_voucher_q`)."""
-
-    title = _("Resolution")
-    parameter_name = "resolved"
-
-    def lookups(self, request, model_admin):
-        return [("no", _("Not resolved")), ("yes", _("Resolved"))]
-
-    def queryset(self, request, queryset):
-        match self.value():
-            case "no":
-                return queryset.filter(unresolved_unrecognised_voucher_q())
-            case "yes":
-                return queryset.exclude(unresolved_unrecognised_voucher_q())
-            case _:
-                return queryset
-
-
-@admin.register(AcsUnrecognisedVoucher)
-class AcsUnrecognisedVoucherAdmin(BaseModelAdmin):
-    """Vouchers ACS named on a refused pickup list that match no shipment.
-
-    Readable by the store staff who work the ACS shipments: the rows hold
-    voucher numbers and staff notes. A voucher is adopted from the
-    shipment it belongs to ("Adopt ACS voucher"), deleted at ACS while it
-    is on no pickup list, or marked as checked.
-    """
-
-    staff_actor_fields = ("resolved_by",)
-    list_display = (
-        "voucher_no",
-        "source",
-        "pickup_date",
-        "first_seen_at",
-        "last_seen_at",
-        "resolution",
-        "resolved_at",
-    )
-    list_filter = (UnrecognisedVoucherResolvedFilter, "source", "resolution")
-    search_fields = ("voucher_no",)
-    readonly_fields = (
-        "voucher_no",
-        "source",
-        "duplicate_of",
-        "pickup_date",
-        "first_seen_at",
-        "last_seen_at",
-        "resolution",
-        "resolved_at",
-        "resolved_by",
-        "resolution_note",
-        "shipment",
-        "created_at",
-        "updated_at",
-    )
-    exclude = ("resolved_by_id",)
-    actions_detail = ["delete_at_acs", "mark_checked"]
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    def has_delete_at_acs_permission(self, request, object_id=None) -> bool:
-        """Deleting at ACS cannot be undone, so it asks what a deletion
-        asks: the role's ``delete`` on these rows, besides ``change`` for
-        resolving the row here. Read from the backend, not through
-        ``has_delete_permission``, which refuses everyone because a row
-        is resolved, never removed."""
-        return self.has_change_permission(request) and request.user.has_perm(
-            "shipping_acs.delete_acsunrecognisedvoucher"
-        )
-
-    @staticmethod
-    def _back_to_voucher(object_id) -> HttpResponse:
-        return HttpResponse(
-            headers={
-                "HX-Redirect": reverse(
-                    "admin:shipping_acs_acsunrecognisedvoucher_change",
-                    args=[object_id],
-                ),
-            }
-        )
-
-    @action(
-        description=_("Delete at ACS"),
-        permissions=["delete_at_acs"],
-        icon="delete",
-        variant=ActionVariant.DANGER,
-        dialog=ActionDialog(
-            title=_("Delete this voucher at ACS"),
-            description=_(
-                "Deletes the voucher at ACS. ACS allows it only while the "
-                "voucher is on no pickup list. It is refused while an order "
-                "waits for a voucher whose request had an unknown outcome, "
-                "because this may be that order's voucher."
-            ),
-            form_class=ResolveUnrecognisedVoucherForm,
-        ),
-    )
-    def delete_at_acs(
-        self, request: HttpRequest, form, object_id=None, **kwargs
-    ) -> HttpResponse:
-        row = AcsUnrecognisedVoucher.objects.get(pk=object_id)
-        try:
-            AcsUnrecognisedVouchers.delete_unrecognised_voucher(
-                row, user=request.user, note=form.cleaned_data["note"]
-            )
-        except AcsError as exc:
-            self.message_user(request, str(exc), messages.ERROR)
-        else:
-            self.message_user(
-                request,
-                _("Voucher %(voucher)s was deleted at ACS.")
-                % {"voucher": row.voucher_no},
-                messages.SUCCESS,
-            )
-        return self._back_to_voucher(object_id)
-
-    @action(
-        description=_("Mark as checked"),
-        permissions=["change"],
-        icon="task_alt",
-        dialog=ActionDialog(
-            title=_("Mark this voucher as checked"),
-            description=_(
-                "Use it when you know the voucher (made in the ACS portal, "
-                "handled at an ACS store). It stops being counted; nothing "
-                "is sent to ACS."
-            ),
-            form_class=ResolveUnrecognisedVoucherForm,
-        ),
-    )
-    def mark_checked(
-        self, request: HttpRequest, form, object_id=None, **kwargs
-    ) -> HttpResponse:
-        row = AcsUnrecognisedVoucher.objects.get(pk=object_id)
-        try:
-            AcsUnrecognisedVouchers.mark_unrecognised_voucher_checked(
-                row, user=request.user, note=form.cleaned_data["note"]
-            )
-        except AcsError as exc:
-            self.message_user(request, str(exc), messages.ERROR)
-        else:
-            self.message_user(
-                request,
-                _("Voucher %(voucher)s marked as checked.")
-                % {"voucher": row.voucher_no},
-                messages.SUCCESS,
-            )
-        return self._back_to_voucher(object_id)
-
-
-class VoucherHoldInForceFilter(DropdownFilter):
-    """The hold in force is what the dashboard row counts, by the same
-    ``Q`` (:func:`shipping_acs.attention.voucher_hold_in_force_q`)."""
-
-    title = _("In force")
-    parameter_name = "in_force"
-
-    def lookups(self, request, model_admin):
-        return [("yes", _("In force")), ("no", _("Ended"))]
-
-    def queryset(self, request, queryset):
-        match self.value():
-            case "yes":
-                return queryset.filter(voucher_hold_in_force_q())
-            case "no":
-                return queryset.exclude(voucher_hold_in_force_q())
-            case _:
-                return queryset
-
-
-@admin.register(AcsVoucherHold)
-class AcsVoucherHoldAdmin(BaseModelAdmin):
-    """The spans in which the store's voucher requests waited for ACS.
-
-    A record, never edited: a hold begins with a voucher request whose
-    answer was lost and ends when ACS answers one again
-    (:mod:`shipping_acs.voucher_hold`). The one thing staff do here is
-    say that ACS answers again, which sends one request at once instead
-    of after the wait.
-    """
-
-    list_display = (
-        "started_at",
-        "ended_at",
-        "state",
-        "failed_trials",
-        "last_failure_at",
-        "reason",
-    )
-    list_filter = (VoucherHoldInForceFilter,)
-    readonly_fields = (
-        "started_at",
-        "ended_at",
-        "state",
-        "reason",
-        "last_failure_at",
-        "failed_trials",
-        "asked_again_after",
-        "trial_allowed_at",
-        "trial_until",
-    )
-    fields = readonly_fields
-    actions_detail = ["allow_one_request"]
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    @admin.display(description=_("State"))
-    def state(self, obj: AcsVoucherHold) -> str:
-        if obj.ended_at is not None:
-            return str(_("Ended: ACS answered"))
-        if obj.trial_allowed_at is None:
-            return str(_("Held: nothing is sent"))
-        if voucher_requests_held().exists():
-            return str(_("One request first"))
-        return str(_("No request waits: the next one goes alone"))
-
-    @admin.display(description=_("ACS is asked again after"))
-    def asked_again_after(self, obj: AcsVoucherHold) -> str:
-        if obj.ended_at is not None or obj.trial_allowed_at is not None:
-            return "-"
-        return _local_time(obj.retry_after)
-
-    @action(
-        description=_("ACS answers again: send one request"),
-        icon="play_arrow",
-        variant=ActionVariant.PRIMARY,
-        permissions=["change"],
-        dialog=ActionDialog(
-            title=_("Send one voucher request to ACS now"),
-            description=_(
-                "Use it when you know ACS answers again and do not want to "
-                "wait. One held voucher request is sent first; the others "
-                "follow only after ACS answers it. If that answer is lost "
-                "too, that one order has to be checked at the ACS portal "
-                "and the rest keep waiting."
-            ),
-        ),
-    )
-    def allow_one_request(
-        self, request: HttpRequest, form, object_id=None, **kwargs
-    ) -> HttpResponse:
-        hold = voucher_hold.in_force()
-        if hold is None or str(hold.pk) != str(object_id):
-            self.message_user(
-                request,
-                _("This hold is no longer in force."),
-                messages.WARNING,
-            )
-        elif not voucher_hold.allow_trial():
-            # Nothing changed, so nothing is logged or dispatched: one
-            # request was already allowed (it is out, or goes on the
-            # next tick), or the hold ended a moment ago.
-            self.message_user(
-                request,
-                _("This hold is no longer in force.")
-                if voucher_hold.in_force() is None
-                else _(
-                    "One voucher request was already allowed to go first. "
-                    "Nothing more was sent."
-                ),
-                messages.WARNING,
-            )
-        else:
-            self.log_change(
-                request,
-                hold,
-                "Said ACS answers again: one voucher request sent first",
-            )
-            dispatch_on_commit(acs_tasks.issue_held_acs_vouchers)
-            self.message_user(
-                request,
-                _(
-                    "One held voucher request is being sent to ACS. The "
-                    "others follow once ACS answers it."
-                ),
-                messages.SUCCESS,
-            )
-        return HttpResponse(
-            headers={
-                "HX-Redirect": reverse(
-                    "admin:shipping_acs_acsvoucherhold_change",
-                    args=[object_id],
-                ),
-            }
-        )
-
-
-@admin.register(AcsApiCall)
-class AcsApiCallAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
-    """Read-only history of every ACS call.
-
-    Superuser only, like the other ACS audit trails: the redacted request
-    and response still carry the recipient's name, address and phone.
-    """
-
-    list_display = (
-        "created_at",
-        "alias",
-        "outcome",
-        "http_status",
-        "duration_ms",
-        "voucher_no",
-        "order_id",
-    )
-    date_hierarchy = "created_at"
-    list_filter = (
-        "alias",
-        "outcome",
-        ("created_at", RangeDateTimeFilter),
-    )
-    search_fields = ("voucher_no", "reference_no", "error_message")
-    readonly_fields = (
-        "alias",
-        "outcome",
-        "http_status",
-        "duration_ms",
-        "error_message",
-        "request_params",
-        "response",
-        "voucher_no",
-        "order_id",
-        "pickup_date",
-        "reference_no",
-        "created_at",
-        "updated_at",
-    )
-    ordering = ("-created_at",)
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
-@admin.register(AcsCodPayout)
-class AcsCodPayoutAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
-    """Read-only ledger of ACS COD payouts (Phase 4c).
-
-    Populated by the daily ``reconcile_acs_cod_payouts`` Celery task.
-    All fields are read-only — admins reconcile by linking to the
-    underlying shipment / order, not by editing payout rows.
-    """
-
-    list_display = (
-        "voucher_no",
-        "parcel_delivery_date",
-        "cod_amount_total",
-        "cod_payment_date",
-        "shipment",
-        "customer_ref_no_1",
-    )
-    date_hierarchy = "cod_payment_date"
-    list_filter = (
-        UnattributedPayoutFilter,
-        ReconciledPayoutFilter,
-        ("cod_payment_date", RangeDateFilter),
-        ("parcel_delivery_date", RangeDateTimeFilter),
-    )
-    search_fields = (
-        "voucher_no",
-        "customer_ref_no_1",
-        "customer_ref_no_2",
-        "parcel_receiver",
-    )
-    readonly_fields = (
-        "voucher_no",
-        "shipment",
-        "customer_code",
-        "pod",
-        "parcel_sender",
-        "parcel_receiver",
-        "parcel_pickup_date",
-        "parcel_delivery_date",
-        "customer_ref_no_1",
-        "customer_ref_no_2",
-        "cod_amount_total",
-        "cod_amount_cash",
-        "cod_amount_card",
-        "cod_payment_date",
-        "row_fingerprint",
-        "reconciled_at",
-        "reconciled_by",
-        "reconciliation_note",
-        "raw_payload",
-        "created_at",
-        "updated_at",
-    )
-    # Shown read-only as ``reconciled_by``.
-    exclude = ("reconciled_by_id",)
-    # Reconciles every payout, not a row: a list action, not a row one.
-    actions_list = ["run_reconciliation"]
-    actions_row = ["mark_reconciled"]
-    actions_detail = ["mark_reconciled"]
-
-    @action(
-        description=_("Mark as reconciled"),
-        permissions=["change"],
-        icon="task_alt",
-        dialog=ActionDialog(
-            title=_("Mark payout as reconciled"),
-            description=_(
-                "Use once this payout has been accounted for although no "
-                "shipment of the store explains it. It stops counting as "
-                "needing attention on the dashboard. The payout itself is "
-                "kept unchanged."
-            ),
-            form_class=ReconcilePayoutForm,
-        ),
-    )
-    def mark_reconciled(
-        self, request: HttpRequest, form, object_id=None, **kwargs
-    ) -> HttpResponse:
-        payout = AcsCodPayout.objects.get(pk=object_id)
-        try:
-            AcsCod.reconcile_cod_payout(
-                payout, user=request.user, note=form.cleaned_data["note"]
-            )
-        except AcsPayoutReconciliationError as exc:
-            # The service names the exact reason (tied to a shipment,
-            # already reconciled): say it verbatim.
-            self.message_user(request, str(exc), messages.ERROR)
-        else:
-            self.message_user(
-                request, _("Payout marked as reconciled."), messages.SUCCESS
-            )
-        return HttpResponse(
-            headers={
-                "HX-Redirect": reverse(
-                    "admin:shipping_acs_acscodpayout_changelist"
-                ),
-            }
-        )
-
-    @action(
-        description=_("Run COD reconciliation now"),
-        permissions=["change"],
-        variant=ActionVariant.PRIMARY,
-        dialog=ActionDialog(
-            title=_("Run COD reconciliation"),
-            description=_(
-                "Matches ACS's cash-on-delivery payouts with the orders now, "
-                "without waiting for the scheduled run."
-            ),
-        ),
-    )
-    def run_reconciliation(
-        self, request: HttpRequest, form, object_id=None, **kwargs
-    ) -> HttpResponse:
-        acs_tasks.reconcile_acs_cod_payouts.delay()
-        messages.info(request, _("COD reconciliation task dispatched."))
-        return _back_to_changelist(self)
-
-
-@admin.register(AcsTrackingEvent)
-class AcsTrackingEventAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
-    """Read-only audit trail of the tracking checkpoints the ACS poll
-    recorded (ACS has no webhook)."""
-
-    list_display = (
-        "shipment",
-        "event_time",
-        "checkpoint_action",
-        "checkpoint_location",
-        "received_at",
-    )
-    date_hierarchy = "event_time"
-    list_filter = (
-        "checkpoint_action",
-        ("received_at", RangeDateTimeFilter),
-    )
-    search_fields = (
-        "shipment__voucher_no",
-        "checkpoint_action",
-        "checkpoint_location",
-    )
-    readonly_fields = (
-        "shipment",
-        "event_time",
-        "checkpoint_action",
-        "checkpoint_location",
-        "notes",
-        "raw_payload",
-        "received_at",
-        "created_at",
-        "updated_at",
-    )
-    ordering = ("-received_at",)
-
-    def has_add_permission(self, request):
-        return False
+        return back_to_changelist(self)

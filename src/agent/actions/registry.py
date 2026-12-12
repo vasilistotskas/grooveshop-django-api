@@ -28,7 +28,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
-from django.db.models import Model
 from django.utils.translation import get_language
 from django_stubs_ext import StrOrPromise
 from rest_framework import serializers
@@ -56,7 +55,8 @@ ID_FIELDS: tuple[type[serializers.Field], ...] = (
 #: How many hex characters of the catalogue's sha256 make its version.
 VERSION_LENGTH = 16
 
-type Run = Callable[[Any, dict[str, Any]], Model]
+#: A write returns the object it changed, a read the data it found.
+type Run = Callable[[Any, dict[str, Any]], Any]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -67,6 +67,12 @@ class Action:
     it changed; it never takes the request, so a change applied later
     (django#987) runs the same call. The input serializer gets no request
     in its context for the same reason.
+
+    ``read_only`` marks a read: it finds data and changes nothing, so it
+    needs a read scope and a ``view_*`` permission, is always tier A, is
+    never proposed (it does not go through ``agent.actions.run``, which
+    writes the ``AgentChange``) and is run at ``.../actions/<name>/read``.
+    Its ``run`` returns plain data for its ``output_serializer``.
 
     ``features`` names the store features (``tenant.features``) the
     action needs: while one is off the action is missing from the
@@ -93,6 +99,7 @@ class Action:
     idempotent_hint: bool
     audit_fields: tuple[str, ...] = ()
     features: tuple[str, ...] = ()
+    read_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -103,9 +110,55 @@ class Catalogue:
     version: str
 
 
-def _problems(action: Action) -> Iterable[str]:
+def _shared_problems(action: Action) -> Iterable[str]:
+    """What a read and a write must both satisfy."""
     if not ACTION_NAME.match(action.name):
         yield f"name must match {ACTION_NAME.pattern}"
+    for feature in action.features:
+        if feature not in STORE_FEATURES:
+            yield f"feature {feature!r} is not a store feature"
+
+
+def _read_problems(action: Action) -> Iterable[str]:
+    """A read opens no more than the view of one area: its read scope, a
+    ``view_*`` permission of that scope's own app, and nothing a write
+    could do (tier A, so it is never proposed; no record of ids)."""
+    scope_permission = STAFF_SCOPE_PERMISSIONS.get(action.scope)
+    if scope_permission is None:
+        yield f"scope {action.scope!r} is not a staff scope"
+    elif action.scope in STAFF_WRITE_SCOPES:
+        yield f"scope {action.scope!r} is a write scope"
+    elif not action.scope.endswith(":read"):
+        yield f"scope {action.scope!r} is not a read scope"
+    if not PERMISSION.match(action.permission):
+        yield (
+            f"permission {action.permission!r} is not in "
+            "app_label.codename form"
+        )
+    else:
+        app_label, _, codename = action.permission.partition(".")
+        if not codename.startswith("view_"):
+            yield f"permission {action.permission!r} is not a view permission"
+        if scope_permission is not None and (
+            app_label != scope_permission.partition(".")[0]
+        ):
+            yield (
+                f"permission {action.permission!r} is outside the app "
+                f"{action.scope!r} covers"
+            )
+    if action.tier != Tier.A:
+        yield "a read is tier A"
+    if action.destructive_hint or not action.idempotent_hint:
+        yield "a read is not destructive and is idempotent"
+    if action.audit_fields:
+        yield "a read records nothing, so it has no audit fields"
+
+
+def _problems(action: Action) -> Iterable[str]:
+    yield from _shared_problems(action)
+    if action.read_only:
+        yield from _read_problems(action)
+        return
     write_scope = STAFF_WRITE_SCOPES.get(action.scope)
     if action.scope not in STAFF_SCOPE_PERMISSIONS:
         yield f"scope {action.scope!r} is not a staff scope"
@@ -130,9 +183,6 @@ def _problems(action: Action) -> Iterable[str]:
         )
     if action.tier != Tier.A:
         yield f"tier {action.tier.upper()} needs proposals (django#987)"
-    for feature in action.features:
-        if feature not in STORE_FEATURES:
-            yield f"feature {feature!r} is not a store feature"
     fields = action.input_serializer().fields
     for name in action.audit_fields:
         audit_field = fields.get(name)
@@ -207,5 +257,6 @@ def _entry(action: Action) -> dict[str, Any]:
         "scope": action.scope,
         "destructive_hint": action.destructive_hint,
         "idempotent_hint": action.idempotent_hint,
+        "read_only_hint": action.read_only,
         "input_schema": input_schema(action.input_serializer),
     }

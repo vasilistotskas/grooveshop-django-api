@@ -18,12 +18,14 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from agent.actions.areas import REGISTRY
 from agent.actions.registry import Action
 from agent.actions.run import run_action
 from agent.actions.serializers import (
     StaffActionCatalogueSerializer,
+    StaffActionReadResultSerializer,
     StaffActionResultSerializer,
 )
 from agent.staff import role_has_permission, role_permission_holds
@@ -49,6 +51,42 @@ def _role_allows(user, action: Action) -> bool:
     return role_permission_holds(user, action.scope) and role_has_permission(
         user, action.permission
     )
+
+
+def _checked_action(
+    request: Request, view: APIView, name: str, *, read_only: bool
+) -> Action:
+    """The action *name*, once this request may run it as a read or a
+    write (each has its own route).
+
+    In order: an unknown action, or one of the other kind, is 404
+    ``unknown_action``; a store feature it needs that is off is the
+    feature's 404; a scope not granted on the consent page is 403
+    ``scope_not_granted``; a role without the scope's or the action's
+    permission is 403 ``permission_denied``.
+    """
+    action = REGISTRY.get(name)
+    if action is None or action.read_only != read_only:
+        raise NotFound(_("There is no such action."), code=UNKNOWN_ACTION)
+    # A store feature that is off answers its own 404, logged with the
+    # switch that caused it, as its other routes do.
+    for feature in action.features:
+        for gate in features.feature_gates(feature):
+            if not gate().has_permission(request, view):
+                raise NotFound()
+    if action.scope not in granted_scopes(request):
+        raise PermissionDenied(
+            _(
+                "This AI app was not allowed this when it was "
+                "connected. Connect it again and allow it."
+            ),
+            code=SCOPE_NOT_GRANTED,
+        )
+    if not _role_allows(request.user, action):
+        raise PermissionDenied(
+            _("Your role in this store does not allow this action.")
+        )
+    return action
 
 
 class StaffAgentActionsView(StaffAgentAPIView):
@@ -127,27 +165,7 @@ class StaffAgentActionRunView(StaffAgentAPIView):
         tags=_TAGS,
     )
     def post(self, request: Request, name: str) -> Response:
-        action = REGISTRY.get(name)
-        if action is None:
-            raise NotFound(_("There is no such action."), code=UNKNOWN_ACTION)
-        # A store feature that is off answers its own 404, logged with the
-        # switch that caused it, as its other routes do.
-        for feature in action.features:
-            for gate in features.feature_gates(feature):
-                if not gate().has_permission(request, self):
-                    raise NotFound()
-        if action.scope not in granted_scopes(request):
-            raise PermissionDenied(
-                _(
-                    "This AI app was not allowed this when it was "
-                    "connected. Connect it again and allow it."
-                ),
-                code=SCOPE_NOT_GRANTED,
-            )
-        if not _role_allows(request.user, action):
-            raise PermissionDenied(
-                _("Your role in this store does not allow this action.")
-            )
+        action = _checked_action(request, self, name, read_only=False)
         serializer = action.input_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         change, target = run_action(
@@ -161,6 +179,53 @@ class StaffAgentActionRunView(StaffAgentAPIView):
                     "state": change.state,
                     "change": change.pk,
                     "result": action.output_serializer(target).data,
+                }
+            ).data
+        )
+
+
+class StaffAgentActionReadView(StaffAgentAPIView):
+    """Run one read action: ``POST .../actions/<name>/read``.
+
+    A read finds data and changes nothing: no record is written and it is
+    never proposed, so it answers ``{action, result}`` and nothing else
+    (the write route's ``change`` and ``state`` have no meaning here), and
+    it spends the read budget only. The arguments are the tool call's JSON,
+    checked by the action's input serializer exactly as a write's are, so
+    a refusal has the same 400 body with ``fields``; they are posted, not
+    sent as a query, because they are a nested JSON object. The refusals
+    before that are the write route's, in the same order.
+    """
+
+    permission_classes = [IsStaffAiAccessEnabled, IsAuthenticated]
+    parser_classes = [CamelCaseJSONParser]
+
+    @extend_schema(
+        operation_id="readAgentStaffAction",
+        request=OpenApiTypes.OBJECT,
+        responses={
+            200: StaffActionReadResultSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+            404: ErrorResponseSerializer,
+        },
+        summary="Run a read action (store-admin agent surface)",
+        description="The body is the action's arguments, as its "
+        "inputSchema in the catalogue describes them. Only actions the "
+        "catalogue marks readOnlyHint are read here.",
+        tags=_TAGS,
+    )
+    def post(self, request: Request, name: str) -> Response:
+        action = _checked_action(request, self, name, read_only=True)
+        serializer = action.input_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        found = action.run(request.user, serializer.validated_data)
+        return Response(
+            StaffActionReadResultSerializer(
+                {
+                    "action": action.name,
+                    "result": action.output_serializer(found).data,
                 }
             ).data
         )

@@ -7596,6 +7596,12 @@ msgstr "Πώς επιστράφηκαν τα χρήματα"
 msgid "How it works"
 msgstr "Πώς λειτουργεί"
 
+msgid "How many posts to return."
+msgstr "Πόσα άρθρα να επιστραφούν."
+
+msgid "How many posts to skip, to read the next page."
+msgstr "Πόσα άρθρα να παραλειφθούν, για να διαβαστεί η επόμενη σελίδα."
+
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "Πόσες φορές χάθηκε η απάντηση και στο ένα αίτημα που στάλθηκε πρώτο. Κάθε φορά διπλασιάζεται η αναμονή πριν ελεγχθεί ξανά η ACS."
 
@@ -8499,6 +8505,9 @@ msgstr "Λίστα όλων των ρυθμίσεων"
 msgid "List all loyalty tiers"
 msgstr "Λίστα όλων των βαθμίδων πιστότητας"
 
+msgid "List blog posts"
+msgstr "Λίστα άρθρων blog"
+
 msgid "List cart items"
 msgstr "Λίστα αντικειμένων καλαθιού"
 
@@ -8568,6 +8577,9 @@ msgstr "Εμφανίζει τα δέματα ACS που δεν έχουν κίν
 
 msgid "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 msgstr "Εμφανίζει τα παραδομένα δέματα αντικαταβολής που το ACS δεν έχει αποδώσει, με τα voucher τους για να τα διεκδικήσετε."
+
+msgid "Lists the store's blog posts, most recently changed first, with their state (draft, scheduled or published). Use it to find a draft to continue before creating another. Read a post's texts with get_post."
+msgstr "Εμφανίζει τα άρθρα blog του καταστήματος, με πρώτα τα πιο πρόσφατα αλλαγμένα, μαζί με την κατάστασή τους (πρόχειρο, προγραμματισμένο ή δημοσιευμένο). Χρησιμοποίησέ την για να βρεις ένα πρόχειρο να συνεχίσεις πριν δημιουργήσεις άλλο. Τα κείμενα ενός άρθρου τα διαβάζεις με το get_post."
 
 msgid "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
 msgstr "Παραθέτει τα voucher που ανέφερε η ACS για το κατάστημα και δεν αντιστοιχούν σε καμία αποστολή του, για υιοθέτηση, διαγραφή στην ACS ή σήμανση ως ελεγμένα."
@@ -10030,6 +10042,12 @@ msgstr "Μόνο ένα ενεργό θέμα ενημερωτικού δελτ�
 
 msgid "Only platform superusers may perform this action."
 msgstr "Μόνο οι υπερχρήστες της πλατφόρμας μπορούν να εκτελέσουν αυτή την ενέργεια."
+
+msgid "Only posts in this state."
+msgstr "Μόνο άρθρα σε αυτή την κατάσταση."
+
+msgid "Only posts whose title or address contains this text."
+msgstr "Μόνο άρθρα με τίτλο ή διεύθυνση που περιέχει αυτό το κείμενο."
 
 msgid "Only staff can add tracking information"
 msgstr "Μόνο το προσωπικό μπορεί να προσθέσει πληροφορίες παρακολούθησης"
@@ -12126,6 +12144,12 @@ msgstr "Επανέλεγχος παρακολούθησης ACS"
 
 msgid "Re-poll tracking for selected shipments"
 msgstr "Επανέλεγχος παρακολούθησης για τις επιλεγμένες αποστολές"
+
+msgid "Read a blog post"
+msgstr "Ανάγνωση άρθρου blog"
+
+msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
+msgstr "Διαβάζει ένα άρθρο blog: την κατάστασή του, τα κείμενα κάθε γλώσσας, την κατηγορία, τις ετικέτες και το εξώφυλλο."
 
 msgid "Ready"
 msgstr "Έτοιμο"
@@ -15323,6 +15347,9 @@ msgstr "Το αναγνωριστικό του OAuth client της εφαρμο�
 
 msgid "The id of the draft to change."
 msgstr "Το αναγνωριστικό του πρόχειρου που θα αλλάξει."
+
+msgid "The id of the post to read."
+msgstr "Το αναγνωριστικό του άρθρου που θα διαβαστεί."
 
 msgid "The id of the post's category."
 msgstr "Το αναγνωριστικό της κατηγορίας του άρθρου."

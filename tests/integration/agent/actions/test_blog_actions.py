@@ -21,7 +21,11 @@ from PIL import Image
 from rest_framework import status
 
 from agent.models import AgentChange
-from agent.staff import SCOPE_STAFF_BLOG_WRITE, STAFF_SCOPE_PERMISSIONS
+from agent.staff import (
+    SCOPE_STAFF_BLOG_READ,
+    SCOPE_STAFF_BLOG_WRITE,
+    STAFF_SCOPE_PERMISSIONS,
+)
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
 from blog.factories.tag import BlogTagFactory
@@ -30,6 +34,8 @@ from builder.factories import MediaAssetFactory
 from tenant.enum import TenantMembershipRole
 from tests.utils.staff_agent import StaffAgentTestCase
 
+LIST = "list_posts"
+GET = "get_post"
 CREATE = "create_post"
 UPDATE = "update_draft_post"
 
@@ -68,15 +74,20 @@ class BlogActionTestCase(StaffAgentTestCase):
 
 
 class CatalogueTests(BlogActionTestCase):
-    def test_the_owner_is_offered_both_drafts_actions(self) -> None:
-        self.assertEqual(self._catalogue(), [CREATE, UPDATE])
+    def test_the_owner_is_offered_the_reads_and_the_draft_writes(self) -> None:
+        self.assertEqual(self._catalogue(), [LIST, GET, CREATE, UPDATE])
 
-    def test_both_are_tier_a_under_the_blog_scope(self) -> None:
+    def test_all_are_tier_a_and_each_under_the_scope_of_its_kind(self) -> None:
         response = self.client.get(reverse("agent-staff-actions"))
 
         for entry in response.json()["actions"]:
+            reads = entry["name"] in (LIST, GET)
             self.assertEqual(entry["tier"], "a")
-            self.assertEqual(entry["scope"], SCOPE_STAFF_BLOG_WRITE)
+            self.assertIs(entry["readOnlyHint"], reads)
+            self.assertEqual(
+                entry["scope"],
+                SCOPE_STAFF_BLOG_READ if reads else SCOPE_STAFF_BLOG_WRITE,
+            )
 
     def test_there_is_no_action_that_publishes(self) -> None:
         names = self._catalogue()
@@ -92,13 +103,21 @@ class CatalogueTests(BlogActionTestCase):
                 {"isPublished", "publishedAt", "featured"} & set(properties)
             )
 
-    def test_a_token_without_the_blog_scope_sees_neither(self) -> None:
+    def test_a_token_without_the_read_scope_sees_only_the_writes(self) -> None:
+        scopes = [
+            s for s in STAFF_SCOPE_PERMISSIONS if s != SCOPE_STAFF_BLOG_READ
+        ]
+        self._bearer(self.owner, scopes)
+
+        self.assertEqual(self._catalogue(), [CREATE, UPDATE])
+
+    def test_a_token_without_the_write_scope_sees_only_the_reads(self) -> None:
         scopes = [
             s for s in STAFF_SCOPE_PERMISSIONS if s != SCOPE_STAFF_BLOG_WRITE
         ]
         self._bearer(self.owner, scopes)
 
-        self.assertEqual(self._catalogue(), [])
+        self.assertEqual(self._catalogue(), [LIST, GET])
         response = self._run(CREATE, {"translations": TEXTS})
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(response.json()["code"], "scope_not_granted")
@@ -121,7 +140,7 @@ class CatalogueTests(BlogActionTestCase):
             return permission != "blog.add_blogpost"
 
         with mock.patch("agent.actions.views.role_has_permission", holds):
-            self.assertEqual(self._catalogue(), [UPDATE])
+            self.assertEqual(self._catalogue(), [LIST, GET, UPDATE])
             response = self._run(CREATE, {"translations": TEXTS})
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -134,7 +153,7 @@ class CatalogueTests(BlogActionTestCase):
 
         post = self._draft()
         with mock.patch("agent.actions.views.role_has_permission", holds):
-            self.assertEqual(self._catalogue(), [CREATE])
+            self.assertEqual(self._catalogue(), [LIST, GET, CREATE])
             response = self._run(
                 UPDATE,
                 {"post": post.pk, "translations": {"el": {"title": "T"}}},
@@ -146,7 +165,7 @@ class CatalogueTests(BlogActionTestCase):
     def test_a_team_member_with_the_staff_role_may_use_both(self) -> None:
         self._bearer(self._member(TenantMembershipRole.STAFF))
 
-        self.assertEqual(self._catalogue(), [CREATE, UPDATE])
+        self.assertEqual(self._catalogue(), [LIST, GET, CREATE, UPDATE])
 
 
 class CreatePostTests(BlogActionTestCase):
@@ -452,6 +471,144 @@ class UpdateDraftPostTests(BlogActionTestCase):
         self.assertEqual(
             post.safe_translation_getter("title", language_code="el"),
             "Παλιός τίτλος",
+        )
+
+
+class ReadPostsTests(BlogActionTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.draft = self._draft()
+        self.live = BlogPostFactory.create(is_published=True)
+        self.scheduled = BlogPostFactory.create(
+            is_published=True, published_at=timezone.now() + timedelta(days=2)
+        )
+
+    def _read(self, name: str, body: dict[str, Any]):
+        return self.client.post(
+            reverse("agent-staff-action-read", args=[name]),
+            data=json.dumps(body),
+            content_type="application/json",
+        )
+
+    def _list(self, **body: Any) -> dict[str, Any]:
+        response = self._read(LIST, body)
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK, response.content
+        )
+        return response.json()["result"]
+
+    def test_the_list_names_each_posts_state(self) -> None:
+        result = self._list()
+
+        self.assertEqual(result["count"], 3)
+        self.assertEqual(
+            {row["id"]: row["state"] for row in result["results"]},
+            {
+                self.draft.pk: "draft",
+                self.live.pk: "published",
+                self.scheduled.pk: "scheduled",
+            },
+        )
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_the_list_filters_by_state(self) -> None:
+        for state, post in (
+            ("draft", self.draft),
+            ("published", self.live),
+            ("scheduled", self.scheduled),
+        ):
+            ids = [row["id"] for row in self._list(state=state)["results"]]
+            self.assertEqual(ids, [post.pk], state)
+
+    def test_an_unknown_state_is_refused_like_a_write_is(self) -> None:
+        response = self._read(LIST, {"state": "deleted"})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("state", response.json()["fields"])
+
+    def test_the_list_searches_titles(self) -> None:
+        self.draft.set_current_language("el")
+        self.draft.title = "Ξεχωριστός τίτλος"
+        self.draft.save()
+
+        result = self._list(search="Ξεχωριστός")
+
+        self.assertEqual([r["id"] for r in result["results"]], [self.draft.pk])
+        self.assertEqual(result["count"], 1)
+
+    def test_the_list_pages(self) -> None:
+        first = self._list(limit=2)
+        second = self._list(limit=2, offset=2)
+
+        self.assertEqual(first["count"], 3)
+        self.assertEqual(len(first["results"]), 2)
+        self.assertEqual(len(second["results"]), 1)
+        self.assertFalse(
+            {r["id"] for r in first["results"]}
+            & {r["id"] for r in second["results"]}
+        )
+
+    def test_every_input_is_capped_and_validated(self) -> None:
+        for body in (
+            {"limit": 0},
+            {"limit": 10_000},
+            {"offset": -1},
+            {"offset": 10**9},
+            {"search": "x" * 1000},
+        ):
+            response = self._read(LIST, body)
+            self.assertEqual(
+                response.status_code, status.HTTP_400_BAD_REQUEST, body
+            )
+
+    def test_one_post_comes_with_its_texts_tags_and_category(self) -> None:
+        self.draft.category = self.category
+        self.draft.save()
+        self.draft.tags.add(*self.tags)
+
+        response = self._read(GET, {"post": self.draft.pk})
+
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK, response.content
+        )
+        body = response.json()["result"]
+        self.assertEqual(body["id"], self.draft.pk)
+        self.assertEqual(body["state"], "draft")
+        self.assertEqual(body["category"], self.category.pk)
+        self.assertEqual(set(body["tags"]), {tag.pk for tag in self.tags})
+        self.assertEqual(
+            body["translations"]["el"]["title"],
+            self.draft.safe_translation_getter("title", language_code="el"),
+        )
+
+    def test_an_unknown_post_is_the_writes_400(self) -> None:
+        response = self._read(GET, {"post": 987654})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("post", response.json()["fields"])
+
+    def test_the_write_route_does_not_run_a_read(self) -> None:
+        response = self._run(LIST, {})
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_without_the_read_scope_nothing_is_read(self) -> None:
+        scopes = [
+            s for s in STAFF_SCOPE_PERMISSIONS if s != SCOPE_STAFF_BLOG_READ
+        ]
+        self._bearer(self.owner, scopes)
+
+        response = self._read(LIST, {})
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "scope_not_granted")
+
+    def test_a_store_without_the_blog_answers_404(self) -> None:
+        self.tenant.blog_enabled = False
+        self.tenant.save()
+
+        self.assertEqual(
+            self._read(LIST, {}).status_code, status.HTTP_404_NOT_FOUND
         )
 
 

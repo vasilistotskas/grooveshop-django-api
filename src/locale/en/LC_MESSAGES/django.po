@@ -7589,6 +7589,12 @@ msgstr "How it was paid back"
 msgid "How it works"
 msgstr "How it works"
 
+msgid "How many posts to return."
+msgstr "How many posts to return."
+
+msgid "How many posts to skip, to read the next page."
+msgstr "How many posts to skip, to read the next page."
+
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 
@@ -8491,6 +8497,9 @@ msgstr "List all available settings"
 msgid "List all loyalty tiers"
 msgstr "List all loyalty tiers"
 
+msgid "List blog posts"
+msgstr "List blog posts"
+
 msgid "List cart items"
 msgstr "List cart items"
 
@@ -8560,6 +8569,9 @@ msgstr "Lists the ACS parcels that have shown no tracking movement for several d
 
 msgid "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 msgstr "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
+
+msgid "Lists the store's blog posts, most recently changed first, with their state (draft, scheduled or published). Use it to find a draft to continue before creating another. Read a post's texts with get_post."
+msgstr "Lists the store's blog posts, most recently changed first, with their state (draft, scheduled or published). Use it to find a draft to continue before creating another. Read a post's texts with get_post."
 
 msgid "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
 msgstr "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
@@ -10024,6 +10036,12 @@ msgstr "Only one active newsletter topic can be the default."
 
 msgid "Only platform superusers may perform this action."
 msgstr "Only platform superusers may perform this action."
+
+msgid "Only posts in this state."
+msgstr "Only posts in this state."
+
+msgid "Only posts whose title or address contains this text."
+msgstr "Only posts whose title or address contains this text."
 
 msgid "Only staff can add tracking information"
 msgstr "Only staff can add tracking information"
@@ -12119,6 +12137,12 @@ msgstr "Re-poll ACS tracking"
 
 msgid "Re-poll tracking for selected shipments"
 msgstr "Re-poll tracking for selected shipments"
+
+msgid "Read a blog post"
+msgstr "Read a blog post"
+
+msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
+msgstr "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 
 msgid "Ready"
 msgstr "Ready"
@@ -15321,6 +15345,9 @@ msgstr "The id of the AI app's OAuth client."
 
 msgid "The id of the draft to change."
 msgstr "The id of the draft to change."
+
+msgid "The id of the post to read."
+msgstr "The id of the post to read."
 
 msgid "The id of the post's category."
 msgstr "The id of the post's category."

@@ -1,4 +1,8 @@
-"""The blog actions: an AI app writes a post as a draft, and edits a draft.
+"""The blog actions: an AI app finds posts, writes one as a draft, and
+edits a draft.
+
+``list_posts`` and ``get_post`` are reads (``Action.read_only``): they find
+data under ``admin:blog:read`` and change nothing.
 
 ``create_post`` and ``update_draft_post`` are tier A: a draft is invisible
 to shoppers (search indexes only live posts, ``BlogPostTranslation.meili_filter``,
@@ -19,8 +23,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.conf import settings
 from django.core.files import File
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
@@ -28,8 +35,8 @@ from rest_framework.exceptions import APIException
 from rest_framework.relations import PrimaryKeyRelatedField
 
 from agent.actions.registry import Action
-from agent.enum import Tier
-from agent.staff import SCOPE_STAFF_BLOG_WRITE
+from agent.enum import PostState, Tier
+from agent.staff import SCOPE_STAFF_BLOG_READ, SCOPE_STAFF_BLOG_WRITE
 from blog.models.category import BlogCategory
 from blog.models.post import BlogPost
 from blog.models.tag import BlogTag
@@ -40,10 +47,15 @@ from blog.serializers.post import (
 from builder.models import MediaAsset
 from core.utils.i18n import active_language_code
 
+VIEW_PERMISSION = "blog.view_blogpost"
 ADD_PERMISSION = "blog.add_blogpost"
 CHANGE_PERMISSION = "blog.change_blogpost"
 
 POST_IS_PUBLISHED = "post_is_published"
+
+#: The longest search text and the furthest page a list read accepts.
+SEARCH_MAX_LENGTH = 100
+OFFSET_MAX = 100_000
 
 
 class PostIsPublished(APIException):
@@ -159,6 +171,69 @@ class DraftPostOutputSerializer(serializers.Serializer):
     translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
 
 
+class ListPostsInputSerializer(serializers.Serializer):
+    state = serializers.ChoiceField(
+        choices=PostState.choices,
+        required=False,
+        help_text=_("Only posts in this state."),
+    )
+    search = serializers.CharField(
+        max_length=SEARCH_MAX_LENGTH,
+        required=False,
+        help_text=_("Only posts whose title or address contains this text."),
+    )
+    limit = serializers.IntegerField(
+        min_value=1,
+        max_value=settings.STAFF_AGENT_LIST_LIMIT,
+        default=settings.STAFF_AGENT_LIST_LIMIT,
+        help_text=_("How many posts to return."),
+    )
+    offset = serializers.IntegerField(
+        min_value=0,
+        max_value=OFFSET_MAX,
+        default=0,
+        help_text=_("How many posts to skip, to read the next page."),
+    )
+
+
+class GetPostInputSerializer(serializers.Serializer):
+    post = PrimaryKeyRelatedField(
+        queryset=BlogPost.objects.all(),
+        help_text=_("The id of the post to read."),
+    )
+
+
+class PostSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    slug = serializers.CharField()
+    title = serializers.SerializerMethodField(
+        help_text="In the store's default language, else any."
+    )
+    state = serializers.SerializerMethodField(
+        help_text="draft, scheduled or published."
+    )
+    category = serializers.PrimaryKeyRelatedField(read_only=True)
+    published_at = serializers.DateTimeField()
+    updated_at = serializers.DateTimeField()
+
+    def get_title(self, post: BlogPost) -> str:
+        return post.safe_translation_getter("title", any_language=True) or ""
+
+    def get_state(self, post: BlogPost) -> str:
+        return post_state(post)
+
+
+class PostDetailSerializer(PostSerializer):
+    tags = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    main_image_path = serializers.CharField()
+    translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
+
+
+class PostListSerializer(serializers.Serializer):
+    count = serializers.IntegerField(help_text="Posts matching, in all.")
+    results = PostSerializer(many=True)
+
+
 def _set_texts(post: BlogPost, translations: dict[str, dict[str, Any]]) -> None:
     for language, fields in translations.items():
         post.set_current_language(language)
@@ -178,6 +253,41 @@ def _set_cover(post: BlogPost, asset: MediaAsset) -> None:
 def _set_relations(post: BlogPost, data: dict[str, Any]) -> None:
     if "tags" in data:
         post.tags.set(data["tags"])
+
+
+def post_state(post: BlogPost) -> PostState:
+    """Where *post* stands for shoppers."""
+    if not post.is_published:
+        return PostState.DRAFT
+    if post.published_at is not None and post.published_at > timezone.now():
+        return PostState.SCHEDULED
+    return PostState.PUBLISHED
+
+
+def list_posts(user: Any, data: dict[str, Any]) -> dict[str, Any]:
+    posts = BlogPost.objects.prefetch_related("translations")
+    match data.get("state"):
+        case PostState.DRAFT:
+            posts = posts.filter(is_published=False)
+        case PostState.SCHEDULED:
+            posts = posts.scheduled()
+        case PostState.PUBLISHED:
+            posts = posts.published()
+    if search := data.get("search", "").strip():
+        posts = posts.filter(
+            Q(translations__title__icontains=search) | Q(slug__icontains=search)
+        ).distinct()
+    start = data["offset"]
+    return {
+        "count": posts.count(),
+        "results": list(
+            posts.order_by("-updated_at", "-id")[start : start + data["limit"]]
+        ),
+    }
+
+
+def get_post(user: Any, data: dict[str, Any]) -> BlogPost:
+    return data["post"]
 
 
 def create_post(user: Any, data: dict[str, Any]) -> BlogPost:
@@ -212,6 +322,46 @@ def update_draft_post(user: Any, data: dict[str, Any]) -> BlogPost:
         _set_relations(post, data)
     return post
 
+
+LIST_POSTS = Action(
+    name="list_posts",
+    title=_("List blog posts"),
+    description=_(
+        "Lists the store's blog posts, most recently changed first, with "
+        "their state (draft, scheduled or published). Use it to find a "
+        "draft to continue before creating another. Read a post's texts "
+        "with get_post."
+    ),
+    scope=SCOPE_STAFF_BLOG_READ,
+    permission=VIEW_PERMISSION,
+    tier=Tier.A,
+    input_serializer=ListPostsInputSerializer,
+    output_serializer=PostListSerializer,
+    run=list_posts,
+    features=("blog",),
+    read_only=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+)
+
+GET_POST = Action(
+    name="get_post",
+    title=_("Read a blog post"),
+    description=_(
+        "Reads one blog post: its state, the texts of every language, its "
+        "category, tags and cover."
+    ),
+    scope=SCOPE_STAFF_BLOG_READ,
+    permission=VIEW_PERMISSION,
+    tier=Tier.A,
+    input_serializer=GetPostInputSerializer,
+    output_serializer=PostDetailSerializer,
+    run=get_post,
+    features=("blog",),
+    read_only=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+)
 
 CREATE_POST = Action(
     name="create_post",
@@ -258,4 +408,9 @@ UPDATE_DRAFT_POST = Action(
     audit_fields=("post", "category", "tags", "cover"),
 )
 
-ACTIONS: tuple[Action, ...] = (CREATE_POST, UPDATE_DRAFT_POST)
+ACTIONS: tuple[Action, ...] = (
+    LIST_POSTS,
+    GET_POST,
+    CREATE_POST,
+    UPDATE_DRAFT_POST,
+)

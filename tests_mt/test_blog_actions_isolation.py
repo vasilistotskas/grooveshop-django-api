@@ -82,6 +82,15 @@ def _run(tenant, token: str, name: str, body: dict):
     )
 
 
+def _read(tenant, token: str, name: str, body: dict):
+    return TenantClient(tenant).post(
+        reverse("agent-staff-action-read", args=[name]),
+        data=json.dumps(body),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+    )
+
+
 def test_a_draft_lands_in_its_own_store_only(mt_tenant, mt_tenant_b):
     token = _token(mt_tenant, "blog-owner-a@example.com")
 
@@ -143,15 +152,12 @@ def test_another_stores_posts_are_not_readable(mt_tenant, mt_tenant_b):
     created = _run(mt_tenant_b, token_b, "create_post", {"translations": TEXTS})
     foreign_id = created.json()["result"]["id"]
 
-    listed = TenantClient(mt_tenant).get(
-        reverse("agent-staff-blog-posts"),
-        HTTP_AUTHORIZATION=f"Bearer {token_a}",
-    )
-    one = TenantClient(mt_tenant).get(
-        reverse("agent-staff-blog-post", args=[foreign_id]),
-        HTTP_AUTHORIZATION=f"Bearer {token_a}",
-    )
+    listed = _read(mt_tenant, token_a, "list_posts", {})
+    one = _read(mt_tenant, token_a, "get_post", {"post": foreign_id})
+    own = _read(mt_tenant_b, token_b, "list_posts", {})
 
     assert listed.status_code == 200
-    assert listed.json() == []
-    assert one.status_code == 404
+    assert listed.json()["result"] == {"count": 0, "results": []}
+    assert one.status_code == 400
+    assert "post" in one.json()["fields"]
+    assert own.json()["result"]["count"] == 1

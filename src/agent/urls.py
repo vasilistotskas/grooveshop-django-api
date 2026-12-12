@@ -1,9 +1,9 @@
 from django.urls import path
 
-from agent.actions.views import StaffAgentActionRunView, StaffAgentActionsView
-from agent.staff_blog_views import (
-    StaffAgentBlogPostsView,
-    StaffAgentBlogPostView,
+from agent.actions.views import (
+    StaffAgentActionReadView,
+    StaffAgentActionRunView,
+    StaffAgentActionsView,
 )
 from agent.staff_views import (
     StaffAgentCustomersView,
@@ -80,21 +80,16 @@ urlpatterns = [
         StaffAgentMessagesView.as_view(),
         name="agent-staff-messages",
     ),
-    path(
-        "agent/staff/blog/posts",
-        StaffAgentBlogPostsView.as_view(),
-        name="agent-staff-blog-posts",
-    ),
-    path(
-        "agent/staff/blog/posts/<int:pk>",
-        StaffAgentBlogPostView.as_view(),
-        name="agent-staff-blog-post",
-    ),
     # The writes behind /mcp/admin (src/agent/actions/).
     path(
         "agent/staff/actions",
         StaffAgentActionsView.as_view(),
         name="agent-staff-actions",
+    ),
+    path(
+        "agent/staff/actions/<str:name>/read",
+        StaffAgentActionReadView.as_view(),
+        name="agent-staff-action-read",
     ),
     path(
         "agent/staff/actions/<str:name>",

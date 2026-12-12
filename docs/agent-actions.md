@@ -35,7 +35,8 @@ design is django#986 (epic django#985). The code wins over this page.
 every problem at once: a bad or duplicate name, an unknown or read scope, a
 permission out of form or outside its scope's apps, a tier above its
 scope's ceiling, an unknown store feature, an audit field that is no id field
-(`PrimaryKeyRelatedField`, `ManyRelatedField`, `IntegerField`, `UUIDField`)
+(`PrimaryKeyRelatedField`, `IntegerField`, `UUIDField`, or a
+`ManyRelatedField` whose child is one)
 or reads another source, and **any tier but A**: tiers B and C need the
 proposal flow of django#987, which removes that guard. A test checks that
 every action's permission exists as a `Permission` row.
@@ -101,7 +102,11 @@ the generator of `schema.yml`:
 - the camel-case hook `schema.yml` runs, so the properties carry the names
   the request body uses;
 - `#/components/schemas/X` becomes `#/$defs/X`, and the nested serializers
-  are attached as `$defs`.
+  are attached as `$defs`; a serializer that nests itself refers to the root
+  as `#`;
+- OpenAPI 3.0's boolean `exclusiveMinimum`/`exclusiveMaximum` (what
+  drf-spectacular writes for a decimal's digit limit) become 2020-12's
+  numeric bounds, as drf-spectacular does itself for OpenAPI 3.1.
 
 The root is always `type: "object"`, which MCP requires of a tool's
 `inputSchema` (2026-07-28); an input with no fields becomes
@@ -172,7 +177,8 @@ the change nor its record. `AgentChange` (store schema) holds the action, its
 tier and state, the staff member's id (`staff_id`, read through
 `tenant.staff_actors.StaffActor`), the AI app's name and OAuth client id,
 the target's model label and primary key, and the ids the input named
-(`input_ids`, the `audit_fields`). Never the input's text, so the staging
+(`input_ids`, the `audit_fields`, read before the service runs and stored
+as JSON: an integer key as a number, a UUID as text). Never the input's text, so the staging
 anonymiser lists it as not personal.
 
 Each run also logs one line on `agent.actions.run`, with `extra={"fields":

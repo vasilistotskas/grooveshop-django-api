@@ -17,7 +17,7 @@ from uuid import uuid4
 from allauth.idp.oidc.models import Token
 from django.core.cache.backends.locmem import LocMemCache
 from django.urls import reverse
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 
 from agent.actions.registry import Registry
@@ -64,6 +64,32 @@ OWNER_ONLY = declared(
     name="set_level_as_owner", permission=OWNER_ONLY_PERMISSION
 )
 CONFLICTING = declared(name="set_level_in_conflict", run=_conflicting_run)
+
+
+def _popping_run(user: Any, data: dict[str, Any]) -> Product:
+    """A service that consumes its input as it goes."""
+    product = data.pop("product")
+    product.low_stock_threshold = data.pop("level")
+    product.save(update_fields=["low_stock_threshold"])
+    return product
+
+
+class FollowUpInputSerializer(serializers.Serializer):
+    """An input naming a row whose primary key is a UUID."""
+
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
+    level = serializers.IntegerField(min_value=0)
+    follows = serializers.PrimaryKeyRelatedField(
+        queryset=AgentChange.objects.all()
+    )
+
+
+POPPING = declared(name="set_level_popping", run=_popping_run)
+FOLLOW_UP = declared(
+    name="set_level_after_change",
+    input_serializer=FollowUpInputSerializer,
+    audit_fields=("product", "follows"),
+)
 #: A fake action behind a store feature the tests switch off.
 GATED = declared(name="set_level_when_newsletter", features=("newsletter",))
 
@@ -192,6 +218,42 @@ class StoreFeatureTests(ActionEndpointsTestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(response.json()["code"], "not_found")
         self._assert_unchanged()
+
+
+class AuditRecordTests(ActionEndpointsTestCase):
+    """What the record keeps of the input, whatever the service does."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.actions = Registry([POPPING, FOLLOW_UP])
+        for module in ("agent.actions.views", "agent.staff_views"):
+            self.enterContext(mock.patch(f"{module}.REGISTRY", self.actions))
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+
+    def test_ids_the_service_consumed_are_still_recorded(self) -> None:
+        response = self._run(POPPING.name)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        change = AgentChange.objects.get()
+        self.assertEqual(change.input_ids, {"product": self.product.pk})
+
+    def test_a_uuid_primary_key_is_recorded_as_text(self) -> None:
+        earlier = self._run(POPPING.name)
+        earlier_id = earlier.json()["change"]
+
+        response = self._run(
+            FOLLOW_UP.name,
+            product=self.product.pk,
+            level=3,
+            follows=earlier_id,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        change = AgentChange.objects.get(pk=response.json()["change"])
+        self.assertEqual(
+            change.input_ids,
+            {"product": self.product.pk, "follows": earlier_id},
+        )
 
 
 class CredentialTests(ActionEndpointsTestCase):

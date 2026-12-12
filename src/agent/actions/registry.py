@@ -43,10 +43,11 @@ ACTION_NAME = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 PERMISSION = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 
 #: The fields whose values are ids, the only input an ``AgentChange``
-#: records: no field that can carry text a person typed.
+#: records: no field that can carry text a person typed. A
+#: ``ManyRelatedField`` (``many=True``) holds ids when its child does
+#: (``holds_ids``).
 ID_FIELDS: tuple[type[serializers.Field], ...] = (
     PrimaryKeyRelatedField,
-    ManyRelatedField,
     serializers.IntegerField,
     serializers.UUIDField,
 )
@@ -136,11 +137,18 @@ def _problems(action: Action) -> Iterable[str]:
         audit_field = fields.get(name)
         if audit_field is None:
             yield f"audit field {name!r} is not an input field"
-        elif not isinstance(audit_field, ID_FIELDS):
+        elif not holds_ids(audit_field):
             yield f"audit field {name!r} does not hold ids"
         elif audit_field.source != name:
             # The record reads the validated input by the field's name.
             yield f"audit field {name!r} reads another source"
+
+
+def holds_ids(field: serializers.Field) -> bool:
+    """Whether every value *field* validates to is an id."""
+    if isinstance(field, ManyRelatedField):
+        return holds_ids(field.child_relation)
+    return isinstance(field, ID_FIELDS)
 
 
 class Registry:

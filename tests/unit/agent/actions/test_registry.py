@@ -22,6 +22,7 @@ from agent.staff import (
     STAFF_WRITE_SCOPES,
     WriteScope,
 )
+from product.models.product import Product
 from tests.utils.agent_actions import (
     OWNER_ONLY_PERMISSION,
     SET_ALERT_LEVEL,
@@ -78,6 +79,14 @@ class TestDeclaration:
 
     def test_any_permission_inside_the_scope_area_is_accepted(self):
         Registry([declared(permission=OWNER_ONLY_PERMISSION)])
+
+    def test_an_audit_field_of_many_related_ids_is_accepted(self):
+        class Many(serializers.Serializer):
+            products = serializers.PrimaryKeyRelatedField(
+                many=True, queryset=Product.objects.all()
+            )
+
+        Registry([declared(input_serializer=Many, audit_fields=("products",))])
 
     def test_a_known_store_feature_is_accepted(self):
         Registry([declared(features=("newsletter",))])
@@ -161,6 +170,16 @@ class TestRefusals:
     def test_an_audit_field_that_holds_an_object(self):
         assert "does not hold ids" in _refused(
             declared(audit_fields=("alert_window",))
+        )
+
+    def test_an_audit_field_of_many_values_that_are_not_ids(self):
+        class Texts(serializers.Serializer):
+            notes = serializers.ManyRelatedField(
+                child_relation=serializers.CharField()
+            )
+
+        assert "does not hold ids" in _refused(
+            declared(input_serializer=Texts, audit_fields=("notes",))
         )
 
     def test_an_audit_field_that_is_no_input(self):

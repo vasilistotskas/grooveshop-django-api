@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator
 from rest_framework import serializers
 
 from agent.actions.registry import REGISTRY
-from agent.actions.schema import DEFS_REF_PREFIX, input_schema
+from agent.actions.schema import DEFS_REF_PREFIX, ROOT_REF, input_schema
 from tests.utils.agent_actions import (
     NOTE_MAX_LENGTH,
     SET_ALERT_LEVEL,
@@ -43,6 +43,8 @@ def _assert_usable(schema: dict) -> None:
     assert "nullable" not in text
     assert "#/components/" not in text
     for ref in _refs(schema):
+        if ref == ROOT_REF:  # a serializer nesting itself
+            continue
         assert ref.startswith(DEFS_REF_PREFIX)
         assert ref.removeprefix(DEFS_REF_PREFIX) in schema["$defs"]
 
@@ -147,3 +149,54 @@ def test_every_action_has_a_usable_schema(action):
     for language in ("el", "en"):
         with translation.override(language):
             _assert_usable(input_schema(action.input_serializer))
+
+
+def test_a_decimal_bound_is_a_2020_12_exclusive_number():
+    """drf-spectacular writes a decimal's digit limit as OpenAPI 3.0's
+    boolean ``exclusiveMaximum``; 2020-12 wants the number itself."""
+
+    class Priced(serializers.Serializer):
+        price = serializers.DecimalField(
+            max_digits=4, decimal_places=2, coerce_to_string=False
+        )
+        discount = serializers.DecimalField(
+            max_digits=4, decimal_places=2, min_value=0, max_value=50
+        )
+
+    schema = input_schema(Priced)
+
+    _assert_usable(schema)
+    price = schema["properties"]["price"]
+    assert price["exclusiveMaximum"] == 100
+    assert price["exclusiveMinimum"] == -100
+    assert "maximum" not in price
+    assert "minimum" not in price
+    validator = Draft202012Validator(schema)
+    assert not list(validator.iter_errors({"price": 99.99, "discount": 0}))
+    assert list(validator.iter_errors({"price": 100, "discount": 0}))
+    # Inclusive bounds stay inclusive.
+    discount = schema["properties"]["discount"]
+    assert (discount["minimum"], discount["maximum"]) == (0, 50)
+    assert not list(validator.iter_errors({"price": 1, "discount": 50}))
+
+
+def test_a_serializer_that_nests_itself_resolves():
+    class Tree(serializers.Serializer):
+        name = serializers.CharField()
+
+        def get_fields(self):
+            fields = super().get_fields()
+            fields["children"] = Tree(many=True, required=False)
+            return fields
+
+    schema = input_schema(Tree)
+
+    _assert_usable(schema)
+    assert schema["properties"]["children"]["items"] == {"$ref": ROOT_REF}
+    validator = Draft202012Validator(schema)
+    assert not list(
+        validator.iter_errors(
+            {"name": "a", "children": [{"name": "b", "children": []}]}
+        )
+    )
+    assert list(validator.iter_errors({"name": "a", "children": [{}]}))

@@ -42,6 +42,8 @@ def run_action(
         "staff_id": staff_id(user),
         "agent_client_id": agent_client_id(user),
     }
+    # Read before the service runs: it may consume its input.
+    input_ids = _input_ids(action, validated_data)
     try:
         with transaction.atomic():
             target = action.run(user, validated_data)
@@ -54,7 +56,7 @@ def run_action(
                 agent_client_id=agent_client_id(user),
                 target_type=target._meta.label,
                 target_id=str(target.pk),
-                input_ids=_input_ids(action, validated_data),
+                input_ids=input_ids,
             )
     except Exception as error:
         logger.warning(
@@ -102,8 +104,8 @@ def _elapsed_ms(started: float) -> int:
 def _input_ids(
     action: Action, validated_data: dict[str, Any]
 ) -> dict[str, Any]:
-    """The ids the input named, by field: the registry admits only fields
-    that hold ids (``registry.ID_FIELDS``)."""
+    """The ids the input named, by field, as JSON: the registry admits
+    only fields that hold ids (``registry.holds_ids``)."""
     return {
         name: _id(validated_data[name])
         for name in action.audit_fields
@@ -112,8 +114,10 @@ def _input_ids(
 
 
 def _id(value: Any) -> Any:
+    """An id as JSON: an integer stays one, anything else (a UUID) is
+    its text."""
     if isinstance(value, Model):
-        return value.pk
+        return _id(value.pk)
     if isinstance(value, Iterable) and not isinstance(value, str):
         return [_id(item) for item in value]
     if isinstance(value, int):

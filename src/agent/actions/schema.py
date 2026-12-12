@@ -12,7 +12,9 @@ public API, and ``tests/unit/agent/actions/test_schema.py`` pins it:
   is validated with, which holds no request.
 - The camel-case hook ``schema.yml`` runs renames the properties to the
   names the request body carries.
-- ``#/components/schemas/X`` references become ``#/$defs/X``.
+- ``#/components/schemas/X`` references become ``#/$defs/X`` (``#`` for
+  the root itself), and OpenAPI 3.0's boolean exclusive bounds become
+  2020-12's numeric ones.
 
 MCP (2026-07-28, ``Tool.inputSchema``) requires ``type: "object"`` at
 the root and admits ``$ref``/``$defs``; the tests hold every action to
@@ -43,6 +45,13 @@ from core.api.schema import AutoSchema
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 OPENAPI_REF_PREFIX = "#/components/schemas/"
 DEFS_REF_PREFIX = "#/$defs/"
+#: A reference to the schema's own root (JSON Pointer ``#``).
+ROOT_REF = "#"
+#: OpenAPI 3.0's boolean exclusive bounds, each with the bound it flags.
+EXCLUSIVE_BOUNDS = (
+    ("exclusiveMinimum", "minimum"),
+    ("exclusiveMaximum", "maximum"),
+)
 #: Where an OpenAPI component lands in its registry.
 SCHEMA_COMPONENT = ResolvedComponent.SCHEMA
 
@@ -77,9 +86,10 @@ def input_schema(serializer: type[serializers.Serializer]) -> dict[str, Any]:
     if defs:
         schema["$defs"] = defs
     schema["$schema"] = JSON_SCHEMA_DIALECT
-    # Through JSON once: the lazy texts render in the active language and
-    # every reference is rewritten in one pass over plain data.
-    return _rewrite_refs(json.loads(json.dumps(schema, default=_text)))
+    # Through JSON once: the lazy texts render in the active language, then
+    # one pass over plain data rewrites what is OpenAPI 3.0 only.
+    plain = json.loads(json.dumps(schema, default=_text))
+    return _to_json_schema(plain, root.name)
 
 
 def _text(value: object) -> str:
@@ -88,16 +98,34 @@ def _text(value: object) -> str:
     raise TypeError(f"{type(value).__name__} is not JSON serialisable")
 
 
-def _rewrite_refs(node: Any) -> Any:
-    if isinstance(node, dict):
-        return {
-            key: (
-                DEFS_REF_PREFIX + value.removeprefix(OPENAPI_REF_PREFIX)
-                if key == "$ref" and isinstance(value, str)
-                else _rewrite_refs(value)
-            )
-            for key, value in node.items()
-        }
+def _to_json_schema(node: Any, root_name: str | None) -> Any:
+    """*node* in JSON Schema 2020-12 terms.
+
+    - ``#/components/schemas/X`` becomes ``#/$defs/X``, and a reference to
+      the root itself (a serializer nesting itself) becomes ``#``.
+    - OpenAPI 3.0's boolean ``exclusiveMinimum``/``exclusiveMaximum``
+      (drf-spectacular's bound on a decimal's digits) become the numeric
+      bound 2020-12 defines, as drf-spectacular does itself for OpenAPI
+      3.1 (``plumbing.append_meta``): ``true`` takes the number from
+      ``minimum``/``maximum``, ``false`` leaves the inclusive bound alone.
+    """
     if isinstance(node, list):
-        return [_rewrite_refs(item) for item in node]
-    return node
+        return [_to_json_schema(item, root_name) for item in node]
+    if not isinstance(node, dict):
+        return node
+    converted = {
+        key: _to_json_schema(value, root_name) for key, value in node.items()
+    }
+    ref = converted.get("$ref")
+    if isinstance(ref, str) and ref.startswith(OPENAPI_REF_PREFIX):
+        name = ref.removeprefix(OPENAPI_REF_PREFIX)
+        converted["$ref"] = (
+            ROOT_REF if name == root_name else DEFS_REF_PREFIX + name
+        )
+    for exclusive, inclusive in EXCLUSIVE_BOUNDS:
+        flag = converted.get(exclusive)
+        if isinstance(flag, bool):
+            del converted[exclusive]
+            if flag and inclusive in converted:
+                converted[exclusive] = converted.pop(inclusive)
+    return converted

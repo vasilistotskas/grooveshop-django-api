@@ -10,12 +10,13 @@ from unittest.mock import patch
 import pytest
 from django.urls import reverse
 from djmoney.money import Money
+from rest_framework import status
 
 from giftcard.enum import GiftCardTransactionKind
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction
 from loyalty.enum import TransactionType
-from loyalty.models.transaction import PointsTransaction
+from loyalty.factories.transaction import PointsTransactionFactory
 from loyalty.services import LoyaltyService
 from order.checkout.quote_types import ExpectedTotal
 from order.checkout.service import CheckoutService
@@ -76,7 +77,7 @@ class TestExpectedTotal:
 
         response = _post_order(checkout, **_guards(quote))
 
-        assert response.status_code == 201, response.content
+        assert response.status_code == status.HTTP_201_CREATED, response.content
         order = Order.objects.get()
         assert ExpectedTotal.of(order.amount_due) == ExpectedTotal(2500, "EUR")
 
@@ -94,7 +95,9 @@ class TestExpectedTotal:
         )
 
     def _assert_required(self, response) -> None:
-        assert response.status_code == 400, response.content
+        assert response.status_code == status.HTTP_400_BAD_REQUEST, (
+            response.content
+        )
         [error] = response.json()["fields"]["expectedTotal"]
         assert error["code"] == "required"
         assert not Order.objects.exists()
@@ -134,7 +137,9 @@ class TestExpectedTotal:
             expected_cart_digest=quote["cartDigest"],
         )
 
-        assert response.status_code == 409, response.content
+        assert response.status_code == status.HTTP_409_CONFLICT, (
+            response.content
+        )
         documented(response, ORDER_PATH, "post")
         body = response.json()
         assert body["code"] == "total_changed"
@@ -159,7 +164,9 @@ class TestExpectedTotal:
 
         response = _post_order(checkout, **_guards(quote))
 
-        assert response.status_code == 409, response.content
+        assert response.status_code == status.HTTP_409_CONFLICT, (
+            response.content
+        )
         # A line's price is part of the cart's digest, which is named
         # before the total.
         assert response.json()["code"] == "cart_changed"
@@ -169,7 +176,7 @@ class TestExpectedTotal:
 
         again = _post_order(checkout, **_guards(fresh))
 
-        assert again.status_code == 201, again.content
+        assert again.status_code == status.HTTP_201_CREATED, again.content
 
     def test_another_currency_is_another_total(self):
         checkout = _checkout()
@@ -181,7 +188,9 @@ class TestExpectedTotal:
             expected_cart_digest=quote["cartDigest"],
         )
 
-        assert response.status_code == 409, response.content
+        assert response.status_code == status.HTTP_409_CONFLICT, (
+            response.content
+        )
         assert not Order.objects.exists()
 
     def test_a_malformed_total_is_a_validation_error(self):
@@ -191,7 +200,7 @@ class TestExpectedTotal:
             checkout, expected_total={"amount": -1, "currency": "EUR"}
         )
 
-        assert response.status_code == 400
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "expectedTotal" in response.json()
         assert not Order.objects.exists()
 
@@ -240,7 +249,7 @@ class TestDeductions:
 
     def _member(self, points: int):
         checkout = _checkout()
-        PointsTransaction.objects.create(
+        PointsTransactionFactory(
             user=checkout.user,
             points=points,
             transaction_type=TransactionType.EARN,
@@ -258,7 +267,7 @@ class TestDeductions:
             gift_card_codes=[card.code],
         )
 
-        assert response.status_code == 200, response.content
+        assert response.status_code == status.HTTP_200_OK, response.content
         documented(response, QUOTE_PATH, "post")
         quote = response.json()
         assert _money(quote["grandTotal"]) == TOTAL
@@ -287,7 +296,9 @@ class TestDeductions:
             expected_cart_digest=quote["cartDigest"],
         )
 
-        assert response.status_code == 409, response.content
+        assert response.status_code == status.HTTP_409_CONFLICT, (
+            response.content
+        )
         assert response.json()["code"] == "total_changed"
         fresh = response.json()["error"]["quote"]
         assert _money(fresh["loyaltyDiscount"]) == Decimal("5.00")
@@ -305,7 +316,7 @@ class TestDeductions:
 
         again = _post_order(checkout, **deductions, **_guards(fresh))
 
-        assert again.status_code == 201, again.content
+        assert again.status_code == status.HTTP_201_CREATED, again.content
         order = Order.objects.get()
         assert order.amount_due.amount == Decimal("10.00")
         assert LoyaltyService.get_user_balance(checkout.user) == 0
@@ -333,9 +344,9 @@ class TestDeductions:
             checkout, **_choices(checkout), loyalty_points_to_redeem=500
         )
 
-        assert too_many.status_code == 400
+        assert too_many.status_code == status.HTTP_400_BAD_REQUEST
         assert too_many.json()["code"] == "loyalty_redemption_invalid"
-        assert order_too_many.status_code == 400
+        assert order_too_many.status_code == status.HTTP_400_BAD_REQUEST
         assert not Order.objects.exists()
         assert LoyaltyService.get_user_balance(checkout.user) == 1000
         assert _money(quote["loyaltyDiscount"]) == Decimal("5.00")
@@ -347,7 +358,7 @@ class TestDeductions:
             **_guards(quote),
         )
 
-        assert response.status_code == 201, response.content
+        assert response.status_code == status.HTTP_201_CREATED, response.content
         assert Order.objects.get().amount_due.amount == SHIPPING + FEE
 
     def test_points_worth_half_a_cent_are_rounded_once(self):
@@ -369,7 +380,7 @@ class TestDeductions:
 
         assert _money(quote["loyaltyDiscount"]) == Decimal("0.52")
         assert quote["expectedTotal"] == {"amount": 2448, "currency": "EUR"}
-        assert response.status_code == 201, response.content
+        assert response.status_code == status.HTTP_201_CREATED, response.content
         order = Order.objects.get()
         assert order.loyalty_discount.amount == Decimal("0.52")
         assert order.amount_due.amount == Decimal("24.48")
@@ -384,6 +395,13 @@ def test_an_order_that_does_not_add_up_to_its_quote_is_not_created():
     quote's total. A charge that reached one and not the other fails the
     creation instead of producing an order no payment matches."""
     checkout = _checkout()
+    creation = priced(
+        legal_acceptance=checkout_acceptance(),
+        cart=checkout.cart,
+        shipping_address=_address(checkout),
+        pay_way=checkout.pay_way,
+        user=checkout.user,
+    )
 
     with (
         patch.object(
@@ -391,17 +409,11 @@ def test_an_order_that_does_not_add_up_to_its_quote_is_not_created():
             "calculate_order_total_amount",
             return_value=Money(Decimal("1.00"), "EUR"),
         ),
-        pytest.raises(InvalidOrderDataError),
+        pytest.raises(
+            InvalidOrderDataError, match="do not add up to the total"
+        ),
     ):
-        CheckoutService.create_order_from_cart(
-            **priced(
-                legal_acceptance=checkout_acceptance(),
-                cart=checkout.cart,
-                shipping_address=_address(checkout),
-                pay_way=checkout.pay_way,
-                user=checkout.user,
-            )
-        )
+        CheckoutService.create_order_from_cart(**creation)
 
     assert not Order.objects.exists()
     checkout.product.refresh_from_db()

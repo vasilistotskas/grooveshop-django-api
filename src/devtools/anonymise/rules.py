@@ -624,6 +624,11 @@ NOT_PERSONAL: dict[str, str] = {
         "staging keeps operator identities",
         "order.ChargebackDecision",
     ),
+    **_exempt(
+        "ids only: the action, the staff member's id, the AI app and the "
+        "ids its input named, never the input's text",
+        "agent.AgentChange",
+    ),
 }
 
 #: Individual fields that look personal (an e-mail or phone column, an IP,

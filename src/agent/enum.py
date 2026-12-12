@@ -1,0 +1,23 @@
+"""The agent app's choices: an AI-app action's tier and the state of the
+change it made (``docs/agent-actions.md``)."""
+
+from __future__ import annotations
+
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+
+class Tier(models.TextChoices):
+    """How far an action's effect reaches, which decides how it runs.
+
+    Fixed per action: the agent gateway derives the MCP tool's
+    annotations from it.
+    """
+
+    A = "a", _("Draft: changes nothing customers see")
+    B = "b", _("Live: changes what customers see")
+    C = "c", _("Outward: reaches people outside the store")
+
+
+class ChangeState(models.TextChoices):
+    APPLIED = "applied", _("Applied")

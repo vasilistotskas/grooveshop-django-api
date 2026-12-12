@@ -1361,6 +1361,12 @@ msgstr "AI agent checkout"
 msgid "AI app"
 msgstr "AI app"
 
+msgid "AI app change"
+msgstr "AI app change"
+
+msgid "AI app changes"
+msgstr "AI app changes"
+
 msgid "AI app id"
 msgstr "AI app id"
 
@@ -1463,6 +1469,9 @@ msgstr "Acknowledged by (staff)"
 
 msgid "Acs_Station_Branch_Destination value."
 msgstr "Acs_Station_Branch_Destination value."
+
+msgid "Action"
+msgstr "Action"
 
 msgid "Action to perform on the topics"
 msgstr "Action to perform on the topics"
@@ -1874,6 +1883,9 @@ msgstr "Any APM"
 
 msgid "Apple Pay"
 msgstr "Apple Pay"
+
+msgid "Applied"
+msgstr "Applied"
 
 #, python-format
 msgid "Applied %(discount)s%% discount to %(count)d product."
@@ -3174,6 +3186,9 @@ msgstr "Change (%)"
 
 msgid "Change Email"
 msgstr "Change Email"
+
+msgid "Change ID"
+msgstr "Change ID"
 
 msgid "Change Password"
 msgstr "Change Password"
@@ -4670,6 +4685,9 @@ msgstr "Draft revision"
 
 msgid "Draft translations"
 msgstr "Draft translations"
+
+msgid "Draft: changes nothing customers see"
+msgstr "Draft: changes nothing customers see"
 
 msgid "Drop candidates whose price is more than this many times the seed's, or less than 1/this. Empty disables the band."
 msgstr "Drop candidates whose price is more than this many times the seed's, or less than 1/this. Empty disables the band."
@@ -7670,6 +7688,9 @@ msgstr "Icon"
 msgid "Icon Image"
 msgstr "Icon Image"
 
+msgid "Id of the platform staff member the AI app acted for (public schema, not a store user)."
+msgstr "Id of the platform staff member the AI app acted for (public schema, not a store user)."
+
 msgid "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
 msgstr "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
 
@@ -7898,6 +7919,9 @@ msgstr "Informational only — the line values are already net of the allocation
 
 msgid "Initial Value"
 msgstr "Initial Value"
+
+msgid "Input ids"
+msgstr "Input ids"
 
 msgid "Input tokens"
 msgstr "Input tokens"
@@ -8527,6 +8551,9 @@ msgstr "Live key counts are unavailable — the cache backend did not answer. Th
 
 msgid "Live promotion"
 msgstr "Live promotion"
+
+msgid "Live: changes what customers see"
+msgstr "Live: changes what customers see"
 
 msgid "Loading place"
 msgstr "Loading place"
@@ -10559,6 +10586,9 @@ msgstr "Outcome"
 
 msgid "Output tokens"
 msgstr "Output tokens"
+
+msgid "Outward: reaches people outside the store"
+msgstr "Outward: reaches people outside the store"
 
 msgid "Overcharge"
 msgstr "Overcharge"
@@ -14093,6 +14123,9 @@ msgstr "Stackable promotions combine with each other; a non-stackable promotion 
 msgid "Staff"
 msgstr "Staff"
 
+msgid "Staff member"
+msgstr "Staff member"
+
 msgid "Staff member who entered the expense. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 msgstr "Staff member who entered the expense. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 
@@ -14670,8 +14703,14 @@ msgstr "Target"
 msgid "Target Scope"
 msgstr "Target Scope"
 
+msgid "Target id"
+msgstr "Target id"
+
 msgid "Target price"
 msgstr "Target price"
+
+msgid "Target type"
+msgstr "Target type"
 
 msgid "Targeting"
 msgstr "Targeting"
@@ -14957,6 +14996,9 @@ msgstr "The AI app that made this change for the person named, as it was called 
 msgid "The AI app that made this link for the person named, as it was called then; empty when the person made it."
 msgstr "The AI app that made this link for the person named, as it was called then; empty when the person made it."
 
+msgid "The AI app's name when it made the change."
+msgstr "The AI app's name when it made the change."
+
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 msgstr "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 
@@ -15232,11 +15274,17 @@ msgstr "The gross unit price a consumer paid: price plus VAT, minus the product 
 msgid "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
 msgstr "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
 
+msgid "The id of the AI app's OAuth client."
+msgstr "The id of the AI app's OAuth client."
+
 msgid "The id of the showing the event was recorded under."
 msgstr "The id of the showing the event was recorded under."
 
 msgid "The id the provider returned. Empty over SMTP, which returns none."
 msgstr "The id the provider returned. Empty over SMTP, which returns none."
+
+msgid "The ids the action's input named, by field."
+msgstr "The ids the action's input named, by field."
 
 msgid "The ids to resolve are not valid."
 msgstr "The ids to resolve are not valid."
@@ -15335,6 +15383,9 @@ msgstr "The marketing emails this store sends, each with whether your account's 
 
 msgid "The model ID exactly as the chosen provider names it. Leave empty to disable AI features."
 msgstr "The model ID exactly as the chosen provider names it. Leave empty to disable AI features."
+
+msgid "The model of the object the change made or changed."
+msgstr "The model of the object the change made or changed."
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "The money beyond the receipt and the goods short of it are acknowledged."
@@ -15816,6 +15867,9 @@ msgstr "There is no pending refund of this order to retry."
 msgid "There is no store here."
 msgstr "There is no store here."
 
+msgid "There is no such action."
+msgstr "There is no such action."
+
 msgid "There is no such brand guide version."
 msgstr "There is no such brand guide version."
 
@@ -15868,6 +15922,9 @@ msgstr "Third-party account connected"
 
 msgid "Third-party account disconnected"
 msgstr "Third-party account disconnected"
+
+msgid "This AI app was not allowed this when it was connected. Connect it again and allow it."
+msgstr "This AI app was not allowed this when it was connected. Connect it again and allow it."
 
 msgid "This Month"
 msgstr "This Month"
@@ -18255,6 +18312,9 @@ msgstr "Your return has been received and is being processed."
 
 msgid "Your role in this store cannot view anything through an AI app."
 msgstr "Your role in this store cannot view anything through an AI app."
+
+msgid "Your role in this store does not allow this action."
+msgstr "Your role in this store does not allow this action."
 
 msgid "Your sign-in code"
 msgstr "Your sign-in code"

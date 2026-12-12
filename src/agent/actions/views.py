@@ -1,0 +1,151 @@
+"""The actions a staff member's AI app may run:
+``/api/v1/agent/staff/actions``.
+
+The agent gateway lists the catalogue and offers each action as an MCP
+tool on ``/mcp/admin``, then posts a call's arguments to the action. Each
+action needs its scope granted on the consent page, the scope's
+permission and the action's own permission on the person's role, all
+read on every call. Read ``docs/agent-actions.md``.
+"""
+
+from __future__ import annotations
+
+from django.utils.translation import gettext_lazy as _
+from djangorestframework_camel_case.parser import CamelCaseJSONParser
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from agent.actions.registry import REGISTRY, Action
+from agent.actions.run import run_action
+from agent.actions.serializers import (
+    StaffActionCatalogueSerializer,
+    StaffActionResultSerializer,
+)
+from agent.staff import role_has_permission, role_permission_holds
+from agent.staff_auth import granted_scopes
+from agent.staff_views import StaffAgentAPIView
+from agent.throttles import StaffAgentThrottle, StaffAgentWriteThrottle
+from core.api.serializers import ErrorResponseSerializer
+from tenant.permissions import IsStaffAiAccessEnabled
+
+_TAGS = ["Agent staff"]
+
+UNKNOWN_ACTION = "unknown_action"
+SCOPE_NOT_GRANTED = "scope_not_granted"
+
+
+def _role_allows(user, action: Action) -> bool:
+    """The role holds the scope's permission and the action's own."""
+    return role_permission_holds(user, action.scope) and role_has_permission(
+        user, action.permission
+    )
+
+
+class StaffAgentActionsView(StaffAgentAPIView):
+    """The actions this AI app may run for its person, now.
+
+    Open to any valid staff token: the list itself is what the token's
+    scopes and the person's role allow, so it can be empty.
+    """
+
+    permission_classes = [IsStaffAiAccessEnabled, IsAuthenticated]
+
+    @extend_schema(
+        operation_id="listAgentStaffActions",
+        responses={
+            200: StaffActionCatalogueSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+        },
+        summary="Actions an AI app may run (store-admin agent surface)",
+        tags=_TAGS,
+    )
+    def get(self, request: Request) -> Response:
+        catalogue = REGISTRY.catalogue()
+        granted = granted_scopes(request)
+        usable = {
+            action.name
+            for action in REGISTRY
+            if action.scope in granted and _role_allows(request.user, action)
+        }
+        return Response(
+            StaffActionCatalogueSerializer(
+                {
+                    "version": catalogue.version,
+                    "actions": [
+                        entry
+                        for entry in catalogue.entries
+                        if entry["name"] in usable
+                    ],
+                }
+            ).data
+        )
+
+
+class StaffAgentActionRunView(StaffAgentAPIView):
+    """Run one action with the AI app's arguments.
+
+    In order: an unknown action is 404 ``unknown_action``; a scope not
+    granted on the consent page is 403 ``scope_not_granted`` (the person
+    connects again and grants it); a role without the scope's or the
+    action's permission is 403 ``permission_denied``; an input the
+    action refuses is 400 with ``fields``. A tier A action then applies
+    and answers 200 with its result and the record of the change.
+    """
+
+    permission_classes = [IsStaffAiAccessEnabled, IsAuthenticated]
+    throttle_classes = [StaffAgentThrottle, StaffAgentWriteThrottle]
+    # Arguments are a tool call's JSON, nested objects included.
+    parser_classes = [CamelCaseJSONParser]
+
+    @extend_schema(
+        operation_id="runAgentStaffAction",
+        request=OpenApiTypes.OBJECT,
+        responses={
+            200: StaffActionResultSerializer,
+            400: ErrorResponseSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+            404: ErrorResponseSerializer,
+        },
+        summary="Run an action (store-admin agent surface)",
+        description="The body is the action's arguments, as its "
+        "inputSchema in the catalogue describes them.",
+        tags=_TAGS,
+    )
+    def post(self, request: Request, name: str) -> Response:
+        action = REGISTRY.get(name)
+        if action is None:
+            raise NotFound(_("There is no such action."), code=UNKNOWN_ACTION)
+        if action.scope not in granted_scopes(request):
+            raise PermissionDenied(
+                _(
+                    "This AI app was not allowed this when it was "
+                    "connected. Connect it again and allow it."
+                ),
+                code=SCOPE_NOT_GRANTED,
+            )
+        if not _role_allows(request.user, action):
+            raise PermissionDenied(
+                _("Your role in this store does not allow this action.")
+            )
+        serializer = action.input_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        change, target = run_action(
+            request.user, action, serializer.validated_data
+        )
+        return Response(
+            StaffActionResultSerializer(
+                {
+                    "action": action.name,
+                    "tier": action.tier,
+                    "state": change.state,
+                    "change": change.pk,
+                    "result": action.output_serializer(target).data,
+                }
+            ).data
+        )

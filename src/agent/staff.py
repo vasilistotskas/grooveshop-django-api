@@ -169,6 +169,16 @@ def role_permission_holds(user: Any, scope: str) -> bool:
     permission = STAFF_SCOPE_PERMISSIONS.get(scope)
     if permission is None:
         return False
+    return role_has_permission(user, permission)
+
+
+def role_has_permission(user: Any, permission: str) -> bool:
+    """Whether *user*'s role in the store on the connection holds
+    *permission* (``app_label.codename``).
+
+    Never ``user.has_perm``: its superuser short-circuit would hand a
+    platform superuser's AI app every permission in every store.
+    """
     return TenantRolePermissionBackend().has_perm(user, permission)
 
 

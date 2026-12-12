@@ -1,0 +1,318 @@
+"""``/api/v1/agent/staff/actions``: the catalogue an AI app is offered and
+running an action, every refusal included, and the record each run
+leaves.
+
+The registry is the tests' own (``tests.utils.agent_actions``), patched
+where the views look it up: no action ships before django#988.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from unittest import mock
+from uuid import uuid4
+
+from django.core.cache.backends.locmem import LocMemCache
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.exceptions import APIException
+
+from agent.actions.registry import Registry
+from agent.enum import ChangeState, Tier
+from agent.models import AgentChange
+from agent.staff import STAFF_SCOPE_PERMISSIONS
+from agent.throttles import StaffAgentWriteThrottle
+from product.factories.product import ProductFactory
+from product.models.product import Product
+from tenant.enum import TenantMembershipRole
+from tests.utils.agent_actions import SET_STOCK, WRITE_SCOPE, declared
+from tests.utils.staff_agent import StaffAgentTestCase
+from tests.utils.store_settings import switch_store_settings
+from user.factories.account import UserAccountFactory
+
+READ_SCOPES = [s for s in STAFF_SCOPE_PERMISSIONS if s != WRITE_SCOPE]
+SECRET_NOTE = "leave-the-back-door-open"
+
+
+class Conflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "The draft changed."
+    default_code = "revision_conflict"
+
+
+def _conflicting_run(user: Any, data: dict[str, Any]) -> Product:
+    product = data["product"]
+    product.stock = data["new_stock"]
+    product.save(update_fields=["stock"])
+    raise Conflict
+
+
+#: The store owner's alone (``tenant.role_scopes.OWNER_ONLY_PERMISSIONS``).
+OWNER_ONLY = declared(
+    name="set_stock_as_owner", permission="order.change_expense"
+)
+CONFLICTING = declared(name="set_stock_in_conflict", run=_conflicting_run)
+ACTIONS = Registry([SET_STOCK, OWNER_ONLY, CONFLICTING])
+
+
+class ActionEndpointsTestCase(StaffAgentTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        for module in ("agent.actions.views", "agent.staff_views"):
+            patcher = mock.patch(f"{module}.REGISTRY", ACTIONS)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.product = ProductFactory(stock=1, num_images=0, num_reviews=0)
+
+    def _catalogue(self) -> list[str]:
+        response = self.client.get(reverse("agent-staff-actions"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return [entry["name"] for entry in response.data["actions"]]
+
+    def _run(self, name: str = SET_STOCK.name, **body: Any):
+        return self.client.post(
+            reverse("agent-staff-action-run", args=[name]),
+            data=json.dumps(
+                body or {"product": self.product.pk, "newStock": 7}
+            ),
+            content_type="application/json",
+        )
+
+
+class CatalogueTests(ActionEndpointsTestCase):
+    def test_the_owner_with_every_scope_sees_every_action(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+
+        response = self.client.get(reverse("agent-staff-actions"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        entry = response.data["actions"][0]
+        self.assertEqual(
+            set(response.data),
+            {"version", "actions"},
+        )
+        self.assertEqual(entry["name"], "set_stock")
+        self.assertEqual(entry["tier"], Tier.A)
+        self.assertEqual(entry["scope"], WRITE_SCOPE)
+        self.assertEqual(entry["title"], "Set a product's stock")
+        body = response.json()["actions"][0]
+        self.assertIn("newStock", body["inputSchema"]["properties"])
+        self.assertIn("$defs", body["inputSchema"])
+        self.assertEqual(
+            [row["name"] for row in response.data["actions"]],
+            [action.name for action in ACTIONS],
+        )
+
+    def test_a_scope_not_granted_hides_its_actions(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.OWNER), READ_SCOPES)
+
+        self.assertEqual(self._catalogue(), [])
+
+    def test_a_role_without_the_scope_permission_sees_none(self) -> None:
+        """STAFF may not edit pages, so the write scope opens nothing."""
+        self._bearer(self._member(TenantMembershipRole.STAFF))
+
+        self.assertEqual(self._catalogue(), [])
+
+    def test_a_role_without_the_action_permission_misses_it(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.ADMIN))
+
+        self.assertEqual(self._catalogue(), [SET_STOCK.name, CONFLICTING.name])
+
+    def test_a_store_that_has_not_turned_it_on_serves_nothing(self) -> None:
+        switch_store_settings(STAFF_AI_ACCESS_ENABLED=False)
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+
+        self.assertEqual(
+            self.client.get(reverse("agent-staff-actions")).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(self._run().status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_a_token_for_another_store_is_challenged(self) -> None:
+        self._bearer(
+            self._member(TenantMembershipRole.OWNER),
+            resources=("https://other-staff.example/mcp/admin",),
+        )
+
+        self._assert_challenged("agent-staff-actions")
+        self.assertEqual(self._run().status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_a_customer_is_challenged(self) -> None:
+        """A shopper is no member of the team: never staff here."""
+        self._bearer(UserAccountFactory())
+
+        self._assert_challenged("agent-staff-actions")
+        self.assertEqual(self._run().status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_the_version_is_stable_and_is_the_one_me_names(self) -> None:
+        """Whatever the caller may use: the gateway keys its tool cache on
+        it from ``me``, which it reads for every token anyway."""
+        self._bearer(self._member(TenantMembershipRole.STAFF), READ_SCOPES)
+        staff_view = self.client.get(reverse("agent-staff-actions"))
+        me = self.client.get(reverse("agent-staff-me"))
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+        owner_view = self.client.get(reverse("agent-staff-actions"))
+
+        self.assertEqual(staff_view.data["version"], me.data["actions_version"])
+        self.assertEqual(staff_view.data["version"], owner_view.data["version"])
+        self.assertEqual(
+            staff_view.data["version"], ACTIONS.catalogue().version
+        )
+
+
+class RunTests(ActionEndpointsTestCase):
+    def test_a_tier_a_action_applies_and_is_recorded(self) -> None:
+        owner = self._member(TenantMembershipRole.OWNER)
+        self._bearer(owner)
+
+        response = self._run(
+            product=self.product.pk, newStock=7, staffNote=SECRET_NOTE
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 7)
+        change = AgentChange.objects.get()
+        self.assertEqual(
+            response.data,
+            {
+                "action": "set_stock",
+                "tier": Tier.A,
+                "state": ChangeState.APPLIED,
+                "change": str(change.pk),
+                "result": {"id": self.product.pk, "stock": 7},
+            },
+        )
+        self.assertEqual(change.action, "set_stock")
+        self.assertEqual(change.tier, Tier.A)
+        self.assertEqual(change.state, ChangeState.APPLIED)
+        self.assertEqual(change.staff_id, owner.pk)
+        self.assertEqual(change.agent_client, self.oidc_client.name)
+        self.assertEqual(change.agent_client_id, self.oidc_client.id)
+        self.assertEqual(change.target_type, "product.Product")
+        self.assertEqual(change.target_id, str(self.product.pk))
+        self.assertEqual(change.input_ids, {"product": self.product.pk})
+
+    def test_the_log_line_carries_ids_and_never_the_input(self) -> None:
+        owner = self._member(TenantMembershipRole.OWNER)
+        self._bearer(owner)
+
+        with self.assertLogs("agent.actions.run", "INFO") as logs:
+            self._run(
+                product=self.product.pk, newStock=7, staffNote=SECRET_NOTE
+            )
+
+        (record,) = logs.records
+        fields = record.__dict__["fields"]
+        change = AgentChange.objects.get()
+        self.assertEqual(fields["action"], "set_stock")
+        self.assertEqual(fields["outcome"], ChangeState.APPLIED)
+        self.assertEqual(fields["change"], str(change.pk))
+        self.assertEqual(fields["staff_id"], owner.pk)
+        self.assertEqual(fields["agent_client_id"], self.oidc_client.id)
+        self.assertEqual(fields["target"], f"product.Product:{self.product.pk}")
+        self.assertNotIn(SECRET_NOTE, json.dumps(fields))
+        self.assertNotIn(SECRET_NOTE, record.getMessage())
+
+    def test_an_unknown_action(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+
+        response = self._run("delete_everything")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.json()["code"], "unknown_action")
+
+    def test_a_scope_not_granted(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.OWNER), READ_SCOPES)
+
+        response = self._run()
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "scope_not_granted")
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_a_role_without_the_scope_permission(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.STAFF))
+
+        response = self._run()
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "permission_denied")
+
+    def test_a_role_without_the_action_permission(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.ADMIN))
+
+        response = self._run(OWNER_ONLY.name)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "permission_denied")
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 1)
+
+    def test_a_superuser_gets_their_store_role_only(self) -> None:
+        self._bearer(
+            self._member(TenantMembershipRole.ADMIN, is_superuser=True)
+        )
+
+        response = self._run(OWNER_ONLY.name)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_an_input_the_action_refuses(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+
+        response = self._run(product=self.product.pk, newStock=-1)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(body["code"], "min_value")
+        self.assertEqual(body["fields"]["newStock"][0]["code"], "min_value")
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_a_service_error_rolls_back_the_change_and_its_record(
+        self,
+    ) -> None:
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+
+        with self.assertLogs("agent.actions.run", "WARNING") as logs:
+            response = self._run(CONFLICTING.name)
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.json()["code"], "revision_conflict")
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 1)
+        self.assertFalse(AgentChange.objects.exists())
+        (record,) = logs.records
+        self.assertEqual(record.__dict__["fields"]["outcome"], "failed")
+        self.assertEqual(record.__dict__["fields"]["code"], "revision_conflict")
+
+    def test_writes_have_a_budget_of_their_own(self) -> None:
+        """The suite runs with every rate off and a shared Redis: a private
+        cache and a class-level rate (the cart token's pattern)."""
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+
+        with (
+            mock.patch.object(
+                StaffAgentWriteThrottle, "rate", "2/minute", create=True
+            ),
+            mock.patch.object(
+                StaffAgentWriteThrottle,
+                "cache",
+                LocMemCache(f"agent-write-throttle-{uuid4()}", {}),
+                create=True,
+            ),
+        ):
+            statuses = [self._run().status_code for _ in range(3)]
+            catalogue = self.client.get(reverse("agent-staff-actions"))
+
+        self.assertEqual(
+            statuses,
+            [
+                status.HTTP_200_OK,
+                status.HTTP_200_OK,
+                status.HTTP_429_TOO_MANY_REQUESTS,
+            ],
+        )
+        self.assertEqual(catalogue.status_code, status.HTTP_200_OK)

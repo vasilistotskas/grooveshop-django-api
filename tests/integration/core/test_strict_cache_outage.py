@@ -136,7 +136,7 @@ class TestVivaHandshake:
             },
         )
         monkeypatch.setattr(
-            "order.webhooks.viva._fetch_verification_key", fetch
+            "order.webhooks.viva.endpoint._fetch_verification_key", fetch
         )
         return Client().get("/viva-wallet/webhook/"), fetch
 

@@ -49,7 +49,7 @@ from order.throttles import (
     PaymentAttemptThrottle,
     VivaReturnThrottle,
 )
-from order.webhooks.viva import viva_order_code_q
+from order.webhooks.viva.tenants import viva_order_code_q
 
 logger = logging.getLogger(__name__)
 

@@ -60,26 +60,23 @@ class VivaWebhookMoneyPathTestCase(TestCase):
         def _noop_tenant(_tenant):
             yield
 
-        for target in (
-            "order.webhooks.viva.schema_context",
-            "django_tenants.utils.schema_context",
-        ):
-            patcher = patch(target, _noop)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        patcher = patch(
+            "order.webhooks.viva.tenants.tenant_utils.schema_context", _noop
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
         # ``_handle_webhook_event`` now enters the resolved tenant via
         # ``tenant_context(tenant)`` (not ``schema_context(schema_name)``)
         # so ``connection.tenant`` is the real Tenant row — see
         # ``tenant.credentials`` no-fallback contract. Same no-op
         # treatment is needed here for the same reason.
-        for target in (
-            "order.webhooks.viva.tenant_context",
-            "django_tenants.utils.tenant_context",
-        ):
-            patcher = patch(target, _noop_tenant)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        patcher = patch(
+            "order.webhooks.viva.tenants.tenant_utils.tenant_context",
+            _noop_tenant,
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _post(self, body: dict):
         return self.client.post(
@@ -218,16 +215,19 @@ class VivaWebhookCandidateSelectionTestCase(TestCase):
     def _run(self, candidates, process_side_effect):
         with (
             patch(
-                "order.webhooks.viva._resolve_tenant_candidates",
+                "order.webhooks.viva.endpoint._resolve_tenant_candidates",
                 return_value=candidates,
             ),
-            patch("order.webhooks.viva.tenant_context", self._noop_tenant),
             patch(
-                "order.webhooks.viva._check_source_ip",
+                "order.webhooks.viva.tenants.tenant_utils.tenant_context",
+                self._noop_tenant,
+            ),
+            patch(
+                "order.webhooks.viva.tenants._check_source_ip",
                 return_value=(False, "1.2.3.4"),
             ),
             patch(
-                "order.webhooks.viva._process_event_in_tenant",
+                "order.webhooks.viva.endpoint._process_event_in_tenant",
                 side_effect=process_side_effect,
             ) as mock_proc,
         ):

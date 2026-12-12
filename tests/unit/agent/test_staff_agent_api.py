@@ -205,7 +205,7 @@ class StaffAgentAPITestCase(StaffAgentTestCase):
         self.assertTrue(scopes["admin:sales:read"]["granted"])
         self.assertFalse(scopes["admin:sales:read"]["allowed"])
         self.assertFalse(scopes["admin:profit:read"]["granted"])
-        self.assertEqual(len(scopes), 9)
+        self.assertEqual(list(scopes), list(STAFF_SCOPE_PERMISSIONS))
         self.assertFalse(scopes["admin:builder:read"]["granted"])
         self.assertTrue(scopes["admin:builder:read"]["allowed"])
         self.assertFalse(scopes["admin:builder:write"]["granted"])

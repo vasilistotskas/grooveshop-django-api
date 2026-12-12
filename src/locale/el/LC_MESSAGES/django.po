@@ -1558,6 +1558,9 @@ msgstr "Δράστης"
 msgid "Actor email"
 msgstr "Email εκτελούντος"
 
+msgid "Add and edit products, categories and tags; a change customers would see waits for your confirmation"
+msgstr "Προσθήκη και επεξεργασία προϊόντων, κατηγοριών και ετικετών· μια αλλαγή που θα έβλεπαν οι πελάτες περιμένει την επιβεβαίωσή σας"
+
 msgid "Add synonyms, products or content for these."
 msgstr "Προσθέστε συνώνυμα, προϊόντα ή περιεχόμενο για αυτές."
 
@@ -1933,6 +1936,9 @@ msgstr "Έγκριση επιλεγμένων κριτικών"
 
 msgid "Approve the review"
 msgstr "Έγκριση της κριτικής"
+
+msgid "Approve, hide and answer product reviews, each after your confirmation"
+msgstr "Έγκριση, απόκρυψη και απάντηση σε κριτικές προϊόντων, κάθε φορά μετά την επιβεβαίωσή σας"
 
 msgid "Approved"
 msgstr "Εγκεκριμένο"
@@ -3197,6 +3203,9 @@ msgstr "Αλλαγή συνθηματικού"
 msgid "Change Type"
 msgstr "Τύπος Αλλαγής"
 
+msgid "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
+msgstr "Αλλαγή της κατάστασης μιας παραγγελίας και προσθήκη της αποστολής της, κάθε φορά μετά την επιβεβαίωσή σας (ο πελάτης λαμβάνει email)"
+
 msgid "Change in quantity (positive for increment, negative for decrement)"
 msgstr "Μεταβολή ποσότητας (θετική για αύξηση, αρνητική για μείωση)"
 
@@ -3942,6 +3951,9 @@ msgstr "Δημιουργία νέου είδους καλαθιού. Απαιτ�
 
 msgid "Create an account"
 msgstr "Δημιουργία λογαριασμού"
+
+msgid "Create and edit promotions; switching one on waits for your confirmation"
+msgstr "Δημιουργία και επεξεργασία προσφορών· η ενεργοποίηση μιας προσφοράς περιμένει την επιβεβαίωσή σας"
 
 msgid "Create cart"
 msgstr "Δημιουργία καλαθιού"
@@ -17232,6 +17244,9 @@ msgstr "Προβολή καταστήματος"
 msgid "View the product"
 msgstr "Δείτε το προϊόν"
 
+msgid "View the store's blog posts, drafts included"
+msgstr "Προβολή των άρθρων του blog του καταστήματος, μαζί με τα πρόχειρα"
+
 msgid "View the store's orders"
 msgstr "Προβολή των παραγγελιών του καταστήματος"
 
@@ -17240,6 +17255,9 @@ msgstr "Προβολή των σελίδων του καταστήματος, τ
 
 msgid "View the store's profit and costs"
 msgstr "Προβολή του κέρδους και του κόστους του καταστήματος"
+
+msgid "View the store's promotions"
+msgstr "Προβολή των προσφορών του καταστήματος"
 
 msgid "View the store's sales and turnover"
 msgstr "Προβολή των πωλήσεων και του τζίρου του καταστήματος"
@@ -17883,6 +17901,9 @@ msgstr "Ωράριο λειτουργίας"
 
 msgid "Write a review"
 msgstr "Γράψτε κριτική"
+
+msgid "Write and edit blog posts; a change customers would see waits for your confirmation"
+msgstr "Σύνταξη και επεξεργασία άρθρων του blog· μια αλλαγή που θα έβλεπαν οι πελάτες περιμένει την επιβεβαίωσή σας"
 
 msgid "Write what you checked at ACS."
 msgstr "Γράψτε τι ελέγξατε στην ACS."

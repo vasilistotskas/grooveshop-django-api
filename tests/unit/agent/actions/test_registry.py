@@ -193,6 +193,18 @@ class TestWriteScopes:
             assert app_label in area.app_labels, scope
 
 
+@pytest.mark.django_db
+def test_every_scope_names_a_permission_that_exists():
+    """A typo would close the scope to every role without a word."""
+    for scope, permission in STAFF_SCOPE_PERMISSIONS.items():
+        if scope == TEST_SCOPE:
+            continue
+        app_label, codename = permission.split(".")
+        assert Permission.objects.filter(
+            content_type__app_label=app_label, codename=codename
+        ).exists(), scope
+
+
 class TestCatalogueVersion:
     def test_it_is_stable_and_short(self):
         first = Registry([SET_ALERT_LEVEL]).catalogue().version

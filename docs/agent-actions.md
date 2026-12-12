@@ -40,28 +40,52 @@ every action's permission exists as a `Permission` row.
 
 Each write scope is bound to its area in `agent.staff.STAFF_WRITE_SCOPES`
 (`WriteScope`): the app labels whose permissions an action under it may
-name, and the highest tier any of them may have. `admin:builder:write`
-covers `builder` up to tier A (drafts and previews, never a publish). The
-consent page describes a scope; this table holds every action to that
-description. A test checks that the `:write` scopes and the table agree and
-that each scope's own permission lies in its area.
+name, and the highest tier any of them may have. The consent page
+describes a scope; this table holds every action to that description. A
+test checks that the `:write` scopes and the table agree and that each
+scope's own permission lies in its area.
+
+| Scope | Permission | Apps | Ceiling | Planned actions |
+|---|---|---|---|---|
+| `admin:builder:write` | `builder.change_builderdocument` | `builder` | A | none here: the gateway's builder tools (drafts and previews, never a publish) |
+| `admin:blog:write` | `blog.change_blogpost` | `blog` | B | django#988 |
+| `admin:catalog:write` | `product.change_product` | `product`, `tag` | B | django#989, the categories and tags of django#990 |
+| `admin:reviews:write` | `product.change_productreview` | `product` | C | the reviews of django#990 (a reply reaches the customer) |
+| `admin:orders:write` | `order.change_order` | `order` | C | django#991 (a status change emails the customer) |
+| `admin:promotions:write` | `promotion.change_promotion` | `promotion` | B | django#992 |
+
+The read scopes the writes lean on, `admin:blog:read` (`blog.view_blogpost`)
+and `admin:promotions:read` (`promotion.view_promotion`), are declared with
+them; their reads arrive with django#988, #992 and #993.
+
+Every area's scopes are declared at once, ahead of their actions
+(`src/tenant/migrations/0085_staff_clients_action_scopes.py` widens the
+registered staff clients to the whole list, as `0081` did for the builder),
+so connected staff connect again once, not once per area. A scope whose
+actions have not shipped opens nothing: the catalogue lists only the
+actions `REGISTRY` holds.
 
 `REGISTRY` is built from an explicit tuple, with no import side effects. An
 area adds its module (`agent/actions/<area>.py`) to it with its first
-write, together with its write scope (`STAFF_SCOPE_PERMISSIONS`,
-`STAFF_SCOPE_DISPLAY`, `STAFF_WRITE_SCOPES`) and a migration that widens the registered staff
-clients, as `src/tenant/migrations/0081_staff_clients_builder_scope.py` does
-for the builder. The page builder is not in the registry: the gateway's
-builder tools call the builder's own staff routes.
+write. A scope added later needs its entries in `STAFF_SCOPE_PERMISSIONS`,
+`STAFF_SCOPE_DISPLAY` and `STAFF_WRITE_SCOPES` and a migration like `0085`
+(`tests/unit/tenant/test_staff_clients_scope_migrations.py` fails without
+one). The page builder is not in the registry: the gateway's builder tools
+call the builder's own staff routes.
 
 ## Scopes are fixed at consent
 
 allauth (`allauth.idp.oidc`) gives every token the scopes of its request,
-and a refresh keeps the original token's scopes. A scope added to the store
-after a staff member connected their AI app is therefore not on their token:
-they disconnect and connect it again to grant it. Until then the action is
-missing from their catalogue, and a call to it answers
+and a refresh keeps the original token's scopes. A staff member who
+connected their AI app before the area scopes existed holds none of them:
+they disconnect and connect it again once to grant them. Until then the
+area's actions are missing from their catalogue, and a call to one answers
 `403 scope_not_granted`.
+
+The agent gateway still names its own list of staff scopes
+(`internal/adminmcp/identity.go` in `grooveshop-agent-gateway`), so an AI
+app is asked for the area scopes only once the gateway reads the list from
+Django (gateway#275).
 
 ## The input schema
 
@@ -144,8 +168,13 @@ Each run also logs one line on `agent.actions.run`, with `extra={"fields":
 `agent_client_id`, `outcome` (`applied` or `failed`), `code` on a failure,
 `change` and `target` on success, and `duration_ms`.
 
-How long `AgentChange` rows are kept is not decided yet; no sweep deletes
-them.
+`AgentChange` rows are kept as long as the store's admin history, under
+the same store setting, `ADMIN_LOG_RETENTION_DAYS` (730 days; `0` keeps
+every row): `agent.tasks.purge_expired_agent_changes`, fanned out to every
+store, suspended ones included, by
+`tenant.tasks.fanout_purge_expired_agent_changes` (beat entry
+`purge-expired-agent-changes`, nightly), deleting through
+`core.retention.delete_in_batches`.
 
 ## Proposals (django#987)
 

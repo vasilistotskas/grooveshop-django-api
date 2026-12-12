@@ -1553,6 +1553,9 @@ msgstr "Actor"
 msgid "Actor email"
 msgstr "Actor email"
 
+msgid "Add and edit products, categories and tags; a change customers would see waits for your confirmation"
+msgstr "Add and edit products, categories and tags; a change customers would see waits for your confirmation"
+
 msgid "Add synonyms, products or content for these."
 msgstr "Add synonyms, products or content for these."
 
@@ -1928,6 +1931,9 @@ msgstr "Approve selected reviews"
 
 msgid "Approve the review"
 msgstr "Approve the review"
+
+msgid "Approve, hide and answer product reviews, each after your confirmation"
+msgstr "Approve, hide and answer product reviews, each after your confirmation"
 
 msgid "Approved"
 msgstr "Approved"
@@ -3190,6 +3196,9 @@ msgstr "Change Password"
 msgid "Change Type"
 msgstr "Change Type"
 
+msgid "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
+msgstr "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
+
 msgid "Change in quantity (positive for increment, negative for decrement)"
 msgstr "Change in quantity (positive for increment, negative for decrement)"
 
@@ -3938,6 +3947,9 @@ msgstr "Create a new cart item. Requires authentication. For guest users, includ
 
 msgid "Create an account"
 msgstr "Create an account"
+
+msgid "Create and edit promotions; switching one on waits for your confirmation"
+msgstr "Create and edit promotions; switching one on waits for your confirmation"
 
 msgid "Create cart"
 msgstr "Create cart"
@@ -17230,6 +17242,9 @@ msgstr "View store"
 msgid "View the product"
 msgstr "View the product"
 
+msgid "View the store's blog posts, drafts included"
+msgstr "View the store's blog posts, drafts included"
+
 msgid "View the store's orders"
 msgstr "View the store's orders"
 
@@ -17238,6 +17253,9 @@ msgstr "View the store's pages, their drafts and the media library"
 
 msgid "View the store's profit and costs"
 msgstr "View the store's profit and costs"
+
+msgid "View the store's promotions"
+msgstr "View the store's promotions"
 
 msgid "View the store's sales and turnover"
 msgstr "View the store's sales and turnover"
@@ -17881,6 +17899,9 @@ msgstr "Working hours"
 
 msgid "Write a review"
 msgstr "Write a review"
+
+msgid "Write and edit blog posts; a change customers would see waits for your confirmation"
+msgstr "Write and edit blog posts; a change customers would see waits for your confirmation"
 
 msgid "Write what you checked at ACS."
 msgstr "Write what you checked at ACS."

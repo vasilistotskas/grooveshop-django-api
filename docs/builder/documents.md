@@ -88,7 +88,12 @@ Schema, draft 2020-12, of its `settings`), `translatable` and `refs`
 (pointers within `settings`; `*` stands for every element of a list),
 `limits` (`maxBlocks`, `maxPerTemplate`), `children` (`allowed`,
 `maxDepth`), `kinds` (`section`, `block`), optional `static`, `groups`,
-`templates`, `feature` and `deprecated`. A setting whose schema says
+`templates`, `feature` and `deprecated`. The catalogue's own
+`reservedSegments` lists the first path segments no custom page can take
+(the storefront's routes, its locales, the gateway's paths and every page
+type a static route renders) and `pageSlugPattern` the shape of one that
+can: with `templates` they decide whether a new page has an address
+(`Catalogue.serves_page`, "What a save checks"). A setting whose schema says
 `contentMediaType: "text/html"` is rich text. `linkRefs` (same pointer
 syntax, required on every block and every `documentKinds` root, `[]` for
 none) names the link settings, see "References, not copies"; a catalogue
@@ -158,6 +163,16 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
 - shape: `invalid_document`, `order_mismatch`, `invalid_node_id`,
   `duplicate_node_id`, `invalid_key`, `unknown_template` (a `template:<name>` the catalogue's `templates` does not list), `document_too_large`,
   `too_many_sections`, `too_many_blocks`, `max_depth_exceeded`;
+- the page's address, on the **first save** of a `page:<slug>` (a new page, or
+  a deleted one brought back; a stored page is edited whatever the catalogue
+  says now): `page_address_not_served` when no address of the storefront shows
+  the page, naming why. The slug must be one of the catalogue's `templates`
+  (that page type's own route), or one lowercase segment of letters, digits and
+  hyphens (the catalogue's `pageSlugPattern`; the key pattern also takes `_`)
+  that is not in `reservedSegments`. `tests/unit/builder/test_page_address_parity.py` runs
+  `Catalogue.serves_page` over the storefront's `page-address-cases.json`, which
+  its own `isCustomPageSlug` is held to, so the two rules cannot drift; the
+  reserved list is read from the catalogue, never copied;
 - the catalogue: `invalid_block_type`, `unknown_block_type`,
   `unknown_block_version`, `block_version_outdated`, `not_a_section`,
   `not_a_block`, `child_not_allowed`, `block_not_allowed_here`,

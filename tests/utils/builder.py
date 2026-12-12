@@ -257,6 +257,15 @@ def default_icons() -> list[dict[str, Any]]:
     ]
 
 
+#: What a catalogue states about a page's address (``reservedSegments``,
+#: ``pageSlugPattern``), for a payload a test builds by hand.
+PAGE_SLUG_PATTERN = "^[a-z0-9-]+$"
+PAGE_ADDRESS: dict[str, Any] = {
+    "reservedSegments": [],
+    "pageSlugPattern": PAGE_SLUG_PATTERN,
+}
+
+
 class FakeCatalogue:
     """``requests.get`` for ``/api/builder/catalogue``."""
 
@@ -264,6 +273,7 @@ class FakeCatalogue:
         self.blocks = default_blocks() if blocks is None else blocks
         self.document_kinds = default_document_kinds()
         self.icons = default_icons()
+        self.reserved_segments = ["about", "api", "cart", "el", "en", "home"]
         self.hash = HASH
         self.calls: list[dict[str, Any]] = []
         self.failure: Exception | None = None
@@ -288,6 +298,8 @@ class FakeCatalogue:
             "blocks": self.blocks,
             "documentKinds": self.document_kinds,
             "templates": ["home", "about", "contact", "product"],
+            "reservedSegments": self.reserved_segments,
+            "pageSlugPattern": PAGE_SLUG_PATTERN,
             "icons": self.icons,
         }
         if self.data_limits is not None:

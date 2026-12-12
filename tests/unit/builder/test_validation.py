@@ -17,6 +17,7 @@ from builder.validation import NODE_ID, node_types, validate_document
 from core.storefront import StorefrontUnavailable
 from tests.utils.builder import (
     HASH,
+    PAGE_ADDRESS,
     default_blocks,
     default_document_kinds,
     default_icons,
@@ -32,6 +33,7 @@ CATALOGUE = parse_catalogue(
         "blocks": default_blocks(),
         "documentKinds": default_document_kinds(),
         "templates": ["home", "about", "contact", "product"],
+        **PAGE_ADDRESS,
     }
 )
 
@@ -551,6 +553,7 @@ def test_an_older_version_is_outdated_even_when_accepts_names_only_the_current()
             "icons": default_icons(),
             "blocks": blocks,
             "templates": ["home"],
+            **PAGE_ADDRESS,
         }
     )
 
@@ -650,6 +653,7 @@ class TestDocumentRootSettings:
                 "blocks": default_blocks(),
                 "documentKinds": kinds,
                 "templates": ["home"],
+                **PAGE_ADDRESS,
             }
         )
 
@@ -674,6 +678,7 @@ class TestDocumentRootSettings:
                 "blocks": default_blocks(),
                 "documentKinds": kinds,
                 "templates": ["home"],
+                **PAGE_ADDRESS,
             }
         )
 
@@ -708,6 +713,7 @@ class TestDocumentRootSettings:
                 "icons": default_icons(),
                 "blocks": blocks,
                 "documentKinds": kinds,
+                **PAGE_ADDRESS,
             }
         )
 
@@ -878,6 +884,7 @@ class TestLinkReferences:
                 "blocks": blocks,
                 "documentKinds": default_document_kinds(),
                 "templates": ["home"],
+                **PAGE_ADDRESS,
             }
         )
 
@@ -937,6 +944,7 @@ class TestNestedTranslatablesBesideALink:
             ],
             "documentKinds": default_document_kinds(),
             "templates": ["home"],
+            **PAGE_ADDRESS,
         }
     )
     DOCUMENT = document(
@@ -1003,6 +1011,7 @@ class TestTheCatalogueReadsLinks:
         return {
             "hash": HASH,
             "icons": default_icons(),
+            **PAGE_ADDRESS,
             "blocks": [
                 {
                     "type": "cta",
@@ -1119,6 +1128,7 @@ class TestStaticChildren:
                 "blocks": [*default_blocks(), *blocks],
                 "documentKinds": default_document_kinds(),
                 "templates": ["home"],
+                **PAGE_ADDRESS,
             }
         )
 

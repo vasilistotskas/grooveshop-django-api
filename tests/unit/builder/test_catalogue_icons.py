@@ -8,11 +8,17 @@ import pytest
 
 from builder.storefront import CatalogueIcon, parse_catalogue
 from core.storefront import StorefrontUnavailable
-from tests.utils.builder import HASH, default_icons
+from tests.utils.builder import HASH, PAGE_ADDRESS, default_icons
 
 
 def payload(**extra):
-    return {"hash": HASH, "blocks": [], "icons": default_icons(), **extra}
+    return {
+        "hash": HASH,
+        "blocks": [],
+        "icons": default_icons(),
+        **PAGE_ADDRESS,
+        **extra,
+    }
 
 
 def test_reads_each_icon_with_its_label_in_every_language():

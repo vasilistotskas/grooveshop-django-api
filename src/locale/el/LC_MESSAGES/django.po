@@ -9480,6 +9480,14 @@ msgstr "Δεν βρέθηκε λογαριασμός"
 msgid "No account found for this address"
 msgstr "Δεν βρέθηκε λογαριασμός για αυτή τη διεύθυνση"
 
+#, python-format
+msgid "No address serves the page key %(slug)s: it is a name the storefront already uses. Choose another."
+msgstr "Καμία διεύθυνση δεν εξυπηρετεί το κλειδί σελίδας %(slug)s: είναι όνομα που χρησιμοποιεί ήδη το κατάστημα. Επιλέξτε άλλο."
+
+#, python-format
+msgid "No address serves the page key %(slug)s: use lowercase letters, digits and hyphens only."
+msgstr "Καμία διεύθυνση δεν εξυπηρετεί το κλειδί σελίδας %(slug)s: χρησιμοποιήστε μόνο μικρά λατινικά γράμματα, αριθμούς και παύλες."
+
 msgid "No attributed orders in this period. Orders are attributed from the visit that placed them."
 msgstr "Καμία παραγγελία με απόδοση πηγής σε αυτή την περίοδο. Οι παραγγελίες αποδίδονται στην επίσκεψη κατά την οποία καταχωρήθηκαν."
 

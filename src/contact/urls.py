@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from contact.views import (
     ContactAttachmentUploadView,
@@ -7,6 +6,8 @@ from contact.views import (
     FeedbackCreateView,
 )
 
+# No format suffixes (`contact/attachment.json`): each route has one
+# spelling, the one the ingress and the storefront proxy name.
 urlpatterns = [
     path("contact", ContactCreateView.as_view(), name="contact"),
     path(
@@ -16,5 +17,3 @@ urlpatterns = [
     ),
     path("feedback", FeedbackCreateView.as_view(), name="feedback"),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

@@ -40,7 +40,7 @@ from order.enum.status import (
     PaymentStatus,
 )
 from order.exceptions import PaymentStatusUnavailableError
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.lifecycle.service import (
     SHIPMENT_CANCEL_PENDING_FLAG,
     OrderLifecycleService,
@@ -89,7 +89,7 @@ def cleanup_expired_stock_reservations() -> int:
         int: Number of expired reservations that were cleaned up
     """
     try:
-        count = StockManager.cleanup_expired_reservations()
+        count = StockReservations.cleanup_expired_reservations()
 
         if count > 0:
             logger.info(

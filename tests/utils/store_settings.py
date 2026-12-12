@@ -21,6 +21,14 @@ def switch_store_settings(**values: bool) -> None:
         )
 
 
+def set_store_setting_int(name: str, value: int) -> None:
+    """Write a whole-number store setting, e.g. the reservation TTL."""
+    Setting.objects.update_or_create(
+        name=name,
+        defaults={"value_type": Setting.TYPE_INT, "value_int": value},
+    )
+
+
 def switch_every_feature_on() -> None:
     """Every setting an optional feature needs, on, so each of its pages
     is shown (``admin.features``). A test that walks every admin page

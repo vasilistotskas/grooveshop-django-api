@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models import StockReservation
 from product.factories.product import ProductFactory
 from tests.utils import TestURLFixerMixin
@@ -164,7 +164,7 @@ class CartStockReservationTest(TestURLFixerMixin, APITestCase):
     def test_release_reservations_rejects_foreign_cart(self):
         """A caller cannot release another cart's reservations (IDOR)."""
         other_cart = CartFactory(user=None, num_cart_items=0)
-        foreign = StockManager.reserve_stock(
+        foreign = StockReservations.reserve_stock(
             product_id=self.product1.id,
             quantity=1,
             session_id=str(other_cart.uuid),

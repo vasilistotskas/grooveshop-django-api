@@ -1,7 +1,7 @@
 """A cart's own stock holds never block the cart.
 
 ``POST cart/reserve-stock`` used to add a fresh hold on top of the ones
-the same cart already had, and ``StockManager.reserve_stock`` counted every
+the same cart already had, and ``StockReservations.reserve_stock`` counted every
 active hold, the caller's own included. With ``stock == quantity`` the
 second attempt (a reload, a retry, an agent completing twice) answered 409
 and the first attempt's units stayed held for the TTL. The call now
@@ -26,7 +26,7 @@ from cart.services import CartService
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.exceptions import CartStockUnavailableError
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models import StockLog, StockReservation
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -112,8 +112,8 @@ class TestSameCartReservesAgain:
             assert response.status_code == status.HTTP_200_OK
 
         assert _active(cart).count() == 2
-        assert StockManager.get_available_stock(first_product.id) == 8
-        assert StockManager.get_available_stock(second_product.id) == 6
+        assert StockReservations.get_available_stock(first_product.id) == 8
+        assert StockReservations.get_available_stock(second_product.id) == 6
 
     def test_quantity_up_down_and_line_removed_between_attempts(
         self, user, cart
@@ -136,7 +136,7 @@ class TestSameCartReservesAgain:
         assert _reserve(client).status_code == status.HTTP_200_OK
         assert _active(cart, product=kept).get().quantity == 1
         assert not _active(cart, product=dropped).exists()
-        assert StockManager.get_available_stock(dropped.id) == 5
+        assert StockReservations.get_available_stock(dropped.id) == 5
 
     def test_expired_hold_of_the_cart_is_replaced(self, user, cart):
         product = ProductFactory(stock=2)
@@ -215,7 +215,7 @@ class TestCompetingCarts:
         _reserve(_client_for(user))
 
         assert _active(other_cart).get().quantity == 5
-        assert StockManager.get_available_stock(product.id) == 1
+        assert StockReservations.get_available_stock(product.id) == 1
 
 
 class TestOrderCreationAfterReReserve:
@@ -278,22 +278,22 @@ class TestReserveCartStock:
     def test_replaces_session_holds_across_products(self, user, cart):
         kept = ProductFactory(stock=5)
         dropped = ProductFactory(stock=5)
-        StockManager.reserve_cart_stock(cart, {kept.id: 2, dropped.id: 3})
+        StockReservations.reserve_cart_stock(cart, {kept.id: 2, dropped.id: 3})
 
-        holds = StockManager.reserve_cart_stock(cart, {kept.id: 5})
+        holds = StockReservations.reserve_cart_stock(cart, {kept.id: 5})
 
         assert [(h.product_id, h.quantity) for h in holds] == [(kept.id, 5)]
         assert [r.product_id for r in _active(cart)] == [kept.id]
-        assert StockManager.get_available_stock(dropped.id) == 5
+        assert StockReservations.get_available_stock(dropped.id) == 5
 
     def test_reports_every_short_line_and_changes_nothing(self, user, cart):
         first = ProductFactory(stock=1)
         second = ProductFactory(stock=1)
         ok = ProductFactory(stock=9)
-        StockManager.reserve_cart_stock(cart, {ok.id: 1})
+        StockReservations.reserve_cart_stock(cart, {ok.id: 1})
 
         with pytest.raises(CartStockUnavailableError) as raised:
-            StockManager.reserve_cart_stock(
+            StockReservations.reserve_cart_stock(
                 cart, {first.id: 2, second.id: 2, ok.id: 3}
             )
 
@@ -308,7 +308,7 @@ class TestReserveCartStock:
     def test_rejects_a_non_positive_quantity(self, user, cart):
         product = ProductFactory(stock=5)
         with pytest.raises(ValueError, match="positive"):
-            StockManager.reserve_cart_stock(cart, {product.id: 0})
+            StockReservations.reserve_cart_stock(cart, {product.id: 0})
 
     def test_a_deleted_cart_is_reported(self, user, cart):
         product = ProductFactory(stock=5)
@@ -316,13 +316,13 @@ class TestReserveCartStock:
         cart.delete()
 
         with pytest.raises(Cart.DoesNotExist):
-            StockManager.reserve_cart_stock(stale, {product.id: 1})
+            StockReservations.reserve_cart_stock(stale, {product.id: 1})
 
     def test_cart_row_is_locked_before_any_product_lock(self, user, cart):
         product = ProductFactory(stock=5)
 
         with CaptureQueriesContext(connection) as queries:
-            StockManager.reserve_cart_stock(cart, {product.id: 1})
+            StockReservations.reserve_cart_stock(cart, {product.id: 1})
 
         statements = [q["sql"] for q in queries]
         cart_lock_at = next(
@@ -384,14 +384,14 @@ class TestCartRowLockSerialises:
         with pytest.raises(OperationalError):
             with transaction.atomic():
                 _lock_timeout_300ms()
-                StockManager.reserve_cart_stock(cart, {product.id: 1})
+                StockReservations.reserve_cart_stock(cart, {product.id: 1})
 
         assert not _active(cart).exists()
 
     def test_reserve_runs_once_the_cart_is_free(self, user, cart):
         product = ProductFactory(stock=5)
 
-        StockManager.reserve_cart_stock(cart, {product.id: 1})
+        StockReservations.reserve_cart_stock(cart, {product.id: 1})
 
         assert _active(cart).count() == 1
 

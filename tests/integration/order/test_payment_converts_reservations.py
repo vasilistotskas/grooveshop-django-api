@@ -9,7 +9,7 @@ from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import InsufficientStockError
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models import Order, StockLog, StockReservation
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -106,7 +106,7 @@ class TestOrderCreationConvertsReservations:
         # Create stock reservations for the cart
         reservations = []
         for i in range(num_products):
-            reservation = StockManager.reserve_stock(
+            reservation = StockReservations.reserve_stock(
                 product_id=products[i].id,
                 quantity=quantities[i],
                 session_id=str(cart.uuid),
@@ -174,7 +174,7 @@ class TestOrderCreationConvertsReservations:
             )
 
         # Verify: Stock has been decremented correctly EXACTLY ONCE
-        # Stock should be decremented by StockManager.convert_reservation_to_sale
+        # Stock should be decremented by StockReservations.convert_reservation_to_sale
         # and NOT by any signal handlers (to avoid double-decrementing)
         for i, product in enumerate(products):
             product.refresh_from_db()
@@ -241,13 +241,13 @@ class TestOrderCreationConvertsReservations:
         CartItemFactory(cart=cart, product=product, quantity=10)
 
         # Two reservations for the same session/product (duplicate reserve).
-        StockManager.reserve_stock(
+        StockReservations.reserve_stock(
             product_id=product.id,
             quantity=10,
             session_id=str(cart.uuid),
             user_id=user.id,
         )
-        StockManager.reserve_stock(
+        StockReservations.reserve_stock(
             product_id=product.id,
             quantity=10,
             session_id=str(cart.uuid),
@@ -310,7 +310,7 @@ class TestOrderCreationConvertsReservations:
         cart = CartFactory(user=user)
         CartItemFactory(cart=cart, product=product, quantity=5)
 
-        reservation = StockManager.reserve_stock(
+        reservation = StockReservations.reserve_stock(
             product_id=product.id,
             quantity=5,
             session_id=str(cart.uuid),
@@ -370,13 +370,13 @@ class TestOrderCreationConvertsReservations:
         CartItemFactory(cart=cart, product=product2, quantity=10)
 
         # Create reservations
-        reservation1 = StockManager.reserve_stock(
+        reservation1 = StockReservations.reserve_stock(
             product_id=product1.id,
             quantity=10,
             session_id=str(cart.uuid),
             user_id=user.id,
         )
-        reservation2 = StockManager.reserve_stock(
+        reservation2 = StockReservations.reserve_stock(
             product_id=product2.id,
             quantity=10,
             session_id=str(cart.uuid),
@@ -385,7 +385,7 @@ class TestOrderCreationConvertsReservations:
 
         # Mock the convert_reservation_to_sale to fail on the second reservation
         # This simulates a failure during the conversion process
-        original_convert = StockManager.convert_reservation_to_sale
+        original_convert = StockReservations.convert_reservation_to_sale
         call_count = [0]
 
         def mock_convert_with_failure(reservation_id, order_id):
@@ -415,7 +415,7 @@ class TestOrderCreationConvertsReservations:
 
         with (
             patch.object(
-                StockManager,
+                StockReservations,
                 "convert_reservation_to_sale",
                 side_effect=mock_convert_with_failure,
             ),
@@ -469,7 +469,7 @@ class TestOrderCreationConvertsReservations:
         cart = CartFactory(user=user)
         CartItemFactory(cart=cart, product=product, quantity=25)
 
-        StockManager.reserve_stock(
+        StockReservations.reserve_stock(
             product_id=product.id,
             quantity=25,
             session_id=str(cart.uuid),

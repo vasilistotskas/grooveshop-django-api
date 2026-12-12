@@ -6,6 +6,7 @@ import logging
 from order.exceptions import (
     StockReservationError,
 )
+from order.inventory.reservations import StockReservations
 from order.inventory.stock import StockManager
 
 logger = logging.getLogger(__name__)
@@ -54,7 +55,7 @@ class CheckoutStockConsumption:
 
         def _release(reservation):
             try:
-                StockManager.release_reservation(reservation.id)
+                StockReservations.release_reservation(reservation.id)
             except StockReservationError as exc:
                 # Already consumed/released — nothing physical to undo.
                 logger.debug(
@@ -78,7 +79,7 @@ class CheckoutStockConsumption:
                     _release(reservation)
                 elif covered + reservation.quantity <= quantity:
                     # Reservation fits within what is still owed — convert it.
-                    StockManager.convert_reservation_to_sale(
+                    StockReservations.convert_reservation_to_sale(
                         reservation_id=reservation.id, order_id=order.id
                     )
                     converted_ids.append(reservation.id)

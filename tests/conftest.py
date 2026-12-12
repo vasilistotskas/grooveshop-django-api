@@ -28,6 +28,7 @@ from meili.models import IndexMixin
 from meili.tasks import sync_meilisearch_indexes
 from shipping_acs.factories import AcsStationFactory
 from tests.db_lifecycle import django_db_keepdb  # noqa: F401
+from tests.db_options import with_test_session_options
 from tests.response_contract import (  # noqa: F401
     known_schema_drifts,
     pytest_runtest_makereport,
@@ -224,25 +225,10 @@ _pytest_split_plugin.STORE_DURATIONS_SETUP_AND_TEARDOWN_THRESHOLD = 30
 settings.DATABASES["default"]["ATOMIC_REQUESTS"] = False
 settings.DATABASES["default"]["AUTOCOMMIT"] = True
 settings.DATABASES["default"]["CONN_MAX_AGE"] = 0
-# Drop the production statement_timeout / idle-in-transaction guards for
-# the test suite. Under heavy parallel xdist load (-n auto), inline EAGER
-# task bodies fired by signal handlers can hold connections long enough
-# for the 30s production timeout to fire, producing
-# ``OperationalError('canceling statement due to statement timeout')``
-# flakes that have nothing to do with the test under inspection.
-# Tests still time out at the pytest level via ``timeout = 600`` in
-# pyproject.toml, so removing the per-statement guard does not let a
-# real hang slip through silently.
-_test_db_options = dict(settings.DATABASES["default"].get("OPTIONS", {}))
-# ``synchronous_commit=off`` lets Postgres ack a COMMIT before the WAL record
-# is fsync'd to disk. It is crash-safe (no corruption — at most a few of the
-# very last commits are lost on a crash, which a throwaway test DB never
-# needs), and it markedly cuts commit/DDL latency across the migration replay
-# and the per-test transaction churn. Set per-session here so it applies to the
-# test DB only, never production.
-_test_db_options["options"] = (
-    "-c statement_timeout=0 -c idle_in_transaction_session_timeout=0"
-    " -c synchronous_commit=off"
+# The production statement_timeout / idle-in-transaction guards are dropped
+# for the test suite (``tests/db_options.py`` says why).
+_test_db_options = with_test_session_options(
+    settings.DATABASES["default"].get("OPTIONS", {})
 )
 # Disable the psycopg connection pool for the test suite. Pooling
 # extends connection lifetimes per-process so that ``conn.close()`` on

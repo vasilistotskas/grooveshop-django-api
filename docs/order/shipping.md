@@ -15,7 +15,7 @@ Rules both carriers share:
 - **No shipment before payment.** Every order gets its carrier row in
   `pending_creation` at checkout, but the mint choke points
   (`AcsVoucherMinting.create_voucher_for_order`,
-  `BoxNowService.create_shipment_for_order`) raise
+  `BoxNowShipmentCreation.create_shipment_for_order`) raise
   `shipping.exceptions.ShipmentAwaitingPaymentError` while
   `Order.awaits_online_payment` holds — checked on the order row loaded
   under the shipment lock. That is an online pay way whose payment is not
@@ -82,7 +82,7 @@ Rules both carriers share:
   other until PostgreSQL aborts one (#613: an ACS poll and a staff
   cancel, reproduced with two connections). A path that touches the
   shipment alone locks the shipment alone (`AcsVoucherRepairs.cancel_voucher`,
-  `BoxNowService.cancel_shipment`) and must not write the order in that
+  `BoxNowCancellation.cancel_shipment`) and must not write the order in that
   transaction. `tests/unit/shipping_acs/test_lock_order.py` and
   `TestEveryPathLocksTheOrderFirst` (BoxNow) fail for a path that goes
   back to the join.
@@ -402,7 +402,7 @@ accepting Cyprus orders at the Greek flat rate.
      `shipping.demo.event_times`), from the carrier's own `demo.py`; the demo
      seed (`devtools.demo_account.seeding`) asks the order's carrier for it.
    - Webhook-based carriers handle events in their own service (BoxNow:
-     `BoxNowService.apply_webhook_event`); it is not part of the interface.
+     `BoxNowTracking.apply_webhook_event`); it is not part of the interface.
 3. Decorate the adapter with `@register_provider` and import it in the app's
    `AppConfig.ready()`.
 4. Add `ShippingProvider` row in DB (admin or migration).
@@ -449,7 +449,7 @@ is the whole list:
 | `ops.shipment_rejected` | `alert_admins_shipment_creation_failed` | An `OrderHistory` note on the order, written whether or not the email is on |
 | `ops.webhook_failed` | `alert_admins_webhook_processing_failed` | The ERROR log only |
 | `ops.payment_after_cancel` | `PaymentReviewService.record_payment_after_cancel` | "Canceled orders to refund" (`OrderQuerySet.refund_owed`), until refunded; plus the order note |
-| `ops.overcharged` | `PaymentLedger.sync_overcharge` | "Orders paid twice" (`OrderQuerySet.overcharged`), until refunds bring the ledger back; plus the order note |
+| `ops.overcharged` | `Overcharge.sync_overcharge` | "Orders paid twice" (`OrderQuerySet.overcharged`), until refunds bring the ledger back; plus the order note |
 | `ops.refund_failed` | `handle_stripe_refund_failed` | A NOTE on the order and a `REFUND_REVERSAL` row on its ledger |
 | `ops.review_pending` | `product.tasks.send_review_pending_alert`, queued after commit by `ProductReviewWriteSerializer.save` | Dashboard "Reviews to approve" and the sidebar badge (`pending_reviews`) |
 

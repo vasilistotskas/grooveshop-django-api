@@ -118,7 +118,7 @@ def test_boxnow_business_error_points_at_the_parcel_button(
     )
 
     with (
-        patch("shipping_boxnow.services.BoxNowClient", client),
+        patch("shipping_boxnow.client.BoxNowClient", client),
         patch("shipping.alerts.send_email"),
     ):
         result = create_boxnow_shipment_for_order.run(order.id)

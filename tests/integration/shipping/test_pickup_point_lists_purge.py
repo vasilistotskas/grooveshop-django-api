@@ -24,7 +24,7 @@ from shipping_acs.factories import AcsStationFactory
 from shipping_acs.services.stations import AcsStations
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowLocker
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.lockers import BoxNowLockers
 
 pytestmark = pytest.mark.django_db
 
@@ -73,8 +73,8 @@ def _sync_lockers(destinations: list[dict]) -> dict:
     client = mock.MagicMock()
     client.return_value.partner_id = "1"
     client.return_value.list_destinations.return_value = destinations
-    with mock.patch("shipping_boxnow.services.BoxNowClient", client):
-        return BoxNowService.sync_lockers()
+    with mock.patch("shipping_boxnow.client.BoxNowClient", client):
+        return BoxNowLockers.sync_lockers()
 
 
 class TestTheLockerSync:

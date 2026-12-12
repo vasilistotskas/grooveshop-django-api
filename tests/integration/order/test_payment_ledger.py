@@ -22,6 +22,7 @@ from order.models.credit_allocation import CreditAllocation
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import (
     MANUAL_REFUND_PROVIDER,
     PaymentLedger,
@@ -136,7 +137,7 @@ class TestTheSums:
 
     def test_a_cash_collection_is_received_money_the_merchant_refunds(self):
         order = _order()
-        PaymentLedger.record_cod_collection(
+        LedgerEntries.record_cod_collection(
             order,
             amount=_eur("40.00"),
             provider="acs_cod",
@@ -151,7 +152,7 @@ class TestTheSums:
 
     def test_a_cash_refund_is_recorded_against_the_collection(self):
         order = _order()
-        PaymentLedger.record_cod_collection(
+        LedgerEntries.record_cod_collection(
             order,
             amount=_eur("40.00"),
             provider="acs_cod",
@@ -171,8 +172,8 @@ class TestTheSums:
         assert row.charge == collection
         assert row.provider == MANUAL_REFUND_PROVIDER
         assert PaymentLedger.refundable(order) == Decimal("25.00")
-        assert PaymentLedger.has_cod_refund(order, collection, "TRX-1")
-        assert not PaymentLedger.has_cod_refund(order, collection, "TRX-2")
+        assert LedgerEntries.has_cod_refund(order, collection, "TRX-1")
+        assert not LedgerEntries.has_cod_refund(order, collection, "TRX-2")
         assert (
             PaymentLedger.refund_status(order)
             == PaymentStatus.PARTIALLY_REFUNDED
@@ -226,7 +227,7 @@ class TestPaymentStatusIsDerivedFromTheSums:
         (the gift-card redemption) is not stuck behind PARTIALLY_REFUNDED."""
         order = _order()
         charge = _charge(order, "50.00")
-        PaymentLedger.record_chargeback(
+        LedgerEntries.record_chargeback(
             order, charge=charge, amount=_eur("20.00"), reference="dp_1"
         )
 
@@ -320,10 +321,10 @@ class TestRecording:
     def test_a_charge_is_recorded_once(self):
         order = _order()
 
-        first, created_first = PaymentLedger.record_charge(
+        first, created_first = LedgerEntries.record_charge(
             order, amount=_eur("50.00"), provider="stripe", reference="pi_1"
         )
-        second, created_second = PaymentLedger.record_charge(
+        second, created_second = LedgerEntries.record_charge(
             order, amount=_eur("50.00"), provider="stripe", reference="pi_1"
         )
 
@@ -334,14 +335,14 @@ class TestRecording:
         self, caplog
     ):
         mine, theirs = _order(), _order()
-        PaymentLedger.record_charge(
+        LedgerEntries.record_charge(
             theirs, amount=_eur("50.00"), provider="stripe", reference="pi_x"
         )
 
         with caplog.at_level(
-            logging.ERROR, logger="order.payments.payment_ledger"
+            logging.ERROR, logger="order.payments.ledger_entries"
         ):
-            row, created = PaymentLedger.record_charge(
+            row, created = LedgerEntries.record_charge(
                 mine, amount=_eur("50.00"), provider="stripe", reference="pi_x"
             )
 
@@ -354,13 +355,13 @@ class TestRecording:
         order = _order()
 
         for _ in range(2):
-            PaymentLedger.record_cod_collection(
+            LedgerEntries.record_cod_collection(
                 order,
                 amount=_eur("40.00"),
                 provider="acs_cod",
                 reference="V1",
             )
-        PaymentLedger.record_cod_collection(
+        LedgerEntries.record_cod_collection(
             order, amount=_eur("0.00"), provider="acs_cod", reference="V2"
         )
 
@@ -380,7 +381,7 @@ class TestRecording:
             order=order, charge=charge, amount=_eur("15.00")
         )
 
-        row, created = PaymentLedger.record_refund(
+        row, created = LedgerEntries.record_refund(
             order, charge=charge, amount=_eur("15.00"), reference="re_1"
         )
 

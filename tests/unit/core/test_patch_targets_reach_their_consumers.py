@@ -95,10 +95,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "shipping_boxnow.views.webhook",
     ),
     (
-        "tests/integration/cart/test_agent_token.py",
-        "shipping_boxnow.client.BoxNowClient",
-    ): ("shipping_boxnow.services",),
-    (
         "tests/integration/emails/test_golden_render_domains.py",
         "django.utils.timezone.now",
     ): ("cart.models.cart",),
@@ -636,10 +632,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "tenant.views",
     ),
     (
-        "tests/integration/shipping/test_carrier_unavailable.py",
-        "shipping_boxnow.client.BoxNowClient",
-    ): ("shipping_boxnow.services",),
-    (
         "tests/integration/shipping/test_pickup_point_lists_purge.py",
         "core.cache.invalidation.mark_surface_stale",
     ): (
@@ -649,10 +641,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "promotion.admin",
         "promotion.offer_sync",
     ),
-    (
-        "tests/integration/shipping_boxnow/test_api.py",
-        "shipping_boxnow.client.BoxNowClient",
-    ): ("shipping_boxnow.services",),
     (
         "tests/integration/shipping_boxnow/test_order_create_with_boxnow.py",
         "tenant.credentials.stripe_credentials",
@@ -1262,7 +1250,7 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "texts.views",
     ),
     (
-        "tests/unit/shipping_boxnow/test_orphan_parcel.py",
+        "tests/unit/shipping_boxnow/orphan_parcel/conftest.py",
         "django.core.cache.cache",
     ): (
         "admin.dashboard.cache",

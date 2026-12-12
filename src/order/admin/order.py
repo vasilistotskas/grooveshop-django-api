@@ -201,7 +201,7 @@ class OrderAdmin(
         # behind it.
         "payment_status",
         "payment_id",
-        # Kept by the payment ledger (``PaymentLedger.sync_overcharge``).
+        # Kept by the payment ledger (``Overcharge.sync_overcharge``).
         "overcharged_at",
         # What the customer owes is a record once the order is placed:
         # every payment path charges and compares a capture with the total

@@ -39,7 +39,7 @@ def test_the_catalogue_is_retried_after_a_lock_wait(configured):
 def test_the_locker_sync_is_retried_after_a_lock_wait(configured):
     with (
         mock.patch(
-            "shipping_boxnow.services.BoxNowService.sync_lockers",
+            "shipping_boxnow.services.lockers.BoxNowLockers.sync_lockers",
             side_effect=_lock_wait(),
         ),
         pytest.raises(Retry) as raised,

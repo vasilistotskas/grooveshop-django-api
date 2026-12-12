@@ -63,6 +63,7 @@ from order.models.refund_attempt import (
     RefundReason,
 )
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.stored_value import StoredValues
 from order.refunds.refund_lines import held_values, plan_pieces
 from order.refunds.service import RefundService
 from order.tasks.fiscal import send_invoice_to_mydata
@@ -700,7 +701,7 @@ class TestGiftCardsAndPointsFollowTheRefundedLines:
             ).count()
             == 1
         )
-        assert PaymentLedger.stored_value(order).returned == Decimal("20.00")
+        assert StoredValues.stored_value(order).returned == Decimal("20.00")
 
     def test_a_line_split_over_two_shares_carries_its_value_on_both(self):
         order = _order(lines=(("13", "50.00", 2),), gift="60.00")
@@ -1093,7 +1094,7 @@ class TestAValueIsHeldNotACountOfUnits:
         assert again.complete
         assert api.keys == [f"refund-{card.idempotency_key}"]
         assert rest.stored == _eur("60.00")
-        assert PaymentLedger.stored_value(order).returned == Decimal("60.00")
+        assert StoredValues.stored_value(order).returned == Decimal("60.00")
 
     def test_shipping_split_across_shares_keeps_what_is_left_on_offer(self):
         order = _order(shipping="10.00")

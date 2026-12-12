@@ -588,8 +588,13 @@ incompatible-mutable-override = "ignore"
 # heterogeneous values, so the dict's inferred type is a union that
 # can't satisfy each TypedDict field individually. ty (since 0.0.33)
 # emits one diagnostic per field, producing ~75 errors per call site.
+# The Viva provider rides along: its `timedelta(seconds=payload[...])` reads
+# an untyped JSON payload.
 [[tool.ty.overrides]]
-include = ["src/order/payments/payment.py"]
+include = [
+    "src/order/payments/stripe_provider.py",
+    "src/order/payments/viva_provider.py",
+]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "ignore"
@@ -781,7 +786,11 @@ name = "order credit documents are imported by neither allocation nor ledger"
 type = "forbidden"
 source_modules = [
     "order.accounting.credit_allocation",
+    "order.payments.ledger_entries",
+    "order.payments.ledger_sums",
+    "order.payments.overcharge",
     "order.payments.payment_ledger",
+    "order.payments.stored_value",
 ]
 forbidden_modules = ["order.accounting.credit_documents"]
 allow_indirect_imports = true

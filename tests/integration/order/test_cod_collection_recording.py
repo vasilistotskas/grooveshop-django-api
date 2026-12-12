@@ -23,12 +23,13 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.services.cod import AcsCod
 from shipping_boxnow.factories import BoxNowShipmentFactory
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.tracking import BoxNowTracking
 
 pytestmark = pytest.mark.django_db
 
@@ -102,7 +103,7 @@ class TestBoxNowDelivery:
             amount_to_be_collected=_eur("31.90"),
         )
 
-        BoxNowService._mark_cod_order_paid_on_delivery(shipment)
+        BoxNowTracking._mark_cod_order_paid_on_delivery(shipment)
 
         [row] = order.payment_transactions.all()
         assert row.kind == COLLECTION
@@ -156,7 +157,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
 
         with (
             patch.object(
-                PaymentLedger,
+                LedgerEntries,
                 "record_cod_collection",
                 side_effect=DatabaseError("insert failed"),
             ),
@@ -182,7 +183,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
         shipment = self._acs_shipment()
         with (
             patch.object(
-                PaymentLedger,
+                LedgerEntries,
                 "record_cod_collection",
                 side_effect=DatabaseError("insert failed"),
             ),
@@ -207,14 +208,14 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
 
         with (
             patch.object(
-                PaymentLedger,
+                LedgerEntries,
                 "record_cod_collection",
                 side_effect=DatabaseError("insert failed"),
             ),
             patch("order.signals.order_paid.send") as order_paid,
             pytest.raises(DatabaseError),
         ):
-            BoxNowService._mark_cod_order_paid_on_delivery(shipment)
+            BoxNowTracking._mark_cod_order_paid_on_delivery(shipment)
 
         order = self._saved(shipment.order)
         assert order.payment_status == PaymentStatus.PENDING
@@ -254,7 +255,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
         assert shipment.order.payment_status == PaymentStatus.PENDING
 
         with patch("order.signals.order_paid.send") as order_paid:
-            BoxNowService._mark_cod_order_paid_on_delivery(shipment)
+            BoxNowTracking._mark_cod_order_paid_on_delivery(shipment)
 
         assert not shipment.order.payment_transactions.exists()
         order_paid.assert_not_called()

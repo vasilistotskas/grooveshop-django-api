@@ -1,0 +1,352 @@
+"""The money an order holds above what it is for: how it is found, alerted and
+what of it can be paid back.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Collection
+from decimal import Decimal
+
+from django.db.models import (
+    Q,
+    QuerySet,
+    Sum,
+)
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+from djmoney.money import Money
+
+from emails import send as email_send
+from order.enum.payment_transaction import (
+    PaymentTransactionKind,
+)
+from order.models.credit_allocation import CreditAllocation
+from order.models.history import OrderHistory
+from order.models.order import Order
+from order.models.payment_transaction import PaymentTransaction
+from order.models.refund_attempt import (
+    RefundAttempt,
+    RefundAttemptKind,
+    RefundAttemptStatus,
+)
+from order.payments.ledger_sums import (
+    AMOUNT,
+    RECEIPT_KINDS,
+    ZERO,
+    rows_total,
+    taken_out,
+)
+from order.payments.payment_ledger import (
+    PAYMENT_AMOUNT_TOLERANCE,
+    PaymentLedger,
+)
+lazy from order.emails import Overcharged
+
+logger = logging.getLogger(__name__)
+
+
+class Overcharge:
+    @classmethod
+    def held(
+        cls, order: Order, *, before: PaymentTransaction | None = None
+    ) -> Decimal:
+        """What the ledger holds for *order* now: received, less what was
+        paid back by refunds. A lost dispute is not taken off here: what it
+        took is sale money lost unless it hit the duplicate payment itself
+        (:meth:`excess_held`). With *before*, as it stood just before that
+        ledger row (rows are ordered by creation, ties by id)."""
+        rows = PaymentTransaction.objects.filter(order=order)
+        if before is not None:
+            rows = rows.filter(
+                Q(created_at__lt=before.created_at)
+                | Q(created_at=before.created_at, pk__lt=before.pk)
+            )
+        return (
+            rows_total(rows.filter(kind__in=RECEIPT_KINDS))
+            - rows.filter(
+                kind__in=(
+                    PaymentTransactionKind.REFUND,
+                    PaymentTransactionKind.REFUND_REVERSAL,
+                )
+            ).aggregate(total=taken_out())["total"]
+        )
+
+    @classmethod
+    def sync_overcharge(cls, order: Order, trigger: PaymentTransaction) -> None:
+        """Keep ``Order.overcharged_at`` equal to the ledger: set while
+        :meth:`held` exceeds what the order is STILL for by more than the
+        rounding tolerance (:meth:`overcharge_held`), cleared when refunds or a
+        chargeback bring it back.
+        What the order is for is ``calculate_order_total_amount()``, the one
+        figure every payment path charges and compares a capture with (lines
+        and extras, less promotion, loyalty and gift card), less the goods
+        already returned. It is not
+        ``amount_due``: that column is a copy written at creation, and an
+        order from the previous release can carry its default 0. The
+        figure cannot move after placement: the admin and the API have no
+        way to edit the lines or the amounts that feed it.
+
+        Called from :meth:`_record` for every new row, under the caller's
+        order lock, so the sums and the stamp are one step. The ops email
+        goes out once, on the change from clear to set: a row the provider
+        redelivers is not new and never reaches here, and a figure that is
+        still over after another row changes nothing. Nothing is refunded
+        here: which payment to give back is a person's call. *trigger* is
+        the row that made the change, named in the alert.
+        """
+        excess = cls.overcharge_held(order)
+        over = excess > 0
+        if over == (order.overcharged_at is not None):
+            return
+        order.overcharged_at = timezone.now() if over else None
+        order.save(update_fields=["overcharged_at"])
+        if over:
+            cls._alert_overcharge(
+                order, trigger, Money(excess, order.amount_due.currency)
+            )
+
+    @classmethod
+    def excess_held(
+        cls, order: Order, *, before: PaymentTransaction | None = None
+    ) -> Decimal:
+        """What the ledger holds above what the order is STILL for, zero
+        while within the rounding tolerance: the duplicate-payment excess a
+        refund pays back first (:meth:`refundable_excess` reads it). What the
+        order is still for is its total less the goods already returned: a
+        refund of goods lowers what the ledger holds without making what is
+        left a duplicate. A chargeback is in neither term: what a lost
+        dispute took is sale money lost, never a credit and never what a
+        duplicate payment is measured against, so the excess is the same
+        whether the dispute is undecided, kept or returned and never depends
+        on when staff decide. The one limit is money: the excess is at most
+        what the provider still holds (captures less refunds and less every
+        dispute). With *before*, the figure as it stood just
+        before that ledger row, every input read at that one cut
+        (:meth:`held`, and :meth:`goods_returned`, which ignores
+        reversals booked at or after it)."""
+        held = cls.held(order, before=before)
+        excess = (
+            held
+            - order.calculate_order_total_amount().amount
+            + cls.goods_returned(order, before=before)
+        )
+        # A money fact, not a rule: no refund can pay back more than the
+        # provider still holds (what lost disputes took is gone).
+        excess = min(excess, held - cls._charged_back_before(order, before))
+        return excess if excess > PAYMENT_AMOUNT_TOLERANCE else ZERO
+
+    @staticmethod
+    def goods_returned(
+        order: Order, *, before: PaymentTransaction | None = None
+    ) -> Decimal:
+        """The goods the provider's money has paid back, as it stood at a cut:
+        what every refund that moved before the ledger row *before* (``None``:
+        every one that moved) returned of goods (``goods_claimed``: what it
+        owed after the duplicate payment), less what the provider reported
+        failed of it by the same cut. A reversal booked at or after the cut is
+        not yet known there, however late the refund is decided. Gift card and
+        points returns are not the provider's money; a chargeback is no part of
+        it (:meth:`excess_held` takes off only what a lost dispute
+        took of the duplicate payment itself: a dispute on the sale is sale
+        money lost, whichever way staff decide its goods). A refund's
+        duplicate-payment part owes no credit and is no goods: the order is
+        still for what the ledger holds less this, so the excess is what is
+        above it (:meth:`excess_held`)."""
+        rows = (
+            CreditAllocation.objects.filter(
+                order=order,
+                moved_at__isnull=False,
+                goods_claimed__gt=0,
+                decision__isnull=True,
+            )
+            .exclude(refund_attempt__kind=RefundAttemptKind.STORED_VALUE)
+            .select_related("refund", "refund_attempt__refund")
+        )
+        if before is not None:
+            rows = rows.filter(moved_at__lt=before.created_at)
+        sources = [
+            (row, row.refund or row.refund_attempt.refund) for row in rows
+        ]
+        if not sources:
+            return ZERO
+        reversals = PaymentTransaction.objects.filter(
+            kind=PaymentTransactionKind.REFUND_REVERSAL,
+            provider_reference__in={
+                refund.provider_reference for _row, refund in sources if refund
+            },
+        )
+        if before is not None:
+            reversals = reversals.filter(
+                Q(created_at__lt=before.created_at)
+                | Q(created_at=before.created_at, pk__lt=before.pk)
+            )
+        failed: dict[tuple[str, str], Decimal] = {}
+        for reversal in reversals:
+            key = (reversal.provider, reversal.provider_reference)
+            failed[key] = failed.get(key, ZERO) + Decimal(
+                reversal.amount.amount
+            )
+        total = ZERO
+        for row, refund in sources:
+            paid = Decimal((refund or row.refund_attempt).amount.amount)
+            if refund:
+                paid -= failed.get(
+                    (refund.provider, refund.provider_reference), ZERO
+                )
+            total += max(min(row.goods_claimed, paid), ZERO)
+        return total
+
+    @staticmethod
+    def _charged_back_before(
+        order: Order, before: PaymentTransaction | None
+    ) -> Decimal:
+        """What lost disputes had taken from *order*'s payments by the ledger
+        row *before* (``None``: all of it)."""
+        rows = PaymentTransaction.objects.filter(
+            order=order, kind=PaymentTransactionKind.CHARGEBACK
+        )
+        if before is not None:
+            rows = rows.filter(
+                Q(created_at__lt=before.created_at)
+                | Q(created_at=before.created_at, pk__lt=before.pk)
+            )
+        return rows_total(rows)
+
+    @classmethod
+    def overcharge_held(cls, order: Order) -> Decimal:
+        """What the customer paid above what the order is for, in money: the
+        operational figure behind ``Order.overcharged_at`` ("refund this").
+        Unlike :meth:`excess_held`, which says what a refund owes no credit
+        for, it counts what lost disputes took back (the card network
+        already returned that money) and the goods of a chargeback staff
+        decided came back (it lowers what the order is for)."""
+        excess = (
+            cls.held(order)
+            - PaymentLedger.charged_back(order)
+            - order.calculate_order_total_amount().amount
+            + cls.goods_returned(order)
+            + PaymentLedger.chargebacks_returned(order)
+        )
+        return excess if excess > PAYMENT_AMOUNT_TOLERANCE else ZERO
+
+    @staticmethod
+    def _duplicate_part(claims: QuerySet[RefundAttempt]) -> Decimal:
+        """What *claims* hold of the duplicate payment: each one's amount
+        less the goods it claimed (``CreditAllocation.goods_claimed``, fixed
+        when it was made, after the excess then). A claim for goods takes
+        money out of the ledger and adds the same to the goods returned, so
+        it leaves the excess where it was: it is on both sides or neither."""
+        return sum(
+            (
+                max(Decimal(claim.amount.amount) - claim.goods, ZERO)
+                for claim in claims.annotate(
+                    goods=Coalesce(
+                        Sum("allocations__goods_claimed"),
+                        ZERO,
+                        output_field=AMOUNT,
+                    )
+                )
+            ),
+            ZERO,
+        )
+
+    @classmethod
+    def refundable_excess(
+        cls,
+        order: Order,
+        *,
+        before: PaymentTransaction | None = None,
+        exclude: Collection[int] = (),
+        claims_hold: bool = True,
+    ) -> Decimal:
+        """The part of a refund that gives back a duplicate payment and not
+        the sale: a refund pays the excess back first, so it owes no credit
+        document and takes no room on the receipt.
+
+        It is the excess as it stood at the refund's own moment: the ledger
+        up to that row (*before*, ``None`` for a refund being claimed now),
+        which already holds what every earlier refund took of it, less the
+        provider claims (other than *exclude*) made before that moment, by
+        how each stands. A claim is judged by when it was MADE, never by
+        when its refund row was written:
+
+        * PENDING: its money is spoken for (released, and so not held, with
+          ``claims_hold=False``: what the excess would be if every PENDING
+          claim were released without a refund, which
+          ``credit_allocation.allocate_source`` compares to leave a source
+          undecided);
+        * SETTLED: its refund took that much of the excess, and it holds it
+          in both modes. When its refund row sorts after *before* the ledger
+          up to *before* does not hold it, so it is counted here; when the
+          row sorts before, the ledger already does;
+        * DECLINED: nothing.
+
+        Later money never changes it, so the same refund gets the same
+        excess whenever it is allocated. The caller holds the order lock."""
+        claims = RefundAttempt.objects.filter(
+            order=order, kind=RefundAttemptKind.PROVIDER
+        ).exclude(pk__in=exclude)
+        pending = settled_after = ZERO
+        if claims_hold:
+            live = claims.live()
+            if before is not None:
+                live = live.filter(created_at__lt=before.created_at)
+            pending = cls._duplicate_part(live)
+        if before is not None:
+            settled_after = cls._duplicate_part(
+                claims.filter(
+                    Q(refund__created_at__gt=before.created_at)
+                    | Q(
+                        refund__created_at=before.created_at,
+                        refund_id__gte=before.pk,
+                    ),
+                    status=RefundAttemptStatus.SETTLED,
+                    refund__isnull=False,
+                    created_at__lt=before.created_at,
+                )
+            )
+        return max(
+            cls.excess_held(order, before=before) - pending - settled_after,
+            ZERO,
+        )
+
+    @staticmethod
+    def _alert_overcharge(
+        order: Order, trigger: PaymentTransaction, excess: Money
+    ) -> None:
+        """Tell staff the customer paid more than the order is for: an
+        ERROR log (the monitored channel), a note on the order, and the ops
+        email."""
+
+        logger.error(
+            "Order %s is overcharged by %s: payment %s (%s) brought what "
+            "the ledger holds above what the order is for — refund the "
+            "excess; nothing was refunded automatically",
+            order.pk,
+            excess,
+            trigger.provider_reference,
+            trigger.provider,
+        )
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"Payment {trigger.provider_reference} ({trigger.provider}) "
+                f"means the customer paid {excess} more than the order is "
+                "for. Refund the excess."
+            ),
+        )
+        try:
+            email_send.send_email(
+                "ops.overcharged",
+                Overcharged(
+                    order_id=order.pk,
+                    payment_id=trigger.provider_reference,
+                    provider=trigger.provider,
+                    excess=excess,
+                ),
+            )
+        except Exception:
+            logger.exception(
+                "Could not send the overcharge alert for order %s", order.pk
+            )

@@ -295,7 +295,8 @@ class TestDemoShipmentsAreNeverSwept:
 
         with (
             mock.patch(
-                "shipping_boxnow.services.is_configured", return_value=True
+                "shipping_boxnow.services.common.is_configured",
+                return_value=True,
             ),
             mock.patch.object(
                 boxnow_tasks.poll_boxnow_tracking_one, "apply_async"

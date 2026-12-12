@@ -86,7 +86,7 @@ opens; one that may still be paid refuses the session.
 
 One payable instrument per order is enforced where every newly opened
 hosted session is written: `OpenPayment.lock_unchanged` (`src/order/payments/
-payment.py`), under the order's row lock (`PaymentStartService.open_hosted_checkout`). Each
+provider.py`), under the order's row lock (`PaymentStartService.open_hosted_checkout`). Each
 request reads `OpenPayment`
 (status, payment status, `payment_id`, the recorded session) before its
 provider call; when anything of it changed meanwhile, it records nothing.
@@ -116,7 +116,7 @@ payment_intent.succeeded → handle_stripe_payment_succeeded
                  │   ├── select_for_update on Order row
                  │   └── settle_paid, the one rule every provider's paid event goes through:
                  │       ├── the charge's currency is not the order's: flag, book nothing, stop
-                 │       ├── PaymentLedger.record_charge (CHARGE row, whatever state the order is in)
+                 │       ├── LedgerEntries.record_charge (CHARGE row, whatever state the order is in)
                  │       ├── already settled by this payment / charge on a CANCELED order /
                  │       │   second payment / refunded or canceled status / amount differs: stop
                  │       ├── mark_as_paid → payment_status=COMPLETED
@@ -201,13 +201,13 @@ once, and a rule added there reaches all three.
 
 **One currency per order's ledger.** Every sum over the ledger (`held`,
 `captured`, `refundable`, the overcharge check, `refund_status`) adds amounts
-without converting, so `PaymentLedger._record` refuses a row whose currency is
+without converting, so `LedgerEntries._record` refuses a row whose currency is
 not the order's (`CurrencyMismatchError`), and `settle_paid` checks the
 currency before it books anything: a charge in another currency is flagged
 (`AMOUNT_MISMATCH_FLAG`, the note, `ops.payment_mismatch`), booked nowhere, and
 does not pay the order. Only the account owner can cause one, since every
 intent, session and Viva order the platform creates carries the order's
-currency. `PaymentLedger.ensure_charge` refuses a foreign capture the same
+currency. `LedgerEntries.ensure_charge` refuses a foreign capture the same
 way, so a refund cannot book it later: staff refund it from the provider's
 dashboard. The provider's events about that refund, or a dispute of the
 payment, are answered with a log line and a note on the order, never an
@@ -278,7 +278,7 @@ provider's `get_payment_status` raises `PaymentStatusUnavailableError` for a
 network error, a timeout, a rate limit, an outage or an answer it could not
 read, never FAILED, which the 30-minute sweep would act on. Nothing is
 written. `GET /order/{id}/payment_status` answers 503
-`payment_provider_unavailable`, `PaymentLedger.ensure_charge`
+`payment_provider_unavailable`, `LedgerEntries.ensure_charge`
 records no charge, and the Viva webhook's verification raises so Viva
 redelivers.
 
@@ -327,7 +327,7 @@ came first and found no ledger row, `handle_stripe_payment_succeeded` calls
 `record_stripe_fee_for_intent` after it books the payment and reads the charge
 itself (a Stripe outage there is logged and swallowed: the payment is booked).
 A charge with no ledger row costs no Stripe call, and a fee settled in another
-currency than the payment is left unreported (`PaymentLedger.record_fee`
+currency than the payment is left unreported (`LedgerEntries.record_fee`
 converts nothing).
 
 ### 4.2 Stripe refund (`refund.created`, `refund.updated`)
@@ -351,7 +351,7 @@ row to free its credit.
   state, so the two handlers cannot disagree, and a `refund.created(pending)`
   processed after the failure books nothing. A Stripe error on the read
   propagates, so Stripe redelivers the event.
-- The row is keyed on the refund id and `PaymentLedger.record_refund` derives
+- The row is keyed on the refund id and `LedgerEntries.record_refund` derives
   `payment_status` ([§7.3](payment-ledger.md)). A refund this app made is
   already on the ledger under that id, so its event adds nothing; the same
   holds for a redelivery and for `refund.updated` after `refund.created`. A
@@ -385,7 +385,7 @@ and the merchant must pay the customer another way: docs.stripe.com/refunds).
 
 - The ledger counted the refund when it was accepted, so the handler writes ONE
   `REFUND_REVERSAL` row (`RefundService.book_refund_reversal`, writing it
-  through `PaymentLedger.record_refund_reversal`) keyed on the
+  through `LedgerEntries.record_refund_reversal`) keyed on the
   refund id: the three event types and redeliveries book it once. It is capped
   at what the ledger holds as refunded on that charge, and a refund the ledger
   never counted (nothing to reverse) is logged and ignored. The refund row it
@@ -428,7 +428,7 @@ order by the dispute's `payment_intent` and are guarded by the
   (`send_dispute_notification_email`). The ledger is untouched: until the
   dispute closes the money is still the merchant's to defend.
 - **Closed, `status == "lost"`**: the money is gone.
-  `PaymentLedger.record_chargeback` records ONE CHARGEBACK row against the
+  `LedgerEntries.record_chargeback` records ONE CHARGEBACK row against the
   order's CHARGE (read from the provider by `ensure_charge` when the ledger
   lacks it), keyed on the dispute id, so a repeat adds nothing. The row lowers
   `refundable`, so staff cannot refund money already taken back. The order gets
@@ -505,7 +505,7 @@ the payment path does, so Viva redelivers (hourly, 24 attempts): acknowledging
 it would lose the chargeback for good.
 
 **The chargeback is capped at what the payment still holds.**
-`PaymentLedger.record_chargeback` records at most captured minus refunds minus
+`LedgerEntries.record_chargeback` records at most captured minus refunds minus
 earlier chargebacks (`PaymentLedger.left_on`), whichever provider reports it,
 and logs a warning when it caps (Stripe's amount should fit; Viva's whole-sale
 amount does not once the sale was partly refunded). A capped entry says so in

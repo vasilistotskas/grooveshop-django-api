@@ -78,7 +78,7 @@ class FilterByShippingKindTests(TestCase):
         )
         stack.enter_context(
             patch(
-                "shipping_boxnow.services.is_configured",
+                "shipping_boxnow.services.common.is_configured",
                 return_value=boxnow,
             )
         )

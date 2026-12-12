@@ -6,7 +6,7 @@ from djmoney.money import Money
 
 from order.models.history import OrderHistory
 from order.models.order import Order
-from order.payments.payment_ledger import ChargebackOutcome
+from order.payments.ledger_entries import ChargebackOutcome
 from order.tasks.email import send_dispute_notification_email
 from tenant.celery import dispatch_on_commit
 
@@ -20,7 +20,7 @@ def announce_chargeback(
 ) -> bool:
     """Write the red history entry and email staff about a lost dispute.
 
-    Called under no lock after ``PaymentLedger.record_chargeback``. A
+    Called under no lock after ``LedgerEntries.record_chargeback``. A
     chargeback the ledger already held is announced by the delivery that
     recorded it, so nothing is done for it (``False``). One with nothing
     left to record (the payment was already refunded in full) is announced

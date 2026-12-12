@@ -24,11 +24,9 @@ from rest_framework.test import APIClient
 from giftcard.enum import GiftCardPurchaseStatus, GiftCardStatus
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from giftcard.models import GiftCardPurchase
-from order.payments.payment import (
-    StripePaymentProvider,
-    VivaWalletPaymentProvider,
-)
 from order.payments.payment_binding import PaymentPurpose
+from order.payments.stripe_provider import StripePaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from tenant.models import Tenant
 from user.factories.account import UserAccountFactory
 

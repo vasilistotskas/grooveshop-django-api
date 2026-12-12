@@ -15,7 +15,7 @@ from decimal import Decimal
 import pytest
 from djmoney.money import Money
 
-from order.payments.payment import VivaWalletPaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from tests.utils.viva import (
     CANCEL_ALREADY_CANCELLED,
     CANCEL_REFUSED,

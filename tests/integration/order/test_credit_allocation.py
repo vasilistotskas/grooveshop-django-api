@@ -52,7 +52,8 @@ from order.models.refund_attempt import (
     RefundAttemptKind,
     RefundAttemptStatus,
 )
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.ledger_entries import LedgerEntries
+from order.payments.overcharge import Overcharge
 from order.refunds.service import RefundService
 from order.tasks.fiscal import RECEIPT_DEFERRED_FLAG, generate_order_invoice
 from order.tasks.periodic import allocate_credit_sources
@@ -1689,7 +1690,7 @@ class TestASourceOwesTheSameWheneverItIsDecided:
                 RefundService.refund_order(order, amount=_eur("5.00"))
                 api.fail_with = None
                 claim = RefundAttempt.objects.live().get(order=order)
-                dup, _ = PaymentLedger.record_charge(
+                dup, _ = LedgerEntries.record_charge(
                     order,
                     amount=_eur("100.00"),
                     provider="stripe",
@@ -1730,10 +1731,10 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         with mydata_enabled(auto_submit=False), FakeAade():
             if receipt_first:
                 _receipt(order)
-            PaymentLedger.record_chargeback(
+            LedgerEntries.record_chargeback(
                 order, charge=charge, amount=_eur("30.00"), reference="dp_1"
             )
-            dup, _ = PaymentLedger.record_charge(
+            dup, _ = LedgerEntries.record_charge(
                 order,
                 amount=_eur("100.00"),
                 provider="stripe",
@@ -1762,10 +1763,10 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled(auto_submit=False), FakeAade():
             _receipt(order)
-            PaymentLedger.record_chargeback(
+            LedgerEntries.record_chargeback(
                 order, charge=charge, amount=_eur("30.00"), reference="dp_1"
             )
-            dup, _ = PaymentLedger.record_charge(
+            dup, _ = LedgerEntries.record_charge(
                 order,
                 amount=_eur("100.00"),
                 provider="stripe",
@@ -1792,19 +1793,19 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled(auto_submit=False), FakeAade():
             _receipt(order)
-            PaymentLedger.record_chargeback(
+            LedgerEntries.record_chargeback(
                 order, charge=charge, amount=_eur("30.00"), reference="dp_1"
             )
-            PaymentLedger.record_charge(
+            LedgerEntries.record_charge(
                 order,
                 amount=_eur("100.00"),
                 provider="stripe",
                 reference="pi_d",
             )
             order.refresh_from_db()
-            undecided = PaymentLedger.excess_held(order)
+            undecided = Overcharge.excess_held(order)
             decide_chargebacks(order.id, goods_returned=True, user=staff)
-            returned = PaymentLedger.excess_held(order)
+            returned = Overcharge.excess_held(order)
 
         assert undecided == returned == Decimal("100.00")
         assert order.overcharged_at is not None

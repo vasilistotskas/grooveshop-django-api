@@ -56,8 +56,8 @@ class TestCarrierConfigErrorsAlert:
     def test_boxnow_missing_credentials_alerts_and_stops(self, order):
         with (
             patch(
-                "shipping_boxnow.services.BoxNowService."
-                "create_shipment_for_order",
+                "shipping_boxnow.services.creation."
+                "BoxNowShipmentCreation.create_shipment_for_order",
                 side_effect=BoxNowConfigError("BOXNOW_CLIENT_ID is not set"),
             ),
             patch(

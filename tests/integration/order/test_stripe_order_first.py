@@ -35,12 +35,12 @@ from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
-from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.payment_review import (
     PAYMENT_WITHOUT_ORDER_CLAIM_KEY,
     PaymentReviewService,
 )
+from order.payments.stripe_provider import StripePaymentProvider
 from order.tasks.email import alert_payment_without_order_task
 from order.webhooks.stripe import handle_stripe_payment_succeeded
 from pay_way.enum.settlement import PaySettlement

@@ -33,7 +33,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models import Order
 from order.payments import payment_hold
-from order.payments.payment import VivaWalletPaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.payments.viva_settlement import verify_transaction
 from order.webhooks.stripe import handle_stripe_checkout_expired
 from pay_way.factories import PayWayFactory
@@ -506,7 +506,7 @@ class TestStripe:
 
         with (
             patch(
-                "order.payments.payment.StripePaymentProvider.close_payment",
+                "order.payments.stripe_provider.StripePaymentProvider.close_payment",
                 return_value=False,
             ),
             patch.object(stripe.checkout.Session, "create") as create,
@@ -523,7 +523,7 @@ class TestStripe:
 
         with (
             patch(
-                "order.payments.payment.StripePaymentProvider.close_payment",
+                "order.payments.stripe_provider.StripePaymentProvider.close_payment",
                 return_value=True,
             ) as close,
             patch.object(
@@ -658,7 +658,7 @@ class TestStripeAfterThisReview:
 
         with (
             patch(
-                "order.payments.payment.StripePaymentProvider.close_payment",
+                "order.payments.stripe_provider.StripePaymentProvider.close_payment",
                 return_value=True,
             ) as close,
             patch.object(
@@ -725,7 +725,7 @@ class TestAfterCodeRabbitsReview:
         )
 
         with patch(
-            "order.payments.payment.StripePaymentProvider.close_payment"
+            "order.payments.stripe_provider.StripePaymentProvider.close_payment"
         ) as close:
             response = _ask(order, client)
 

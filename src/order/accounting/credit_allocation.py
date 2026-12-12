@@ -67,7 +67,8 @@ from order.models.refund_attempt import (
     RefundAttemptKind,
     RefundAttemptStatus,
 )
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.overcharge import Overcharge
+from order.payments.stored_value import StoredValues
 
 _ZERO = Decimal(0)
 
@@ -492,7 +493,7 @@ def allocate_source(
     one caller.
 
     *excess* of *amount* gives back a duplicate payment
-    (``PaymentLedger.refundable_excess``) and owes nothing. *amount* is what
+    (``Overcharge.refundable_excess``) and owes nothing. *amount* is what
     was booked; *reversed_* is what the provider reported failed of it. A
     reversal comes off the duplicate part first, exactly as
     :func:`scale` does for a source decided before it was reversed, so the
@@ -653,8 +654,8 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
         allocations__isnull=True,
         **scope,
     ):
-        amount = PaymentLedger.stored_gift_card_returned_by(attempt)
-        moment = PaymentLedger.stored_returned_at(attempt)
+        amount = StoredValues.stored_gift_card_returned_by(attempt)
+        moment = StoredValues.stored_returned_at(attempt)
         receipt_at = receipts.get(attempt.order_id)
         if amount <= 0 or (
             receipt_at is not None and (moment is None or moment < receipt_at)
@@ -727,10 +728,10 @@ def allocate_order(order: Order) -> int:
     for owing in pending:
         excess = max_excess = _ZERO
         if owing.has_excess:
-            excess = PaymentLedger.refundable_excess(
+            excess = Overcharge.refundable_excess(
                 order, before=owing.before, exclude=owing.exclude
             )
-            max_excess = PaymentLedger.refundable_excess(
+            max_excess = Overcharge.refundable_excess(
                 order,
                 before=owing.before,
                 exclude=owing.exclude,
@@ -755,7 +756,7 @@ def allocate_order(order: Order) -> int:
             .last()
         )
         if newest is not None:
-            PaymentLedger.sync_overcharge(order, newest)
+            Overcharge.sync_overcharge(order, newest)
     return done
 
 
@@ -842,10 +843,10 @@ def _blocks(order: Order, owing: Owing, claim: RefundAttempt) -> bool:
         return False
     excess = _ZERO
     if owing.has_excess:
-        excess = PaymentLedger.refundable_excess(
+        excess = Overcharge.refundable_excess(
             order, before=owing.before, exclude=owing.exclude
         )
-        freed = PaymentLedger.refundable_excess(
+        freed = Overcharge.refundable_excess(
             order,
             before=owing.before,
             exclude=(*owing.exclude, claim.pk),
@@ -916,7 +917,7 @@ def excess_holders(
     """The PENDING provider claims that hold part of the order's duplicate
     payment that a refund of *amount* claimed now would take: releasing
     one alone would leave it more excess."""
-    held = min(PaymentLedger.refundable_excess(order, exclude=exclude), amount)
+    held = min(Overcharge.refundable_excess(order, exclude=exclude), amount)
     return [
         claim
         for claim in RefundAttempt.objects.live()
@@ -924,9 +925,7 @@ def excess_holders(
         .exclude(pk__in=exclude)
         .order_by("pk")
         if min(
-            PaymentLedger.refundable_excess(
-                order, exclude=(*exclude, claim.pk)
-            ),
+            Overcharge.refundable_excess(order, exclude=(*exclude, claim.pk)),
             amount,
         )
         > held

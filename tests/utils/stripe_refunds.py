@@ -59,18 +59,20 @@ class FakeStripeRefunds:
                 return_value=CREDENTIALS,
             ),
             mock.patch(
-                "order.payments.payment.stripe.Refund.create",
+                "order.payments.stripe_provider.stripe.Refund.create",
                 side_effect=self._create,
             ),
             mock.patch(
-                "order.payments.payment.stripe.Refund.list",
+                "order.payments.stripe_provider.stripe.Refund.list",
                 side_effect=self._list,
             ),
             mock.patch(
-                "order.payments.payment.stripe.Refund.retrieve",
+                "order.payments.stripe_provider.stripe.Refund.retrieve",
                 side_effect=self._retrieve,
             ),
-            mock.patch("order.payments.payment.Refund.sync_from_stripe_data"),
+            mock.patch(
+                "order.payments.stripe_provider.Refund.sync_from_stripe_data"
+            ),
         ]
 
     def __enter__(self) -> Self:

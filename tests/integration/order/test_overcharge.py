@@ -7,7 +7,7 @@ with the second transaction and answered success, and nothing compared what
 the ledger holds with what the order is for, so the customer was charged
 twice and nobody was told.
 
-``PaymentLedger.record_charge`` is the one writer of a provider charge. It
+``LedgerEntries.record_charge`` is the one writer of a provider charge. It
 stamps ``Order.overcharged_at`` when the ledger holds more than the order
 owes, sends one ops email, and a refund of the excess clears the stamp. The
 first ``payment_id`` is kept. Nothing is refunded automatically.
@@ -31,6 +31,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models.history import OrderHistory
 from order.models.order import Order
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.payment_review import PaymentReviewService
@@ -436,7 +437,7 @@ class TestACorrectPaymentIsNeverFlagged:
         paid = order.calculate_order_total_amount()
         assert paid.amount == OWED - 8
 
-        PaymentLedger.record_charge(
+        LedgerEntries.record_charge(
             order, amount=paid, provider="viva_wallet", reference="viva_ok"
         )
 
@@ -540,7 +541,7 @@ class TestNormalOrdersAreNeverFlagged:
     ):
         order = _order()
 
-        PaymentLedger.record_charge(
+        LedgerEntries.record_charge(
             order,
             amount=Money(OWED + Decimal("0.01"), "EUR"),
             provider="viva_wallet",
@@ -557,7 +558,7 @@ class TestNormalOrdersAreNeverFlagged:
         )
         order.refresh_from_db()
 
-        PaymentLedger.record_charge(
+        LedgerEntries.record_charge(
             order,
             amount=Money(OWED, "EUR"),
             provider="viva_wallet",

@@ -1,7 +1,7 @@
 """One writer at a time on a store's locker table.
 
 ``BoxNowLocker`` has several writers per store: the daily partner sync
-(``BoxNowService.sync_lockers``, which a missing locker on an order and an
+(``BoxNowLockers.sync_lockers``, which a missing locker on an order and an
 operator's button also run) and the catalogue (``catalogue.apply_catalogues``,
 hourly and at the end of every sync). Each writes many rows in one
 transaction, in an order of its own, so two that overlap lock the same rows

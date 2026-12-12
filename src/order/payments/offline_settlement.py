@@ -15,9 +15,9 @@ from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.order import Order
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import (
     OFFLINE_TRANSFER_PROVIDER,
-    PaymentLedger,
 )
 from pay_way.enum.settlement import PaySettlement
 
@@ -83,7 +83,7 @@ class OfflineSettlementService:
                 )
             )
         previous = locked.payment_status
-        _row, created = PaymentLedger.record_offline_collection(
+        _row, created = LedgerEntries.record_offline_collection(
             locked,
             amount=amount,
             reference=reference,
@@ -145,7 +145,7 @@ class OfflineSettlementService:
         if payment_status != PaymentStatus.PENDING:
             return False
         order.mark_as_paid(payment_method=provider)
-        PaymentLedger.record_cod_collection(
+        LedgerEntries.record_cod_collection(
             order, amount=amount, provider=provider, reference=reference
         )
         return True

@@ -244,8 +244,12 @@ allocating, making, booking and declining a refund),
 checkout quote, which is the one total, the free-shipping basis, the
 shipping price and the pay-way fee),
 `src/order/inventory/stock.py` (`StockManager`),
-`src/order/payments/payment.py` (the payment providers),
-`src/order/payments/payment_ledger.py` (`PaymentLedger`),
+`src/order/payments/provider.py` (the provider contract),
+`src/order/payments/stripe_provider.py` and `viva_provider.py` (the providers),
+`src/order/payments/payment.py` (the registry),
+`src/order/payments/payment_ledger.py` (`PaymentLedger`, the reads),
+`src/order/payments/ledger_entries.py` (`LedgerEntries`, the writes),
+`src/order/payments/overcharge.py` and `stored_value.py`,
 `src/order/signals/handlers.py` (the side effects of a change),
 `src/order/webhooks/` (the Stripe receivers and the Viva webhook),
 `src/order/tasks/`, `src/order/emails.py`, `src/order/communications/notifications.py`
@@ -334,7 +338,8 @@ the cross-service view is
   `attention_rows.py`) and the demo shipment (`src/shipping_acs/demo.py`).
   Read `docs/order/shipping-acs.md` and `docs/acs-debugging.md`.
 - `shipping_boxnow/`: `BoxNowShipment`, `BoxNowLocker` and
-  `BoxNowParcelEvent`; the client, `BoxNowService`, the tasks with their
+  `BoxNowParcelEvent`; the client, the service classes of
+  `src/shipping_boxnow/services/` (one per concern), the tasks with their
   per-store fan-outs, the demo shipment (`src/shipping_boxnow/demo.py`)
   and the webhook (`src/shipping_boxnow/views/webhook.py`, routed by
   `src/shipping_boxnow/webhook_urls.py`). Read

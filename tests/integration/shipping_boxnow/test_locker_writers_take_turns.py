@@ -23,7 +23,7 @@ from shipping_boxnow.catalogue import apply_catalogues
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.locks import writing_lockers
 from shipping_boxnow.models import BoxNowLocker
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.lockers import BoxNowLockers
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -129,12 +129,12 @@ def test_the_partner_sync_waits_for_another_writer(writer_elsewhere):
     writer_elsewhere()
 
     with (
-        patch("shipping_boxnow.services.BoxNowClient", client),
+        patch("shipping_boxnow.client.BoxNowClient", client),
         pytest.raises(LockWaitRanOut),
         transaction.atomic(),
     ):
         _lock_timeout_300ms()
-        BoxNowService.sync_lockers()
+        BoxNowLockers.sync_lockers()
 
     assert not BoxNowLocker.objects.filter(external_id="7").exists()
 

@@ -6,7 +6,9 @@ and says which file holds each § number used here.
 ## 7.3 The payment ledger (`PaymentTransaction`)
 
 `src/order/models/payment_transaction.py`, written only through
-`src/order/payments/payment_ledger.py` (`PaymentLedger`). Append-only, like
+`src/order/payments/ledger_entries.py` (`LedgerEntries`) and read through
+`src/order/payments/payment_ledger.py` (`PaymentLedger`), `overcharge.py`
+(`Overcharge`) and `stored_value.py` (`StoredValues`). Append-only, like
 `GiftCardTransaction`: a row is never deleted and, but for its provider `fee`
 (below), never updated, and `Order` → ledger is `PROTECT` (deleting an order
 for real has to remove its ledger first, as the demo reset does).
@@ -25,7 +27,7 @@ for real has to remove its ledger first, as the demo reset does).
 
 **`fee`, `fee_source`.** Both empty until reported: **null is "not reported",
 never zero, never an estimate**. The only column written after the row exists
-(`PaymentLedger.record_fee`, replacing an earlier figure); a CHECK keeps a fee
+(`LedgerEntries.record_fee`, replacing an earlier figure); a CHECK keeps a fee
 and its source together and the fee non-negative. Only the OWNER's profit
 report reads it (`docs/profit-report.md`)
 
@@ -35,7 +37,7 @@ writer: a delivery repeated by the provider records nothing the second time
 `PaymentSettlementService.handle_payment_succeeded`, `handle_stripe_checkout_completed`,
 `viva_settlement.handle_payment_created` (CHARGE); `OfflineSettlementService.settle_cod_payment`, reached
 from `AcsCod._mark_cod_order_paid_if_pending` and
-`BoxNowService._mark_cod_order_paid_on_delivery` (COD_COLLECTION, written in
+`BoxNowTracking._mark_cod_order_paid_on_delivery` (COD_COLLECTION, written in
 the same atomic step as the payment status, [§4.4](payments.md));
 `RefundService.refund_order`, `handle_stripe_refund_made`,
 `_handle_reversal_created` (REFUND, booked by `RefundService.book_refund`,
@@ -72,7 +74,7 @@ it for itself and it cannot go backwards. `payment_status` stays a column
 from after a refund.
 
 **An order paid twice is flagged, never silently booked**
-(`PaymentLedger.sync_overcharge`, called by `_record` for every new row, under
+(`Overcharge.sync_overcharge`, called by `_record` for every new row, under
 the order lock). `Order.overcharged_at` is set while `held` (captured, less
 refunded, less charged back) exceeds what the order is for
 (`calculate_order_total_amount()`, the one figure every payment path charges
@@ -142,4 +144,4 @@ is keyed `order-<id>`), who refunded, and a refund no provider id was kept for
 (an in-app Viva refund the provider never made has its CHARGE and no REFUND, so
 the ledger shows the payment refundable, which is true). A payment the ledger
 lacks is read from the provider when a refund first needs it
-(`PaymentLedger.ensure_charge`). `payment_status` was left alone.
+(`LedgerEntries.ensure_charge`). `payment_status` was left alone.

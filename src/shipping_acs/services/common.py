@@ -6,7 +6,7 @@ Each concern of the ACS service is a class of classmethods in its own module
 of this package, so callers never instantiate one and a test patches a
 method on its class (``patch.object(AcsVoucherMinting, ...)``) to reach
 every caller. The concurrency model mirrors
-:class:`shipping_boxnow.services.BoxNowService`: any state-changing method
+``shipping_boxnow.services``: any state-changing method
 takes a ``select_for_update`` lock on the shipment row before mutating, so
 simultaneous Celery task runs and admin actions never race.
 """

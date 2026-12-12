@@ -27,6 +27,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import OrderHistory, RefundNotification
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from order.signals import order_charged_back
@@ -229,7 +230,7 @@ class TestDisputeLost:
         )
 
         with patch(
-            "order.payments.payment_ledger.PaymentLedger.ensure_charge",
+            "order.payments.ledger_entries.LedgerEntries.ensure_charge",
             return_value=None,
         ):
             with pytest.raises(RuntimeError, match=DISPUTE):
@@ -332,7 +333,7 @@ class TestChargebackIsCappedAtWhatIsLeft:
     def test_a_second_chargeback_cannot_take_what_the_first_took(self):
         order, charge = _paid_order()
         for reference, amount in (("dp_a", "30.00"), ("dp_b", "30.00")):
-            PaymentLedger.record_chargeback(
+            LedgerEntries.record_chargeback(
                 order,
                 charge=charge,
                 amount=Money(Decimal(amount), "EUR"),

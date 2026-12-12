@@ -177,7 +177,7 @@ the receipt exists, a settled `STORED_VALUE` `RefundAttempt` (value-based
 refunds, section 7.2) reverses the sale just as a provider REFUND row does, so
 `create_pending_credits` is the ONE path for both: it credits each such attempt
 for what its rows actually returned onto gift cards
-(`PaymentLedger.stored_gift_card_returned_by`, not the amount claimed; the
+(`StoredValues.stored_gift_card_returned_by`, not the amount claimed; the
 points it restored are a discount and owe no credit), as a `RetailCredit` of
 reason REFUND linked by
 `refund_attempt` (one document per attempt, exactly one of `refund` /

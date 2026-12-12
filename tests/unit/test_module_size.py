@@ -37,14 +37,11 @@ _WAITING = frozenset(
         "src/order/emails.py",
         "src/order/inventory/stock.py",
         "src/order/lifecycle/service.py",
-        "src/order/payments/payment.py",
-        "src/order/payments/payment_ledger.py",
         "src/order/refunds/service.py",
         "src/order/tasks/fiscal.py",
         "src/order/webhooks/stripe.py",
         "src/order/webhooks/viva.py",
         "src/shipping/services.py",
-        "src/shipping_boxnow/services.py",
         "tests/integration/admin/test_action_permissions.py",
         "tests/integration/builder/test_agent_writes.py",
         "tests/integration/order/test_checkout_quote.py",
@@ -58,8 +55,6 @@ _WAITING = frozenset(
         "tests/unit/builder/test_block_upgrades.py",
         "tests/unit/builder/test_validation.py",
         "tests/unit/core/test_patch_targets_reach_their_consumers.py",
-        "tests/unit/shipping_boxnow/test_orphan_parcel.py",
-        "tests/unit/shipping_boxnow/test_service.py",
     }
 )
 

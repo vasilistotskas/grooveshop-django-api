@@ -29,7 +29,8 @@ from shipping.exceptions import CarrierUnavailableError
 from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.serializers import BoxNowShipmentSerializer
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.cancellation import BoxNowCancellation
+from shipping_boxnow.services.labels import BoxNowLabels
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ class BoxNowLabelView(APIView):
         # Enforce IsOwnerOrAdminOrGuest against the Order.
         self.check_object_permissions(request, shipment.order)
 
-        label_bytes: bytes = BoxNowService.fetch_label_bytes(shipment)
+        label_bytes: bytes = BoxNowLabels.fetch_label_bytes(shipment)
         return FileResponse(
             io.BytesIO(label_bytes),
             content_type="application/pdf",
@@ -145,7 +146,7 @@ class BoxNowCancelView(APIView):
         reason: str = request.data.get("reason", "")
 
         try:
-            BoxNowService.cancel_shipment(shipment, reason=reason)
+            BoxNowCancellation.cancel_shipment(shipment, reason=reason)
         except CarrierUnavailableError as exc:
             # BoxNow gave no answer, or the work is already running here:
             # retry later, not a refusal (#650).

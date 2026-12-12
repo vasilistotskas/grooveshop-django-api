@@ -22,8 +22,8 @@ from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from order.payments import payment as payment_module
-from order.payments.payment import StripePaymentProvider
 from order.payments.service import PaymentSettlementService
+from order.payments.stripe_provider import StripePaymentProvider
 from order.signals import order_stripe_payment_polled
 
 logger = logging.getLogger(__name__)

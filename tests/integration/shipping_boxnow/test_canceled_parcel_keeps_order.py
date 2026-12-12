@@ -38,7 +38,8 @@ from shipping.models import ShippingProvider
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowParcelEvent, BoxNowShipment
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.cancellation import BoxNowCancellation
+from shipping_boxnow.services.tracking import BoxNowTracking
 from tests.utils.stripe_refunds import FakeStripeRefunds
 
 pytestmark = pytest.mark.django_db
@@ -49,7 +50,7 @@ QUANTITY = 3
 
 def _by_webhook(shipment: BoxNowShipment) -> None:
     now = timezone.now().isoformat()
-    BoxNowService.apply_webhook_event(
+    BoxNowTracking.apply_webhook_event(
         {
             "id": str(uuid.uuid4()),
             "time": now,
@@ -80,8 +81,8 @@ def _by_poll(shipment: BoxNowShipment) -> None:
             }
         ]
     }
-    with patch("shipping_boxnow.services.BoxNowClient", client):
-        BoxNowService.sync_shipment_state(shipment)
+    with patch("shipping_boxnow.client.BoxNowClient", client):
+        BoxNowTracking.sync_shipment_state(shipment)
 
 
 DELIVERIES: list[Callable[[BoxNowShipment], None]] = [_by_webhook, _by_poll]
@@ -163,7 +164,7 @@ class TestAnOpenOrder:
         order, _product, shipment = _paid_order_holding_stock()
         deliver(shipment)
 
-        BoxNowService.reset_shipment_for_reissue(shipment)
+        BoxNowCancellation.reset_shipment_for_reissue(shipment)
 
         assert not _needs_follow_up(order)
 
@@ -177,7 +178,7 @@ class TestAnOpenOrder:
         order.save(update_fields=["payment_status"])
         deliver(shipment)
 
-        with patch("shipping_boxnow.services.BoxNowClient") as client:
+        with patch("shipping_boxnow.client.BoxNowClient") as client:
             OrderLifecycleService.cancel_order(
                 order, reason="changed my mind", customer_initiated=True
             )
@@ -210,7 +211,7 @@ class TestAPaidOrderCanceledByItsCustomer:
         deliver(shipment)
 
         with (
-            patch("shipping_boxnow.services.BoxNowClient") as client,
+            patch("shipping_boxnow.client.BoxNowClient") as client,
             FakeStripeRefunds() as stripe_api,
         ):
             OrderLifecycleService.cancel_order(
@@ -234,7 +235,7 @@ class TestAPaidOrderCanceledByItsCustomer:
 class TestAnOrderAlreadyCanceled:
     def test_the_event_changes_nothing(self, deliver):
         order, product, shipment = _paid_order_holding_stock()
-        with patch("shipping_boxnow.services.BoxNowClient"):
+        with patch("shipping_boxnow.client.BoxNowClient"):
             OrderLifecycleService.cancel_order(
                 order,
                 reason="staff cancel",

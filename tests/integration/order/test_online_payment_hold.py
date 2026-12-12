@@ -29,11 +29,9 @@ from order.factories import OrderFactory
 from order.inventory.stock import StockManager
 from order.models.order import Order
 from order.payments import payment_hold
-from order.payments.payment import (
-    StripePaymentProvider,
-    VivaWalletPaymentProvider,
-)
 from order.payments.payment_binding import PaymentPurpose
+from order.payments.stripe_provider import StripePaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.payments.viva_settlement import handle_payment_created
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
@@ -126,7 +124,7 @@ class TestTheExpiryReachesTheProvider:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.checkout.Session.create",
+                "order.payments.stripe_provider.stripe.checkout.Session.create",
                 return_value=session,
             ) as create,
         ):
@@ -155,7 +153,7 @@ class TestTheExpiryReachesTheProvider:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.checkout.Session.create",
+                "order.payments.stripe_provider.stripe.checkout.Session.create",
                 return_value=session,
             ) as create,
         ):
@@ -420,11 +418,11 @@ class TestAPaymentIntentIsClosedBeforeTheStockIsReleased:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=Mock(status="requires_payment_method"),
             ),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.cancel",
+                "order.payments.stripe_provider.stripe.PaymentIntent.cancel",
                 return_value=Mock(status="canceled"),
             ) as cancel,
         ):
@@ -443,11 +441,11 @@ class TestAPaymentIntentIsClosedBeforeTheStockIsReleased:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.cancel",
+                "order.payments.stripe_provider.stripe.PaymentIntent.cancel",
                 side_effect=stripe.InvalidRequestError("busy", "id"),
             ),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=Mock(status="processing"),
             ),
         ):
@@ -464,11 +462,11 @@ class TestAPaymentIntentIsClosedBeforeTheStockIsReleased:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 side_effect=stripe.APIConnectionError("down"),
             ),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.cancel",
+                "order.payments.stripe_provider.stripe.PaymentIntent.cancel",
                 side_effect=stripe.APIConnectionError("down"),
             ) as cancel,
         ):
@@ -486,7 +484,7 @@ class TestAPaymentIntentIsClosedBeforeTheStockIsReleased:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.cancel"
+                "order.payments.stripe_provider.stripe.PaymentIntent.cancel"
             ) as cancel,
         ):
             auto_cancel_stuck_pending_orders()
@@ -513,11 +511,11 @@ class TestAFailedPaymentIsClosedBeforeTheOrderIsCanceled:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=Mock(status="requires_payment_method"),
             ),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.cancel",
+                "order.payments.stripe_provider.stripe.PaymentIntent.cancel",
                 return_value=Mock(status="canceled"),
             ) as cancel,
         ):
@@ -533,11 +531,11 @@ class TestAFailedPaymentIsClosedBeforeTheOrderIsCanceled:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.cancel",
+                "order.payments.stripe_provider.stripe.PaymentIntent.cancel",
                 side_effect=stripe.InvalidRequestError("canceled", "id"),
             ),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=Mock(status="canceled"),
             ),
         ):
@@ -565,11 +563,11 @@ class TestAFailedPaymentIsClosedBeforeTheOrderIsCanceled:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=intent,
             ),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.cancel"
+                "order.payments.stripe_provider.stripe.PaymentIntent.cancel"
             ) as cancel,
         ):
             result = auto_cancel_stuck_pending_orders()
@@ -585,11 +583,11 @@ class TestAFailedPaymentIsClosedBeforeTheOrderIsCanceled:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 side_effect=stripe.APIConnectionError("down"),
             ),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.cancel",
+                "order.payments.stripe_provider.stripe.PaymentIntent.cancel",
                 side_effect=stripe.APIConnectionError("down"),
             ) as cancel,
         ):
@@ -609,11 +607,11 @@ class TestAFailedPaymentIsClosedBeforeTheOrderIsCanceled:
         with (
             _provider_with_stripe_key(),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=Mock(status="requires_payment_method"),
             ),
             patch(
-                "order.payments.payment.stripe.PaymentIntent.cancel",
+                "order.payments.stripe_provider.stripe.PaymentIntent.cancel",
                 return_value=Mock(status="canceled"),
             ),
         ):

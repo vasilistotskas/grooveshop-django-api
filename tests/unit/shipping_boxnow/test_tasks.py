@@ -22,7 +22,7 @@ def test_webhook_apply_failure_alerts_admins():
 
     with (
         patch(
-            "shipping_boxnow.services.BoxNowService.apply_webhook_event",
+            "shipping_boxnow.services.tracking.BoxNowTracking.apply_webhook_event",
             side_effect=KeyError("event"),
         ),
         patch(
@@ -46,7 +46,7 @@ def test_webhook_retryable_error_is_not_swallowed():
 
     with (
         patch(
-            "shipping_boxnow.services.BoxNowService.apply_webhook_event",
+            "shipping_boxnow.services.tracking.BoxNowTracking.apply_webhook_event",
             side_effect=BoxNowRetryableError("boom"),
         ),
         patch(

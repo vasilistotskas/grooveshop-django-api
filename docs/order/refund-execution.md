@@ -41,7 +41,7 @@ refunded, payment by payment) and:
   call** the provider with
   `idempotency_key=f"refund-{attempt.idempotency_key}"` and no transaction
   open. **(3) record**: under the lock again, `RefundService.book_refund` books
-  it (the REFUND row through `PaymentLedger.record_refund`, then the attempt
+  it (the REFUND row through `LedgerEntries.record_refund`, then the attempt
   and its allocation) and `order_refunded` is signalled;
 - records each refund the provider accepted as it goes, and signals it, so a
   failure on the second payment keeps (and has announced) the first; the shares
@@ -56,7 +56,7 @@ refunded, payment by payment) and:
   customer;
 - for an order whose capture the ledger never recorded (for example one created
   from an already-succeeded intent whose event never reached it), reads the capture from the provider once and
-  records it (`PaymentLedger.ensure_charge`); a capture the provider cannot
+  records it (`LedgerEntries.ensure_charge`); a capture the provider cannot
   confirm refuses the refund (staff NOTE, nothing sent) instead of leaving
   money returned and the order unbooked.
 
@@ -182,7 +182,7 @@ value of a refund beyond the provider's money (`GiftCardService.credit_refund`,
 called from `RefundService._return_stored_value`; [§7.2](refunds.md)). When the
 order used gift cards and points, the excess is split between them in
 proportion to what each has not yet got back
-(`PaymentLedger.split_stored_value`): the cards get their share, not the whole
+(`StoredValues.split_stored_value`): the cards get their share, not the whole
 excess. A card can be credited more than once for one order, never for more
 than it is still owed, which `credit_refund` reads under the card's row lock. A
 cancel returns the whole redemption

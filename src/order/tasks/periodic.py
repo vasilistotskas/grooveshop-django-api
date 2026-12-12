@@ -52,7 +52,8 @@ from order.models import (
 )
 from order.models.stock_reservation import StockReservation
 from order.payments import payment_hold, settlement
-from order.payments.payment import OpenPayment, get_payment_provider_class
+from order.payments.payment import get_payment_provider_class
+from order.payments.provider import OpenPayment
 from order.refunds import refund_reconciliation
 from order.tasks.fiscal import (
     RECEIPT_DEFERRED_FLAG,

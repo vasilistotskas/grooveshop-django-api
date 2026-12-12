@@ -29,7 +29,7 @@ from djmoney.money import Money
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.ledger_entries import LedgerEntries
 from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
@@ -149,7 +149,7 @@ def test_a_failing_ledger_insert_rolls_the_whole_settlement_back(staff_user):
 
     with (
         patch.object(
-            PaymentLedger,
+            LedgerEntries,
             "record_cod_collection",
             side_effect=DatabaseError("insert failed"),
         ),

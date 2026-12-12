@@ -33,8 +33,8 @@ from order.models.order import (
     UNBOOKED_PAYMENTS_KEY,
     Order,
 )
-from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import own_purpose
+from order.payments.stripe_provider import StripePaymentProvider
 from order.signals import (
     payment_after_cancel_recorded,
     payment_mismatch_flagged,

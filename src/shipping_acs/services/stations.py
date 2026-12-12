@@ -39,7 +39,7 @@ class AcsStations:
     ) -> dict[str, int]:
         """Refresh ``AcsStation`` from the ``Acs_Stations`` endpoint.
 
-        Mirrors :meth:`shipping_boxnow.services.BoxNowService.sync_lockers`,
+        Mirrors :meth:`shipping_boxnow.services.lockers.BoxNowLockers.sync_lockers`,
         including the safety guard: when the API returns zero rows for
         a kind we *do not* deactivate existing rows for that kind —
         a transient API failure must not blank the entire local cache.

@@ -18,7 +18,7 @@ import pytest
 
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowLocker
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.lockers import BoxNowLockers
 
 pytestmark = pytest.mark.django_db
 
@@ -39,19 +39,23 @@ def _run_sync(destinations, partner_id="10391"):
     client = MagicMock()
     client.return_value.list_destinations.return_value = destinations
     client.return_value.partner_id = partner_id
-    with patch("shipping_boxnow.services.BoxNowClient", client):
-        return BoxNowService.sync_lockers()
+    with patch("shipping_boxnow.client.BoxNowClient", client):
+        return BoxNowLockers.sync_lockers()
 
 
 def test_the_run_names_the_partner_it_fetched_for(caplog):
-    with caplog.at_level(logging.INFO, logger="shipping_boxnow.services"):
+    with caplog.at_level(
+        logging.INFO, logger="shipping_boxnow.services.lockers"
+    ):
         _run_sync([_destination("a")], partner_id="15135")
 
     assert "partner=15135" in caplog.text
 
 
 def test_the_run_reports_how_many_destinations_came_back(caplog):
-    with caplog.at_level(logging.INFO, logger="shipping_boxnow.services"):
+    with caplog.at_level(
+        logging.INFO, logger="shipping_boxnow.services.lockers"
+    ):
         _run_sync([_destination("a"), _destination("b")])
 
     assert "returned 2 destinations" in caplog.text
@@ -62,7 +66,9 @@ def test_replacing_most_of_the_catalogue_warns_about_the_account(caplog):
     for external_id in ("1", "2", "3", "4"):
         BoxNowLockerFactory(external_id=external_id, is_active=True)
 
-    with caplog.at_level(logging.WARNING, logger="shipping_boxnow.services"):
+    with caplog.at_level(
+        logging.WARNING, logger="shipping_boxnow.services.lockers"
+    ):
         _run_sync(
             [_destination(i) for i in ("9001", "9002", "9003", "9004")],
             partner_id="10391",
@@ -86,7 +92,9 @@ def test_one_unplaceable_locker_does_not_kill_the_catalogue(caplog):
     broken["lat"] = "96065874308606"
     broken["lng"] = "63981753536723"
 
-    with caplog.at_level(logging.WARNING, logger="shipping_boxnow.services"):
+    with caplog.at_level(
+        logging.WARNING, logger="shipping_boxnow.services.lockers"
+    ):
         stats = _run_sync([_destination("a"), broken, _destination("b")])
 
     assert stats["created"] == 2
@@ -100,7 +108,9 @@ def test_a_latitude_beyond_the_poles_is_refused(caplog):
     beyond = _destination("48")
     beyond["lat"] = "91.5"
 
-    with caplog.at_level(logging.WARNING, logger="shipping_boxnow.services"):
+    with caplog.at_level(
+        logging.WARNING, logger="shipping_boxnow.services.lockers"
+    ):
         stats = _run_sync([_destination("a"), beyond])
 
     assert stats["created"] == 1
@@ -124,7 +134,9 @@ def test_a_destination_with_no_country_is_skipped_not_defaulted_to_gr(caplog):
     no_country = _destination("50")
     del no_country["country"]
 
-    with caplog.at_level(logging.WARNING, logger="shipping_boxnow.services"):
+    with caplog.at_level(
+        logging.WARNING, logger="shipping_boxnow.services.lockers"
+    ):
         stats = _run_sync([_destination("a"), no_country])
 
     assert stats["created"] == 1
@@ -157,7 +169,9 @@ def test_a_normal_refresh_does_not_warn(caplog):
     for external_id in ("1", "2", "3", "4"):
         BoxNowLockerFactory(external_id=external_id, is_active=True)
 
-    with caplog.at_level(logging.WARNING, logger="shipping_boxnow.services"):
+    with caplog.at_level(
+        logging.WARNING, logger="shipping_boxnow.services.lockers"
+    ):
         _run_sync([_destination(i) for i in ("1", "2", "3", "4", "5")])
 
     assert not [r for r in caplog.records if r.levelno == logging.WARNING]

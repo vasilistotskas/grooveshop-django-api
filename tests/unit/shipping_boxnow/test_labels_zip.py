@@ -1,6 +1,6 @@
 """The "Download voucher PDFs (zip)" changelist action.
 
-``BoxNowService.fetch_labels_zip`` builds the archive, the way
+``BoxNowLabels.fetch_labels_zip`` builds the archive, the way
 ``AcsDocuments.fetch_labels_pdf`` merges the ACS labels; the admin action
 only reports the outcome and returns the download.
 """
@@ -21,7 +21,7 @@ from shipping_boxnow.admin import BoxNowShipmentAdmin
 from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.labels import BoxNowLabels
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -47,8 +47,8 @@ class TestService:
         first = BoxNowShipmentFactory(with_parcel=True)
         second = BoxNowShipmentFactory(with_parcel=True)
 
-        with patch.object(BoxNowService, "fetch_label_bytes", return_value=PDF):
-            archive, failures = BoxNowService.fetch_labels_zip([first, second])
+        with patch.object(BoxNowLabels, "fetch_label_bytes", return_value=PDF):
+            archive, failures = BoxNowLabels.fetch_labels_zip([first, second])
 
         assert failures == []
         assert _members(archive) == {
@@ -61,9 +61,9 @@ class TestService:
         bad = BoxNowShipmentFactory(with_parcel=True)
 
         with patch.object(
-            BoxNowService, "fetch_label_bytes", side_effect=_refuse(bad)
+            BoxNowLabels, "fetch_label_bytes", side_effect=_refuse(bad)
         ):
-            archive, failures = BoxNowService.fetch_labels_zip([good, bad])
+            archive, failures = BoxNowLabels.fetch_labels_zip([good, bad])
 
         assert list(_members(archive)) == [
             f"boxnow-voucher-{good.parcel_id}.pdf"
@@ -77,8 +77,8 @@ class TestService:
     def test_a_shipment_with_no_parcel_is_left_out_not_fetched(self):
         pending = BoxNowShipmentFactory(parcel_id=None)
 
-        with patch.object(BoxNowService, "fetch_label_bytes") as fetch:
-            archive, failures = BoxNowService.fetch_labels_zip([pending])
+        with patch.object(BoxNowLabels, "fetch_label_bytes") as fetch:
+            archive, failures = BoxNowLabels.fetch_labels_zip([pending])
 
         fetch.assert_not_called()
         assert archive == b""
@@ -88,9 +88,9 @@ class TestService:
         shipment = BoxNowShipmentFactory(with_parcel=True)
 
         with patch.object(
-            BoxNowService, "fetch_label_bytes", side_effect=_refuse(shipment)
+            BoxNowLabels, "fetch_label_bytes", side_effect=_refuse(shipment)
         ):
-            archive, failures = BoxNowService.fetch_labels_zip([shipment])
+            archive, failures = BoxNowLabels.fetch_labels_zip([shipment])
 
         assert archive == b""
         assert len(failures) == 1
@@ -114,7 +114,7 @@ class TestAdminAction:
         BoxNowShipmentFactory(with_parcel=True)
 
         with patch.object(
-            BoxNowService, "fetch_labels_zip", return_value=(b"archive", [])
+            BoxNowLabels, "fetch_labels_zip", return_value=(b"archive", [])
         ) as build:
             response, messages = _press()
 
@@ -129,7 +129,7 @@ class TestAdminAction:
         bad = BoxNowShipmentFactory(with_parcel=True)
 
         with patch.object(
-            BoxNowService, "fetch_label_bytes", side_effect=_refuse(bad)
+            BoxNowLabels, "fetch_label_bytes", side_effect=_refuse(bad)
         ):
             response, messages = _press()
 
@@ -142,7 +142,7 @@ class TestAdminAction:
         shipment = BoxNowShipmentFactory(with_parcel=True)
 
         with patch.object(
-            BoxNowService, "fetch_label_bytes", side_effect=_refuse(shipment)
+            BoxNowLabels, "fetch_label_bytes", side_effect=_refuse(shipment)
         ):
             response, messages = _press()
 
@@ -152,7 +152,7 @@ class TestAdminAction:
     def test_a_selection_with_no_parcel_has_nothing_to_bundle(self):
         BoxNowShipmentFactory(parcel_id=None)
 
-        with patch.object(BoxNowService, "fetch_label_bytes") as fetch:
+        with patch.object(BoxNowLabels, "fetch_label_bytes") as fetch:
             response, messages = _press()
 
         fetch.assert_not_called()

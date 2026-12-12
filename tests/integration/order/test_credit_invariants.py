@@ -123,10 +123,13 @@ from order.models.refund_attempt import (
     RefundAttemptKind,
     RefundAttemptStatus,
 )
+from order.payments.ledger_entries import LedgerEntries
+from order.payments.overcharge import Overcharge
 from order.payments.payment_ledger import (
     PAYMENT_AMOUNT_TOLERANCE,
     PaymentLedger,
 )
+from order.payments.stored_value import StoredValues
 from order.refunds import refund_reconciliation
 from order.refunds.refund_lines import (
     covered_units,
@@ -640,7 +643,7 @@ class State:
         order = self.o()
         if ev == "dup":
             amt = _frac(self.total, a)
-            PaymentLedger.record_charge(
+            LedgerEntries.record_charge(
                 order,
                 amount=_money(amt),
                 provider="stripe",
@@ -759,7 +762,7 @@ class State:
                 return
             c, left = options[int(b * len(options)) % len(options)]
             amt = _frac(left, a)
-            PaymentLedger.record_chargeback(
+            LedgerEntries.record_chargeback(
                 order,
                 charge=c,
                 amount=_money(amt),
@@ -822,7 +825,7 @@ class State:
             if (
                 att.kind == RefundAttemptKind.STORED_VALUE
                 and att.status == RefundAttemptStatus.SETTLED
-                and PaymentLedger.stored_returned_by(self.order, att).amount
+                and StoredValues.stored_returned_by(self.order, att).amount
                 < att.amount.amount
             ):
                 return "mixed"
@@ -1349,11 +1352,11 @@ def test_a_goods_refund_before_a_duplicate_is_not_credited_again():
         RefundService.book_refund(
             order, charge=charge, amount=_eur("30.00"), reference="re_goods"
         )
-        dup, _created = PaymentLedger.record_charge(
+        dup, _created = LedgerEntries.record_charge(
             order, amount=_eur("100.00"), provider="stripe", reference="pi_d2"
         )
         order.refresh_from_db()
-        assert PaymentLedger.excess_held(order) == Decimal("100.00")
+        assert Overcharge.excess_held(order) == Decimal("100.00")
         assert order.overcharged_at is not None
 
         RefundService.book_refund(
@@ -1379,7 +1382,7 @@ def test_a_claim_waits_while_an_older_claim_holds_the_duplicate():
         FakeStripeRefunds() as f,
     ):
         _receipt(order)
-        PaymentLedger.record_charge(
+        LedgerEntries.record_charge(
             order, amount=_eur("100.00"), provider="stripe", reference="pi_d3"
         )
         f.fail_with = stripe.APIConnectionError("x")
@@ -1408,7 +1411,7 @@ def test_resuming_the_claim_that_holds_the_duplicate_is_allowed():
         FakeAade(),
         FakeStripeRefunds() as f,
     ):
-        PaymentLedger.record_charge(
+        LedgerEntries.record_charge(
             order, amount=_eur("100.00"), provider="stripe", reference="pi_d4"
         )
         f.fail_with = stripe.APIConnectionError("x")
@@ -1480,7 +1483,7 @@ def test_a_reversal_inside_the_duplicate_leaves_the_receipt_alone():
 
     order, _charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
-        dup, _created = PaymentLedger.record_charge(
+        dup, _created = LedgerEntries.record_charge(
             order, amount=_eur("100.00"), provider="stripe", reference="pi_d5"
         )
         RefundService.book_refund(
@@ -1513,7 +1516,7 @@ def test_a_claim_made_before_the_duplicate_leaves_the_duplicate_whole():
         f.fail_with = stripe.APIConnectionError("x")
         RefundService.refund_order(order, amount=_eur("40.00"))
         f.fail_with = None
-        dup, _created = PaymentLedger.record_charge(
+        dup, _created = LedgerEntries.record_charge(
             order, amount=_eur("100.00"), provider="stripe", reference="pi_d6"
         )
         RefundService.book_refund(
@@ -1549,7 +1552,7 @@ def test_a_reversal_comes_off_the_duplicate_part_of_a_refund_first():
         FakeAade(),
         FakeStripeRefunds() as f,
     ):
-        dup, _created = PaymentLedger.record_charge(
+        dup, _created = LedgerEntries.record_charge(
             order, amount=_eur("100.00"), provider="stripe", reference="pi_d6b"
         )
         f.fail_with = stripe.APIConnectionError("x")
@@ -1588,14 +1591,14 @@ def test_the_excess_is_at_most_what_the_provider_still_holds():
         RefundService.book_refund(
             order, charge=charge, amount=_eur("100.00"), reference="re_all"
         )
-        dup, _created = PaymentLedger.record_charge(
+        dup, _created = LedgerEntries.record_charge(
             order, amount=_eur("40.00"), provider="stripe", reference="pi_d9"
         )
-        PaymentLedger.record_chargeback(
+        LedgerEntries.record_chargeback(
             order, charge=dup, amount=_eur("30.00"), reference="dp_9"
         )
 
-    assert PaymentLedger.excess_held(order) == Decimal("10.00")
+    assert Overcharge.excess_held(order) == Decimal("10.00")
 
 
 def test_a_kept_chargeback_on_the_sale_leaves_the_whole_duplicate_refundable():
@@ -1604,15 +1607,15 @@ def test_a_kept_chargeback_on_the_sale_leaves_the_whole_duplicate_refundable():
     provider holds 170)."""
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
-        PaymentLedger.record_chargeback(
+        LedgerEntries.record_chargeback(
             order, charge=charge, amount=_eur("30.00"), reference="dp_k"
         )
-        PaymentLedger.record_charge(
+        LedgerEntries.record_charge(
             order, amount=_eur("100.00"), provider="stripe", reference="pi_dk"
         )
         order.refresh_from_db()
 
-    assert PaymentLedger.excess_held(order) == Decimal("100.00")
+    assert Overcharge.excess_held(order) == Decimal("100.00")
 
 
 @pytest.mark.parametrize("decision", [None, True, False])
@@ -1630,7 +1633,7 @@ def test_the_settlement_never_credits_a_chargeback_staff_did_not_decide(
     charge = order.payment_transactions.get(kind=PaymentTransactionKind.CHARGE)
     staff = UserAccountFactory(is_staff=True, is_superuser=True)
     with mydata_enabled(auto_submit=False), FakeAade(), FakeStripeRefunds():
-        PaymentLedger.record_chargeback(
+        LedgerEntries.record_chargeback(
             order,
             charge=charge,
             amount=_eur("107.63"),
@@ -1681,10 +1684,10 @@ def test_an_open_or_late_chargeback_never_eats_the_duplicate_payment(
     with mydata_enabled(auto_submit=False), FakeAade(), FakeStripeRefunds():
         if receipt_first:
             _receipt(order)
-        PaymentLedger.record_chargeback(
+        LedgerEntries.record_chargeback(
             order, charge=charge, amount=_eur("30.00"), reference="dp_open"
         )
-        dup, _created = PaymentLedger.record_charge(
+        dup, _created = LedgerEntries.record_charge(
             order, amount=_eur("100.00"), provider="stripe", reference="pi_d7"
         )
         RefundService.book_refund(
@@ -1726,7 +1729,7 @@ def test_a_refund_nobody_claimed_is_judged_without_netting_a_claim_in_flight():
         RefundService.refund_order(order, amount=_eur("40.00"))
         f.fail_with = None
         claim = RefundAttempt.objects.live().get(order=order)
-        dup, _created = PaymentLedger.record_charge(
+        dup, _created = LedgerEntries.record_charge(
             order, amount=_eur("20.00"), provider="stripe", reference="pi_d8"
         )
         RefundService.book_refund(

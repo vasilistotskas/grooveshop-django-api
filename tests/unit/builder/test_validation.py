@@ -759,6 +759,16 @@ def test_a_blog_category_is_a_numeric_reference():
     assert "/sections/a/settings/blogCategoryId" in codes(bad)
 
 
+def test_a_topic_is_a_numeric_reference():
+    issues, validated = run(document(("a", hero(topicId=4))))
+    bad, _ = run(document(("a", hero(topicId="4"))))
+
+    assert issues == []
+    assert validated is not None
+    assert validated.refs == {"topic": {"4": ["/sections/a/settings/topicId"]}}
+    assert "/sections/a/settings/topicId" in codes(bad)
+
+
 def test_a_template_must_be_a_page_type_the_storefront_has():
     issues, validated = run(document(("a", hero())), key="template:nowhere")
 

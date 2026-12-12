@@ -95,6 +95,7 @@ def default_blocks() -> list[dict[str, Any]]:
                 contentSlug={"type": "string"},
                 mediaId={"type": "integer"},
                 blogCategoryId={"type": "integer"},
+                topicId={"type": "integer"},
                 link=LINK,
                 cards={
                     "type": "array",
@@ -115,6 +116,7 @@ def default_blocks() -> list[dict[str, Any]]:
                 "/contentSlug": "contentPage",
                 "/mediaId": "media",
                 "/blogCategoryId": "blogCategory",
+                "/topicId": "topic",
             },
             "linkRefs": ["/link", "/cards/*/link"],
             "limits": {"maxBlocks": 3},

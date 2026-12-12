@@ -281,18 +281,19 @@ it. No route is built here: the storefront composes the path from the slug.
 
 - `GET link-search?q=&kinds=&locale=` answers `{results: [{kind, id, label,
   slug, active}]}` over `product`, `category`, `blogPost`, `blogCategory`,
-  `page` and `contentPage` (`kinds` a comma-separated list, all when omitted,
-  an unknown one `400 invalid_link_search`). Grouped by kind in the order of
+  `page` and `contentPage`, and when asked for by name `topic`, which has no
+  page to link to (`kinds` a comma-separated list, what a link may point at when
+  omitted, an unknown one `400 invalid_link_search`). Grouped by kind in the order of
   `kinds`, each group by label, at most `BUILDER_LINK_SEARCH_LIMIT` of a kind.
   `q` matches the label (in `locale`, else the default language, else the
   slug) or the slug, and a product's id. A `q` shorter than
   `BUILDER_LINK_SEARCH_MIN_CHARS` is an empty list, not an error. Only what a
-  link may point at is offered, so `active` is always true. `id` is a number
-  for the four catalogue kinds and the key or slug for `page` and
+  setting may point at is offered, so `active` is always true. `id` is a number
+  for the four catalogue kinds and `topic` and the key or slug for `page` and
   `contentPage`; a `page` result also has `source` (`page` for a store page,
   `template` for a fixed page type). A page is labelled with its SEO title in
   `locale`, else its default one, else its key; a template with its key.
-- `GET link-labels?product=1,2&category=&blogPost=&blogCategory=&page=&contentPage=&locale=`
+- `GET link-labels?product=1,2&category=&blogPost=&blogCategory=&page=&contentPage=&topic=&locale=`
   answers `{kind: {id: {label, active}}}` for the ids asked about, so a stored
   reference shows its name: `active` is the same rule, an inactive or
   unpublished record keeps its `label` with `active: false`, and an id that

@@ -176,16 +176,14 @@ def subscribe_to_newsletter_task(
     policy). Runs in the requesting tenant's schema
     (``dispatch_on_commit`` pins it; ``TenantTask`` enters it).
     """
-    topic = (
-        SubscriptionTopic.objects.default_newsletter()
-        .filter(pk=topic_id)
-        .first()
-    )
+    topic = SubscriptionTopic.objects.newsletters().filter(pk=topic_id).first()
     if topic is None:
-        # The topic stopped being the default between request and run.
+        # The topic stopped being a newsletter on offer between request and
+        # run. Being the default is not asked again: the visitor agreed to
+        # this one.
         logger.info(
-            "subscribe_to_newsletter_task: topic %s is no longer the "
-            "default newsletter topic",
+            "subscribe_to_newsletter_task: topic %s is no longer a "
+            "newsletter on offer",
             topic_id,
         )
         return {"status": "skipped", "reason": "topic_unavailable"}

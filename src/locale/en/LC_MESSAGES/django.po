@@ -884,6 +884,9 @@ msgstr "A new set of Two-Factor Authentication recovery codes has been generated
 msgid "A new voucher request was queued."
 msgstr "A new voucher request was queued."
 
+msgid "A newsletter topic to ask about, instead of the store's default."
+msgstr "A newsletter topic to ask about, instead of the store's default."
+
 msgid "A note is required."
 msgstr "A note is required."
 
@@ -14464,8 +14467,8 @@ msgstr "Subscriber"
 msgid "Subscribers"
 msgstr "Subscribers"
 
-msgid "Subscribes an email address to the store's default newsletter topic. Always answers 202 with a ``status``. ``pending_confirmation`` is the answer to every visitor: an email may follow but is never promised: the confirmation link (at most one in 10 minutes since the last link) or, for a subscription that is already confirmed, a notice that says so (at most one in 10 minutes since the last notice). ``already_subscribed`` is given only to a signed-in account that submitted one of its own verified addresses while its own subscription is already confirmed; no email is sent."
-msgstr "Subscribes an email address to the store's default newsletter topic. Always answers 202 with a ``status``. ``pending_confirmation`` is the answer to every visitor: an email may follow but is never promised: the confirmation link (at most one in 10 minutes since the last link) or, for a subscription that is already confirmed, a notice that says so (at most one in 10 minutes since the last notice). ``already_subscribed`` is given only to a signed-in account that submitted one of its own verified addresses while its own subscription is already confirmed; no email is sent."
+msgid "Subscribes an email address to the store's default newsletter topic, or to the newsletter topic named by ``topic``. Always answers 202 with a ``status``. ``pending_confirmation`` is the answer to every visitor: an email may follow but is never promised: the confirmation link (at most one in 10 minutes since the last link) or, for a subscription that is already confirmed, a notice that says so (at most one in 10 minutes since the last notice). ``already_subscribed`` is given only to a signed-in account that submitted one of its own verified addresses while its own subscription is already confirmed; no email is sent."
+msgstr "Subscribes an email address to the store's default newsletter topic, or to the newsletter topic named by ``topic``. Always answers 202 with a ``status``. ``pending_confirmation`` is the answer to every visitor: an email may follow but is never promised: the confirmation link (at most one in 10 minutes since the last link) or, for a subscription that is already confirmed, a notice that says so (at most one in 10 minutes since the last notice). ``already_subscribed`` is given only to a signed-in account that submitted one of its own verified addresses while its own subscription is already confirmed; no email is sent."
 
 msgid "Subscription"
 msgstr "Subscription"
@@ -15344,6 +15347,9 @@ msgstr "The movement indication the receipt was sent to myDATA with: dispatch da
 
 msgid "The newest published posts with their full body, in one response, for the storefront's RSS feed."
 msgstr "The newest published posts with their full body, in one response, for the storefront's RSS feed."
+
+msgid "The newsletter topic to subscribe to. The store's default when left out."
+msgstr "The newsletter topic to subscribe to. The store's default when left out."
 
 msgid "The number of the version this one restores (kind restore)."
 msgstr "The number of the version this one restores (kind restore)."
@@ -16468,8 +16474,8 @@ msgstr "True when the cart is heavier than this option carries; choosing it is r
 msgid "True when the pay way has a fee and the cart reached its free-above threshold."
 msgstr "True when the pay way has a fee and the cart reached its free-above threshold."
 
-msgid "True when the store has a default newsletter topic, i.e. when a newsletter form submission can be honoured."
-msgstr "True when the store has a default newsletter topic, i.e. when a newsletter form submission can be honoured."
+msgid "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured."
+msgstr "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured."
 
 msgid "Try using a different email address."
 msgstr "Try using a different email address."

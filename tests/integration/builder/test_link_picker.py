@@ -17,6 +17,7 @@ from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from tests.integration.builder.conftest import api_as
 from user.factories.account import UserAccountFactory
+from user.models.subscription import SubscriptionTopic
 
 pytestmark = pytest.mark.django_db
 
@@ -393,3 +394,50 @@ class TestLabelling:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["param"] == "page"
+
+
+class TestATopic:
+    def topic(self, slug="weekly", **fields):
+        topic = SubscriptionTopic.objects.create(
+            slug=slug,
+            category=fields.pop(
+                "category", SubscriptionTopic.TopicCategory.NEWSLETTER
+            ),
+            **fields,
+        )
+        return named(topic, el="Εβδομαδιαίο", en="Weekly")
+
+    def test_a_newsletter_is_found_when_asked_for(self, admin, tenant):
+        topic = self.topic()
+
+        response = search(admin, q="εβδομ", kinds="topic", locale="el")
+
+        assert found(response) == [("topic", topic.pk, "Εβδομαδιαίο")]
+
+    def test_a_search_for_a_link_never_offers_one(self, admin, tenant):
+        self.topic()
+
+        response = search(admin, q="εβδομ", locale="el")
+
+        assert found(response) == []
+
+    def test_one_the_form_may_not_subscribe_to_is_not_offered(
+        self, admin, tenant
+    ):
+        self.topic(
+            slug="account", category=SubscriptionTopic.TopicCategory.ACCOUNT
+        )
+        self.topic(slug="old", is_active=False)
+
+        response = search(admin, q="εβδομ", kinds="topic", locale="el")
+
+        assert found(response) == []
+
+    def test_its_label_says_when_it_can_no_longer_be_used(self, admin, tenant):
+        off = self.topic(is_active=False)
+
+        response = labels(admin, topic=str(off.pk), locale="el")
+
+        assert response.json() == {
+            "topic": {str(off.pk): {"label": "Εβδομαδιαίο", "active": False}}
+        }

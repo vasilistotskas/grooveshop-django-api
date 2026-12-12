@@ -149,7 +149,7 @@ class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
             # a cart already holding N units silently exceeds available
             # stock and the shopper only finds out at checkout-time stock
             # reservation. Best-effort UX gate; the authoritative oversell
-            # guard remains StockManager.reserve_stock.
+            # guard remains StockReservations.reserve_stock.
             cart = self.context.get("cart")
             existing_quantity = 0
             if cart is not None:

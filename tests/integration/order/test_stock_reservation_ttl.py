@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytest
 from django.utils import timezone
 
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from product.factories import ProductFactory
 
 
@@ -16,10 +16,10 @@ def test_reservation_expires_after_the_configured_ttl():
     product = ProductFactory(stock=100, num_images=0, num_reviews=0)
 
     with patch.object(
-        StockManager, "get_reservation_ttl_minutes", return_value=7
+        StockReservations, "get_reservation_ttl_minutes", return_value=7
     ):
         before = timezone.now()
-        reservation = StockManager.reserve_stock(
+        reservation = StockReservations.reserve_stock(
             product_id=product.id,
             quantity=10,
             session_id="cart-ttl",

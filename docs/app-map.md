@@ -209,7 +209,8 @@ product's stock movements is `stock_history.py`). Pricing is a package
 (`src/product/pricing/`); `src/product/tasks.py` holds the product alerts
 and the price-record reconciliation; `src/product/services.py` the catalogue
 writes the admin's actions call (the bulk discount, the duplicate as draft). The stock quantity is a column on
-`Product`, but stock is reserved and released in `src/order/inventory/stock.py`.
+`Product`, but stock is reserved and released in `src/order/inventory/reservations.py`
+(`StockReservations`) and sold or restocked in `src/order/inventory/stock.py`.
 Read `docs/product-pricing.md` and `docs/api/products.md`.
 
 ### `order/`
@@ -249,7 +250,8 @@ checkout quote, which is the one total; the free-shipping basis is
 `threshold_value` in `quote_types.py`, the shipping price is
 `shipping_quote.py` (`ShippingQuote`) and the pay-way fee is
 `pay_way_quote.py` (`PayWayQuote`)),
-`src/order/inventory/stock.py` (`StockManager`),
+`src/order/inventory/stock.py` (`StockManager`: locking products, selling and restocking)
+and `src/order/inventory/reservations.py` (`StockReservations`: the holds),
 `src/order/payments/provider.py` (the provider contract),
 `src/order/payments/stripe_provider.py` and `viva_provider.py` (the providers),
 `src/order/payments/payment.py` (the registry),

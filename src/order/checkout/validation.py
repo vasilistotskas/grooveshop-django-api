@@ -15,7 +15,7 @@ from order.checkout.quote import (
 from order.exceptions import (
     OrderTotalChangedError,
 )
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from shipping.enum import ShippingKind
 from shipping.exceptions import (
     ShippingProviderNotFoundError,
@@ -135,7 +135,7 @@ class CheckoutValidation:
 
             # Check product is in stock (exclude this cart's own
             # reservations so they don't count against itself)
-            available_stock = StockManager.get_available_stock(
+            available_stock = StockReservations.get_available_stock(
                 product.id,
                 exclude_session_id=str(cart.uuid),
             )

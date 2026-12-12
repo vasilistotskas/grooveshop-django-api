@@ -313,7 +313,7 @@ class CartService:
             return
 
         # Lock both cart rows, in pk order, before anything moves. Checkout
-        # and ``StockManager.reserve_cart_stock`` take the cart row first
+        # and ``StockReservations.reserve_cart_stock`` take the cart row first
         # too, so the rehoming of the holds below runs one at a time with
         # them, and cart rows are always taken lowest pk first.
         list(
@@ -389,7 +389,7 @@ class CartService:
                 # guest→user merge can't silently stack a line past stock
                 # (the login-time analog of the add-to-cart cumulative
                 # check). Best-effort UX gate only — the authoritative
-                # oversell guard remains StockManager.reserve_stock at
+                # oversell guard remains StockReservations.reserve_stock at
                 # checkout. Only caps when stock is positive, so an
                 # out-of-stock product's line isn't zeroed mid-merge.
                 merged_quantity = existing_item.quantity + item.quantity

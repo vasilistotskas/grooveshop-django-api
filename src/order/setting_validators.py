@@ -17,7 +17,9 @@ from order.accounting.mydata.config import validate_series_prefix_setting
 from order.communications.review_request import (
     validate_review_request_delay_days_setting,
 )
-from order.inventory.stock import validate_reservation_ttl_minutes_setting
+from order.inventory.reservations import (
+    validate_reservation_ttl_minutes_setting,
+)
 from order.payments.payment_hold import (
     validate_grace_minutes_setting,
     validate_hold_minutes_setting,

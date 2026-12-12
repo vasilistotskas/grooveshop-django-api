@@ -10,7 +10,7 @@ from cart.models import Cart, CartItem
 from cart.services import (
     CartService,
 )
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models.stock_reservation import StockReservation
 from product.factories.product import ProductFactory
 from user.factories.account import UserAccountFactory
@@ -165,7 +165,7 @@ class CartServiceTest(TestCase):
         product = ProductFactory(num_images=0, num_reviews=0, stock=3)
         guest_cart = CartFactory(user=None, num_cart_items=0)
         CartItemFactory(cart=guest_cart, product=product, quantity=3)
-        StockManager.reserve_stock(
+        StockReservations.reserve_stock(
             product_id=product.id,
             quantity=3,
             session_id=str(guest_cart.uuid),
@@ -181,7 +181,7 @@ class CartServiceTest(TestCase):
 
         # The point of the re-home: the shopper's own hold no longer
         # blocks the shopper. Availability nets their hold back out.
-        available = StockManager.get_available_stock(
+        available = StockReservations.get_available_stock(
             product.id, exclude_session_id=str(self.cart.uuid)
         )
         self.assertEqual(available, 3)

@@ -9,6 +9,7 @@ from order.enum.status import (
     PaymentStatus,
 )
 from order.factories.order import OrderFactory
+from order.inventory.reservations import StockReservations
 from order.inventory.stock import StockManager
 from order.models.order import Order
 from order.payments.service import PaymentSettlementService
@@ -44,7 +45,7 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
         # Patch the TTL to ensure reservations don't expire during slow
         # test executions.
         self.patcher = patch(
-            "order.inventory.stock.StockManager.get_reservation_ttl_minutes",
+            "order.inventory.reservations.StockReservations.get_reservation_ttl_minutes",
             return_value=60,
         )
         self.patcher.start()
@@ -57,7 +58,7 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
         ``metadata['stock_reservation_ids']`` untouched — releasing it
         would free stock a retried payment might still need."""
         product = ProductFactory(stock=100)
-        reservation = StockManager.reserve_stock(
+        reservation = StockReservations.reserve_stock(
             product_id=product.id,
             quantity=10,
             session_id="cart-retry",
@@ -86,7 +87,7 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
             "handle_payment_failed must not release the reservation — "
             "stock stays held through the retry grace window"
         )
-        assert StockManager.get_available_stock(product.id) == 90
+        assert StockReservations.get_available_stock(product.id) == 90
 
     def test_payment_failure_does_not_restore_physical_stock(self):
         """Real order items (stock already decremented at order-creation
@@ -214,7 +215,7 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
         as it was before the first call.
         """
         product = ProductFactory(stock=100)
-        reservation = StockManager.reserve_stock(
+        reservation = StockReservations.reserve_stock(
             product_id=product.id,
             quantity=10,
             session_id="cart-idempotent",
@@ -361,10 +362,10 @@ class TestAutoCancelReleasesStockAfterGracePeriod:
         product = ProductFactory(stock=100)
 
         with patch(
-            "order.inventory.stock.StockManager.get_reservation_ttl_minutes",
+            "order.inventory.reservations.StockReservations.get_reservation_ttl_minutes",
             return_value=60,
         ):
-            reservation = StockManager.reserve_stock(
+            reservation = StockReservations.reserve_stock(
                 product_id=product.id,
                 quantity=5,
                 session_id="cart-stuck-reservation",

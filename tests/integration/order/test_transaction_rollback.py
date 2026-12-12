@@ -9,7 +9,7 @@ from cart.models import Cart, CartItem
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order, OrderItem
 from order.models.stock_log import StockLog
@@ -392,7 +392,7 @@ class TestTransactionFailuresRollbackCompletely:
 
         # Create stock reservation
         session_id = f"test_session_{timezone.now().timestamp()}"
-        reservation = StockManager.reserve_stock(
+        reservation = StockReservations.reserve_stock(
             product_id=product.id,
             quantity=reservation_quantity,
             session_id=session_id,

@@ -39,7 +39,7 @@ from giftcard.services import GiftCardService
 from loyalty.models.transaction import PointsTransaction
 from notification.models import Notification, NotificationUser
 from order.exceptions import StockReservationError
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
@@ -206,7 +206,7 @@ def _wipe_guest_checkouts(*, before) -> dict[str, int]:
     cascades to the carrier and pushes the change to the agent gateway —
     for an order that is about to stop existing. What a cancel must
     ALSO do is kept: open reservations are released
-    (``StockManager.release_reservation``) and the stock the order
+    (``StockReservations.release_reservation``) and the stock the order
     physically took — its net DECREMENT / INCREMENT in ``StockLog``, the
     sum ``cancel_order`` restores — goes back, so a product outside the
     seeded catalogue does not drain either (``_restore_demo_stock``
@@ -248,7 +248,7 @@ def _wipe_guest_checkouts(*, before) -> dict[str, int]:
         )
     for reservation_id in sorted(reservation_ids):
         try:
-            StockManager.release_reservation(reservation_id)
+            StockReservations.release_reservation(reservation_id)
         except StockReservationError:
             # Already consumed or expired-and-cleaned: nothing held.
             continue

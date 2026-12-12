@@ -31,7 +31,7 @@ from rest_framework.test import APIClient
 from cart.factories.cart import CartFactory
 from cart.services import CartService
 from order.factories.order import OrderFactory
-from order.webhooks.viva import _resolve_tenant_candidates
+from order.webhooks.viva.tenants import _resolve_tenant_candidates
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.views.webhook import _resolve_tenant_for_parcel
 from tenant.enum import TenantMembershipRole
@@ -86,7 +86,7 @@ class TestVivaWebhookTenantResolution:
     ``metadata.viva_order_code``.
 
     No real tenant schemas exist in this lane. We patch
-    ``order.webhooks.viva.schema_context`` with a no-op context
+    ``order.webhooks.viva.tenants.tenant_utils.schema_context`` with a no-op context
     manager so the inner ``Order.objects.filter`` runs against the
     test public DB — the test then asserts the iteration behaviour
     (which tenants are visited, what determines a match) without
@@ -100,7 +100,9 @@ class TestVivaWebhookTenantResolution:
         def _noop(_schema):
             yield
 
-        return patch("order.webhooks.viva.schema_context", _noop)
+        return patch(
+            "order.webhooks.viva.tenants.tenant_utils.schema_context", _noop
+        )
 
     def test_no_match_returns_no_candidate_for_unknown_order_code(self) -> None:
 

@@ -12,6 +12,7 @@ import pytest
 from django.urls import reverse
 from djmoney.money import Money
 from knox.models import get_token_model
+from rest_framework import status
 from rest_framework.test import APIClient
 
 from cart.throttles import (
@@ -23,7 +24,7 @@ from country.factories import CountryFactory
 from giftcard.factories import GiftCardFactory
 from giftcard.throttles import GiftCardCodeThrottle
 from loyalty.enum import TransactionType
-from loyalty.models.transaction import PointsTransaction
+from loyalty.factories.transaction import PointsTransactionFactory
 from loyalty.services import LoyaltyService
 from order.checkout.pay_way_quote import PayWayQuote
 from order.checkout.quote_types import ShippingChoice
@@ -207,16 +208,22 @@ class TestPayWaysAreJudgedOnce:
             checkout,
             **delivery,
             pay_way_id=pay_way.id,
-            **_guards(quote.json() if quote.status_code == 200 else None),
+            **_guards(
+                quote.json()
+                if quote.status_code == status.HTTP_200_OK
+                else None
+            ),
         )
 
         assert (pay_way.id in listed) is offered
         if offered:
-            assert quote.status_code == 200, quote.content
-            assert order.status_code == 201, order.content
+            assert quote.status_code == status.HTTP_200_OK, quote.content
+            assert order.status_code == status.HTTP_201_CREATED, order.content
             return
         for response in (quote, order):
-            assert response.status_code == 400, response.content
+            assert response.status_code == status.HTTP_400_BAD_REQUEST, (
+                response.content
+            )
             assert _refusal_code(response) == "pay_way_unavailable"
 
     @pytest.mark.parametrize(
@@ -255,20 +262,26 @@ class TestPayWaysAreJudgedOnce:
             reverse("order-list"),
             {
                 **body,
-                **_guards(quote.json() if quote.status_code == 200 else None),
+                **_guards(
+                    quote.json()
+                    if quote.status_code == status.HTTP_200_OK
+                    else None
+                ),
             },
             format="json",
             HTTP_X_CART_ID=str(checkout.cart.uuid),
         )
 
         if offered:
-            assert quote.status_code == 200, quote.content
-            assert order.status_code == 201, order.content
+            assert quote.status_code == status.HTTP_200_OK, quote.content
+            assert order.status_code == status.HTTP_201_CREATED, order.content
             created = Order.objects.get(id=order.json()["id"])
             assert created.shipping_kind == "home_delivery"
             return
         for response in (quote, order):
-            assert response.status_code == 400, response.content
+            assert response.status_code == status.HTTP_400_BAD_REQUEST, (
+                response.content
+            )
             assert _refusal_code(response) == "pay_way_unavailable"
 
 
@@ -292,7 +305,7 @@ class TestCartToken:
             reverse("cart-quote"), _choices(checkout), format="json"
         )
 
-        assert response.status_code == 200, response.content
+        assert response.status_code == status.HTTP_200_OK, response.content
         assert _money(response.json()["amountDue"]) == TOTAL
 
     @pytest.mark.parametrize("points", [100, 5000])
@@ -302,7 +315,7 @@ class TestCartToken:
         too many points says how many there are), so points on a token
         request are refused before anything is priced."""
         checkout = _checkout()
-        PointsTransaction.objects.create(
+        PointsTransactionFactory(
             user=checkout.user,
             points=137,
             transaction_type=TransactionType.EARN,
@@ -316,13 +329,13 @@ class TestCartToken:
             format="json",
         )
 
-        assert response.status_code == 400
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["code"] == "loyalty_requires_authentication"
         assert "137" not in response.content.decode()
 
     def test_another_account_holding_the_token_cannot_either(self):
         checkout = _checkout()
-        PointsTransaction.objects.create(
+        PointsTransactionFactory(
             user=checkout.user,
             points=137,
             transaction_type=TransactionType.EARN,
@@ -339,13 +352,13 @@ class TestCartToken:
             format="json",
         )
 
-        assert response.status_code == 400
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["code"] == "loyalty_requires_authentication"
         assert "137" not in response.content.decode()
 
     def test_the_owner_still_reads_why_their_points_are_refused(self):
         checkout = _checkout()
-        PointsTransaction.objects.create(
+        PointsTransactionFactory(
             user=checkout.user,
             points=137,
             transaction_type=TransactionType.EARN,
@@ -355,7 +368,7 @@ class TestCartToken:
             checkout, **_choices(checkout), loyalty_points_to_redeem=5000
         )
 
-        assert response.status_code == 400
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["code"] == "loyalty_redemption_invalid"
         assert "137" in response.json()["detail"]
 
@@ -376,7 +389,7 @@ class TestQuoteBudget:
 
         statuses = [_post_quote(checkout).status_code for _ in range(5)]
 
-        assert statuses == [200] * 5
+        assert statuses == [status.HTTP_200_OK] * 5
 
     def test_the_quote_budget_binds(self, monkeypatch):
         _private_budget(monkeypatch, CartQuoteAnonThrottle, "3/minute")
@@ -384,7 +397,12 @@ class TestQuoteBudget:
 
         statuses = [_post_quote(checkout).status_code for _ in range(4)]
 
-        assert statuses == [200, 200, 200, 429]
+        assert statuses == [
+            status.HTTP_200_OK,
+            status.HTTP_200_OK,
+            status.HTTP_200_OK,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        ]
 
     def test_the_gateway_is_budgeted_per_cart(self, monkeypatch, settings):
         """Guests are budgeted by ``CartQuoteAnonThrottle`` alone. The
@@ -401,8 +419,14 @@ class TestQuoteBudget:
             _post_quote(polled, client=gateway).status_code for _ in range(3)
         ]
 
-        assert statuses == [200, 200, 429]
-        assert _post_quote(other, client=gateway).status_code == 200
+        assert statuses == [
+            status.HTTP_200_OK,
+            status.HTTP_200_OK,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        ]
+        assert (
+            _post_quote(other, client=gateway).status_code == status.HTTP_200_OK
+        )
 
 
 def _post_encoded(checkout, url_name: str, data: dict, encoding: str):
@@ -438,9 +462,12 @@ class TestGiftCardGuessesAreBudgeted:
             monkeypatch, GiftCardCodeThrottle, f"{self.LIMIT}/minute"
         )
 
-    def _spend(self, post) -> list[int]:
+    def _spend_responses(self, post) -> list:
         """Try LIMIT new codes, then one more."""
-        return [post(_guess(n)).status_code for n in range(self.LIMIT + 1)]
+        return [post(_guess(n)) for n in range(self.LIMIT + 1)]
+
+    def _spend(self, post) -> list[int]:
+        return [r.status_code for r in self._spend_responses(post)]
 
     def test_requoting_one_card_is_never_refused(self):
         checkout = _checkout()
@@ -451,7 +478,7 @@ class TestGiftCardGuessesAreBudgeted:
             _post_quote(checkout, **with_card).status_code for _ in range(20)
         }
 
-        assert statuses == {200}
+        assert statuses == {status.HTTP_200_OK}
 
     def test_the_seventh_new_code_is_refused_on_the_quote(self):
         checkout = _checkout()
@@ -460,12 +487,17 @@ class TestGiftCardGuessesAreBudgeted:
             lambda codes: _post_quote(checkout, **_choices(checkout), **codes)
         )
 
-        assert statuses == [400] * self.LIMIT + [429]
+        assert statuses == [status.HTTP_400_BAD_REQUEST] * self.LIMIT + [
+            status.HTTP_429_TOO_MANY_REQUESTS
+        ]
         # A code already tried is not a new guess, and a quote without
         # codes was never counted.
         again = _post_quote(checkout, **_choices(checkout), **_guess(0))
-        assert again.status_code == 400
-        assert _post_quote(checkout, **_choices(checkout)).status_code == 200
+        assert again.status_code == status.HTTP_400_BAD_REQUEST
+        assert (
+            _post_quote(checkout, **_choices(checkout)).status_code
+            == status.HTTP_200_OK
+        )
 
     def test_one_card_typed_two_ways_is_one_code(self):
         checkout = _checkout()
@@ -478,7 +510,16 @@ class TestGiftCardGuessesAreBudgeted:
             for code in spellings
         }
 
-        assert statuses == {400}
+        assert statuses == {status.HTTP_400_BAD_REQUEST}
+        # The three spellings spent one guess, so five fresh codes are still
+        # guesses and the sixth is refused.
+        fresh = [
+            _post_quote(checkout, **_choices(checkout), **_guess(n)).status_code
+            for n in range(1, self.LIMIT + 1)
+        ]
+        assert fresh == [status.HTTP_400_BAD_REQUEST] * (self.LIMIT - 1) + [
+            status.HTTP_429_TOO_MANY_REQUESTS
+        ]
 
     def test_every_new_code_of_a_request_counts(self):
         checkout = _checkout()
@@ -489,12 +530,15 @@ class TestGiftCardGuessesAreBudgeted:
                 checkout, **_choices(checkout), gift_card_codes=codes
             ).status_code
 
-        assert [three(0), three(3)] == [400, 400]
-        assert three(6) == 429
+        assert [three(0), three(3)] == [
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
+        ]
+        assert three(6) == status.HTTP_429_TOO_MANY_REQUESTS
         # The refused codes were never tried: one of them is still new.
         assert (
             _post_quote(checkout, **_choices(checkout), **_guess(6)).status_code
-            == 429
+            == status.HTTP_429_TOO_MANY_REQUESTS
         )
 
     def test_on_order_creation(self):
@@ -506,15 +550,17 @@ class TestGiftCardGuessesAreBudgeted:
             )
         )
 
-        assert statuses == [400] * self.LIMIT + [429]
+        assert statuses == [status.HTTP_400_BAD_REQUEST] * self.LIMIT + [
+            status.HTTP_429_TOO_MANY_REQUESTS
+        ]
         assert (
             _post_order(
                 checkout, **_guess(0), expected_total=UNQUOTED
             ).status_code
-            == 400
+            == status.HTTP_400_BAD_REQUEST
         )
         assert not Order.objects.exists()
-        assert _post_order(checkout).status_code == 201
+        assert _post_order(checkout).status_code == status.HTTP_201_CREATED
 
     @pytest.mark.parametrize("encoding", ["multipart", "form"])
     @pytest.mark.parametrize("route", ["quote", "order"])
@@ -523,30 +569,40 @@ class TestGiftCardGuessesAreBudgeted:
         (repeated keys), so the budget must read them the same way: it
         takes them from the request serializer's own field."""
         checkout = _checkout()
-        url_name, body = {
-            "quote": ("cart-quote", _choices(checkout)),
+        # A quote with no codes is never counted: its guards make the
+        # order body a real one, so the order is refused for its codes.
+        quote = _quote(checkout, **_choices(checkout))
+        url_name, body, refusal = {
+            "quote": ("cart-quote", _choices(checkout), "gift_card_invalid"),
             "order": (
                 "order-list",
                 {
                     **_address(checkout),
                     "pay_way_id": checkout.pay_way.id,
                     "terms_accepted": "true",
+                    "expected_cart_digest": quote["cartDigest"],
                     # A nested field in a form body, by its dotted keys.
                     **{
                         f"expected_total.{key}": value
-                        for key, value in UNQUOTED.items()
+                        for key, value in quote["expectedTotal"].items()
                     },
                 },
+                "invalid_gift_card",
             ),
         }[route]
 
-        statuses = self._spend(
+        responses = self._spend_responses(
             lambda codes: _post_encoded(
                 checkout, url_name, {**body, **codes}, encoding
             )
         )
 
-        assert statuses == [400] * self.LIMIT + [429]
+        assert [r.status_code for r in responses] == [
+            status.HTTP_400_BAD_REQUEST
+        ] * self.LIMIT + [status.HTTP_429_TOO_MANY_REQUESTS]
+        assert [_refusal_code(r) for r in responses[: self.LIMIT]] == [
+            refusal
+        ] * self.LIMIT
         assert not Order.objects.exists()
 
     @pytest.mark.parametrize("encoding", ["multipart", "form"])
@@ -565,9 +621,12 @@ class TestGiftCardGuessesAreBudgeted:
                 encoding,
             ).status_code
 
-        assert guess(range(100, 110)) == 400
-        assert [guess(range(3)), guess(range(3, 6))] == [400, 400]
-        assert guess(range(6, 9)) == 429
+        assert guess(range(100, 110)) == status.HTTP_400_BAD_REQUEST
+        assert [guess(range(3)), guess(range(3, 6))] == [
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
+        ]
+        assert guess(range(6, 9)) == status.HTTP_429_TOO_MANY_REQUESTS
 
     def test_the_routes_share_one_budget_and_one_record(self):
         """A code tried on the quote is not new to the order, and guesses
@@ -577,19 +636,26 @@ class TestGiftCardGuessesAreBudgeted:
         def quote(codes):
             return _post_quote(checkout, **_choices(checkout), **codes)
 
-        assert [quote(_guess(n)).status_code for n in range(3)] == [400] * 3
+        assert [quote(_guess(n)).status_code for n in range(3)] == [
+            status.HTTP_400_BAD_REQUEST
+        ] * 3
         assert (
             _post_order(
                 checkout, **_guess(0), expected_total=UNQUOTED
             ).status_code
-            == 400
+            == status.HTTP_400_BAD_REQUEST
         )
         assert [
             _post_order(
                 checkout, **_guess(n), expected_total=UNQUOTED
             ).status_code
             for n in (3, 4, 5, 6)
-        ] == [400, 400, 400, 429]
+        ] == [
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_400_BAD_REQUEST,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        ]
 
     def test_two_gateway_carts_do_not_share_a_budget(self, settings):
         """Every buyer of a platform arrives from the platform's address:
@@ -605,12 +671,14 @@ class TestGiftCardGuessesAreBudgeted:
             )
         )
 
-        assert statuses == [400] * self.LIMIT + [429]
+        assert statuses == [status.HTTP_400_BAD_REQUEST] * self.LIMIT + [
+            status.HTTP_429_TOO_MANY_REQUESTS
+        ]
         assert (
             _post_quote(
                 other, client=gateway, **_choices(other), **_guess(99)
             ).status_code
-            == 400
+            == status.HTTP_400_BAD_REQUEST
         )
 
     def test_a_storefront_callers_carts_share_one(self):
@@ -624,10 +692,14 @@ class TestGiftCardGuessesAreBudgeted:
                 cart, client=visitor, **_choices(cart), **_guess(number)
             ).status_code
 
-        assert [guess(one, n) for n in range(3)] == [400] * 3
-        assert [guess(other, n) for n in range(3, 6)] == [400] * 3
-        assert guess(other, 6) == 429
-        assert guess(one, 7) == 429
+        assert [guess(one, n) for n in range(3)] == [
+            status.HTTP_400_BAD_REQUEST
+        ] * 3
+        assert [guess(other, n) for n in range(3, 6)] == [
+            status.HTTP_400_BAD_REQUEST
+        ] * 3
+        assert guess(other, 6) == status.HTTP_429_TOO_MANY_REQUESTS
+        assert guess(one, 7) == status.HTTP_429_TOO_MANY_REQUESTS
 
     def test_the_record_holds_no_code(self):
         checkout = _checkout()
@@ -653,7 +725,7 @@ class TestPointsWorthLessThanACent:
 
     def _member(self):
         checkout = _checkout()
-        PointsTransaction.objects.create(
+        PointsTransactionFactory(
             user=checkout.user,
             points=100,
             transaction_type=TransactionType.EARN,
@@ -667,7 +739,7 @@ class TestPointsWorthLessThanACent:
             checkout, **_choices(checkout), loyalty_points_to_redeem=4
         )
 
-        assert response.status_code == 400
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
         body = response.json()
         assert body["code"] == body["reason"] == "loyalty_redemption_too_small"
         assert "5" in body["detail"]
@@ -688,7 +760,7 @@ class TestPointsWorthLessThanACent:
             checkout, loyalty_points_to_redeem=4, expected_total=UNQUOTED
         )
 
-        assert response.status_code == 400
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
         body = response.json()
         assert body["error"]["type"] == "invalid_order_data"
         assert "5" in body["fieldErrors"]["loyaltyPointsToRedeem"][0]

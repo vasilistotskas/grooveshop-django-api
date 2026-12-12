@@ -29,7 +29,7 @@ from order.payments.payment_review import PaymentReviewService
 from order.payments.service import PaymentSettlementService
 from order.payments.viva_settlement import handle_payment_created
 from order.tasks.email import alert_payment_after_cancel_task
-from order.webhooks.stripe import handle_stripe_checkout_completed
+from order.webhooks.stripe.checkout import handle_stripe_checkout_completed
 from product.factories.product import ProductFactory
 from tests.utils.payments import CAPTURED
 from tests.utils.settlement import locked_cart

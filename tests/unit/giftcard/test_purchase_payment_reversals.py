@@ -26,17 +26,17 @@ from giftcard.models import GiftCardPurchase, GiftCardTransaction
 from giftcard.services import GiftCardService
 from order.enum.status import PaymentStatus
 from order.models.viva_webhook_event import VivaWebhookEvent
-from order.webhooks.stripe import (
-    handle_stripe_charge_refunded,
+from order.webhooks.stripe.disputes import (
     handle_stripe_dispute_closed,
     handle_stripe_dispute_created,
 )
-from order.webhooks.viva import (
+from order.webhooks.stripe.refunds import handle_stripe_charge_refunded
+from order.webhooks.viva.disputes import (
     VIVA_ACCOUNT_TRANSACTION_CREATED,
     _process_dispute_event_in_tenant,
-    _process_gift_card_purchase_event,
-    _tenants_holding_sale,
 )
+from order.webhooks.viva.gift_cards import _process_gift_card_purchase_event
+from order.webhooks.viva.tenants import _tenants_holding_sale
 from tests.utils.viva import (
     REVERSAL_CREATED_EVENT,
     FakeVivaApi,
@@ -379,7 +379,7 @@ class TestVivaReversals:
         _paid(purchase)
         tenant = Mock(schema_name="public")
 
-        with patch("order.webhooks.viva.schema_context"):
+        with patch("order.webhooks.viva.tenants.tenant_utils.schema_context"):
             assert _tenants_holding_sale([tenant], SALE_ID) == [tenant]
             assert _tenants_holding_sale([tenant], "unknown-sale") == []
 

@@ -198,8 +198,10 @@ class Catalogue:
     #: The caps for typed data props (``dataLimits``); the catalogue states
     #: them whenever a block declares ``data``.
     data_limits: data_sources.DataLimits | None = None
-    #: The icons the builder offers (``icons``), for a field that holds one
-    #: icon outside a block: a blog category's (``blog.icons``).
+    #: The icons the builder offers (``icons``), read outside a block's own
+    #: icon setting by two readers: a blog category's icon (``blog.icons``) and
+    #: the block upgrade that put an icon setting onto the list
+    #: (``block_upgrades._icon_names``).
     icons: tuple[CatalogueIcon, ...] = ()
     #: The body the storefront answered, as it answered it: what an AI app
     #: is shown to write blocks with (``builder.services.review.offered_catalogue``).

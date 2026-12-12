@@ -17,7 +17,8 @@ from core.client_ip import (
 )
 from core.middleware.allauth_ratelimit import _client_key
 from core.middleware.idempotency import _get_real_ip
-from order.webhooks.viva import _check_source_ip, _webhook_get_rate_limit
+from order.webhooks.viva.endpoint import _webhook_get_rate_limit
+from order.webhooks.viva.verification import _check_source_ip
 from user.adapter import UserAccountAdapter
 
 SECRET = "s3cret-edge-token"

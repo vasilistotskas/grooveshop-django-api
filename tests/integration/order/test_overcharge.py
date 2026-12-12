@@ -37,10 +37,10 @@ from order.payments.payment_ledger import PaymentLedger
 from order.payments.payment_review import PaymentReviewService
 from order.payments.viva_settlement import handle_payment_created
 from order.refunds.service import RefundService
-from order.webhooks.stripe import (
-    handle_stripe_checkout_completed,
-    handle_stripe_dispute_closed,
-    handle_stripe_payment_succeeded,
+from order.webhooks.stripe.checkout import handle_stripe_checkout_completed
+from order.webhooks.stripe.disputes import handle_stripe_dispute_closed
+from order.webhooks.stripe.payments import handle_stripe_payment_succeeded
+from order.webhooks.stripe.refunds import (
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
 )
@@ -148,7 +148,7 @@ def _intent_succeeded(payment_intent_id, metadata):
         patch(
             "shipping.services.ShippingService.dispatch_create_shipment_task"
         ),
-        patch("order.webhooks.stripe.record_stripe_fee_for_intent"),
+        patch("order.webhooks.stripe.payments.record_stripe_fee_for_intent"),
     ):
         handle_stripe_payment_succeeded(sender=None, event=event)
 
@@ -333,7 +333,9 @@ class TestEventsOnTheSecondIntent:
 
     def _refunded(self, refund_id, cents, intent="pi_second"):
         event = refund_event(refund_id, intent, cents)
-        with patch("order.webhooks.stripe.dispatch_on_commit"):
+        with patch(
+            "order.webhooks.stripe.payments.tenant_celery.dispatch_on_commit"
+        ):
             handle_stripe_refund_made(sender=None, event=event)
 
     def test_a_refund_of_the_second_reaches_the_ledger_and_clears_the_flag(
@@ -368,7 +370,7 @@ class TestEventsOnTheSecondIntent:
             },
         )
 
-        with patch("order.webhooks.stripe.send_email"):
+        with patch("order.webhooks.stripe.refunds.send"):
             handle_stripe_refund_failed(sender=None, event=failed)
 
         twice.refresh_from_db()
@@ -394,7 +396,7 @@ class TestEventsOnTheSecondIntent:
             },
         )
 
-        with patch("order.webhooks.stripe.send_email"):
+        with patch("order.webhooks.stripe.refunds.send"):
             handle_stripe_dispute_closed(sender=None, event=closed)
 
         twice.refresh_from_db()

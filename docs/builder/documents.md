@@ -124,8 +124,13 @@ refused when the catalogue is read.
 name as a store saves it (`i-fa6-solid-robot`) and the editor's label for it in
 every language of `settings.LANGUAGES` (`CatalogueIcon`, `Catalogue.icon`). The
 storefront's one list (`shared/builder/icons.ts`, `BUILDER_ICONS`) reaches the
-blocks as each icon setting's `enum`; this key states it once, for a field that
-holds one icon outside a block. A blog category's `icon` is the first, and
+blocks as each icon setting's `enum`; this key states it once, for the two
+readers that hold an icon outside a block's own setting. One is a blog
+category's `icon`; the other is the block upgrade that brought an icon setting
+onto the list (`block_upgrades._icon_names`), which checks a stored name
+against this list and not the block's `enum`, as the storefront's
+`upgradeIconSetting` does, so a block that has since left its icon setting
+(`footer_column`) still upgrades. A blog category's `icon` is the first, and
 both writers, the API's write serializer and the admin form, apply one rule,
 `check_icon` (`src/blog/icons.py`): a changed icon the store's catalogue does
 not offer is refused (`unknown_icon`, a 400 on the API), and a changed icon

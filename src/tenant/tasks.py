@@ -357,6 +357,15 @@ def fanout_purge_expired_agent_order_events():
     )
 
 
+# The records of AI-app changes, kept as long as the admin history.
+@celery_app.task(base=TenantTask)
+def fanout_purge_expired_agent_changes():
+    return run_for_all_tenants(
+        "agent.tasks.purge_expired_agent_changes",
+        include_suspended=True,
+    )
+
+
 @celery_app.task(base=TenantTask)
 def fanout_purge_expired_meta_capi_event_logs():
     return run_for_all_tenants(

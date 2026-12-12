@@ -435,7 +435,10 @@ delivered by `src/agent/outbox.py` and retried by a per-store sweep
 OAuth-scoped `/api/v1/agent/*` surface that the agent gateway calls: the shopper tools (`src/agent/views.py`, behind the
 gateway's `/mcp`, with the store's own issuer and customers) and the
 read-only store-admin tools (`src/agent/staff_views.py`, `/agent/staff/*`
-behind `/mcp/admin`). Django is the OAuth 2.1
+behind `/mcp/admin`), and the writes a staff member's AI app may make
+there: the action registry (`src/agent/actions/`,
+`/agent/staff/actions`), each run recorded as an `AgentChange`; read
+`docs/agent-actions.md`. Django is the OAuth 2.1
 authorization server through `allauth.idp`. Staff tokens come from the
 platform's staff issuer on `STAFF_CONNECT_HOST` (`src/agent/staff.py`,
 `src/agent/staff_connect.py`, `agent.urls_connect`): `allauth.idp.oidc`
@@ -484,8 +487,8 @@ changed as a `PendingUrl` row, and `submit_pending_urls`
 
 Stripe is dj-stripe (`djstripe` in `TENANT_APPS`, its webhook under
 `stripe/` in `src/urls/__init__.py`, its receivers in
-`src/order/webhooks/stripe.py`). Viva Wallet is
-`src/order/webhooks/viva.py` and `src/order/payments/payment_events.py`. Both
+`src/order/webhooks/stripe/`, one module per concern). Viva Wallet is
+`src/order/webhooks/viva/` (entry point `endpoint.py`) and `src/order/payments/payment_events.py`. Both
 read their credentials from the `Tenant` row through
 `src/tenant/credentials.py`. Read `docs/order/payments.md`, and
 `docs/order/payments-viva.md` for Viva.

@@ -32,6 +32,10 @@ class StaffMeSerializer(serializers.Serializer):
     store_name = serializers.CharField()
     store_domain = serializers.CharField()
     scopes = StaffScopeSerializer(many=True)
+    actions_version = serializers.CharField(
+        help_text="The version of the store's action catalogue "
+        "(agent/staff/actions): it changes whenever an action does."
+    )
 
 
 class StaffOrderSerializer(serializers.Serializer):

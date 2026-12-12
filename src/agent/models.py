@@ -1,6 +1,6 @@
-"""The agent gateway's order events, kept until the gateway has them.
-
-Read ``docs/agent-order-events.md``.
+"""The agent app's rows: the order events kept until the agent gateway
+has them (``docs/agent-order-events.md``) and the changes staff members'
+AI apps made through actions (``docs/agent-actions.md``).
 """
 
 from __future__ import annotations
@@ -11,6 +11,9 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+
+from agent.enum import ChangeState, Tier
+from tenant.staff_actors import StaffActor
 
 
 class AgentOrderEventType(models.TextChoices):
@@ -88,3 +91,68 @@ class AgentOrderEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.event_type} {self.order_id} [{self.status}] {self.pk}"
+
+
+class AgentChange(models.Model):
+    """One write a staff member's AI app made through an action.
+
+    The record behind the store's list of AI changes: who, through which
+    AI app, which action, what it changed and the ids its input named.
+    Never the input's text: an action declares which of its fields hold
+    ids (``agent.actions.registry.Action.audit_fields``) and only those
+    are kept. Written in the transaction of the change, so a row exists
+    exactly when its change committed. Read ``docs/agent-actions.md``.
+    """
+
+    id = models.UUIDField(
+        _("Change ID"), primary_key=True, default=uuid.uuid7, editable=False
+    )
+    action = models.CharField(_("Action"), max_length=64)
+    tier = models.CharField(_("Tier"), max_length=1, choices=Tier.choices)
+    state = models.CharField(
+        _("State"), max_length=16, choices=ChangeState.choices
+    )
+    staff_id = models.BigIntegerField(
+        _("Staff member"),
+        help_text=_(
+            "Id of the platform staff member the AI app acted for (public "
+            "schema, not a store user)."
+        ),
+    )
+    staff = StaffActor()
+    agent_client = models.CharField(
+        _("AI app"),
+        max_length=100,
+        help_text=_("The AI app's name when it made the change."),
+    )
+    agent_client_id = models.CharField(
+        _("AI app id"),
+        max_length=100,
+        help_text=_("The id of the AI app's OAuth client."),
+    )
+    target_type = models.CharField(
+        _("Target type"),
+        max_length=100,
+        help_text=_("The model of the object the change made or changed."),
+    )
+    target_id = models.CharField(_("Target id"), max_length=64)
+    input_ids = models.JSONField(
+        _("Input ids"),
+        default=dict,
+        help_text=_("The ids the action's input named, by field."),
+    )
+    created_at = models.DateTimeField(_("Created at"), default=timezone.now)
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("AI app change")
+        verbose_name_plural = _("AI app changes")
+        ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("-created_at",), name="agent_change_time_ix"),
+            models.Index(fields=("staff_id",), name="agent_change_staff_ix"),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"{self.action} {self.target_type}:{self.target_id} [{self.state}]"
+        )

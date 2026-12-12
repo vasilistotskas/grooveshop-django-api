@@ -17,6 +17,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from order.inventory.reservations import StockReservations
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
 from order.models.stock_reservation import StockReservation
@@ -42,11 +43,11 @@ def _expired(product, count):
 
 
 def test_a_backlog_larger_than_one_batch_still_fully_drains(monkeypatch):
-    monkeypatch.setattr(StockManager, "CLEANUP_BATCH_SIZE", 3)
+    monkeypatch.setattr(StockReservations, "CLEANUP_BATCH_SIZE", 3)
     product = ProductFactory(num_images=0, num_reviews=0, stock=100)
     _expired(product, 7)
 
-    released = StockManager.cleanup_expired_reservations()
+    released = StockReservations.cleanup_expired_reservations()
 
     assert released == 7, "the sweep stopped after the first batch"
     assert not StockReservation.objects.filter(
@@ -56,11 +57,11 @@ def test_a_backlog_larger_than_one_batch_still_fully_drains(monkeypatch):
 
 def test_every_released_reservation_still_gets_its_audit_row(monkeypatch):
 
-    monkeypatch.setattr(StockManager, "CLEANUP_BATCH_SIZE", 2)
+    monkeypatch.setattr(StockReservations, "CLEANUP_BATCH_SIZE", 2)
     product = ProductFactory(num_images=0, num_reviews=0, stock=100)
     _expired(product, 5)
 
-    StockManager.cleanup_expired_reservations()
+    StockReservations.cleanup_expired_reservations()
 
     assert (
         StockLog.objects.filter(
@@ -71,7 +72,7 @@ def test_every_released_reservation_still_gets_its_audit_row(monkeypatch):
 
 
 def test_an_empty_backlog_is_a_no_op():
-    assert StockManager.cleanup_expired_reservations() == 0
+    assert StockReservations.cleanup_expired_reservations() == 0
 
 
 def test_an_earlier_batch_survives_a_later_batch_failing(monkeypatch):
@@ -89,7 +90,7 @@ def test_an_earlier_batch_survives_a_later_batch_failing(monkeypatch):
     rolls back when the failure propagates through it, taking the
     earlier batches with it even when it is itself a savepoint.
     """
-    monkeypatch.setattr(StockManager, "CLEANUP_BATCH_SIZE", 2)
+    monkeypatch.setattr(StockReservations, "CLEANUP_BATCH_SIZE", 2)
     product = ProductFactory(num_images=0, num_reviews=0, stock=100)
     _expired(product, 6)
 
@@ -107,7 +108,7 @@ def test_an_earlier_batch_survives_a_later_batch_failing(monkeypatch):
     )
 
     with pytest.raises(RuntimeError):
-        StockManager.cleanup_expired_reservations()
+        StockReservations.cleanup_expired_reservations()
 
     drained = StockReservation.objects.filter(consumed=True).count()
     assert drained == 4, (
@@ -128,7 +129,7 @@ def test_a_concurrently_converted_reservation_is_neither_logged_nor_counted(
     returned count were still built from the stale batch, so the task
     logged a release that never happened and a total that included it.
     """
-    monkeypatch.setattr(StockManager, "CLEANUP_BATCH_SIZE", 10)
+    monkeypatch.setattr(StockReservations, "CLEANUP_BATCH_SIZE", 10)
     product = ProductFactory(num_images=0, num_reviews=0, stock=100)
     _expired(product, 3)
     victim = StockReservation.objects.order_by("id").first()
@@ -143,7 +144,7 @@ def test_a_concurrently_converted_reservation_is_neither_logged_nor_counted(
 
     monkeypatch.setattr(StockManager, "lock_products", _convert_one_then_lock)
 
-    released = StockManager.cleanup_expired_reservations()
+    released = StockReservations.cleanup_expired_reservations()
 
     assert released == 2, (
         f"reported {released} releases for 2 reservations actually "

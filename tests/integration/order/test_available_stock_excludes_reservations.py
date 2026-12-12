@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models import StockReservation
 from product.factories import ProductFactory
 
@@ -98,7 +98,7 @@ class TestAvailableStockExcludesReservations:
         expected_available = total_stock - total_active_reserved
 
         # Execute: Get available stock
-        available = StockManager.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stock(product_id=product.id)
 
         # Verify: Available stock equals total minus active reservations only
         assert available == expected_available, (
@@ -161,7 +161,7 @@ class TestAvailableStockExcludesReservations:
         )
 
         # Execute: Get available stock
-        available = StockManager.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stock(product_id=product.id)
 
         # Verify: Available stock correct based on expiration
         assert available == expected_available, (
@@ -213,7 +213,7 @@ class TestAvailableStockExcludesReservations:
         )
 
         # Execute: Get available stock
-        available = StockManager.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stock(product_id=product.id)
 
         # Verify: Available stock correct based on consumed flag
         assert available == expected_available, (
@@ -254,8 +254,12 @@ class TestAvailableStockExcludesReservations:
         )
 
         # Execute: Get available stock for both products
-        available1 = StockManager.get_available_stock(product_id=product1.id)
-        available2 = StockManager.get_available_stock(product_id=product2.id)
+        available1 = StockReservations.get_available_stock(
+            product_id=product1.id
+        )
+        available2 = StockReservations.get_available_stock(
+            product_id=product2.id
+        )
 
         # Verify: Each product's availability is calculated independently
         assert available1 == 70, (
@@ -285,9 +289,15 @@ class TestAvailableStockExcludesReservations:
         )
 
         # Execute: Call get_available_stock multiple times
-        available1 = StockManager.get_available_stock(product_id=product.id)
-        available2 = StockManager.get_available_stock(product_id=product.id)
-        available3 = StockManager.get_available_stock(product_id=product.id)
+        available1 = StockReservations.get_available_stock(
+            product_id=product.id
+        )
+        available2 = StockReservations.get_available_stock(
+            product_id=product.id
+        )
+        available3 = StockReservations.get_available_stock(
+            product_id=product.id
+        )
 
         # Verify: All calls return the same value
         assert available1 == available2 == available3 == 70, (
@@ -373,7 +383,7 @@ class TestAvailableStockExcludesReservations:
         expected_available = total_stock - total_active_quantity
 
         # Execute: Get available stock
-        available = StockManager.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stock(product_id=product.id)
 
         # Verify: Available stock correct
         assert available == expected_available, (

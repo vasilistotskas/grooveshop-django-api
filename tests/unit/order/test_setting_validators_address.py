@@ -17,14 +17,14 @@ from django.conf import settings
 from django.utils.module_loading import import_string
 
 from order.communications import review_request
-from order.inventory import stock
+from order.inventory import reservations
 from order.payments import payment_hold
 
 ORDER_VALIDATORS = {
     "validate_hold_minutes_setting": payment_hold,
     "validate_max_hold_minutes_setting": payment_hold,
     "validate_review_request_delay_days_setting": review_request,
-    "validate_reservation_ttl_minutes_setting": stock,
+    "validate_reservation_ttl_minutes_setting": reservations,
 }
 
 

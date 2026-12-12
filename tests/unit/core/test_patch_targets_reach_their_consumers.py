@@ -73,7 +73,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "order.accounting.mydata.service",
         "order.communications.review_request",
         "order.emails",
-        "order.inventory.stock",
         "order.payments.payment_hold",
         "order.tasks.periodic",
         "product.views.review",

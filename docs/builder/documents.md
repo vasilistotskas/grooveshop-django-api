@@ -103,6 +103,15 @@ counts). `tests/unit/builder/test_real_catalogue.py` holds the pinned real
 catalogue to this: each `linkRefs` is exactly the settings its schema marks
 `x-builder-link`.
 
+The elements (`badge`, `separator`, `alert`, `avatar`) are blocks of kind
+`block` with no children and no parts, each starting at version 1, so no
+upgrade step is ported for them. A section places one by listing it in its
+`children.allowed`; a node of an element at the top level is `not_a_section`.
+Only `avatar` has `data`: `/src`, a media reference that renders empty when the
+asset is gone (so a publish refuses a missing one, like any reference).
+`tests/unit/builder/test_catalogue_elements.py` holds the pinned catalogues to
+this.
+
 `static` names a block's fixed parts by slot, `{"primaryButton": "button"}`
 (`BlockDefinition.static_children`): each slot holds one node of its block,
 whose id is derived from its parent's (`storefront.static_child_id`):

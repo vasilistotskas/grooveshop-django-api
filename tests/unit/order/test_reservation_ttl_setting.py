@@ -1,6 +1,6 @@
 """``STOCK_RESERVATION_TTL_MINUTES`` is validated where it is saved.
 
-``StockManager`` used to replace an unusable value with a constant of
+``StockReservations`` used to replace an unusable value with a constant of
 its own (15 minutes, against the 30 the setting is declared with). The
 admin now refuses one instead, and the manager reads the setting as is.
 """
@@ -10,8 +10,8 @@ from __future__ import annotations
 import pytest
 from extra_settings.models import Setting
 
-from order.inventory.stock import (
-    StockManager,
+from order.inventory.reservations import (
+    StockReservations,
     validate_reservation_ttl_minutes_setting,
 )
 
@@ -31,7 +31,7 @@ def test_the_manager_reads_the_stores_ttl():
         value_int=45
     )
 
-    assert StockManager.get_reservation_ttl_minutes() == 45
+    assert StockReservations.get_reservation_ttl_minutes() == 45
 
 
 @pytest.mark.django_db
@@ -43,4 +43,4 @@ def test_a_ttl_written_past_the_admin_refuses_to_reserve():
     )
 
     with pytest.raises(ValueError, match="STOCK_RESERVATION_TTL_MINUTES"):
-        StockManager.get_reservation_ttl_minutes()
+        StockReservations.get_reservation_ttl_minutes()

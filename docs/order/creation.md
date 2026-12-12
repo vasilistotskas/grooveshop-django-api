@@ -290,7 +290,7 @@ caller:
   `OrderItem` rows in one request (`handle_order_item_post_save` →
   `StockManager.adjust_stock`) locks their products in form order.
 - **A cart's stock holds are replaced as a whole, never stacked**
-  (`POST cart/reserve-stock` -> `StockManager.reserve_cart_stock`). A cart
+  (`POST cart/reserve-stock` -> `StockReservations.reserve_cart_stock`). A cart
   (session = the cart UUID) owns one set of `StockReservation` rows. One call
   locks the products of the old and the new set (`lock_products`, pk order),
   releases every unconsumed hold of the session (expired ones too) through
@@ -310,7 +310,7 @@ caller:
   each other for the last unit. If any line is short the whole call rolls
   back (`CartStockUnavailableError`, one entry per short line, answered as 409
   `insufficient_stock` with `failed_items`) and the cart keeps the holds it
-  had. `StockManager.reserve_stock` stays the per-product primitive and counts
+  had. `StockReservations.reserve_stock` stays the per-product primitive and counts
   every active hold, so only reserve through `reserve_cart_stock`. Order
   creation looks reservations up by SESSION, not by id
   (`session_id=cart.uuid, consumed=False`), so the ids an older response
@@ -474,7 +474,7 @@ caller:
     so the settlement clears the paid lines from the cart the shopper now has
     and a repeat checkout is judged against them.
   - **The stock.** The storefront reserves before every order
-    (`StockManager.reserve_cart_stock`), and only the creation can tell a
+    (`StockReservations.reserve_cart_stock`), and only the creation can tell a
     repeat from a new order, so every checkout is held against the stock as it
     is: the earlier order keeps its units. A cart whose lines are exactly
     those one of its unpaid orders was placed for (`lines` in the order's

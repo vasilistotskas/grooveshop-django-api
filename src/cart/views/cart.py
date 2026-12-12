@@ -55,7 +55,7 @@ from order.exceptions import (
     ShippingRefusedError,
     StockReservationError,
 )
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models import StockReservation
 from pay_way.models import PayWay
 from promotion.coupon_picker import CouponPickerService
@@ -437,7 +437,7 @@ class CartViewSet(BaseModelViewSet):
         # The cart's holds are replaced as a whole: its own earlier holds
         # never count against it, and a product it no longer wants is freed.
         try:
-            reservations = StockManager.reserve_cart_stock(
+            reservations = StockReservations.reserve_cart_stock(
                 cart, quantities_of(cart_items)
             )
         except Cart.DoesNotExist:
@@ -607,7 +607,7 @@ class CartViewSet(BaseModelViewSet):
                 continue
 
             try:
-                StockManager.release_reservation(reservation_id)
+                StockReservations.release_reservation(reservation_id)
                 released_count += 1
             except StockReservationError as exc:
                 # The reason goes in the MESSAGE, not just ``exc_info``:

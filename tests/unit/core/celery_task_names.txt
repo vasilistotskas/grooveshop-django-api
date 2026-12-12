@@ -2,6 +2,7 @@ Download Social Avatar
 Send Notification Task
 agent.tasks.deliver_agent_order_event
 agent.tasks.deliver_due_agent_order_events
+agent.tasks.purge_expired_agent_changes
 agent.tasks.purge_expired_agent_order_events
 b2b.tasks.send_admin_new_business_profile_email
 b2b.tasks.send_business_profile_status_email
@@ -172,6 +173,7 @@ tenant.tasks.fanout_process_points_expiration
 tenant.tasks.fanout_purge_expired_acs_api_calls
 tenant.tasks.fanout_purge_expired_acs_tracking_events
 tenant.tasks.fanout_purge_expired_admin_log_entries
+tenant.tasks.fanout_purge_expired_agent_changes
 tenant.tasks.fanout_purge_expired_agent_order_events
 tenant.tasks.fanout_purge_expired_attachment_files
 tenant.tasks.fanout_purge_expired_boxnow_parcel_events

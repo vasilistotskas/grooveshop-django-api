@@ -238,6 +238,13 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_agent_order_events",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "purge-expired-agent-changes": {
+            # Fanout: deletes the records of AI-app changes (AgentChange)
+            # older than the store's ADMIN_LOG_RETENTION_DAYS, as its
+            # admin history; 0 keeps them.
+            "task": "tenant.tasks.fanout_purge_expired_agent_changes",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
         "purge-expired-meta-capi-event-logs": {
             # Fanout: MetaCapiEventLog is per-tenant. Deletes delivery
             # rows older than META_CAPI_EVENT_LOG_RETENTION_DAYS.

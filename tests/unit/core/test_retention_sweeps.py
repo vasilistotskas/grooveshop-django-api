@@ -235,6 +235,11 @@ _FANOUTS = [
         "purge-expired-admin-log-entries-tenants",
     ),
     (
+        "fanout_purge_expired_agent_changes",
+        "agent.tasks.purge_expired_agent_changes",
+        "purge-expired-agent-changes",
+    ),
+    (
         "fanout_purge_expired_agent_order_events",
         "agent.tasks.purge_expired_agent_order_events",
         "purge-expired-agent-order-events",

@@ -121,6 +121,7 @@ class TestSuspendedStores:
     #: whose attempts hold a suspended store's events.
     INCLUDE_SUSPENDED = {
         "agent.tasks.deliver_due_agent_order_events",
+        "agent.tasks.purge_expired_agent_changes",
         "agent.tasks.purge_expired_agent_order_events",
         "builder.tasks.purge_expired_preview_links",
         "contact.tasks.purge_expired_attachment_files",

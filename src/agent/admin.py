@@ -143,6 +143,24 @@ def _reason(error: APIException) -> str:
     return str(detail) if isinstance(detail, str) else str(error.default_detail)
 
 
+#: What the page of an AI change shows, in order.
+CHANGE_FIELDS: tuple[str, ...] = (
+    "action_title",
+    "tier",
+    "state",
+    "staff_member",
+    "agent_client",
+    "agent_client_id",
+    "proposed_input",
+    "input_ids",
+    "target",
+    "expires_at",
+    "decided_by_member",
+    "decided_at",
+    "created_at",
+)
+
+
 @admin.register(AgentChange)
 class AgentChangeAdmin(BaseModelAdmin):
     """What the team's AI apps changed or asked to change, read-only. A
@@ -173,22 +191,8 @@ class AgentChangeAdmin(BaseModelAdmin):
     list_per_page = 50
     actions_row = ["approve", "decline"]
     actions_detail = ["approve", "decline"]
-    fields = (
-        "action_title",
-        "tier",
-        "state",
-        "staff_member",
-        "agent_client",
-        "agent_client_id",
-        "proposed_input",
-        "input_ids",
-        "target",
-        "expires_at",
-        "decided_by_member",
-        "decided_at",
-        "created_at",
-    )
-    readonly_fields = fields
+    fields = CHANGE_FIELDS
+    readonly_fields = CHANGE_FIELDS
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[AgentChange]:
         return (
@@ -196,6 +200,18 @@ class AgentChangeAdmin(BaseModelAdmin):
             .get_queryset(request)
             .prefetch_related("staff", "decided_by")
         )
+
+    def get_fields(self, request: HttpRequest, obj=None) -> tuple[str, ...]:
+        """What a waiting proposal asks for is shown only to who may make
+        that change: the list is the whole team's, and a proposed value
+        (a cost price) is not."""
+        if obj is not None and not self._may_read_input(request, obj):
+            return tuple(f for f in CHANGE_FIELDS if f != "proposed_input")
+        return CHANGE_FIELDS
+
+    def _may_read_input(self, request: HttpRequest, obj: AgentChange) -> bool:
+        action_ = self._action_of(obj)
+        return action_ is None or request.user.has_perm(action_.permission)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False

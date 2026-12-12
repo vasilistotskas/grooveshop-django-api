@@ -222,6 +222,22 @@ class TestList:
         assert "Approve" in body
         assert "Decline" in body
 
+    def test_what_was_asked_is_shown_only_to_who_may_make_the_change(
+        self, store, product
+    ):
+        """An admin sees that the proposal exists, not the owner-only
+        value it asks for."""
+        waiting = _proposal(product, action=OWNER_ONLY_LIVE.name)
+
+        as_admin = _signed_in(store_staff(store, TenantMembershipRole.ADMIN))
+        as_owner = _signed_in(_owner(store))
+        admin_page = as_admin.get(_url("change", waiting))
+        owner_page = as_owner.get(_url("change", waiting))
+
+        assert admin_page.status_code == 200
+        assert "&quot;level&quot;" not in admin_page.content.decode()
+        assert "&quot;level&quot;" in owner_page.content.decode()
+
     def test_a_decided_change_offers_no_decision(self, store, product):
         done = _proposal(
             product, state=ChangeState.DECLINED, input=None, expires_at=None

@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
+from order.inventory.reservations import StockReservations
 from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
 from order.models import OrderItem, StockLog, StockReservation
@@ -145,7 +146,7 @@ class TestCancelOrderWithStockManager:
         )
         order.metadata = {"stock_reservation_ids": [reservation.id]}
         order.save()
-        StockManager.convert_reservation_to_sale(
+        StockReservations.convert_reservation_to_sale(
             reservation_id=reservation.id, order_id=order.id
         )
         product.refresh_from_db()

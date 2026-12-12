@@ -1,11 +1,11 @@
 from datetime import timedelta
-from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
 
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from product.factories import ProductFactory
+from tests.utils.store_settings import set_store_setting_int
 
 
 @pytest.mark.django_db
@@ -15,17 +15,16 @@ def test_reservation_expires_after_the_configured_ttl():
     tuned setting takes effect without a deploy."""
     product = ProductFactory(stock=100, num_images=0, num_reviews=0)
 
-    with patch.object(
-        StockManager, "get_reservation_ttl_minutes", return_value=7
-    ):
-        before = timezone.now()
-        reservation = StockManager.reserve_stock(
-            product_id=product.id,
-            quantity=10,
-            session_id="cart-ttl",
-            user_id=None,
-        )
-        after = timezone.now()
+    set_store_setting_int("STOCK_RESERVATION_TTL_MINUTES", 7)
+
+    before = timezone.now()
+    reservation = StockReservations.reserve_stock(
+        product_id=product.id,
+        quantity=10,
+        session_id="cart-ttl",
+        user_id=None,
+    )
+    after = timezone.now()
 
     assert (
         before + timedelta(minutes=7)

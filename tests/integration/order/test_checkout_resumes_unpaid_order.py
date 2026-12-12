@@ -36,7 +36,7 @@ from order.exceptions import (
     OrderCartChangedError,
     OrderTotalChangedError,
 )
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models.item import OrderItem
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.stock_reservation import StockReservation
@@ -111,7 +111,7 @@ class _Checkout:
 
     def reserve(self) -> list:
         """What the storefront does before every order."""
-        return StockManager.reserve_cart_stock(
+        return StockReservations.reserve_cart_stock(
             self.cart, {self.product.pk: self.item.quantity}
         )
 
@@ -191,7 +191,7 @@ class TestTheStorefrontReservesBeforeEveryOrder:
 
         assert reservation.quantity == 3
         with pytest.raises(CartStockUnavailableError):
-            StockManager.reserve_cart_stock(
+            StockReservations.reserve_cart_stock(
                 Cart.objects.create(user=None),
                 {checkout.product.pk: STOCK - 1 - 3 + 1},
             )
@@ -265,7 +265,7 @@ class TestTheStorefrontReservesBeforeEveryOrder:
         """A hold made while the order was not yet there (another tab)."""
         checkout = _Checkout()
         earlier = checkout.order()
-        StockManager.reserve_stock(
+        StockReservations.reserve_stock(
             product_id=checkout.product.pk,
             quantity=1,
             session_id=str(checkout.cart.uuid),
@@ -284,7 +284,7 @@ class TestTheStorefrontReservesBeforeEveryOrder:
         checkout.order()
 
         with pytest.raises(CartStockUnavailableError):
-            StockManager.reserve_cart_stock(
+            StockReservations.reserve_cart_stock(
                 Cart.objects.create(user=None), {checkout.product.pk: 1}
             )
 

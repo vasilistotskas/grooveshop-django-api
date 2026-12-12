@@ -22,7 +22,7 @@ from order.checkout.resume import (
 from order.exceptions import (
     OrderServiceError,
 )
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models.order import (
     Order,
 )
@@ -100,7 +100,7 @@ class SameCheckout:
         )
         if order is None:
             return None
-        StockManager.reserve_cart_stock(cart, {})
+        StockReservations.reserve_cart_stock(cart, {})
         if payment_undecided(order):
             meta = CheckoutOrderFields._sanitise_meta_context(meta_context)
             if meta:

@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from order.models import StockLog, StockReservation
 from product.factories import ProductFactory
 
@@ -52,7 +52,7 @@ class TestExpiredReservationsAreReleased:
         # Calculate when it was created and when it expired
         expired_at = timezone.now() - timedelta(minutes=minutes_expired)
         created_at = expired_at - timedelta(
-            minutes=StockManager.get_reservation_ttl_minutes()
+            minutes=StockReservations.get_reservation_ttl_minutes()
         )
 
         expired_reservation = StockReservation.objects.create(
@@ -71,7 +71,7 @@ class TestExpiredReservationsAreReleased:
         )
 
         # Run cleanup
-        count = StockManager.cleanup_expired_reservations()
+        count = StockReservations.cleanup_expired_reservations()
 
         # Verify: Cleanup found and released the expired reservation
         assert count == 1, (
@@ -130,7 +130,7 @@ class TestExpiredReservationsAreReleased:
         # Create an active reservation (expires in the future)
         expires_at = timezone.now() + timedelta(minutes=minutes_until_expiry)
         created_at = expires_at - timedelta(
-            minutes=StockManager.get_reservation_ttl_minutes()
+            minutes=StockReservations.get_reservation_ttl_minutes()
         )
 
         active_reservation = StockReservation.objects.create(
@@ -149,7 +149,7 @@ class TestExpiredReservationsAreReleased:
         )
 
         # Run cleanup
-        count = StockManager.cleanup_expired_reservations()
+        count = StockReservations.cleanup_expired_reservations()
 
         # Verify: Cleanup did NOT release the active reservation
         assert count == 0, (
@@ -204,7 +204,7 @@ class TestExpiredReservationsAreReleased:
         for i in range(expired_count):
             expired_at = timezone.now() - timedelta(minutes=10 + i)
             created_at = expired_at - timedelta(
-                minutes=StockManager.get_reservation_ttl_minutes()
+                minutes=StockReservations.get_reservation_ttl_minutes()
             )
 
             reservation = StockReservation.objects.create(
@@ -223,7 +223,7 @@ class TestExpiredReservationsAreReleased:
         for i in range(active_count):
             expires_at = timezone.now() + timedelta(minutes=5 + i)
             created_at = expires_at - timedelta(
-                minutes=StockManager.get_reservation_ttl_minutes()
+                minutes=StockReservations.get_reservation_ttl_minutes()
             )
 
             reservation = StockReservation.objects.create(
@@ -238,7 +238,7 @@ class TestExpiredReservationsAreReleased:
             active_reservations.append(reservation)
 
         # Run cleanup
-        count = StockManager.cleanup_expired_reservations()
+        count = StockReservations.cleanup_expired_reservations()
 
         # Verify: Cleanup released exactly the expired reservations
         assert count == expired_count, (
@@ -280,7 +280,7 @@ class TestExpiredReservationsAreReleased:
         # Create an expired reservation that's already consumed
         expired_at = timezone.now() - timedelta(minutes=20)
         created_at = expired_at - timedelta(
-            minutes=StockManager.get_reservation_ttl_minutes()
+            minutes=StockReservations.get_reservation_ttl_minutes()
         )
 
         consumed_reservation = StockReservation.objects.create(
@@ -294,7 +294,7 @@ class TestExpiredReservationsAreReleased:
         )
 
         # Run cleanup
-        count = StockManager.cleanup_expired_reservations()
+        count = StockReservations.cleanup_expired_reservations()
 
         # Verify: Cleanup did not process the already-consumed reservation
         assert count == 0, (
@@ -339,7 +339,7 @@ class TestExpiredReservationsAreReleased:
             for res_idx in range(reservations_per_product):
                 expired_at = timezone.now() - timedelta(minutes=10 + res_idx)
                 created_at = expired_at - timedelta(
-                    minutes=StockManager.get_reservation_ttl_minutes()
+                    minutes=StockReservations.get_reservation_ttl_minutes()
                 )
 
                 StockReservation.objects.create(
@@ -354,7 +354,7 @@ class TestExpiredReservationsAreReleased:
                 total_expired += 1
 
         # Run cleanup
-        count = StockManager.cleanup_expired_reservations()
+        count = StockReservations.cleanup_expired_reservations()
 
         # Verify: Cleanup released all expired reservations across all products
         assert count == total_expired, (
@@ -398,7 +398,7 @@ class TestExpiredReservationsAreReleased:
         product = ProductFactory(stock=100)
 
         # Create an active reservation first
-        StockManager.reserve_stock(
+        StockReservations.reserve_stock(
             product_id=product.id,
             quantity=30,
             session_id="active-reservation",
@@ -408,7 +408,7 @@ class TestExpiredReservationsAreReleased:
         # Create an expired reservation
         expired_at = timezone.now() - timedelta(minutes=20)
         created_at = expired_at - timedelta(
-            minutes=StockManager.get_reservation_ttl_minutes()
+            minutes=StockReservations.get_reservation_ttl_minutes()
         )
 
         expired_reservation = StockReservation.objects.create(
@@ -425,7 +425,7 @@ class TestExpiredReservationsAreReleased:
         # get_available_stock already excludes expired reservations
         # So available = 100 - 30 (active) = 70
         # The expired reservation (50) is NOT counted
-        available_before = StockManager.get_available_stock(product.id)
+        available_before = StockReservations.get_available_stock(product.id)
         assert available_before == 70, (
             f"Available stock should be 70 (100 total - 30 active reservation), "
             f"got {available_before}. Expired reservations are already excluded."
@@ -438,14 +438,14 @@ class TestExpiredReservationsAreReleased:
         )
 
         # Run cleanup
-        count = StockManager.cleanup_expired_reservations()
+        count = StockReservations.cleanup_expired_reservations()
         assert count == 1, (
             f"Should clean up 1 expired reservation, cleaned {count}"
         )
 
         # Check available stock after cleanup
         # Should still be 70 (100 - 30 active)
-        available_after = StockManager.get_available_stock(product.id)
+        available_after = StockReservations.get_available_stock(product.id)
         assert available_after == 70, (
             f"Available stock should still be 70 after cleanup, got {available_after}"
         )
@@ -465,7 +465,7 @@ class TestExpiredReservationsAreReleased:
         )
 
         # Verify we can reserve the available stock (70 units)
-        new_reservation = StockManager.reserve_stock(
+        new_reservation = StockReservations.reserve_stock(
             product_id=product.id,
             quantity=70,
             session_id="new-reservation",
@@ -480,7 +480,7 @@ class TestExpiredReservationsAreReleased:
         Test that cleanup handles the case when there are no reservations.
         """
         # Run cleanup with no reservations in database
-        count = StockManager.cleanup_expired_reservations()
+        count = StockReservations.cleanup_expired_reservations()
 
         # Verify: Cleanup returns 0
         assert count == 0, (
@@ -497,7 +497,7 @@ class TestExpiredReservationsAreReleased:
         for i in range(5):
             expires_at = timezone.now() + timedelta(minutes=10 + i)
             created_at = expires_at - timedelta(
-                minutes=StockManager.get_reservation_ttl_minutes()
+                minutes=StockReservations.get_reservation_ttl_minutes()
             )
 
             StockReservation.objects.create(
@@ -511,7 +511,7 @@ class TestExpiredReservationsAreReleased:
             )
 
         # Run cleanup
-        count = StockManager.cleanup_expired_reservations()
+        count = StockReservations.cleanup_expired_reservations()
 
         # Verify: Cleanup returns 0
         assert count == 0, (

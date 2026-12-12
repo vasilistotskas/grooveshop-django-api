@@ -21,7 +21,7 @@ from loyalty.models.transaction import PointsTransaction
 from order.checkout.service import CheckoutService
 from order.checkout.shipping_quote import ShippingQuote
 from order.enum.status import PaymentStatus
-from order.inventory.stock import StockManager
+from order.inventory.reservations import StockReservations
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -184,7 +184,7 @@ class TestGiftInjection:
             active=True,
         )
         self._gift_promotion(gift_product)
-        StockManager.reserve_stock(
+        StockReservations.reserve_stock(
             product_id=gift_product.id,
             quantity=1,
             session_id="another-shopper",
@@ -244,7 +244,7 @@ class TestLoyaltyOnAnOnlineOrder:
         PointsTransaction.objects.create(
             user=user, points=500, transaction_type="EARN"
         )
-        StockManager.reserve_stock(
+        StockReservations.reserve_stock(
             product_id=checkout["product"].id,
             quantity=1,
             session_id=str(checkout["cart"].uuid),

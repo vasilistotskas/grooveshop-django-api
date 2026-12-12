@@ -42,6 +42,7 @@ from order.exceptions import (
     RefundOutstandingError,
     StockReservationError,
 )
+from order.inventory.reservations import StockReservations
 from order.inventory.stock import StockManager
 from order.lifecycle.confirmation import due_for_confirmation
 from order.models.history import OrderHistory
@@ -835,7 +836,7 @@ class OrderLifecycleService:
             # Release stock reservations if they exist
             for reservation_id in reservation_ids:
                 try:
-                    StockManager.release_reservation(reservation_id)
+                    StockReservations.release_reservation(reservation_id)
                     logger.info(
                         "Released reservation %s for canceled order %s",
                         reservation_id,

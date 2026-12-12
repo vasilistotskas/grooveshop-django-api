@@ -357,10 +357,11 @@ class TestOverlay:
 def icon_block(
     *names: str,
     name: str = "nav_link",
+    version: int = 2,
     presets: list[dict[str, Any]] | None = None,
 ):
-    """A block whose icon setting takes *names*, as the catalogue states it,
-    with the *presets* the catalogue gives it."""
+    """A block, at *version*, whose icon setting takes *names*, as the
+    catalogue states it, with the *presets* the catalogue gives it."""
     return parse_catalogue(
         {
             "hash": "h",
@@ -368,7 +369,7 @@ def icon_block(
             "blocks": [
                 {
                     "type": name,
-                    "version": 2,
+                    "version": version,
                     "schema": {
                         "type": "object",
                         "properties": {
@@ -461,6 +462,128 @@ class TestIconOntoTheList:
         steps = UPGRADES[name].values()
 
         assert any(isinstance(step, SchemaUpgrade) for step in steps)
+
+
+#: The storefront's cases for the steps that precede its release of the new
+#: block versions (``test/fixtures/builder/upgrade-cases.json`` on its
+#: ``feat/588-link-product-category`` and ``fix/622-settings-every-design``).
+#: The pinned copy carries them once the catalogue states those versions.
+NEXT_VERSION_CASES = [
+    pytest.param(
+        {"label": "Βοήθεια", "route": "/contact", "icon": "i-heroicons:chat"},
+        1,
+        {
+            "label": "Βοήθεια",
+            "icon": "i-heroicons-chat",
+            "to": {"route": "/contact"},
+        },
+        id="a saved icon becomes its entry, and the route becomes the link",
+    ),
+    pytest.param(
+        {"label": "Σχετικά", "page": "about"},
+        2,
+        {"label": "Σχετικά", "to": {"ref": {"kind": "page", "id": "about"}}},
+        id="a page type becomes the link to that page",
+    ),
+    pytest.param(
+        {"label": "Όροι", "contentPage": "terms"},
+        2,
+        {
+            "label": "Όροι",
+            "to": {"ref": {"kind": "contentPage", "id": "terms"}},
+        },
+        id="a content page becomes the link to that content page",
+    ),
+    pytest.param(
+        {"label": "Προϊόντα", "icon": "i-heroicons-chat", "route": "/products"},
+        2,
+        {
+            "label": "Προϊόντα",
+            "icon": "i-heroicons-chat",
+            "to": {"route": "/products"},
+        },
+        id="a route stays the route",
+    ),
+    pytest.param(
+        {"label": "Χωρίς στόχο"},
+        2,
+        {"label": "Χωρίς στόχο"},
+        id="a node with no target stays without one, for the block to refuse",
+    ),
+    pytest.param(
+        {"label": "Blog", "href": "https://blog.example.com"},
+        2,
+        {"label": "Blog", "to": {"href": "https://blog.example.com"}},
+        id="an external address stays the address",
+    ),
+]
+
+
+class TestNavLinkOntoTheOneLink:
+    """A menu link names its target by ``to`` (the builder's one link
+    setting), so a menu can link a product or a category as any link can."""
+
+    @pytest.mark.parametrize(("before", "version", "after"), NEXT_VERSION_CASES)
+    def test_a_node_upgrades_as_the_storefront_upgrades_it(
+        self, before, version, after
+    ):
+        block = icon_block("i-heroicons-chat", version=3)
+
+        upgraded = upgrade_node(
+            {"type": f"nav_link@{version}", "settings": before}, block, "n"
+        )
+
+        assert upgraded == {"type": "nav_link@3", "settings": after}
+
+    def test_a_page_wins_over_the_other_targets_as_in_the_storefront(self):
+        upgraded = upgrade_node(
+            {
+                "type": "nav_link@2",
+                "settings": {
+                    "page": "about",
+                    "route": "/",
+                    "href": "https://x",
+                },
+            },
+            icon_block(version=3),
+            "n",
+        )
+
+        assert upgraded["settings"] == {
+            "to": {"ref": {"kind": "page", "id": "about"}}
+        }
+
+
+class TestFooterColumnLeavesTheIcon:
+    """No design draws a footer column's icon: the setting leaves the block."""
+
+    @pytest.mark.parametrize(
+        ("version", "icon"),
+        [
+            (1, "i-lucide-star"),
+            (1, "i-heroicons-lifebuoy"),
+            (2, "i-heroicons-lifebuoy"),
+        ],
+        ids=["off the list", "on the list", "a copy at version 2"],
+    )
+    def test_the_icon_goes_and_the_rest_stays(self, version, icon):
+        upgraded = upgrade_node(
+            {
+                "type": f"footer_column@{version}",
+                "settings": {
+                    "label": "Βοήθεια",
+                    "icon": icon,
+                    "showsMerchantIdentity": True,
+                },
+            },
+            icon_block("i-heroicons-lifebuoy", name="footer_column", version=3),
+            "n",
+        )
+
+        assert upgraded == {
+            "type": "footer_column@3",
+            "settings": {"label": "Βοήθεια", "showsMerchantIdentity": True},
+        }
 
 
 class TestTrustBadgeKeepsAMark:

@@ -345,6 +345,36 @@ def _leave_out(*drop: str) -> Upgrade:
     return upgrade
 
 
+def _nav_link_target(settings: Settings) -> Settings:
+    """A menu link named its target by one of four settings (``page``,
+    ``contentPage``, ``route`` or ``href``); it names it by ``to``, the
+    builder's one link setting. A page type and a content page become the
+    record link that names them, a route and an external address are the same
+    link under the new name. A node that names none is left without ``to``, so
+    its block refuses it as it refused it before. The storefront's
+    ``upgradeNavLinkTarget``."""
+    kept = {
+        key: value
+        for key, value in settings.items()
+        if key not in ("page", "contentPage", "route", "href")
+    }
+    page, content_page, route, href = (
+        settings.get(key) for key in ("page", "contentPage", "route", "href")
+    )
+    if isinstance(page, str):
+        return {**kept, "to": {"ref": {"kind": "page", "id": page}}}
+    if isinstance(content_page, str):
+        return {
+            **kept,
+            "to": {"ref": {"kind": "contentPage", "id": content_page}},
+        }
+    if isinstance(route, str):
+        return {**kept, "to": {"route": route}}
+    if isinstance(href, str):
+        return {**kept, "to": {"href": href}}
+    return kept
+
+
 def _leave_out_defaults(defaults: dict[str, str | tuple[str, ...]]) -> Upgrade:
     """A choice lost the value its section draws when the setting is left
     out (the editor's "Default"): a stored setting that holds that value
@@ -578,8 +608,8 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     "stats_strip": {1: _leave_out_defaults({"/surface": "muted"})},
     "store_assurances": {1: _leave_out_defaults(_SURFACE)},
     "feature_item": {1: _ICON_ONTO_LIST},
-    "footer_column": {1: _ICON_ONTO_LIST},
-    "nav_link": {1: _ICON_ONTO_LIST},
+    "footer_column": {1: _ICON_ONTO_LIST, 2: _leave_out("/icon")},
+    "nav_link": {1: _ICON_ONTO_LIST, 2: _nav_link_target},
     "testimonial": {1: _leave_out("/avatar")},
     "timeline_entry": {1: _ICON_ONTO_LIST},
     "trust_badge": {

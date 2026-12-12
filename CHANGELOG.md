@@ -3,6 +3,135 @@
 
 
 
+## v3.295.0 (2026-12-12)
+
+### Bug fixes
+
+* fix(contact): the contact routes take no format suffix (#1023) ([`25010ed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/25010ed7ec4935d08597f1ef8752172df10fa0a8))
+
+* fix(contact): the contact routes take no format suffix ([`25010ed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/25010ed7ec4935d08597f1ef8752172df10fa0a8))
+
+* fix(contact): word the route comment without a path ([`25010ed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/25010ed7ec4935d08597f1ef8752172df10fa0a8))
+
+* fix(builder): the icon upgrade reads the catalogue's icons, so a block that left its icon setting still upgrades
+
+The storefront's upgradeIconSetting checks a saved name against the one list
+of icons the builder offers. The port read it from the block's own icon
+setting, which footer_column no longer has at version 3, so any stored
+footer_column at version 1 with an icon could not be upgraded. ([`da025c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/da025c0f3b4b929950324efe0d88ed5823a787d2))
+
+* fix(agent): give an action with no input the empty-object schema MCP recommends
+
+An input serializer with no fields now becomes {"type": "object",
+"additionalProperties": false}, which accepts only {}, instead of an
+object open to any argument; the schema tests also hold every action's
+schema to the object root MCP requires of a tool's inputSchema. ([`aa70823`](https://github.com/vasilistotskas/grooveshop-django-api/commit/aa70823efcb3c58e898df60072e5a859b3937047))
+
+* fix(agent): keep action audit ids and input schemas faithful to the input
+
+- An audited ManyRelatedField must hold ids in its child too.
+- The ids are read before the service runs, which may consume its input,
+  and a UUID key is stored as text so the record can be saved.
+- A serializer that nests itself refers to the schema root as #.
+- OpenAPI 3.0's boolean exclusive bounds become the numeric bounds of
+  JSON Schema 2020-12. ([`aa70823`](https://github.com/vasilistotskas/grooveshop-django-api/commit/aa70823efcb3c58e898df60072e5a859b3937047))
+
+### Chores
+
+* chore(api-contract): drop the overrides storefront v3.377.0 made unnecessary (#1024) ([`175cbe2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/175cbe21a655b04bc290d890099edc12c77e93bb))
+
+### Documentation
+
+* docs(order): point two docstrings at methods that exist (#976) ([`59991f2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/59991f2fc46d6085ccbfbec742113abe20364448))
+
+### Features
+
+* feat(builder): port the nav_link and footer_column upgrade steps before the storefront serves their new versions (#1021) ([`da025c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/da025c0f3b4b929950324efe0d88ed5823a787d2))
+
+* feat(builder): port the nav_link and footer_column upgrade steps before the storefront serves their new versions
+
+nav_link 2 to 3 names a menu link's target by the one link setting, and
+footer_column 2 to 3 leaves out the icon no design draws. Both are harmless
+while the catalogue states the old versions: the storefront's cases run
+against a catalogue at the new ones. ([`da025c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/da025c0f3b4b929950324efe0d88ed5823a787d2))
+
+* feat(agent): an action registry for the store's AI app writes (#1018) ([`aa70823`](https://github.com/vasilistotskas/grooveshop-django-api/commit/aa70823efcb3c58e898df60072e5a859b3937047))
+
+* feat(agent): an action registry for the store's AI app writes
+
+Declare each write a staff member's AI app may make once in Django
+(agent.actions.registry): its scope, the role permission, its tier, its
+input and output serializers and the service call. The registry refuses
+a declaration without a write scope, a permission in app_label.codename
+form, id-only audit fields, or with a tier other than A until proposals
+exist.
+
+GET /api/v1/agent/staff/actions lists what the token's scopes and the
+person's role allow, each with its input as JSON Schema 2020-12 built by
+drf-spectacular, and a version that agent/staff/me also carries as
+actionsVersion. POST /api/v1/agent/staff/actions/<name> checks the
+scope, both permissions and the input, then runs a tier A action and
+records it as an AgentChange (ids only) in the same transaction, behind
+its own fail-closed write throttle.
+
+The staff-agent test setup moves to tests/utils/staff_agent.py so the
+read tools and the actions share it. ([`aa70823`](https://github.com/vasilistotskas/grooveshop-django-api/commit/aa70823efcb3c58e898df60072e5a859b3937047))
+
+* feat(agent): bind write scopes to their area and gate actions on store features
+
+Each write scope now names the apps whose permissions its actions may
+name and the highest tier they may have (STAFF_WRITE_SCOPES); the
+registry refuses a declaration outside either. An action may name the
+store features it needs: while one is off the catalogue leaves the
+action out and a run answers the feature's own 404.
+
+The tests declare their action under a test-only write scope, and cover
+the endpoints' refusal of expired and refresh tokens, a staff API token,
+a session, and a write while Redis is down. ([`aa70823`](https://github.com/vasilistotskas/grooveshop-django-api/commit/aa70823efcb3c58e898df60072e5a859b3937047))
+
+* feat(agent): keep AI app change records as long as the admin history
+
+AgentChange rows older than the store's ADMIN_LOG_RETENTION_DAYS (the
+admin history's setting, 730 days; 0 keeps them) are deleted nightly by
+agent.tasks.purge_expired_agent_changes, fanned out to every store,
+suspended ones included, through core.retention.delete_in_batches. ([`aa70823`](https://github.com/vasilistotskas/grooveshop-django-api/commit/aa70823efcb3c58e898df60072e5a859b3937047))
+
+* feat(agent): declare every area scope of the AI app's writes at once
+
+Add the blog, catalogue, reviews, orders and promotions scopes planned
+by django#988 to #992 to STAFF_SCOPE_PERMISSIONS, STAFF_SCOPE_DISPLAY
+(el/en) and STAFF_WRITE_SCOPES, each write scope bound to its apps and
+tier ceiling, and widen the registered staff clients to the whole list
+in one migration, so connected staff connect again once rather than
+once per area. A scope whose actions have not shipped opens nothing.
+
+The scope-widening migration test now covers both widening migrations
+and pins the newest one to the live list. ([`aa70823`](https://github.com/vasilistotskas/grooveshop-django-api/commit/aa70823efcb3c58e898df60072e5a859b3937047))
+
+* feat(agent): serve each action's MCP destructive and idempotent hints
+
+Only Django knows whether an action overwrites or only adds, and
+whether repeating it changes anything, so every Action now declares
+destructive_hint and idempotent_hint (no defaults), and the catalogue
+serves them as destructiveHint and idempotentHint for the gateway to
+pass on as the tool's annotations. ([`aa70823`](https://github.com/vasilistotskas/grooveshop-django-api/commit/aa70823efcb3c58e898df60072e5a859b3937047))
+
+### Refactoring
+
+* refactor(order): split the Viva and Stripe webhooks into packages (#976) (#1022) ([`c36f3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c36f3f9c797b7896797b33a38132d053a5b3e20d))
+
+* refactor(order): split the checkout service and quote into modules (#1025) ([`59991f2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/59991f2fc46d6085ccbfbec742113abe20364448))
+
+* refactor(order): split the checkout service and quote into modules (#976) ([`59991f2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/59991f2fc46d6085ccbfbec742113abe20364448))
+
+### Testing
+
+* test(builder): hold each upgrade step to a case, the storefront's cases word for word, and name the icon step as a reader of the catalogue's icons ([`da025c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/da025c0f3b4b929950324efe0d88ed5823a787d2))
+
+* test(core): give the multi-tenant lane the test database session options ([`59991f2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/59991f2fc46d6085ccbfbec742113abe20364448))
+
+* test(order): assert the exact outcomes of the split quote tests ([`59991f2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/59991f2fc46d6085ccbfbec742113abe20364448))
+
 ## v3.294.8 (2026-12-12)
 
 ### Bug fixes

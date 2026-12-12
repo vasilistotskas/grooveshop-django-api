@@ -18,6 +18,7 @@ from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import (
+    CurrencyMismatchError,
     InsufficientStockError,
     InvalidOrderDataError,
     ProductNotFoundError,
@@ -526,6 +527,40 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
                 side_effect=RuntimeError("provider table unreadable"),
             ),
             self.assertRaises(RuntimeError),
+        ):
+            self.client.get(
+                reverse("order-payment-status", kwargs={"pk": self.order.id})
+            )
+
+    def test_payment_status_leaves_any_other_payment_error_to_django(self):
+        # Only "this order has no payment to ask about" is the client's 400;
+        # a broken ledger invariant met while settling is a server error.
+        self.client.force_authenticate(user=self.user)
+
+        with (
+            patch(
+                "order.payments.payment_poll.PaymentPollService"
+                ".get_payment_status",
+                side_effect=CurrencyMismatchError(paid="USD", expected="EUR"),
+            ),
+            self.assertRaises(CurrencyMismatchError),
+        ):
+            self.client.get(
+                reverse("order-payment-status", kwargs={"pk": self.order.id})
+            )
+
+    def test_payment_status_data_failing_its_serializer_is_a_server_error(
+        self,
+    ):
+        self.client.force_authenticate(user=self.user)
+
+        with (
+            patch(
+                "order.payments.payment_poll.PaymentPollService"
+                ".get_payment_status",
+                return_value=(PaymentStatus.COMPLETED, {"provider": "stripe"}),
+            ),
+            self.assertRaisesMessage(RuntimeError, "payment_id"),
         ):
             self.client.get(
                 reverse("order-payment-status", kwargs={"pk": self.order.id})

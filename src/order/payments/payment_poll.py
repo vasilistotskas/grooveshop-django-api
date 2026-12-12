@@ -18,7 +18,7 @@ from djmoney.money import Money
 
 from giftcard.models import GiftCardPurchase
 from order.enum.status import SETTLED_PAYMENT_STATUSES, PaymentStatus
-from order.exceptions import PaymentError
+from order.exceptions import OrderHasNoPaymentError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from order.payments import payment as payment_module
@@ -122,10 +122,10 @@ class PaymentPollService:
         """
         payment_id = order.payment_id
         if not payment_id:
-            raise PaymentError(_("This order has no payment ID."))
+            raise OrderHasNoPaymentError(_("This order has no payment ID."))
 
         if not order.pay_way:
-            raise PaymentError(
+            raise OrderHasNoPaymentError(
                 _("This order has no payment method configured.")
             )
 

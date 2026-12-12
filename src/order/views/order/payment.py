@@ -16,6 +16,7 @@ from rest_framework.exceptions import (
 )
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.serializers import Serializer
 
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from giftcard.models import GiftCardPurchase
@@ -26,8 +27,8 @@ from order.enum.status import (
 from order.exceptions import (
     CheckoutSessionFailedError,
     OrderChangedDuringPaymentError,
+    OrderHasNoPaymentError,
     OrderNotPayableError,
-    PaymentError,
     PaymentInProgressError,
     PaymentMethodNotOnlineError,
     PaymentStatusUnavailableError,
@@ -59,6 +60,21 @@ logger = logging.getLogger(__name__)
 PAYMENT_IN_PROGRESS_RETRY_AFTER_SECONDS = 10
 # When a client asks again after ``payment_provider_unavailable``.
 PAYMENT_PROVIDER_UNAVAILABLE_RETRY_AFTER_SECONDS = 30
+
+
+def validated_response(serializer: Serializer) -> Response:
+    """The response *serializer* validates.
+
+    The data is the server's own, never the client's, so data that fails
+    its serializer is a server error left to Django (a 500 with its
+    traceback logged), not a 400 listing the fields to the client.
+    """
+    if not serializer.is_valid():
+        raise RuntimeError(
+            f"{type(serializer).__name__} refused the server's own "
+            f"response data: {serializer.errors}"
+        )
+    return Response(serializer.validated_data)
 
 
 # See OrderCreateMixin: a comment, not a docstring.
@@ -252,9 +268,7 @@ class OrderPaymentMixin:
                 "expires_at": checkout.expires_at,
             }
         )
-        response_serializer.is_valid(raise_exception=True)
-
-        return Response(response_serializer.validated_data)
+        return validated_response(response_serializer)
 
     @extend_schema(
         operation_id="vivaReturnLookup",
@@ -503,9 +517,7 @@ class OrderPaymentMixin:
 
             response_serializer_class = self.get_response_serializer()
             response_serializer = response_serializer_class(data=response_data)
-            response_serializer.is_valid(raise_exception=True)
-
-            return Response(response_serializer.validated_data)
+            return validated_response(response_serializer)
 
         except PaymentStatusUnavailableError:
             # Not a payment outcome: the order keeps its state and the
@@ -520,9 +532,7 @@ class OrderPaymentMixin:
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        except (ValueError, PaymentError) as e:
-            # ``PaymentError`` itself is what the poll raises for an order
-            # with no payment to ask about (no payment ID, no pay way).
+        except (ValueError, OrderHasNoPaymentError) as e:
             logger.warning(
                 "Payment status error for order %s: %s",
                 order.id,

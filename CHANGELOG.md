@@ -3,6 +3,18 @@
 
 
 
+## v3.294.7 (2026-12-12)
+
+### Refactoring
+
+* refactor(shipping_boxnow): split the BoxNow service into one class per concern (#1016) ([`27d718d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/27d718d04b746bc92c51949809594ef4cef2c867))
+
+* refactor(payments): split payment providers and the payment ledger into modules (#1012) ([`c22d710`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c22d71079d5171f7eb56ab695f7ce35b53a2ad83))
+
+* refactor(payments): split payment providers into modules (#976) ([`c22d710`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c22d71079d5171f7eb56ab695f7ce35b53a2ad83))
+
+* refactor(payments): split the payment ledger into modules (#976) ([`c22d710`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c22d71079d5171f7eb56ab695f7ce35b53a2ad83))
+
 ## v3.294.6 (2026-12-11)
 
 ### Bug fixes

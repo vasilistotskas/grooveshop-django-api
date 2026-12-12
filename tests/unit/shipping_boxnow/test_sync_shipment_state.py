@@ -1,4 +1,4 @@
-"""Tests for BoxNowService.sync_shipment_state (poll fallback).
+"""Tests for BoxNowTracking.sync_shipment_state (poll fallback).
 
 These tests lock the defence-in-depth contract: even if BoxNow's
 partner-managed webhook URL is unregistered, misconfigured, or
@@ -19,7 +19,7 @@ from order.factories import OrderFactory
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowParcelEvent
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.tracking import BoxNowTracking
 
 
 def _parcel_payload(
@@ -58,8 +58,8 @@ class TestSyncShipmentState:
             order=order, parcel_id=None, delivery_request_id=None
         )
 
-        with patch("shipping_boxnow.services.BoxNowClient") as mock_cls:
-            result = BoxNowService.sync_shipment_state(shipment)
+        with patch("shipping_boxnow.client.BoxNowClient") as mock_cls:
+            result = BoxNowTracking.sync_shipment_state(shipment)
 
         mock_cls.assert_not_called()
         assert result["events_synced"] == 0
@@ -85,8 +85,8 @@ class TestSyncShipmentState:
         mock_client = MagicMock()
         mock_client.return_value.get_parcel_info.return_value = payload
 
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            result = BoxNowService.sync_shipment_state(shipment)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_client):
+            result = BoxNowTracking.sync_shipment_state(shipment)
 
         assert result["events_synced"] == 2
         events = list(BoxNowParcelEvent.objects.filter(shipment=shipment))
@@ -118,9 +118,9 @@ class TestSyncShipmentState:
         mock_client = MagicMock()
         mock_client.return_value.get_parcel_info.return_value = payload
 
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            first = BoxNowService.sync_shipment_state(shipment)
-            second = BoxNowService.sync_shipment_state(shipment)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_client):
+            first = BoxNowTracking.sync_shipment_state(shipment)
+            second = BoxNowTracking.sync_shipment_state(shipment)
 
         assert first["events_synced"] == 1
         assert second["events_synced"] == 0
@@ -160,8 +160,8 @@ class TestSyncShipmentState:
         mock_client = MagicMock()
         mock_client.return_value.get_parcel_info.return_value = payload
 
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            result = BoxNowService.sync_shipment_state(shipment)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_client):
+            result = BoxNowTracking.sync_shipment_state(shipment)
 
         assert result["events_synced"] == 0
         assert BoxNowParcelEvent.objects.filter(shipment=shipment).count() == 1
@@ -197,8 +197,8 @@ class TestSyncShipmentState:
         mock_client = MagicMock()
         mock_client.return_value.get_parcel_info.return_value = payload
 
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            BoxNowService.sync_shipment_state(shipment)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_client):
+            BoxNowTracking.sync_shipment_state(shipment)
 
         shipment.refresh_from_db()
         assert shipment.parcel_state == BoxNowParcelState.FINAL_DESTINATION
@@ -214,8 +214,8 @@ class TestSyncShipmentState:
             "pagination": {},
         }
 
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            result = BoxNowService.sync_shipment_state(shipment)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_client):
+            result = BoxNowTracking.sync_shipment_state(shipment)
 
         assert result["events_synced"] == 0
         shipment.refresh_from_db()
@@ -274,10 +274,8 @@ class TestThePollFindsEveryPaymentMode:
             ),
         )
 
-        with patch(
-            "shipping_boxnow.services.BoxNowClient", return_value=boxnow
-        ):
-            result = BoxNowService.sync_shipment_state(shipment)
+        with patch("shipping_boxnow.client.BoxNowClient", return_value=boxnow):
+            result = BoxNowTracking.sync_shipment_state(shipment)
 
         assert boxnow.calls == [
             {"parcel_id": shipment.parcel_id, "payment_mode": mode}

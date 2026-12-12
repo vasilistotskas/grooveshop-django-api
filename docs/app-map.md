@@ -333,7 +333,8 @@ the cross-service view is
   fan-outs and the demo shipment (`src/shipping_acs/demo.py`). Read
   `docs/order/shipping-acs.md` and `docs/acs-debugging.md`.
 - `shipping_boxnow/`: `BoxNowShipment`, `BoxNowLocker` and
-  `BoxNowParcelEvent`; the client, `BoxNowService`, the tasks with their
+  `BoxNowParcelEvent`; the client, the service classes of
+  `src/shipping_boxnow/services/` (one per concern), the tasks with their
   per-store fan-outs, the demo shipment (`src/shipping_boxnow/demo.py`)
   and the webhook (`src/shipping_boxnow/views/webhook.py`, routed by
   `src/shipping_boxnow/webhook_urls.py`). Read

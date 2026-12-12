@@ -449,7 +449,7 @@ class AcsVoucherMinting:
                 # attempt so ops looking at the row don't mistake an old
                 # error for the current state. Mirrors BoxNow's success
                 # path which already nulls ``last_error`` (see
-                # src/shipping_boxnow/services.py).
+                # src/shipping_boxnow/services/creation.py).
                 metadata.pop("last_error", None)
                 metadata["create_response"] = result
                 metadata["create_request"] = audit_request

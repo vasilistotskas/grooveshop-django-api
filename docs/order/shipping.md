@@ -15,7 +15,7 @@ Rules both carriers share:
 - **No shipment before payment.** Every order gets its carrier row in
   `pending_creation` at checkout, but the mint choke points
   (`AcsVoucherMinting.create_voucher_for_order`,
-  `BoxNowService.create_shipment_for_order`) raise
+  `BoxNowShipmentCreation.create_shipment_for_order`) raise
   `shipping.exceptions.ShipmentAwaitingPaymentError` while
   `Order.awaits_online_payment` holds — checked on the order row loaded
   under the shipment lock. That is an online pay way whose payment is not
@@ -82,7 +82,7 @@ Rules both carriers share:
   other until PostgreSQL aborts one (#613: an ACS poll and a staff
   cancel, reproduced with two connections). A path that touches the
   shipment alone locks the shipment alone (`AcsVoucherRepairs.cancel_voucher`,
-  `BoxNowService.cancel_shipment`) and must not write the order in that
+  `BoxNowCancellation.cancel_shipment`) and must not write the order in that
   transaction. `tests/unit/shipping_acs/test_lock_order.py` and
   `TestEveryPathLocksTheOrderFirst` (BoxNow) fail for a path that goes
   back to the join.
@@ -402,7 +402,7 @@ accepting Cyprus orders at the Greek flat rate.
      `shipping.demo.event_times`), from the carrier's own `demo.py`; the demo
      seed (`devtools.demo_account.seeding`) asks the order's carrier for it.
    - Webhook-based carriers handle events in their own service (BoxNow:
-     `BoxNowService.apply_webhook_event`); it is not part of the interface.
+     `BoxNowTracking.apply_webhook_event`); it is not part of the interface.
 3. Decorate the adapter with `@register_provider` and import it in the app's
    `AppConfig.ready()`.
 4. Add `ShippingProvider` row in DB (admin or migration).

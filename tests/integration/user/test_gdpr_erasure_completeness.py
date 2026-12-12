@@ -339,7 +339,7 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
     parcel), and the carriers' records carry what each carrier writes.
     A third order is soft-deleted, as an admin delete leaves it."""
     monkeypatch.setattr("shipping_acs.client.AcsClient", _Couriers())
-    monkeypatch.setattr("shipping_boxnow.services.BoxNowClient", _Couriers())
+    monkeypatch.setattr("shipping_boxnow.client.BoxNowClient", _Couriers())
 
     name = "Ζηνοβία Αρβανιτάκη"
     phone = "6912345678"

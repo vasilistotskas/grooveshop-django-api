@@ -45,7 +45,6 @@ _WAITING = frozenset(
         "src/shipping_acs/admin.py",
         "src/shipping_acs/carrier.py",
         "src/shipping_acs/tasks.py",
-        "src/shipping_boxnow/services.py",
         "tests/integration/admin/test_action_permissions.py",
         "tests/integration/builder/test_agent_writes.py",
         "tests/integration/order/test_checkout_quote.py",
@@ -59,8 +58,6 @@ _WAITING = frozenset(
         "tests/unit/builder/test_block_upgrades.py",
         "tests/unit/builder/test_validation.py",
         "tests/unit/core/test_patch_targets_reach_their_consumers.py",
-        "tests/unit/shipping_boxnow/test_orphan_parcel.py",
-        "tests/unit/shipping_boxnow/test_service.py",
     }
 )
 

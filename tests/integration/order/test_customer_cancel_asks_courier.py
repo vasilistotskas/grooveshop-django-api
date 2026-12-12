@@ -139,7 +139,7 @@ def acs(monkeypatch) -> FakeAcs:
 @pytest.fixture
 def boxnow():
     client = MagicMock()
-    with patch("shipping_boxnow.services.BoxNowClient", client):
+    with patch("shipping_boxnow.client.BoxNowClient", client):
         yield client.return_value
 
 
@@ -360,7 +360,7 @@ class TestACustomerCancelTheCourierDoesNotConfirm:
             ),
             "boxnow_auth_layer": BoxNowAuthError(401, message="Unauthorized"),
         }.get(case)
-        monkeypatch.setattr("shipping_boxnow.services.BoxNowClient", client)
+        monkeypatch.setattr("shipping_boxnow.client.BoxNowClient", client)
         order = _boxnow_order(
             BoxNowParcelState.IN_DEPOT
             if case == "boxnow_in_depot"

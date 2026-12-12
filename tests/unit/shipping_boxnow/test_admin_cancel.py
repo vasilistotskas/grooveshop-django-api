@@ -1,6 +1,6 @@
 """The shipment admin's cancel actions ask the service which parcels cancel.
 
-``BoxNowService.can_cancel_shipment`` is the one rule: a shipment BoxNow
+``BoxNowCancellation.can_cancel_shipment`` is the one rule: a shipment BoxNow
 never received (no ``parcel_id``) cancels locally, a parcel cancels while
 it is NEW. The admin used to test ``parcel_state == NEW`` itself, so it
 refused a ``pending_creation`` shipment the service cancels, and a change
@@ -21,11 +21,11 @@ from shipping_boxnow.admin import BoxNowShipmentAdmin
 from shipping_boxnow.enum import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.cancellation import BoxNowCancellation
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
-CLIENT = "shipping_boxnow.services.BoxNowClient"
+CLIENT = "shipping_boxnow.client.BoxNowClient"
 
 
 def _request():
@@ -111,9 +111,9 @@ class TestDetailAction:
 
         with (
             patch.object(
-                BoxNowService, "can_cancel_shipment", return_value=allowed
+                BoxNowCancellation, "can_cancel_shipment", return_value=allowed
             ),
-            patch.object(BoxNowService, "cancel_shipment") as cancel,
+            patch.object(BoxNowCancellation, "cancel_shipment") as cancel,
         ):
             _press_detail(shipment)
 
@@ -143,9 +143,9 @@ class TestBulkAction:
 
         with (
             patch.object(
-                BoxNowService, "can_cancel_shipment", return_value=False
+                BoxNowCancellation, "can_cancel_shipment", return_value=False
             ),
-            patch.object(BoxNowService, "cancel_shipment") as cancel,
+            patch.object(BoxNowCancellation, "cancel_shipment") as cancel,
         ):
             messages = _press_bulk(new)
 

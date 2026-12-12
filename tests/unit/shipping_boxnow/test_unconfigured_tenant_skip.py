@@ -24,7 +24,7 @@ pytestmark = pytest.mark.django_db
 
 def test_sync_boxnow_lockers_skips_when_unconfigured():
     with patch(
-        "shipping_boxnow.services.BoxNowService.sync_lockers"
+        "shipping_boxnow.services.lockers.BoxNowLockers.sync_lockers"
     ) as mock_sync:
         result = sync_boxnow_lockers.run()
 
@@ -39,7 +39,7 @@ def test_sync_boxnow_lockers_skips_when_unconfigured():
 
 def test_sync_boxnow_lockers_runs_when_configured(boxnow_configured_tenant):
     with patch(
-        "shipping_boxnow.services.BoxNowService.sync_lockers",
+        "shipping_boxnow.services.lockers.BoxNowLockers.sync_lockers",
         return_value={"created": 1, "updated": 0, "deactivated": 0},
     ) as mock_sync:
         result = sync_boxnow_lockers.run()

@@ -183,7 +183,7 @@ def _shipment(provider_code: str):
 def _courier(monkeypatch, shipment, **kwargs) -> Courier:
     courier = Courier(shipment, **kwargs)
     monkeypatch.setattr("shipping_acs.client.AcsClient", courier)
-    monkeypatch.setattr("shipping_boxnow.services.BoxNowClient", courier)
+    monkeypatch.setattr("shipping_boxnow.client.BoxNowClient", courier)
     return courier
 
 
@@ -705,7 +705,7 @@ def test_a_silent_courier_never_keeps_another_from_being_asked(monkeypatch):
         _canceled_at(shipment.order_id, minutes_ago)
     _canceled_at(answering.order_id, 1)
     boxnow = Courier(answering)
-    monkeypatch.setattr("shipping_boxnow.services.BoxNowClient", boxnow)
+    monkeypatch.setattr("shipping_boxnow.client.BoxNowClient", boxnow)
 
     assert finish_pending_shipment_cancels(max_per_run=2) == {
         "finished": 1,
@@ -745,7 +745,7 @@ def test_the_retries_are_over_when_the_order_comes_up(monkeypatch):
         )
 
     boxnow.during_call = the_call_outlasts_the_retries
-    monkeypatch.setattr("shipping_boxnow.services.BoxNowClient", boxnow)
+    monkeypatch.setattr("shipping_boxnow.client.BoxNowClient", boxnow)
 
     assert finish_pending_shipment_cancels() == {
         "finished": 2,

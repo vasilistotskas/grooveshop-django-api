@@ -133,6 +133,6 @@ class BoxNowCancelRefusedError(BoxNowAPIError):
     BoxNow refused the cancel, holds a parcel past ``new`` or several,
     or refused the lookup by ``orderNumber``. Raised in place of a
     creation for a canceled order
-    (``BoxNowService._cancel_for_a_canceled_order``), so the creation task
+    (``BoxNowCancellation._cancel_for_a_canceled_order``), so the creation task
     tells staff about a cancel, not about a creation to retry.
     """

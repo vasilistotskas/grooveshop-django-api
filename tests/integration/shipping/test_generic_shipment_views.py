@@ -112,8 +112,10 @@ def test_shipment_label_404_until_boxnow_assigns_the_parcel():
     _attach_boxnow_shipment(order, parcel_id=None)
 
     with (
-        patch("shipping_boxnow.services.BoxNowClient") as boxnow_client,
-        patch("shipping_boxnow.services.django_cache.cache") as label_cache,
+        patch("shipping_boxnow.client.BoxNowClient") as boxnow_client,
+        patch(
+            "shipping_boxnow.services.labels.django_cache.cache"
+        ) as label_cache,
     ):
         response = _get_label(order)
 
@@ -142,7 +144,7 @@ def test_shipment_label_streams_the_boxnow_voucher():
     order = OrderFactory(user=UserAccountFactory(), num_order_items=0)
     shipment = _attach_boxnow_shipment(order, parcel_id="9200005630")
 
-    with patch("shipping_boxnow.services.BoxNowClient") as boxnow_client:
+    with patch("shipping_boxnow.client.BoxNowClient") as boxnow_client:
         boxnow_client.return_value.fetch_parcel_label.return_value = PDF
         response = _get_label(order)
 
@@ -200,7 +202,7 @@ def test_shipment_cancel_dispatches_to_boxnow_adapter_for_admin():
     client.force_authenticate(user=admin)
 
     with patch(
-        "shipping_boxnow.services.BoxNowService.cancel_shipment"
+        "shipping_boxnow.services.cancellation.BoxNowCancellation.cancel_shipment"
     ) as mock_cancel:
         response = client.post(
             reverse("order-shipment-cancel", kwargs={"pk": order.id}),
@@ -224,7 +226,7 @@ def test_shipment_cancel_accepts_empty_body():
     client.force_authenticate(user=admin)
 
     with patch(
-        "shipping_boxnow.services.BoxNowService.cancel_shipment"
+        "shipping_boxnow.services.cancellation.BoxNowCancellation.cancel_shipment"
     ) as mock_cancel:
         response = client.post(
             reverse("order-shipment-cancel", kwargs={"pk": order.id})
@@ -248,7 +250,7 @@ def test_shipment_cancel_rejects_non_string_reason(bad_reason):
     client.force_authenticate(user=admin)
 
     with patch(
-        "shipping_boxnow.services.BoxNowService.cancel_shipment"
+        "shipping_boxnow.services.cancellation.BoxNowCancellation.cancel_shipment"
     ) as mock_cancel:
         response = client.post(
             reverse("order-shipment-cancel", kwargs={"pk": order.id}),
@@ -273,7 +275,7 @@ def test_shipment_cancel_rejects_reason_exceeding_max_length():
     client.force_authenticate(user=admin)
 
     with patch(
-        "shipping_boxnow.services.BoxNowService.cancel_shipment"
+        "shipping_boxnow.services.cancellation.BoxNowCancellation.cancel_shipment"
     ) as mock_cancel:
         response = client.post(
             reverse("order-shipment-cancel", kwargs={"pk": order.id}),

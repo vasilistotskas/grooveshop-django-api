@@ -50,7 +50,7 @@ from shipping_boxnow.admin import BoxNowShipmentAdmin
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 from tests.utils.dispatch import assert_published_once
 
@@ -143,10 +143,10 @@ class TestBoxNowMint:
         client = MagicMock()
 
         with (
-            patch("shipping_boxnow.services.BoxNowClient", client),
+            patch("shipping_boxnow.client.BoxNowClient", client),
             pytest.raises(ShipmentAwaitingPaymentError),
         ):
-            BoxNowService.create_shipment_for_order(order)
+            BoxNowShipmentCreation.create_shipment_for_order(order)
 
         client.return_value.create_delivery_request.assert_not_called()
         shipment.refresh_from_db()
@@ -164,7 +164,7 @@ class TestBoxNowMint:
         )
 
         with (
-            patch("shipping_boxnow.services.BoxNowClient"),
+            patch("shipping_boxnow.client.BoxNowClient"),
             patch(
                 "shipping.alerts.alert_admins_shipment_creation_failed"
             ) as alert,
@@ -353,8 +353,8 @@ class TestSettledPaymentGetsItsVoucher:
             "parcels": [{"id": "9219709201"}],
         }
 
-        with patch("shipping_boxnow.services.BoxNowClient", client):
-            shipment = BoxNowService.create_shipment_for_order(order)
+        with patch("shipping_boxnow.client.BoxNowClient", client):
+            shipment = BoxNowShipmentCreation.create_shipment_for_order(order)
 
         assert shipment.parcel_id == "9219709201"
 
@@ -478,10 +478,10 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
         client = MagicMock()
 
         with (
-            patch("shipping_boxnow.services.BoxNowClient", client),
+            patch("shipping_boxnow.client.BoxNowClient", client),
             pytest.raises(ShipmentNotNeededError),
         ):
-            BoxNowService.create_shipment_for_order(order)
+            BoxNowShipmentCreation.create_shipment_for_order(order)
 
         client.return_value.create_delivery_request.assert_not_called()
 

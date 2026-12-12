@@ -320,7 +320,9 @@ class TestThePickupPoint:
     @pytest.fixture
     def locker_checkout(self):
         # BoxNow is offered only to a store holding its credentials.
-        with patch("shipping_boxnow.services.is_configured", return_value=True):
+        with patch(
+            "shipping_boxnow.services.common.is_configured", return_value=True
+        ):
             yield self._locker_checkout()
 
     def _locker_checkout(self):

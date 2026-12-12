@@ -1,4 +1,4 @@
-"""Unit tests for BoxNowService.
+"""Unit tests for the BoxNow service classes (``shipping_boxnow.services``).
 
 Real DB writes are used where needed (shipment creation, parcel events).
 External HTTP calls (BoxNowClient) are always mocked.
@@ -24,7 +24,6 @@ from order.factories import OrderFactory
 from order.models.order import status_update_reservation_key
 from order.signals import order_paid
 from product.factories.product import ProductFactory
-from shipping.interfaces import get_provider
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.exceptions import (
     BoxNowAPIError,
@@ -36,7 +35,11 @@ from shipping_boxnow.factories import (
     BoxNowShipmentFactory,
 )
 from shipping_boxnow.models import BoxNowLocker, BoxNowParcelEvent
-from shipping_boxnow.services import BoxNowService, is_configured
+from shipping_boxnow.services.common import is_configured
+from shipping_boxnow.services.creation import BoxNowShipmentCreation
+from shipping_boxnow.services.labels import BoxNowLabels
+from shipping_boxnow.services.lockers import BoxNowLockers
+from shipping_boxnow.services.tracking import BoxNowTracking
 from tests.utils.orders import carrier_terminal_order
 
 # ---------------------------------------------------------------------------
@@ -118,10 +121,10 @@ class TestCreateShipmentForOrder:
         )
 
         with patch(
-            "shipping_boxnow.services.BoxNowClient",
+            "shipping_boxnow.client.BoxNowClient",
             _mock_client_create_ok(),
         ):
-            result = BoxNowService.create_shipment_for_order(order)
+            result = BoxNowShipmentCreation.create_shipment_for_order(order)
 
         result.refresh_from_db()
         assert result.delivery_request_id == "42224"
@@ -165,8 +168,8 @@ class TestCreateShipmentForOrder:
         )
 
         mock_cls = _mock_client_create_ok()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_cls):
-            result = BoxNowService.create_shipment_for_order(order)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_cls):
+            result = BoxNowShipmentCreation.create_shipment_for_order(order)
 
         sent = mock_cls.return_value.create_delivery_request.call_args[0][0]
         assert sent["amountToBeCollected"] == "40.00"
@@ -188,8 +191,8 @@ class TestCreateShipmentForOrder:
         )
 
         mock_client_cls = MagicMock()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client_cls):
-            result = BoxNowService.create_shipment_for_order(order)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_client_cls):
+            result = BoxNowShipmentCreation.create_shipment_for_order(order)
 
         # Client should never be instantiated when idempotency guard fires.
         mock_client_cls.assert_not_called()
@@ -210,10 +213,10 @@ class TestCreateShipmentForOrder:
         mock_client.return_value.create_delivery_request.side_effect = api_error
 
         with (
-            patch("shipping_boxnow.services.BoxNowClient", mock_client),
+            patch("shipping_boxnow.client.BoxNowClient", mock_client),
             pytest.raises(BoxNowAPIError) as exc_info,
         ):
-            BoxNowService.create_shipment_for_order(order)
+            BoxNowShipmentCreation.create_shipment_for_order(order)
 
         assert exc_info.value.code == "P402"
 
@@ -237,8 +240,8 @@ class TestCreateShipmentForOrder:
         )
 
         mock_cls = _mock_client_create_ok()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_cls):
-            BoxNowService.create_shipment_for_order(order)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_cls):
+            BoxNowShipmentCreation.create_shipment_for_order(order)
 
         sent = mock_cls.return_value.create_delivery_request.call_args[0][0]
         assert (
@@ -258,8 +261,8 @@ class TestCreateShipmentForOrder:
         )
 
         mock_cls = _mock_client_create_ok()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_cls):
-            BoxNowService.create_shipment_for_order(order)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_cls):
+            BoxNowShipmentCreation.create_shipment_for_order(order)
 
         sent = mock_cls.return_value.create_delivery_request.call_args[0][0]
         assert sent["description"] == ""
@@ -281,8 +284,8 @@ class TestCreateShipmentForOrder:
         )
 
         mock_cls = _mock_client_create_ok()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_cls):
-            result = BoxNowService.create_shipment_for_order(order)
+        with patch("shipping_boxnow.client.BoxNowClient", mock_cls):
+            result = BoxNowShipmentCreation.create_shipment_for_order(order)
         # Verify against the DB row, not the in-memory mutation, so a
         # JSONField round-trip regression would be caught.
         result.refresh_from_db()
@@ -317,7 +320,7 @@ class TestApplyWebhookEvent:
             event="in-depot",
         )
 
-        event = BoxNowService.apply_webhook_event(envelope)
+        event = BoxNowTracking.apply_webhook_event(envelope)
 
         assert event is not None
         assert event.event_type == BoxNowParcelState.IN_DEPOT
@@ -337,8 +340,8 @@ class TestApplyWebhookEvent:
             message_id=message_id,
         )
 
-        result_1 = BoxNowService.apply_webhook_event(envelope)
-        result_2 = BoxNowService.apply_webhook_event(envelope)
+        result_1 = BoxNowTracking.apply_webhook_event(envelope)
+        result_2 = BoxNowTracking.apply_webhook_event(envelope)
 
         assert result_1 is not None
         assert result_2 is None  # second call is a no-op
@@ -361,7 +364,7 @@ class TestApplyWebhookEvent:
         )
 
         with override_settings(BOXNOW_WEBHOOK_MAX_EVENT_AGE_DAYS=90):
-            result = BoxNowService.apply_webhook_event(envelope)
+            result = BoxNowTracking.apply_webhook_event(envelope)
 
         assert (result is not None) is applied
         assert BoxNowParcelEvent.objects.count() == int(applied)
@@ -399,7 +402,7 @@ class TestApplyWebhookEvent:
         )
         first["_data_fingerprint"] = fingerprint
 
-        result_1 = BoxNowService.apply_webhook_event(first)
+        result_1 = BoxNowTracking.apply_webhook_event(first)
         assert result_1 is not None
         assert result_1.data_fingerprint == fingerprint
 
@@ -413,7 +416,7 @@ class TestApplyWebhookEvent:
         )
         replay["_data_fingerprint"] = fingerprint
 
-        result_2 = BoxNowService.apply_webhook_event(replay)
+        result_2 = BoxNowTracking.apply_webhook_event(replay)
         assert result_2 is None
 
         assert (
@@ -434,7 +437,7 @@ class TestApplyWebhookEvent:
         # (no shipment state update) or a ParcelEvent with a raw string in
         # event_type — either is acceptable; the test just asserts no
         # exception escapes.
-        BoxNowService.apply_webhook_event(envelope)
+        BoxNowTracking.apply_webhook_event(envelope)
 
     def test_returns_none_for_unknown_parcel_id(self):
         """Webhook for a parcel_id we've never seen returns None, no error."""
@@ -442,7 +445,7 @@ class TestApplyWebhookEvent:
             parcel_id="0000000000",
             event="new",
         )
-        result = BoxNowService.apply_webhook_event(envelope)
+        result = BoxNowTracking.apply_webhook_event(envelope)
         assert result is None
 
     def test_final_destination_transitions_order_to_shipped(self):
@@ -468,7 +471,7 @@ class TestApplyWebhookEvent:
                 parcel_id=shipment.parcel_id,
                 event="final-destination",
             )
-            BoxNowService.apply_webhook_event(envelope)
+            BoxNowTracking.apply_webhook_event(envelope)
 
         order.refresh_from_db()
         assert order.status == OrderStatus.SHIPPED
@@ -491,7 +494,7 @@ class TestApplyWebhookEvent:
             parcel_id=shipment.parcel_id,
             event="delivered",
         )
-        BoxNowService.apply_webhook_event(envelope)
+        BoxNowTracking.apply_webhook_event(envelope)
 
         order.refresh_from_db()
         assert order.status == OrderStatus.COMPLETED
@@ -513,7 +516,7 @@ class TestApplyWebhookEvent:
             parcel_id=shipment.parcel_id,
             event="delivered",
         )
-        BoxNowService.apply_webhook_event(envelope)
+        BoxNowTracking.apply_webhook_event(envelope)
 
         order.refresh_from_db()
         assert order.status == OrderStatus.DELIVERED
@@ -538,7 +541,7 @@ class TestApplyWebhookEvent:
             parcel_id=shipment.parcel_id,
             event="delivered",
         )
-        BoxNowService.apply_webhook_event(envelope)
+        BoxNowTracking.apply_webhook_event(envelope)
 
         order.refresh_from_db()
         # Paid → DELIVERED auto-advances to COMPLETED.
@@ -564,7 +567,7 @@ class TestApplyWebhookEvent:
             parcel_id=shipment.parcel_id,
             event="returned",
         )
-        BoxNowService.apply_webhook_event(envelope)
+        BoxNowTracking.apply_webhook_event(envelope)
 
         order.refresh_from_db()
         assert order.status == OrderStatus.RETURNED
@@ -592,193 +595,16 @@ class TestFetchLabelBytes:
         shipment = BoxNowShipmentFactory.build(order=None, parcel_id=parcel_id)
 
         with (
-            patch("shipping_boxnow.services.BoxNowClient") as client,
-            patch("shipping_boxnow.services.django_cache.cache") as label_cache,
+            patch("shipping_boxnow.client.BoxNowClient") as client,
+            patch(
+                "shipping_boxnow.services.labels.django_cache.cache"
+            ) as label_cache,
             pytest.raises(BoxNowError, match="before the parcel is created"),
         ):
-            BoxNowService.fetch_label_bytes(shipment)
+            BoxNowLabels.fetch_label_bytes(shipment)
 
         label_cache.get.assert_not_called()
         client.assert_not_called()
-
-
-# ---------------------------------------------------------------------------
-# cancel_shipment
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-class TestCancelShipment:
-    def test_cancel_when_new_succeeds(self):
-        """cancel_shipment succeeds when parcel_state is NEW."""
-        shipment = BoxNowShipmentFactory(
-            with_parcel=True,
-            parcel_state=BoxNowParcelState.NEW,
-        )
-
-        mock_client = MagicMock()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            BoxNowService.cancel_shipment(shipment, reason="Customer request")
-
-        mock_client.return_value.cancel_parcel.assert_called_once_with(
-            shipment.parcel_id
-        )
-        shipment.refresh_from_db()
-        assert shipment.parcel_state == BoxNowParcelState.CANCELED
-        assert shipment.cancel_requested_at is not None
-
-    def test_cancel_on_delivered_raises_p420(self):
-        """cancel_shipment raises BoxNowAPIError(P420) for terminal state."""
-        shipment = BoxNowShipmentFactory(
-            with_parcel=True,
-            parcel_state=BoxNowParcelState.DELIVERED,
-        )
-
-        mock_client = MagicMock()
-        with (
-            patch("shipping_boxnow.services.BoxNowClient", mock_client),
-            pytest.raises(BoxNowAPIError) as exc_info,
-        ):
-            BoxNowService.cancel_shipment(shipment)
-
-        assert exc_info.value.code == "P420"
-        mock_client.return_value.cancel_parcel.assert_not_called()
-
-    def test_cancel_when_already_canceled_is_a_no_op(self):
-        """A retry after a cancel that stopped half way (the parcel is
-        canceled, the caller never finished) must not read CANCELED as
-        "past NEW" and refuse."""
-        shipment = BoxNowShipmentFactory(
-            with_parcel=True,
-            parcel_state=BoxNowParcelState.CANCELED,
-        )
-
-        mock_client = MagicMock()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            BoxNowService.cancel_shipment(shipment, reason="retry")
-
-        mock_client.return_value.cancel_parcel.assert_not_called()
-        shipment.refresh_from_db()
-        assert shipment.parcel_state == BoxNowParcelState.CANCELED
-
-    def test_cancel_pending_creation_marks_local_without_api_call(self):
-        """The canonical case revealed by prod order 76 (2026-05-21):
-        an unpaid online BoxNow order sits at ``parcel_state =
-        PENDING_CREATION`` (no mint ever ran because no payment
-        webhook fired). An admin form-save cancel should short-circuit
-        to a local-only cancel — nothing was ever created at BoxNow,
-        so there is nothing to cancel remotely. Previously the state
-        guard fired first and recorded a confusing
-        ``BoxNow API 409 [P420]`` error on the order metadata."""
-        shipment = BoxNowShipmentFactory(
-            parcel_id=None,
-            delivery_request_id=None,
-            parcel_state=BoxNowParcelState.PENDING_CREATION,
-        )
-
-        mock_client = MagicMock()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            BoxNowService.cancel_shipment(
-                shipment, reason="admin status change"
-            )
-
-        # No API call attempted — nothing at BoxNow to cancel.
-        mock_client.return_value.cancel_parcel.assert_not_called()
-
-        shipment.refresh_from_db()
-        assert shipment.parcel_state == BoxNowParcelState.CANCELED
-        assert shipment.cancel_requested_at is not None
-        cancellations = (shipment.metadata or {}).get("cancellations") or []
-        assert len(cancellations) == 1
-        assert cancellations[0]["reason"] == "admin status change"
-        assert "no parcel_id" in cancellations[0]["note"]
-
-    def test_a_repeat_cancel_of_a_never_sent_shipment_changes_nothing(self):
-        """BoxNow: "Canceling a canceled parcel has no effect" (API Manual
-        v7.2, §3.7, p. 15). A shipment BoxNow never received is canceled
-        the same way: the second cancel kept moving ``cancel_requested_at``
-        and logged the cancellation twice (#599)."""
-        shipment = BoxNowShipmentFactory(
-            parcel_id=None,
-            delivery_request_id=None,
-            parcel_state=BoxNowParcelState.PENDING_CREATION,
-        )
-        with patch("shipping_boxnow.services.BoxNowClient", MagicMock()):
-            BoxNowService.cancel_shipment(shipment, reason="first")
-        shipment.refresh_from_db()
-        canceled_at = shipment.cancel_requested_at
-        metadata = shipment.metadata
-
-        mock_client = MagicMock()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            BoxNowService.cancel_shipment(shipment, reason="second")
-
-        mock_client.assert_not_called()
-        shipment.refresh_from_db()
-        assert shipment.parcel_state == BoxNowParcelState.CANCELED
-        assert shipment.cancel_requested_at == canceled_at
-        assert shipment.metadata == metadata
-        assert len(shipment.metadata["cancellations"]) == 1
-
-    def test_cancel_new_without_parcel_id_marks_local(self):
-        """Defence-in-depth: a (theoretically impossible) NEW state
-        with ``parcel_id=None`` — would happen if Phase 3 of
-        ``create_shipment_for_order`` crashed between the API success
-        and the local persist. We still short-circuit to a local cancel
-        because there is no carrier-side parcel to address."""
-        shipment = BoxNowShipmentFactory(
-            parcel_id=None,
-            delivery_request_id=None,
-            parcel_state=BoxNowParcelState.NEW,
-        )
-
-        mock_client = MagicMock()
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            BoxNowService.cancel_shipment(shipment, reason="manual cleanup")
-
-        mock_client.return_value.cancel_parcel.assert_not_called()
-        shipment.refresh_from_db()
-        assert shipment.parcel_state == BoxNowParcelState.CANCELED
-
-
-@pytest.mark.django_db
-class TestCanCancelShipment:
-    """The one local rule ``cancel_shipment`` applies before it calls
-    BoxNow and the order's ``canBeCanceled`` reads."""
-
-    @pytest.mark.parametrize(
-        ("parcel_state", "expected"),
-        [
-            (BoxNowParcelState.NEW, True),
-            (BoxNowParcelState.CANCELED, True),
-            (BoxNowParcelState.IN_DEPOT, False),
-            (BoxNowParcelState.FINAL_DESTINATION, False),
-            (BoxNowParcelState.ACCEPTED_TO_LOCKER, False),
-            (BoxNowParcelState.DELIVERED, False),
-        ],
-    )
-    def test_follows_the_parcel_state(self, parcel_state, expected):
-        shipment = BoxNowShipmentFactory(
-            with_parcel=True, parcel_state=parcel_state
-        )
-
-        assert BoxNowService.can_cancel_shipment(shipment) is expected
-
-    def test_a_shipment_that_never_reached_boxnow_can_always_cancel(self):
-        shipment = BoxNowShipmentFactory(
-            parcel_id=None,
-            delivery_request_id=None,
-            parcel_state=BoxNowParcelState.PENDING_CREATION,
-        )
-
-        assert BoxNowService.can_cancel_shipment(shipment) is True
-
-    def test_the_carrier_adapter_answers_with_the_same_rule(self):
-        shipment = BoxNowShipmentFactory(
-            with_parcel=True, parcel_state=BoxNowParcelState.IN_DEPOT
-        )
-
-        assert get_provider("boxnow").can_cancel_shipment(shipment) is False
 
 
 # ---------------------------------------------------------------------------
@@ -828,8 +654,8 @@ class TestSyncLockers:
             api_destinations
         )
 
-        with patch("shipping_boxnow.services.BoxNowClient", mock_client):
-            stats = BoxNowService.sync_lockers()
+        with patch("shipping_boxnow.client.BoxNowClient", mock_client):
+            stats = BoxNowLockers.sync_lockers()
 
         assert BoxNowLocker.objects.filter(
             external_id="a", is_active=True
@@ -873,7 +699,7 @@ class TestCodPaidOnDelivery:
 
         order_paid.connect(_listener, dispatch_uid="test.boxnow_cod_paid")
         try:
-            BoxNowService.apply_webhook_event(
+            BoxNowTracking.apply_webhook_event(
                 _build_envelope(parcel_id=shipment.parcel_id, event="delivered")
             )
         finally:
@@ -895,7 +721,7 @@ class TestCodPaidOnDelivery:
             order=order, with_parcel=True, payment_mode="prepaid"
         )
 
-        BoxNowService.apply_webhook_event(
+        BoxNowTracking.apply_webhook_event(
             _build_envelope(parcel_id=shipment.parcel_id, event="delivered")
         )
 
@@ -919,7 +745,7 @@ class TestCodPaidOnDelivery:
 
         order_paid.connect(_listener, dispatch_uid="test.boxnow_no_refire")
         try:
-            BoxNowService.apply_webhook_event(
+            BoxNowTracking.apply_webhook_event(
                 _build_envelope(parcel_id=shipment.parcel_id, event="delivered")
             )
         finally:
@@ -967,10 +793,10 @@ class TestEmptyStoreFieldsTurnBoxNowOff:
         client = _mock_client_create_ok()
 
         with (
-            patch("shipping_boxnow.services.BoxNowClient", client),
+            patch("shipping_boxnow.client.BoxNowClient", client),
             pytest.raises(BoxNowConfigError, match=field),
         ):
-            BoxNowService.create_shipment_for_order(order)
+            BoxNowShipmentCreation.create_shipment_for_order(order)
 
         client.return_value.create_delivery_request.assert_not_called()
         shipment = order.boxnow_shipment
@@ -986,8 +812,8 @@ class TestEmptyStoreFieldsTurnBoxNowOff:
         order = _paid_order_with_shipment()
         client = _mock_client_create_ok()
 
-        with patch("shipping_boxnow.services.BoxNowClient", client):
-            BoxNowService.create_shipment_for_order(order)
+        with patch("shipping_boxnow.client.BoxNowClient", client):
+            BoxNowShipmentCreation.create_shipment_for_order(order)
 
         origin = client.return_value.create_delivery_request.call_args.args[0][
             "origin"
@@ -1004,8 +830,8 @@ class TestEmptyStoreFieldsTurnBoxNowOff:
         client = _mock_client_create_ok()
 
         assert is_configured()
-        with patch("shipping_boxnow.services.BoxNowClient", client):
-            BoxNowService.create_shipment_for_order(order)
+        with patch("shipping_boxnow.client.BoxNowClient", client):
+            BoxNowShipmentCreation.create_shipment_for_order(order)
 
         origin = client.return_value.create_delivery_request.call_args.args[0][
             "origin"
@@ -1017,58 +843,3 @@ class TestEmptyStoreFieldsTurnBoxNowOff:
 # ---------------------------------------------------------------------------
 # Reissue after a cancelled parcel
 # ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-class TestReissueACancelledParcel:
-    def test_a_cancelled_parcel_is_replaced_by_a_new_one(
-        self, boxnow_configured_tenant
-    ):
-        order = OrderFactory(
-            status=OrderStatus.PROCESSING,
-            payment_status=PaymentStatus.COMPLETED,
-        )
-        shipment = BoxNowShipmentFactory(
-            order=order,
-            with_parcel=True,
-            locker_external_id="4",
-            parcel_state=BoxNowParcelState.CANCELED,
-        )
-        old_request, old_parcel = (
-            shipment.delivery_request_id,
-            shipment.parcel_id,
-        )
-        client = _mock_client_create_ok()
-
-        # Without the reset the creation returns the dead parcel.
-        with patch("shipping_boxnow.services.BoxNowClient", client):
-            BoxNowService.create_shipment_for_order(order)
-        client.return_value.create_delivery_request.assert_not_called()
-
-        BoxNowService.reset_shipment_for_reissue(shipment)
-        with patch("shipping_boxnow.services.BoxNowClient", client):
-            BoxNowService.create_shipment_for_order(order)
-
-        shipment.refresh_from_db()
-        assert shipment.delivery_request_id == "42224"
-        assert shipment.parcel_id == "9219709201"
-        assert shipment.parcel_state == BoxNowParcelState.NEW
-        assert shipment.cancel_requested_at is None
-        assert shipment.metadata["previous_parcels"][0] == {
-            "delivery_request_id": old_request,
-            "parcel_id": old_parcel,
-            "cancelled_at": None,
-        }
-
-    @pytest.mark.parametrize(
-        "state", [BoxNowParcelState.NEW, BoxNowParcelState.DELIVERED]
-    )
-    def test_only_a_cancelled_parcel_can_be_reset(self, state):
-        shipment = BoxNowShipmentFactory(with_parcel=True, parcel_state=state)
-
-        with pytest.raises(BoxNowAPIError):
-            BoxNowService.reset_shipment_for_reissue(shipment)
-
-        shipment.refresh_from_db()
-        assert shipment.parcel_id
-        assert shipment.parcel_state == state

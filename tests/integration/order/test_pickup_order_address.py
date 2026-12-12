@@ -65,7 +65,9 @@ HOME = {
 def locker_checkout():
     """A cart, a BOX NOW rate and locker 4 in its country, and the pay way
     a locker takes."""
-    with patch("shipping_boxnow.services.is_configured", return_value=True):
+    with patch(
+        "shipping_boxnow.services.common.is_configured", return_value=True
+    ):
         ShippingProvider.objects.filter(code="boxnow").update(is_active=True)
         checkout = _checkout()
         enable_rate(
@@ -468,7 +470,7 @@ def resync(locker_checkout):
         _destination("4", locker_checkout.country.alpha_2)
     ]
     with (
-        patch("shipping_boxnow.services.BoxNowClient", client),
+        patch("shipping_boxnow.client.BoxNowClient", client),
         patch("django.core.cache.cache", private_cache()),
     ):
         yield client.return_value.list_destinations

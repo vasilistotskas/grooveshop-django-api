@@ -27,7 +27,9 @@ from shipping_boxnow.models import (
     BoxNowParcelEvent,
     BoxNowShipment,
 )
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.cancellation import BoxNowCancellation
+from shipping_boxnow.services.labels import BoxNowLabels
+from shipping_boxnow.services.lockers import BoxNowLockers
 from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
@@ -343,11 +345,11 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
         skipped = 0
 
         for shipment in queryset:
-            if not BoxNowService.can_cancel_shipment(shipment):
+            if not BoxNowCancellation.can_cancel_shipment(shipment):
                 skipped += 1
                 continue
             try:
-                BoxNowService.cancel_shipment(
+                BoxNowCancellation.cancel_shipment(
                     shipment, reason="admin bulk cancel"
                 )
                 success_count += 1
@@ -393,7 +395,7 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
 
         for shipment in queryset.exclude(parcel_id__isnull=True):
             try:
-                BoxNowService.fetch_label_bytes(shipment)
+                BoxNowLabels.fetch_label_bytes(shipment)
                 success_count += 1
             except Exception as exc:
                 logger.exception(
@@ -436,10 +438,10 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
 
         Saves the warehouse team N round-trips when batching pickups —
         select the day's shipments, click the action, get one zip with
-        all the labels. ``BoxNowService.fetch_labels_zip`` builds it and
+        all the labels. ``BoxNowLabels.fetch_labels_zip`` builds it and
         leaves out a shipment that has no parcel yet.
         """
-        archive, failures = BoxNowService.fetch_labels_zip(queryset)
+        archive, failures = BoxNowLabels.fetch_labels_zip(queryset)
 
         if not archive and not failures:
             messages.warning(
@@ -484,7 +486,7 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
     def download_voucher_action(self, request, object_id):
         """Stream the BoxNow voucher PDF for a single shipment.
 
-        Calls ``BoxNowService.fetch_label_bytes`` (which hits BoxNow's
+        Calls ``BoxNowLabels.fetch_label_bytes`` (which hits BoxNow's
         ``/api/v1/parcels/{id}/label.pdf`` and caches for an hour) and
         returns the bytes inline so the operator can preview-then-print
         from any modern browser. The ``attachment`` Content-Disposition
@@ -524,7 +526,7 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
             )
 
         try:
-            pdf_bytes = BoxNowService.fetch_label_bytes(shipment)
+            pdf_bytes = BoxNowLabels.fetch_label_bytes(shipment)
         except Exception as exc:
             logger.exception(
                 "Admin download_voucher_action failed for shipment %s",
@@ -542,7 +544,7 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
                 )
             )
 
-        filename = BoxNowService.label_filename(shipment)
+        filename = BoxNowLabels.label_filename(shipment)
         response = HttpResponse(pdf_bytes, content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         response["Content-Length"] = str(len(pdf_bytes))
@@ -625,7 +627,7 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
         # one is created.
         if reissue:
             try:
-                BoxNowService.reset_shipment_for_reissue(shipment)
+                BoxNowCancellation.reset_shipment_for_reissue(shipment)
             except Exception as exc:
                 messages.error(
                     request,
@@ -672,7 +674,7 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
                 )
             )
 
-        if not BoxNowService.can_cancel_shipment(shipment):
+        if not BoxNowCancellation.can_cancel_shipment(shipment):
             messages.warning(
                 request,
                 _(
@@ -692,7 +694,7 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
             )
 
         try:
-            BoxNowService.cancel_shipment(shipment, reason="admin cancel")
+            BoxNowCancellation.cancel_shipment(shipment, reason="admin cancel")
             messages.success(
                 request,
                 _("Parcel %(parcel_id)s canceled successfully.")
@@ -809,7 +811,7 @@ class BoxNowLockerAdmin(BaseModelAdmin):
         """Fetch and upsert every active APM location from BoxNow's
         destination API — the whole set, never a selection."""
         try:
-            result = BoxNowService.sync_lockers()
+            result = BoxNowLockers.sync_lockers()
             messages.success(
                 request,
                 _(

@@ -23,12 +23,12 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import PaymentTransaction, PendingPaymentFee
 from order.models.viva_webhook_event import VivaWebhookEvent
-from order.payments.payment import VivaWalletPaymentProvider
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_fees import (
     record_stripe_charge_fee,
     record_stripe_fee_for_intent,
 )
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.webhooks.stripe import handle_stripe_charge_fee
 from order.webhooks.viva import (
     VIVA_TRANSACTION_PRICE_CALCULATED,
@@ -47,7 +47,7 @@ class TestRecordFee:
     def test_the_provider_figure_lands_on_its_row(self):
         row = PaymentTransactionFactory(provider_reference="pi_fee_1")
 
-        PaymentLedger.record_fee(
+        LedgerEntries.record_fee(
             provider="stripe",
             reference="pi_fee_1",
             fee=Money(D("1.75"), "EUR"),
@@ -68,7 +68,7 @@ class TestRecordFee:
     def test_a_later_figure_replaces_the_earlier_one(self):
         row = PaymentTransactionFactory(provider_reference="pi_fee_2")
         for fee in ("1.75", "1.80"):
-            PaymentLedger.record_fee(
+            LedgerEntries.record_fee(
                 provider="stripe",
                 reference="pi_fee_2",
                 fee=Money(D(fee), "EUR"),
@@ -81,7 +81,7 @@ class TestRecordFee:
     def test_a_fee_for_a_payment_the_ledger_lacks_waits_for_it(self):
         order = OrderFactory(num_order_items=0)
 
-        result = PaymentLedger.record_fee(
+        result = LedgerEntries.record_fee(
             provider="stripe",
             reference="pi_early",
             fee=Money(D("1.00"), "EUR"),
@@ -90,7 +90,7 @@ class TestRecordFee:
 
         assert result is None
         assert PendingPaymentFee.objects.get().fee == Money(D("1.00"), "EUR")
-        row, created = PaymentLedger.record_charge(
+        row, created = LedgerEntries.record_charge(
             order,
             amount=Money(D("50.00"), "EUR"),
             provider="stripe",
@@ -105,7 +105,7 @@ class TestRecordFee:
     def test_a_waiting_fee_is_replaced_by_a_later_figure(self):
         order = OrderFactory(num_order_items=0)
         for fee in ("1.00", "1.20"):
-            PaymentLedger.record_fee(
+            LedgerEntries.record_fee(
                 provider="stripe",
                 reference="pi_early_2",
                 fee=Money(D(fee), "EUR"),
@@ -113,7 +113,7 @@ class TestRecordFee:
             )
 
         assert PendingPaymentFee.objects.count() == 1
-        row, _created = PaymentLedger.record_charge(
+        row, _created = LedgerEntries.record_charge(
             order,
             amount=Money(D("50.00"), "EUR"),
             provider="stripe",
@@ -124,14 +124,14 @@ class TestRecordFee:
 
     def test_a_waiting_fee_in_another_currency_is_dropped_not_converted(self):
         order = OrderFactory(num_order_items=0)
-        PaymentLedger.record_fee(
+        LedgerEntries.record_fee(
             provider="stripe",
             reference="pi_early_usd",
             fee=Money(D("1.00"), "USD"),
             source=PaymentFeeSource.STRIPE_BALANCE_TRANSACTION,
         )
 
-        row, _created = PaymentLedger.record_charge(
+        row, _created = LedgerEntries.record_charge(
             order,
             amount=Money(D("50.00"), "EUR"),
             provider="stripe",
@@ -144,14 +144,14 @@ class TestRecordFee:
 
     def test_a_waiting_fee_is_for_its_own_provider_only(self):
         order = OrderFactory(num_order_items=0)
-        PaymentLedger.record_fee(
+        LedgerEntries.record_fee(
             provider="viva_wallet",
             reference="shared_ref",
             fee=Money(D("1.00"), "EUR"),
             source=PaymentFeeSource.VIVA_TRANSACTION_PRICE,
         )
 
-        row, _created = PaymentLedger.record_charge(
+        row, _created = LedgerEntries.record_charge(
             order,
             amount=Money(D("50.00"), "EUR"),
             provider="stripe",
@@ -165,7 +165,7 @@ class TestRecordFee:
     def test_a_fee_in_another_currency_is_not_recorded(self):
         row = PaymentTransactionFactory(provider_reference="pi_fee_usd")
 
-        result = PaymentLedger.record_fee(
+        result = LedgerEntries.record_fee(
             provider="stripe",
             reference="pi_fee_usd",
             fee=Money(D("1.00"), "USD"),
@@ -180,7 +180,7 @@ class TestRecordFee:
         PaymentTransactionFactory(provider_reference="pi_fee_neg")
 
         with pytest.raises(ValueError, match="never negative"):
-            PaymentLedger.record_fee(
+            LedgerEntries.record_fee(
                 provider="stripe",
                 reference="pi_fee_neg",
                 fee=Money(D("-1.00"), "EUR"),
@@ -539,7 +539,7 @@ class TestStripeFee:
 
     def test_a_payment_that_already_has_its_fee_is_not_read_again(self):
         PaymentTransactionFactory(provider_reference="pi_stripe_fee")
-        PaymentLedger.record_fee(
+        LedgerEntries.record_fee(
             provider="stripe",
             reference="pi_stripe_fee",
             fee=Money(D("1.75"), "EUR"),

@@ -11,7 +11,7 @@ order_shipped = Signal()
 order_delivered = Signal()
 order_completed = Signal()
 # Dispatched once per REFUND row recorded on the payment ledger
-# (``PaymentLedger.record_refund``), after ``order.payment_status`` was
+# (``LedgerEntries.record_refund``), after ``order.payment_status`` was
 # derived from it. Keyword arguments:
 #
 # * ``amount`` (``Money``, always present): what THIS refund paid back.
@@ -38,7 +38,7 @@ order_refunded = Signal()
 # settlement document, the reversal of the points it earned) act then.
 order_stored_value_returned = Signal()
 # Dispatched once per CHARGEBACK row recorded on the payment ledger
-# (``PaymentLedger.record_chargeback``): a lost dispute took ``amount``
+# (``LedgerEntries.record_chargeback``): a lost dispute took ``amount``
 # (``Money``) back. Deliberately not ``order_refunded``: nothing was paid
 # back to the customer, so no refund email, Meta event or gift-card
 # release follows. ``chargeback`` is the ledger row.

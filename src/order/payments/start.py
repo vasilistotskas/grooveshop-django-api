@@ -36,14 +36,13 @@ from order.exceptions import (
 )
 from order.models.order import Order
 from order.payments import payment_hold
-from order.payments.payment import (
+from order.payments.payment import get_payment_provider, provider_supports
+from order.payments.payment_binding import PaymentPurpose
+from order.payments.provider import (
     LiveCheckoutSession,
     OpenPayment,
     PaymentProvider,
-    get_payment_provider,
-    provider_supports,
 )
-from order.payments.payment_binding import PaymentPurpose
 from pay_way.services import PayWayService
 
 logger = logging.getLogger(__name__)

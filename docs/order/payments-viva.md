@@ -139,7 +139,7 @@ wait for that. Nothing is read from the unauthenticated body except
    capture (a refund, a negative amount). The 1796 that follows books its charge under the ledger's
    spelling of the id, so a `ParentId` in other letters is one CHARGE. A 2054
    passes the sale it has already read, so the sale is retrieved once.
-3. `PaymentLedger.record_refund` keys the REFUND row on the refund
+3. `LedgerEntries.record_refund` keys the REFUND row on the refund
    transaction id. A refund already there is skipped: Viva notifies every
    refund, including the one `refund_order` has just made, and redelivers
    events. This is the unique constraint doing the work, behind
@@ -156,7 +156,7 @@ wait for that. Nothing is read from the unauthenticated body except
    `Order.status` is not touched, with one exception for an order still
    `PENDING` (never confirmed), which no sweep selects once its payment is
    settled. A refund that leaves it holding none of the customer's money
-   (`PaymentLedger.held` at zero; a gift card or points it also paid with
+   (`Overcharge.held` at zero; a gift card or points it also paid with
    go back with the cancel) cancels it (`cancel_order(refund_payment=False)`,
    stock released). One that leaves part held flags it for the store
    (`PaymentReviewService.flag_payment_mismatch`: what is held against what the

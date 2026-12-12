@@ -23,6 +23,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
@@ -156,7 +157,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
 
         with (
             patch.object(
-                PaymentLedger,
+                LedgerEntries,
                 "record_cod_collection",
                 side_effect=DatabaseError("insert failed"),
             ),
@@ -182,7 +183,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
         shipment = self._acs_shipment()
         with (
             patch.object(
-                PaymentLedger,
+                LedgerEntries,
                 "record_cod_collection",
                 side_effect=DatabaseError("insert failed"),
             ),
@@ -207,7 +208,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
 
         with (
             patch.object(
-                PaymentLedger,
+                LedgerEntries,
                 "record_cod_collection",
                 side_effect=DatabaseError("insert failed"),
             ),

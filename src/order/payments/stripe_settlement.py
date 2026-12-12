@@ -26,13 +26,11 @@ from order.payments import payment_hold
 from order.payments.cart_clear import (
     lock_cart_for_order_id,
 )
-from order.payments.payment import (
-    StripePaymentProvider,
-    money_from_minor_units,
-)
 from order.payments.payment_poll import PaymentPollService
 from order.payments.payment_review import PaymentReviewService
+from order.payments.provider import money_from_minor_units
 from order.payments.service import PaymentSettlementService
+from order.payments.stripe_provider import StripePaymentProvider
 
 logger = logging.getLogger(__name__)
 

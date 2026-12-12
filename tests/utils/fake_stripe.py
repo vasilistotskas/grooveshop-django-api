@@ -53,13 +53,16 @@ def fake_stripe():
     stripe = FakeStripe()
     with (
         patch(
-            "order.payments.payment.stripe.PaymentIntent.create", stripe.create
+            "order.payments.stripe_provider.stripe.PaymentIntent.create",
+            stripe.create,
         ),
         patch(
-            "order.payments.payment.stripe.PaymentIntent.retrieve",
+            "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
             stripe.retrieve,
         ),
-        patch("order.payments.payment.PaymentIntent.sync_from_stripe_data"),
+        patch(
+            "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
+        ),
         patch(
             "tenant.credentials.stripe_credentials",
             return_value={

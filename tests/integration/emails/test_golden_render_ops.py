@@ -281,7 +281,7 @@ class TestPaymentAlerts:
         assert_sent("ops_payment_mismatch", language)
 
     def test_overcharged(self, language):
-        # ``PaymentLedger.sync_overcharge`` raises it; its own tests cover
+        # ``Overcharge.sync_overcharge`` raises it; its own tests cover
         # when (``test_overcharge.py``).
         send_email(
             "ops.overcharged",

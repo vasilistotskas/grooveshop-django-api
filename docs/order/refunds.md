@@ -22,7 +22,7 @@ of §7.2, in [`refund-execution.md`](refund-execution.md).
   path makes; they are already on the ledger and add nothing.
 
 Every path ends in `RefundService.book_refund`, which writes the row through
-`PaymentLedger.record_refund` ([§7.3](payment-ledger.md)),
+`LedgerEntries.record_refund` ([§7.3](payment-ledger.md)),
 so there is one rule for REFUNDED versus PARTIALLY_REFUNDED, and one
 `order_refunded.send` per REFUND row recorded → `handle_order_refunded` → email +
 WS notification + Meta Refund event (a share that goes back onto gift cards and
@@ -63,7 +63,7 @@ in one transaction under the order lock, credits the cards
 restores the points (`LoyaltyService.restore_spent_points`), settles the
 attempt, derives `payment_status` and sends `order_stored_value_returned`. What
 is still owed is read from the gift-card and points ledgers
-(`PaymentLedger.stored_value` → `StoredValue`: REDEEM less REFUND_CREDIT per
+(`StoredValues.stored_value` → `StoredValue`: REDEEM less REFUND_CREDIT per
 card, spent less restored points, the order's loyalty discount in proportion to
 the points not restored), never from a counter, and under the cards' and the
 user's row locks, so a cancel and a refund (or two refunds) that race return
@@ -201,7 +201,7 @@ claim wait too (`credit_allocation.undecided`, `_waiting_error`).
 
 **A duplicate payment is never taken out of the lines**: they are goods the
 customer sent back, owed as credit at their own rates in full, so the claim's
-`goods_claimed` equals its amount, it leaves `PaymentLedger.refundable_excess`
+`goods_claimed` equals its amount, it leaves `Overcharge.refundable_excess`
 where it was, and the duplicate payment stays refundable as a bare amount
 afterwards (the lines refund does not wait for a PENDING claim that holds
 excess either, since it would take none).

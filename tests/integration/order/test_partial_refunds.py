@@ -25,6 +25,7 @@ from order.exceptions import PaymentError
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models.history import OrderHistory
 from order.models.order import Order
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.service import PaymentSettlementService
 from order.refunds.service import RefundService
@@ -195,11 +196,11 @@ class TestIdempotency:
         under the SAME key, and Stripe answers with the refund it already
         made instead of making another."""
         order = _order("100.00")
-        real_record = PaymentLedger.record_refund
+        real_record = LedgerEntries.record_refund
 
         with FakeStripeRefunds() as stripe_api:
             with mock.patch.object(
-                PaymentLedger, "record_refund", side_effect=RuntimeError("db")
+                LedgerEntries, "record_refund", side_effect=RuntimeError("db")
             ):
                 with pytest.raises(RuntimeError):
                     RefundService.refund_order(order, amount=_eur("40.00"))
@@ -207,7 +208,7 @@ class TestIdempotency:
             assert len(stripe_api.created) == 1
 
             with mock.patch.object(
-                PaymentLedger, "record_refund", side_effect=real_record
+                LedgerEntries, "record_refund", side_effect=real_record
             ):
                 result = RefundService.refund_order(order, amount=_eur("40.00"))
 
@@ -232,7 +233,7 @@ class TestIdempotency:
 
         with FakeStripeRefunds() as stripe_api:
             with mock.patch.object(
-                PaymentLedger, "record_refund", side_effect=RuntimeError("db")
+                LedgerEntries, "record_refund", side_effect=RuntimeError("db")
             ):
                 with pytest.raises(RuntimeError):
                     RefundService.refund_order(order, amount=_eur("40.00"))
@@ -458,11 +459,11 @@ class TestACaptureTheLedgerNeverRecorded:
         with (
             FakeStripeRefunds() as stripe_api,
             mock.patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=intent,
             ) as retrieve,
             mock.patch(
-                "order.payments.payment.PaymentIntent.sync_from_stripe_data"
+                "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
             ),
         ):
             first = RefundService.refund_order(order, amount=_eur("20.00"))
@@ -492,11 +493,11 @@ class TestACaptureTheLedgerNeverRecorded:
         with (
             FakeStripeRefunds() as stripe_api,
             mock.patch(
-                "order.payments.payment.stripe.PaymentIntent.retrieve",
+                "order.payments.stripe_provider.stripe.PaymentIntent.retrieve",
                 return_value=intent,
             ),
             mock.patch(
-                "order.payments.payment.PaymentIntent.sync_from_stripe_data"
+                "order.payments.stripe_provider.PaymentIntent.sync_from_stripe_data"
             ),
         ):
             result = RefundService.refund_order(order)

@@ -17,7 +17,7 @@ import pytest
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.models import PaymentTransaction
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.ledger_entries import LedgerEntries
 from order.refunds.service import RefundService
 from order.reporting.turnover import Bucket, figures
 from tests.integration.order.test_mydata_lifecycle import _eur, _order
@@ -69,7 +69,7 @@ def _months() -> list:
 
 def _duplicate(order, amount):
     """A second payment of *amount* for *order*: a duplicate."""
-    charge, _ = PaymentLedger.record_charge(
+    charge, _ = LedgerEntries.record_charge(
         order, amount=_eur(amount), provider="stripe", reference="pi_dup"
     )
     return charge

@@ -8,8 +8,8 @@ from stripe._error import (
     APIError,
 )
 
-from order.payments.payment import StripePaymentProvider
 from order.payments.payment_binding import PaymentPurpose
+from order.payments.stripe_provider import StripePaymentProvider
 
 #: What the gift-card purchase, ``process_payment``'s one caller, passes.
 GIFT_CARD_INTENT = {

@@ -32,7 +32,7 @@ from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold
-from order.payments.payment_ledger import PaymentLedger
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_poll import PaymentPollService
 from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_checkout_session
@@ -484,7 +484,7 @@ class TestCancelOfAnUnconfirmedOrder:
 
 def _book_charge(order, *, at):
     """The ledger's CHARGE row for *order*'s payment, booked at *at*."""
-    row, _ = PaymentLedger.record_charge(
+    row, _ = LedgerEntries.record_charge(
         order,
         amount=order.calculate_order_total_amount(),
         provider="stripe",

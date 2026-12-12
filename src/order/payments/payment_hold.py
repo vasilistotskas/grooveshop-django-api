@@ -35,10 +35,8 @@ from order.enum.status import (
     PaymentStatus,
 )
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
-from order.payments.payment import (
-    StripePaymentProvider,
-    VivaWalletPaymentProvider,
-)
+from order.payments.stripe_provider import StripePaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from pay_way.enum.settlement import PaySettlement
 from scheduler.models import PeriodicTask
 

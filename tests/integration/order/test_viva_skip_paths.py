@@ -30,7 +30,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.viva_webhook_event import VivaWebhookEvent
-from order.payments.payment import alpha_currency
+from order.payments.provider import alpha_currency
 from order.payments.viva_settlement import handle_payment_created
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement

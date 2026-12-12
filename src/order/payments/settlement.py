@@ -15,10 +15,8 @@ from collections.abc import Callable
 from order.enum.landed_payment import LandedPayment
 from order.models.order import Order
 from order.payments import stripe_settlement, viva_settlement
-from order.payments.payment import (
-    StripePaymentProvider,
-    VivaWalletPaymentProvider,
-)
+from order.payments.stripe_provider import StripePaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 
 #: Each provider's settlement of a payment read back from it. One with no
 #: entry has no payment a webhook settles.

@@ -107,7 +107,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
 
     def overcharged(self) -> Self:
         """Orders the customer paid more than once (``overcharged_at``,
-        kept by ``PaymentLedger.sync_overcharge``): the worklist for
+        kept by ``Overcharge.sync_overcharge``): the worklist for
         refunding the excess, and the filter behind it."""
         return self.filter(overcharged_at__isnull=False)
 

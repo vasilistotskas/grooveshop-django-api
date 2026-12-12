@@ -29,7 +29,7 @@ from order.exceptions import (
 )
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.payments.payment import LiveCheckoutSession
+from order.payments.provider import LiveCheckoutSession
 from order.payments.start import HostedCheckout, PaymentStartService
 from pay_way.factories import PayWayFactory
 from user.factories.account import UserAccountFactory

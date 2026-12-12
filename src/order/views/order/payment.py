@@ -35,11 +35,9 @@ from order.exceptions import (
 )
 from order.models.order import Order
 from order.payments import settlement
-from order.payments.payment import (
-    VivaWalletPaymentProvider,
-)
 from order.payments.payment_poll import PaymentPollService
 from order.payments.start import PaymentStartService
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.serializers.order_actions import (
     VivaReturnGiftCardPurchaseResponseSerializer,
     VivaReturnOrderResponseSerializer,

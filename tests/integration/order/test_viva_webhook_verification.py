@@ -34,7 +34,7 @@ from order.models.history import OrderHistory
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold
-from order.payments.payment import VivaWalletPaymentProvider
+from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.payments.viva_settlement import handle_payment_created
 from order.refunds.service import RefundService
 from order.signals import order_refunded

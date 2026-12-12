@@ -36,7 +36,7 @@ from order.payments.cart_clear import (
     clear_locked_cart_for_order,
     lock_cart_for_order_id,
 )
-from order.payments.payment import StripePaymentProvider
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_binding import (
     SUBJECT_KEY,
     PaymentPurpose,
@@ -45,9 +45,9 @@ from order.payments.payment_binding import (
 from order.payments.payment_events import publish_payment_status
 from order.payments.payment_ledger import (
     PAYMENT_AMOUNT_TOLERANCE,
-    PaymentLedger,
 )
 from order.payments.payment_review import PaymentReviewService
+from order.payments.stripe_provider import StripePaymentProvider
 from shipping.interfaces import order_detail_prefetches
 from shipping.services import ShippingService
 
@@ -206,7 +206,7 @@ class PaymentSettlementService:
             return SettleResult.MISMATCH
 
         if captured is not None:
-            PaymentLedger.record_charge(
+            LedgerEntries.record_charge(
                 order,
                 amount=captured,
                 provider=provider_code,

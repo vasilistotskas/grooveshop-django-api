@@ -37,11 +37,12 @@ Upgrade = Callable[[Settings], Settings]
 
 @dataclass(frozen=True)
 class SchemaUpgrade:
-    """An upgrade that reads its block's CURRENT definition, the catalogue's
-    schema and presets: what it may write is what that block allows now, as
-    the storefront's upgrade reads its own list and preset as they are now."""
+    """An upgrade that reads its block's CURRENT definition (its presets) and
+    the catalogue (the icons it offers): what it may write is what the
+    catalogue offers now, as the storefront's upgrade reads its own list and
+    preset as they are now."""
 
-    run: Callable[[Settings, BlockDefinition], Settings]
+    run: Callable[[Settings, BlockDefinition, Catalogue], Settings]
 
 
 #: What the first product rails called their orderings, and what each sorted by.
@@ -237,18 +238,17 @@ def _hero_slide(settings: Settings) -> Settings:
     return kept
 
 
-def _icon_names(schema: dict[str, Any]) -> list[str]:
-    """The icons a block's ``icon`` setting takes: the enum of the schema the
-    catalogue states for it (the storefront's ``BUILDER_ICONS``)."""
-    icon = (schema.get("properties") or {}).get("icon") or {}
-    names = icon.get("enum")
-    if not isinstance(names, list):
-        raise NoUpgradePath("the block's icon setting lists no icons")
-    return [name for name in names if isinstance(name, str)]
+def _icon_names(catalogue: Catalogue) -> list[str]:
+    """The icons the builder offers: the catalogue's ``icons`` (the
+    storefront's ``BUILDER_ICONS``), whatever icon setting a block has now: a
+    block may have left it since (``footer_column``)."""
+    if not catalogue.icons:
+        raise NoUpgradePath("the catalogue lists no icons")
+    return [icon.name for icon in catalogue.icons]
 
 
 def _icon_onto_list(
-    settings: Settings, definition: BlockDefinition
+    settings: Settings, definition: BlockDefinition, catalogue: Catalogue
 ) -> Settings:
     """An icon setting was free text and takes one of a list now: a saved name
     is written as its entry (``i-lucide:shield`` is ``i-lucide-shield``, which
@@ -260,7 +260,7 @@ def _icon_onto_list(
     listed = next(
         (
             name
-            for name in _icon_names(definition.schema)
+            for name in _icon_names(catalogue)
             if name in (icon, icon.replace(":", "-", 1))
         ),
         None,
@@ -292,9 +292,11 @@ def _keeping_a_mark(step: Upgrade | SchemaUpgrade) -> SchemaUpgrade:
     still passes its block's rule. A node that had no mark before the step is
     left as it is. The storefront's ``keepingAMark``."""
 
-    def upgrade(settings: Settings, definition: BlockDefinition) -> Settings:
+    def upgrade(
+        settings: Settings, definition: BlockDefinition, catalogue: Catalogue
+    ) -> Settings:
         upgraded = (
-            step.run(settings, definition)
+            step.run(settings, definition, catalogue)
             if isinstance(step, SchemaUpgrade)
             else step(settings)
         )
@@ -620,10 +622,13 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
 
 
 def upgrade_node(
-    node: dict[str, Any], definition: BlockDefinition, node_id: str
+    node: dict[str, Any],
+    definition: BlockDefinition,
+    node_id: str,
+    catalogue: Catalogue,
 ) -> dict[str, Any]:
     """*node*, whose id is *node_id*, at the current version of its block,
-    *definition*. A step that makes static parts derives their ids from
+    *definition*, in *catalogue*. A step that makes static parts derives their ids from
     *node_id*. Its older children are left to :func:`upgrade_document`, as the
     storefront's ``upgradeNode`` leaves them to the walk over the document."""
     current = definition.version
@@ -641,7 +646,10 @@ def upgrade_node(
         if isinstance(step, PartsUpgrade):
             body = step.run(body, node_id)
         elif isinstance(step, SchemaUpgrade):
-            body = {**body, "settings": step.run(body["settings"], definition)}
+            body = {
+                **body,
+                "settings": step.run(body["settings"], definition, catalogue),
+            }
         else:
             body = {**body, "settings": step(body["settings"])}
     return {**body, "type": f"{name}@{current}"}
@@ -689,13 +697,14 @@ def upgrade_translations(
     left out, since the setting falls back to that text anyway. A node left
     with no entry is left out. The storefront's ``upgradeNodeTranslations``,
     held to the same cases."""
-    upgraded = upgrade_node(node, definition, node_id)
+    upgraded = upgrade_node(node, definition, node_id, catalogue)
     if upgraded is node:
         return {node_id: translations}
     translated = upgrade_node(
         {**node, "settings": localised(node["settings"], translations)},
         definition,
         node_id,
+        catalogue,
     )
     entries = {
         node_id: _moved(
@@ -717,9 +726,14 @@ def upgrade_translations(
         # block's translatable settings are read at the block's current one.
         entries[child_id] = _moved(
             child_definition.translatable,
-            upgrade_node(child, child_definition, child_id)["settings"],
+            upgrade_node(child, child_definition, child_id, catalogue)[
+                "settings"
+            ],
             upgrade_node(
-                upgraded["blocks"][child_id], child_definition, child_id
+                upgraded["blocks"][child_id],
+                child_definition,
+                child_id,
+                catalogue,
             )["settings"],
             {},
         )
@@ -769,7 +783,9 @@ def upgrade_document(
             and int(match.group(2)) < definition.version
         ):
             before[node_id] = (node, definition)
-            node = holder[node_id] = upgrade_node(node, definition, node_id)
+            node = holder[node_id] = upgrade_node(
+                node, definition, node_id, catalogue
+            )
             moved[versioned] += 1
         blocks = node.get("blocks")
         if isinstance(blocks, dict):

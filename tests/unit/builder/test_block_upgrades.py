@@ -92,7 +92,9 @@ def id_of(case: dict[str, Any]) -> str:
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
 def test_a_node_upgrades_as_the_storefront_upgrades_it(case):
-    upgraded = upgrade_node(case["before"], block_of(case), id_of(case))
+    upgraded = upgrade_node(
+        case["before"], block_of(case), id_of(case), catalogue_of(case)
+    )
 
     assert upgraded == case["after"]
 
@@ -128,15 +130,17 @@ def test_a_language_reads_what_it_read_across_an_upgrade(case):
     part its upgrade made."""
     definition, node_id = block_of(case), id_of(case)
     node, translations = case["before"], case["translations"]
+    design = catalogue_of(case)
     moved = upgrade_translations(
-        node, node_id, definition, translations, catalogue_of(case)
+        node, node_id, definition, translations, design
     )
     read = upgrade_node(
         {**node, "settings": localised(node["settings"], translations)},
         definition,
         node_id,
+        design,
     )
-    upgraded = upgrade_node(node, definition, node_id)
+    upgraded = upgrade_node(node, definition, node_id, design)
     made = [
         child_id
         for child_id in upgraded.get("blocks") or {}
@@ -197,20 +201,19 @@ def test_every_upgrade_here_has_a_case():
 def test_a_node_at_its_current_version_is_left_alone():
     node = {"type": "offers_preview@2", "settings": {"offers": {"limit": 1}}}
 
-    assert (
-        upgrade_node(
-            node, catalogue(offers_preview=2).get("offers_preview"), "n"
-        )
-        is node
-    )
+    block = catalogue(offers_preview=2)
+
+    assert upgrade_node(node, block.get("offers_preview"), "n", block) is node
 
 
 def test_a_version_nothing_reaches_is_refused_rather_than_guessed_at():
     with pytest.raises(NoUpgradePath, match="no upgrade from about_content@1"):
+        block = catalogue(about_content=2)
         upgrade_node(
             {"type": "about_content@1", "settings": {}},
-            catalogue(about_content=2).get("about_content"),
+            block.get("about_content"),
             "n",
+            block,
         )
 
 
@@ -354,28 +357,32 @@ class TestOverlay:
         }
 
 
-def icon_block(
+def icon_upgrade(
+    node: dict[str, Any],
     *names: str,
-    name: str = "nav_link",
     version: int = 2,
     presets: list[dict[str, Any]] | None = None,
-):
-    """A block, at *version*, whose icon setting takes *names*, as the
-    catalogue states it, with the *presets* the catalogue gives it."""
-    return parse_catalogue(
+) -> dict[str, Any]:
+    """*node* upgraded to its block's *version* in a catalogue that offers the
+    icons *names* (its ``icons``, the storefront's ``BUILDER_ICONS``) and
+    gives the block the *presets*. The block states no icon setting: the
+    icons are the catalogue's, as in the storefront, whatever the block holds
+    now."""
+    name = node["type"].partition("@")[0]
+    offered = parse_catalogue(
         {
             "hash": "h",
-            "icons": default_icons(),
+            "icons": [
+                {"name": icon, "labels": {"el": icon, "en": icon}}
+                for icon in names
+            ],
             "blocks": [
                 {
                     "type": name,
                     "version": version,
                     "schema": {
                         "type": "object",
-                        "properties": {
-                            "label": {"type": "string"},
-                            "icon": {"type": "string", "enum": list(names)},
-                        },
+                        "properties": {"label": {"type": "string"}},
                     },
                     "translatable": [],
                     "linkRefs": [],
@@ -384,7 +391,8 @@ def icon_block(
                 }
             ],
         }
-    ).get(name)
+    )
+    return upgrade_node(node, offered.get(name), "n", offered)
 
 
 class TestIconOntoTheList:
@@ -408,9 +416,9 @@ class TestIconOntoTheList:
         ],
     )
     def test_a_saved_icon_is_written_as_its_entry(self, saved, entry):
-        block = icon_block("i-lucide-shield", "i-fa6-solid-shield")
-
-        upgraded = upgrade_node(self.node(icon=saved), block, "n")
+        upgraded = icon_upgrade(
+            self.node(icon=saved), "i-lucide-shield", "i-fa6-solid-shield"
+        )
 
         assert upgraded == {
             "type": "nav_link@2",
@@ -418,14 +426,14 @@ class TestIconOntoTheList:
         }
 
     def test_an_icon_the_list_does_not_hold_is_left_out(self):
-        upgraded = upgrade_node(
-            self.node(icon="i-lucide-star"), icon_block("i-lucide-shield"), "n"
+        upgraded = icon_upgrade(
+            self.node(icon="i-lucide-star"), "i-lucide-shield"
         )
 
         assert upgraded["settings"] == {"label": "Βοήθεια"}
 
     def test_a_node_without_an_icon_is_only_renumbered(self):
-        upgraded = upgrade_node(self.node(), icon_block("i-lucide-shield"), "n")
+        upgraded = icon_upgrade(self.node(), "i-lucide-shield")
 
         assert upgraded == {
             "type": "nav_link@2",
@@ -433,19 +441,17 @@ class TestIconOntoTheList:
         }
 
     def test_an_icon_added_to_the_list_later_is_kept(self):
-        block = icon_block("i-lucide-shield", "i-lucide-star")
-
-        upgraded = upgrade_node(self.node(icon="i-lucide-star"), block, "n")
+        upgraded = icon_upgrade(
+            self.node(icon="i-lucide-star"), "i-lucide-shield", "i-lucide-star"
+        )
 
         assert upgraded["settings"]["icon"] == "i-lucide-star"
 
     def test_a_catalogue_that_lists_no_icons_is_refused_rather_than_guessed_at(
         self,
     ):
-        block = catalogue(nav_link=2).get("nav_link")
-
         with pytest.raises(NoUpgradePath, match="lists no icons"):
-            upgrade_node(self.node(icon="i-lucide-shield"), block, "n")
+            icon_upgrade(self.node(icon="i-lucide-shield"))
 
     @pytest.mark.parametrize(
         "name",
@@ -527,16 +533,16 @@ class TestNavLinkOntoTheOneLink:
     def test_a_node_upgrades_as_the_storefront_upgrades_it(
         self, before, version, after
     ):
-        block = icon_block("i-heroicons-chat", version=3)
-
-        upgraded = upgrade_node(
-            {"type": f"nav_link@{version}", "settings": before}, block, "n"
+        upgraded = icon_upgrade(
+            {"type": f"nav_link@{version}", "settings": before},
+            "i-heroicons-chat",
+            version=3,
         )
 
         assert upgraded == {"type": "nav_link@3", "settings": after}
 
     def test_a_page_wins_over_the_other_targets_as_in_the_storefront(self):
-        upgraded = upgrade_node(
+        upgraded = icon_upgrade(
             {
                 "type": "nav_link@2",
                 "settings": {
@@ -545,8 +551,7 @@ class TestNavLinkOntoTheOneLink:
                     "href": "https://x",
                 },
             },
-            icon_block(version=3),
-            "n",
+            version=3,
         )
 
         assert upgraded["settings"] == {
@@ -567,7 +572,9 @@ class TestFooterColumnLeavesTheIcon:
         ids=["off the list", "on the list", "a copy at version 2"],
     )
     def test_the_icon_goes_and_the_rest_stays(self, version, icon):
-        upgraded = upgrade_node(
+        # The block at version 3 has no icon setting: the list the step reads
+        # is the catalogue's, as in the storefront.
+        upgraded = icon_upgrade(
             {
                 "type": f"footer_column@{version}",
                 "settings": {
@@ -576,8 +583,8 @@ class TestFooterColumnLeavesTheIcon:
                     "showsMerchantIdentity": True,
                 },
             },
-            icon_block("i-heroicons-lifebuoy", name="footer_column", version=3),
-            "n",
+            "i-heroicons-lifebuoy",
+            version=3,
         )
 
         assert upgraded == {
@@ -590,59 +597,43 @@ class TestTrustBadgeKeepsAMark:
     """A trust badge needs a mark (an image or an icon): when an upgrade
     leaves it with neither, its preset icon takes its place."""
 
-    block = staticmethod(
-        lambda: icon_block(
-            "i-lucide-shield-check",
-            "i-heroicons-truck",
-            name="trust_badge",
-            presets=[
-                {
-                    "id": "default",
-                    "settings": {
-                        "kind": "custom",
-                        "icon": "i-lucide-shield-check",
-                    },
-                }
-            ],
-        )
-    )
+    presets = [
+        {
+            "id": "default",
+            "settings": {"kind": "custom", "icon": "i-lucide-shield-check"},
+        }
+    ]
 
     def test_the_kept_mark_is_the_default_preset_s_icon_the_catalogue_states(
         self,
     ):
-        block = icon_block(
+        upgraded = icon_upgrade(
+            {"type": "trust_badge@1", "settings": {"icon": "i-lucide-star"}},
             "i-heroicons-truck",
             "i-lucide-shield",
-            name="trust_badge",
             presets=[
                 {"id": "default", "settings": {"icon": "i-lucide-shield"}}
             ],
         )
 
-        upgraded = upgrade_node(
-            {"type": "trust_badge@1", "settings": {"icon": "i-lucide-star"}},
-            block,
-            "n",
-        )
-
         assert upgraded["settings"] == {"icon": "i-lucide-shield"}
 
     def test_a_default_preset_without_an_icon_is_refused_not_guessed_at(self):
-        block = icon_block("i-heroicons-truck", name="trust_badge")
-
         with pytest.raises(NoUpgradePath, match="names no icon"):
-            upgrade_node(
+            icon_upgrade(
                 {
                     "type": "trust_badge@1",
                     "settings": {"icon": "i-lucide-star"},
                 },
-                block,
-                "n",
+                "i-heroicons-truck",
             )
 
     def upgraded(self, **settings):
-        return upgrade_node(
-            {"type": "trust_badge@1", "settings": settings}, self.block(), "n"
+        return icon_upgrade(
+            {"type": "trust_badge@1", "settings": settings},
+            "i-lucide-shield-check",
+            "i-heroicons-truck",
+            presets=self.presets,
         )["settings"]
 
     def test_a_badge_whose_only_mark_was_an_icon_off_the_list_takes_its_preset(

@@ -15,6 +15,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from builder import media_services
+from builder.factories import MediaAssetFactory
 from builder.models import MediaAsset
 from tests.integration.builder.conftest import api_as
 from tests.utils.concurrency import Worker, in_thread
@@ -26,13 +27,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 @pytest.fixture
 def asset(tenant) -> MediaAsset:
-    return MediaAsset.objects.create(
-        file="builder/media/race.png",
-        width=40,
-        height=20,
-        mime="image/png",
-        size_bytes=100,
-    )
+    return MediaAssetFactory.create()
 
 
 def _move_focal_x(asset: MediaAsset) -> None:

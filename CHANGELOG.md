@@ -3,6 +3,34 @@
 
 
 
+## v3.296.0 (2026-12-12)
+
+### Documentation
+
+* docs(order): point two docstrings at methods that exist (#976) ([`19b88ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/19b88ee02094808465152df616c3354a939ee5e9))
+
+### Features
+
+* feat(builder): the storefront's badge, separator, alert and avatar elements in the catalogue (#1029)
+
+The pinned catalogues now state the four elements, each at version 1 with no
+children and no parts; only the avatar names a record, a media asset. They
+need no upgrade step. The pin moves to the storefront commit that adds them. ([`8115dca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8115dca50e225ff6f9857172b96d9fe01e9974a7))
+
+### Refactoring
+
+* refactor(order): move stock reservations into their own module (#1027) ([`19b88ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/19b88ee02094808465152df616c3354a939ee5e9))
+
+* refactor(order): split the checkout service and quote into modules (#976) ([`19b88ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/19b88ee02094808465152df616c3354a939ee5e9))
+
+* refactor(order): split stock reservations from the stock manager (#976) ([`19b88ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/19b88ee02094808465152df616c3354a939ee5e9))
+
+### Testing
+
+* test(core): give the multi-tenant lane the test database session options ([`19b88ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/19b88ee02094808465152df616c3354a939ee5e9))
+
+* test(order): assert the exact outcomes of the split stock tests ([`19b88ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/19b88ee02094808465152df616c3354a939ee5e9))
+
 ## v3.295.1 (2026-12-12)
 
 ### Bug fixes

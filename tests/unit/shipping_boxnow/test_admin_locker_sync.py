@@ -32,7 +32,7 @@ def test_it_is_a_list_action(locker_admin):
 
 @pytest.mark.parametrize("fails", [False, True])
 def test_it_redirects_to_the_locker_list(locker_admin, fails):
-    sync = "shipping_boxnow.services.BoxNowService.sync_lockers"
+    sync = "shipping_boxnow.services.lockers.BoxNowLockers.sync_lockers"
     with (
         patch(sync, side_effect=RuntimeError("down") if fails else None) as run,
         patch("django.contrib.messages.success"),

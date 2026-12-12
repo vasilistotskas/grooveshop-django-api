@@ -44,7 +44,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
 - Auto-transitions wired in code:
   - `PENDING → PROCESSING` on COD voucher mint
     (`AcsOrderStatus._advance_pending_order_to_processing`,
-    `BoxNowService._advance_pending_order_to_processing`).
+    `BoxNowTracking._advance_pending_order_to_processing`).
   - `PROCESSING → SHIPPED` from carrier events
     (`_apply_order_status_transition` in both services).
   - `SHIPPED → DELIVERED` from carrier events.
@@ -74,7 +74,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     informational line (dry run and `--apply`;
     `AcsOrderStatus.voucher_retired_on_shipped_order`), not as drift.
   - A BoxNow `canceled` parcel event (webhook or poll) **never moves the
-    order** (`BoxNowService._apply_order_status_transition`). BoxNow defines it
+    order** (`BoxNowTracking._apply_order_status_transition`). BoxNow defines it
     as "Parcel has been canceled by the sender" (Webhook-Based Parcel Tracking
     Guide v1.4.6, p. 2; API Manual v7.2, §6.5.3, p. 49), and the sender is the
     store: the event reports a decision the store already made. The shipment is

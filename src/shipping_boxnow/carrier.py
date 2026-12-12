@@ -1,8 +1,8 @@
 """BoxNow adapter for the generic shipping abstraction.
 
 Registers under code ``"boxnow"`` at ``ShippingBoxNowConfig.ready()``
-time.  All public methods delegate to the existing ``BoxNowService``
-class so behaviour is unchanged from the pre-abstraction code path.
+time.  All public methods delegate to the BoxNow service classes
+(``shipping_boxnow.services``) so behaviour is unchanged from the pre-abstraction code path.
 """
 
 from __future__ import annotations
@@ -39,7 +39,6 @@ from shipping.interfaces import (
 from shipping.utils import compute_total_weight_grams
 from shipping_boxnow import catalogue as boxnow_catalogue
 from shipping_boxnow import demo as boxnow_demo
-from shipping_boxnow import services as boxnow_services
 from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.enum.payment_mode import BoxNowPaymentMode
@@ -51,7 +50,11 @@ from shipping_boxnow.models import (
 )
 from shipping_boxnow.packing import derive_compartment, resolve_compartment_size
 from shipping_boxnow.serializers.shipment import BoxNowShipmentDetailSerializer
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services import common
+from shipping_boxnow.services.cancellation import BoxNowCancellation
+from shipping_boxnow.services.creation import BoxNowShipmentCreation
+from shipping_boxnow.services.labels import BoxNowLabels
+from shipping_boxnow.services.lockers import BoxNowLockers
 from tenant import celery as tenant_celery
 lazy from shipping_boxnow.admin import BoxNowShipmentOrderInline
 
@@ -114,24 +117,24 @@ class BoxNowCarrier(ShippingCarrierInterface):
         kind: ShippingKind,
         payload: dict[str, Any] | None = None,
     ) -> BoxNowShipment:
-        return BoxNowService.create_shipment_for_order(order)
+        return BoxNowShipmentCreation.create_shipment_for_order(order)
 
     def cancel_shipment(self, shipment: Any, *, reason: str = "") -> None:
-        BoxNowService.cancel_shipment(shipment, reason=reason)
+        BoxNowCancellation.cancel_shipment(shipment, reason=reason)
 
     def can_cancel_shipment(self, shipment: Any) -> bool:
-        return BoxNowService.can_cancel_shipment(shipment)
+        return BoxNowCancellation.can_cancel_shipment(shipment)
 
     def canceled_shipment_q(self) -> Q:
         # A canceled parcel leaves its order as it is
-        # (``BoxNowService._apply_order_status_transition``).
+        # (``BoxNowTracking._apply_order_status_transition``).
         return Q(boxnow_shipment__parcel_state=BoxNowParcelState.CANCELED)
 
     def has_label(self, shipment: Any) -> bool:
         return bool(shipment.parcel_id)
 
     def fetch_label_bytes(self, shipment: Any) -> bytes:
-        return BoxNowService.fetch_label_bytes(shipment)
+        return BoxNowLabels.fetch_label_bytes(shipment)
 
     def fetch_tracking_events(self, shipment: Any) -> list[dict[str, Any]]:
         # BoxNow is webhook-driven — events arrive via the webhook
@@ -159,7 +162,7 @@ class BoxNowCarrier(ShippingCarrierInterface):
     def refresh_pickup_points(self, *, country_code: str) -> None:
         """The daily ``sync_boxnow_lockers`` run, now: BOX NOW lists its
         destinations whole, with no lookup of one by id."""
-        BoxNowService.sync_lockers()
+        BoxNowLockers.sync_lockers()
 
     def address_of_pickup_point(
         self, location: Mapping[str, str]
@@ -391,7 +394,7 @@ class BoxNowCarrier(ShippingCarrierInterface):
         option must never be offered when we can't actually call the
         BoxNow API on the tenant's behalf.
         """
-        return boxnow_services.is_configured()
+        return common.is_configured()
 
     def validate_order_payload(
         self,
@@ -574,7 +577,7 @@ class BoxNowCarrier(ShippingCarrierInterface):
         # directly, so BoxNow must collect nothing or it double-charges.
         #
         # ``amountToBeCollected`` is set lazily in
-        # ``BoxNowService.create_shipment_for_order`` (Phase 1) once the
+        # ``BoxNowShipmentCreation.create_shipment_for_order`` (Phase 1) once the
         # order's items + shipping_price + fees are fully persisted —
         # ``order.total_price`` is 0 here because items are saved AFTER
         # this row.

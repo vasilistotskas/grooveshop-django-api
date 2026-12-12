@@ -12,7 +12,7 @@ import pytest
 from core.db.locks import LockWaitRanOut
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowLocker
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.lockers import BoxNowLockers
 
 pytestmark = pytest.mark.django_db
 
@@ -37,8 +37,8 @@ def _sync(ids):
         _destination(i) for i in ids
     ]
     client.return_value.partner_id = "1"
-    with patch("shipping_boxnow.services.BoxNowClient", client):
-        return BoxNowService.sync_lockers()
+    with patch("shipping_boxnow.client.BoxNowClient", client):
+        return BoxNowLockers.sync_lockers()
 
 
 @pytest.fixture
@@ -84,7 +84,9 @@ def test_a_sync_whose_closing_catalogue_waits_too_long_counts_once(
             "shipping_boxnow.catalogue.apply_remembered_catalogues",
             side_effect=LockWaitRanOut("shipping_boxnow.boxnowlocker"),
         ),
-        caplog.at_level(logging.WARNING, logger="shipping_boxnow.services"),
+        caplog.at_level(
+            logging.WARNING, logger="shipping_boxnow.services.lockers"
+        ),
     ):
         _sync(IDS[1:])
 
@@ -104,7 +106,9 @@ def test_a_deactivated_locker_the_partner_returns_again_is_reactivated(
 
 
 def test_an_empty_list_changes_nothing_and_logs_an_error(lockers, caplog):
-    with caplog.at_level(logging.ERROR, logger="shipping_boxnow.services"):
+    with caplog.at_level(
+        logging.ERROR, logger="shipping_boxnow.services.lockers"
+    ):
         stats = _sync([])
 
     assert stats["deactivated"] == 0
@@ -117,7 +121,9 @@ def test_a_list_below_the_minimum_fraction_changes_nothing(
 ):
     settings.BOXNOW_LOCKER_SYNC_MIN_FRACTION = 0.5
 
-    with caplog.at_level(logging.ERROR, logger="shipping_boxnow.services"):
+    with caplog.at_level(
+        logging.ERROR, logger="shipping_boxnow.services.lockers"
+    ):
         _sync(IDS[:4])
 
     assert {_state(i) for i in IDS[4:]} == {(True, 0)}

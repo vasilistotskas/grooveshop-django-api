@@ -146,7 +146,7 @@ class BoxNowShipment(UUIDModel, TimeStampMixinModel):
         blank=True,
     )
     # Cursor for the poll-based defence-in-depth sync (see
-    # ``BoxNowService.sync_shipment_state``). BoxNow's webhook
+    # ``BoxNowTracking.sync_shipment_state``). BoxNow's webhook
     # delivery is partner-managed on their side (per
     # Webhook-Based Parcel Tracking Guide v1.4 §"Hook Management":
     # _"BOX NOW will assist partners in configuring their webhook"_),

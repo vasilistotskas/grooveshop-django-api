@@ -35,7 +35,7 @@ writer: a delivery repeated by the provider records nothing the second time
 `PaymentSettlementService.handle_payment_succeeded`, `handle_stripe_checkout_completed`,
 `viva_settlement.handle_payment_created` (CHARGE); `OfflineSettlementService.settle_cod_payment`, reached
 from `AcsCod._mark_cod_order_paid_if_pending` and
-`BoxNowService._mark_cod_order_paid_on_delivery` (COD_COLLECTION, written in
+`BoxNowTracking._mark_cod_order_paid_on_delivery` (COD_COLLECTION, written in
 the same atomic step as the payment status, [§4.4](payments.md));
 `RefundService.refund_order`, `handle_stripe_refund_made`,
 `_handle_reversal_created` (REFUND, booked by `RefundService.book_refund`,

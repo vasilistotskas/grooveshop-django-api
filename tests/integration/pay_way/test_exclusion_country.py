@@ -63,7 +63,9 @@ def _carriers_configured():
         patch("shipping_acs.config.is_configured", return_value=True)
     )
     stack.enter_context(
-        patch("shipping_boxnow.services.is_configured", return_value=True)
+        patch(
+            "shipping_boxnow.services.common.is_configured", return_value=True
+        )
     )
     return stack
 

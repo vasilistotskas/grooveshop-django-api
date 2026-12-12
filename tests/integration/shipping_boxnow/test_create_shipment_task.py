@@ -21,7 +21,7 @@ from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 @pytest.mark.django_db
 class TestCreateBoxNowShipmentTask:
     def test_task_calls_service_with_order(self):
-        """Task calls BoxNowService.create_shipment_for_order with the order."""
+        """Task calls BoxNowShipmentCreation.create_shipment_for_order with the order."""
         order = OrderFactory(
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,
@@ -34,7 +34,7 @@ class TestCreateBoxNowShipmentTask:
         )
 
         with patch(
-            "shipping_boxnow.services.BoxNowService.create_shipment_for_order",
+            "shipping_boxnow.services.creation.BoxNowShipmentCreation.create_shipment_for_order",
             mock_service,
         ):
             result = create_boxnow_shipment_for_order(order.id)
@@ -93,7 +93,7 @@ class TestCreateBoxNowShipmentTask:
         )
 
         with patch(
-            "shipping_boxnow.services.BoxNowService.create_shipment_for_order",
+            "shipping_boxnow.services.creation.BoxNowShipmentCreation.create_shipment_for_order",
             side_effect=api_err,
         ):
             result = create_boxnow_shipment_for_order(order.id)
@@ -121,7 +121,7 @@ class TestCreateBoxNowShipmentTask:
 
         with (
             patch(
-                "shipping_boxnow.services.BoxNowService.create_shipment_for_order",
+                "shipping_boxnow.services.creation.BoxNowShipmentCreation.create_shipment_for_order",
                 side_effect=BoxNowRetryableError(503, message="upstream 5xx"),
             ),
             patch.object(

@@ -33,7 +33,6 @@ from shipping.exceptions import (
 )
 from shipping_boxnow import catalogue as boxnow_catalogue
 from shipping_boxnow import client as boxnow_client
-from shipping_boxnow import services as boxnow_services
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.exceptions import (
     BoxNowAPIError,
@@ -44,7 +43,11 @@ from shipping_boxnow.exceptions import (
 )
 from shipping_boxnow.models import BoxNowParcelEvent, BoxNowShipment
 from shipping_boxnow.models.shipment import TERMINAL_STATES
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services import common
+from shipping_boxnow.services.creation import BoxNowShipmentCreation
+from shipping_boxnow.services.lockers import BoxNowLockers
+from shipping_boxnow.services.tracking import BoxNowTracking
+from shipping_boxnow.services.uncertain import BoxNowUncertainCreation
 from tenant.celery import TenantTask, run_for_all_tenants
 
 logger = logging.getLogger(__name__)
@@ -77,7 +80,7 @@ def _skip_if_boxnow_unconfigured(task_name: str) -> bool:
     letting ``BoxNowClient.__init__`` blow up with
     ``BoxNowConfigError`` partway through the task.
     """
-    if boxnow_services.is_configured():
+    if common.is_configured():
         return False
     logger.info(
         "%s: BoxNow not configured for tenant=%s — skipping",
@@ -99,7 +102,7 @@ def _skip_if_boxnow_unconfigured(task_name: str) -> bool:
 def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
     """Create a BoxNow delivery-request for an order.
 
-    Idempotent: BoxNowService.create_shipment_for_order returns the
+    Idempotent: BoxNowShipmentCreation.create_shipment_for_order returns the
     existing shipment unchanged when it already has a parcel
     (``BoxNowShipment.has_parcel``), so retrying this task is safe.
 
@@ -132,7 +135,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
         return {"status": "order_not_found", "order_id": order_id}
 
     try:
-        shipment = BoxNowService.create_shipment_for_order(order)
+        shipment = BoxNowShipmentCreation.create_shipment_for_order(order)
     except ShipmentAwaitingPaymentError as exc:
         # Not a failure: the payment webhook dispatches this task again
         # once the shopper pays. No retry, no "creation failed" alert.
@@ -188,7 +191,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
         # The order is canceled: its cancel, not a creation, failed. The
         # creation alert's remedy ("Create BoxNow parcel now") is wrong
         # here, so staff get the cancel's record instead.
-        BoxNowService.report_cancel_refused(order_id, exc.message)
+        BoxNowUncertainCreation.report_cancel_refused(order_id, exc.message)
         return {
             "status": "boxnow_cancel_refused",
             "order_id": order_id,
@@ -211,7 +214,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             # A canceled order's cancel could not be asked: its
             # uncertainty stays for the sweep, and staff hear about the
             # cancel, not a creation to retry.
-            BoxNowService.report_cancel_refused(order_id, exc.message)
+            BoxNowUncertainCreation.report_cancel_refused(order_id, exc.message)
             return {
                 "status": "boxnow_cancel_refused",
                 "order_id": order_id,
@@ -243,7 +246,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             ),
         )
         # What the sweep reads before alerting about the same failure.
-        BoxNowService.record_staff_alerted(order_id)
+        BoxNowUncertainCreation.record_staff_alerted(order_id)
         return {
             "status": "boxnow_api_error",
             "order_id": order_id,
@@ -317,7 +320,7 @@ def sync_boxnow_lockers(self) -> dict[str, int]:
             "skipped_no_country": 0,
         }
 
-    result = BoxNowService.sync_lockers()
+    result = BoxNowLockers.sync_lockers()
     # ``extra=result`` would crash because ``result['created']`` collides with
     # ``LogRecord.created`` (built-in timestamp attribute, raises KeyError in
     # ``Logger.makeRecord``). Namespace the counters under a wrapper key.
@@ -388,7 +391,7 @@ def process_boxnow_webhook_event(
     during BoxNow retry storms.
     """
     try:
-        event = BoxNowService.apply_webhook_event(envelope)
+        event = BoxNowTracking.apply_webhook_event(envelope)
     except BoxNowRetryableError:
         # Surface to the autoretry decorator above.
         raise
@@ -434,7 +437,7 @@ def boxnow_send_arrival_notification(
 
     Sends an email (HTML + text) and creates a Notification row (which
     fans out to the WebSocket via the existing post-save signal on
-    NotificationUser). Triggered by BoxNowService.apply_webhook_event
+    NotificationUser). Triggered by BoxNowTracking.apply_webhook_event
     when a ``final-destination`` event is received.
 
     Both side-effects (email and in-app notification) are attempted; a
@@ -620,7 +623,7 @@ def poll_boxnow_tracking_one(self, shipment_id: int) -> dict[str, Any]:
         return {"status": "not_found", "shipment_id": shipment_id}
 
     try:
-        result = BoxNowService.sync_shipment_state(shipment)
+        result = BoxNowTracking.sync_shipment_state(shipment)
     except BoxNowRetryableError:
         # Transient — re-raise so autoretry_for retries rather than the
         # handler below swallowing it as a permanent poll failure.
@@ -671,7 +674,7 @@ def settle_uncertain_boxnow_creations(
     *, max_per_run: int = 100
 ) -> dict[str, int]:
     """Settle the creations whose outcome stayed uncertain past the settle
-    time (#712): ``BoxNowService.settle_uncertain_creation`` per shipment.
+    time (#712): ``BoxNowUncertainCreation.settle_uncertain_creation`` per shipment.
 
     Beat-scheduled through ``tenant.tasks.fanout_settle_uncertain_boxnow_
     creations``. A shipment BoxNow did not answer for is counted and left
@@ -697,7 +700,9 @@ def settle_uncertain_boxnow_creations(
     outcomes: Counter[str] = Counter()
     for shipment_id in candidates:
         try:
-            outcomes[BoxNowService.settle_uncertain_creation(shipment_id)] += 1
+            outcomes[
+                BoxNowUncertainCreation.settle_uncertain_creation(shipment_id)
+            ] += 1
         except BoxNowAuthError as exc:
             # The store's credentials: every other shipment would fail the
             # same way. They keep their stamps and settle once BoxNow
@@ -707,7 +712,7 @@ def settle_uncertain_boxnow_creations(
                 .values_list("order_id", flat=True)
                 .get()
             )
-            BoxNowService.alert_credentials_refused(
+            BoxNowUncertainCreation.alert_credentials_refused(
                 order_id, exc, waiting=len(candidates)
             )
             outcomes["credentials_refused"] += 1

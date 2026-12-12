@@ -168,7 +168,7 @@ class TestStaffCancels:
     def test_a_boxnow_outage_is_a_503(self, staff_client, error):
         shipment = BoxNowShipmentFactory(parcel_id="1234567890")
         with patch(
-            "shipping_boxnow.services.BoxNowService.cancel_shipment",
+            "shipping_boxnow.services.cancellation.BoxNowCancellation.cancel_shipment",
             side_effect=error,
         ):
             response = staff_client.post(
@@ -199,7 +199,7 @@ class TestStaffCancels:
     def test_a_refusal_stays_a_400(self, staff_client):
         shipment = BoxNowShipmentFactory(parcel_id="1234567890")
         with patch(
-            "shipping_boxnow.services.BoxNowService.cancel_shipment",
+            "shipping_boxnow.services.cancellation.BoxNowCancellation.cancel_shipment",
             side_effect=BoxNowAPIError(409, code="P420", message="Not new."),
         ):
             response = staff_client.post(
@@ -259,7 +259,7 @@ class TestOrderScopedStaffCancels:
         order = _order_with("boxnow")
         BoxNowShipmentFactory(order=order, parcel_id="1234567890")
         with patch(
-            "shipping_boxnow.services.BoxNowService.cancel_shipment",
+            "shipping_boxnow.services.cancellation.BoxNowCancellation.cancel_shipment",
             side_effect=error,
         ):
             response = staff_client.post(
@@ -328,7 +328,7 @@ class TestOrderScopedStaffCancels:
         order = _order_with("boxnow")
         BoxNowShipmentFactory(order=order, parcel_id="1234567890")
         with patch(
-            "shipping_boxnow.services.BoxNowService.cancel_shipment",
+            "shipping_boxnow.services.cancellation.BoxNowCancellation.cancel_shipment",
             side_effect=BoxNowAPIError(409, code="P420", message="Not new."),
         ):
             response = staff_client.post(

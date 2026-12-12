@@ -97,7 +97,7 @@ class AcsOrderStatus:
     ) -> None:
         """Advance the Order's status based on the ACS shipment state.
 
-        Mirrors ``BoxNowService._apply_order_status_transition`` —
+        Mirrors ``BoxNowTracking._apply_order_status_transition`` —
         same rules, different vocabulary.
 
         ``silent_for_customer`` exists for REPLAYS, where the carrier

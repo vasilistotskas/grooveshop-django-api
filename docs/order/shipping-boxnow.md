@@ -28,7 +28,7 @@ and says which file holds each § number used here.
   claim, and the same `orderNumber` is sent again. A GET also gets no retry
   after an error of unknown timing (`other=0`).
 - **A `P410` on creation takes over the parcel BoxNow already holds**
-  (`BoxNowService._take_over_existing_parcel`). The first request of
+  (`BoxNowShipmentCreation._take_over_existing_parcel`). The first request of
   a creation whose answer was lost (a read timeout, a 5xx, a worker that
   died before phase 3) did create the parcel, so the retry's `P410` is
   answered by looking the order up: `GET /api/v1/parcels?orderNumber=`
@@ -59,7 +59,7 @@ and says which file holds each § number used here.
   `BoxNowParcelState.from_webhook_event`, which takes both spellings the
   sources give (the OpenAPI file's `canceled`, the manual's `cancelled`).
 - **A parcel created for a shipment cancelled meanwhile is cancelled at
-  BoxNow** (`BoxNowService._persist_parcel`). A cancel made once the
+  BoxNow** (`BoxNowShipmentCreation._persist_parcel`). A cancel made once the
   claim's TTL ran out can land while BoxNow is still answering the
   creation. Phase 3 then keeps the row CANCELED (no `parcel_id`, no
   tracking number), records the parcel under
@@ -96,7 +96,7 @@ and says which file holds each § number used here.
   fixed — the counterpart of ACS's "Issue ACS voucher now". On a
   `canceled` parcel it first archives the dead parcel to
   `metadata["previous_parcels"]` and resets the row
-  (`BoxNowService.reset_shipment_for_reissue`), because a cancelled parcel
+  (`BoxNowCancellation.reset_shipment_for_reissue`), because a cancelled parcel
   keeps its `delivery_request_id` and creation returns an existing
   shipment unchanged; it refuses when the order itself is cancelled.
   BoxNow's `orderNumber` is still the order id, so BoxNow answering the
@@ -205,7 +205,7 @@ and says which file holds each § number used here.
   `settle_uncertain_boxnow_creations` (every 15 minutes, fanned out per
   tenant by `tenant.tasks.fanout_settle_uncertain_boxnow_creations`,
   suspended stores included) runs
-  `BoxNowService.settle_uncertain_creation` for each shipment with no
+  `BoxNowUncertainCreation.settle_uncertain_creation` for each shipment with no
   parcel whose `creation_uncertain_at` is older than the settle time and
   whose creation is not in flight:
   - an order that ships nothing (`Order.ships_nothing`: canceled, or its
@@ -289,7 +289,7 @@ and says which file holds each § number used here.
   not. So stage does not apply the documented default and the filter
   itself works; the documents say otherwise, and production was not
   tried, so the poll names the mode.
-- **One cancel rule**: `BoxNowService.can_cancel_shipment`. A shipment
+- **One cancel rule**: `BoxNowCancellation.can_cancel_shipment`. A shipment
   with no `parcel_id` can cancel (the paragraph above says how); a parcel
   cancels only while it is `new` (BoxNow answers P420
   otherwise); an already `canceled` one, sent to BoxNow or not, is a no-op
@@ -301,7 +301,7 @@ and says which file holds each § number used here.
   via BoxNow API" on the detail page) all read it, so the admin skips or
   refuses exactly what the service would refuse.
 - "Download voucher PDFs (zip)" (shipment list action) returns the
-  archive `BoxNowService.fetch_labels_zip` builds: one cached
+  archive `BoxNowLabels.fetch_labels_zip` builds: one cached
   `fetch_label_bytes` call per parcel, a shipment with no parcel left
   out, a label that fails reported and the rest still bundled (the
   counterpart of `AcsDocuments.fetch_labels_pdf`).
@@ -454,7 +454,7 @@ and says which file holds each § number used here.
   and a customer cancel still answers `courier_unreachable`.
 - **BoxNow is on only when its credentials and warehouse are set**: client
   id, secret, partner id and warehouse id
-  (`shipping_boxnow.services.missing_credentials`, one rule for
+  (`shipping_boxnow.services.common.missing_credentials`, one rule for
   `is_configured` and the parcel creation). The warehouse goes out as
   `origin.locationId` and is never replaced by a stand-in; a store that
   left one empty has BoxNow hidden at checkout, and a parcel for an order
@@ -462,7 +462,7 @@ and says which file holds each § number used here.
   `box_now_notify_phone` is optional (BoxNow's integration manual, §4.4
   "Request a delivery", asks for the sender's name only): it is sent as
   `origin.contactNumber` when set and omitted otherwise.
-- Webhook handler: `BoxNowService.apply_webhook_event` — idempotent on
+- Webhook handler: `BoxNowTracking.apply_webhook_event` — idempotent on
   `webhook_message_id`.
 - The webhook view (`src/shipping_boxnow/views/webhook.py`) answers 400 (BoxNow
   does not retry) to any body it cannot read as a JSON object: bytes that are

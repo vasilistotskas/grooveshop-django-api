@@ -38,7 +38,7 @@ from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.enum.payment_mode import BoxNowPaymentMode
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowShipment
-from shipping_boxnow.services import BoxNowService
+from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
@@ -169,7 +169,7 @@ class TestOrderCreateWithBoxNow(APITestCase):
         so this class binds it manually instead.
 
         ``BoxNowCarrier.is_kind_enabled()`` gates on tenant credentials
-        (``src/shipping_boxnow/services.py::is_configured``) — since
+        (``shipping_boxnow.services.common.is_configured``) — since
         ``OrderQuoteService.shipping_cost`` now resolves the rate through
         the real carrier adapter, a BoxNow pickup_point order needs one
         bound, same as the live checkout flow does.
@@ -236,7 +236,7 @@ class TestOrderCreateWithBoxNow(APITestCase):
         # voucher prints "COD" — that wire value is correct for this
         # product, the terminal simply takes a card rather than cash.
         # ``amount_to_be_collected`` is set by
-        # ``BoxNowService.create_shipment_for_order`` once items are
+        # ``BoxNowShipmentCreation.create_shipment_for_order`` once items are
         # persisted (order.total_price is 0 at row-creation time).
         mock_validate_cart.return_value = {
             "valid": True,
@@ -450,8 +450,8 @@ class TestOrderCreateWithBoxNow(APITestCase):
             "id": "42224",
             "parcels": [{"id": "9219709201"}],
         }
-        with patch("shipping_boxnow.services.BoxNowClient", client):
-            BoxNowService.create_shipment_for_order(order)
+        with patch("shipping_boxnow.client.BoxNowClient", client):
+            BoxNowShipmentCreation.create_shipment_for_order(order)
         sent = client.return_value.create_delivery_request.call_args[0][0]
         assert (
             sent["items"][0]["compartmentSize"] == BoxNowCompartmentSize.MEDIUM

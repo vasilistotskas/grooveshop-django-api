@@ -1366,6 +1366,12 @@ msgstr "Αγορά μέσω πράκτορα AI"
 msgid "AI app"
 msgstr "Εφαρμογή AI"
 
+msgid "AI app change"
+msgstr "Αλλαγή από εφαρμογή AI"
+
+msgid "AI app changes"
+msgstr "Αλλαγές από εφαρμογές AI"
+
 msgid "AI app id"
 msgstr "Αναγνωριστικό εφαρμογής AI"
 
@@ -1469,6 +1475,9 @@ msgstr "Επιβεβαιώθηκε από (προσωπικό)"
 msgid "Acs_Station_Branch_Destination value."
 msgstr "Τιμή Acs_Station_Branch_Destination."
 
+msgid "Action"
+msgstr "Ενέργεια"
+
 msgid "Action to perform on the topics"
 msgstr "Ενέργεια προς εκτέλεση σε θέματα"
 
@@ -1548,6 +1557,9 @@ msgstr "Δράστης"
 
 msgid "Actor email"
 msgstr "Email εκτελούντος"
+
+msgid "Add and edit products, categories and tags; a change customers would see waits for your confirmation"
+msgstr "Προσθήκη και επεξεργασία προϊόντων, κατηγοριών και ετικετών· μια αλλαγή που θα έβλεπαν οι πελάτες περιμένει την επιβεβαίωσή σας"
 
 msgid "Add synonyms, products or content for these."
 msgstr "Προσθέστε συνώνυμα, προϊόντα ή περιεχόμενο για αυτές."
@@ -1874,6 +1886,9 @@ msgstr "Οποιοδήποτε APM"
 msgid "Apple Pay"
 msgstr "Apple Pay"
 
+msgid "Applied"
+msgstr "Εφαρμόστηκε"
+
 #, python-format
 msgid "Applied %(discount)s%% discount to %(count)d product."
 msgid_plural "Applied %(discount)s%% discount to %(count)d products."
@@ -1921,6 +1936,9 @@ msgstr "Έγκριση επιλεγμένων κριτικών"
 
 msgid "Approve the review"
 msgstr "Έγκριση της κριτικής"
+
+msgid "Approve, hide and answer product reviews, each after your confirmation"
+msgstr "Έγκριση, απόκρυψη και απάντηση σε κριτικές προϊόντων, κάθε φορά μετά την επιβεβαίωσή σας"
 
 msgid "Approved"
 msgstr "Εγκεκριμένο"
@@ -3176,11 +3194,17 @@ msgstr "Μεταβολή (%)"
 msgid "Change Email"
 msgstr "Αλλαγή ηλεκτρονικού ταχυδρομείου"
 
+msgid "Change ID"
+msgstr "Αναγνωριστικό αλλαγής"
+
 msgid "Change Password"
 msgstr "Αλλαγή συνθηματικού"
 
 msgid "Change Type"
 msgstr "Τύπος Αλλαγής"
+
+msgid "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
+msgstr "Αλλαγή της κατάστασης μιας παραγγελίας και προσθήκη της αποστολής της, κάθε φορά μετά την επιβεβαίωσή σας (ο πελάτης λαμβάνει email)"
 
 msgid "Change in quantity (positive for increment, negative for decrement)"
 msgstr "Μεταβολή ποσότητας (θετική για αύξηση, αρνητική για μείωση)"
@@ -3928,6 +3952,9 @@ msgstr "Δημιουργία νέου είδους καλαθιού. Απαιτ�
 msgid "Create an account"
 msgstr "Δημιουργία λογαριασμού"
 
+msgid "Create and edit promotions; switching one on waits for your confirmation"
+msgstr "Δημιουργία και επεξεργασία προσφορών· η ενεργοποίηση μιας προσφοράς περιμένει την επιβεβαίωσή σας"
+
 msgid "Create cart"
 msgstr "Δημιουργία καλαθιού"
 
@@ -4669,6 +4696,9 @@ msgstr "Αναθεώρηση πρόχειρου"
 
 msgid "Draft translations"
 msgstr "Μεταφράσεις πρόχειρου"
+
+msgid "Draft: changes nothing customers see"
+msgstr "Πρόχειρο: δεν αλλάζει τίποτα από όσα βλέπουν οι πελάτες"
 
 msgid "Drop candidates whose price is more than this many times the seed's, or less than 1/this. Empty disables the band."
 msgstr "Απορρίπτονται οι υποψήφιοι με τιμή πάνω από τόσες φορές την τιμή του προϊόντος αναφοράς ή κάτω από το 1/αυτού του αριθμού. Αν μείνει κενό, το εύρος απενεργοποιείται."
@@ -7671,6 +7701,9 @@ msgstr "Εικονίδιο"
 msgid "Icon Image"
 msgstr "Εικόνα εικονιδίου"
 
+msgid "Id of the platform staff member the AI app acted for (public schema, not a store user)."
+msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας για το οποίο ενήργησε η εφαρμογή AI (public schema, όχι χρήστης του καταστήματος)."
+
 msgid "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
 msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που το πρόσθεσε χειροκίνητα (public schema, όχι χρήστης του καταστήματος)."
 
@@ -7899,6 +7932,9 @@ msgstr "Μόνο πληροφοριακό — οι αξίες των γραμμ�
 
 msgid "Initial Value"
 msgstr "Αρχική αξία"
+
+msgid "Input ids"
+msgstr "Αναγνωριστικά εισόδου"
 
 msgid "Input tokens"
 msgstr "Tokens εισόδου"
@@ -8529,6 +8565,9 @@ msgstr "Οι τρέχουσες μετρήσεις κλειδιών δεν εί�
 
 msgid "Live promotion"
 msgstr "Ενεργή προσφορά"
+
+msgid "Live: changes what customers see"
+msgstr "Ζωντανά: αλλάζει όσα βλέπουν οι πελάτες"
 
 msgid "Loading place"
 msgstr "Τόπος φόρτωσης"
@@ -10560,6 +10599,9 @@ msgstr "Έκβαση"
 
 msgid "Output tokens"
 msgstr "Tokens εξόδου"
+
+msgid "Outward: reaches people outside the store"
+msgstr "Προς τα έξω: φτάνει σε ανθρώπους εκτός του καταστήματος"
 
 msgid "Overcharge"
 msgstr "Υπερχρέωση"
@@ -14096,6 +14138,9 @@ msgstr "Οι συνδυάσιμες προσφορές συνδυάζονται 
 msgid "Staff"
 msgstr "Προσωπικό"
 
+msgid "Staff member"
+msgstr "Μέλος του προσωπικού"
+
 msgid "Staff member who entered the expense. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 msgstr "Μέλος του προσωπικού που καταχώρισε το έξοδο. Αναγνωριστικό λογαριασμού προσωπικού της πλατφόρμας (public schema), όχι χρήστη του καταστήματος."
 
@@ -14669,8 +14714,14 @@ msgstr "Στόχος"
 msgid "Target Scope"
 msgstr "Εύρος στόχευσης"
 
+msgid "Target id"
+msgstr "Αναγνωριστικό στόχου"
+
 msgid "Target price"
 msgstr "Στόχος τιμής"
+
+msgid "Target type"
+msgstr "Τύπος στόχου"
 
 msgid "Targeting"
 msgstr "Στόχευση"
@@ -14956,6 +15007,9 @@ msgstr "Η εφαρμογή AI που έκανε αυτή την αλλαγή γ
 msgid "The AI app that made this link for the person named, as it was called then; empty when the person made it."
 msgstr "Η εφαρμογή AI που δημιούργησε αυτόν τον σύνδεσμο για λογαριασμό του προσώπου που αναφέρεται, με το όνομα που είχε τότε· κενό όταν τον δημιούργησε το ίδιο το πρόσωπο."
 
+msgid "The AI app's name when it made the change."
+msgstr "Το όνομα της εφαρμογής AI όταν έκανε την αλλαγή."
+
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
 msgstr "Ο πάροχος AI που χρησιμοποιείται από τον βοηθό συνομιλίας και τα εργαλεία AI του δημιουργού σελίδων αυτού του καταστήματος. Επιλέγεται από τη λίστα της πλατφόρμας (ποτέ αυθαίρετη διεύθυνση URL). Αφήστε το κενό για να απενεργοποιήσετε τις λειτουργίες AI."
 
@@ -15231,11 +15285,17 @@ msgstr "Η τελική τιμή μονάδας (με ΦΠΑ) που πλήρω�
 msgid "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
 msgstr "Το αναγνωριστικό του OAuth client της εφαρμογής AI, που η εφαρμογή δεν μπορεί να αλλάξει: μια εφαρμογή τερματίζει μόνο τους συνδέσμους που φέρουν το δικό της αναγνωριστικό."
 
+msgid "The id of the AI app's OAuth client."
+msgstr "Το αναγνωριστικό του OAuth client της εφαρμογής AI."
+
 msgid "The id of the showing the event was recorded under."
 msgstr "Το αναγνωριστικό της εμφάνισης με το οποίο καταγράφηκε το συμβάν."
 
 msgid "The id the provider returned. Empty over SMTP, which returns none."
 msgstr "Το αναγνωριστικό που επέστρεψε ο πάροχος. Κενό μέσω SMTP, που δεν επιστρέφει κάποιο."
+
+msgid "The ids the action's input named, by field."
+msgstr "Τα αναγνωριστικά που ανέφερε η είσοδος της ενέργειας, ανά πεδίο."
 
 msgid "The ids to resolve are not valid."
 msgstr "Τα αναγνωριστικά προς επίλυση δεν είναι έγκυρα."
@@ -15334,6 +15394,9 @@ msgstr "Τα προωθητικά email που στέλνει αυτό το κα
 
 msgid "The model ID exactly as the chosen provider names it. Leave empty to disable AI features."
 msgstr "Το αναγνωριστικό του μοντέλου ακριβώς όπως το ονομάζει ο επιλεγμένος πάροχος. Αφήστε κενό για να απενεργοποιήσετε τις λειτουργίες AI."
+
+msgid "The model of the object the change made or changed."
+msgstr "Το μοντέλο του αντικειμένου που δημιούργησε ή άλλαξε η αλλαγή."
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "Τα χρήματα πέρα από την απόδειξη και τα εμπορεύματα που λείπουν από αυτήν επιβεβαιώθηκαν."
@@ -15815,6 +15878,9 @@ msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επισ
 msgid "There is no store here."
 msgstr "Δεν υπάρχει κατάστημα εδώ."
 
+msgid "There is no such action."
+msgstr "Δεν υπάρχει τέτοια ενέργεια."
+
 msgid "There is no such brand guide version."
 msgstr "Δεν υπάρχει τέτοια έκδοση του οδηγού επωνυμίας."
 
@@ -15867,6 +15933,9 @@ msgstr "Συνδέθηκε λογαριασμός τρίτου παρόχου"
 
 msgid "Third-party account disconnected"
 msgstr "Αποσυνδέθηκε λογαριασμός τρίτου παρόχου"
+
+msgid "This AI app was not allowed this when it was connected. Connect it again and allow it."
+msgstr "Αυτό δεν επιτράπηκε σε αυτή την εφαρμογή AI όταν συνδέθηκε. Συνδέστε την ξανά και επιτρέψτε το."
 
 msgid "This Month"
 msgstr "Αυτόν τον μήνα"
@@ -17175,6 +17244,9 @@ msgstr "Προβολή καταστήματος"
 msgid "View the product"
 msgstr "Δείτε το προϊόν"
 
+msgid "View the store's blog posts, drafts included"
+msgstr "Προβολή των άρθρων του blog του καταστήματος, μαζί με τα πρόχειρα"
+
 msgid "View the store's orders"
 msgstr "Προβολή των παραγγελιών του καταστήματος"
 
@@ -17183,6 +17255,9 @@ msgstr "Προβολή των σελίδων του καταστήματος, τ
 
 msgid "View the store's profit and costs"
 msgstr "Προβολή του κέρδους και του κόστους του καταστήματος"
+
+msgid "View the store's promotions"
+msgstr "Προβολή των προσφορών του καταστήματος"
 
 msgid "View the store's sales and turnover"
 msgstr "Προβολή των πωλήσεων και του τζίρου του καταστήματος"
@@ -17827,6 +17902,9 @@ msgstr "Ωράριο λειτουργίας"
 msgid "Write a review"
 msgstr "Γράψτε κριτική"
 
+msgid "Write and edit blog posts; a change customers would see waits for your confirmation"
+msgstr "Σύνταξη και επεξεργασία άρθρων του blog· μια αλλαγή που θα έβλεπαν οι πελάτες περιμένει την επιβεβαίωσή σας"
+
 msgid "Write what you checked at ACS."
 msgstr "Γράψτε τι ελέγξατε στην ACS."
 
@@ -18254,6 +18332,9 @@ msgstr "Η επιστροφή σας έχει ληφθεί και είναι υ�
 
 msgid "Your role in this store cannot view anything through an AI app."
 msgstr "Ο ρόλος σας σε αυτό το κατάστημα δεν επιτρέπει την προβολή τίποτα μέσω εφαρμογής AI."
+
+msgid "Your role in this store does not allow this action."
+msgstr "Ο ρόλος σας σε αυτό το κατάστημα δεν επιτρέπει αυτή την ενέργεια."
 
 msgid "Your sign-in code"
 msgstr "Ο κωδικός σύνδεσής σας"

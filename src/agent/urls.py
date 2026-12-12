@@ -1,5 +1,6 @@
 from django.urls import path
 
+from agent.actions.views import StaffAgentActionRunView, StaffAgentActionsView
 from agent.staff_views import (
     StaffAgentCustomersView,
     StaffAgentMessagesView,
@@ -74,5 +75,16 @@ urlpatterns = [
         "agent/staff/messages",
         StaffAgentMessagesView.as_view(),
         name="agent-staff-messages",
+    ),
+    # The writes behind /mcp/admin (src/agent/actions/).
+    path(
+        "agent/staff/actions",
+        StaffAgentActionsView.as_view(),
+        name="agent-staff-actions",
+    ),
+    path(
+        "agent/staff/actions/<str:name>",
+        StaffAgentActionRunView.as_view(),
+        name="agent-staff-action-run",
     ),
 ]

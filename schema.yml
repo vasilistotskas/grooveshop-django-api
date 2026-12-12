@@ -108,6 +108,93 @@ paths:
                 items:
                   $ref: '#/components/schemas/Order'
           description: ''
+  /api/v1/agent/staff/actions:
+    get:
+      operationId: listAgentStaffActions
+      description: |-
+        The actions this AI app may run for its person, now.
+
+        Open to any valid staff token: the list itself is what the token's
+        scopes and the person's role allow, so it can be empty.
+      summary: Actions an AI app may run (store-admin agent surface)
+      tags:
+      - Agent staff
+      security:
+      - staffAgentAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffActionCatalogue'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/agent/staff/actions/{name}:
+    post:
+      operationId: runAgentStaffAction
+      description: The body is the action's arguments, as its inputSchema in the catalogue
+        describes them.
+      summary: Run an action (store-admin agent surface)
+      parameters:
+      - in: path
+        name: name
+        schema:
+          type: string
+        required: true
+      tags:
+      - Agent staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - staffAgentAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffActionResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/agent/staff/customers:
     get:
       operationId: listAgentStaffCustomers
@@ -37601,6 +37688,21 @@ components:
       required:
       - shippingCarrier
       - trackingNumber
+    AgentActionTierEnum:
+      enum:
+      - a
+      - b
+      - c
+      type: string
+      description: |-
+        * `a` - Πρόχειρο: δεν αλλάζει τίποτα από όσα βλέπουν οι πελάτες
+        * `b` - Ζωντανά: αλλάζει όσα βλέπουν οι πελάτες
+        * `c` - Προς τα έξω: φτάνει σε ανθρώπους εκτός του καταστήματος
+    AgentChangeStateEnum:
+      enum:
+      - applied
+      type: string
+      description: '* `applied` - Εφαρμόστηκε'
     AgentFavourite:
       type: object
       description: |-
@@ -55326,6 +55428,80 @@ components:
       required:
       - id
       - name
+    StaffAction:
+      type: object
+      properties:
+        name:
+          type: string
+          description: The MCP tool name.
+        title:
+          type: string
+        description:
+          type: string
+        tier:
+          $ref: '#/components/schemas/AgentActionTierEnum'
+        scope:
+          type: string
+          description: The consent scope the action needs.
+        destructiveHint:
+          type: boolean
+          description: 'MCP destructiveHint: the action may change or remove what
+            exists, not only add.'
+        idempotentHint:
+          type: boolean
+          description: 'MCP idempotentHint: calling it again with the same arguments
+            has no further effect.'
+        inputSchema:
+          type: object
+          additionalProperties: {}
+          description: JSON Schema (2020-12) of the request body the action accepts.
+      required:
+      - description
+      - destructiveHint
+      - idempotentHint
+      - inputSchema
+      - name
+      - scope
+      - tier
+      - title
+    StaffActionCatalogue:
+      type: object
+      properties:
+        version:
+          type: string
+          description: Changes whenever any action of the store changes; the same
+            value as actionsVersion on agent/staff/me.
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffAction'
+          description: The actions this AI app may use now.
+      required:
+      - actions
+      - version
+    StaffActionResult:
+      type: object
+      properties:
+        action:
+          type: string
+        tier:
+          $ref: '#/components/schemas/AgentActionTierEnum'
+        state:
+          $ref: '#/components/schemas/AgentChangeStateEnum'
+        change:
+          type: string
+          format: uuid
+          description: The record of this change.
+        result:
+          type: object
+          additionalProperties: {}
+          description: 'The action''s own output: what it made or changed.'
+      required:
+      - action
+      - change
+      - result
+      - state
+      - tier
     StaffCustomer:
       type: object
       properties:
@@ -55373,7 +55549,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StaffScope'
+        actionsVersion:
+          type: string
+          description: 'The version of the store''s action catalogue (agent/staff/actions):
+            it changes whenever an action does.'
       required:
+      - actionsVersion
       - email
       - role
       - roleDisplay

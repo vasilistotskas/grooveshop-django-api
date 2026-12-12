@@ -485,7 +485,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": 730,
         "description": (
             "Days after which an entry of the admin history (who added, "
-            "changed or deleted what) is DELETED. 0 keeps the whole "
+            "changed or deleted what), and the record of a change your "
+            "team's AI apps made, is DELETED. 0 keeps the whole "
             "history indefinitely. Entries already older than this are "
             "deleted on the next nightly run after you set it."
         ),

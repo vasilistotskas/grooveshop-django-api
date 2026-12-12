@@ -26,6 +26,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from agent.actions.registry import REGISTRY
 from agent.staff import (
     SCOPE_STAFF_CATALOG_READ,
     SCOPE_STAFF_CUSTOMERS_READ,
@@ -152,6 +153,7 @@ class StaffAgentMeView(StaffAgentAPIView):
                 }
                 for scope in STAFF_SCOPE_PERMISSIONS
             ],
+            "actions_version": REGISTRY.catalogue().version,
         }
         return Response(StaffMeSerializer(payload).data)
 

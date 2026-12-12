@@ -8,8 +8,7 @@ real schemas and live in ``tests_mt/test_staff_agent_schema_binding.py``.
 
 from __future__ import annotations
 
-import secrets
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from allauth.core.context import request_context
@@ -19,7 +18,6 @@ from django.db import connection
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -38,12 +36,11 @@ from product.factories.product import ProductFactory
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, TenantDomain, UserTenantMembership
 from tests.utils.staff import stamp_platform_identity
+from tests.utils.staff_agent import DOMAIN, StaffAgentTestCase
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 
 ALL_READ = list(STAFF_SCOPE_PERMISSIONS)
-DOMAIN = "staff-agent.example"
-RESOURCE = f"https://{DOMAIN}/mcp/admin"
 
 ENDPOINTS = {
     "agent-staff-orders": "admin:orders:read",
@@ -56,92 +53,7 @@ ENDPOINTS = {
 }
 
 
-class StaffAgentAPITestCase(APITestCase):
-    @classmethod
-    def setUpTestData(cls) -> None:
-        cls.tenant = Tenant(
-            schema_name="staff_agent_tenant",
-            name="Staff Agent Tenant",
-            slug="staff-agent-tenant",
-            owner_email="owner-staff-agent@example.com",
-        )
-        cls.tenant.auto_create_schema = False
-        cls.tenant.save()
-        TenantDomain.objects.create(
-            tenant=cls.tenant, domain=DOMAIN, is_primary=True
-        )
-        cls.other_tenant = Tenant(
-            schema_name="staff_agent_other",
-            name="Other Store",
-            slug="staff-agent-other",
-            owner_email="owner-staff-other@example.com",
-        )
-        cls.other_tenant.auto_create_schema = False
-        cls.other_tenant.save()
-        TenantDomain.objects.create(
-            tenant=cls.other_tenant,
-            domain="other-staff.example",
-            is_primary=True,
-        )
-        cls.oidc_client = Client.objects.create(name="Staff agent")
-        cls.oidc_client.set_scopes(list(STAFF_CLIENT_SCOPES))
-        cls.oidc_client.save()
-        # The store has let its team connect an AI app.
-        switch_store_settings(STAFF_AI_ACCESS_ENABLED=True)
-
-    def setUp(self) -> None:
-        # set_tenant() keeps connection.tenant and schema_name in step;
-        # see tests/unit/agent/test_agent_api.py.
-        self._prev_tenant = getattr(connection, "tenant", None)
-        connection.set_tenant(self.tenant)
-        self.addCleanup(self._restore_connection_tenant)
-
-    def _restore_connection_tenant(self) -> None:
-        if self._prev_tenant is not None:
-            connection.set_tenant(self._prev_tenant)
-        else:
-            connection.set_schema_to_public()
-
-    def _member(self, role: str, *, tenant=None, **user_fields):
-        user = UserAccountFactory(is_staff=True, **user_fields)
-        UserTenantMembership.objects.create(
-            user=user, tenant=tenant or self.tenant, role=role, is_active=True
-        )
-        return user
-
-    def _bearer(
-        self,
-        user,
-        scopes=None,
-        *,
-        resources=(RESOURCE,),
-        token_type=Token.Type.ACCESS_TOKEN,
-        expires_in: int = 3600,
-    ) -> Token:
-        raw = secrets.token_urlsafe(32)
-        token = Token(
-            type=token_type,
-            client=self.oidc_client,
-            user=user,
-            expires_at=timezone.now() + timedelta(seconds=expires_in),
-        )
-        token.set_value(raw)
-        token.set_scopes(ALL_READ if scopes is None else scopes)
-        if resources:
-            token.set_resources(list(resources))
-        token.save()
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
-        return token
-
-    def _assert_challenged(self, name: str) -> None:
-        response = self.client.get(reverse(name))
-        self.assertEqual(
-            response.status_code, status.HTTP_401_UNAUTHORIZED, name
-        )
-        self.assertEqual(
-            response["WWW-Authenticate"], 'Bearer realm="agent-staff"'
-        )
-
+class StaffAgentAPITestCase(StaffAgentTestCase):
     # ── refusals ───────────────────────────────────────────────────
 
     def test_a_store_that_has_not_turned_it_on_serves_nothing(self) -> None:
@@ -293,7 +205,7 @@ class StaffAgentAPITestCase(APITestCase):
         self.assertTrue(scopes["admin:sales:read"]["granted"])
         self.assertFalse(scopes["admin:sales:read"]["allowed"])
         self.assertFalse(scopes["admin:profit:read"]["granted"])
-        self.assertEqual(len(scopes), 9)
+        self.assertEqual(list(scopes), list(STAFF_SCOPE_PERMISSIONS))
         self.assertFalse(scopes["admin:builder:read"]["granted"])
         self.assertTrue(scopes["admin:builder:read"]["allowed"])
         self.assertFalse(scopes["admin:builder:write"]["granted"])

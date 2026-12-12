@@ -22,8 +22,9 @@ and the class decides what an outage means with ONE attribute,
   or existence oracle (coupon, gift card, order lookup, staff login),
   moves money or stock (order create, payment), makes us send email to
   an address the caller chooses (newsletter), stores the caller's
-  uploads (contact attachments), or spends a third party's budget on the
-  caller's behalf (VIES, the ACS and BoxNow partner APIs).
+  uploads (contact attachments), spends a third party's budget on the
+  caller's behalf (VIES, the ACS and BoxNow partner APIs), or lets an AI
+  app write to a store (``agent.throttles.StaffAgentWriteThrottle``).
 - ``fail_closed = False`` — ALLOW and log at WARNING, once per burst:
   every other scope (browsing, search, cart edits, analytics events,
   messages to the store's own inbox).

@@ -17,3 +17,15 @@ class StaffAgentThrottle(UserOrIpRateThrottle):
     """
 
     scope = "agent_staff"
+
+
+class StaffAgentWriteThrottle(UserOrIpRateThrottle):
+    """An AI app's writes (``agent.actions.views``), on top of
+    ``StaffAgentThrottle``: a tighter budget of its own, per staff member
+    and store, so a looping app cannot rewrite a store at read speed."""
+
+    scope = "agent_staff_write"
+    # While Redis is unreachable no budget can be counted, and a runaway
+    # app's writes are what this one exists to stop: refuse (503) rather
+    # than let them through. The app can retry; the admin keeps working.
+    fail_closed = True

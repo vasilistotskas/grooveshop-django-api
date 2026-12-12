@@ -238,6 +238,19 @@ class TestList:
         assert "&quot;level&quot;" not in admin_page.content.decode()
         assert "&quot;level&quot;" in owner_page.content.decode()
 
+    def test_what_was_asked_is_hidden_when_its_action_is_gone(
+        self, store, product
+    ):
+        """Nothing says who may read it, so nobody does."""
+        waiting = _proposal(product)
+        gone = Registry([])
+
+        with mock.patch("agent.admin.REGISTRY", gone):
+            page = _signed_in(_owner(store)).get(_url("change", waiting))
+
+        assert page.status_code == 200
+        assert "&quot;level&quot;" not in page.content.decode()
+
     def test_a_decided_change_offers_no_decision(self, store, product):
         done = _proposal(
             product, state=ChangeState.DECLINED, input=None, expires_at=None

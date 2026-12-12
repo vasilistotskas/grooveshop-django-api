@@ -211,7 +211,7 @@ class AgentChangeAdmin(BaseModelAdmin):
 
     def _may_read_input(self, request: HttpRequest, obj: AgentChange) -> bool:
         action_ = self._action_of(obj)
-        return action_ is None or request.user.has_perm(action_.permission)
+        return action_ is not None and request.user.has_perm(action_.permission)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False

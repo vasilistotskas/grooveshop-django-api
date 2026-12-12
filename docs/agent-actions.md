@@ -278,6 +278,6 @@ permission as well as `agent.change_agentchange`; an approval that is
 refused (stale, expired, input invalid, the service's error) says why in a
 message and changes nothing. What a waiting proposal asks for is shown only to a person who holds
 the action's own permission (an admin sees that an owner-only proposal exists,
-not its value). A proposal whose action has been removed since
-can only be declined. Staging's anonymiser scrubs the text of a waiting
+not its value, and nobody sees it once its action has been removed). A
+proposal whose action has been removed since can only be declined. Staging's anonymiser scrubs the text of a waiting
 proposal's input (`devtools.anonymise.rules`).

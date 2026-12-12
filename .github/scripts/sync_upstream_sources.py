@@ -15,6 +15,11 @@ is COPIED here:
 * ``seeds``: ``test/fixtures/builder/seeds/`` -> ``builder/seeds/``, the
   default documents a new store starts with (``builder.seeding``). Unlike the
   rest this is application data, not test inputs.
+* ``page-address``: ``test/fixtures/builder/page-address-cases.json`` -> ``tests/
+  fixtures/builder/page-address-cases.json``, the cases both the storefront's
+  answer to "is there an address for ``page:<slug>``" (``isCustomPageSlug``)
+  and ``builder.storefront.Catalogue.serves_page`` are run over
+  (``tests/unit/builder/test_page_address_parity.py``);
 * ``data-cases``: ``test/fixtures/builder/data-cases.json`` -> ``tests/
   fixtures/builder/data-cases.json``, the cases both repositories run for the
   typed data props (``builder.data_sources``): a declaration, a value, whether
@@ -116,6 +121,13 @@ SOURCES: tuple[Source, ...] = (
         STOREFRONT,
         "test/fixtures/builder/placement-cases.json",
         "tests/fixtures/builder/placement-cases.json",
+        "blob",
+    ),
+    Source(
+        "page-address",
+        STOREFRONT,
+        "test/fixtures/builder/page-address-cases.json",
+        "tests/fixtures/builder/page-address-cases.json",
         "blob",
     ),
     Source(

@@ -9466,6 +9466,14 @@ msgstr "No account found"
 msgid "No account found for this address"
 msgstr "No account found for this address"
 
+#, python-format
+msgid "No address serves the page key %(slug)s: it is a name the storefront already uses. Choose another."
+msgstr "No address serves the page key %(slug)s: it is a name the storefront already uses. Choose another."
+
+#, python-format
+msgid "No address serves the page key %(slug)s: use lowercase letters, digits and hyphens only."
+msgstr "No address serves the page key %(slug)s: use lowercase letters, digits and hyphens only."
+
 msgid "No attributed orders in this period. Orders are attributed from the visit that placed them."
 msgstr "No attributed orders in this period. Orders are attributed from the visit that placed them."
 

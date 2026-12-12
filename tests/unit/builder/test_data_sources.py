@@ -15,7 +15,7 @@ import pytest
 
 from builder import data_sources
 from builder.storefront import StorefrontUnavailable, parse_catalogue
-from tests.utils.builder import FakeCatalogue, default_icons
+from tests.utils.builder import PAGE_ADDRESS, FakeCatalogue, default_icons
 
 #: What the storefront's catalogue states (``dataLimits``): the
 #: shared cases are written against these.
@@ -82,6 +82,7 @@ class TestTheCataloguesLimits:
             "blocks": fake.blocks,
             "documentKinds": fake.document_kinds,
             "templates": ["home"],
+            **PAGE_ADDRESS,
         }
 
         with pytest.raises(StorefrontUnavailable):

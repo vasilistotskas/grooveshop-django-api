@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import pytest
 from django.core.exceptions import PermissionDenied
+from django.utils import translation
 
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
+from builder import storefront
 from builder.errors import (
     DocumentInvalid,
     NotFoundError,
@@ -30,6 +32,7 @@ from tests.utils.builder import document, hero, reviewed_now, section
 pytestmark = pytest.mark.django_db
 
 HOME = "template:home"
+BANNER = document(("a", section("banner@1", {"text": "x"})))
 HEADER = "group:header"
 
 
@@ -155,6 +158,66 @@ class TestSaveDraft:
             save(admin, key="page:two", draft=banner)
 
         assert issue_codes(caught.value) == {(None, "too_many_pages")}
+
+    @pytest.mark.parametrize(
+        ("key", "why"),
+        [
+            ("page:my_page", "lowercase letters"),
+            ("page:cart", "already uses"),
+            ("page:el", "already uses"),
+        ],
+    )
+    def test_a_page_no_address_serves_is_refused_and_says_why(
+        self, admin, catalogue, features_on, key, why
+    ):
+        with (
+            translation.override("en"),
+            pytest.raises(DocumentInvalid) as caught,
+        ):
+            save(admin, key=key, draft=BANNER)
+
+        assert issue_codes(caught.value) == {(None, "page_address_not_served")}
+        assert why in caught.value.issues[0].message
+        assert not BuilderDocument.objects.exists()
+
+    @pytest.mark.parametrize(
+        "key", ["page:sale-2026", "page:home", "page:about"]
+    )
+    def test_a_page_an_address_serves_is_saved(
+        self, admin, catalogue, features_on, key
+    ):
+        assert save(admin, key=key, draft=BANNER).key == key
+
+    def test_a_page_already_stored_is_edited_whatever_the_catalogue_says_now(
+        self, admin, catalogue, features_on
+    ):
+        first = save(admin, key="page:summer", draft=BANNER)
+        catalogue.reserved_segments = ["summer"]
+        storefront.clear_catalogue_cache()
+
+        again = save(
+            admin,
+            key="page:summer",
+            draft=document(("a", section("banner@1", {"text": "y"}))),
+            revision=first.draft_revision,
+        )
+
+        assert again.draft_revision == first.draft_revision + 1
+
+    def test_a_deleted_page_is_brought_back_only_when_an_address_serves_it(
+        self, admin, catalogue, features_on
+    ):
+        first = save(admin, key="page:summer", draft=BANNER)
+        pages.delete_page(
+            admin, key="page:summer", expected_revision=first.draft_revision
+        )
+        catalogue.reserved_segments = ["summer"]
+        storefront.clear_catalogue_cache()
+
+        with pytest.raises(DocumentInvalid) as caught:
+            save(admin, key="page:summer", draft=BANNER)
+
+        assert issue_codes(caught.value) == {(None, "page_address_not_served")}
 
     def test_a_deleted_page_can_be_created_again(
         self, admin, catalogue, features_on

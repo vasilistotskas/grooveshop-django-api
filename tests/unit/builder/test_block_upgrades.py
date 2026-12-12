@@ -35,7 +35,7 @@ from builder.storefront import (
     static_child_id,
 )
 from builder.validation import NODE_ID, validate_document
-from tests.utils.builder import default_icons
+from tests.utils.builder import PAGE_ADDRESS, default_icons
 from tests.utils.real_catalogues import DESIGNS, block
 from tests.utils.real_catalogues import catalogue as real_catalogue
 
@@ -53,6 +53,7 @@ def catalogue(*, translatable: tuple[str, ...] = (), **versions: int):
     return parse_catalogue(
         {
             "hash": "h",
+            **PAGE_ADDRESS,
             "icons": default_icons(),
             "blocks": [
                 {
@@ -401,6 +402,7 @@ def icon_upgrade(
     offered = parse_catalogue(
         {
             "hash": "h",
+            **PAGE_ADDRESS,
             "icons": [
                 {"name": icon, "labels": {"el": icon, "en": icon}}
                 for icon in names
@@ -821,6 +823,7 @@ class TestStaticParts:
         return parse_catalogue(
             {
                 "hash": "h",
+                **PAGE_ADDRESS,
                 "icons": default_icons(),
                 "blocks": [
                     {

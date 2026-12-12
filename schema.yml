@@ -195,6 +195,101 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/agent/staff/blog/posts:
+    get:
+      operationId: listAgentStaffBlogPosts
+      description: Requires `admin:blog:read`.
+      summary: Blog posts, newest first (store-admin agent surface)
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        description: How many rows to return; capped by the server.
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: state
+        schema:
+          type: string
+          enum:
+          - draft
+          - published
+          - scheduled
+        description: Only posts in this state.
+      tags:
+      - Agent staff
+      security:
+      - staffAgentAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffBlogPost'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+  /api/v1/agent/staff/blog/posts/{id}:
+    get:
+      operationId: getAgentStaffBlogPost
+      description: Requires `admin:blog:read`.
+      summary: One blog post with its texts (store-admin agent surface)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        required: true
+      tags:
+      - Agent staff
+      security:
+      - staffAgentAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffBlogPostDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/agent/staff/customers:
     get:
       operationId: listAgentStaffCustomers
@@ -55502,6 +55597,122 @@ components:
       - result
       - state
       - tier
+    StaffBlogPost:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        title:
+          type: string
+          description: In the store's default language, else any.
+        state:
+          allOf:
+          - $ref: '#/components/schemas/State490Enum'
+          description: |-
+            Where the post stands for shoppers.
+
+            * `draft` - Πρόχειρο
+            * `scheduled` - Προγραμματισμένο
+            * `published` - Δημοσιευμένο
+        category:
+          type: integer
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - category
+      - id
+      - publishedAt
+      - slug
+      - state
+      - title
+      - updatedAt
+    StaffBlogPostDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        title:
+          type: string
+          description: In the store's default language, else any.
+        state:
+          allOf:
+          - $ref: '#/components/schemas/State490Enum'
+          description: |-
+            Where the post stands for shoppers.
+
+            * `draft` - Πρόχειρο
+            * `scheduled` - Προγραμματισμένο
+            * `published` - Δημοσιευμένο
+        category:
+          type: integer
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: integer
+        translations:
+          type: object
+          properties:
+            el:
+              type: object
+              properties:
+                seoTitle:
+                  type: string
+                seoDescription:
+                  type: string
+                seoKeywords:
+                  type: string
+                title:
+                  type: string
+                subtitle:
+                  type: string
+                body:
+                  type: string
+            en:
+              type: object
+              properties:
+                seoTitle:
+                  type: string
+                seoDescription:
+                  type: string
+                seoKeywords:
+                  type: string
+                title:
+                  type: string
+                subtitle:
+                  type: string
+                body:
+                  type: string
+        mainImagePath:
+          type: string
+      required:
+      - category
+      - id
+      - mainImagePath
+      - publishedAt
+      - slug
+      - state
+      - tags
+      - title
+      - translations
+      - updatedAt
     StaffCustomer:
       type: object
       properties:
@@ -56140,6 +56351,16 @@ components:
           maxLength: 128
       required:
       - ticket
+    State490Enum:
+      enum:
+      - draft
+      - scheduled
+      - published
+      type: string
+      description: |-
+        * `draft` - Πρόχειρο
+        * `scheduled` - Προγραμματισμένο
+        * `published` - Δημοσιευμένο
     StoreFeatureStates:
       type: object
       description: Every ``TenantConfig.features`` name, with its state.

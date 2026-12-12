@@ -1040,6 +1040,9 @@ msgstr "Συνδέθηκε λογαριασμός τρίτου παρόχου"
 msgid "A third-party account was disconnected"
 msgstr "Αποσυνδέθηκε λογαριασμός τρίτου παρόχου"
 
+msgid "A title is required."
+msgstr "Ο τίτλος είναι υποχρεωτικός."
+
 msgid "A token with only Zone → Cache Purge → Purge on that zone. Secret — used to clear the store's pages from Cloudflare's cache after an edit or a deploy."
 msgstr "Token μόνο με το δικαίωμα Zone → Cache Purge → Purge σε αυτή τη ζώνη. Απόρρητο — χρησιμοποιείται για να καθαρίζονται οι σελίδες του καταστήματος από την cache του Cloudflare μετά από μια αλλαγή ή μια νέα έκδοση."
 
@@ -3203,6 +3206,9 @@ msgstr "Αλλαγή συνθηματικού"
 msgid "Change Type"
 msgstr "Τύπος Αλλαγής"
 
+msgid "Change a blog post draft"
+msgstr "Αλλαγή πρόχειρου άρθρου blog"
+
 msgid "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
 msgstr "Αλλαγή της κατάστασης μιας παραγγελίας και προσθήκη της αποστολής της, κάθε φορά μετά την επιβεβαίωσή σας (ο πελάτης λαμβάνει email)"
 
@@ -3232,6 +3238,9 @@ msgstr "Άλλαξε από (προσωπικό)"
 
 msgid "Changed only"
 msgstr "Μόνο όσα άλλαξαν"
+
+msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
+msgstr "Αλλάζει ένα πρόχειρο άρθρο blog: κείμενα, κατηγορία, ετικέτες ή εικόνα εξωφύλλου. Αλλάζει μόνο ό,τι δίνεται. Ένα άρθρο που είναι δημοσιευμένο ή προγραμματισμένο απορρίπτεται (post_is_published): ένας άνθρωπος το επεξεργάζεται στο διαχειριστικό."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Δεν αλλάζει τίποτα: ανακατευθύνει στη σελίδα του καταστήματος όπου ο παραλήπτης επιβεβαιώνει την απεγγραφή με ένα κουμπί."
@@ -3930,6 +3939,9 @@ msgstr "Δημιουργία δέματος BoxNow τώρα"
 msgid "Create a %(name)s"
 msgstr "Δημιουργία %(name)s"
 
+msgid "Create a blog post as a draft"
+msgstr "Δημιουργία πρόχειρου άρθρου blog"
+
 msgid "Create a cart item"
 msgstr "Δημιουργία αντικειμένου καλαθιού"
 
@@ -3982,6 +3994,9 @@ msgstr "Δημιουργήθηκε από (προσωπικό)"
 
 msgid "Creates a BOX NOW parcel for this shipment now. A cancelled parcel is reset and a new one is created."
 msgstr "Δημιουργεί τώρα ένα δέμα BOX NOW για αυτή την αποστολή. Ένα ακυρωμένο δέμα επαναφέρεται και δημιουργείται νέο."
+
+msgid "Creates a blog post as a draft: its texts per language, and optionally a category, tags and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
+msgstr "Δημιουργεί ένα άρθρο blog ως πρόχειρο: τα κείμενά του ανά γλώσσα και προαιρετικά κατηγορία, ετικέτες και εικόνα εξωφύλλου από τη βιβλιοθήκη πολυμέσων. Το πρόχειρο δεν είναι ορατό στους αγοραστές. Ένας άνθρωπος το δημοσιεύει στο διαχειριστικό, οπότε αυτή η ενέργεια δεν μπορεί ποτέ να δημοσιεύσει. Κάλεσέ την μία φορά ανά άρθρο."
 
 msgid "Creates an ACS voucher for this shipment now. A cancelled voucher is reset and a new one is issued."
 msgstr "Δημιουργεί τώρα ένα voucher ACS για αυτή την αποστολή. Ένα ακυρωμένο voucher επαναφέρεται και εκδίδεται νέο."
@@ -7191,6 +7206,9 @@ msgstr "Προφίλ Github"
 msgid "Give ACS the voucher numbers and ask for the COD remittance status. If a payout HAS been made on a date the nightly reconcile never queried, replay it with the reconcile_acs_cod command; it is idempotent."
 msgstr "Δώστε στο ACS τους αριθμούς voucher και ζητήστε την κατάσταση απόδοσης της αντικαταβολής. Αν έχει γίνει απόδοση σε ημερομηνία που η νυχτερινή συμφωνία δεν ρώτησε ποτέ, επαναλάβετέ την με την εντολή reconcile_acs_cod: είναι ασφαλής σε επανάληψη."
 
+msgid "Give at least one thing to change."
+msgstr "Δώσε τουλάχιστον ένα πράγμα προς αλλαγή."
+
 #, python-format
 msgid "Give at most %(max)d values."
 msgstr "Δώστε το πολύ %(max)d τιμές."
@@ -8935,6 +8953,10 @@ msgstr "Μέγιστο βάρος (kg)"
 
 msgid "Maximum"
 msgstr "Μέγιστο"
+
+#, python-format
+msgid "Maximum %(max)d tags allowed per post."
+msgstr "Επιτρέπονται έως %(max)d ετικέτες ανά άρθρο."
 
 msgid "Maximum 10 tags allowed per post."
 msgstr "Επιτρέπονται έως 10 ετικέτες ανά άρθρο."
@@ -15290,17 +15312,30 @@ msgstr "Το δώρο αυτού του κωδικού δεν είναι δια�
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "Η τελική τιμή μονάδας (με ΦΠΑ) που πλήρωσε ο καταναλωτής: τιμή συν ΦΠΑ, μείον την έκπτωση προϊόντος και κάθε άνευ όρων αυτόματη προσφορά."
 
+msgid "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
+msgstr "Το αναγνωριστικό μιας εικόνας της βιβλιοθήκης πολυμέσων του καταστήματος, που γίνεται το εξώφυλλο του άρθρου. Δεν μπορεί να προστεθεί εικόνα από σύνδεσμο ιστού."
+
 msgid "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
 msgstr "Το αναγνωριστικό του OAuth client της εφαρμογής AI, που η εφαρμογή δεν μπορεί να αλλάξει: μια εφαρμογή τερματίζει μόνο τους συνδέσμους που φέρουν το δικό της αναγνωριστικό."
 
 msgid "The id of the AI app's OAuth client."
 msgstr "Το αναγνωριστικό του OAuth client της εφαρμογής AI."
 
+msgid "The id of the draft to change."
+msgstr "Το αναγνωριστικό του πρόχειρου που θα αλλάξει."
+
+msgid "The id of the post's category."
+msgstr "Το αναγνωριστικό της κατηγορίας του άρθρου."
+
 msgid "The id of the showing the event was recorded under."
 msgstr "Το αναγνωριστικό της εμφάνισης με το οποίο καταγράφηκε το συμβάν."
 
 msgid "The id the provider returned. Empty over SMTP, which returns none."
 msgstr "Το αναγνωριστικό που επέστρεψε ο πάροχος. Κενό μέσω SMTP, που δεν επιστρέφει κάποιο."
+
+#, python-brace-format
+msgid "The ids of the post's tags: at most {max}. Replaces the tags the post has."
+msgstr "Τα αναγνωριστικά των ετικετών του άρθρου: έως {max}. Αντικαθιστά τις ετικέτες που έχει το άρθρο."
 
 msgid "The ids the action's input named, by field."
 msgstr "Τα αναγνωριστικά που ανέφερε η είσοδος της ενέργειας, ανά πεδίο."
@@ -15535,6 +15570,9 @@ msgstr "Τα email της πλατφόρμας αποτυγχάνουν"
 
 msgid "The points the signed-in customer would earn per product, for every listed product that exists. A product that does not exist is left out."
 msgstr "Οι πόντοι που θα κέρδιζε ο συνδεδεμένος πελάτης ανά προϊόν, για κάθε προϊόν της λίστας που υπάρχει. Ένα προϊόν που δεν υπάρχει παραλείπεται."
+
+msgid "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
+msgstr "Τα κείμενα του άρθρου ανά κωδικό γλώσσας: τίτλος, υπότιτλος (το απόσπασμα), κείμενο (HTML) και τα πεδία SEO."
 
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "Η τιμή ανά μονάδα που πληρώνει ο αγοραστής, πριν από τις προωθήσεις."
@@ -15801,6 +15839,9 @@ msgstr "Το κείμενο είναι πολύ μεγάλο: %(length)s από 
 
 msgid "The text must keep the same placeholders as the original."
 msgstr "Το κείμενο πρέπει να κρατά τα ίδια σημεία αντικατάστασης με το αρχικό."
+
+msgid "The texts to change, by language code. A text left out stays as it is; a language the post lacks is added."
+msgstr "Τα κείμενα που αλλάζουν, ανά κωδικό γλώσσας. Ένα κείμενο που λείπει μένει ως έχει· μια γλώσσα που λείπει από το άρθρο προστίθεται."
 
 msgid "The ticket is not valid."
 msgstr "Το εισιτήριο δεν είναι έγκυρο."
@@ -16124,6 +16165,9 @@ msgstr "Αυτό το σημείο παραλαβής δεν είναι διαθ
 
 msgid "This pickup point is not in the delivery country. Choose another one."
 msgstr "Αυτό το σημείο παραλαβής δεν βρίσκεται στη χώρα παράδοσης. Επιλέξτε άλλο."
+
+msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
+msgstr "Το άρθρο είναι δημοσιευμένο ή προγραμματισμένο, οπότε δεν μπορεί να αλλάξει εδώ. Επεξεργάσου το στο διαχειριστικό."
 
 msgid "This product is already in the user's favorites."
 msgstr "Αυτό το προϊόν βρίσκεται ήδη στα αγαπημένα του χρήστη."

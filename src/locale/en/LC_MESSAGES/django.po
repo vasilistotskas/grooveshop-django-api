@@ -1035,6 +1035,9 @@ msgstr "A third-party account was connected"
 msgid "A third-party account was disconnected"
 msgstr "A third-party account was disconnected"
 
+msgid "A title is required."
+msgstr "A title is required."
+
 msgid "A token with only Zone → Cache Purge → Purge on that zone. Secret — used to clear the store's pages from Cloudflare's cache after an edit or a deploy."
 msgstr "A token with only Zone → Cache Purge → Purge on that zone. Secret — used to clear the store's pages from Cloudflare's cache after an edit or a deploy."
 
@@ -3196,6 +3199,9 @@ msgstr "Change Password"
 msgid "Change Type"
 msgstr "Change Type"
 
+msgid "Change a blog post draft"
+msgstr "Change a blog post draft"
+
 msgid "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
 msgstr "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
 
@@ -3225,6 +3231,9 @@ msgstr "Changed by (staff)"
 
 msgid "Changed only"
 msgstr "Changed only"
+
+msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
+msgstr "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
@@ -3926,6 +3935,9 @@ msgstr "Create BoxNow parcel now"
 msgid "Create a %(name)s"
 msgstr "Create a %(name)s"
 
+msgid "Create a blog post as a draft"
+msgstr "Create a blog post as a draft"
+
 msgid "Create a cart item"
 msgstr "Create a cart item"
 
@@ -3978,6 +3990,9 @@ msgstr "Created by (staff)"
 
 msgid "Creates a BOX NOW parcel for this shipment now. A cancelled parcel is reset and a new one is created."
 msgstr "Creates a BOX NOW parcel for this shipment now. A cancelled parcel is reset and a new one is created."
+
+msgid "Creates a blog post as a draft: its texts per language, and optionally a category, tags and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
+msgstr "Creates a blog post as a draft: its texts per language, and optionally a category, tags and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
 
 msgid "Creates an ACS voucher for this shipment now. A cancelled voucher is reset and a new one is issued."
 msgstr "Creates an ACS voucher for this shipment now. A cancelled voucher is reset and a new one is issued."
@@ -7185,6 +7200,9 @@ msgstr "Github Profile"
 msgid "Give ACS the voucher numbers and ask for the COD remittance status. If a payout HAS been made on a date the nightly reconcile never queried, replay it with the reconcile_acs_cod command; it is idempotent."
 msgstr "Give ACS the voucher numbers and ask for the COD remittance status. If a payout HAS been made on a date the nightly reconcile never queried, replay it with the reconcile_acs_cod command; it is idempotent."
 
+msgid "Give at least one thing to change."
+msgstr "Give at least one thing to change."
+
 #, python-format
 msgid "Give at most %(max)d values."
 msgstr "Give at most %(max)d values."
@@ -8927,6 +8945,10 @@ msgstr "Max weight (kg)"
 
 msgid "Maximum"
 msgstr "Maximum"
+
+#, python-format
+msgid "Maximum %(max)d tags allowed per post."
+msgstr "Maximum %(max)d tags allowed per post."
 
 msgid "Maximum 10 tags allowed per post."
 msgstr "Maximum 10 tags allowed per post."
@@ -15288,17 +15310,30 @@ msgstr "The gift for this code is not available right now"
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 
+msgid "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
+msgstr "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
+
 msgid "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
 msgstr "The id of the AI app's OAuth client, which it cannot change: an app ends only the links that carry its own id."
 
 msgid "The id of the AI app's OAuth client."
 msgstr "The id of the AI app's OAuth client."
 
+msgid "The id of the draft to change."
+msgstr "The id of the draft to change."
+
+msgid "The id of the post's category."
+msgstr "The id of the post's category."
+
 msgid "The id of the showing the event was recorded under."
 msgstr "The id of the showing the event was recorded under."
 
 msgid "The id the provider returned. Empty over SMTP, which returns none."
 msgstr "The id the provider returned. Empty over SMTP, which returns none."
+
+#, python-brace-format
+msgid "The ids of the post's tags: at most {max}. Replaces the tags the post has."
+msgstr "The ids of the post's tags: at most {max}. Replaces the tags the post has."
 
 msgid "The ids the action's input named, by field."
 msgstr "The ids the action's input named, by field."
@@ -15533,6 +15568,9 @@ msgstr "The platform's emails are failing"
 
 msgid "The points the signed-in customer would earn per product, for every listed product that exists. A product that does not exist is left out."
 msgstr "The points the signed-in customer would earn per product, for every listed product that exists. A product that does not exist is left out."
+
+msgid "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
+msgstr "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
 
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "The price per unit the shopper pays, before promotions."
@@ -15799,6 +15837,9 @@ msgstr "The text is too long: %(length)s of %(max)s characters."
 
 msgid "The text must keep the same placeholders as the original."
 msgstr "The text must keep the same placeholders as the original."
+
+msgid "The texts to change, by language code. A text left out stays as it is; a language the post lacks is added."
+msgstr "The texts to change, by language code. A text left out stays as it is; a language the post lacks is added."
 
 msgid "The ticket is not valid."
 msgstr "The ticket is not valid."
@@ -16122,6 +16163,9 @@ msgstr "This pickup point is not available. Choose another one."
 
 msgid "This pickup point is not in the delivery country. Choose another one."
 msgstr "This pickup point is not in the delivery country. Choose another one."
+
+msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
+msgstr "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
 
 msgid "This product is already in the user's favorites."
 msgstr "This product is already in the user's favorites."

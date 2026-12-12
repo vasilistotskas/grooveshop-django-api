@@ -22,6 +22,9 @@ from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
 
+#: The most tags a post carries.
+MAX_TAGS_PER_POST = 10
+
 
 @extend_schema_field(generate_schema_multi_lang(BlogPost))
 class TranslatedFieldsFieldExtend(TranslatedFieldExtended):
@@ -286,7 +289,7 @@ class BlogPostWriteSerializer(
                 _("At least one tag is required."), code="tags_required"
             )
 
-        if len(value) > 10:
+        if len(value) > MAX_TAGS_PER_POST:
             raise serializers.ValidationError(
                 _("Maximum 10 tags allowed per post."), code="too_many_tags"
             )

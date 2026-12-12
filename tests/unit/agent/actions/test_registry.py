@@ -9,8 +9,8 @@ from django.core.exceptions import ImproperlyConfigured
 from django.utils import translation
 from rest_framework import serializers
 
+from agent.actions.areas import REGISTRY
 from agent.actions.registry import (
-    REGISTRY,
     VERSION_LENGTH,
     Action,
     Registry,

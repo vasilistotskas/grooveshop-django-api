@@ -26,3 +26,11 @@ class Tier(models.TextChoices):
 
 class ChangeState(models.TextChoices):
     APPLIED = "applied", _("Applied")
+
+
+class PostState(models.TextChoices):
+    """Where a blog post stands for shoppers (``agent.staff_blog_views``)."""
+
+    DRAFT = "draft", _("Draft")
+    SCHEDULED = "scheduled", _("Scheduled")
+    PUBLISHED = "published", _("Published")

@@ -6,8 +6,8 @@ write is an **action** declared once in Django; the gateway reads the
 catalogue and offers every action as an MCP tool, so a new write is a
 Django-only change.
 
-Source: `src/agent/actions/` (`registry.py`, `schema.py`, `run.py`,
-`views.py`, `serializers.py`), `src/agent/enum.py`, `AgentChange` in
+Source: `src/agent/actions/` (`registry.py`, `areas.py`, `schema.py`,
+`run.py`, `views.py`, `serializers.py`, and one module per area, `blog.py`), `src/agent/enum.py`, `AgentChange` in
 `src/agent/models.py`, `role_has_permission` in `src/agent/staff.py` and
 `StaffAgentWriteThrottle` in `src/agent/throttles.py`. Tests:
 `tests/unit/agent/actions/` and `tests/integration/agent/actions/`. The
@@ -51,7 +51,7 @@ scope's own permission lies in its area.
 | Scope | Permission | Apps | Ceiling | Planned actions |
 |---|---|---|---|---|
 | `admin:builder:write` | `builder.change_builderdocument` | `builder` | A | none here: the gateway's builder tools (drafts and previews, never a publish) |
-| `admin:blog:write` | `blog.change_blogpost` | `blog` | B | django#988 |
+| `admin:blog:write` | `blog.change_blogpost` | `blog` | B | the blog actions below; editing a published post is B (django#987) |
 | `admin:catalog:write` | `product.change_product` | `product`, `tag` | B | django#989, the categories and tags of django#990 |
 | `admin:reviews:write` | `product.change_productreview` | `product` | C | the reviews of django#990 (a reply reaches the customer) |
 | `admin:orders:write` | `order.change_order` | `order` | C | django#991 (a status change emails the customer) |
@@ -59,7 +59,7 @@ scope's own permission lies in its area.
 
 The read scopes the writes lean on, `admin:blog:read` (`blog.view_blogpost`)
 and `admin:promotions:read` (`promotion.view_promotion`), are declared with
-them; their reads arrive with django#988, #992 and #993.
+them; their reads arrive with django#988 (the blog's, above), #992 and #993.
 
 Every area's scopes are declared at once, ahead of their actions
 (`src/tenant/migrations/0085_staff_clients_action_scopes.py` widens the
@@ -68,13 +68,52 @@ so connected staff connect again once, not once per area. A scope whose
 actions have not shipped opens nothing: the catalogue lists only the
 actions `REGISTRY` holds.
 
-`REGISTRY` is built from an explicit tuple, with no import side effects. An
-area adds its module (`agent/actions/<area>.py`) to it with its first
-write. A scope added later needs its entries in `STAFF_SCOPE_PERMISSIONS`,
+`REGISTRY` (`src/agent/actions/areas.py`, apart from `registry.py` because an
+area imports `Action` from it) is built from an explicit tuple, with no
+import side effects. An area adds its module's `ACTIONS` (`agent/actions/<area>.py`)
+to it with its first write. A scope added later needs its entries in `STAFF_SCOPE_PERMISSIONS`,
 `STAFF_SCOPE_DISPLAY` and `STAFF_WRITE_SCOPES` and a migration like `0085`
 (`tests/unit/tenant/test_staff_clients_scope_migrations.py` fails without
 one). The page builder is not in the registry: the gateway's builder tools
 call the builder's own staff routes.
+
+## The actions on offer
+
+### Blog (`src/agent/actions/blog.py`, scope `admin:blog:write`, store feature `blog`)
+
+| Action | Tier | Permission | What it does |
+|---|---|---|---|
+| `create_post` | A | `blog.add_blogpost` | Creates a post as a draft: its texts by language (`title` required in each language given, `subtitle` as the excerpt, `body`, the SEO fields), and optionally a `category`, `tags` (active ones, at most `MAX_TAGS_PER_POST`) and a `cover`. |
+| `update_draft_post` | A | `blog.change_blogpost` | Changes a draft: only what is given. `tags` replaces the post's tags; a language the post lacks is added. A post that is published or scheduled is refused: 409 `post_is_published`. |
+
+- **A draft only.** Neither input can set `is_published`, `published_at` or
+  `featured` (a field the serializer does not declare is dropped), so there
+  is no way to publish: a person does it in the admin. A draft is not in
+  search (`BlogPostTranslation.meili_filter`) and every public read hides it.
+- **Editing live text is tier B.** `update_published_post` waits for
+  proposals (django#987); `update_draft_post` re-reads the post under a row
+  lock and refuses it once published.
+- **The cover is a library image.** `cover` is the id of a `MediaAsset`
+  (`builder`); its file is copied to the post's own image, so deleting the
+  asset later leaves the cover. An AI app never fetches an image from a link
+  (owner's decision, 12 Dec 2026).
+- **No author.** `BlogAuthor` belongs to a store account and an AI app acts
+  for a platform identity, so a draft has no author, and neither category nor
+  tags are required: a person completes them in the admin before publishing
+  (the admin form requires an author and a category).
+- Body HTML goes through the same `RichTextField` policy as the admin: markup
+  it would drop is refused (400), never silently lost.
+- The `AgentChange` record keeps `category`, `tags`, `cover` and, for an
+  update, `post`: ids, never the text.
+- **Reads** are staff views, not actions (an action is a write and leaves an
+  `AgentChange`): `GET /api/v1/agent/staff/blog/posts` (`listAgentStaffBlogPosts`:
+  id, slug, title, `state` of `draft`, `scheduled` or `published`, category,
+  dates; `?state=`, `?search=`, `?limit=`) and `GET /api/v1/agent/staff/blog/posts/<id>`
+  (`getAgentStaffBlogPost`: the texts of every language, tags, cover path).
+  They sit in `src/agent/staff_blog_views.py` behind `admin:blog:read`, the
+  role's `blog.view_blogpost` and the store's blog plan. The agent gateway
+  offers them as tools like its other staff reads; categories and tags
+  arrive with django#993.
 
 ## Scopes are fixed at consent
 

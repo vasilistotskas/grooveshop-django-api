@@ -1,0 +1,261 @@
+"""The blog actions: an AI app writes a post as a draft, and edits a draft.
+
+``create_post`` and ``update_draft_post`` are tier A: a draft is invisible
+to shoppers (search indexes only live posts, ``BlogPostTranslation.meili_filter``,
+and every public read hides it, ``BlogPost.objects.visible_to``), and a
+person publishes it in the admin. Publishing is never an action, so neither
+input has a way to set ``is_published`` or ``published_at``, and
+``update_draft_post`` refuses a post that is published or scheduled
+(``post_is_published``): changing what shoppers read is tier B
+(``update_published_post``, with django#987).
+
+A post's author is a tenant account (``BlogAuthor.user``) and an AI app acts
+for a platform identity, so a draft has none until a person sets it in the
+admin, like the category and tags the app left out. Read
+``docs/agent-actions.md``.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django.core.files import File
+from django.db import transaction
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _
+from rest_framework import serializers, status
+from rest_framework.exceptions import APIException
+from rest_framework.relations import PrimaryKeyRelatedField
+
+from agent.actions.registry import Action
+from agent.enum import Tier
+from agent.staff import SCOPE_STAFF_BLOG_WRITE
+from blog.models.category import BlogCategory
+from blog.models.post import BlogPost
+from blog.models.tag import BlogTag
+from blog.serializers.post import (
+    MAX_TAGS_PER_POST,
+    TranslatedFieldsFieldExtend,
+)
+from builder.models import MediaAsset
+from core.utils.i18n import active_language_code
+
+ADD_PERMISSION = "blog.add_blogpost"
+CHANGE_PERMISSION = "blog.change_blogpost"
+
+POST_IS_PUBLISHED = "post_is_published"
+
+
+class PostIsPublished(APIException):
+    """The post is live or scheduled: an AI app does not change what
+    shoppers read without a person confirming it."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_code = POST_IS_PUBLISHED
+    default_detail = _(
+        "This post is published or scheduled, so it cannot be changed here. "
+        "Edit it in the admin."
+    )
+
+
+class _PostFieldsSerializer(serializers.Serializer):
+    """What a draft's input says beside its texts."""
+
+    category = PrimaryKeyRelatedField(
+        queryset=BlogCategory.objects.all(),
+        required=False,
+        help_text=_("The id of the post's category."),
+    )
+    tags = PrimaryKeyRelatedField(
+        queryset=BlogTag.objects.filter(active=True),
+        many=True,
+        required=False,
+        help_text=format_lazy(
+            _(
+                "The ids of the post's tags: at most {max}. Replaces the "
+                "tags the post has."
+            ),
+            max=MAX_TAGS_PER_POST,
+        ),
+    )
+    cover = PrimaryKeyRelatedField(
+        queryset=MediaAsset.objects.all(),
+        required=False,
+        help_text=_(
+            "The id of an image in the store's media library, used as the "
+            "post's cover. An image cannot be added from a web link."
+        ),
+    )
+
+    def validate_tags(self, value: list[BlogTag]) -> list[BlogTag]:
+        if len(value) > MAX_TAGS_PER_POST:
+            raise serializers.ValidationError(
+                _("Maximum %(max)d tags allowed per post.")
+                % {"max": MAX_TAGS_PER_POST},
+                code="too_many_tags",
+            )
+        return value
+
+
+_TRANSLATIONS_HELP = _(
+    "The post's texts by language code: title, subtitle (the excerpt), body "
+    "(HTML) and the SEO fields."
+)
+
+
+class CreatePostInputSerializer(_PostFieldsSerializer):
+    translations = TranslatedFieldsFieldExtend(
+        shared_model=BlogPost,
+        help_text=_TRANSLATIONS_HELP,
+    )
+
+    def validate_translations(
+        self, value: dict[str, dict[str, Any]]
+    ) -> dict[str, dict[str, Any]]:
+        for language, fields in value.items():
+            if not str(fields.get("title", "")).strip():
+                raise serializers.ValidationError(
+                    {language: {"title": [_("A title is required.")]}},
+                    code="title_required",
+                )
+        return value
+
+
+class UpdateDraftPostInputSerializer(_PostFieldsSerializer):
+    post = PrimaryKeyRelatedField(
+        queryset=BlogPost.objects.all(),
+        help_text=_("The id of the draft to change."),
+    )
+    translations = TranslatedFieldsFieldExtend(
+        shared_model=BlogPost,
+        required=False,
+        help_text=_(
+            "The texts to change, by language code. A text left out stays as "
+            "it is; a language the post lacks is added."
+        ),
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if not any(name in attrs for name in ("translations", *_CHANGES)):
+            raise serializers.ValidationError(
+                _("Give at least one thing to change."), code="nothing_to_do"
+            )
+        return attrs
+
+
+#: The inputs of ``update_draft_post`` beside the texts.
+_CHANGES = ("category", "tags", "cover")
+
+
+class DraftPostOutputSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    slug = serializers.CharField()
+    is_published = serializers.BooleanField(
+        help_text="Always false: a person publishes in the admin."
+    )
+    category = serializers.PrimaryKeyRelatedField(read_only=True)
+    tags = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+    main_image_path = serializers.CharField()
+    translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
+
+
+def _set_texts(post: BlogPost, translations: dict[str, dict[str, Any]]) -> None:
+    for language, fields in translations.items():
+        post.set_current_language(language)
+        for name, text in fields.items():
+            setattr(post, name, text)
+
+
+def _set_cover(post: BlogPost, asset: MediaAsset) -> None:
+    """Copy the library image into the post's own file: the library may
+    still delete the asset, the post keeps its cover."""
+    with asset.file.open("rb") as stream:
+        post.image.save(
+            asset.file.name.rsplit("/", 1)[-1], File(stream), save=False
+        )
+
+
+def _set_relations(post: BlogPost, data: dict[str, Any]) -> None:
+    if "tags" in data:
+        post.tags.set(data["tags"])
+
+
+def create_post(user: Any, data: dict[str, Any]) -> BlogPost:
+    post = BlogPost(category=data.get("category"), is_published=False)
+    _set_texts(post, data["translations"])
+    # The slug comes from the title in the active language.
+    post.set_current_language(
+        active_language_code()
+        if active_language_code() in data["translations"]
+        else next(iter(data["translations"]))
+    )
+    if "cover" in data:
+        _set_cover(post, data["cover"])
+    post.save()
+    _set_relations(post, data)
+    return post
+
+
+def update_draft_post(user: Any, data: dict[str, Any]) -> BlogPost:
+    with transaction.atomic():
+        # Locked, and read again here: it may have been published since
+        # the input was checked.
+        post = BlogPost.objects.select_for_update().get(pk=data["post"].pk)
+        if post.is_published:
+            raise PostIsPublished()
+        _set_texts(post, data.get("translations", {}))
+        if "category" in data:
+            post.category = data["category"]
+        if "cover" in data:
+            _set_cover(post, data["cover"])
+        post.save()
+        _set_relations(post, data)
+    return post
+
+
+CREATE_POST = Action(
+    name="create_post",
+    title=_("Create a blog post as a draft"),
+    description=_(
+        "Creates a blog post as a draft: its texts per language, and "
+        "optionally a category, tags and a cover image from the media "
+        "library. A draft is not visible to shoppers; a person publishes it "
+        "in the admin, so this can never publish. Call it once per post."
+    ),
+    scope=SCOPE_STAFF_BLOG_WRITE,
+    permission=ADD_PERMISSION,
+    tier=Tier.A,
+    input_serializer=CreatePostInputSerializer,
+    output_serializer=DraftPostOutputSerializer,
+    run=create_post,
+    features=("blog",),
+    # It adds a draft and changes nothing that exists; a second call adds
+    # a second draft.
+    destructive_hint=False,
+    idempotent_hint=False,
+    audit_fields=("category", "tags", "cover"),
+)
+
+UPDATE_DRAFT_POST = Action(
+    name="update_draft_post",
+    title=_("Change a blog post draft"),
+    description=_(
+        "Changes a draft blog post: texts, category, tags or cover image. "
+        "Only what is given changes. A post that is published or scheduled "
+        "is refused (post_is_published): a person edits it in the admin."
+    ),
+    scope=SCOPE_STAFF_BLOG_WRITE,
+    permission=CHANGE_PERMISSION,
+    tier=Tier.A,
+    input_serializer=UpdateDraftPostInputSerializer,
+    output_serializer=DraftPostOutputSerializer,
+    run=update_draft_post,
+    features=("blog",),
+    # It overwrites the draft's texts; the same call again changes nothing
+    # more.
+    destructive_hint=True,
+    idempotent_hint=True,
+    audit_fields=("post", "category", "tags", "cover"),
+)
+
+ACTIONS: tuple[Action, ...] = (CREATE_POST, UPDATE_DRAFT_POST)

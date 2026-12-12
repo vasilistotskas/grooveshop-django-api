@@ -19,7 +19,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from agent.actions.registry import REGISTRY, Action
+from agent.actions.areas import REGISTRY
+from agent.actions.registry import Action
 from agent.actions.run import run_action
 from agent.actions.serializers import (
     StaffActionCatalogueSerializer,

@@ -5,7 +5,8 @@ tool and everything Django needs to run it: its name, its text in the
 store's languages, the scope granted on the consent page, the Django
 permission the person's role must hold, its tier, its input and output
 serializers and the service call. A new write is a new ``Action`` in an
-area module (``agent/actions/<area>.py``) added to ``REGISTRY``'s tuple;
+area module (``agent/actions/<area>.py``) added to ``REGISTRY``'s tuple
+(``agent.actions.areas``);
 the gateway reads the catalogue (``GET /api/v1/agent/staff/actions``) and
 needs no release. Read ``docs/agent-actions.md``.
 
@@ -208,8 +209,3 @@ def _entry(action: Action) -> dict[str, Any]:
         "idempotent_hint": action.idempotent_hint,
         "input_schema": input_schema(action.input_serializer),
     }
-
-
-#: The actions on offer. An area adds its module's actions here with its
-#: first write (blog in django#988).
-REGISTRY = Registry(())

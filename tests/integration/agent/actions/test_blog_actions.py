@@ -1,0 +1,461 @@
+"""The blog actions: a draft an AI app writes and edits, and what it can
+never do to a post shoppers read.
+
+These run the real registry (``agent.actions.areas``) through the
+endpoints, so the catalogue, the scope, the role, the store's blog plan
+and the record each run leaves are the production ones.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+from datetime import timedelta
+from typing import Any
+from unittest import mock
+
+from django.core.files.base import ContentFile
+from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
+from rest_framework import status
+
+from agent.models import AgentChange
+from agent.staff import SCOPE_STAFF_BLOG_WRITE, STAFF_SCOPE_PERMISSIONS
+from blog.factories.category import BlogCategoryFactory
+from blog.factories.post import BlogPostFactory
+from blog.factories.tag import BlogTagFactory
+from blog.models.post import BlogPost
+from builder.factories import MediaAssetFactory
+from tenant.enum import TenantMembershipRole
+from tests.utils.staff_agent import StaffAgentTestCase
+
+CREATE = "create_post"
+UPDATE = "update_draft_post"
+
+TEXTS = {
+    "el": {
+        "title": "Νέο άρθρο",
+        "subtitle": "Σύνοψη",
+        "body": "<p>Κείμενο</p>",
+    },
+    "en": {"title": "A new post", "body": "<p>Text</p>"},
+}
+
+
+class BlogActionTestCase(StaffAgentTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.owner = self._member(TenantMembershipRole.OWNER)
+        self._bearer(self.owner)
+        self.category = BlogCategoryFactory()
+        self.tags = BlogTagFactory.create_batch(2, active=True)
+
+    def _run(self, name: str, body: dict[str, Any]):
+        return self.client.post(
+            reverse("agent-staff-action-run", args=[name]),
+            data=json.dumps(body),
+            content_type="application/json",
+        )
+
+    def _catalogue(self) -> list[str]:
+        response = self.client.get(reverse("agent-staff-actions"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return [entry["name"] for entry in response.data["actions"]]
+
+    def _draft(self, **fields: Any) -> BlogPost:
+        return BlogPostFactory.create(is_published=False, **fields)
+
+
+class CatalogueTests(BlogActionTestCase):
+    def test_the_owner_is_offered_both_drafts_actions(self) -> None:
+        self.assertEqual(self._catalogue(), [CREATE, UPDATE])
+
+    def test_both_are_tier_a_under_the_blog_scope(self) -> None:
+        response = self.client.get(reverse("agent-staff-actions"))
+
+        for entry in response.json()["actions"]:
+            self.assertEqual(entry["tier"], "a")
+            self.assertEqual(entry["scope"], SCOPE_STAFF_BLOG_WRITE)
+
+    def test_there_is_no_action_that_publishes(self) -> None:
+        names = self._catalogue()
+
+        self.assertFalse(
+            [name for name in names if "publish" in name.replace("draft", "")]
+        )
+        for entry in self.client.get(reverse("agent-staff-actions")).json()[
+            "actions"
+        ]:
+            properties = entry["inputSchema"]["properties"]
+            self.assertFalse(
+                {"isPublished", "publishedAt", "featured"} & set(properties)
+            )
+
+    def test_a_token_without_the_blog_scope_sees_neither(self) -> None:
+        scopes = [
+            s for s in STAFF_SCOPE_PERMISSIONS if s != SCOPE_STAFF_BLOG_WRITE
+        ]
+        self._bearer(self.owner, scopes)
+
+        self.assertEqual(self._catalogue(), [])
+        response = self._run(CREATE, {"translations": TEXTS})
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "scope_not_granted")
+        self.assertFalse(BlogPost.objects.exists())
+
+    def test_a_store_without_the_blog_offers_nothing(self) -> None:
+        self.tenant.blog_enabled = False
+        self.tenant.save()
+
+        self.assertEqual(self._catalogue(), [])
+        response = self._run(CREATE, {"translations": TEXTS})
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertFalse(BlogPost.objects.exists())
+
+    def test_each_action_asks_for_its_own_permission(self) -> None:
+        """The scope's permission is ``blog.change_blogpost``; creating
+        needs ``blog.add_blogpost`` as well."""
+
+        def holds(user: Any, permission: str) -> bool:
+            return permission != "blog.add_blogpost"
+
+        with mock.patch("agent.actions.views.role_has_permission", holds):
+            self.assertEqual(self._catalogue(), [UPDATE])
+            response = self._run(CREATE, {"translations": TEXTS})
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "permission_denied")
+        self.assertFalse(BlogPost.objects.exists())
+
+    def test_changing_a_draft_needs_the_change_permission(self) -> None:
+        def holds(user: Any, permission: str) -> bool:
+            return permission != "blog.change_blogpost"
+
+        post = self._draft()
+        with mock.patch("agent.actions.views.role_has_permission", holds):
+            self.assertEqual(self._catalogue(), [CREATE])
+            response = self._run(
+                UPDATE,
+                {"post": post.pk, "translations": {"el": {"title": "T"}}},
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["code"], "permission_denied")
+
+    def test_a_team_member_with_the_staff_role_may_use_both(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.STAFF))
+
+        self.assertEqual(self._catalogue(), [CREATE, UPDATE])
+
+
+class CreatePostTests(BlogActionTestCase):
+    def test_it_creates_a_draft_with_every_text(self) -> None:
+        response = self._run(
+            CREATE,
+            {
+                "translations": TEXTS,
+                "category": self.category.pk,
+                "tags": [tag.pk for tag in self.tags],
+            },
+        )
+
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK, response.content
+        )
+        post = BlogPost.objects.get()
+        self.assertFalse(post.is_published)
+        self.assertIsNone(post.published_at)
+        self.assertEqual(post.category, self.category)
+        self.assertEqual(set(post.tags.all()), set(self.tags))
+        self.assertEqual(
+            post.safe_translation_getter("title", language_code="el"),
+            "Νέο άρθρο",
+        )
+        self.assertEqual(
+            post.safe_translation_getter("title", language_code="en"),
+            "A new post",
+        )
+        self.assertEqual(
+            post.safe_translation_getter("subtitle", language_code="el"),
+            "Σύνοψη",
+        )
+        self.assertTrue(post.slug)
+        result = response.json()["result"]
+        self.assertEqual(result["id"], post.pk)
+        self.assertIs(result["isPublished"], False)
+        self.assertEqual(response.json()["state"], "applied")
+
+    def test_it_cannot_publish_even_when_asked_to(self) -> None:
+        response = self._run(
+            CREATE,
+            {
+                "translations": TEXTS,
+                "isPublished": True,
+                "publishedAt": "2020-01-01T00:00:00Z",
+                "featured": True,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        post = BlogPost.objects.get()
+        self.assertFalse(post.is_published)
+        self.assertIsNone(post.published_at)
+        self.assertFalse(post.featured)
+        self.assertFalse(BlogPost.objects.published().exists())
+
+    def test_the_record_keeps_ids_and_no_text(self) -> None:
+        asset = MediaAssetFactory()
+        asset.file.save("a.png", ContentFile(_png()), save=True)
+        response = self._run(
+            CREATE,
+            {
+                "translations": TEXTS,
+                "category": self.category.pk,
+                "tags": [tag.pk for tag in self.tags],
+                "cover": asset.pk,
+            },
+        )
+
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK, response.content
+        )
+        change = AgentChange.objects.get()
+        self.assertEqual(change.action, CREATE)
+        self.assertEqual(change.target_type, "blog.BlogPost")
+        self.assertEqual(change.target_id, str(BlogPost.objects.get().pk))
+        self.assertEqual(
+            change.input_ids,
+            {
+                "category": self.category.pk,
+                "tags": sorted(tag.pk for tag in self.tags),
+                "cover": asset.pk,
+            },
+        )
+        self.assertNotIn("Νέο άρθρο", json.dumps(change.input_ids))
+
+    def test_the_cover_is_copied_from_the_media_library(self) -> None:
+        asset = MediaAssetFactory()
+        asset.file.save("cover.png", ContentFile(_png()), save=True)
+
+        self._run(CREATE, {"translations": TEXTS, "cover": asset.pk})
+
+        post = BlogPost.objects.get()
+        self.assertTrue(post.image.name.startswith("uploads/blog/"))
+        self.assertNotEqual(post.image.name, asset.file.name)
+        self.assertEqual((post.image_width, post.image_height), (4, 4))
+
+    def test_an_image_link_is_not_a_cover(self) -> None:
+        response = self._run(
+            CREATE,
+            {"translations": TEXTS, "cover": "https://example.com/a.png"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("cover", response.json()["fields"])
+        self.assertFalse(BlogPost.objects.exists())
+
+    def test_a_title_is_required_in_every_language_given(self) -> None:
+        response = self._run(
+            CREATE,
+            {"translations": {"el": {"title": "Ναι"}, "en": {"body": "x"}}},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(BlogPost.objects.exists())
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_texts_are_required(self) -> None:
+        for body in ({}, {"translations": {}}):
+            response = self._run(CREATE, body)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(BlogPost.objects.exists())
+
+    def test_an_unknown_language_is_refused(self) -> None:
+        response = self._run(CREATE, {"translations": {"xx": {"title": "T"}}})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_more_tags_than_a_post_carries_are_refused(self) -> None:
+        tags = BlogTagFactory.create_batch(11, active=True)
+
+        response = self._run(
+            CREATE, {"translations": TEXTS, "tags": [tag.pk for tag in tags]}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(BlogPost.objects.exists())
+
+    def test_an_inactive_tag_is_refused(self) -> None:
+        tag = BlogTagFactory(active=False)
+
+        response = self._run(CREATE, {"translations": TEXTS, "tags": [tag.pk]})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_an_unknown_category_is_refused(self) -> None:
+        response = self._run(
+            CREATE, {"translations": TEXTS, "category": 987654}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("category", response.json()["fields"])
+
+    def test_a_body_the_rich_text_policy_refuses_saves_nothing(self) -> None:
+        response = self._run(
+            CREATE,
+            {
+                "translations": {
+                    "el": {
+                        "title": "T",
+                        "body": '<iframe src="https://evil.example"></iframe>',
+                    }
+                }
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(BlogPost.objects.exists())
+        self.assertFalse(AgentChange.objects.exists())
+
+
+class UpdateDraftPostTests(BlogActionTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.post = self._draft(category=self.category)
+        self.post.set_current_language("el")
+        self.post.title = "Παλιός τίτλος"
+        self.post.subtitle = "Παλιά σύνοψη"
+        self.post.save()
+
+    def test_it_changes_only_what_is_given(self) -> None:
+        response = self._run(
+            UPDATE,
+            {
+                "post": self.post.pk,
+                "translations": {"el": {"title": "Νέος τίτλος"}},
+                "tags": [tag.pk for tag in self.tags],
+            },
+        )
+
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK, response.content
+        )
+        post = BlogPost.objects.get(pk=self.post.pk)
+        self.assertEqual(
+            post.safe_translation_getter("title", language_code="el"),
+            "Νέος τίτλος",
+        )
+        self.assertEqual(
+            post.safe_translation_getter("subtitle", language_code="el"),
+            "Παλιά σύνοψη",
+        )
+        self.assertEqual(set(post.tags.all()), set(self.tags))
+        self.assertEqual(post.category, self.category)
+        self.assertFalse(post.is_published)
+        change = AgentChange.objects.get()
+        self.assertEqual(change.action, UPDATE)
+        self.assertEqual(change.input_ids["post"], self.post.pk)
+
+    def test_it_adds_a_language(self) -> None:
+        response = self._run(
+            UPDATE,
+            {
+                "post": self.post.pk,
+                "translations": {"en": {"title": "English"}},
+            },
+        )
+
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK, response.content
+        )
+        post = BlogPost.objects.get(pk=self.post.pk)
+        self.assertEqual(
+            post.safe_translation_getter("title", language_code="en"), "English"
+        )
+        self.assertEqual(
+            post.safe_translation_getter("title", language_code="el"),
+            "Παλιός τίτλος",
+        )
+
+    def test_a_published_post_is_refused_and_left_alone(self) -> None:
+        live = BlogPostFactory(is_published=True)
+        title = live.safe_translation_getter("title", language_code="el")
+
+        response = self._run(
+            UPDATE,
+            {"post": live.pk, "translations": {"el": {"title": "Overwritten"}}},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.json()["code"], "post_is_published")
+        live = BlogPost.objects.get(pk=live.pk)
+        self.assertEqual(
+            live.safe_translation_getter("title", language_code="el"), title
+        )
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_a_scheduled_post_is_refused_too(self) -> None:
+        scheduled = BlogPostFactory(
+            is_published=True, published_at=timezone.now() + timedelta(days=3)
+        )
+
+        response = self._run(
+            UPDATE,
+            {
+                "post": scheduled.pk,
+                "translations": {"el": {"title": "Changed"}},
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+    def test_it_cannot_publish(self) -> None:
+        response = self._run(
+            UPDATE,
+            {
+                "post": self.post.pk,
+                "isPublished": True,
+                "translations": {"el": {"title": "Same"}},
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(BlogPost.objects.get(pk=self.post.pk).is_published)
+
+    def test_it_needs_something_to_change(self) -> None:
+        response = self._run(UPDATE, {"post": self.post.pk})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_an_unknown_post_is_refused(self) -> None:
+        response = self._run(
+            UPDATE, {"post": 987654, "translations": {"el": {"title": "T"}}}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("post", response.json()["fields"])
+
+    def test_a_failed_change_leaves_the_draft_as_it_was(self) -> None:
+        response = self._run(
+            UPDATE,
+            {
+                "post": self.post.pk,
+                "translations": {"el": {"title": "Half"}},
+                "cover": 987654,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        post = BlogPost.objects.get(pk=self.post.pk)
+        self.assertEqual(
+            post.safe_translation_getter("title", language_code="el"),
+            "Παλιός τίτλος",
+        )
+
+
+def _png() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (4, 4), "red").save(buffer, format="PNG")
+    return buffer.getvalue()

@@ -195,6 +195,14 @@ class Catalogue:
     #: The page types that are fixed templates (home, about, ...); any
     #: other page is a custom ``page:<key>``. The storefront's routing.
     templates: frozenset[str] = frozenset()
+    #: The first path segments no custom page can take (``reservedSegments``):
+    #: the storefront's routes, locales, the gateway's paths and every page
+    #: type a static route renders. Read by :meth:`serves_page`.
+    reserved_segments: frozenset[str] = frozenset()
+    #: The shape of a custom page's slug (``pageSlugPattern``, the storefront's
+    #: ``CUSTOM_PAGE_SLUG_PATTERN``). A document key's slug is wider
+    #: (``builder.models``: it takes ``_``). Matched whole.
+    page_slug: re.Pattern[str] = re.compile("")
     #: The caps for typed data props (``dataLimits``); the catalogue states
     #: them whenever a block declares ``data``.
     data_limits: data_sources.DataLimits | None = None
@@ -217,6 +225,22 @@ class Catalogue:
 
     def icon(self, name: str) -> CatalogueIcon | None:
         return next((icon for icon in self.icons if icon.name == name), None)
+
+    def serves_page(self, slug: str) -> bool:
+        """Whether some address of the storefront shows ``page:<slug>``: its
+        own route when the slug is a page type of this store's design
+        (``templates``), else ``/<slug>`` when the slug is a plain custom page
+        address (``page_slug``) that no route, locale or service answers
+        (``reserved_segments``). The storefront's
+        ``isCustomPageSlug``; ``tests/fixtures/builder/page-address-cases.json``
+        holds both to the same answers."""
+        return slug in self.templates or (
+            self.has_page_slug_shape(slug)
+            and slug not in self.reserved_segments
+        )
+
+    def has_page_slug_shape(self, slug: str) -> bool:
+        return self.page_slug.fullmatch(slug) is not None
 
 
 def _optional_set(raw: Any) -> frozenset[str] | None:
@@ -407,6 +431,10 @@ def parse_catalogue(payload: Any) -> Catalogue:
             blocks=blocks,
             roots=roots,
             templates=frozenset(str(t) for t in payload.get("templates") or ()),
+            reserved_segments=frozenset(
+                str(segment) for segment in payload["reservedSegments"]
+            ),
+            page_slug=re.compile(str(payload["pageSlugPattern"])),
             icons=tuple(_parse_icon(raw) for raw in payload["icons"]),
             data_limits=(
                 data_sources.DataLimits.parse(raw_limits)
@@ -416,7 +444,13 @@ def parse_catalogue(payload: Any) -> Catalogue:
             payload=dict(payload),
             _index={block.type: block for block in blocks},
         )
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+        re.error,
+    ) as exc:
         raise StorefrontUnavailable("unexpected catalogue shape") from exc
 
 

@@ -27,6 +27,7 @@ from builder.models import (
 )
 from builder.services.access import staff_summary
 from builder.services.publishing import release_documents
+from core.api.serializers import ErrorResponseSerializer
 from core.api.url_field import WebURLField
 from tenant.staff_actors import UnknownActor
 
@@ -471,6 +472,16 @@ class BuilderRevisionConflictSerializer(serializers.Serializer):
     current_revision = serializers.IntegerField()
     updated_by = StaffSerializer(allow_null=True)
     updated_at = serializers.DateTimeField()
+
+
+class BuilderParamErrorSerializer(ErrorResponseSerializer):
+    """The 400 of a query parameter the builder refuses: the plain error and
+    the ``param`` that names the parameter (``BuilderError`` extras)."""
+
+    param = serializers.CharField(
+        required=False,
+        help_text="The request parameter that was refused.",
+    )
 
 
 class BuilderDocumentInvalidErrorSerializer(serializers.Serializer):

@@ -11169,6 +11169,9 @@ msgstr "Pinterest profile URL. Must use https://. Empty → link hidden in store
 msgid "Place"
 msgstr "Place"
 
+msgid "Place an order from the cart named by the X-Cart-Id header. Open to guests: no sign-in is required, and a signed-in shopper orders from their own cart."
+msgstr "Place an order from the cart named by the X-Cart-Id header. Open to guests: no sign-in is required, and a signed-in shopper orders from their own cart."
+
 msgid "Placed"
 msgstr "Placed"
 

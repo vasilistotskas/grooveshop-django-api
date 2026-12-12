@@ -11176,6 +11176,9 @@ msgstr "URL προφίλ Pinterest. Πρέπει να χρησιμοποιεί h
 msgid "Place"
 msgstr "Τόπος"
 
+msgid "Place an order from the cart named by the X-Cart-Id header. Open to guests: no sign-in is required, and a signed-in shopper orders from their own cart."
+msgstr "Υποβολή παραγγελίας από το καλάθι που ορίζει η κεφαλίδα X-Cart-Id. Ανοιχτό σε επισκέπτες: δεν απαιτείται σύνδεση, και ο συνδεδεμένος αγοραστής παραγγέλνει από το δικό του καλάθι."
+
 msgid "Placed"
 msgstr "Καταχώριση"
 

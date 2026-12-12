@@ -101,6 +101,11 @@ the generator of `schema.yml`:
 - `#/components/schemas/X` becomes `#/$defs/X`, and the nested serializers
   are attached as `$defs`.
 
+The root is always `type: "object"`, which MCP requires of a tool's
+`inputSchema` (2026-07-28); an input with no fields becomes
+`{"type": "object", "additionalProperties": false}`, the shape MCP
+recommends for a tool without parameters.
+
 An action's input declares **no nullable field**: OpenAPI 3.0's `nullable`
 means nothing to a JSON Schema validator, so an optional field is left out,
 never sent as null. `tests/unit/agent/actions/test_schema.py` holds every

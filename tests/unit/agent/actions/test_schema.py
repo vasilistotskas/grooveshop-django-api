@@ -37,6 +37,8 @@ def _refs(node) -> list[str]:
 def _assert_usable(schema: dict) -> None:
     """What every action's schema must be, whatever its input."""
     Draft202012Validator.check_schema(schema)
+    # Tool arguments are always an object (MCP ``Tool.inputSchema``).
+    assert schema["type"] == "object"
     text = json.dumps(schema)
     assert "nullable" not in text
     assert "#/components/" not in text
@@ -120,8 +122,12 @@ def test_an_input_with_no_fields_is_an_empty_object():
     schema = input_schema(Nothing)
 
     assert schema["type"] == "object"
-    assert schema["properties"] == {}
+    assert schema["additionalProperties"] is False
+    assert "properties" not in schema
     Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    assert list(validator.iter_errors({})) == []
+    assert list(validator.iter_errors({"anything": 1}))
 
 
 def test_a_nullable_field_is_caught():

@@ -14,6 +14,10 @@ public API, and ``tests/unit/agent/actions/test_schema.py`` pins it:
   names the request body carries.
 - ``#/components/schemas/X`` references become ``#/$defs/X``.
 
+MCP (2026-07-28, ``Tool.inputSchema``) requires ``type: "object"`` at
+the root and admits ``$ref``/``$defs``; the tests hold every action to
+the first.
+
 OpenAPI 3.0's ``nullable`` has no meaning in JSON Schema, so an action's
 input declares no nullable field: an optional field is left out, never
 sent as null (the tests refuse a ``nullable`` in any action's schema).
@@ -60,9 +64,10 @@ def input_schema(serializer: type[serializers.Serializer]) -> dict[str, Any]:
     camelize_serializer_fields(
         {"paths": {}}, SimpleNamespace(registry=registry), None, True
     )
-    # An input with no fields resolves to no component at all.
+    # An input with no fields resolves to no component at all: the shape
+    # MCP recommends for a tool without parameters, accepting only {}.
     schema: dict[str, Any] = copy.deepcopy(
-        root.schema or {"type": "object", "properties": {}}
+        root.schema or {"type": "object", "additionalProperties": False}
     )
     defs = {
         component.name: copy.deepcopy(component.schema)

@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 
 from django.core.cache import cache
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Prefetch
 from django.http import Http404
 from django.utils.cache import patch_vary_headers
@@ -22,6 +22,7 @@ from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from core.api.views import LockObjectForUpdateMixin
 from tenant import auth_backends
 from tenant.ai_providers import serialize_ai_profile
 from tenant.ai_usage import AIBudget, budget, record_usage
@@ -345,7 +346,7 @@ class IsPlatformOperator(IsAdminUser):
         return auth_backends.is_platform_staff_session(request)
 
 
-class TenantAdminViewSet(viewsets.ModelViewSet):
+class TenantAdminViewSet(LockObjectForUpdateMixin, viewsets.ModelViewSet):
     queryset = Tenant.objects.all()
     serializer_class = TenantAdminSerializer
     permission_classes = [IsPlatformOperator]
@@ -365,7 +366,12 @@ class TenantAdminViewSet(viewsets.ModelViewSet):
 
     def update(self, request, *args, **kwargs):
         self._require_public_schema()
-        return super().update(request, *args, **kwargs)
+        # The row is locked before it is read: the full-row save below
+        # would otherwise write back the lifecycle state read before a
+        # concurrent suspension (``is_active``, ``suspended_at``).
+        with transaction.atomic():
+            self.lock_object_for_update()
+            return super().update(request, *args, **kwargs)
 
     @extend_schema(
         responses={200: TenantDestroyResultSerializer},

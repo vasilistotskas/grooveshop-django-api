@@ -423,15 +423,6 @@ class OrderViewSet(
                 {"detail": _("Unable to cancel this order.")},
                 code="order_cancel_failed",
             ) from e
-        except Exception:
-            logger.exception("Error canceling order")
-            return Response(
-                {
-                    "detail": _("An unexpected error occurred"),
-                    "code": "server_error",
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
 
     @action(detail=False, methods=["GET"])
     def my_orders(self, request, *args, **kwargs):

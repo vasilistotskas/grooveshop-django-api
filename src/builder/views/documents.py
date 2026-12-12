@@ -10,7 +10,6 @@ from django.utils.translation import gettext as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiParameter,
-    OpenApiResponse,
     extend_schema,
 )
 from rest_framework import status
@@ -31,6 +30,7 @@ from builder.schema import (
     ERRORS,
     IF_MATCH,
     NOT_FOUND,
+    PARAM_ERROR,
     REVISION_ERRORS,
     STORE_UNAVAILABLE,
     TAGS,
@@ -50,7 +50,6 @@ from builder.views.base import (
     etagged,
     expected_revision,
 )
-from core.api.serializers import ErrorResponseSerializer
 
 
 @extend_schema(
@@ -67,7 +66,7 @@ from core.api.serializers import ErrorResponseSerializer
     ],
     responses={
         200: DocumentListSerializer(many=True),
-        400: OpenApiResponse(response=ErrorResponseSerializer),
+        400: PARAM_ERROR,
         **NOT_FOUND,
     },
 )

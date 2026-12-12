@@ -10,7 +10,6 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import (
     OpenApiParameter,
-    OpenApiResponse,
     extend_schema,
 )
 from rest_framework.permissions import AllowAny
@@ -36,14 +35,18 @@ from builder.rendering import (
     BuilderJSONRenderer,
     LinkLabelsRenderer,
 )
-from builder.schema import LOCALE_OPENAPI_PARAMETER, NOT_FOUND, TAGS
+from builder.schema import (
+    LOCALE_OPENAPI_PARAMETER,
+    NOT_FOUND,
+    PARAM_ERROR,
+    TAGS,
+)
 from builder.serializers import (
     LinkLabelsResponseSerializer,
     LinkSearchResponseSerializer,
     LinkTargetsResponseSerializer,
 )
 from builder.views.base import StaffView
-from core.api.serializers import ErrorResponseSerializer
 from core.utils.string_case import camel_to_snake
 
 
@@ -96,7 +99,7 @@ class LinkTargetsView(APIView):
         ],
         responses={
             200: LinkTargetsResponseSerializer,
-            400: OpenApiResponse(ErrorResponseSerializer),
+            400: PARAM_ERROR,
         },
         description=(
             "`{kind: {id: slug}}` for the kinds asked about. An id that is "
@@ -164,7 +167,7 @@ class LinkSearchView(StaffView):
         ],
         responses={
             200: LinkSearchResponseSerializer,
-            400: OpenApiResponse(ErrorResponseSerializer),
+            400: PARAM_ERROR,
             **NOT_FOUND,
         },
         description=(
@@ -242,7 +245,7 @@ class LinkLabelsView(StaffView):
         ],
         responses={
             200: LinkLabelsResponseSerializer,
-            400: OpenApiResponse(ErrorResponseSerializer),
+            400: PARAM_ERROR,
             **NOT_FOUND,
         },
         description=(

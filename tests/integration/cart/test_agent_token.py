@@ -9,7 +9,6 @@ refusal never turns into a substitute guest cart.
 from __future__ import annotations
 
 import logging
-import time
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
@@ -31,6 +30,7 @@ from rest_framework.test import APIClient
 from cart.agent_token import (
     CartTokenInvalid,
     CartTokenNotPermitted,
+    _cache_key,
     mint_cart_token,
     resolve_cart_token,
 )
@@ -141,6 +141,15 @@ class TestMint:
         client = shopper[3]
 
         assert _mint(client) != _mint(client)
+
+    @override_settings(CART_AGENT_TOKEN_TTL_SECONDS=4321)
+    def test_the_grant_expires_after_the_configured_ttl(self, shopper):
+        token = _mint(shopper[3])
+
+        redis = cache._cache.get_client(write=False)
+        ttl = redis.ttl(cache.make_key(_cache_key(token)))
+
+        assert 4321 - 60 < ttl <= 4321
 
     def test_cache_holds_a_hash_never_the_token(self, shopper):
         _user, _cart, _auth, client = shopper
@@ -500,12 +509,14 @@ class TestRefusedTokens:
     def test_unknown_token(self, shopper):
         self._assert_refused_without_new_cart("not-a-minted-token")
 
-    @override_settings(CART_AGENT_TOKEN_TTL_SECONDS=1)
-    def test_expired_token(self, shopper):
+    def test_token_whose_grant_the_cache_no_longer_holds(self, shopper):
+        """What expiry leaves behind: the key is gone. The TTL itself is
+        ``TestMint.test_the_grant_expires_after_the_configured_ttl``; no
+        clock runs here."""
         token = _mint(shopper[3])
         assert _gateway(token).get(reverse("cart-detail")).status_code == 200
 
-        time.sleep(1.5)
+        cache.delete(_cache_key(token))
 
         self._assert_refused_without_new_cart(token)
 

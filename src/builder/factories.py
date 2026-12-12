@@ -8,6 +8,7 @@ from builder.models import (
     BuilderScheduledPublish,
     BuilderVersion,
     DocumentKind,
+    MediaAsset,
     ReferenceKind,
 )
 
@@ -57,3 +58,17 @@ class BuilderScheduledPublishFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = BuilderScheduledPublish
+
+
+class MediaAssetFactory(factory.django.DjangoModelFactory[MediaAsset]):
+    """A media library picture, its file named but not stored: the alt text
+    is translated and left empty."""
+
+    file = factory.Sequence(lambda n: f"builder/media/asset-{n}.png")
+    width = 40
+    height = 20
+    mime = "image/png"
+    size_bytes = 100
+
+    class Meta:
+        model = MediaAsset

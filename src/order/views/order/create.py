@@ -16,11 +16,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from cart.services import CartService
-from core.cache_backend import REDIS_UNAVAILABLE
 from core.client_ip import edge_client_ip
 from order.checkout.attribution_service import OrderAttributionService
 from order.checkout.legal_acceptance import (
-    LEGAL_DOCUMENT_UNAVAILABLE_DETAIL,
     OrderLegalAcceptanceService,
 )
 from order.checkout.quote import (
@@ -29,35 +27,14 @@ from order.checkout.quote import (
     ShippingChoice,
 )
 from order.checkout.service import CheckoutService
-from order.enum.create_error import (
-    CART_CHANGED_CODE,
-    TOTAL_CHANGED_CODE,
-    OrderCreateErrorType,
-)
 from order.exceptions import (
-    CartHasUnpaidOrderError,
-    CartNotReadyError,
-    InsufficientStockError,
-    InvalidCouponError,
-    InvalidGiftCardError,
-    InvalidOrderDataError,
-    OrderCartChangedError,
-    OrderTotalChangedError,
     PayWayNotFoundError,
     PayWayUnavailableError,
-    PickupPointUnfitError,
     ShippingAddressRefusedError,
-    StockReservationError,
-    UnpaidOrderLimitError,
 )
 from order.models.order import Order
-from order.serializers.quote import CheckoutQuoteSerializer
-from page_config.models import LegalDocumentUnavailableError
+from order.views.order.create_errors import checkout_error_response
 from pay_way.models import PayWay
-from shipping.api_errors import PickupPointCheckUnavailable
-from shipping.exceptions import (
-    PickupPointCheckUnavailableError,
-)
 from shipping.interfaces import registered_providers
 from tenant.internal import is_internal_caller
 
@@ -160,267 +137,11 @@ class OrderCreateMixin:
                     raise
                 return self._order_response(request, placed)
 
-        except InsufficientStockError as e:
-            logger.warning(
-                "Insufficient stock for order creation: product_id=%s, available=%s, requested=%s",
-                e.product_id,
-                e.available,
-                e.requested,
-            )
-            return Response(
-                {
-                    "detail": _("Insufficient stock for product"),
-                    "error": {
-                        "type": OrderCreateErrorType.INSUFFICIENT_STOCK,
-                        "product_id": e.product_id,
-                        "available": e.available,
-                        "requested": e.requested,
-                    },
-                    "code": OrderCreateErrorType.INSUFFICIENT_STOCK,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        except CartNotReadyError as e:
-            # Before InvalidOrderDataError, which it subclasses. The
-            # messages go out under ``cart`` for display; the client
-            # branches on ``error.type``, never on their (translated) text.
-            logger.warning("Cart not ready for checkout: %s", e)
-            return Response(
-                {
-                    "detail": _("The cart cannot be checked out."),
-                    "cart": e.errors,
-                    "error": {
-                        "type": (
-                            OrderCreateErrorType.INSUFFICIENT_STOCK
-                            if e.insufficient_stock
-                            else OrderCreateErrorType.CART_INVALID
-                        ),
-                    },
-                    "code": OrderCreateErrorType.INSUFFICIENT_STOCK
-                    if e.insufficient_stock
-                    else OrderCreateErrorType.CART_INVALID,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        except StockReservationError as e:
-            # A hold lapsed or was consumed between the cart check and its
-            # conversion to a sale — the checkout can simply be retried.
-            logger.warning("Stock reservation unavailable: %s", e)
-            return Response(
-                {
-                    "detail": _(
-                        "Your stock reservation is no longer valid. "
-                        "Please try again."
-                    ),
-                    "error": {
-                        "type": OrderCreateErrorType.RESERVATION_UNAVAILABLE,
-                    },
-                    "code": OrderCreateErrorType.RESERVATION_UNAVAILABLE,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        except PickupPointUnfitError as e:
-            # Before InvalidOrderDataError, which it subclasses: the
-            # locker is the shopper's choice to change, on its own field.
-            raise ValidationError({e.field: [e.message]}, code=e.code) from e
-
-        except CartHasUnpaidOrderError as e:
-            # Before InvalidOrderDataError, which it subclasses. Answered
-            # like the cart refusals of ``_get_cart_and_user``: the API
-            # handler adds ``code`` and ``fields``. The sentence is
-            # written here and names no order.
-            raise ValidationError(
-                {
-                    "cart": [
-                        _(
-                            "An order placed from this cart is already "
-                            "waiting for its payment. Pay for it or "
-                            "cancel it before placing another."
-                        )
-                    ]
-                },
-                code="cart_has_unpaid_order",
-            ) from e
-
-        except UnpaidOrderLimitError as e:
-            # Before InvalidOrderDataError, which it subclasses. On the
-            # payment method: the customer pays for or cancels one of the
-            # waiting orders, or chooses an offline method.
-            raise ValidationError(
-                {
-                    "pay_way_id": [
-                        _(
-                            "You already have {count} orders waiting for "
-                            "their payment. Pay for or cancel one before "
-                            "placing another."
-                        ).format(count=e.limit)
-                    ]
-                },
-                code="unpaid_order_limit",
-            ) from e
-
-        except ShippingAddressRefusedError as e:
-            # Before InvalidOrderDataError, which it subclasses: both the
-            # view's pre-check and the locked re-check in
-            # ``create_order_from_cart`` raise this error so they share one
-            # response mapping.
-            logger.warning(
-                "Shipping address refused at order creation: fields=%s",
-                sorted(e.field_errors),
-            )
-            raise ValidationError(e.field_errors, code=e.code) from e
-
-        except InvalidOrderDataError as e:
-            logger.warning("Invalid order data: %s", e)
-            error_response = {
-                "detail": _("Invalid order data"),
-                "error": {
-                    "type": OrderCreateErrorType.INVALID_ORDER_DATA,
-                },
-                "code": OrderCreateErrorType.INVALID_ORDER_DATA,
-            }
-            if e.field_errors:
-                error_response["field_errors"] = e.field_errors
-            return Response(
-                error_response,
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        except InvalidCouponError as e:
-            logger.warning(
-                "Coupon refused at order creation: code=%s reason=%s",
-                e.code,
-                e.reason,
-            )
-            return Response(
-                {
-                    "detail": _("The coupon code can no longer be used."),
-                    "error": {
-                        "type": OrderCreateErrorType.INVALID_COUPON,
-                        "code": e.code,
-                        "reason": e.reason,
-                    },
-                    "code": OrderCreateErrorType.INVALID_COUPON,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        except OrderTotalChangedError as e:
-            # Nothing was created. The quote is what the order would
-            # have been created at: the client shows it and asks again.
-            # ``error.type`` is not ``total_changed`` yet, see
-            # ``TOTAL_CHANGED_CODE``.
-            return Response(
-                {
-                    "detail": _(
-                        "The order total has changed. Review the new "
-                        "total and place the order again."
-                    ),
-                    "error": {
-                        "type": OrderCreateErrorType.INVALID_ORDER_DATA,
-                        "quote": CheckoutQuoteSerializer(e.quote).data,
-                    },
-                    "code": TOTAL_CHANGED_CODE,
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
-
-        except OrderCartChangedError as e:
-            # Nothing was created: the order would have been made of
-            # something else than what the buyer was shown. As for
-            # ``total_changed``, the quote is the cart now and
-            # ``error.type`` stays ``invalid_order_data``
-            # (``CART_CHANGED_CODE``).
-            return Response(
-                {
-                    "detail": _(
-                        "Your cart has changed since its total was shown. "
-                        "Review your order and place it again."
-                    ),
-                    "error": {
-                        "type": OrderCreateErrorType.INVALID_ORDER_DATA,
-                        "quote": CheckoutQuoteSerializer(e.quote).data,
-                    },
-                    "code": CART_CHANGED_CODE,
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
-
-        except LegalDocumentUnavailableError as e:
-            # A store fault, not the buyer's: the checkout linked a page
-            # with no published text in this language, so nothing could
-            # be accepted. Logged as an error so the store gets fixed.
-            logger.error(
-                "Order refused: legal page %r has no published text in %r",
-                e.slug,
-                e.language_code,
-            )
-            return Response(
-                {
-                    "detail": LEGAL_DOCUMENT_UNAVAILABLE_DETAIL,
-                    "error": {
-                        "type": OrderCreateErrorType.LEGAL_DOCUMENT_UNAVAILABLE,
-                        "document": e.slug,
-                    },
-                    "code": OrderCreateErrorType.LEGAL_DOCUMENT_UNAVAILABLE,
-                },
-                status=status.HTTP_409_CONFLICT,
-            )
-
-        except InvalidGiftCardError as e:
-            logger.warning(
-                "Gift card refused at order creation: reason=%s", e.reason
-            )
-            return Response(
-                {
-                    "detail": _("The gift card cannot be used."),
-                    "error": {
-                        "type": OrderCreateErrorType.INVALID_GIFT_CARD,
-                        "reason": e.reason,
-                    },
-                    "code": OrderCreateErrorType.INVALID_GIFT_CARD,
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        except ValidationError as e:
-            logger.warning("Validation error: %s", e)
-            # Re-raised so the API handler adds code and fields.
-            raise
-
-        except PickupPointCheckUnavailableError as e:
-            # Our cache is down, not the shopper's point wrong: a 503 with
-            # Retry-After and no field (logged by ``pickup_point_address``).
-            raise PickupPointCheckUnavailable() from e
-
-        except REDIS_UNAVAILABLE:
-            # Any other cache-held bound that fails closed: the strict-cache
-            # middleware answers it with its coded 503, never a 500.
-            raise
-
-        except PermissionDenied:
-            return Response(
-                {
-                    "detail": _(
-                        "You do not have permission to perform this action."
-                    ),
-                    "code": "permission_denied",
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        except Exception:
-            logger.exception("Unexpected error creating order")
-            return Response(
-                {
-                    "detail": _("An unexpected error occurred"),
-                    "code": "server_error",
-                },
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+        except Exception as error:
+            response = checkout_error_response(error)
+            if response is None:
+                raise
+            return response
 
     def _validate_and_create(
         self,

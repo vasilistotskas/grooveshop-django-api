@@ -8,9 +8,11 @@ from drf_spectacular.utils import (
 )
 
 from cart.agent_token import CART_TOKEN_PARAMETER
+from cart.views.cart_schema import GUEST_CART_HEADERS
 from core.api.action_config import (
     ActionConfig,
     SerializersConfig,
+    build_language_parameter,
 )
 from core.api.serializers import ErrorResponseSerializer
 from order.serializers.invoice import InvoiceDownloadResponseSerializer
@@ -72,6 +74,12 @@ serializers_config: SerializersConfig = {
             409: OrderCreateErrorSerializer,
             503: ErrorResponseSerializer,
         },
+        description=_(
+            "Place an order from the cart named by the X-Cart-Id header. "
+            "Open to guests: no sign-in is required, and a signed-in "
+            "shopper orders from their own cart."
+        ),
+        parameters=[build_language_parameter(True), *GUEST_CART_HEADERS],
     ),
     "update": ActionConfig(
         request=OrderWriteSerializer, response=OrderDetailSerializer

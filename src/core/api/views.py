@@ -402,6 +402,39 @@ class RouterActionOverridesMixin:
         return super().as_view(actions, **{**merged, **initkwargs})
 
 
+class LockObjectForUpdateMixin:
+    """Row-lock what a PUT/PATCH addresses before it is read.
+
+    A viewset that overrides ``update`` calls :meth:`lock_object_for_update`
+    first thing inside its own transaction, so the full-row save cannot
+    overwrite a write that committed after the read.
+    """
+
+    # Lock the addressed row with a bare primary-table query before
+    # ``get_object()`` reads it:
+    # - PostgreSQL refuses ``FOR UPDATE`` with ``GROUP BY`` or ``DISTINCT``,
+    #   and the Order, ProductCategory, Attribute, AttributeValue,
+    #   SubscriptionTopic and ProductCategoryImage querysets have them.
+    # - Refreshing after the read would leave ``Order``'s ``_original_*``
+    #   snapshots stale.
+    # - A caller without access holds the lock only until ``get_object()``
+    #   raises 403/404 and the transaction rolls back.
+    def lock_object_for_update(self) -> None:
+        """Row-lock what this PUT/PATCH addresses, before it is read."""
+        lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
+        queryset = getattr(self, "queryset", None)
+        model = (
+            queryset if queryset is not None else self.get_queryset()
+        ).model
+        try:
+            rows = model._base_manager.select_for_update(no_key=True).filter(
+                **{self.lookup_field: self.kwargs[lookup_url_kwarg]}
+            )
+            list(rows.values_list("pk", flat=True))
+        except ValueError, TypeError, DjangoValidationError:
+            return  # malformed key: get_object answers 404
+
+
 @extend_schema_view(
     list=extend_schema(
         parameters=[
@@ -417,6 +450,7 @@ class RouterActionOverridesMixin:
     partial_update=extend_schema(parameters=[LANGUAGE_PARAMETER]),
 )
 class BaseModelViewSet(
+    LockObjectForUpdateMixin,
     RouterActionOverridesMixin,
     RequestResponseSerializerMixin,
     TranslationsModelViewSet,
@@ -445,30 +479,6 @@ class BaseModelViewSet(
                 status=status.HTTP_201_CREATED,
                 headers=headers,
             )
-
-    # Lock the addressed row with a bare primary-table query before
-    # ``get_object()`` reads it:
-    # - PostgreSQL refuses ``FOR UPDATE`` with ``GROUP BY`` or ``DISTINCT``,
-    #   and the Order, ProductCategory, Attribute, AttributeValue,
-    #   SubscriptionTopic and ProductCategoryImage querysets have them.
-    # - Refreshing after the read would leave ``Order``'s ``_original_*``
-    #   snapshots stale.
-    # - A caller without access holds the lock only until ``get_object()``
-    #   raises 403/404 and the transaction rolls back.
-    def lock_object_for_update(self) -> None:
-        """Row-lock what this PUT/PATCH addresses, before it is read."""
-        lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
-        queryset = getattr(self, "queryset", None)
-        model = (
-            queryset if queryset is not None else self.get_queryset()
-        ).model
-        try:
-            rows = model._base_manager.select_for_update(no_key=True).filter(
-                **{self.lookup_field: self.kwargs[lookup_url_kwarg]}
-            )
-            list(rows.values_list("pk", flat=True))
-        except ValueError, TypeError, DjangoValidationError:
-            return  # malformed key: get_object answers 404
 
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop("partial", False)

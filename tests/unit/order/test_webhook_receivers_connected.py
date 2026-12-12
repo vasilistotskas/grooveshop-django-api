@@ -1,8 +1,9 @@
 """The webhook receivers are connected by ``OrderConfig.ready()`` alone.
 
-``order.webhooks.stripe`` is imported for its decorators, so a linter that
-drops the "unused" import in ``ready()`` disconnects every Stripe receiver
-without any other test noticing. A fresh interpreter that only runs
+``order.webhooks.stripe`` is imported for its decorators (its ``__init__``
+imports each receiver module), so a linter that drops the "unused" import in
+``ready()`` disconnects every Stripe receiver without any other test
+noticing. A fresh interpreter that only runs
 ``django.setup()`` is the one place that shows it: importing the module in
 the test process would connect them itself.
 """
@@ -17,32 +18,36 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
-#: receiver -> the dj-stripe events it is registered for.
+#: ``module.receiver`` (a module of ``order.webhooks.stripe``) -> the dj-stripe
+#: events it is registered for.
 STRIPE_EVENT_RECEIVERS = {
-    "handle_stripe_payment_succeeded": ["payment_intent.succeeded"],
-    "handle_stripe_charge_fee": ["charge.succeeded", "charge.updated"],
-    "handle_stripe_payment_failed": ["payment_intent.payment_failed"],
-    "handle_stripe_payment_requires_action": ["payment_intent.requires_action"],
-    "handle_stripe_charge_refunded": ["charge.refunded"],
-    "handle_stripe_refund_made": ["refund.created", "refund.updated"],
-    "handle_stripe_refund_failed": [
+    "payments.handle_stripe_payment_succeeded": ["payment_intent.succeeded"],
+    "payments.handle_stripe_charge_fee": ["charge.succeeded", "charge.updated"],
+    "payments.handle_stripe_payment_failed": ["payment_intent.payment_failed"],
+    "payments.handle_stripe_payment_requires_action": [
+        "payment_intent.requires_action"
+    ],
+    "refunds.handle_stripe_charge_refunded": ["charge.refunded"],
+    "refunds.handle_stripe_refund_made": ["refund.created", "refund.updated"],
+    "refunds.handle_stripe_refund_failed": [
         "refund.failed",
         "refund.updated",
         "charge.refund.updated",
     ],
-    "handle_stripe_dispute_created": ["charge.dispute.created"],
-    "handle_stripe_dispute_closed": ["charge.dispute.closed"],
-    "handle_stripe_checkout_completed": ["checkout.session.completed"],
-    "handle_stripe_checkout_expired": ["checkout.session.expired"],
+    "disputes.handle_stripe_dispute_created": ["charge.dispute.created"],
+    "disputes.handle_stripe_dispute_closed": ["charge.dispute.closed"],
+    "checkout.handle_stripe_checkout_completed": ["checkout.session.completed"],
+    "checkout.handle_stripe_checkout_expired": ["checkout.session.expired"],
 }
 
-#: receiver -> the ``order.signals`` signal it listens to.
+#: ``module.receiver`` -> the ``order.signals`` signal it listens to.
 ORDER_SIGNAL_RECEIVERS = {
-    "handle_stripe_payment_polled": "order_stripe_payment_polled",
-    "handle_payment_without_order_found": "payment_without_order_found",
+    "payments.handle_stripe_payment_polled": "order_stripe_payment_polled",
+    "payments.handle_payment_without_order_found": "payment_without_order_found",
 }
 
 _PROBE = """
+import importlib
 import json
 import sys
 
@@ -60,18 +65,23 @@ from djstripe.models import Event
 from djstripe.signals import WEBHOOK_SIGNALS
 
 import order.signals as order_signals
-import order.webhooks.stripe as stripe_receivers
 
 events, signals = json.loads(sys.argv[1]), json.loads(sys.argv[2])
 connected = {}
 for name, event_names in events.items():
-    function = getattr(stripe_receivers, name)
+    module, _, receiver = name.partition(".")
+    function = getattr(
+        importlib.import_module(f"order.webhooks.stripe.{module}"), receiver
+    )
     connected[name] = all(
         function in WEBHOOK_SIGNALS[event]._live_receivers(Event)[0]
         for event in event_names
     )
 for name, signal_name in signals.items():
-    function = getattr(stripe_receivers, name)
+    module, _, receiver = name.partition(".")
+    function = getattr(
+        importlib.import_module(f"order.webhooks.stripe.{module}"), receiver
+    )
     signal = getattr(order_signals, signal_name)
     connected[name] = function in signal._live_receivers(None)[0]
 print("PROBE", json.dumps(connected))

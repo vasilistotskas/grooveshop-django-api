@@ -63,7 +63,7 @@ class CouponRejectionReason(models.TextChoices):
     )
     # Outside the ACP enum too: a gift code whose gift is inactive or out
     # of stock. Never blocks order creation — a freebie that ran out must
-    # not hold the paid goods hostage (``_inject_promotion_gifts``).
+    # not hold the paid goods hostage (``CheckoutOrderFields._inject_promotion_gifts``).
     GIFT_UNAVAILABLE = (
         "discount_code_gift_unavailable",
         _("The gift for this code is not available right now"),

@@ -264,7 +264,7 @@ class StockManager:
         and during online payment settlement.
 
         Order creation consumes the session's unconsumed holds
-        (``CheckoutService._consume_stock_for_order``), so after this call
+        (``CheckoutStockConsumption._consume_stock_for_order``), so after this call
         those are exactly the ones returned.
 
         Args:

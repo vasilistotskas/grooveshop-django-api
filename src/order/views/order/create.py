@@ -17,16 +17,15 @@ from rest_framework.response import Response
 
 from cart.services import CartService
 from core.client_ip import edge_client_ip
+from order.checkout.agent_checkout import AgentCheckout
 from order.checkout.attribution_service import OrderAttributionService
 from order.checkout.legal_acceptance import (
     OrderLegalAcceptanceService,
 )
-from order.checkout.quote import (
-    ExpectedTotal,
-    OrderQuoteService,
-    ShippingChoice,
-)
+from order.checkout.pay_way_quote import PayWayQuote
+from order.checkout.quote_types import ExpectedTotal, ShippingChoice
 from order.checkout.service import CheckoutService
+from order.checkout.validation import CheckoutValidation
 from order.exceptions import (
     PayWayNotFoundError,
     PayWayUnavailableError,
@@ -169,7 +168,7 @@ class OrderCreateMixin:
         pay_way_id = validated_data["pay_way_id"]
 
         try:
-            pay_way = OrderQuoteService.offered_pay_way(
+            pay_way = PayWayQuote.offered_pay_way(
                 pay_way_id, ShippingChoice.of(validated_data)
             )
         except PayWayNotFoundError as e:
@@ -235,7 +234,7 @@ class OrderCreateMixin:
             validated_data
         )
         try:
-            CheckoutService.validate_shipping_address(
+            CheckoutValidation.validate_shipping_address(
                 shipping_address, pay_way=pay_way
             )
         except DjangoValidationError as e:
@@ -347,7 +346,7 @@ class OrderCreateMixin:
     def _order_placed_by(agent_checkout: UUID | None) -> Order | None:
         if agent_checkout is None:
             return None
-        placed = CheckoutService.order_for_agent_checkout(agent_checkout)
+        placed = AgentCheckout.order_for_agent_checkout(agent_checkout)
         if placed is not None:
             logger.info(
                 "Agent checkout %s already placed order %s; answering it",
@@ -460,7 +459,7 @@ class OrderCreateMixin:
             "billing_zipcode": validated_data.get("billing_zipcode", ""),
             # Registry-driven shipping dispatch: the quote prices this
             # ``(shipping_provider_code, shipping_kind)`` pair, and
-            # ``_assign_shipping_provider`` gives the order its carrier.
+            # ``CheckoutOrderFields._assign_shipping_provider`` gives the order its carrier.
             "shipping_provider_code": validated_data.get(
                 "shipping_provider_code"
             ),

@@ -29,11 +29,11 @@ from order.payments.payment_fees import (
     record_stripe_fee_for_intent,
 )
 from order.payments.viva_provider import VivaWalletPaymentProvider
-from order.webhooks.stripe import handle_stripe_charge_fee
-from order.webhooks.viva import (
+from order.webhooks.stripe.payments import handle_stripe_charge_fee
+from order.webhooks.viva.endpoint import _process_event_in_tenant
+from order.webhooks.viva.payments import (
     VIVA_TRANSACTION_PRICE_CALCULATED,
     _handle_transaction_price_calculated,
-    _process_event_in_tenant,
 )
 
 pytestmark = pytest.mark.django_db

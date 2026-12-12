@@ -7,8 +7,8 @@ from django.conf import settings
 from django.utils import timezone
 
 from agent import outbox
-from agent.models import AgentOrderEvent, AgentOrderEventStatus
-from core import celery_app
+from agent.models import AgentChange, AgentOrderEvent, AgentOrderEventStatus
+from core import celery_app, store_settings
 from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
 from core.retry import TRANSIENT_DB_ERRORS
@@ -72,4 +72,33 @@ def purge_expired_agent_order_events() -> dict[str, int]:
     )
     if deleted:
         logger.info("Purged %s agent order events", deleted)
+    return {"deleted": deleted}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    autoretry_for=TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+    max_retries=3,
+)
+def purge_expired_agent_changes() -> dict[str, int]:
+    """Delete the records of AI-app changes older than the store's
+    ``ADMIN_LOG_RETENTION_DAYS``: the same period as its admin history,
+    of which they are the AI apps' part. ``0`` keeps every row.
+
+    Runs per tenant through
+    ``tenant.tasks.fanout_purge_expired_agent_changes``.
+    """
+    days = int(store_settings.store_setting("ADMIN_LOG_RETENTION_DAYS"))
+    if days <= 0:
+        return {"deleted": 0}
+    cutoff = timezone.now() - timedelta(days=days)
+    deleted = delete_in_batches(
+        AgentChange.objects.filter(created_at__lt=cutoff)
+    )
+    if deleted:
+        logger.info(
+            "Purged %s AI app changes older than %s days", deleted, days
+        )
     return {"deleted": deleted}

@@ -1,4 +1,4 @@
-"""``OrderQuoteService.shipping_cost``: the one delivery price.
+"""``ShippingQuote.shipping_cost``: the one delivery price.
 
 The quote and order creation both price the delivery through it, so
 there is no second pricing path to drift from. What is pinned here:
@@ -19,7 +19,7 @@ import pytest
 from djmoney.money import Money
 
 from country.factories import CountryFactory
-from order.checkout.quote import OrderQuoteService
+from order.checkout.shipping_quote import ShippingQuote
 from order.exceptions import InvalidOrderDataError
 from shipping.models import ShippingProvider
 from shipping.services import ShippingService
@@ -38,7 +38,7 @@ def test_a_rate_charges_below_its_threshold_and_nothing_at_it():
     )
 
     def price(total):
-        return OrderQuoteService.shipping_cost(
+        return ShippingQuote.shipping_cost(
             order_value=Money(Decimal(total), "EUR"),
             country_id=country.alpha_2,
             shipping_provider_code="flat_rate",
@@ -53,7 +53,7 @@ def test_a_rate_charges_below_its_threshold_and_nothing_at_it():
 def test_home_delivery_without_explicit_code_resolves_to_the_active_carrier():
     """``home_delivery`` is provider-agnostic at the form level, so the
     storefront sends no ``shipping_provider_code`` — both order creation
-    and the quote receive None. ``OrderQuoteService.shipping_cost`` must
+    and the quote receive None. ``ShippingQuote.shipping_cost`` must
     auto-resolve to the active home-delivery provider for the
     destination country, the carrier the quote hands the order
     (``CheckoutQuote.shipping_choice``), so the cost matches the carrier
@@ -67,7 +67,7 @@ def test_home_delivery_without_explicit_code_resolves_to_the_active_carrier():
         free_shipping_threshold=Decimal("30.00"),
     )
 
-    quote = OrderQuoteService.shipping_cost(
+    quote = ShippingQuote.shipping_cost(
         order_value=Money(Decimal("10.00"), "EUR"),
         country_id=country.alpha_2,
         shipping_kind="home_delivery",
@@ -86,7 +86,7 @@ def test_no_active_provider_raises_invalid_order_data_error():
         is_active=False
     )
     with pytest.raises(InvalidOrderDataError):
-        OrderQuoteService.shipping_cost(
+        ShippingQuote.shipping_cost(
             order_value=Money(Decimal("35.00"), "EUR"),
             country_id=country.alpha_2,
             shipping_kind="home_delivery",
@@ -113,7 +113,7 @@ def test_free_shipping_info_min_matches_carrier_at_threshold():
     assert min_threshold == Decimal("30.00")
 
     # At the boundary, the carrier with the min threshold ships free.
-    quote = OrderQuoteService.shipping_cost(
+    quote = ShippingQuote.shipping_cost(
         order_value=Money(min_threshold, "EUR"),
         country_id=country.alpha_2,
         shipping_provider_code="flat_rate",

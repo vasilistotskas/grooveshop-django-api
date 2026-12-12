@@ -90,6 +90,9 @@ REST_FRAMEWORK = {
         # The store-admin agent surface, per staff member and store. An AI
         # app answering one question may call several tools in a row.
         "agent_staff": None if DEBUG else "120/minute",
+        # Its writes (``agent.actions``): a starting value, to be tuned
+        # from the ``agent.actions`` log lines.
+        "agent_staff_write": None if DEBUG else "30/minute",
         # Order creation moves stock, can mint a courier voucher and can
         # open a provider payment session — and guest checkout means the
         # anonymous budget is the one that matters.
@@ -239,6 +242,10 @@ SPECTACULAR_SETTINGS = {
         "BuilderDocumentInvalidCodeEnum": "builder.serializers.INVALID_DOCUMENT_CODE_CHOICES",
         "BuilderRevisionConflictCodeEnum": "builder.serializers.REVISION_CONFLICT_CODE_CHOICES",
         "BuilderMediaInUseCodeEnum": "builder.serializers.MEDIA_IN_USE_CODE_CHOICES",
+        # Named for their app: a bare ``TierEnum``/``StateEnum`` would be
+        # the first of many choice sets behind those field names.
+        "AgentActionTierEnum": "agent.enum.Tier",
+        "AgentChangeStateEnum": "agent.enum.ChangeState",
         "OrderCreateErrorType": "order.enum.create_error.OrderCreateErrorType",
         "OrderCancelErrorType": "order.enum.cancel_error.OrderCancelErrorType",
         "ReviewStatus": "product.enum.review.ReviewStatus",

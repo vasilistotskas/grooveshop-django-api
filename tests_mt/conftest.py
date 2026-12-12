@@ -38,6 +38,7 @@ from django_tenants.utils import get_public_schema_name, schema_exists
 
 from tenant.models import Tenant, TenantDomain
 from tests.db_lifecycle import django_db_keepdb  # noqa: F401
+from tests.db_options import with_test_session_options
 from tests.utils.emails import catalogue, probe_templates  # noqa: F401
 from tests.utils.mock_leaks import (  # noqa: F401
     pytest_runtest_setup,
@@ -63,6 +64,12 @@ from tests.utils.mock_leaks import (  # noqa: F401
 settings.DATABASES["default"].setdefault("TEST", {})
 settings.DATABASES["default"]["TEST"]["NAME"] = (
     f"test_mt_{settings.DATABASES['default']['NAME']}"
+)
+
+# The production statement_timeout would cancel the ``DROP DATABASE`` that ends
+# the session (``tests/db_options.py``), as ``tests/conftest.py`` has it off too.
+settings.DATABASES["default"]["OPTIONS"] = with_test_session_options(
+    settings.DATABASES["default"].get("OPTIONS", {})
 )
 
 settings.PASSWORD_HASHERS = [

@@ -88,7 +88,7 @@ STRICT_NAMESPACE = "strict:"
 #:    never a pass.
 #:
 #: A limit that fails OPEN instead writes its reason beside it
-#: (``order.webhooks.viva._webhook_get_rate_limit``, while a stored
+#: (``order.webhooks.viva.endpoint._webhook_get_rate_limit``, while a stored
 #: verification key makes Viva's handshake free to answer).
 STRICT_KEY_PREFIXES: tuple[str, ...] = (
     STRICT_NAMESPACE,

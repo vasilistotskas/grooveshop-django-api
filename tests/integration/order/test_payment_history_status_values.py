@@ -22,10 +22,8 @@ from order.payments.service import (
     PaymentSettlementService,
 )
 from order.payments.viva_settlement import handle_payment_created
-from order.webhooks import viva as viva_webhook
-from order.webhooks.stripe import (
-    handle_stripe_payment_failed,
-)
+from order.webhooks.stripe.payments import handle_stripe_payment_failed
+from order.webhooks.viva import payments as viva_payments
 from tests.utils.settlement import locked_cart
 from tests.utils.viva import verified_payment
 
@@ -88,7 +86,7 @@ def test_payment_failed_history_uses_enum_values():
     order = _pending_order("pi_hist_fail")
 
     with patch(
-        "order.webhooks.stripe.PaymentSettlementService.handle_payment_failed",
+        "order.webhooks.stripe.payments.PaymentSettlementService.handle_payment_failed",
         return_value=PaymentEventOutcome(
             order, PaymentStatus.PENDING, applied=True
         ),
@@ -108,7 +106,7 @@ def test_payment_failed_history_uses_enum_values():
 
 
 class TestVivaWebhookHistory:
-    """``src/order/webhooks/viva.py`` writes the same rows for Viva."""
+    """``src/order/webhooks/viva/`` writes the same rows for Viva."""
 
     @staticmethod
     def _history(order):
@@ -148,13 +146,12 @@ class TestVivaWebhookHistory:
         order = _pending_order("viva_hist_failed")
         with (
             patch.object(
-                viva_webhook,
+                viva_payments,
                 "_verify_viva_terminal_transaction",
                 return_value=PaymentStatus.FAILED,
             ),
-            patch.object(viva_webhook, "dispatch_on_commit"),
         ):
-            viva_webhook._handle_payment_failed(order, {}, "viva_txn_t")
+            viva_payments._handle_payment_failed(order, {}, "viva_txn_t")
 
         assert (
             self._history(order).new_value["payment_status"]

@@ -36,7 +36,7 @@ from order.models.refund_attempt import RefundAttempt
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
 from order.signals import order_canceled, order_refunded
-from order.webhooks.viva import _process_event_in_tenant
+from order.webhooks.viva.endpoint import _process_event_in_tenant
 from pay_way.factories import PayWayFactory
 from tests.utils.viva import (
     REVERSAL_CREATED_EVENT,

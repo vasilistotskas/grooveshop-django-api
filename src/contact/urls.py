@@ -6,7 +6,7 @@ from contact.views import (
     FeedbackCreateView,
 )
 
-# No format suffixes (`contact/attachment.json`): each route has one
+# No format suffixes (a `.json` ending and the like): each route has one
 # spelling, the one the ingress and the storefront proxy name.
 urlpatterns = [
     path("contact", ContactCreateView.as_view(), name="contact"),

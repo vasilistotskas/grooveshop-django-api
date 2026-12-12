@@ -435,7 +435,10 @@ gateway's `/mcp`, with the store's own issuer and customers) and the
 read-only store-admin tools (`src/agent/staff_views.py`, `/agent/staff/*`
 behind `/mcp/admin`), and the writes a staff member's AI app may make
 there: the action registry (`src/agent/actions/`,
-`/agent/staff/actions`), each run recorded as an `AgentChange`; read
+`/agent/staff/actions`), each run recorded as an `AgentChange`, and a
+tier B or C action proposed for a person to confirm in the chat
+(`/agent/staff/proposals/<id>/confirm`) or in the admin list of AI changes
+(`src/agent/admin.py`, `src/agent/actions/proposals.py`); read
 `docs/agent-actions.md`. Django is the OAuth 2.1
 authorization server through `allauth.idp`. Staff tokens come from the
 platform's staff issuer on `STAFF_CONNECT_HOST` (`src/agent/staff.py`,

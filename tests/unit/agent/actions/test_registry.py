@@ -29,6 +29,7 @@ from tests.utils.agent_actions import (
     TEST_SCOPE,
     SetAlertLevelInputSerializer,
     SetAlertLevelOutputSerializer,
+    alert_level_now,
     declared,
     set_alert_level,
     with_test_scope,
@@ -88,6 +89,10 @@ class TestDeclaration:
 
         Registry([declared(input_serializer=Many, audit_fields=("products",))])
 
+    @pytest.mark.parametrize("tier", [Tier.B, Tier.C])
+    def test_a_proposed_tier_with_a_current_state_is_accepted(self, tier):
+        Registry([declared(tier=tier, current_state=alert_level_now)])
+
     def test_a_known_store_feature_is_accepted(self):
         Registry([declared(features=("newsletter",))])
 
@@ -122,8 +127,12 @@ class TestRefusals:
         )
 
     def test_a_tier_above_the_scope_ceiling(self):
+        STAFF_WRITE_SCOPES[TEST_SCOPE] = WriteScope(
+            frozenset({"product", "texts"}), Tier.A
+        )
+
         assert "above the ceiling of 'admin:test:write' (A)" in _refused(
-            declared(tier=Tier.B)
+            declared(tier=Tier.B, current_state=alert_level_now)
         )
 
     def test_an_unknown_scope(self):
@@ -137,16 +146,15 @@ class TestRefusals:
         )
 
     @pytest.mark.parametrize("tier", [Tier.B, Tier.C])
-    def test_a_tier_that_needs_a_proposal(self, tier):
-        """Even under a scope whose ceiling would allow it."""
-        STAFF_WRITE_SCOPES[TEST_SCOPE] = WriteScope(
-            frozenset({"product", "texts"}), Tier.C
+    def test_a_proposed_tier_without_a_current_state(self, tier):
+        """It could never be told that what it overwrites has changed."""
+        assert "must declare current_state" in _refused(declared(tier=tier))
+
+    def test_a_tier_a_action_with_a_current_state(self):
+        """It applies at once, so there is nothing to compare."""
+        assert "has no state to compare" in _refused(
+            declared(current_state=alert_level_now)
         )
-
-        message = _refused(declared(tier=tier))
-
-        assert "needs proposals (django#987)" in message
-        assert "ceiling" not in message
 
     def test_an_unknown_store_feature(self):
         assert "'blogs' is not a store feature" in _refused(
@@ -199,7 +207,7 @@ class TestRefusals:
         message = _refused(declared(permission="", tier=Tier.B))
 
         assert "app_label.codename" in message
-        assert "django#987" in message
+        assert "current_state" in message
 
 
 class TestWriteScopes:

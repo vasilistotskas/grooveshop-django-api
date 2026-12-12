@@ -13,8 +13,9 @@ needs no release. Read ``docs/agent-actions.md``.
 scope that is not a write scope (``agent.staff.STAFF_WRITE_SCOPES``), a
 permission not in ``app_label.codename`` form or outside the apps its
 scope covers, a tier above its scope's ceiling, an unknown store feature,
-an audit field that could hold free text, a duplicate name, and, until
-proposals exist (django#987), any tier but A.
+an audit field that could hold free text, a duplicate name, a tier B or
+C action that cannot say what it would change (``current_state``) and a
+tier A action that names one.
 """
 
 from __future__ import annotations
@@ -38,6 +39,9 @@ from agent.enum import Tier
 from agent.staff import STAFF_SCOPE_PERMISSIONS, STAFF_WRITE_SCOPES
 from tenant.features import STORE_FEATURES
 
+#: The code of the 404 for an action that does not exist.
+UNKNOWN_ACTION = "unknown_action"
+
 #: An action's name is its MCP tool name.
 ACTION_NAME = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
 PERMISSION = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
@@ -57,15 +61,29 @@ VERSION_LENGTH = 16
 
 type Run = Callable[[Any, dict[str, Any]], Model]
 
+#: What an action would change, as JSON: the values its ``run`` is about
+#: to overwrite, read now.
+type CurrentState = Callable[[Any, dict[str, Any]], Mapping[str, Any]]
+
 
 @dataclass(frozen=True, kw_only=True)
 class Action:
     """One write an AI app may make for a staff member.
 
     ``run`` takes the user and the validated input and returns the object
-    it changed; it never takes the request, so a change applied later
-    (django#987) runs the same call. The input serializer gets no request
-    in its context for the same reason.
+    it changed; it never takes the request, so a change applied later (a
+    tier B or C proposal, ``agent.actions.proposals``) runs the same call.
+    The input serializer gets no request in its context for the same
+    reason.
+
+    ``current_state`` is what a tier B or C action declares so a proposal
+    is never applied over a change made since: it takes the same user and
+    input and returns, as JSON, the values ``run`` would overwrite (a
+    price, a status), nothing when it only adds. It is read when the
+    proposal is made and again, inside the transaction that applies it,
+    and the proposal is refused when the two differ. It must lock the rows
+    it reads (``select_for_update``) so nothing changes them between the
+    check and ``run``. A tier A action applies at once and names none.
 
     ``features`` names the store features (``tenant.features``) the
     action needs: while one is off the action is missing from the
@@ -92,6 +110,7 @@ class Action:
     idempotent_hint: bool
     audit_fields: tuple[str, ...] = ()
     features: tuple[str, ...] = ()
+    current_state: CurrentState | None = None
 
 
 @dataclass(frozen=True)
@@ -127,8 +146,13 @@ def _problems(action: Action) -> Iterable[str]:
             f"tier {action.tier.upper()} is above the ceiling of "
             f"{action.scope!r} ({write_scope.max_tier.upper()})"
         )
-    if action.tier != Tier.A:
-        yield f"tier {action.tier.upper()} needs proposals (django#987)"
+    if action.tier == Tier.A and action.current_state is not None:
+        yield "tier A applies at once and has no state to compare"
+    if action.tier != Tier.A and action.current_state is None:
+        yield (
+            f"tier {action.tier.upper()} is proposed, so it must declare "
+            "current_state"
+        )
     for feature in action.features:
         if feature not in STORE_FEATURES:
             yield f"feature {feature!r} is not a store feature"

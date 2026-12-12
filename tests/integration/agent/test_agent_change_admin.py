@@ -1,0 +1,441 @@
+"""The store admin's list of AI changes: every change an AI app made or
+proposed, the filters per store user and AI app, and approving or
+declining a proposal as the person who may make that change themselves.
+
+The registry and its write scope are the tests' own
+(``tests.utils.agent_actions``), patched where the admin and the apply
+path look the registry up.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from datetime import timedelta
+from unittest import mock
+
+import pytest
+from django.contrib.messages import get_messages
+from django.test import Client
+from django.urls import reverse
+from django.utils import timezone
+
+from agent.actions import proposals
+from agent.actions.registry import Registry
+from agent.admin import AgentChangeAdmin
+from agent.enum import ChangeState, Tier
+from agent.models import AgentChange
+from product.factories.product import ProductFactory
+from product.models.product import Product
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.enum import TenantMembershipRole
+from tests.utils.agent_actions import (
+    OWNER_ONLY_PERMISSION,
+    SET_ALERT_LEVEL,
+    SET_ALERT_LEVEL_LIVE,
+    alert_level_now,
+    declared,
+    with_test_scope,
+)
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_staff,
+    store_tenant,
+    unbind_store_tenant,
+)
+
+pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
+
+DIALOG = {"_form_submitted": "true"}
+START_LEVEL = 1
+PROPOSED_LEVEL = 7
+LATER_LEVEL = 3
+
+
+@pytest.fixture(autouse=True)
+def store() -> Iterator[object]:
+    tenant = store_tenant("agent_change_admin")
+    previous = bind_store_tenant(tenant)
+    yield tenant
+    unbind_store_tenant(previous)
+
+
+OWNER_ONLY_LIVE = declared(
+    name="set_level_as_owner",
+    tier=Tier.B,
+    current_state=alert_level_now,
+    permission=OWNER_ONLY_PERMISSION,
+)
+
+
+@pytest.fixture(autouse=True)
+def registry() -> Iterator[Registry]:
+    with with_test_scope():
+        actions = Registry(
+            [SET_ALERT_LEVEL, SET_ALERT_LEVEL_LIVE, OWNER_ONLY_LIVE]
+        )
+        with (
+            mock.patch("agent.admin.REGISTRY", actions),
+            mock.patch("agent.actions.proposals.REGISTRY", actions),
+        ):
+            yield actions
+
+
+@pytest.fixture
+def product() -> Product:
+    return ProductFactory.create(
+        low_stock_threshold=START_LEVEL, num_images=0, num_reviews=0
+    )
+
+
+def _signed_in(user) -> Client:
+    client = Client()
+    client.force_login(user, backend=PLATFORM_STAFF_BACKEND_PATH)
+    return client
+
+
+def _owner(store):
+    return store_staff(store, TenantMembershipRole.OWNER)
+
+
+def _proposal(product: Product, staff_id: int = 1, **fields) -> AgentChange:
+    """A waiting proposal, as ``propose`` records it."""
+    data = {"product": product, "level": PROPOSED_LEVEL}
+    return AgentChange.objects.create(
+        **{
+            "action": SET_ALERT_LEVEL_LIVE.name,
+            "tier": Tier.B,
+            "state": ChangeState.PROPOSED,
+            "staff_id": staff_id,
+            "agent_client": "Claude",
+            "agent_client_id": "client-a",
+            "input": {"product": product.pk, "level": PROPOSED_LEVEL},
+            "input_ids": {"product": product.pk},
+            "expected_state": proposals.state_digest(
+                SET_ALERT_LEVEL_LIVE, None, data
+            ),
+            "expires_at": timezone.now() + timedelta(minutes=30),
+            **fields,
+        }
+    )
+
+
+def _url(name: str, change: AgentChange) -> str:
+    return reverse(f"admin:agent_agentchange_{name}", args=[change.pk])
+
+
+def _flash(response) -> list[str]:
+    return [str(m) for m in get_messages(response.wsgi_request)]
+
+
+def _level(product: Product) -> int:
+    product.refresh_from_db()
+    return product.low_stock_threshold
+
+
+class TestList:
+    def test_it_lists_every_change_and_proposal(self, store, product):
+        applied = AgentChange.objects.create(
+            action=SET_ALERT_LEVEL.name,
+            tier=Tier.A,
+            state=ChangeState.APPLIED,
+            staff_id=1,
+            agent_client="Claude",
+            agent_client_id="client-a",
+            target_type="product.Product",
+            target_id=str(product.pk),
+        )
+        waiting = _proposal(product)
+
+        response = _signed_in(_owner(store)).get(
+            reverse("admin:agent_agentchange_changelist")
+        )
+
+        assert response.status_code == 200
+        rows = {c.pk for c in response.context["cl"].result_list}
+        assert rows == {applied.pk, waiting.pk}
+
+    def test_it_filters_by_store_user(self, store, product):
+        owner = _owner(store)
+        mine = _proposal(product, staff_id=owner.pk)
+        _proposal(product, staff_id=owner.pk + 1)
+
+        response = _signed_in(owner).get(
+            reverse("admin:agent_agentchange_changelist"),
+            {"staff": str(mine.staff_id)},
+        )
+
+        assert [c.pk for c in response.context["cl"].result_list] == [mine.pk]
+
+    def test_it_filters_by_ai_app(self, store, product):
+        claude = _proposal(product)
+        _proposal(product, agent_client="ChatGPT", agent_client_id="client-b")
+
+        response = _signed_in(_owner(store)).get(
+            reverse("admin:agent_agentchange_changelist"),
+            {"agent_client": "client-a"},
+        )
+
+        assert [c.pk for c in response.context["cl"].result_list] == [claude.pk]
+
+    def test_it_filters_by_state(self, store, product):
+        _proposal(product)
+        applied = _proposal(
+            product, state=ChangeState.APPLIED, input=None, expires_at=None
+        )
+
+        response = _signed_in(_owner(store)).get(
+            reverse("admin:agent_agentchange_changelist"),
+            {"state__exact": ChangeState.APPLIED},
+        )
+
+        assert [c.pk for c in response.context["cl"].result_list] == [
+            applied.pk
+        ]
+
+    def test_the_filters_offer_the_store_users_and_apps_seen(
+        self, store, product
+    ):
+        owner = _owner(store)
+        _proposal(product, staff_id=owner.pk)
+
+        response = _signed_in(owner).get(
+            reverse("admin:agent_agentchange_changelist")
+        )
+
+        titles = {
+            str(spec.title) for spec in response.context["cl"].filter_specs
+        }
+        assert {"Store user", "AI app"} <= titles
+        assert owner.email in response.content.decode() or (
+            owner.get_full_name() in response.content.decode()
+        )
+
+    def test_a_proposal_shows_what_was_asked(self, store, product):
+        waiting = _proposal(product)
+
+        response = _signed_in(_owner(store)).get(_url("change", waiting))
+
+        assert response.status_code == 200
+        body = response.content.decode()
+        assert "Set a product&#x27;s low-stock alert level" in body
+        assert f"&quot;level&quot;: {PROPOSED_LEVEL}" in body
+        assert "Approve" in body
+        assert "Decline" in body
+
+    def test_a_decided_change_offers_no_decision(self, store, product):
+        done = _proposal(
+            product, state=ChangeState.DECLINED, input=None, expires_at=None
+        )
+
+        response = _signed_in(_owner(store)).get(_url("change", done))
+
+        assert response.status_code == 200
+        assert _url("approve", done) not in response.content.decode()
+
+    def test_nothing_can_be_added_or_deleted(self, store, product):
+        waiting = _proposal(product)
+        client = _signed_in(_owner(store))
+
+        assert (
+            client.get(reverse("admin:agent_agentchange_add")).status_code
+            == 403
+        )
+        assert client.post(_url("delete", waiting)).status_code == 403
+
+
+class TestApprove:
+    def test_it_makes_the_change_as_the_approver(self, store, product):
+        waiting = _proposal(product)
+        approver = _owner(store)
+
+        response = _signed_in(approver).post(_url("approve", waiting), DIALOG)
+
+        assert response.status_code == 200
+        assert _level(product) == PROPOSED_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.APPLIED
+        assert waiting.decided_by_id == approver.pk
+        assert waiting.input is None
+        assert waiting.target_id == str(product.pk)
+        assert _flash(response) == ["The change was made."]
+
+    def test_it_is_refused_when_the_value_changed_since(self, store, product):
+        waiting = _proposal(product)
+        Product.objects.filter(pk=product.pk).update(
+            low_stock_threshold=LATER_LEVEL
+        )
+
+        response = _signed_in(_owner(store)).post(
+            _url("approve", waiting), DIALOG
+        )
+
+        assert _level(product) == LATER_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+        assert "changed since it was proposed" in _flash(response)[0]
+
+    def test_an_overdue_proposal_expires_instead(self, store, product):
+        waiting = _proposal(
+            product, expires_at=timezone.now() - timedelta(seconds=1)
+        )
+
+        response = _signed_in(_owner(store)).post(
+            _url("approve", waiting), DIALOG
+        )
+
+        assert _level(product) == START_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.EXPIRED
+        assert "not confirmed in time" in _flash(response)[0]
+
+    def test_a_decided_proposal_cannot_be_approved(self, store, product):
+        done = _proposal(
+            product, state=ChangeState.DECLINED, input=None, expires_at=None
+        )
+
+        response = _signed_in(_owner(store)).post(_url("approve", done), DIALOG)
+
+        assert response.status_code == 403
+        assert _level(product) == START_LEVEL
+
+    def test_who_may_not_make_the_change_cannot_approve_it(
+        self, store, product
+    ):
+        """Seeing and changing AI changes is not the action's permission:
+        an admin does not hold the owner's."""
+        waiting = _proposal(product, action=OWNER_ONLY_LIVE.name)
+        admin = store_staff(store, TenantMembershipRole.ADMIN)
+
+        response = _signed_in(admin).post(_url("approve", waiting), DIALOG)
+
+        assert response.status_code == 403
+        assert _level(product) == START_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+
+    def test_the_owner_may_approve_what_an_admin_may_not(self, store, product):
+        waiting = _proposal(product, action=OWNER_ONLY_LIVE.name)
+
+        response = _signed_in(_owner(store)).post(
+            _url("approve", waiting), DIALOG
+        )
+
+        assert response.status_code == 200
+        waiting.refresh_from_db()
+        assert waiting.state != ChangeState.PROPOSED
+
+    def test_the_apply_path_asks_again_whatever_the_page_offered(
+        self, store, product
+    ):
+        """The permission is read once for the button and again inside the
+        transaction that applies, where a role can no longer have changed."""
+        waiting = _proposal(product, action=OWNER_ONLY_LIVE.name)
+        admin = store_staff(store, TenantMembershipRole.ADMIN)
+
+        with mock.patch.object(
+            AgentChangeAdmin, "has_approve_permission", return_value=True
+        ):
+            response = _signed_in(admin).post(_url("approve", waiting), DIALOG)
+
+        assert _level(product) == START_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+        assert "does not allow this action" in _flash(response)[0]
+
+    def test_a_proposal_whose_action_is_gone_cannot_be_approved(
+        self, store, product
+    ):
+        waiting = _proposal(product)
+        with with_test_scope():
+            gone = Registry([SET_ALERT_LEVEL])
+
+        with (
+            mock.patch("agent.admin.REGISTRY", gone),
+            mock.patch("agent.actions.proposals.REGISTRY", gone),
+        ):
+            response = _signed_in(_owner(store)).post(
+                _url("approve", waiting), DIALOG
+            )
+
+        assert response.status_code == 403
+        assert _level(product) == START_LEVEL
+
+    def test_a_get_never_makes_the_change(self, store, product):
+        waiting = _proposal(product)
+
+        response = _signed_in(_owner(store)).get(_url("approve", waiting))
+
+        assert _level(product) == START_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+        assert response.status_code == 200
+
+
+class TestDecline:
+    def test_it_drops_the_proposal_and_changes_nothing(self, store, product):
+        waiting = _proposal(product)
+        decider = _owner(store)
+
+        response = _signed_in(decider).post(_url("decline", waiting), DIALOG)
+
+        assert response.status_code == 200
+        assert _level(product) == START_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.DECLINED
+        assert waiting.input is None
+        assert waiting.decided_by_id == decider.pk
+        assert waiting.decided_at is not None
+        assert _flash(response) == ["The change was declined."]
+
+    def test_a_declined_proposal_is_never_applied_later(self, store, product):
+        waiting = _proposal(product)
+        _signed_in(_owner(store)).post(_url("decline", waiting), DIALOG)
+
+        response = _signed_in(_owner(store)).post(
+            _url("approve", waiting), DIALOG
+        )
+
+        assert response.status_code == 403
+        assert _level(product) == START_LEVEL
+
+    def test_it_can_clear_away_a_proposal_whose_action_is_gone(
+        self, store, product
+    ):
+        waiting = _proposal(product)
+
+        with with_test_scope():
+            gone = Registry([SET_ALERT_LEVEL])
+        with mock.patch("agent.admin.REGISTRY", gone):
+            response = _signed_in(_owner(store)).post(
+                _url("decline", waiting), DIALOG
+            )
+
+        assert response.status_code == 200
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.DECLINED
+
+    def test_who_may_not_make_the_change_cannot_decline_it(
+        self, store, product
+    ):
+        """Seeing and changing AI changes is not the action's permission:
+        an admin does not hold the owner's."""
+        waiting = _proposal(product, action=OWNER_ONLY_LIVE.name)
+        admin = store_staff(store, TenantMembershipRole.ADMIN)
+
+        response = _signed_in(admin).post(_url("decline", waiting), DIALOG)
+
+        assert response.status_code == 403
+        assert _level(product) == START_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+
+    def test_the_owner_may_decline_what_an_admin_may_not(self, store, product):
+        waiting = _proposal(product, action=OWNER_ONLY_LIVE.name)
+
+        response = _signed_in(_owner(store)).post(
+            _url("decline", waiting), DIALOG
+        )
+
+        assert response.status_code == 200
+        waiting.refresh_from_db()
+        assert waiting.state != ChangeState.PROPOSED

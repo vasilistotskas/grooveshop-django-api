@@ -1,5 +1,5 @@
 """The agent app's choices: an AI-app action's tier and the state of the
-change it made (``docs/agent-actions.md``)."""
+change it made or proposed (``docs/agent-actions.md``)."""
 
 from __future__ import annotations
 
@@ -25,4 +25,11 @@ class Tier(models.TextChoices):
 
 
 class ChangeState(models.TextChoices):
+    """Where an AI app's change stands. A tier A change is recorded
+    ``applied``; a tier B or C one starts ``proposed`` and a person decides
+    it before it expires."""
+
+    PROPOSED = "proposed", _("Proposed")
     APPLIED = "applied", _("Applied")
+    DECLINED = "declined", _("Declined")
+    EXPIRED = "expired", _("Expired")

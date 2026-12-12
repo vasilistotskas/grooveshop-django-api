@@ -101,8 +101,7 @@ class WriteScope:
 
 #: Every write scope, each bound to its area. The ceiling is the highest
 #: tier the area's planned actions need (django#988 to #992); an action
-#: above it is refused, and so is any tier but A until proposals exist
-#: (django#987).
+#: above it is refused.
 STAFF_WRITE_SCOPES: dict[str, WriteScope] = {
     # Drafts and previews only: an AI app never publishes.
     SCOPE_STAFF_BUILDER_WRITE: WriteScope(frozenset({"builder"}), Tier.A),

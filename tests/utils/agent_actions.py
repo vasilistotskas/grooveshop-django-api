@@ -13,7 +13,9 @@ when it is built.
 The action sets a product's low-stock alert level, which only the store's
 team sees: a tier A write, with an id field, free text and a nested
 object, that every part of the registry, the schema and the endpoints can
-be checked against.
+be checked against. ``SET_ALERT_LEVEL_LIVE`` is the same write declared
+tier B, so a person has to confirm it: it names the level it would
+overwrite as its ``current_state``.
 """
 
 from __future__ import annotations
@@ -38,7 +40,7 @@ from product.models.product import COST_PRICE_PERMISSION, Product
 
 TEST_SCOPE = "admin:test:write"
 TEST_SCOPE_PERMISSION = "texts.change_textoverride"
-TEST_SCOPE_AREA = WriteScope(frozenset({"product", "texts"}), Tier.A)
+TEST_SCOPE_AREA = WriteScope(frozenset({"product", "texts"}), Tier.C)
 NOTE_MAX_LENGTH = 200
 
 
@@ -108,3 +110,17 @@ OWNER_ONLY_PERMISSION = COST_PRICE_PERMISSION
 def declared(**changes: Any) -> Action:
     """``SET_ALERT_LEVEL`` with *changes*."""
     return replace(SET_ALERT_LEVEL, **changes)
+
+
+def alert_level_now(user: Any, data: dict[str, Any]) -> dict[str, Any]:
+    """The level ``set_alert_level`` would overwrite, locked."""
+    product = Product.objects.select_for_update().get(pk=data["product"].pk)
+    return {"level": product.low_stock_threshold}
+
+
+#: The same write, proposed for a person to confirm.
+SET_ALERT_LEVEL_LIVE = declared(
+    name="set_alert_level_live",
+    tier=Tier.B,
+    current_state=alert_level_now,
+)

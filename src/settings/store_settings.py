@@ -566,6 +566,21 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "AGENT_PROPOSAL_TTL_MINUTES",
+        "type": "int",
+        "value": 60,
+        "validator": (
+            "agent.actions.proposals.validate_proposal_ttl_minutes_setting"
+        ),
+        "description": (
+            "How many minutes a change your team's AI app proposes (one "
+            "that customers would see or be told about) waits for someone "
+            "to confirm it, in the chat or in the list of AI changes. "
+            "After that it expires and the app has to ask again. At least "
+            "10, so a person has time to read it."
+        ),
+    },
+    {
         "name": "AGENT_HOSTED_PAYMENT_ENABLED",
         "type": "bool",
         "value": True,

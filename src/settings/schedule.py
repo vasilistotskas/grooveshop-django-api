@@ -238,6 +238,14 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_agent_order_events",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "expire-agent-proposals": {
+            # Fanout: marks the changes an AI app proposed (AgentChange)
+            # that nobody confirmed within AGENT_PROPOSAL_TTL_MINUTES as
+            # expired, so the admin list shows what can still be
+            # confirmed. One indexed query per store.
+            "task": "tenant.tasks.fanout_expire_agent_proposals",
+            "schedule": SCHEDULE_PRESETS["every_5_minute"],
+        },
         "purge-expired-agent-changes": {
             # Fanout: deletes the records of AI-app changes (AgentChange)
             # older than the store's ADMIN_LOG_RETENTION_DAYS, as its

@@ -329,6 +329,16 @@ BUILDERS: dict[str, Callable[[], object]] = {
         ).OrderFactory(num_order_items=0),
         event_type=_first_choice("agent.AgentOrderEvent", "event_type"),
     ),
+    "agent.AgentChange": lambda: __import__(
+        "agent.models", fromlist=["AgentChange"]
+    ).AgentChange.objects.create(
+        action="set_alert_level",
+        tier="a",
+        state="applied",
+        staff_id=1,
+        agent_client="Growth app",
+        agent_client_id=_uid(),
+    ),
     "extra_settings.Setting": lambda: __import__(
         "extra_settings.models", fromlist=["Setting"]
     ).Setting.objects.create(

@@ -1,6 +1,6 @@
 """The agent app's rows: the order events kept until the agent gateway
 has them (``docs/agent-order-events.md``) and the changes staff members'
-AI apps made through actions (``docs/agent-actions.md``).
+AI apps made or proposed through actions (``docs/agent-actions.md``).
 """
 
 from __future__ import annotations
@@ -94,14 +94,21 @@ class AgentOrderEvent(models.Model):
 
 
 class AgentChange(models.Model):
-    """One write a staff member's AI app made through an action.
+    """One change a staff member's AI app made, or proposed, through an
+    action.
 
     The record behind the store's list of AI changes: who, through which
-    AI app, which action, what it changed and the ids its input named.
-    Never the input's text: an action declares which of its fields hold
-    ids (``agent.actions.registry.Action.audit_fields``) and only those
-    are kept. Written in the transaction of the change, so a row exists
-    exactly when its change committed. Read ``docs/agent-actions.md``.
+    AI app, which action, what it changed and the ids its input named. A
+    tier A action is recorded ``applied`` in the transaction of its
+    change, so a row exists exactly when its change committed. A tier B or
+    C action is recorded ``proposed`` with its input and the digest of the
+    state it would change (``agent.actions.proposals``); a person applies
+    or declines it, or it expires, and that is all this row's later life.
+
+    The input's text is kept only while the proposal waits, so a person can
+    read what they confirm, and is cleared when it is decided. What stays
+    is the ids an action declares (``Action.audit_fields``). Read
+    ``docs/agent-actions.md``.
     """
 
     id = models.UUIDField(
@@ -133,14 +140,57 @@ class AgentChange(models.Model):
     target_type = models.CharField(
         _("Target type"),
         max_length=100,
-        help_text=_("The model of the object the change made or changed."),
+        blank=True,
+        default="",
+        help_text=_(
+            "The model of the object the change made or changed. Empty "
+            "until a proposal is applied."
+        ),
     )
-    target_id = models.CharField(_("Target id"), max_length=64)
+    target_id = models.CharField(
+        _("Target id"), max_length=64, blank=True, default=""
+    )
     input_ids = models.JSONField(
         _("Input ids"),
         default=dict,
         help_text=_("The ids the action's input named, by field."),
     )
+    input = models.JSONField(
+        _("Proposed input"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "What the AI app asked for, kept while the proposal waits for "
+            "a decision and cleared when it is decided."
+        ),
+    )
+    expected_state = models.CharField(
+        _("Expected state"),
+        max_length=64,
+        blank=True,
+        db_default="",
+        help_text=_(
+            "Digest of the state the proposal would change, taken when it "
+            "was made. Applying is refused once the state is another."
+        ),
+    )
+    expires_at = models.DateTimeField(
+        _("Expires at"),
+        null=True,
+        blank=True,
+        help_text=_("After this a waiting proposal can no longer be applied."),
+    )
+    decided_by_id = models.BigIntegerField(
+        _("Decided by"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Id of the platform staff member who applied or declined the "
+            "proposal."
+        ),
+    )
+    decided_by = StaffActor()
+    decided_at = models.DateTimeField(_("Decided at"), null=True, blank=True)
     created_at = models.DateTimeField(_("Created at"), default=timezone.now)
 
     class Meta(TypedModelMeta):
@@ -150,6 +200,20 @@ class AgentChange(models.Model):
         indexes = [
             models.Index(fields=("-created_at",), name="agent_change_time_ix"),
             models.Index(fields=("staff_id",), name="agent_change_staff_ix"),
+            # The expiry sweep's query: waiting proposals past their time.
+            models.Index(
+                fields=("state", "expires_at"), name="agent_change_due_ix"
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(state=ChangeState.PROPOSED)
+                | (
+                    models.Q(input__isnull=False)
+                    & models.Q(expires_at__isnull=False)
+                ),
+                name="agent_change_proposal_complete",
+            ),
         ]
 
     def __str__(self) -> str:

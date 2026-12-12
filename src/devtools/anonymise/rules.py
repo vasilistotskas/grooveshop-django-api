@@ -406,6 +406,9 @@ REGISTRY: dict[str, Scrub | Delete] = {
         client_id=Kind.BLANK, secret=Kind.BLANK, key=Kind.BLANK
     ),
     "djstripe.Account": _scrub_all(stripe_data=Kind.JSON, metadata=Kind.JSON),
+    # A proposal waiting for a person keeps what the AI app asked for, in
+    # text it wrote; a decided change keeps ids only, and its input is gone.
+    "agent.AgentChange": _scrub_all(input=Kind.JSON),
     # ── credentials, sessions and logs ──────────────────────────────
     "account.EmailConfirmation": Delete(),
     "knox.AuthToken": Delete(),
@@ -623,11 +626,6 @@ NOT_PERSONAL: dict[str, str] = {
         "the platform staff member's id, nothing about the customer; "
         "staging keeps operator identities",
         "order.ChargebackDecision",
-    ),
-    **_exempt(
-        "ids only: the action, the staff member's id, the AI app and the "
-        "ids its input named, never the input's text",
-        "agent.AgentChange",
     ),
 }
 

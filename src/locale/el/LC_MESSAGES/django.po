@@ -1339,6 +1339,9 @@ msgstr "AI"
 msgid "AI API Key"
 msgstr "Κλειδί API AI"
 
+msgid "AI Changes"
+msgstr "Αλλαγές AI"
+
 msgid "AI Model"
 msgstr "Μοντέλο AI"
 
@@ -1682,6 +1685,9 @@ msgstr "Προσιτό (€20-€50)"
 msgid "After"
 msgstr "Μετά"
 
+msgid "After this a waiting proposal can no longer be applied."
+msgstr "Μετά από αυτό, μια πρόταση που περιμένει δεν μπορεί πλέον να εφαρμοστεί."
+
 msgid "Agent API"
 msgstr "Agent API"
 
@@ -1936,6 +1942,9 @@ msgstr "Έγκριση επιλεγμένων κριτικών"
 
 msgid "Approve the review"
 msgstr "Έγκριση της κριτικής"
+
+msgid "Approve this change"
+msgstr "Έγκριση αυτής της αλλαγής"
 
 msgid "Approve, hide and answer product reviews, each after your confirmation"
 msgstr "Έγκριση, απόκρυψη και απάντηση σε κριτικές προϊόντων, κάθε φορά μετά την επιβεβαίωσή σας"
@@ -4285,6 +4294,12 @@ msgstr "Απόφαση από"
 msgid "Decisions"
 msgstr "Αποφάσεις"
 
+msgid "Decline"
+msgstr "Απόρριψη"
+
+msgid "Decline this change"
+msgstr "Απόρριψη αυτής της αλλαγής"
+
 msgid "Declined"
 msgstr "Απορρίφθηκε"
 
@@ -4494,6 +4509,9 @@ msgstr "Ξεχάσατε κάτι; — {site_name}"
 
 msgid "Did you not ask for it? Do not give the code to anyone and change your password: someone may be signed in to your account."
 msgstr "Δεν τον ζητήσατε εσείς; Μη δώσετε τον κωδικό σε κανέναν και αλλάξτε τον κωδικό πρόσβασής σας: ίσως κάποιος άλλος είναι συνδεδεμένος στον λογαριασμό σας."
+
+msgid "Digest of the state the proposal would change, taken when it was made. Applying is refused once the state is another."
+msgstr "Σύνοψη της κατάστασης που θα άλλαζε η πρόταση, όπως ήταν όταν έγινε. Η εφαρμογή απορρίπτεται αν η κατάσταση έχει αλλάξει."
 
 msgid "Digits a local number is written with but that are not part of the E.164 number (e.g. Germany's leading '0'). Null when the country has none — most don't."
 msgstr "Ψηφία με τα οποία γράφεται ένας τοπικός αριθμός αλλά δεν αποτελούν μέρος του αριθμού E.164 (π.χ. το αρχικό «0» της Γερμανίας). Null όταν η χώρα δεν έχει — οι περισσότερες δεν έχουν."
@@ -5204,6 +5222,9 @@ msgstr "Εξαιρούμενα προϊόντα"
 
 msgid "Executed at"
 msgstr "Εκτελέστηκε στις"
+
+msgid "Expected state"
+msgstr "Αναμενόμενη κατάσταση"
 
 msgid "Expense"
 msgstr "Έξοδο"
@@ -7707,6 +7728,9 @@ msgstr "Αναγνωριστικό του μέλους του προσωπικο
 msgid "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
 msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που το πρόσθεσε χειροκίνητα (public schema, όχι χρήστης του καταστήματος)."
 
+msgid "Id of the platform staff member who applied or declined the proposal."
+msgstr "Αναγνωριστικό του μέλους προσωπικού της πλατφόρμας που εφάρμοσε ή απέρριψε την πρόταση."
+
 msgid "Id of the platform staff member who last saved the draft (public schema, not a store user)."
 msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που αποθήκευσε τελευταίο το πρόχειρο (public schema, όχι χρήστης του καταστήματος)."
 
@@ -8813,6 +8837,9 @@ msgstr "Mailpit"
 msgid "Main Image"
 msgstr "Κύρια εικόνα"
 
+msgid "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
+msgstr "Κάνει την αλλαγή τώρα, ως εσείς: η εφαρμογή AI την ζήτησε και δεν έχει γίνει τίποτα ακόμη. Απορρίπτεται αν ό,τι θα άλλαζε έχει αλλάξει στο μεταξύ."
+
 msgid "Manage your email preferences"
 msgstr "Διαχείριση προτιμήσεων email"
 
@@ -9781,6 +9808,9 @@ msgstr "Δεν έχει σταλεί τίποτα ακόμη."
 
 msgid "Nothing has changed since the last release."
 msgstr "Δεν έχει αλλάξει τίποτα από την τελευταία δημοσίευση."
+
+msgid "Nothing is changed. The AI app has to ask again if it should be made."
+msgstr "Δεν αλλάζει τίποτα. Η εφαρμογή AI πρέπει να το ζητήσει ξανά αν πρέπει να γίνει."
 
 msgid "Nothing retained"
 msgstr "Δεν διατηρήθηκε τίποτα"
@@ -11832,6 +11862,12 @@ msgstr "Ενεργοποιημένες Προσφορές"
 
 msgid "Proof of delivery"
 msgstr "Απόδειξη παράδοσης"
+
+msgid "Proposed"
+msgstr "Προτεινόμενη"
+
+msgid "Proposed input"
+msgstr "Προτεινόμενα στοιχεία"
 
 msgid "Protected"
 msgstr "Προστατευμένο"
@@ -14353,6 +14389,9 @@ msgstr "Προσωπικό καταστήματος"
 msgid "Store suspended"
 msgstr "Αναστολή καταστήματος"
 
+msgid "Store user"
+msgstr "Χρήστης του καταστήματος"
+
 msgid "Store vertical"
 msgstr "Κλάδος καταστήματος"
 
@@ -15114,6 +15153,16 @@ msgstr "Η κατηγορία στην οποία αναφέρεται μια σ
 msgid "The category's icon, one of the page builder's icons."
 msgstr "Το εικονίδιο της κατηγορίας, ένα από τα εικονίδια του δημιουργού σελίδων."
 
+msgid "The change was declined."
+msgstr "Η αλλαγή απορρίφθηκε."
+
+msgid "The change was made."
+msgstr "Η αλλαγή έγινε."
+
+#, python-format
+msgid "The change was not made: %(reason)s"
+msgstr "Η αλλαγή δεν έγινε: %(reason)s"
+
 #, python-format
 msgid "The changes scheduled for %(scheduled_for)s did not go live. Nothing was published and your live pages are unchanged."
 msgstr "Οι αλλαγές που είχαν προγραμματιστεί για τις %(scheduled_for)s δεν δημοσιεύτηκαν. Δεν δημοσιεύτηκε τίποτα και οι ζωντανές σελίδες σου δεν άλλαξαν."
@@ -15403,8 +15452,8 @@ msgstr "Τα προωθητικά email που στέλνει αυτό το κα
 msgid "The model ID exactly as the chosen provider names it. Leave empty to disable AI features."
 msgstr "Το αναγνωριστικό του μοντέλου ακριβώς όπως το ονομάζει ο επιλεγμένος πάροχος. Αφήστε κενό για να απενεργοποιήσετε τις λειτουργίες AI."
 
-msgid "The model of the object the change made or changed."
-msgstr "Το μοντέλο του αντικειμένου που δημιούργησε ή άλλαξε η αλλαγή."
+msgid "The model of the object the change made or changed. Empty until a proposal is applied."
+msgstr "Το μοντέλο του αντικειμένου που δημιούργησε ή άλλαξε η αλλαγή. Κενό μέχρι να εφαρμοστεί μια πρόταση."
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "Τα χρήματα πέρα από την απόδειξη και τα εμπορεύματα που λείπουν από αυτήν επιβεβαιώθηκαν."
@@ -15905,6 +15954,9 @@ msgstr "Δεν υπάρχει τέτοια εικόνα."
 msgid "There is no such preview link."
 msgstr "Δεν υπάρχει τέτοιος σύνδεσμος προεπισκόπησης."
 
+msgid "There is no such proposal."
+msgstr "Δεν υπάρχει τέτοια πρόταση."
+
 msgid "There is no such release."
 msgstr "Δεν υπάρχει τέτοια δημοσίευση."
 
@@ -15968,6 +16020,18 @@ msgstr "Αυτό το συνημμένο παρακρατείται μέχρι �
 
 msgid "This can't change once the order is placed: the shipping cost and VAT were priced for it."
 msgstr "Αυτό δεν μπορεί να αλλάξει μετά την υποβολή της παραγγελίας: τα μεταφορικά και ο ΦΠΑ έχουν υπολογιστεί γι' αυτό."
+
+msgid "This change was already made."
+msgstr "Αυτή η αλλαγή έχει ήδη γίνει."
+
+msgid "This change was declined."
+msgstr "Αυτή η αλλαγή απορρίφθηκε."
+
+msgid "This change was not confirmed in time. Ask for it again."
+msgstr "Αυτή η αλλαγή δεν επιβεβαιώθηκε εγκαίρως. Ζητήστε την ξανά."
+
+msgid "This changed since it was proposed, so the change was not made. Ask for it again."
+msgstr "Αυτό άλλαξε από τότε που προτάθηκε, γι' αυτό η αλλαγή δεν έγινε. Ζητήστε την ξανά."
 
 msgid "This confirmation is not a tax document. VAT is charged when the gift card is redeemed for goods."
 msgstr "Η παρούσα επιβεβαίωση δεν αποτελεί φορολογικό παραστατικό. Ο ΦΠΑ χρεώνεται όταν η δωροκάρτα εξαργυρώνεται για αγορά προϊόντων."
@@ -17588,6 +17652,9 @@ msgstr "Όσο κοστίζει ένα τεμάχιο στο κατάστημα,
 
 msgid "What shoppers look for most."
 msgstr "Τι αναζητούν περισσότερο οι πελάτες."
+
+msgid "What the AI app asked for, kept while the proposal waits for a decision and cleared when it is decided."
+msgstr "Αυτό που ζήτησε η εφαρμογή AI, διατηρείται όσο η πρόταση περιμένει απόφαση και σβήνεται όταν αποφασιστεί."
 
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "Το ποσό που οφείλει ο πελάτης για την παραγγελία, καθορισμένο κατά τη δημιουργία: προϊόντα και έξτρα, μείον κάθε έκπτωση. Δεν είναι το ποσό που εισπράχθηκε· αυτό βρίσκεται στο καθολικό πληρωμών."
@@ -20190,9 +20257,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Promotional campaigns"
 #~ msgstr "Προωθητικές καμπάνιες"
-
-#~ msgid "Props"
-#~ msgstr "Ιδιότητες"
 
 #~ msgid "Provider Configuration"
 #~ msgstr "Διαμόρφωση Παρόχου"

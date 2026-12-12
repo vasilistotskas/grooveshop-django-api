@@ -1,15 +1,31 @@
 from __future__ import annotations
 
+import json
+from typing import Any
+from uuid import UUID
+
+from django import urls
 from django.contrib import admin, messages
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import QuerySet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
-from unfold.decorators import action
+from rest_framework.exceptions import APIException, PermissionDenied
+from unfold.contrib.filters.admin import DropdownFilter, RangeDateTimeFilter
+from unfold.dataclasses import ActionDialog
+from unfold.decorators import action, display
+from unfold.enums import ActionVariant
 
 from admin.base import BaseModelAdmin
 from admin.mixins import IsSuperuserOnlyModelAdmin
-from agent.models import AgentOrderEvent
+from admin.responses import hx_redirect
+from agent.actions import proposals
+from agent.actions.registry import REGISTRY, Action
+from agent.enum import ChangeState
+from agent.models import AgentChange, AgentOrderEvent
 from agent.outbox import retry_now
+from tenant.staff_actors import UnknownActor, resolve_staff
 
 
 @admin.register(AgentOrderEvent)
@@ -68,3 +84,272 @@ class AgentOrderEventAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
             % {"count": queued},
             messages.SUCCESS,
         )
+
+
+def _actor_label(actor: Any) -> str:
+    """A staff member as the admin names them, or a dash for none or for
+    an account that no longer exists."""
+    if actor is None or isinstance(actor, UnknownActor):
+        return "—"
+    return actor.get_full_name() or str(actor)
+
+
+class StaffMemberFilter(DropdownFilter):
+    """The AI changes made for one store user, from the staff ids the rows
+    hold (public-schema accounts, so a plain id match, not a relation)."""
+
+    title = _("Store user")
+    parameter_name = "staff"
+
+    def lookups(self, request, model_admin):
+        ids = AgentChange.objects.values_list("staff_id", flat=True).distinct()
+        people = resolve_staff(ids)
+        return sorted(
+            ((pk, _actor_label(user)) for pk, user in people.items()),
+            key=lambda choice: choice[1].casefold(),
+        )
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        return queryset.filter(staff_id=value)
+
+
+class AgentClientFilter(DropdownFilter):
+    """The AI changes one AI app made, matched on its OAuth client id (the
+    name is the app's own choice)."""
+
+    title = _("AI app")
+    parameter_name = "agent_client"
+
+    def lookups(self, request, model_admin):
+        return list(
+            AgentChange.objects.order_by("agent_client", "agent_client_id")
+            .values_list("agent_client_id", "agent_client")
+            .distinct()
+        )
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        return queryset.filter(agent_client_id=value)
+
+
+def _reason(error: APIException) -> str:
+    """What to tell a person whose approval was refused."""
+    detail = error.detail
+    return str(detail) if isinstance(detail, str) else str(error.default_detail)
+
+
+@admin.register(AgentChange)
+class AgentChangeAdmin(BaseModelAdmin):
+    """What the team's AI apps changed or asked to change, read-only. A
+    proposal waits here to be approved or declined by a person who may
+    make that change themselves; a proposal that is not decided in time
+    expires."""
+
+    list_display = (
+        "created_at",
+        "action_title",
+        "tier_label",
+        "state_label",
+        "staff_member",
+        "agent_client",
+        "target",
+        "expires_at",
+    )
+    list_filter = (
+        "state",
+        "tier",
+        StaffMemberFilter,
+        AgentClientFilter,
+        ("created_at", RangeDateTimeFilter),
+    )
+    search_fields = ("action", "agent_client", "=target_id")
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
+    list_per_page = 50
+    actions_row = ["approve", "decline"]
+    actions_detail = ["approve", "decline"]
+    fields = (
+        "action_title",
+        "tier",
+        "state",
+        "staff_member",
+        "agent_client",
+        "agent_client_id",
+        "proposed_input",
+        "input_ids",
+        "target",
+        "expires_at",
+        "decided_by_member",
+        "decided_at",
+        "created_at",
+    )
+    readonly_fields = fields
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[AgentChange]:
+        return (
+            super()
+            .get_queryset(request)
+            .prefetch_related("staff", "decided_by")
+        )
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+    @staticmethod
+    def _action_of(change: AgentChange) -> Action | None:
+        return REGISTRY.get(change.action)
+
+    @display(description=_("Action"), ordering="action")
+    def action_title(self, obj: AgentChange) -> str:
+        action_ = self._action_of(obj)
+        return str(action_.title) if action_ else obj.action
+
+    @display(
+        description=_("Tier"),
+        ordering="tier",
+        label={"a": "info", "b": "warning", "c": "danger"},
+    )
+    def tier_label(self, obj: AgentChange):
+        return obj.tier, obj.get_tier_display()
+
+    @display(
+        description=_("State"),
+        ordering="state",
+        label={
+            ChangeState.PROPOSED: "warning",
+            ChangeState.APPLIED: "success",
+            ChangeState.DECLINED: "danger",
+            ChangeState.EXPIRED: "info",
+        },
+    )
+    def state_label(self, obj: AgentChange):
+        return obj.state, obj.get_state_display()
+
+    @display(description=_("Store user"))
+    def staff_member(self, obj: AgentChange) -> str:
+        return _actor_label(obj.staff)
+
+    @display(description=_("Decided by"))
+    def decided_by_member(self, obj: AgentChange) -> str:
+        return _actor_label(obj.decided_by)
+
+    @display(description=_("Target"))
+    def target(self, obj: AgentChange) -> str:
+        if not obj.target_type:
+            return "—"
+        return f"{obj.target_type} {obj.target_id}"
+
+    @display(description=_("Proposed input"))
+    def proposed_input(self, obj: AgentChange):
+        if obj.input is None:
+            return "—"
+        return format_html(
+            "<pre>{}</pre>",
+            json.dumps(
+                obj.input, cls=DjangoJSONEncoder, indent=2, sort_keys=True
+            ),
+        )
+
+    def has_approve_permission(self, request, object_id=None) -> bool:
+        """Offered on a waiting proposal, to someone who may make that
+        change themselves: the action's own permission, read from the
+        person, as for the change in its own admin."""
+        change = self._waiting(object_id)
+        action_ = self._action_of(change) if change else None
+        return action_ is not None and request.user.has_perm(action_.permission)
+
+    def has_decline_permission(self, request, object_id=None) -> bool:
+        """The same, and also for a proposal whose action has since been
+        removed, which nobody could approve."""
+        change = self._waiting(object_id)
+        if change is None:
+            return False
+        action_ = self._action_of(change)
+        return action_ is None or request.user.has_perm(action_.permission)
+
+    @staticmethod
+    def _waiting(object_id) -> AgentChange | None:
+        try:
+            pk = UUID(str(object_id))
+        except ValueError:
+            return None
+        return AgentChange.objects.filter(
+            pk=pk, state=ChangeState.PROPOSED
+        ).first()
+
+    @staticmethod
+    def _back(object_id) -> HttpResponse:
+        return hx_redirect(
+            urls.reverse("admin:agent_agentchange_change", args=[object_id])
+        )
+
+    @action(
+        description=_("Approve"),
+        icon="check_circle",
+        permissions=["change", "approve"],
+        dialog=ActionDialog(
+            title=_("Approve this change"),
+            description=_(
+                "Makes the change now, as you: the AI app asked for it and "
+                "nothing has been done yet. It is refused if what it would "
+                "change has changed since."
+            ),
+        ),
+    )
+    def approve(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        def authorize(action_: Action) -> None:
+            if not request.user.has_perm(action_.permission):
+                raise PermissionDenied(
+                    _("Your role in this store does not allow this action.")
+                )
+
+        try:
+            proposals.apply(object_id, request.user, authorize=authorize)
+        except APIException as error:
+            self.message_user(
+                request,
+                _("The change was not made: %(reason)s")
+                % {"reason": _reason(error)},
+                messages.ERROR,
+            )
+        else:
+            self.message_user(
+                request, _("The change was made."), messages.SUCCESS
+            )
+        return self._back(object_id)
+
+    @action(
+        description=_("Decline"),
+        icon="cancel",
+        variant=ActionVariant.DANGER,
+        permissions=["change", "decline"],
+        dialog=ActionDialog(
+            title=_("Decline this change"),
+            description=_(
+                "Nothing is changed. The AI app has to ask again if it "
+                "should be made."
+            ),
+        ),
+    )
+    def decline(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        try:
+            proposals.decline(object_id, request.user)
+        except APIException as error:
+            self.message_user(request, _reason(error), messages.ERROR)
+        else:
+            self.message_user(
+                request, _("The change was declined."), messages.SUCCESS
+            )
+        return self._back(object_id)

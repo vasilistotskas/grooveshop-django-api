@@ -1,14 +1,14 @@
 {
   "commits": {
-    "vasilistotskas/grooveshop-media-stream": "398203a78a690d48e1cf5d0cf32af0efe6683ccd",
-    "vasilistotskas/grooveshop-storefront-ui-node-nuxt": "2525acff4ff73c87cf7bb82751fabd0898fd717f"
+    "vasilistotskas/grooveshop-media-stream": "4cbc4fbdee2d0c160f8c5383bb647d4173fe5161",
+    "vasilistotskas/grooveshop-storefront-ui-node-nuxt": "6758a6745124abbe007851869edea6cf884eec52"
   },
   "sources": {
     "catalogues": {
       "repository": "vasilistotskas/grooveshop-storefront-ui-node-nuxt",
       "path": "test/fixtures/builder/catalogue",
       "kind": "tree",
-      "sha": "f3fe1178ddf39f0aea13af8a35c351a483a18022"
+      "sha": "07e113e3db083b6b6a89662d950e872e4ad2042a"
     },
     "seeds": {
       "repository": "vasilistotskas/grooveshop-storefront-ui-node-nuxt",

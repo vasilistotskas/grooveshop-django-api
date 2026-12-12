@@ -14,7 +14,8 @@ from decimal import Decimal
 from django.test import override_settings
 from djmoney.money import Money
 
-from order.checkout.quote import OrderQuoteService, QuoteLine, ShippingChoice
+from order.checkout.quote import OrderQuoteService
+from order.checkout.quote_types import QuoteLine, ShippingChoice
 from product.models.product import Product
 from promotion.engine.results import CartDiscountResult
 

@@ -15,10 +15,8 @@ from typing import Any
 from django.urls import reverse
 
 from b2b.services import B2BPricingService
-from order.checkout.quote import (
-    OrderQuoteService,
-    ShippingChoice,
-)
+from order.checkout.quote import OrderQuoteService
+from order.checkout.quote_types import ShippingChoice
 from shipping.enum import ShippingKind
 
 # The total sent with an order its quote refuses too (a pay way not on
@@ -61,7 +59,7 @@ def quoted_body(client, body: dict[str, Any], **request) -> dict[str, Any]:
     client with the same ``request`` arguments (headers, ``format``).
 
     Order creation takes a body without a delivery kind as a home
-    delivery (``OrderQuoteService.delivery_kind``) while the quote prices
+    delivery (``ShippingQuote.delivery_kind``) while the quote prices
     no delivery without one, so the quote is asked with that kind."""
     request.setdefault("format", "json")
     has_kind = "shippingKind" in body or "shipping_kind" in body

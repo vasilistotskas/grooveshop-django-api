@@ -28,6 +28,8 @@ from djmoney.money import Money
 from core.cache_backend import REDIS_UNAVAILABLE
 from country.models import Country
 from order.checkout.quote import OrderQuoteService
+from order.checkout.quote_types import threshold_value
+from order.checkout.shipping_quote import ShippingQuote
 from pay_way.models import PayWay
 from pay_way.services import PayWayService
 from promotion.engine.benefits import gift_pairs
@@ -426,7 +428,7 @@ class ShippingService:
 
         The order MUST have ``shipping_provider`` set — orders created
         through either of the ``CheckoutService.create_order_from_cart*``
-        paths always go through ``_assign_shipping_provider``, which
+        paths always go through ``CheckoutOrderFields._assign_shipping_provider``, which
         sets it from the quote. A missing provider here means the order is genuinely
         provider-less (e.g. flat-rate home delivery without a courier
         adapter) — silently return.
@@ -745,7 +747,7 @@ class ShippingService:
 
         promotion = PromotionEngine.evaluate_single_unit(product)
         items = [(product, 1), *gift_pairs(promotion)]
-        order_value = OrderQuoteService.threshold_value(
+        order_value = threshold_value(
             product.final_price, promotion.discount_total
         )
         price = cls.cheapest_delivery(
@@ -802,10 +804,10 @@ class ShippingService:
 
         promotion = PromotionEngine.evaluate(cart, user=user, items=items)
         lines = OrderQuoteService.priced_lines(items, promotion)
-        order_value = OrderQuoteService.threshold_value(
+        order_value = threshold_value(
             OrderQuoteService.items_subtotal(lines), promotion.discount_total
         )
-        parcel_items, _weight_grams = OrderQuoteService.parcel(lines, promotion)
+        parcel_items, _weight_grams = ShippingQuote.parcel(lines, promotion)
         price = cls.cheapest_delivery(
             country_code,
             items=list(parcel_items),
@@ -1050,7 +1052,7 @@ class ShippingService:
         storefront shows where there is no cart to judge (a product
         page, a visitor who has not added anything). How far a CART is
         from free shipping is the cart's own ``free_shipping_progress``
-        (``OrderQuoteService.free_shipping_progress``), never this: it also
+        (``ShippingQuote.free_shipping_progress``), never this: it also
         weighs the free-shipping promotions and what the cart weighs.
         The semantics keep marketing honest:
 
@@ -1572,7 +1574,7 @@ class ShippingService:
         asked (``ShippingLivePriceUnresolvedError`` when a live price is
         needed and was not resolved first, :meth:`resolve_live_price`).
 
-        The single entry point ``OrderQuoteService.shipping_cost`` uses —
+        The single entry point ``ShippingQuote.shipping_cost`` uses —
         replaces the old ``calculate_shipping_cost`` dispatcher.
         ``free`` is a free-shipping promotion: the price is 0, but the
         gate still runs, so a promotion never makes an unavailable or

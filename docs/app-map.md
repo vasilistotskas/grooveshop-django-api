@@ -224,8 +224,12 @@ covers what you are changing. Models under `src/order/models/`: `Order`,
 `RetailCredit`, `CreditCounter`, `StockReservation`, `StockLog`, `Expense`
 and `VivaWebhookEvent`.
 
-Entry points: `src/order/checkout/service.py` (`CheckoutService`: creation
-and checkout validation; `legal_acceptance.py` beside it),
+Entry points: `src/order/checkout/service.py` (`CheckoutService`: order
+creation; beside it `validation.py` (`CheckoutValidation`: the cart and the
+shipping address), `order_fields.py` (`CheckoutOrderFields`: what an order is
+seeded with), `agent_checkout.py` (`AgentCheckout`), `same_checkout.py`
+(`SameCheckout`: resuming a repeated checkout), `stock_consumption.py`
+(`CheckoutStockConsumption`) and `legal_acceptance.py`),
 `src/order/payments/start.py` (`PaymentStartService`: whether a payment may
 start for an order, and opening its hosted checkout session),
 `src/order/payments/service.py` (`PaymentSettlementService`: the Stripe
@@ -241,8 +245,10 @@ machine, its `ALLOWED_TRANSITIONS`, reorder and cancel),
 `src/order/refunds/service.py` (`RefundService`: claiming,
 allocating, making, booking and declining a refund),
 `src/order/checkout/quote.py` (`OrderQuoteService`: the
-checkout quote, which is the one total, the free-shipping basis, the
-shipping price and the pay-way fee),
+checkout quote, which is the one total; the free-shipping basis is
+`threshold_value` in `quote_types.py`, the shipping price is
+`shipping_quote.py` (`ShippingQuote`) and the pay-way fee is
+`pay_way_quote.py` (`PayWayQuote`)),
 `src/order/inventory/stock.py` (`StockManager`),
 `src/order/payments/provider.py` (the provider contract),
 `src/order/payments/stripe_provider.py` and `viva_provider.py` (the providers),

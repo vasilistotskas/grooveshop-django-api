@@ -10,14 +10,14 @@ import pytest
 from country.factories import CountryFactory
 from order.models.order import Order
 from region.factories import RegionFactory
-from tests.integration.order.test_checkout_quote import (
+from tests.utils.checkout import UNQUOTED
+from tests.utils.checkout_quote import (
     QUOTE_PATH,
     _checkout,
     _choices,
     _post_order,
     _post_quote,
 )
-from tests.utils.checkout import UNQUOTED
 
 pytestmark = [
     pytest.mark.django_db,

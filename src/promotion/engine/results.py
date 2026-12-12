@@ -164,7 +164,7 @@ class CartDiscountResult:
           discounted nothing.
         - gift_unavailable: the code's gift ran out after it was
           applied. A freebie must not hold the paid goods hostage, the
-          same rule ``_inject_promotion_gifts`` follows.
+          same rule ``CheckoutOrderFields._inject_promotion_gifts`` follows.
         """
         non_blocking = {
             str(CouponRejectionReason.COMBINATION_DISALLOWED),

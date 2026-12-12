@@ -407,8 +407,10 @@ REGISTRY: dict[str, Scrub | Delete] = {
     ),
     "djstripe.Account": _scrub_all(stripe_data=Kind.JSON, metadata=Kind.JSON),
     # A proposal waiting for a person keeps what the AI app asked for, in
-    # text it wrote; a decided change keeps ids only, and its input is gone.
-    "agent.AgentChange": _scrub_all(input=Kind.JSON),
+    # text it wrote that no key marks as personal (a reply naming a
+    # customer): the input is emptied on every row. A decided change keeps
+    # ids only, and its input is already gone.
+    "agent.AgentChange": Scrub(fields={}, clear=lambda: {"input": {}}),
     # ── credentials, sessions and logs ──────────────────────────────
     "account.EmailConfirmation": Delete(),
     "knox.AuthToken": Delete(),

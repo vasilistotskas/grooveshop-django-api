@@ -189,7 +189,6 @@ class AgentChangeAdmin(BaseModelAdmin):
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
     list_per_page = 50
-    actions_row = ["approve", "decline"]
     actions_detail = ["approve", "decline"]
     fields = CHANGE_FIELDS
     readonly_fields = CHANGE_FIELDS

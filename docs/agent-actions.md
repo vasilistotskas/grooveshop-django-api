@@ -183,7 +183,7 @@ OAuth client id), finds it: any other caller, and any other store, gets 404
 |---|---|
 | Already applied, declined or expired | 409 `proposal_applied`, `proposal_declined` or `proposal_expired` (an overdue one is marked expired here), so a client that lost an answer can tell |
 | The action no longer exists | 404 `unknown_action` |
-| A store feature it needs is off, the scope is not on the token, the role lacks a permission | as for a run: the feature's 404, 403 `scope_not_granted`, 403 `permission_denied`. Read again now |
+| A store feature it needs is off, the scope is not on the token, the role lacks a permission | as for a run: the feature's 404, 403 `scope_not_granted`, 403 `permission_denied`. Read again now (the feature check is `apply`'s own, so the admin's approval makes it too) |
 | The stored input no longer validates | 400 with `fields` |
 | What the action would overwrite is not what it was | 409 `proposal_stale`; nothing is changed and the proposal keeps waiting until it expires |
 | The service's own error | passes through unchanged; the transaction rolls back and the proposal keeps waiting |
@@ -272,7 +272,7 @@ proposal instead of running it.
 every change an AI app made (tier A included, as applied) and every proposal,
 read-only, filtered by state, tier, store user (`staff_id` resolved in the
 public schema), AI app (the OAuth client id; the name is the app's own
-choice) and date. On a waiting proposal the page and the row offer **Approve**
+choice) and date. On a waiting proposal its page offers **Approve**
 and **Decline** (a dialog first), to a person who holds the action's own
 permission as well as `agent.change_agentchange`; an approval that is
 refused (stale, expired, input invalid, the service's error) says why in a

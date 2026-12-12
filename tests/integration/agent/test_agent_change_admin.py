@@ -42,6 +42,7 @@ from tests.utils.staff import (
     store_tenant,
     unbind_store_tenant,
 )
+from tests.utils.store_settings import switch_store_settings
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -59,6 +60,12 @@ def store() -> Iterator[object]:
     unbind_store_tenant(previous)
 
 
+GATED_LIVE = declared(
+    name="set_level_when_newsletter",
+    tier=Tier.B,
+    current_state=alert_level_now,
+    features=("newsletter",),
+)
 OWNER_ONLY_LIVE = declared(
     name="set_level_as_owner",
     tier=Tier.B,
@@ -71,7 +78,12 @@ OWNER_ONLY_LIVE = declared(
 def registry() -> Iterator[Registry]:
     with with_test_scope():
         actions = Registry(
-            [SET_ALERT_LEVEL, SET_ALERT_LEVEL_LIVE, OWNER_ONLY_LIVE]
+            [
+                SET_ALERT_LEVEL,
+                SET_ALERT_LEVEL_LIVE,
+                OWNER_ONLY_LIVE,
+                GATED_LIVE,
+            ]
         )
         with (
             mock.patch("agent.admin.REGISTRY", actions),
@@ -351,7 +363,8 @@ class TestApprove:
 
         assert response.status_code == 200
         waiting.refresh_from_db()
-        assert waiting.state != ChangeState.PROPOSED
+        assert waiting.state == ChangeState.APPLIED
+        assert _level(product) == PROPOSED_LEVEL
 
     def test_the_apply_path_asks_again_whatever_the_page_offered(
         self, store, product
@@ -370,6 +383,31 @@ class TestApprove:
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.PROPOSED
         assert "does not allow this action" in _flash(response)[0]
+
+    def test_a_store_feature_switched_off_since_stops_the_approval(
+        self, store, product
+    ):
+        switch_store_settings(NEWSLETTER_ENABLED=False)
+        waiting = _proposal(product, action=GATED_LIVE.name)
+
+        response = _signed_in(_owner(store)).post(
+            _url("approve", waiting), DIALOG
+        )
+
+        assert _level(product) == START_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+        assert "The change was not made" in _flash(response)[0]
+
+    def test_the_same_proposal_applies_while_the_feature_is_on(
+        self, store, product
+    ):
+        switch_store_settings(NEWSLETTER_ENABLED=True)
+        waiting = _proposal(product, action=GATED_LIVE.name)
+
+        _signed_in(_owner(store)).post(_url("approve", waiting), DIALOG)
+
+        assert _level(product) == PROPOSED_LEVEL
 
     def test_a_proposal_whose_action_is_gone_cannot_be_approved(
         self, store, product
@@ -467,4 +505,5 @@ class TestDecline:
 
         assert response.status_code == 200
         waiting.refresh_from_db()
-        assert waiting.state != ChangeState.PROPOSED
+        assert waiting.state == ChangeState.DECLINED
+        assert _level(product) == START_LEVEL

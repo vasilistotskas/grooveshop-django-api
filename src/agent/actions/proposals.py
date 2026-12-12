@@ -44,6 +44,7 @@ from agent.actions.run import elapsed_ms, error_code, input_ids, log_fields
 from agent.enum import ChangeState
 from agent.models import AgentChange
 from core import store_settings
+from tenant import features
 from tenant.staff_actors import agent_client, agent_client_id
 
 logger = logging.getLogger(__name__)
@@ -205,6 +206,18 @@ def apply(
         )
         raise
     if expired:
+        logger.warning(
+            "AI app proposal %s failed",
+            change_id,
+            extra={
+                "fields": {
+                    **fields,
+                    "outcome": "failed",
+                    "code": "proposal_expired",
+                    "duration_ms": elapsed_ms(started),
+                }
+            },
+        )
         raise ProposalNotOpen(ChangeState.EXPIRED)
     change, action, target = applied
     logger.info(
@@ -295,6 +308,10 @@ def _apply_locked(
     action = REGISTRY.get(change.action)
     if action is None:
         raise NotFound(_("There is no such action."), code=UNKNOWN_ACTION)
+    # A store feature switched off since the proposal ends it, for the
+    # admin's approval as for the chat's: the feature's own 404.
+    if not all(features.feature_on(name) for name in action.features):
+        raise NotFound()
     authorize(action)
     serializer = action.input_serializer(data=change.input)
     serializer.is_valid(raise_exception=True)

@@ -249,7 +249,9 @@ Settings the catalogue marks as `refs` hold ids: `product` and `category`
 (active, numeric id), `page` (a page key: the store's `page:<key>` document or the
 `template:<key>` of a fixed page type, draft or released), `contentPage` (a
 ContentPage slug, in any state), `blogCategory` (a blog category id),
-`media` (a `MediaAsset` id), `blogPost` (a published post's id). A menu is a
+`media` (a `MediaAsset` id), `blogPost` (a published post's id), `topic` (the
+id of an active newsletter topic: the one a newsletter band subscribes to,
+`references._topics`; it has no page, so a link never points at one). A menu is a
 `group:<slot>` document, never a reference. A draft may point at something
 that no longer exists; **publish refuses it** (`reference_not_found`) with
 the pointer. After a publish a target can still go away; the storefront
@@ -360,8 +362,8 @@ sources (`tests/unit/builder/test_data_sources.py` runs every case).
 A valid value yields two kinds of index row, both in `BuilderVersion.refs` and,
 for the current release, `BuilderReference`:
 
-- the records it names (`product`, `category`, `blogCategory`, `blogPost`):
-  existence-checked at publish and listed by "used on N pages";
+- the records it names (`product`, `category`, `blogCategory`, `blogPost`,
+  `topic`): existence-checked at publish and listed by "used on N pages";
 - the lists it asks for, as a query kind (`queryProduct`, `queryBlogPost`,
   `queryCategory`, `queryBlogCategory`, `queryPromotion`) whose `target` is a
   facet: `*` when no filter bounds the list, `category:<id>` or `parent:<id>`

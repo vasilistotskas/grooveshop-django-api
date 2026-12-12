@@ -193,12 +193,6 @@ def test_the_translations_of_a_node_already_current_stay_as_they_are():
     assert moved["n"] is translations
 
 
-#: The steps whose cases are not in the pinned ``upgrade-cases.json`` yet: the
-#: catalogue still states these blocks at the version before, and the storefront's
-#: cases are held in ``NEXT_VERSION_CASES`` until the next sync moves them.
-PENDING_CASES = {("footer_column", 2), ("nav_link", 2)}
-
-
 def _steps_a_case_runs() -> set[tuple[str, int]]:
     """``(block, version)`` of every step some pinned case runs through: from
     the version a case starts at up to the one before it ends."""
@@ -215,16 +209,7 @@ def test_every_upgrade_here_has_a_case():
         (name, version) for name, held in UPGRADES.items() for version in held
     }
 
-    assert steps - PENDING_CASES <= _steps_a_case_runs()
-
-
-def test_a_step_whose_case_arrived_is_no_longer_pending():
-    steps = {
-        (name, version) for name, held in UPGRADES.items() for version in held
-    }
-
-    assert PENDING_CASES <= steps
-    assert not PENDING_CASES & _steps_a_case_runs()
+    assert steps <= _steps_a_case_runs()
 
 
 def test_a_node_at_its_current_version_is_left_alone():
@@ -501,81 +486,10 @@ class TestIconOntoTheList:
         assert any(isinstance(step, SchemaUpgrade) for step in steps)
 
 
-#: The storefront's cases for the steps that precede its release of the new
-#: block versions (``test/fixtures/builder/upgrade-cases.json`` on its
-#: ``feat/588-link-product-category`` and ``fix/622-settings-every-design``).
-#: The pinned copy carries them once the catalogue states those versions.
-NEXT_VERSION_CASES = [
-    pytest.param(
-        {
-            "label": "Βοήθεια",
-            "route": "/contact",
-            "icon": "i-heroicons:chat-bubble-left-right",
-        },
-        1,
-        {
-            "label": "Βοήθεια",
-            "icon": "i-heroicons-chat-bubble-left-right",
-            "to": {"route": "/contact"},
-        },
-        id="a saved icon becomes its entry, and the route becomes the link",
-    ),
-    pytest.param(
-        {"label": "Σχετικά", "page": "about"},
-        2,
-        {"label": "Σχετικά", "to": {"ref": {"kind": "page", "id": "about"}}},
-        id="a page type becomes the link to that page",
-    ),
-    pytest.param(
-        {"label": "Όροι", "contentPage": "terms"},
-        2,
-        {
-            "label": "Όροι",
-            "to": {"ref": {"kind": "contentPage", "id": "terms"}},
-        },
-        id="a content page becomes the link to that content page",
-    ),
-    pytest.param(
-        {"label": "Προϊόντα", "icon": "i-lucide-shield", "route": "/products"},
-        2,
-        {
-            "label": "Προϊόντα",
-            "icon": "i-lucide-shield",
-            "to": {"route": "/products"},
-        },
-        id="a route stays the route",
-    ),
-    pytest.param(
-        {"label": "Χωρίς στόχο"},
-        2,
-        {"label": "Χωρίς στόχο"},
-        id="a node with no target stays without one, for the block to refuse",
-    ),
-    pytest.param(
-        {"label": "Blog", "href": "https://blog.example.com"},
-        2,
-        {"label": "Blog", "to": {"href": "https://blog.example.com"}},
-        id="an external address stays the address",
-    ),
-]
-
-
 class TestNavLinkOntoTheOneLink:
-    """A menu link names its target by ``to`` (the builder's one link
-    setting), so a menu can link a product or a category as any link can."""
-
-    @pytest.mark.parametrize(("before", "version", "after"), NEXT_VERSION_CASES)
-    def test_a_node_upgrades_as_the_storefront_upgrades_it(
-        self, before, version, after
-    ):
-        upgraded = icon_upgrade(
-            {"type": f"nav_link@{version}", "settings": before},
-            "i-heroicons-chat-bubble-left-right",
-            "i-lucide-shield",
-            version=3,
-        )
-
-        assert upgraded == {"type": "nav_link@3", "settings": after}
+    """The storefront's cases are in the pinned ``upgrade-cases.json``; this
+    holds what they do not name: a node that names several targets takes the
+    first, in the storefront's order."""
 
     def test_a_page_wins_over_the_other_targets_as_in_the_storefront(self):
         upgraded = icon_upgrade(
@@ -593,50 +507,6 @@ class TestNavLinkOntoTheOneLink:
         assert upgraded["settings"] == {
             "to": {"ref": {"kind": "page", "id": "about"}}
         }
-
-
-class TestFooterColumnLeavesTheIcon:
-    """No design draws a footer column's icon: the setting leaves the block.
-    The storefront's three cases, as it holds them."""
-
-    @pytest.mark.parametrize(
-        ("version", "settings", "after"),
-        [
-            pytest.param(
-                1,
-                {"label": "Βοήθεια", "icon": "i-lucide-star"},
-                {"label": "Βοήθεια"},
-                id="an icon the list does not hold is left out",
-            ),
-            pytest.param(
-                1,
-                {"label": "Βοήθεια", "icon": "i-lucide-zap"},
-                {"label": "Βοήθεια"},
-                id="an icon on the list leaves with the setting no design draws",
-            ),
-            pytest.param(
-                2,
-                {
-                    "label": "Βοήθεια",
-                    "icon": "i-heroicons-lifebuoy",
-                    "showsMerchantIdentity": True,
-                },
-                {"label": "Βοήθεια", "showsMerchantIdentity": True},
-                id="a copy at version 2 loses its icon and keeps the rest",
-            ),
-        ],
-    )
-    def test_the_icon_goes_and_the_rest_stays(self, version, settings, after):
-        # The block at version 3 has no icon setting: the list the step reads
-        # is the catalogue's, as in the storefront.
-        upgraded = icon_upgrade(
-            {"type": f"footer_column@{version}", "settings": settings},
-            "i-lucide-zap",
-            "i-heroicons-lifebuoy",
-            version=3,
-        )
-
-        assert upgraded == {"type": "footer_column@3", "settings": after}
 
 
 class TestTrustBadgeKeepsAMark:

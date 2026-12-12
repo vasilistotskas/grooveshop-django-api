@@ -3,6 +3,20 @@
 
 
 
+## v3.295.1 (2026-12-12)
+
+### Bug fixes
+
+* fix(builder): refuse a page key no storefront address serves (#1028)
+
+The first save of a page (a new one, or a deleted one brought back) is
+refused with page_address_not_served, naming why, when the slug is neither
+a page type of the store's design nor a custom page address. The rule reads
+the catalogue's templates, reservedSegments and pageSlugPattern, so the
+storefront stays the one source. The catalogue copies and the pin are synced,
+and a shared page-address cases file holds both repositories to the same
+answers per design. ([`0d2297c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0d2297cf8d324fa2e126c55b767cc79d10b8d688))
+
 ## v3.295.0 (2026-12-12)
 
 ### Bug fixes

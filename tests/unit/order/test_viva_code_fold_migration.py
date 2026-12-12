@@ -17,7 +17,7 @@ from django.db import connection
 
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.webhooks.viva import viva_order_code_q
+from order.webhooks.viva.tenants import viva_order_code_q
 
 pytestmark = pytest.mark.django_db
 

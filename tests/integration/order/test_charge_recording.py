@@ -22,10 +22,8 @@ from order.factories import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG
 from order.payments.service import PaymentSettlementService
 from order.payments.viva_settlement import handle_payment_created
-from order.webhooks.stripe import (
-    handle_stripe_checkout_completed,
-    handle_stripe_payment_succeeded,
-)
+from order.webhooks.stripe.checkout import handle_stripe_checkout_completed
+from order.webhooks.stripe.payments import handle_stripe_payment_succeeded
 from tests.utils.payments import CAPTURED
 from tests.utils.settlement import locked_cart
 

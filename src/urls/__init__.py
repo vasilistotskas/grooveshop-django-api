@@ -34,7 +34,7 @@ from core.views import (
     upload_image,
 )
 from emails.webhooks import ResendWebhookView
-from order.webhooks.viva import viva_wallet_webhook
+from order.webhooks.viva.endpoint import viva_wallet_webhook
 
 app_name = "core"
 

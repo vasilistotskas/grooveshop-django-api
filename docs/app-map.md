@@ -476,8 +476,8 @@ changed as a `PendingUrl` row, and `submit_pending_urls`
 
 Stripe is dj-stripe (`djstripe` in `TENANT_APPS`, its webhook under
 `stripe/` in `src/urls/__init__.py`, its receivers in
-`src/order/webhooks/stripe.py`). Viva Wallet is
-`src/order/webhooks/viva.py` and `src/order/payments/payment_events.py`. Both
+`src/order/webhooks/stripe/`, one module per concern). Viva Wallet is
+`src/order/webhooks/viva/` (entry point `endpoint.py`) and `src/order/payments/payment_events.py`. Both
 read their credentials from the `Tenant` row through
 `src/tenant/credentials.py`. Read `docs/order/payments.md`, and
 `docs/order/payments-viva.md` for Viva.

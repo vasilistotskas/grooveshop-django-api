@@ -35,7 +35,7 @@ from order.models import Order
 from order.payments import payment_hold
 from order.payments.viva_provider import VivaWalletPaymentProvider
 from order.payments.viva_settlement import verify_transaction
-from order.webhooks.stripe import handle_stripe_checkout_expired
+from order.webhooks.stripe.checkout import handle_stripe_checkout_expired
 from pay_way.factories import PayWayFactory
 from pay_way.services import PayWayService
 from user.factories.account import UserAccountFactory

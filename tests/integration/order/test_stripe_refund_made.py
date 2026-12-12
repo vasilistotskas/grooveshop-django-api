@@ -30,7 +30,7 @@ from order.payments.provider import REFUND_ATTEMPT_METADATA_KEY
 from order.payments.service import PaymentSettlementService
 from order.refunds.refund_reconciliation import reconcile
 from order.refunds.service import RefundService
-from order.webhooks.stripe import (
+from order.webhooks.stripe.refunds import (
     handle_stripe_charge_refunded,
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
@@ -489,7 +489,7 @@ class TestAWebhookRefundIsKeyedLikeEveryOtherPath:
                 "payment_intent": "pi_keyed_2",
             }
         }
-        with patch("order.webhooks.stripe.send_email"):
+        with patch("order.webhooks.stripe.refunds.send"):
             handle_stripe_refund_failed(sender=None, event=failed)
 
         assert credit_allocation.reversed_of(refund) == Decimal("20.00")

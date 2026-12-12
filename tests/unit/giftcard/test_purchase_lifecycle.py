@@ -20,7 +20,7 @@ from giftcard.services import GiftCardService
 from giftcard.tasks import send_gift_card_expiry_reminders
 from order.enum.status import PaymentStatus
 from order.models.viva_webhook_event import VivaWebhookEvent
-from order.webhooks.viva import _process_gift_card_purchase_event
+from order.webhooks.viva.gift_cards import _process_gift_card_purchase_event
 from tests.utils.viva import (
     REVERSAL_CREATED_EVENT,
     FakeVivaApi,

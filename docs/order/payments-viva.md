@@ -8,7 +8,7 @@ what every provider shares (per-tenant credentials, disputes) are in
 ## 4.3 Viva Wallet online
 
 Settlement: `src/order/payments/viva_settlement.py::handle_payment_created`,
-run by the webhook (`src/order/webhooks/viva.py`) and by
+run by the webhook (`src/order/webhooks/viva/`) and by
 `viva_settlement.settle_landed_payment`, which reads back a payment whose
 webhook has not landed (see **A lost webhook** below).
 

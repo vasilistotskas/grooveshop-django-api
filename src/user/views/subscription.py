@@ -546,7 +546,8 @@ class NewsletterSubscribeView(APIView):
         },
     )
     def get(self, request):
-        raw = request.query_params.get("topic")
+        # An empty ``topic`` names none: the store's default.
+        raw = request.query_params.get("topic") or None
         if raw is not None and not (raw.isascii() and raw.isdigit()):
             return Response({"available": False})
         topic = self._topic(None if raw is None else int(raw))

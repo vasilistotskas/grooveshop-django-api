@@ -862,6 +862,11 @@ class TestAFormThatNamesATopic:
             "available": False
         }
 
+    def test_an_empty_topic_asks_about_the_default_like_no_topic(
+        self, client, topic
+    ):
+        assert client.get(URL, {"topic": ""}).json() == {"available": True}
+
     def test_a_topic_that_is_no_number_is_refused(self, client, topic):
         assert _post(client, topic="weekly").status_code == 400
         assert client.get(URL, {"topic": "weekly"}).json() == {

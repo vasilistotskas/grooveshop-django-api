@@ -852,14 +852,14 @@ class TestAFormThatNamesATopic:
             "available": False
         }
 
-    def test_one_too_large_for_an_id_is_like_an_unknown_one(
+    def test_one_too_large_for_an_id_is_refused_and_unavailable(
         self, client, topic
     ):
         huge = 2**70
 
         response = _post(client, topic=huge)
 
-        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert client.get(URL, {"topic": str(huge)}).json() == {
             "available": False
         }
@@ -875,6 +875,49 @@ class TestAFormThatNamesATopic:
         assert client.get(URL, {"topic": "9" * 5000}).json() == {
             "available": False
         }
+
+    @pytest.mark.parametrize(
+        "spelling",
+        [" {}", "{} ", "+{}", "{}.0", "٤", "{}e0"],
+        ids=[
+            "leading space",
+            "trailing space",
+            "sign",
+            "decimal",
+            "arabic digit",
+            "exponent",
+        ],
+    )
+    def test_the_form_and_the_availability_read_a_topic_the_same_way(
+        self, client, weekly, spelling
+    ):
+        value = spelling.format(weekly.pk)
+
+        response = _post(client, topic=value)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert client.get(URL, {"topic": value}).json() == {"available": False}
+
+    @pytest.mark.parametrize("as_text", [False, True], ids=["number", "text"])
+    def test_a_topic_the_availability_offers_is_one_the_form_subscribes_to(
+        self, client, weekly, as_text, django_capture_on_commit_callbacks
+    ):
+        value = str(weekly.pk) if as_text else weekly.pk
+
+        assert client.get(URL, {"topic": value}).json() == {"available": True}
+        with django_capture_on_commit_callbacks(execute=True):
+            response = _post(client, topic=value)
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert UserSubscription.objects.filter(topic=weekly).count() == 1
+
+    @pytest.mark.parametrize("value", [True, 7.0, [7], {"id": 7}])
+    def test_a_topic_that_is_no_text_or_integer_is_refused(
+        self, client, weekly, value
+    ):
+        assert (
+            _post(client, topic=value).status_code
+            == status.HTTP_400_BAD_REQUEST
+        )
 
     def test_a_topic_that_is_no_number_is_refused(self, client, topic):
         assert (

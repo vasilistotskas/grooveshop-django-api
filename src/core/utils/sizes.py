@@ -9,19 +9,18 @@ before it is converted.
 
 from __future__ import annotations
 
-#: A size past this is this: no limit is larger (a bigint's maximum).
-MAX_SIZE = 2**63 - 1
+from core.utils.ids import MAX_ID
 
-_MAX_SIZE_DIGITS = len(str(MAX_SIZE))
+_MAX_ID_DIGITS = len(str(MAX_ID))
 
 
 def parse_size(text: str) -> int | None:
     """The number of bytes *text* spells (ASCII digits only), at most
-    ``MAX_SIZE``, or ``None`` when it is not a number. A run of digits longer
-    than ``MAX_SIZE`` is ``MAX_SIZE``, without being converted."""
+    ``MAX_ID``, or ``None`` when it is not a number. A run of digits longer
+    than ``MAX_ID`` is ``MAX_ID``, without being converted."""
     if not (text.isascii() and text.isdigit()):
         return None
     significant = text.lstrip("0")
-    if len(significant) > _MAX_SIZE_DIGITS:
-        return MAX_SIZE
-    return min(int(significant or "0"), MAX_SIZE)
+    if len(significant) > _MAX_ID_DIGITS:
+        return MAX_ID
+    return min(int(significant or "0"), MAX_ID)

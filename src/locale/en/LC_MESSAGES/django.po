@@ -1051,6 +1051,9 @@ msgstr "A user with that username already exists."
 msgid "A user with this username already exists."
 msgstr "A user with this username already exists."
 
+msgid "A valid integer is required."
+msgstr "A valid integer is required."
+
 msgid "A valid postcode shown to shoppers, e.g. 151 24."
 msgstr "A valid postcode shown to shoppers, e.g. 151 24."
 

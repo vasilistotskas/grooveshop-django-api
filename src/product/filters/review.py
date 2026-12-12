@@ -169,14 +169,14 @@ class ProductReviewFilter(
             ).distinct()
         return queryset
 
-    def filter_recent_days(self, queryset, name, value):
+    def filter_recent_days(self, queryset, name, value: int):
         """Filter reviews from the last N days"""
         if value and value > 0:
             cutoff_date = timezone.now() - timedelta(days=int(value))
             return queryset.filter(created_at__gte=cutoff_date)
         return queryset
 
-    def filter_published_recent_days(self, queryset, name, value):
+    def filter_published_recent_days(self, queryset, name, value: int):
         """Filter reviews published in the last N days"""
         if value and value > 0:
             cutoff_date = timezone.now() - timedelta(days=int(value))

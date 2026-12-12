@@ -13327,8 +13327,8 @@ paths:
         schema:
           oneOf:
           - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
+            pattern: ^-?\d+$
+          - type: integer
         description: Φίλτρο καλαθιών αδρανών για τουλάχιστον X ημέρες
       - in: query
         name: hasDiscounts
@@ -28615,8 +28615,8 @@ paths:
         schema:
           oneOf:
           - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
+            pattern: ^-?\d+$
+          - type: integer
         description: Φίλτρο αξιολογήσεων που δημοσιεύθηκαν τις τελευταίες N ημέρες
       - in: query
         name: rate
@@ -28673,8 +28673,8 @@ paths:
         schema:
           oneOf:
           - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
+            pattern: ^-?\d+$
+          - type: integer
         description: Φίλτρο αξιολογήσεων των τελευταίων N ημερών
       - name: search
         required: false

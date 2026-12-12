@@ -174,7 +174,7 @@ class CartFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
             return queryset.filter(last_activity__gte=cutoff)
         return queryset
 
-    def filter_days_inactive(self, queryset, name, value):
+    def filter_days_inactive(self, queryset, name, value: int):
         """Filter carts inactive for at least X days."""
         if value is not None:
             cutoff = timezone.now() - timedelta(days=value)

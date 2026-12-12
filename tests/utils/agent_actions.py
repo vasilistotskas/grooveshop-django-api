@@ -93,6 +93,10 @@ SET_ALERT_LEVEL = Action(
     input_serializer=SetAlertLevelInputSerializer,
     output_serializer=SetAlertLevelOutputSerializer,
     run=set_alert_level,
+    # It overwrites the level there was, and setting the same level again
+    # changes nothing.
+    destructive_hint=True,
+    idempotent_hint=True,
     audit_fields=("product",),
 )
 

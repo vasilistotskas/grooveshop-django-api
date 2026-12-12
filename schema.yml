@@ -55443,12 +55443,22 @@ components:
         scope:
           type: string
           description: The consent scope the action needs.
+        destructiveHint:
+          type: boolean
+          description: 'MCP destructiveHint: the action may change or remove what
+            exists, not only add.'
+        idempotentHint:
+          type: boolean
+          description: 'MCP idempotentHint: calling it again with the same arguments
+            has no further effect.'
         inputSchema:
           type: object
           additionalProperties: {}
           description: JSON Schema (2020-12) of the request body the action accepts.
       required:
       - description
+      - destructiveHint
+      - idempotentHint
       - inputSchema
       - name
       - scope

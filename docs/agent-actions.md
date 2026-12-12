@@ -23,9 +23,11 @@ design is django#986 (epic django#985). The code wins over this page.
 | `title`, `description` | `gettext_lazy` text, served in the request's language. |
 | `scope` | The consent scope it needs: a write scope, a key of `STAFF_WRITE_SCOPES` (and of `STAFF_SCOPE_PERMISSIONS`). |
 | `permission` | `app_label.codename`, which the person's role must hold, read through `TenantRolePermissionBackend` (never `has_perm`, whose superuser short-circuit would open every store). |
-| `tier` | `Tier.A` (draft: changes nothing customers see), `Tier.B` (live) or `Tier.C` (outward). Fixed per action: the gateway derives the tool's annotations from it. |
+| `tier` | `Tier.A` (draft: changes nothing customers see), `Tier.B` (live) or `Tier.C` (outward). Fixed per action. It decides how the action runs (only A applies at once); the gateway reads what the action does from the two hints below. |
 | `input_serializer`, `output_serializer` | DRF serializers. The input gets no request in its context. |
 | `run` | `run(user, validated_data) -> Model`: the service call. It never takes the request, so a change applied later (django#987) runs the same call. |
+| `destructive_hint` | MCP `ToolAnnotations.destructiveHint`: `True` when the action may change or remove what exists (overwrite a value, hide, delete), `False` when it only adds (creates a draft). Required: only the action knows. |
+| `idempotent_hint` | MCP `ToolAnnotations.idempotentHint`: `True` when calling it again with the same arguments has no further effect on the store (setting a value), `False` when each call adds (creating a draft). Required. The `AgentChange` record each run leaves is the audit trail, not an effect of the action. |
 | `audit_fields` | The input fields recorded on the change: id fields only. |
 | `features` | The store features (`tenant.features.STORE_FEATURES`) it needs; empty by default. While one is off, the action is missing from the catalogue and a call answers the feature's own 404. |
 
@@ -123,7 +125,12 @@ Both sit on the store host behind `StaffAgentTokenAuthentication`
 
 ### `GET /api/v1/agent/staff/actions` (`listAgentStaffActions`)
 
-`{version, actions: [{name, title, description, tier, scope, inputSchema}]}`.
+`{version, actions: [{name, title, description, tier, scope, destructiveHint,
+idempotentHint, inputSchema}]}`. The two hints are the action's own, served
+under their MCP names so the gateway passes them on as the tool's
+annotations unchanged. No rule ties them to the tier: per the MCP
+definitions a live (B) or outward (C) action can still be purely additive,
+such as creating a tag shoppers see.
 An action is listed when its scope is on the token, its store features are
 on, the role holds the scope's permission and the role holds the action's
 own permission.

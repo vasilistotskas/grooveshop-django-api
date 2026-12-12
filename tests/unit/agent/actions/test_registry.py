@@ -47,8 +47,11 @@ def _refused(*actions: Action) -> str:
 
 
 class TestDeclaration:
-    @pytest.mark.parametrize("missing", ["permission", "tier"])
-    def test_permission_and_tier_cannot_be_left_out(self, missing):
+    @pytest.mark.parametrize(
+        "missing",
+        ["permission", "tier", "destructive_hint", "idempotent_hint"],
+    )
+    def test_what_only_the_action_knows_cannot_be_left_out(self, missing):
         fields = {
             "name": "set_alert_level",
             "title": "t",
@@ -59,6 +62,8 @@ class TestDeclaration:
             "input_serializer": SetAlertLevelInputSerializer,
             "output_serializer": SetAlertLevelOutputSerializer,
             "run": set_alert_level,
+            "destructive_hint": True,
+            "idempotent_hint": True,
         }
         del fields[missing]
         with pytest.raises(TypeError, match=missing):

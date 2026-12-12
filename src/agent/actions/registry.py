@@ -69,6 +69,13 @@ class Action:
     ``features`` names the store features (``tenant.features``) the
     action needs: while one is off the action is missing from the
     catalogue and a call answers the feature's own 404.
+
+    ``destructive_hint`` and ``idempotent_hint`` are the MCP tool
+    annotations of the same names (``ToolAnnotations``), which the gateway
+    passes on: destructive when the action may change or remove what
+    exists rather than only add, idempotent when calling it again with the
+    same arguments has no further effect on the store. Only the action
+    knows either, so each declaration states both; neither has a default.
     """
 
     name: str
@@ -80,6 +87,8 @@ class Action:
     input_serializer: type[serializers.Serializer]
     output_serializer: type[serializers.Serializer]
     run: Run
+    destructive_hint: bool
+    idempotent_hint: bool
     audit_fields: tuple[str, ...] = ()
     features: tuple[str, ...] = ()
 
@@ -187,6 +196,8 @@ def _entry(action: Action) -> dict[str, Any]:
         "description": str(action.description),
         "tier": action.tier.value,
         "scope": action.scope,
+        "destructive_hint": action.destructive_hint,
+        "idempotent_hint": action.idempotent_hint,
         "input_schema": input_schema(action.input_serializer),
     }
 

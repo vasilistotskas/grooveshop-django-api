@@ -18,6 +18,14 @@ class StaffActionSerializer(serializers.Serializer):
     scope = serializers.CharField(
         help_text="The consent scope the action needs."
     )
+    destructive_hint = serializers.BooleanField(
+        help_text="MCP destructiveHint: the action may change or remove what "
+        "exists, not only add."
+    )
+    idempotent_hint = serializers.BooleanField(
+        help_text="MCP idempotentHint: calling it again with the same "
+        "arguments has no further effect."
+    )
     input_schema = serializers.DictField(
         help_text="JSON Schema (2020-12) of the request body the action "
         "accepts."

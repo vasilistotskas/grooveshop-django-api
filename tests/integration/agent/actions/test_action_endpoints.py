@@ -109,10 +109,14 @@ class CatalogueTests(ActionEndpointsTestCase):
         self.assertEqual(entry["name"], "set_alert_level")
         self.assertEqual(entry["tier"], Tier.A)
         self.assertEqual(entry["scope"], TEST_SCOPE)
+        self.assertIs(entry["destructive_hint"], True)
+        self.assertIs(entry["idempotent_hint"], True)
         self.assertEqual(
             entry["title"], "Set a product's low-stock alert level"
         )
         body = response.json()["actions"][0]
+        self.assertIs(body["destructiveHint"], True)
+        self.assertIs(body["idempotentHint"], True)
         self.assertIn("level", body["inputSchema"]["properties"])
         self.assertIn("$defs", body["inputSchema"])
         self.assertEqual(

@@ -9178,6 +9178,9 @@ msgstr "Πρέπει να είναι έγκυρος ακέραιος."
 msgid "Must be a valid number."
 msgstr "Πρέπει να είναι έγκυρος αριθμός."
 
+msgid "Must be a whole number of days."
+msgstr "Πρέπει να είναι ακέραιος αριθμός ημερών."
+
 msgid "Must be an object."
 msgstr "Πρέπει να είναι αντικείμενο."
 

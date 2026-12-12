@@ -9170,6 +9170,9 @@ msgstr "Must be a valid integer."
 msgid "Must be a valid number."
 msgstr "Must be a valid number."
 
+msgid "Must be a whole number of days."
+msgstr "Must be a whole number of days."
+
 msgid "Must be an object."
 msgstr "Must be an object."
 

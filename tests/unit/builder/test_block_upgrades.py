@@ -92,7 +92,9 @@ def id_of(case: dict[str, Any]) -> str:
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["name"])
 def test_a_node_upgrades_as_the_storefront_upgrades_it(case):
-    upgraded = upgrade_node(case["before"], block_of(case), id_of(case))
+    upgraded = upgrade_node(
+        case["before"], block_of(case), id_of(case), catalogue_of(case)
+    )
 
     assert upgraded == case["after"]
 
@@ -128,15 +130,17 @@ def test_a_language_reads_what_it_read_across_an_upgrade(case):
     part its upgrade made."""
     definition, node_id = block_of(case), id_of(case)
     node, translations = case["before"], case["translations"]
+    design = catalogue_of(case)
     moved = upgrade_translations(
-        node, node_id, definition, translations, catalogue_of(case)
+        node, node_id, definition, translations, design
     )
     read = upgrade_node(
         {**node, "settings": localised(node["settings"], translations)},
         definition,
         node_id,
+        design,
     )
-    upgraded = upgrade_node(node, definition, node_id)
+    upgraded = upgrade_node(node, definition, node_id, design)
     made = [
         child_id
         for child_id in upgraded.get("blocks") or {}
@@ -188,29 +192,57 @@ def test_the_translations_of_a_node_already_current_stay_as_they_are():
     assert moved["n"] is translations
 
 
-def test_every_upgrade_here_has_a_case():
-    covered = {case["before"]["type"].partition("@")[0] for case in CASES}
+#: The steps whose cases are not in the pinned ``upgrade-cases.json`` yet: the
+#: catalogue still states these blocks at the version before, and the storefront's
+#: cases are held in ``NEXT_VERSION_CASES`` until the next sync moves them.
+PENDING_CASES = {("footer_column", 2), ("nav_link", 2)}
 
-    assert set(UPGRADES) <= covered
+
+def _steps_a_case_runs() -> set[tuple[str, int]]:
+    """``(block, version)`` of every step some pinned case runs through: from
+    the version a case starts at up to the one before it ends."""
+    ran: set[tuple[str, int]] = set()
+    for case in CASES:
+        name, _, before = case["before"]["type"].partition("@")
+        after = int(case["after"]["type"].partition("@")[2])
+        ran |= {(name, version) for version in range(int(before), after)}
+    return ran
+
+
+def test_every_upgrade_here_has_a_case():
+    steps = {
+        (name, version) for name, held in UPGRADES.items() for version in held
+    }
+
+    assert steps - PENDING_CASES <= _steps_a_case_runs()
+
+
+def test_a_step_whose_case_arrived_is_no_longer_pending():
+    steps = {
+        (name, version) for name, held in UPGRADES.items() for version in held
+    }
+
+    assert PENDING_CASES <= steps
+    assert not PENDING_CASES & _steps_a_case_runs()
 
 
 def test_a_node_at_its_current_version_is_left_alone():
     node = {"type": "offers_preview@2", "settings": {"offers": {"limit": 1}}}
 
-    assert (
-        upgrade_node(
-            node, catalogue(offers_preview=2).get("offers_preview"), "n"
-        )
-        is node
-    )
+    block = catalogue(offers_preview=2)
+
+    assert upgrade_node(node, block.get("offers_preview"), "n", block) is node
 
 
 def test_a_version_nothing_reaches_is_refused_rather_than_guessed_at():
+    block = catalogue(about_content=2)
+
     with pytest.raises(NoUpgradePath, match="no upgrade from about_content@1"):
         upgrade_node(
             {"type": "about_content@1", "settings": {}},
-            catalogue(about_content=2).get("about_content"),
+            block.get("about_content"),
             "n",
+            block,
         )
 
 
@@ -354,27 +386,32 @@ class TestOverlay:
         }
 
 
-def icon_block(
+def icon_upgrade(
+    node: dict[str, Any],
     *names: str,
-    name: str = "nav_link",
+    version: int = 2,
     presets: list[dict[str, Any]] | None = None,
-):
-    """A block whose icon setting takes *names*, as the catalogue states it,
-    with the *presets* the catalogue gives it."""
-    return parse_catalogue(
+) -> dict[str, Any]:
+    """*node* upgraded to its block's *version* in a catalogue that offers the
+    icons *names* (its ``icons``, the storefront's ``BUILDER_ICONS``) and
+    gives the block the *presets*. The block states no icon setting: the
+    icons are the catalogue's, as in the storefront, whatever the block holds
+    now."""
+    name = node["type"].partition("@")[0]
+    offered = parse_catalogue(
         {
             "hash": "h",
-            "icons": default_icons(),
+            "icons": [
+                {"name": icon, "labels": {"el": icon, "en": icon}}
+                for icon in names
+            ],
             "blocks": [
                 {
                     "type": name,
-                    "version": 2,
+                    "version": version,
                     "schema": {
                         "type": "object",
-                        "properties": {
-                            "label": {"type": "string"},
-                            "icon": {"type": "string", "enum": list(names)},
-                        },
+                        "properties": {"label": {"type": "string"}},
                     },
                     "translatable": [],
                     "linkRefs": [],
@@ -383,7 +420,8 @@ def icon_block(
                 }
             ],
         }
-    ).get(name)
+    )
+    return upgrade_node(node, offered.get(name), "n", offered)
 
 
 class TestIconOntoTheList:
@@ -407,9 +445,9 @@ class TestIconOntoTheList:
         ],
     )
     def test_a_saved_icon_is_written_as_its_entry(self, saved, entry):
-        block = icon_block("i-lucide-shield", "i-fa6-solid-shield")
-
-        upgraded = upgrade_node(self.node(icon=saved), block, "n")
+        upgraded = icon_upgrade(
+            self.node(icon=saved), "i-lucide-shield", "i-fa6-solid-shield"
+        )
 
         assert upgraded == {
             "type": "nav_link@2",
@@ -417,14 +455,14 @@ class TestIconOntoTheList:
         }
 
     def test_an_icon_the_list_does_not_hold_is_left_out(self):
-        upgraded = upgrade_node(
-            self.node(icon="i-lucide-star"), icon_block("i-lucide-shield"), "n"
+        upgraded = icon_upgrade(
+            self.node(icon="i-lucide-star"), "i-lucide-shield"
         )
 
         assert upgraded["settings"] == {"label": "Βοήθεια"}
 
     def test_a_node_without_an_icon_is_only_renumbered(self):
-        upgraded = upgrade_node(self.node(), icon_block("i-lucide-shield"), "n")
+        upgraded = icon_upgrade(self.node(), "i-lucide-shield")
 
         assert upgraded == {
             "type": "nav_link@2",
@@ -432,19 +470,17 @@ class TestIconOntoTheList:
         }
 
     def test_an_icon_added_to_the_list_later_is_kept(self):
-        block = icon_block("i-lucide-shield", "i-lucide-star")
-
-        upgraded = upgrade_node(self.node(icon="i-lucide-star"), block, "n")
+        upgraded = icon_upgrade(
+            self.node(icon="i-lucide-star"), "i-lucide-shield", "i-lucide-star"
+        )
 
         assert upgraded["settings"]["icon"] == "i-lucide-star"
 
     def test_a_catalogue_that_lists_no_icons_is_refused_rather_than_guessed_at(
         self,
     ):
-        block = catalogue(nav_link=2).get("nav_link")
-
         with pytest.raises(NoUpgradePath, match="lists no icons"):
-            upgrade_node(self.node(icon="i-lucide-shield"), block, "n")
+            icon_upgrade(self.node(icon="i-lucide-shield"))
 
     @pytest.mark.parametrize(
         "name",
@@ -463,63 +499,185 @@ class TestIconOntoTheList:
         assert any(isinstance(step, SchemaUpgrade) for step in steps)
 
 
+#: The storefront's cases for the steps that precede its release of the new
+#: block versions (``test/fixtures/builder/upgrade-cases.json`` on its
+#: ``feat/588-link-product-category`` and ``fix/622-settings-every-design``).
+#: The pinned copy carries them once the catalogue states those versions.
+NEXT_VERSION_CASES = [
+    pytest.param(
+        {
+            "label": "Βοήθεια",
+            "route": "/contact",
+            "icon": "i-heroicons:chat-bubble-left-right",
+        },
+        1,
+        {
+            "label": "Βοήθεια",
+            "icon": "i-heroicons-chat-bubble-left-right",
+            "to": {"route": "/contact"},
+        },
+        id="a saved icon becomes its entry, and the route becomes the link",
+    ),
+    pytest.param(
+        {"label": "Σχετικά", "page": "about"},
+        2,
+        {"label": "Σχετικά", "to": {"ref": {"kind": "page", "id": "about"}}},
+        id="a page type becomes the link to that page",
+    ),
+    pytest.param(
+        {"label": "Όροι", "contentPage": "terms"},
+        2,
+        {
+            "label": "Όροι",
+            "to": {"ref": {"kind": "contentPage", "id": "terms"}},
+        },
+        id="a content page becomes the link to that content page",
+    ),
+    pytest.param(
+        {"label": "Προϊόντα", "icon": "i-lucide-shield", "route": "/products"},
+        2,
+        {
+            "label": "Προϊόντα",
+            "icon": "i-lucide-shield",
+            "to": {"route": "/products"},
+        },
+        id="a route stays the route",
+    ),
+    pytest.param(
+        {"label": "Χωρίς στόχο"},
+        2,
+        {"label": "Χωρίς στόχο"},
+        id="a node with no target stays without one, for the block to refuse",
+    ),
+    pytest.param(
+        {"label": "Blog", "href": "https://blog.example.com"},
+        2,
+        {"label": "Blog", "to": {"href": "https://blog.example.com"}},
+        id="an external address stays the address",
+    ),
+]
+
+
+class TestNavLinkOntoTheOneLink:
+    """A menu link names its target by ``to`` (the builder's one link
+    setting), so a menu can link a product or a category as any link can."""
+
+    @pytest.mark.parametrize(("before", "version", "after"), NEXT_VERSION_CASES)
+    def test_a_node_upgrades_as_the_storefront_upgrades_it(
+        self, before, version, after
+    ):
+        upgraded = icon_upgrade(
+            {"type": f"nav_link@{version}", "settings": before},
+            "i-heroicons-chat-bubble-left-right",
+            "i-lucide-shield",
+            version=3,
+        )
+
+        assert upgraded == {"type": "nav_link@3", "settings": after}
+
+    def test_a_page_wins_over_the_other_targets_as_in_the_storefront(self):
+        upgraded = icon_upgrade(
+            {
+                "type": "nav_link@2",
+                "settings": {
+                    "page": "about",
+                    "route": "/",
+                    "href": "https://x",
+                },
+            },
+            version=3,
+        )
+
+        assert upgraded["settings"] == {
+            "to": {"ref": {"kind": "page", "id": "about"}}
+        }
+
+
+class TestFooterColumnLeavesTheIcon:
+    """No design draws a footer column's icon: the setting leaves the block.
+    The storefront's three cases, as it holds them."""
+
+    @pytest.mark.parametrize(
+        ("version", "settings", "after"),
+        [
+            pytest.param(
+                1,
+                {"label": "Βοήθεια", "icon": "i-lucide-star"},
+                {"label": "Βοήθεια"},
+                id="an icon the list does not hold is left out",
+            ),
+            pytest.param(
+                1,
+                {"label": "Βοήθεια", "icon": "i-lucide-zap"},
+                {"label": "Βοήθεια"},
+                id="an icon on the list leaves with the setting no design draws",
+            ),
+            pytest.param(
+                2,
+                {
+                    "label": "Βοήθεια",
+                    "icon": "i-heroicons-lifebuoy",
+                    "showsMerchantIdentity": True,
+                },
+                {"label": "Βοήθεια", "showsMerchantIdentity": True},
+                id="a copy at version 2 loses its icon and keeps the rest",
+            ),
+        ],
+    )
+    def test_the_icon_goes_and_the_rest_stays(self, version, settings, after):
+        # The block at version 3 has no icon setting: the list the step reads
+        # is the catalogue's, as in the storefront.
+        upgraded = icon_upgrade(
+            {"type": f"footer_column@{version}", "settings": settings},
+            "i-lucide-zap",
+            "i-heroicons-lifebuoy",
+            version=3,
+        )
+
+        assert upgraded == {"type": "footer_column@3", "settings": after}
+
+
 class TestTrustBadgeKeepsAMark:
     """A trust badge needs a mark (an image or an icon): when an upgrade
     leaves it with neither, its preset icon takes its place."""
 
-    block = staticmethod(
-        lambda: icon_block(
-            "i-lucide-shield-check",
-            "i-heroicons-truck",
-            name="trust_badge",
-            presets=[
-                {
-                    "id": "default",
-                    "settings": {
-                        "kind": "custom",
-                        "icon": "i-lucide-shield-check",
-                    },
-                }
-            ],
-        )
-    )
+    presets = [
+        {
+            "id": "default",
+            "settings": {"kind": "custom", "icon": "i-lucide-shield-check"},
+        }
+    ]
 
     def test_the_kept_mark_is_the_default_preset_s_icon_the_catalogue_states(
         self,
     ):
-        block = icon_block(
+        upgraded = icon_upgrade(
+            {"type": "trust_badge@1", "settings": {"icon": "i-lucide-star"}},
             "i-heroicons-truck",
             "i-lucide-shield",
-            name="trust_badge",
             presets=[
                 {"id": "default", "settings": {"icon": "i-lucide-shield"}}
             ],
         )
 
-        upgraded = upgrade_node(
-            {"type": "trust_badge@1", "settings": {"icon": "i-lucide-star"}},
-            block,
-            "n",
-        )
-
         assert upgraded["settings"] == {"icon": "i-lucide-shield"}
 
     def test_a_default_preset_without_an_icon_is_refused_not_guessed_at(self):
-        block = icon_block("i-heroicons-truck", name="trust_badge")
-
         with pytest.raises(NoUpgradePath, match="names no icon"):
-            upgrade_node(
+            icon_upgrade(
                 {
                     "type": "trust_badge@1",
                     "settings": {"icon": "i-lucide-star"},
                 },
-                block,
-                "n",
+                "i-heroicons-truck",
             )
 
     def upgraded(self, **settings):
-        return upgrade_node(
-            {"type": "trust_badge@1", "settings": settings}, self.block(), "n"
+        return icon_upgrade(
+            {"type": "trust_badge@1", "settings": settings},
+            "i-lucide-shield-check",
+            "i-heroicons-truck",
+            presets=self.presets,
         )["settings"]
 
     def test_a_badge_whose_only_mark_was_an_icon_off_the_list_takes_its_preset(

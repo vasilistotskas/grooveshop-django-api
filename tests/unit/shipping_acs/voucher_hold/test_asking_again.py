@@ -12,7 +12,7 @@ from shipping_acs import attention, voucher_hold
 from shipping_acs.client import worst_case_request_seconds
 from shipping_acs.exceptions import AcsRetryableError
 from shipping_acs.models import AcsVoucherHold
-from shipping_acs.tasks import (
+from shipping_acs.tasks.vouchers import (
     create_acs_voucher_for_order,
     issue_held_acs_vouchers,
 )

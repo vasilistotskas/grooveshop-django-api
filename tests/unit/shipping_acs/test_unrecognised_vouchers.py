@@ -27,7 +27,7 @@ from shipping_acs.models.unrecognised_voucher import (
     AcsUnrecognisedVoucherResolution,
 )
 from shipping_acs.services.unrecognised import AcsUnrecognisedVouchers
-from shipping_acs.tasks import issue_daily_acs_pickup_list
+from shipping_acs.tasks.maintenance import issue_daily_acs_pickup_list
 from tests.utils.orders import courier_cash_order
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -69,7 +69,7 @@ def acs(monkeypatch):
     _Acs.delete_error = None
     monkeypatch.setattr(acs_client, "AcsClient", _Acs)
     monkeypatch.setattr(
-        "shipping_acs.tasks._skip_if_acs_unconfigured", lambda name: False
+        "shipping_acs.tasks.common.skip_if_acs_unconfigured", lambda name: False
     )
     AcsShipmentFactory(
         voucher_no=OURS,

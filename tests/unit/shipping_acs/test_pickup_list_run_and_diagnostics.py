@@ -11,11 +11,9 @@ from django.test import RequestFactory
 from django.utils import timezone
 
 from shipping_acs import client as acs_client
-from shipping_acs.admin import (
-    AcsApiCallAdmin,
-    AcsPickupListRunAdmin,
-    AcsShipmentAdmin,
-)
+from shipping_acs.admin.logs import AcsApiCallAdmin
+from shipping_acs.admin.pickup_list import AcsPickupListRunAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.diagnostics import shipment_timeline
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError, AcsUnprintedVouchersError

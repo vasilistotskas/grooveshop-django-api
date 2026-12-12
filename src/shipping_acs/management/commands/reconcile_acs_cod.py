@@ -80,7 +80,7 @@ class Command(TenantCommandMixin, BaseCommand):
         # ``AcsConfigError`` out of ``AcsClient.__init__`` and aborts the
         # whole run before reaching the one tenant that needed
         # reconciling. Skip cleanly and say so, exactly as the beat
-        # task's ``_skip_if_acs_unconfigured`` does.
+        # task's ``skip_if_acs_unconfigured`` does.
         if not acs_config.is_configured():
             self.stdout.write(
                 self.style.WARNING(

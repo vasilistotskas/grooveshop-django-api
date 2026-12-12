@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from shipping_acs import attention, voucher_hold
 from shipping_acs import client as acs_client
-from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
     AcsRetryableError,
@@ -25,7 +25,8 @@ from shipping_acs.exceptions import (
 from shipping_acs.models import AcsApiCall, AcsShipment, AcsVoucherHold
 from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.minting import AcsVoucherMinting
-from shipping_acs.tasks import create_acs_voucher_for_order
+from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
+from tenant import celery as tenant_celery
 from tests.unit.shipping_acs.voucher_hold import support
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -289,7 +290,7 @@ class TestWhileHeldNothingIsSent:
         with (
             patch("django.contrib.messages.warning") as warned,
             patch("django.contrib.messages.info") as informed,
-            patch("shipping_acs.admin.dispatch_on_commit") as dispatched,
+            patch.object(tenant_celery, "dispatch_on_commit") as dispatched,
         ):
             admin.issue_voucher_now(request, shipment.pk)
         dispatched.assert_called_once_with(

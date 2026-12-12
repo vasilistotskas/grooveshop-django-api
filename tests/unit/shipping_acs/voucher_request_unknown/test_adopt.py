@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 from django.utils import timezone
 
-from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsVoucherResolutionError
 from shipping_acs.factories import AcsShipmentFactory
@@ -361,7 +361,7 @@ class TestIssueVoucherNowFollowsTheRule:
         )
         with (
             patch(
-                "shipping_acs.tasks.create_acs_voucher_for_order.apply_async"
+                "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ) as dispatched,
             patch("django.contrib.messages.error") as refused,
         ):

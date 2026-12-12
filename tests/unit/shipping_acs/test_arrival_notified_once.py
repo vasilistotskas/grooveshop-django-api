@@ -32,7 +32,7 @@ from shipping_acs import client as acs_client
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.services.tracking import AcsTracking
-from shipping_acs.tasks import acs_send_arrival_notification
+from shipping_acs.tasks.tracking import acs_send_arrival_notification
 from tenant.models import DeferredDispatch
 
 pytestmark = pytest.mark.django_db
@@ -81,7 +81,7 @@ def test_the_overnight_depot_cycle_notifies_once(shipment, monkeypatch):
     )
 
     with patch(
-        "shipping_acs.tasks.acs_send_arrival_notification.apply_async"
+        "shipping_acs.tasks.tracking.acs_send_arrival_notification.apply_async"
     ) as notify:
         for _ in range(3):
             AcsTracking.poll_shipment_tracking(shipment)
@@ -96,7 +96,7 @@ def test_the_first_arrival_still_notifies(shipment, monkeypatch):
     monkeypatch.setattr(acs_client, "AcsClient", _client_returning(["4"]))
 
     with patch(
-        "shipping_acs.tasks.acs_send_arrival_notification.apply_async"
+        "shipping_acs.tasks.tracking.acs_send_arrival_notification.apply_async"
     ) as notify:
         AcsTracking.poll_shipment_tracking(shipment)
 
@@ -109,7 +109,7 @@ def test_a_parcel_that_never_goes_out_is_never_notified(shipment, monkeypatch):
     monkeypatch.setattr(acs_client, "AcsClient", _client_returning(["2", "3"]))
 
     with patch(
-        "shipping_acs.tasks.acs_send_arrival_notification.apply_async"
+        "shipping_acs.tasks.tracking.acs_send_arrival_notification.apply_async"
     ) as notify:
         for _ in range(2):
             AcsTracking.poll_shipment_tracking(shipment)
@@ -129,7 +129,9 @@ def test_the_state_still_follows_acs_backwards(shipment, monkeypatch):
     """
     monkeypatch.setattr(acs_client, "AcsClient", _client_returning(["4", "3"]))
 
-    with patch("shipping_acs.tasks.acs_send_arrival_notification.apply_async"):
+    with patch(
+        "shipping_acs.tasks.tracking.acs_send_arrival_notification.apply_async"
+    ):
         for _ in range(2):
             AcsTracking.poll_shipment_tracking(shipment)
 
@@ -153,7 +155,7 @@ def test_a_failed_broker_handoff_is_kept_and_marked_not_sent_twice(
     )
 
     with patch(
-        "shipping_acs.tasks.acs_send_arrival_notification.apply_async",
+        "shipping_acs.tasks.tracking.acs_send_arrival_notification.apply_async",
         side_effect=OperationalError("broker unreachable"),
     ) as notify:
         AcsTracking.poll_shipment_tracking(shipment)
@@ -174,7 +176,7 @@ def test_a_failed_broker_handoff_is_kept_and_marked_not_sent_twice(
     # the broker back: inside the window it would not have been tried anyway.
     monkeypatch.setattr("tenant.celery._broker_down_until", 0.0)
     with patch(
-        "shipping_acs.tasks.acs_send_arrival_notification.apply_async"
+        "shipping_acs.tasks.tracking.acs_send_arrival_notification.apply_async"
     ) as notify:
         for _ in range(2):
             AcsTracking.poll_shipment_tracking(shipment)
@@ -191,7 +193,7 @@ def test_a_notification_neither_sent_nor_kept_is_not_marked(
 
     with (
         patch(
-            "shipping_acs.tasks.acs_send_arrival_notification.apply_async",
+            "shipping_acs.tasks.tracking.acs_send_arrival_notification.apply_async",
             side_effect=OperationalError("broker unreachable"),
         ),
         patch.object(
@@ -212,7 +214,7 @@ def test_a_publish_bug_still_reaches_the_poller_and_marks_nothing(
 
     with (
         patch(
-            "shipping_acs.tasks.acs_send_arrival_notification.apply_async",
+            "shipping_acs.tasks.tracking.acs_send_arrival_notification.apply_async",
             side_effect=TypeError("bad arguments"),
         ),
         pytest.raises(TypeError),

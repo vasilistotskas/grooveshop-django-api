@@ -25,8 +25,7 @@ from order.models.history import OrderHistory
 from order.models.order import Order
 from order.signals import order_shipment_dispatched
 from shipping_acs import client as acs_client
-from shipping_acs.admin import AcsShipmentAdmin
-from shipping_acs.carrier import _order_vouchers, _orders_of_vouchers
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
@@ -45,11 +44,12 @@ from shipping_acs.models.unrecognised_voucher import (
     AcsUnrecognisedVoucherResolution,
     AcsUnrecognisedVoucherSource,
 )
+from shipping_acs.privacy import _order_vouchers, _orders_of_vouchers
 from shipping_acs.services.cod import AcsCod
 from shipping_acs.services.pickup_lists import AcsPickupLists
 from shipping_acs.services.tracking import AcsTracking
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
-from shipping_acs.tasks import poll_acs_tracking_batch
+from shipping_acs.tasks.tracking import poll_acs_tracking_batch
 from tests.utils.orders import courier_cash_order
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -764,7 +764,7 @@ class TestReviewFollowups:
             patch("django.core.cache.cache.add", return_value=True),
             patch("django.core.cache.cache.delete"),
             patch(
-                "shipping_acs.tasks.poll_acs_tracking_one.apply_async",
+                "shipping_acs.tasks.tracking.poll_acs_tracking_one.apply_async",
                 return_value=None,
             ) as mock_dispatch,
         ):

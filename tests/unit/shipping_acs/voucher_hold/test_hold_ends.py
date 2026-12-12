@@ -15,14 +15,15 @@ from django.utils import timezone
 
 from order.enum.status import OrderStatus
 from shipping_acs import voucher_hold
-from shipping_acs.admin import AcsVoucherHoldAdmin
+from shipping_acs.admin.vouchers import AcsVoucherHoldAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment, AcsVoucherHold
-from shipping_acs.tasks import (
+from shipping_acs.tasks.fanout import fanout_issue_held_acs_vouchers
+from shipping_acs.tasks.vouchers import (
     create_acs_voucher_for_order,
-    fanout_issue_held_acs_vouchers,
     issue_held_acs_vouchers,
 )
+from tenant import celery as tenant_celery
 from tests.unit.shipping_acs.voucher_hold import support
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -315,7 +316,7 @@ class TestHeldPastTheRetryBudget:
         entry = settings.CELERY_BEAT_SCHEDULE["issue-held-acs-vouchers"]
 
         assert entry["task"] == "tenant.tasks.fanout_issue_held_acs_vouchers"
-        with patch("shipping_acs.tasks.run_for_all_tenants") as fan_out:
+        with patch("shipping_acs.tasks.fanout.run_for_all_tenants") as fan_out:
             fanout_issue_held_acs_vouchers.run()
         fan_out.assert_called_once_with(issue_held_acs_vouchers.name)
 
@@ -381,7 +382,7 @@ class TestStaffSayAcsAnswersAgain:
         with (
             patch.object(admin, "has_change_permission", return_value=True),
             patch.object(admin, "message_user") as told,
-            patch("shipping_acs.admin.dispatch_on_commit") as dispatched,
+            patch.object(tenant_celery, "dispatch_on_commit") as dispatched,
         ):
             admin.allow_one_request(self._post(staff), object_id=str(hold.pk))
 

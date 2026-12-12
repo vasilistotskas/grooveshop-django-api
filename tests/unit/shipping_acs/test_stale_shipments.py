@@ -24,7 +24,7 @@ from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
 from shipping_acs.services.tracking import AcsTracking
-from shipping_acs.tasks import check_stale_acs_shipments
+from shipping_acs.tasks.tracking import check_stale_acs_shipments
 from tests.utils.orders import courier_cash_order
 
 pytestmark = pytest.mark.django_db

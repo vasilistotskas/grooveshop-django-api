@@ -15,7 +15,7 @@ from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 
-from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import TERMINAL_STATES, AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.models import AcsShipment
@@ -77,7 +77,7 @@ def test_the_skipped_states_are_the_terminal_states():
     )
 
     with patch(
-        "shipping_acs.admin.TERMINAL_STATES",
+        "shipping_acs.admin.shipment.TERMINAL_STATES",
         frozenset({AcsShipmentState.IN_TRANSIT}),
     ):
         _retire(shipment)

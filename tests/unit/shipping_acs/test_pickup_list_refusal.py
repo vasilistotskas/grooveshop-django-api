@@ -22,7 +22,7 @@ from shipping_acs import client as acs_client
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError, AcsUnprintedVouchersError
 from shipping_acs.factories import AcsPickupListFactory, AcsShipmentFactory
-from shipping_acs.tasks import issue_daily_acs_pickup_list
+from shipping_acs.tasks.maintenance import issue_daily_acs_pickup_list
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 

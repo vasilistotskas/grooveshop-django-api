@@ -23,7 +23,7 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 from pypdf import PdfReader, PdfWriter
 
-from shipping_acs.admin import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsAPIError
 from shipping_acs.factories import AcsShipmentFactory

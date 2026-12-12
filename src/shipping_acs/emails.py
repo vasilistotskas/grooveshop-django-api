@@ -53,7 +53,7 @@ class StaleShipments:
 class UnremittedCod:
     """Delivered COD parcels ACS has not reported a payout for. Each row
     carries ``order_id``, ``voucher_no``, ``cod_amount``, ``delivered_on``
-    and ``days_since_delivery`` (``shipping_acs.tasks._unremitted_cod_rows``)."""
+    and ``days_since_delivery`` (``shipping_acs.tasks.cod._unremitted_cod_rows``)."""
 
     rows: Sequence[Mapping[str, Any]]
     older_than_days: int

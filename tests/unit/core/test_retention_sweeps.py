@@ -40,7 +40,7 @@ from shipping_acs.factories import (
     AcsTrackingEventFactory,
 )
 from shipping_acs.models import AcsShipment, AcsTrackingEvent
-from shipping_acs.tasks import purge_expired_acs_tracking_events
+from shipping_acs.tasks.maintenance import purge_expired_acs_tracking_events
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import (
     BoxNowParcelEventFactory,

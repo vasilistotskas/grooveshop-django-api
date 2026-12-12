@@ -19,7 +19,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from djmoney.money import Money
 
-from shipping_acs.admin import AcsCodPayoutAdmin
+from shipping_acs.admin.cod_payout import AcsCodPayoutAdmin
 from shipping_acs.attention import unattributed_payouts
 from shipping_acs.exceptions import AcsPayoutReconciliationError
 from shipping_acs.factories import AcsShipmentFactory

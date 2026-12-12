@@ -28,7 +28,7 @@ from order.tasks.email import (
 from pay_way.factories import PayWayFactory
 from shipping.factories import ShippingProviderFactory
 from shipping.services import ShippingService
-from shipping_acs.tasks import create_acs_voucher_for_order
+from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 from tenant.models import DeferredDispatch
 

@@ -405,7 +405,7 @@ class ShippingPriceUnresolvedError(InvalidOrderDataError):
     Under its locks order creation never asks a carrier, so it cannot
     price the delivery: the creation rolls back, and its caller prices
     the cart again with nothing locked and answers ``total_changed``
-    with that quote (``CheckoutService._quoted_again``).
+    with that quote (``CheckoutValidation._refuse_unpriced``).
 
     A subclass of ``InvalidOrderDataError`` so the locked half passes it
     on as it passes its other refusals.

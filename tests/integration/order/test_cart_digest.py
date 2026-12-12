@@ -22,7 +22,8 @@ from django.urls import reverse
 from djmoney.money import Money
 
 from cart.serializers.cart import CartQuoteRequestSerializer
-from order.checkout.quote import OrderQuoteService, ShippingChoice
+from order.checkout.quote import OrderQuoteService
+from order.checkout.quote_types import ShippingChoice
 from order.enum.create_error import CART_CHANGED_CODE
 from order.models.order import Order
 from order.serializers.order_create import OrderCreateFromCartSerializer
@@ -34,7 +35,7 @@ from promotion.factories import PromotionFactory
 from region.factories import RegionFactory
 from shipping.models import ShippingProvider
 from shipping_boxnow.factories import BoxNowLockerFactory
-from tests.integration.order.test_checkout_quote import (
+from tests.utils.checkout_quote import (
     FEE,
     THRESHOLD,
     _address,

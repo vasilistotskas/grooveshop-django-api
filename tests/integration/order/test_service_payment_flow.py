@@ -10,8 +10,9 @@ from djmoney.money import Money
 from cart.models.cart import Cart
 from cart.models.item import CartItem
 from country.factories import CountryFactory
-from order.checkout.quote import ExpectedTotal
+from order.checkout.quote_types import ExpectedTotal
 from order.checkout.service import CheckoutService
+from order.checkout.validation import CheckoutValidation
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import CartNotReadyError, InvalidOrderDataError
 from order.models.item import OrderItem
@@ -458,7 +459,7 @@ class TestValidateCartForCheckout:
         )
 
     def test_empty_cart_is_invalid(self):
-        result = CheckoutService.validate_cart_for_checkout(self.cart)
+        result = CheckoutValidation.validate_cart_for_checkout(self.cart)
 
         assert result["valid"] is False
         assert result["insufficient_stock"] is False
@@ -468,7 +469,7 @@ class TestValidateCartForCheckout:
         product = ProductFactory.create(stock=20, active=True)
         CartItem.objects.create(cart=self.cart, product=product, quantity=2)
 
-        result = CheckoutService.validate_cart_for_checkout(self.cart)
+        result = CheckoutValidation.validate_cart_for_checkout(self.cart)
 
         assert result == {
             "valid": True,
@@ -481,7 +482,7 @@ class TestValidateCartForCheckout:
         product = ProductFactory.create(stock=5, active=True)
         CartItem.objects.create(cart=self.cart, product=product, quantity=10)
 
-        result = CheckoutService.validate_cart_for_checkout(self.cart)
+        result = CheckoutValidation.validate_cart_for_checkout(self.cart)
 
         assert result["valid"] is False
         assert result["insufficient_stock"] is True

@@ -1,7 +1,7 @@
 import pytest
 from django.core.exceptions import ValidationError
 
-from order.checkout.service import CheckoutService
+from order.checkout.validation import CheckoutValidation
 from order.exceptions import (
     InvalidOrderDataError,
     ShippingAddressRefusedError,
@@ -143,7 +143,7 @@ class TestAddressValidation:
         For any order creation, the shipping address SHALL contain all required fields.
         """
         with pytest.raises(ValidationError) as exc_info:
-            CheckoutService.validate_shipping_address(address_data)
+            CheckoutValidation.validate_shipping_address(address_data)
 
         # Verify the specific field is in the error dict
         assert missing_field in exc_info.value.message_dict
@@ -197,7 +197,7 @@ class TestAddressValidation:
         address_data[field] = empty_value
 
         with pytest.raises(ValidationError) as exc_info:
-            CheckoutService.validate_shipping_address(address_data)
+            CheckoutValidation.validate_shipping_address(address_data)
 
         # Verify the specific field is in the error dict
         assert field in exc_info.value.message_dict
@@ -235,7 +235,7 @@ class TestAddressValidation:
         }
 
         with pytest.raises(ValidationError) as exc_info:
-            CheckoutService.validate_shipping_address(address_data)
+            CheckoutValidation.validate_shipping_address(address_data)
 
         # Verify email field is in the error dict
         assert "email" in exc_info.value.message_dict
@@ -271,7 +271,7 @@ class TestAddressValidation:
         }
 
         # Should not raise any exception
-        CheckoutService.validate_shipping_address(address_data)
+        CheckoutValidation.validate_shipping_address(address_data)
 
     @pytest.mark.parametrize(
         "invalid_phone",
@@ -301,7 +301,7 @@ class TestAddressValidation:
         }
 
         with pytest.raises(ValidationError) as exc_info:
-            CheckoutService.validate_shipping_address(address_data)
+            CheckoutValidation.validate_shipping_address(address_data)
 
         # Verify phone field is in the error dict
         assert "phone" in exc_info.value.message_dict
@@ -336,7 +336,7 @@ class TestAddressValidation:
         }
 
         # Should not raise any exception
-        CheckoutService.validate_shipping_address(address_data)
+        CheckoutValidation.validate_shipping_address(address_data)
 
     @pytest.mark.parametrize(
         "invalid_country_id",
@@ -369,7 +369,7 @@ class TestAddressValidation:
         }
 
         with pytest.raises(ValidationError) as exc_info:
-            CheckoutService.validate_shipping_address(address_data)
+            CheckoutValidation.validate_shipping_address(address_data)
 
         # Verify country_id field is in the error dict
         assert "country_id" in exc_info.value.message_dict
@@ -403,7 +403,7 @@ class TestAddressValidation:
         }
 
         # Should not raise any exception
-        CheckoutService.validate_shipping_address(address_data)
+        CheckoutValidation.validate_shipping_address(address_data)
 
     def test_complete_valid_address_passes_validation(self):
         """
@@ -424,7 +424,7 @@ class TestAddressValidation:
         }
 
         # Should not raise any exception
-        CheckoutService.validate_shipping_address(address_data)
+        CheckoutValidation.validate_shipping_address(address_data)
 
     @pytest.mark.parametrize(
         "missing_fields,address_data",
@@ -491,7 +491,7 @@ class TestAddressValidation:
         All missing required fields should be reported in a single validation error.
         """
         with pytest.raises(ValidationError) as exc_info:
-            CheckoutService.validate_shipping_address(address_data)
+            CheckoutValidation.validate_shipping_address(address_data)
 
         # Verify all missing fields are in the error dict
         for field in missing_fields:
@@ -517,7 +517,7 @@ class TestAddressValidation:
         }
 
         with pytest.raises(ValidationError) as exc_info:
-            CheckoutService.validate_shipping_address(address_data)
+            CheckoutValidation.validate_shipping_address(address_data)
 
         # Verify all invalid fields are in the error dict
         assert "email" in exc_info.value.message_dict
@@ -543,7 +543,7 @@ class TestAddressValidation:
         }
 
         with pytest.raises(ValidationError) as exc_info:
-            CheckoutService.validate_shipping_address(address_data)
+            CheckoutValidation.validate_shipping_address(address_data)
 
         # Verify error dict structure
         error_dict = exc_info.value.message_dict

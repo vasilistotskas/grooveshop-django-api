@@ -1,4 +1,4 @@
-"""``CheckoutService._assign_shipping_provider`` gives the order the delivery
+"""``CheckoutOrderFields._assign_shipping_provider`` gives the order the delivery
 its quote priced (``CheckoutQuote.shipping_choice``): the carrier the
 quote resolved, never a second resolution."""
 
@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from order.checkout.quote import ShippingChoice
-from order.checkout.service import CheckoutService
+from order.checkout.order_fields import CheckoutOrderFields
+from order.checkout.quote_types import ShippingChoice
 from shipping.services import ShippingService
 
 pytestmark = pytest.mark.django_db
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.django_db
 
 def _assigned(choice: ShippingChoice | None) -> dict:
     order_data: dict = {}
-    CheckoutService._assign_shipping_provider(
+    CheckoutOrderFields._assign_shipping_provider(
         order_data, SimpleNamespace(shipping_choice=choice)
     )
     return order_data

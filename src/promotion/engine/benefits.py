@@ -74,7 +74,7 @@ def gift_entitlement(promotion: Promotion) -> GiftEntitlement | None:
     pk among the active ones, or None.
 
     A gift without the stock to hand over is no entitlement: order
-    creation would skip it (``_inject_promotion_gifts``), so the
+    creation would skip it (``CheckoutOrderFields._inject_promotion_gifts``), so the
     cart, the product page and the coupon picker must not promise
     it either.
     """
@@ -103,7 +103,7 @@ def gift_entitlement(promotion: Promotion) -> GiftEntitlement | None:
 def gift_pairs(result: CartDiscountResult) -> list[tuple[Product, int]]:
     """``(product, quantity)`` of the entitled gifts, as cart lines.
 
-    Gifts become physical order lines (``_inject_promotion_gifts``),
+    Gifts become physical order lines (``CheckoutOrderFields._inject_promotion_gifts``),
     so everything that sizes the parcel counts them with the cart:
     the weight bracket ACS quotes, the weight cap, and the carrier's
     parcel size. Add these to the cart's own pairs on every surface

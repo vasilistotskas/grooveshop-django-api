@@ -37,8 +37,8 @@ from shipping_boxnow.catalogue import remember_catalogues
 from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowLocker
-from tests.integration.order.test_checkout_quote import _checkout
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
+from tests.utils.checkout_quote import _checkout
 from tests.utils.redis import private_cache, stopped_default_cache
 from tests.utils.shipping import enable_rate
 

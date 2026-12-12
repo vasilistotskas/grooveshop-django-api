@@ -7,7 +7,8 @@ from djmoney.money import Money
 from stripe._error import InvalidRequestError
 
 from country.factories import CountryFactory
-from order.checkout.quote import OrderQuoteService
+from order.checkout.pay_way_quote import PayWayQuote
+from order.checkout.shipping_quote import ShippingQuote
 from order.exceptions import InvalidOrderDataError
 from order.payments.payment_binding import PaymentPurpose
 from order.payments.stripe_provider import StripePaymentProvider
@@ -210,9 +211,7 @@ class PaymentMethodFeeTestCase(TestCase):
         pay_way.free_threshold = Money(Decimal("100.00"), "EUR")
 
         order_value = Money(Decimal("30.00"), "EUR")
-        fee = OrderQuoteService.calculate_payment_method_fee(
-            pay_way, order_value
-        )
+        fee = PayWayQuote.calculate_payment_method_fee(pay_way, order_value)
         self.assertEqual(fee.amount, Decimal("2.00"))
 
     def test_payment_method_fee_free_above_threshold(self):
@@ -223,15 +222,13 @@ class PaymentMethodFeeTestCase(TestCase):
         pay_way.free_threshold = Money(Decimal("100.00"), "EUR")
 
         order_value = Money(Decimal("150.00"), "EUR")
-        fee = OrderQuoteService.calculate_payment_method_fee(
-            pay_way, order_value
-        )
+        fee = PayWayQuote.calculate_payment_method_fee(pay_way, order_value)
         self.assertEqual(fee.amount, Decimal(0))
 
 
 @pytest.mark.django_db
 class TestOrderQuoteServiceShippingCost:
-    """``OrderQuoteService.shipping_cost`` — pricing now comes from a
+    """``ShippingQuote.shipping_cost`` — pricing now comes from a
     ``ShippingRate`` row, not a global Setting pair; ``ShippingService``
     itself (gate, quote order, weight cap) is covered by
     ``tests/unit/shipping/test_shipping_service_rates.py``. These tests pin what
@@ -250,7 +247,7 @@ class TestOrderQuoteServiceShippingCost:
             free_shipping_threshold=Decimal("50.00"),
         )
 
-        shipping = OrderQuoteService.shipping_cost(
+        shipping = ShippingQuote.shipping_cost(
             order_value=Money(Decimal("25.00"), "EUR"),
             country_id=country.alpha_2,
             shipping_provider_code="flat_rate",
@@ -268,7 +265,7 @@ class TestOrderQuoteServiceShippingCost:
             free_shipping_threshold=Decimal("50.00"),
         )
 
-        shipping = OrderQuoteService.shipping_cost(
+        shipping = ShippingQuote.shipping_cost(
             order_value=Money(Decimal("60.00"), "EUR"),
             country_id=country.alpha_2,
             shipping_provider_code="flat_rate",
@@ -283,7 +280,7 @@ class TestOrderQuoteServiceShippingCost:
         country = CountryFactory()
         enable_rate(country, provider_code="flat_rate", price=Decimal("4.00"))
 
-        shipping = OrderQuoteService.shipping_cost(
+        shipping = ShippingQuote.shipping_cost(
             order_value=Money(Decimal("10.00"), "EUR"),
             country_id=country.alpha_2,
             shipping_kind="home_delivery",
@@ -295,7 +292,7 @@ class TestOrderQuoteServiceShippingCost:
         country = CountryFactory()
         enable_rate(country, provider_code="flat_rate", price=Decimal("4.00"))
 
-        shipping = OrderQuoteService.shipping_cost(
+        shipping = ShippingQuote.shipping_cost(
             order_value=Money(Decimal("10.00"), "EUR"),
             country_id=country.alpha_2,
             shipping_provider_code="flat_rate",
@@ -310,7 +307,7 @@ class TestOrderQuoteServiceShippingCost:
 
         country = CountryFactory()
         with pytest.raises(InvalidOrderDataError):
-            OrderQuoteService.shipping_cost(
+            ShippingQuote.shipping_cost(
                 order_value=Money(Decimal("10.00"), "EUR"),
                 country_id=country.alpha_2,
                 shipping_provider_code="not_a_real_carrier",
@@ -322,7 +319,7 @@ class TestOrderQuoteServiceShippingCost:
 
         country = CountryFactory()
         with pytest.raises(InvalidOrderDataError) as exc_info:
-            OrderQuoteService.shipping_cost(
+            ShippingQuote.shipping_cost(
                 order_value=Money(Decimal("10.00"), "EUR"),
                 country_id=country.alpha_2,
                 shipping_provider_code="not_a_real_carrier",
@@ -341,7 +338,7 @@ class TestOrderQuoteServiceShippingCost:
         )
 
         with pytest.raises(InvalidOrderDataError):
-            OrderQuoteService.shipping_cost(
+            ShippingQuote.shipping_cost(
                 order_value=Money(Decimal("10.00"), "EUR"),
                 country_id=country.alpha_2,
                 shipping_provider_code="flat_rate",
@@ -367,7 +364,7 @@ class TestOrderQuoteServiceShippingCost:
             free_shipping_threshold=Decimal("30.00"),
         )
 
-        shipping = OrderQuoteService.shipping_cost(
+        shipping = ShippingQuote.shipping_cost(
             order_value=Money(Decimal("25.00"), "EUR"),
             country_id=country.alpha_2,
             region_id="ignored-region",
@@ -388,7 +385,7 @@ class TestOrderQuoteServiceShippingCost:
         )
 
         items_total = Money(Decimal("25.00"), "EUR")
-        shipping = OrderQuoteService.shipping_cost(
+        shipping = ShippingQuote.shipping_cost(
             order_value=items_total,
             country_id=country.alpha_2,
             shipping_provider_code="flat_rate",
@@ -400,7 +397,7 @@ class TestOrderQuoteServiceShippingCost:
         pay_way.free_threshold = Money(Decimal("100.00"), "EUR")
 
         subtotal = Money(items_total.amount + shipping.amount, "EUR")
-        fee = OrderQuoteService.calculate_payment_method_fee(pay_way, subtotal)
+        fee = PayWayQuote.calculate_payment_method_fee(pay_way, subtotal)
 
         total = Money(subtotal.amount + fee.amount, "EUR")
 

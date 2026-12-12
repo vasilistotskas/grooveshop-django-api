@@ -22,7 +22,8 @@ from rest_framework.test import APITestCase
 from cart.factories.cart import CartFactory
 from country.factories import CountryFactory
 from country.models import Country
-from order.checkout.quote import OrderQuoteService, ShippingChoice
+from order.checkout.pay_way_quote import PayWayQuote
+from order.checkout.quote_types import ShippingChoice
 from order.exceptions import PayWayUnavailableError
 from pay_way.factories import PayWayFactory, PayWayShippingExclusionFactory
 from pay_way.models import PayWay, PayWayShippingExclusion
@@ -246,20 +247,20 @@ class ExclusionCountryCallerTests(APITestCase):
             "country_id": "CY",
         }
         with self.assertRaises(PayWayUnavailableError) as caught:
-            OrderQuoteService.offered_pay_way(
+            PayWayQuote.offered_pay_way(
                 self.potg.id, ShippingChoice.of(submitted)
             )
         self.assertEqual(caught.exception.pay_way_id, self.potg.id)
 
         # Greece is unaffected, and card stays valid in Cyprus.
-        OrderQuoteService.offered_pay_way(
+        PayWayQuote.offered_pay_way(
             self.potg.id, ShippingChoice.of({**submitted, "country_id": "GR"})
         )
         with patch(
             "pay_way.services.PayWayService.is_provider_configured",
             return_value=True,
         ):
-            OrderQuoteService.offered_pay_way(
+            PayWayQuote.offered_pay_way(
                 self.card.id, ShippingChoice.of(submitted)
             )
 

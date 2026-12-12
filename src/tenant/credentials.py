@@ -337,7 +337,7 @@ def viva_wallet_credentials() -> VivaWalletCredentials:
     * ``PayWayService.is_provider_configured("viva_wallet")`` hides the
       pay-way from the shopper-facing list and rejects checkout-session
       creation.
-    * ``OrderQuoteService.offered_pay_way`` rejects order
+    * ``PayWayQuote.offered_pay_way`` rejects order
       creation against an unconfigured Viva pay-way.
     * ``VivaWalletPaymentProvider.__init__`` raises
       ``ImproperlyConfigured`` if instantiated anyway.
@@ -395,7 +395,7 @@ def stripe_credentials() -> StripeCredentials:
          for the public schema, where there is no tenant row at all)
          and callers must treat the provider as unconfigured:
          ``PayWayService.is_provider_configured("stripe")`` hides the
-         pay-way, ``OrderQuoteService.offered_pay_way`` rejects
+         pay-way, ``PayWayQuote.offered_pay_way`` rejects
          order creation, and ``StripePaymentProvider.__init__`` raises
          ``ImproperlyConfigured`` if instantiated anyway.
 

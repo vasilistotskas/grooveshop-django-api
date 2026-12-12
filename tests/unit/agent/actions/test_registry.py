@@ -156,6 +156,29 @@ class TestRefusals:
             declared(current_state=alert_level_now)
         )
 
+    def test_a_proposed_input_field_that_is_write_only(self):
+        """A proposal keeps what the serializer represents of the input,
+        which leaves a write-only field out."""
+
+        class Secretive(SetAlertLevelInputSerializer):
+            pin = serializers.CharField(write_only=True)
+
+        message = _refused(
+            declared(
+                tier=Tier.B,
+                current_state=alert_level_now,
+                input_serializer=Secretive,
+            )
+        )
+
+        assert "input field 'pin' is write-only" in message
+
+    def test_a_write_only_field_is_fine_on_a_tier_a_action(self):
+        class Secretive(SetAlertLevelInputSerializer):
+            pin = serializers.CharField(write_only=True)
+
+        Registry([declared(input_serializer=Secretive)])
+
     def test_an_unknown_store_feature(self):
         assert "'blogs' is not a store feature" in _refused(
             declared(features=("blogs",))

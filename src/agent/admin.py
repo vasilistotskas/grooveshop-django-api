@@ -8,10 +8,10 @@ from django import urls
 from django.contrib import admin, messages
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import QuerySet
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
-from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.exceptions import APIException
 from unfold.contrib.filters.admin import DropdownFilter, RangeDateTimeFilter
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
@@ -200,6 +200,26 @@ class AgentChangeAdmin(BaseModelAdmin):
             .prefetch_related("staff", "decided_by")
         )
 
+    def changeform_view(
+        self, request, object_id=None, form_url="", extra_context=None
+    ):
+        """The page of a change only shows it. A change is decided by its
+        actions, which lock the row; a saved form would write back the
+        values it was opened with, over whatever happened since."""
+        if request.method == "POST":
+            return HttpResponseNotAllowed(["GET"])
+        return super().changeform_view(
+            request,
+            object_id,
+            form_url,
+            {
+                **(extra_context or {}),
+                "show_save": False,
+                "show_save_and_continue": False,
+                "show_save_and_add_another": False,
+            },
+        )
+
     def get_fields(self, request: HttpRequest, obj=None) -> tuple[str, ...]:
         """What a waiting proposal asks for is shown only to who may make
         that change: the list is the whole team's, and a proposed value
@@ -322,14 +342,8 @@ class AgentChangeAdmin(BaseModelAdmin):
     def approve(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        def authorize(action_: Action) -> None:
-            if not request.user.has_perm(action_.permission):
-                raise PermissionDenied(
-                    _("Your role in this store does not allow this action.")
-                )
-
         try:
-            proposals.apply(object_id, request.user, authorize=authorize)
+            proposals.apply(object_id, request.user)
         except APIException as error:
             self.message_user(
                 request,

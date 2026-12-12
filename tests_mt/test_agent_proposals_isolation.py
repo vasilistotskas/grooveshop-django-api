@@ -1,12 +1,12 @@
-"""A proposal an AI app made lives in its store's schema and is confirmed
+"""A proposal an AI app made lives in its store's schema and is read
 there, through the real schemas and hosts.
 
 The main suite runs every app's tables in ``public``, so it cannot show
 that a person who works for two stores, with one AI app connected to both,
-cannot confirm one store's proposal from the other. Here the same person
+cannot read one store's proposal from the other. Here the same person
 and the same OAuth client hold a token for each store; the proposal id of
-store A, presented to store B's host, finds nothing, and on A's host it
-applies to A's product alone.
+store A, presented to store B's host, finds nothing, and no token decides
+a proposal in either store.
 """
 
 from __future__ import annotations
@@ -164,32 +164,52 @@ def test_a_proposal_is_recorded_in_its_own_store_only(stores):
     assert _level(store_a, product_a) == START_LEVEL
 
 
-def test_another_stores_proposal_cannot_be_confirmed_from_here(stores):
+def _get(tenant, token: str, proposal: str):
+    return TenantClient(tenant).get(
+        reverse("agent-staff-proposal", args=[proposal]),
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+    )
+
+
+def test_another_stores_proposal_cannot_be_read_from_here(stores):
+    store_a, token_a, product_a = stores["a"]
+    store_b, token_b, _product_b = stores["b"]
+    proposal = _propose(store_a, token_a, product_a).json()["change"]
+
+    response = _get(store_b, token_b, proposal)
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "unknown_proposal"
+
+
+def test_the_proposal_reads_in_its_own_store(stores):
+    store_a, token_a, product_a = stores["a"]
+    proposal = _propose(store_a, token_a, product_a).json()["change"]
+
+    response = _get(store_a, token_a, proposal)
+
+    assert response.status_code == 200, response.content
+    assert response.json()["state"] == ChangeState.PROPOSED
+    assert _level(store_a, product_a) == START_LEVEL
+
+
+def test_no_token_decides_a_proposal_in_any_store(stores):
+    """The person decides it in their own admin session; the routes a
+    token reaches only propose and read."""
     store_a, token_a, product_a = stores["a"]
     store_b, token_b, product_b = stores["b"]
     proposal = _propose(store_a, token_a, product_a).json()["change"]
 
-    response = _post(store_b, token_b, "agent-staff-proposal-confirm", proposal)
+    for tenant, token in ((store_a, token_a), (store_b, token_b)):
+        response = TenantClient(tenant).post(
+            f"/api/v1/agent/staff/proposals/{proposal}/confirm",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+        )
+        assert response.status_code == 404
 
-    assert response.status_code == 404
-    assert response.json()["code"] == "unknown_proposal"
     assert _level(store_a, product_a) == START_LEVEL
     assert _level(store_b, product_b) == START_LEVEL
     with tenant_context(store_a):
         assert (
             AgentChange.objects.get(pk=proposal).state == ChangeState.PROPOSED
         )
-
-
-def test_the_proposal_applies_in_its_own_store_alone(stores):
-    store_a, token_a, product_a = stores["a"]
-    store_b, _token_b, product_b = stores["b"]
-    proposal = _propose(store_a, token_a, product_a).json()["change"]
-
-    response = _post(store_a, token_a, "agent-staff-proposal-confirm", proposal)
-
-    assert response.status_code == 200, response.content
-    assert _level(store_a, product_a) == PROPOSED_LEVEL
-    assert _level(store_b, product_b) == START_LEVEL
-    with tenant_context(store_a):
-        assert AgentChange.objects.get(pk=proposal).state == ChangeState.APPLIED

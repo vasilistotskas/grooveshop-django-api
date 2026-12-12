@@ -149,24 +149,25 @@ STAFF_SCOPE_DISPLAY: dict[str, StrOrPromise] = {
     ),
     SCOPE_STAFF_BLOG_READ: _("View the store's blog posts, drafts included"),
     SCOPE_STAFF_BLOG_WRITE: _(
-        "Write and edit blog posts; a change customers would see waits for "
-        "your confirmation"
+        "Write and edit blog posts; a change customers would see waits until "
+        "you confirm it in the store admin"
     ),
     SCOPE_STAFF_CATALOG_WRITE: _(
         "Add and edit products, categories and tags; a change customers "
-        "would see waits for your confirmation"
+        "would see waits until you confirm it in the store admin"
     ),
     SCOPE_STAFF_REVIEWS_WRITE: _(
-        "Approve, hide and answer product reviews, each after your confirmation"
+        "Approve, hide and answer product reviews, each after you confirm it "
+        "in the store admin"
     ),
     SCOPE_STAFF_ORDERS_WRITE: _(
-        "Change an order's status and add its tracking, each after your "
-        "confirmation (the customer is emailed)"
+        "Change an order's status and add its tracking, each after you "
+        "confirm it in the store admin (the customer is emailed)"
     ),
     SCOPE_STAFF_PROMOTIONS_READ: _("View the store's promotions"),
     SCOPE_STAFF_PROMOTIONS_WRITE: _(
-        "Create and edit promotions; switching one on waits for your "
-        "confirmation"
+        "Create and edit promotions; switching one on waits until you "
+        "confirm it in the store admin"
     ),
     SCOPE_OFFLINE_ACCESS: _("Stay connected until you disconnect"),
 }

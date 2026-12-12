@@ -1,8 +1,10 @@
-"""A tier B action is proposed, never run on the AI app's word, and a person
-confirms it: ``POST /api/v1/agent/staff/actions/<name>`` answers 202, and
-``POST /api/v1/agent/staff/proposals/<id>/confirm`` applies it, every
-refusal included (a decided or overdue proposal, a role or scope lost
-since, a state that moved on, another person's proposal).
+"""A tier B action is proposed, never run on the AI app's word: ``POST
+/api/v1/agent/staff/actions/<name>`` answers 202 and records it, the AI app
+reads how it stands with ``GET /api/v1/agent/staff/proposals/<id>``, and
+only the person decides it, in their own signed-in admin
+(``proposals.apply``, whose every refusal is tested here: a decided or
+overdue proposal, a permission lost since, a state that moved on, a store
+feature switched off).
 
 The registry and its write scope are the tests' own
 (``tests.utils.agent_actions``), the registry patched where the views and
@@ -19,12 +21,18 @@ from uuid import uuid4
 
 from allauth.idp.oidc.models import Client
 from django.core.cache.backends.locmem import LocMemCache
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from extra_settings.models import Setting
 from rest_framework import status
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import (
+    APIException,
+    NotFound,
+    PermissionDenied,
+    ValidationError,
+)
 
+from agent.actions import proposals
 from agent.actions.registry import Registry
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
@@ -35,14 +43,14 @@ from product.models.product import Product
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
 from tests.utils.agent_actions import (
+    OWNER_ONLY_PERMISSION,
     SET_ALERT_LEVEL,
     SET_ALERT_LEVEL_LIVE,
-    TEST_SCOPE,
     alert_level_now,
     declared,
     with_test_scope,
 )
-from tests.utils.redis import stopped_cache
+from tests.utils.staff import stamp_platform_identity
 from tests.utils.staff_agent import StaffAgentTestCase
 from tests.utils.store_settings import switch_store_settings
 
@@ -51,6 +59,7 @@ PROPOSED_LEVEL = 7
 LATER_LEVEL = 3
 TTL_MINUTES = 15
 OTHER_SCOPES = list(STAFF_SCOPE_PERMISSIONS)
+OLD_CONFIRM_ROUTE = "/api/v1/agent/staff/proposals/{}/confirm"
 
 
 class Conflict(APIException):
@@ -72,6 +81,12 @@ FAILING = declared(
     current_state=alert_level_now,
     run=_failing_run,
 )
+OWNER_ONLY = declared(
+    name="set_level_as_owner",
+    tier=Tier.B,
+    current_state=alert_level_now,
+    permission=OWNER_ONLY_PERMISSION,
+)
 GATED = declared(
     name="set_level_when_newsletter",
     tier=Tier.B,
@@ -85,7 +100,7 @@ class ProposalTestCase(StaffAgentTestCase):
         super().setUp()
         self.enterContext(with_test_scope())
         self.actions = Registry(
-            [SET_ALERT_LEVEL, SET_ALERT_LEVEL_LIVE, FAILING, GATED]
+            [SET_ALERT_LEVEL, SET_ALERT_LEVEL_LIVE, FAILING, GATED, OWNER_ONLY]
         )
         for module in (
             "agent.actions.views",
@@ -93,7 +108,7 @@ class ProposalTestCase(StaffAgentTestCase):
             "agent.staff_views",
         ):
             self.enterContext(mock.patch(f"{module}.REGISTRY", self.actions))
-        self.product = ProductFactory(
+        self.product = ProductFactory.create(
             low_stock_threshold=START_LEVEL, num_images=0, num_reviews=0
         )
         self.owner = self._member(TenantMembershipRole.OWNER)
@@ -119,12 +134,6 @@ class ProposalTestCase(StaffAgentTestCase):
             response.status_code, status.HTTP_202_ACCEPTED, response.content
         )
         return AgentChange.objects.get(pk=response.data["change"])
-
-    def _confirm(self, change: AgentChange | str):
-        pk = change.pk if isinstance(change, AgentChange) else change
-        return self.client.post(
-            reverse("agent-staff-proposal-confirm", args=[pk])
-        )
 
     def _level(self) -> int:
         self.product.refresh_from_db()
@@ -166,12 +175,26 @@ class ProposeTests(ProposalTestCase):
         self.assertEqual(change.target_id, "")
         self.assertEqual(len(change.expected_state), 64)
 
-    def test_only_the_fields_the_action_names_are_kept(self) -> None:
+    def test_only_the_validated_input_is_kept(self) -> None:
+        """What the person reads is what will be applied: a key the
+        serializer does not name, at any depth, is not stored."""
         change = self._proposal(
-            product=self.product.pk, level=PROPOSED_LEVEL, role="owner"
+            product=self.product.pk,
+            level=PROPOSED_LEVEL,
+            role="owner",
+            alert_window={
+                "starts_at": "2030-01-01T10:00:00Z",
+                "reason_code": "season",
+                "is_staff": True,
+            },
         )
 
-        self.assertEqual(set(change.input), {"product", "level"})
+        self.assertEqual(
+            set(change.input), {"product", "level", "alert_window"}
+        )
+        self.assertEqual(
+            set(change.input["alert_window"]), {"starts_at", "reason_code"}
+        )
 
     def test_it_expires_after_the_stores_setting(self) -> None:
         Setting.objects.update_or_create(
@@ -220,6 +243,19 @@ class ProposeTests(ProposalTestCase):
         self.assertEqual(self._level(), PROPOSED_LEVEL)
         self.assertEqual(AgentChange.objects.get().state, ChangeState.APPLIED)
 
+    def test_a_tier_a_action_is_never_proposed(self) -> None:
+        """A draft or a read answers directly; nothing can turn it into a
+        proposal, here or through a stored row."""
+        serializer = SET_ALERT_LEVEL.input_serializer(
+            data={"product": self.product.pk, "level": PROPOSED_LEVEL}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        with self.assertRaises(ValueError):
+            proposals.propose(self.owner, SET_ALERT_LEVEL, serializer)
+
+        self.assertFalse(AgentChange.objects.exists())
+
     def test_the_catalogue_offers_the_proposed_action_with_its_tier(
         self,
     ) -> None:
@@ -249,25 +285,149 @@ class ProposeTests(ProposalTestCase):
         self.assertEqual(AgentChange.objects.count(), 1)
 
 
-class ConfirmTests(ProposalTestCase):
-    def test_confirming_applies_the_change(self) -> None:
+class ReadProposalTests(ProposalTestCase):
+    """The AI app reads how its proposal stands; it cannot decide it."""
+
+    def _get(self, change: AgentChange | str):
+        pk = change.pk if isinstance(change, AgentChange) else change
+        return self.client.get(reverse("agent-staff-proposal", args=[pk]))
+
+    def test_a_waiting_proposal_reports_itself(self) -> None:
         change = self._proposal()
 
-        response = self._confirm(change)
+        response = self._get(change)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["state"], ChangeState.APPLIED)
+        self.assertEqual(response.data["state"], ChangeState.PROPOSED)
         self.assertEqual(response.data["action"], SET_ALERT_LEVEL_LIVE.name)
-        self.assertEqual(
-            response.data["result"]["low_stock_threshold"], PROPOSED_LEVEL
+        self.assertEqual(str(response.data["change"]), str(change.pk))
+        self.assertIsNone(response.data["decided_at"])
+        self.assertTrue(
+            response.data["admin_url"].endswith(
+                f"/admin/agent/agentchange/{change.pk}/change/"
+            )
         )
-        self.assertEqual(str(change.pk), str(response.data["change"]))
+
+    def test_it_reports_how_it_ended(self) -> None:
+        change = self._proposal()
+        approver = stamp_platform_identity(self.owner)
+        proposals.apply(change.pk, approver)
+
+        response = self._get(change)
+
+        self.assertEqual(response.data["state"], ChangeState.APPLIED)
+        self.assertIsNotNone(response.data["decided_at"])
+
+    def test_an_overdue_proposal_reads_as_expired_before_the_sweep(
+        self,
+    ) -> None:
+        change = self._proposal()
+        AgentChange.objects.filter(pk=change.pk).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+
+        self.assertEqual(self._get(change).data["state"], ChangeState.EXPIRED)
+        change.refresh_from_db()
+        self.assertEqual(change.state, ChangeState.PROPOSED)
+
+    def test_another_team_member_finds_no_such_proposal(self) -> None:
+        change = self._proposal()
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+
+        response = self._get(change)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.json()["code"], "unknown_proposal")
+
+    def test_another_ai_app_of_the_same_person_finds_none(self) -> None:
+        change = self._proposal()
+        other_app = Client.objects.create(name="Another AI app")
+        other_app.set_scopes(list(STAFF_CLIENT_SCOPES))
+        other_app.save()
+        self.oidc_client = other_app
+        self._bearer(self.owner)
+
+        self.assertEqual(
+            self._get(change).status_code, status.HTTP_404_NOT_FOUND
+        )
+
+    def test_an_unknown_id_is_not_found(self) -> None:
+        response = self._get(str(uuid4()))
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.json()["code"], "unknown_proposal")
+
+    def test_a_store_that_turned_ai_access_off_serves_nothing(self) -> None:
+        change = self._proposal()
+        switch_store_settings(STAFF_AI_ACCESS_ENABLED=False)
+
+        self.assertEqual(
+            self._get(change).status_code, status.HTTP_404_NOT_FOUND
+        )
+
+    def test_it_needs_a_staff_token(self) -> None:
+        change = self._proposal()
+        self.client.credentials()
+
+        self.assertEqual(
+            self._get(change).status_code, status.HTTP_401_UNAUTHORIZED
+        )
+
+    def test_the_read_changes_nothing(self) -> None:
+        change = self._proposal()
+
+        for method in ("post", "put", "patch", "delete"):
+            response = getattr(self.client, method)(
+                reverse("agent-staff-proposal", args=[change.pk])
+            )
+            self.assertEqual(
+                response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+            )
+
+        self.assertEqual(self._level(), START_LEVEL)
+
+    def test_no_token_can_apply_a_proposal(self) -> None:
+        """A person decides it in their own admin session: there is no
+        route a token reaches that applies, confirms or declines."""
+        change = self._proposal()
+
+        with self.assertRaises(NoReverseMatch):
+            reverse("agent-staff-proposal-confirm", args=[change.pk])
+        for method in ("post", "put", "patch"):
+            response = getattr(self.client, method)(
+                OLD_CONFIRM_ROUTE.format(change.pk)
+            )
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.assertEqual(self._level(), START_LEVEL)
+        change.refresh_from_db()
+        self.assertEqual(change.state, ChangeState.PROPOSED)
+
+
+class ApplyTests(ProposalTestCase):
+    """``proposals.apply``: what the person's confirmation in the admin
+    runs, refusal by refusal."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        # A second owner, so the first can be moved down a role.
+        self._member(TenantMembershipRole.OWNER)
+        self.approver = stamp_platform_identity(self.owner)
+
+    def test_applying_makes_the_change(self) -> None:
+        change = self._proposal()
+
+        applied, action, target = proposals.apply(change.pk, self.approver)
+
+        self.assertEqual(action, SET_ALERT_LEVEL_LIVE)
+        self.assertEqual(target.pk, self.product.pk)
+        self.assertEqual(applied.state, ChangeState.APPLIED)
         self.assertEqual(self._level(), PROPOSED_LEVEL)
 
     def test_the_record_keeps_ids_and_drops_the_input(self) -> None:
         change = self._proposal()
 
-        self._confirm(change)
+        proposals.apply(change.pk, self.approver)
 
         change.refresh_from_db()
         self.assertEqual(change.state, ChangeState.APPLIED)
@@ -280,27 +440,25 @@ class ConfirmTests(ProposalTestCase):
 
     def test_it_cannot_be_applied_twice(self) -> None:
         change = self._proposal()
-        self._confirm(change)
+        proposals.apply(change.pk, self.approver)
         Product.objects.filter(pk=self.product.pk).update(
             low_stock_threshold=LATER_LEVEL
         )
 
-        response = self._confirm(change)
+        with self.assertRaises(proposals.ProposalNotOpen) as raised:
+            proposals.apply(change.pk, self.approver)
 
-        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(response.json()["code"], "proposal_applied")
+        self.assertEqual(raised.exception.get_codes(), "proposal_applied")
         self.assertEqual(self._level(), LATER_LEVEL)
 
     def test_a_declined_proposal_is_not_applied(self) -> None:
         change = self._proposal()
-        AgentChange.objects.filter(pk=change.pk).update(
-            state=ChangeState.DECLINED, input=None
-        )
+        proposals.decline(change.pk, self.approver)
 
-        response = self._confirm(change)
+        with self.assertRaises(proposals.ProposalNotOpen) as raised:
+            proposals.apply(change.pk, self.approver)
 
-        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(response.json()["code"], "proposal_declined")
+        self.assertEqual(raised.exception.get_codes(), "proposal_declined")
         self.assertEqual(self._level(), START_LEVEL)
 
     def test_an_overdue_proposal_is_expired_not_applied(self) -> None:
@@ -309,17 +467,14 @@ class ConfirmTests(ProposalTestCase):
             expires_at=timezone.now() - timedelta(seconds=1)
         )
 
-        response = self._confirm(change)
+        with self.assertRaises(proposals.ProposalNotOpen) as raised:
+            proposals.apply(change.pk, self.approver)
 
-        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(response.json()["code"], "proposal_expired")
+        self.assertEqual(raised.exception.get_codes(), "proposal_expired")
         self.assertEqual(self._level(), START_LEVEL)
         change.refresh_from_db()
         self.assertEqual(change.state, ChangeState.EXPIRED)
         self.assertIsNone(change.input)
-        self.assertEqual(
-            self._confirm(change).json()["code"], "proposal_expired"
-        )
 
     def test_a_value_changed_since_is_refused_never_overwritten(self) -> None:
         change = self._proposal()
@@ -327,69 +482,35 @@ class ConfirmTests(ProposalTestCase):
             low_stock_threshold=LATER_LEVEL
         )
 
-        response = self._confirm(change)
+        with self.assertRaises(proposals.ProposalStale):
+            proposals.apply(change.pk, self.approver)
 
-        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(response.json()["code"], "proposal_stale")
         self.assertEqual(self._level(), LATER_LEVEL)
         change.refresh_from_db()
         self.assertEqual(change.state, ChangeState.PROPOSED)
 
-    def test_a_role_lost_since_is_refused(self) -> None:
-        # A store always keeps an owner: the one who stays is another.
-        self._member(TenantMembershipRole.OWNER)
-        change = self._proposal()
+    def test_a_person_without_the_permission_is_refused(self) -> None:
+        """The owner's AI app proposed it; the permission is read for the
+        person who confirms, and an admin does not hold the owner's."""
+        change = self._proposal(
+            OWNER_ONLY.name, product=self.product.pk, level=PROPOSED_LEVEL
+        )
         UserTenantMembership.objects.filter(user=self.owner).update(
-            role=TenantMembershipRole.STAFF
+            role=TenantMembershipRole.ADMIN
+        )
+        # The role is read afresh: no permission cached on this object.
+        approver = stamp_platform_identity(
+            type(self.owner).objects.get(pk=self.owner.pk)
         )
 
-        response = self._confirm(change)
+        with self.assertRaises(PermissionDenied):
+            proposals.apply(change.pk, approver)
 
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(self._level(), START_LEVEL)
         change.refresh_from_db()
         self.assertEqual(change.state, ChangeState.PROPOSED)
 
-    def test_a_token_without_the_scope_is_refused(self) -> None:
-        change = self._proposal()
-        self._bearer(self.owner, OTHER_SCOPES)
-
-        response = self._confirm(change)
-
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(response.json()["code"], "scope_not_granted")
-        self.assertEqual(self._level(), START_LEVEL)
-
-    def test_another_team_member_finds_no_such_proposal(self) -> None:
-        change = self._proposal()
-        self._bearer(self._member(TenantMembershipRole.OWNER))
-
-        response = self._confirm(change)
-
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(response.json()["code"], "unknown_proposal")
-        self.assertEqual(self._level(), START_LEVEL)
-
-    def test_another_ai_app_of_the_same_person_finds_none(self) -> None:
-        change = self._proposal()
-        other_app = Client.objects.create(name="Another AI app")
-        other_app.set_scopes(list(STAFF_CLIENT_SCOPES))
-        other_app.save()
-        self.oidc_client = other_app
-        self._bearer(self.owner)
-
-        response = self._confirm(change)
-
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(self._level(), START_LEVEL)
-
-    def test_an_unknown_id_is_not_found(self) -> None:
-        response = self._confirm(str(uuid4()))
-
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(response.json()["code"], "unknown_proposal")
-
-    def test_a_proposal_whose_action_is_gone_is_refused(self) -> None:
+    def test_an_action_that_is_gone_is_refused(self) -> None:
         change = self._proposal()
         self.enterContext(
             mock.patch(
@@ -397,10 +518,31 @@ class ConfirmTests(ProposalTestCase):
             )
         )
 
-        response = self._confirm(change)
+        with self.assertRaises(NotFound) as raised:
+            proposals.apply(change.pk, self.approver)
 
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(response.json()["code"], "unknown_action")
+        self.assertEqual(raised.exception.get_codes(), "unknown_action")
+
+    def test_a_stored_row_naming_a_tier_a_action_is_never_applied(
+        self,
+    ) -> None:
+        """Only a tier B or C action can be a proposal: a draft (or a read)
+        a row happens to name has no confirmation to give."""
+        change = AgentChange.objects.create(
+            action=SET_ALERT_LEVEL.name,
+            tier=Tier.A,
+            state=ChangeState.PROPOSED,
+            staff_id=self.owner.pk,
+            agent_client="App",
+            agent_client_id="app",
+            input={"product": self.product.pk, "level": PROPOSED_LEVEL},
+            expires_at=timezone.now() + timedelta(minutes=30),
+        )
+
+        with self.assertRaises(NotFound):
+            proposals.apply(change.pk, self.approver)
+
+        self.assertEqual(self._level(), START_LEVEL)
 
     def test_input_that_no_longer_validates_is_refused(self) -> None:
         change = self._proposal()
@@ -408,9 +550,9 @@ class ConfirmTests(ProposalTestCase):
             input={"product": self.product.pk, "level": -5}
         )
 
-        response = self._confirm(change)
+        with self.assertRaises(ValidationError):
+            proposals.apply(change.pk, self.approver)
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(self._level(), START_LEVEL)
 
     def test_a_service_error_leaves_the_proposal_waiting(self) -> None:
@@ -418,10 +560,9 @@ class ConfirmTests(ProposalTestCase):
             FAILING.name, product=self.product.pk, level=PROPOSED_LEVEL
         )
 
-        response = self._confirm(change)
+        with self.assertRaises(Conflict):
+            proposals.apply(change.pk, self.approver)
 
-        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
-        self.assertEqual(response.json()["code"], "revision_conflict")
         self.assertEqual(self._level(), START_LEVEL)
         change.refresh_from_db()
         self.assertEqual(change.state, ChangeState.PROPOSED)
@@ -434,55 +575,7 @@ class ConfirmTests(ProposalTestCase):
         )
         switch_store_settings(NEWSLETTER_ENABLED=False)
 
-        response = self._confirm(change)
+        with self.assertRaises(NotFound):
+            proposals.apply(change.pk, self.approver)
 
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(self._level(), START_LEVEL)
-
-    def test_a_store_that_turned_ai_access_off_serves_nothing(self) -> None:
-        change = self._proposal()
-        switch_store_settings(STAFF_AI_ACCESS_ENABLED=False)
-
-        response = self._confirm(change)
-
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-        self.assertEqual(self._level(), START_LEVEL)
-
-    def test_it_needs_a_staff_token(self) -> None:
-        change = self._proposal()
-        self.client.credentials()
-
-        response = self._confirm(change)
-
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_a_confirmation_is_refused_while_redis_is_down(self) -> None:
-        change = self._proposal()
-
-        with (
-            mock.patch.object(
-                StaffAgentWriteThrottle, "rate", "30/minute", create=True
-            ),
-            mock.patch.object(
-                StaffAgentWriteThrottle, "cache", stopped_cache(), create=True
-            ),
-        ):
-            response = self._confirm(change)
-
-        self.assertEqual(
-            response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE
-        )
-        self.assertEqual(self._level(), START_LEVEL)
-        change.refresh_from_db()
-        self.assertEqual(change.state, ChangeState.PROPOSED)
-
-    def test_the_catalogue_version_does_not_change_with_a_proposal(
-        self,
-    ) -> None:
-        before = self.client.get(reverse("agent-staff-actions")).data
-
-        self._proposal()
-        after = self.client.get(reverse("agent-staff-actions")).data
-
-        self.assertEqual(before["version"], after["version"])
-        self.assertIn(TEST_SCOPE, {row["scope"] for row in after["actions"]})

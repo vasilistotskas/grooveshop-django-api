@@ -1556,8 +1556,8 @@ msgstr "Actor"
 msgid "Actor email"
 msgstr "Actor email"
 
-msgid "Add and edit products, categories and tags; a change customers would see waits for your confirmation"
-msgstr "Add and edit products, categories and tags; a change customers would see waits for your confirmation"
+msgid "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
+msgstr "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
 
 msgid "Add synonyms, products or content for these."
 msgstr "Add synonyms, products or content for these."
@@ -1941,8 +1941,8 @@ msgstr "Approve the review"
 msgid "Approve this change"
 msgstr "Approve this change"
 
-msgid "Approve, hide and answer product reviews, each after your confirmation"
-msgstr "Approve, hide and answer product reviews, each after your confirmation"
+msgid "Approve, hide and answer product reviews, each after you confirm it in the store admin"
+msgstr "Approve, hide and answer product reviews, each after you confirm it in the store admin"
 
 msgid "Approved"
 msgstr "Approved"
@@ -3205,8 +3205,8 @@ msgstr "Change Password"
 msgid "Change Type"
 msgstr "Change Type"
 
-msgid "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
-msgstr "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
+msgid "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
+msgstr "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 
 msgid "Change in quantity (positive for increment, negative for decrement)"
 msgstr "Change in quantity (positive for increment, negative for decrement)"
@@ -3957,8 +3957,8 @@ msgstr "Create a new cart item. Requires authentication. For guest users, includ
 msgid "Create an account"
 msgstr "Create an account"
 
-msgid "Create and edit promotions; switching one on waits for your confirmation"
-msgstr "Create and edit promotions; switching one on waits for your confirmation"
+msgid "Create and edit promotions; switching one on waits until you confirm it in the store admin"
+msgstr "Create and edit promotions; switching one on waits until you confirm it in the store admin"
 
 msgid "Create cart"
 msgstr "Create cart"
@@ -17975,8 +17975,8 @@ msgstr "Working hours"
 msgid "Write a review"
 msgstr "Write a review"
 
-msgid "Write and edit blog posts; a change customers would see waits for your confirmation"
-msgstr "Write and edit blog posts; a change customers would see waits for your confirmation"
+msgid "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
+msgstr "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 
 msgid "Write what you checked at ACS."
 msgstr "Write what you checked at ACS."

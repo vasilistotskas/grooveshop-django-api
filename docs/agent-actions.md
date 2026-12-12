@@ -25,7 +25,7 @@ django#986 and django#987 (epic django#985). The code wins over this page.
 | `title`, `description` | `gettext_lazy` text, served in the request's language. |
 | `scope` | The consent scope it needs: a write scope, a key of `STAFF_WRITE_SCOPES` (and of `STAFF_SCOPE_PERMISSIONS`). |
 | `permission` | `app_label.codename`, which the person's role must hold, read through `TenantRolePermissionBackend` (never `has_perm`, whose superuser short-circuit would open every store). |
-| `tier` | `Tier.A` (draft: changes nothing customers see), `Tier.B` (live) or `Tier.C` (outward). Fixed per action. It decides how the action runs: A applies at once, B and C are proposed and a person confirms them (below); the gateway reads what the action does from the two hints below. |
+| `tier` | `Tier.A` (draft: changes nothing customers see), `Tier.B` (live) or `Tier.C` (outward). Fixed per action. It decides how the action runs: A applies at once, B and C are proposed and the person confirms them in the admin (below); the gateway reads what the action does from the two hints below. |
 | `input_serializer`, `output_serializer` | DRF serializers. The input gets no request in its context. |
 | `run` | `run(user, validated_data) -> Model`: the service call. It never takes the request, so a proposal applied later runs the same call. |
 | `destructive_hint` | MCP `ToolAnnotations.destructiveHint`: `True` when the action may change or remove what exists (overwrite a value, hide, delete), `False` when it only adds (creates a draft). Required: only the action knows. |
@@ -167,29 +167,20 @@ A tier A action then applies and answers 200:
 `{action, tier, state: "applied", change: <uuid>, result: <output>}`. A tier
 B or C action is only proposed and answers **202**:
 `{action, tier, state: "proposed", change: <uuid>, expiresAt, adminUrl}`,
-where `change` is the proposal's id and `adminUrl` the page in the store's
-admin (on its API host) where a person approves it, for an AI app that
-cannot ask in the chat.
+where `change` is the proposal's id and `adminUrl` the page of the change in
+the store's admin (on its API host). The link is the plain page: the person
+signs in as usual, and decides the proposal there, in their own session. No
+route a token reaches applies, confirms or declines a proposal.
 
-### `POST /api/v1/agent/staff/proposals/<id>/confirm` (`confirmAgentStaffProposal`)
+### `GET /api/v1/agent/staff/proposals/<id>` (`getAgentStaffProposal`)
 
-The gateway calls it after the person said yes in the chat. No body. Only
-the staff member whose AI app made the proposal, through that same app (its
-OAuth client id), finds it: any other caller, and any other store, gets 404
-`unknown_proposal`. Then, in order, inside one transaction
-(`proposals.apply`, which locks the row):
-
-| Check | Answer |
-|---|---|
-| Already applied, declined or expired | 409 `proposal_applied`, `proposal_declined` or `proposal_expired` (an overdue one is marked expired here), so a client that lost an answer can tell |
-| The action no longer exists | 404 `unknown_action` |
-| A store feature it needs is off, the scope is not on the token, the role lacks a permission | as for a run: the feature's 404, 403 `scope_not_granted`, 403 `permission_denied`. Read again now (the feature check is `apply`'s own, so the admin's approval makes it too) |
-| The stored input no longer validates | 400 with `fields` |
-| What the action would overwrite is not what it was | 409 `proposal_stale`; nothing is changed and the proposal keeps waiting until it expires |
-| The service's own error | passes through unchanged; the transaction rolls back and the proposal keeps waiting |
-
-It answers 200 as a tier A run does, with `state: "applied"`. It has the
-run's throttles, and the write budget fails closed.
+How a proposal stands, so the AI app can tell the person what happened:
+`{action, tier, state, change, expiresAt, decidedAt, adminUrl}`, with `state`
+one of `proposed`, `applied`, `declined` or `expired` (a waiting proposal past
+its time is reported expired before the sweep has marked it). Read-only, with
+the read throttle. Only the staff member whose AI app made the proposal,
+through that same app (its OAuth client id), finds it: any other caller, and
+any other store, gets 404 `unknown_proposal`.
 
 The run's throttles are `StaffAgentThrottle` (`agent_staff`) and
 `StaffAgentWriteThrottle` (`agent_staff_write`), per staff member and store;
@@ -229,31 +220,36 @@ store, suspended ones included, by
 
 A tier B or C action never runs on the AI app's word. The run endpoint
 validates its input and then `proposals.propose` records an `AgentChange` in
-state `proposed`: the input as the app sent it (snake case, only the
-serializer's own fields), the ids the action declares, a digest of what
-`current_state` returned, and `expires_at`, the store setting
-`AGENT_PROPOSAL_TTL_MINUTES` after now (60 by default; at least 10, since
-claude.ai accepts an answer for four minutes and a person needs longer).
-Nothing else happens until a person decides.
+state `proposed`: the input as the serializer represents it once validated
+(snake case, so what the person reads is what will be applied, and an
+unknown key at any depth is not stored; an input field of a B or C action
+cannot be write-only, which the registry refuses), the ids the action
+declares, a digest of what `current_state` returned, and `expires_at`, the
+store setting `AGENT_PROPOSAL_TTL_MINUTES` after now (60 by default; at
+least 10, so a person has time to read it). Only a tier B or C action is ever
+proposed or applied: `propose` refuses a tier A one, and `apply` answers 404
+`unknown_action` for a stored row that names one, so a draft or a read can
+never become a proposal. Nothing else happens until the person decides.
 
-A proposal ends in one of three states, always with its `input` cleared, so
-the text an AI app wrote is kept only while someone can still read and
-decide on it:
+**The person decides in their own signed-in admin session, never through the
+AI app's token.** A proposal ends in one of three states, always with its
+`input` cleared, so the text an AI app wrote is kept only while someone can
+still read and decide on it:
 
-- **applied**, by the chat confirmation above or by **Approve** in the admin
-  list of AI changes. Both go through `proposals.apply`, which takes the
-  caller's own authorization rule: the chat reads the token's scope and the
-  role's permissions through `TenantRolePermissionBackend`, the admin
-  reads the person's own permission for the action (`has_perm`). The
-  approver, not the AI app, is who `run` is called for and who
-  `decided_by` names. The row then holds the target and the ids, as a
-  tier A change does.
-- **declined**, by **Decline** in the admin (`proposals.decline`); nothing is
-  changed.
+- **applied**, by **Approve** on the change's page in the admin
+  (`proposals.apply`). It runs `run` as the approver, who is `decided_by`,
+  after checking, inside one transaction with the row locked: the proposal is
+  still waiting and not overdue, the action exists, the store features it
+  needs are on (`proposals.features_on`, the check the catalogue uses), the
+  person holds the action's own permission (`has_perm`), the stored input
+  still validates and the state it would change is the one recorded. The row
+  then holds the target and the ids, as a tier A change does.
+- **declined**, by **Decline** on the same page (`proposals.decline`); nothing
+  is changed.
 - **expired**: when `expires_at` has passed. `expire_agent_proposals`
   (beat entry `expire-agent-proposals`, every five minutes, fanned out by
   `tenant.tasks.fanout_expire_agent_proposals`) marks them so the list
-  shows what can still be confirmed, and `apply` refuses an overdue
+  shows what can still be decided, and `apply` refuses an overdue
   proposal whether the sweep has run or not.
 
 **A value changed since is refused, never overwritten.** `current_state` is
@@ -262,9 +258,11 @@ it, and the proposal is refused (409 `proposal_stale`) when the two digests
 differ. Only the digest is kept, never the values, which may be text the
 store would not want repeated. A `current_state` must lock the rows it reads
 (`select_for_update`) so nothing changes them between the check and `run`;
-an action that only adds returns `{}`. The input is validated again at
-apply time, so a serializer changed by a deploy since refuses an old
-proposal instead of running it.
+an action that only adds returns `{}`. An action's `run` must also save with
+`update_fields`, or re-read the row under the lock, so it never writes back
+fields it read before another change: a whole-row save would put them back.
+The input is validated again at apply time, so a serializer changed by a
+deploy since refuses an old proposal instead of running it.
 
 ### The admin list of AI changes
 
@@ -272,12 +270,21 @@ proposal instead of running it.
 every change an AI app made (tier A included, as applied) and every proposal,
 read-only, filtered by state, tier, store user (`staff_id` resolved in the
 public schema), AI app (the OAuth client id; the name is the app's own
-choice) and date. On a waiting proposal its page offers **Approve**
-and **Decline** (a dialog first), to a person who holds the action's own
-permission as well as `agent.change_agentchange`; an approval that is
-refused (stale, expired, input invalid, the service's error) says why in a
-message and changes nothing. What a waiting proposal asks for is shown only to a person who holds
-the action's own permission (an admin sees that an owner-only proposal exists,
-not its value, and nobody sees it once its action has been removed). A
-proposal whose action has been removed since can only be declined. Staging's anonymiser scrubs the text of a waiting
-proposal's input (`devtools.anonymise.rules`).
+choice) and date.
+
+- **The page of a change holds Approve and Decline** (a dialog first), for a
+  person who holds `agent.change_agentchange` and the action's own permission.
+  Unfold offers a row action only without an object (`get_actions_row` takes
+  none), so a per-proposal check cannot place a button on a list row: the
+  list has none, and a person opens the change.
+- **The page never writes the row.** It offers no Save, and a posted form is
+  refused (405): a form saved while an approval runs would write back the
+  values it was opened with. Only the actions change a row, and they lock it.
+- An approval that is refused (stale, expired, input invalid, a feature off,
+  the service's error) says why in a message and changes nothing.
+- What a waiting proposal asks for is shown only to a person who holds the
+  action's own permission (an admin sees that an owner-only proposal exists,
+  not its value, and nobody sees it once its action has been removed). A
+  proposal whose action has been removed since can only be declined.
+- Staging's anonymiser empties the input of every row
+  (`devtools.anonymise.rules`).

@@ -5,9 +5,10 @@ The agent gateway lists the catalogue and offers each action as an MCP
 tool on ``/mcp/admin``, then posts a call's arguments to the action. Each
 action needs its scope granted on the consent page, the scope's
 permission and the action's own permission on the person's role, all
-read on every call. A tier B or C action is proposed, not run: a person
-confirms it in the chat (``StaffAgentProposalConfirmView``) or in the
-admin list of AI changes. Read ``docs/agent-actions.md``.
+read on every call. A tier B or C action is proposed, not run: the person
+confirms it in their own signed-in admin, on the page of the change, and
+the AI app reads how it ended (``StaffAgentProposalView``). Read
+``docs/agent-actions.md``.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from agent.actions.serializers import (
     StaffActionCatalogueSerializer,
     StaffActionProposalSerializer,
     StaffActionResultSerializer,
+    StaffProposalSerializer,
 )
 from agent.enum import Tier
 from agent.models import AgentChange
@@ -49,10 +51,6 @@ _TAGS = ["Agent staff"]
 
 SCOPE_NOT_GRANTED = "scope_not_granted"
 UNKNOWN_PROPOSAL = "unknown_proposal"
-
-
-def _features_on(action: Action) -> bool:
-    return all(features.feature_on(name) for name in action.features)
 
 
 def _role_allows(user, action: Action) -> bool:
@@ -96,20 +94,6 @@ def _admin_url(change: AgentChange) -> str:
     )
 
 
-def _result(change: AgentChange, action: Action, target) -> Response:
-    return Response(
-        StaffActionResultSerializer(
-            {
-                "action": action.name,
-                "tier": action.tier,
-                "state": change.state,
-                "change": change.pk,
-                "result": action.output_serializer(target).data,
-            }
-        ).data
-    )
-
-
 class StaffAgentActionsView(StaffAgentAPIView):
     """The actions this AI app may run for its person, now.
 
@@ -136,7 +120,7 @@ class StaffAgentActionsView(StaffAgentAPIView):
             action.name
             for action in REGISTRY
             if action.scope in granted
-            and _features_on(action)
+            and proposals.features_on(action)
             and _role_allows(request.user, action)
         }
         return Response(
@@ -160,8 +144,9 @@ class StaffAgentActionRunView(StaffAgentAPIView):
     refusals of ``_open_to``; an input the action refuses is 400 with
     ``fields``. A tier A action then applies and answers 200 with its
     result and the record of the change. A tier B or C action is only
-    proposed: 202 with the proposal, which a person confirms
-    (``StaffAgentProposalConfirmView``) or approves in the admin.
+    proposed: 202 with the proposal and ``adminUrl``, where the person
+    approves it in their own signed-in admin (``StaffAgentProposalView``
+    reads how it ended).
     """
 
     permission_classes = [IsStaffAiAccessEnabled, IsAuthenticated]
@@ -210,43 +195,43 @@ class StaffAgentActionRunView(StaffAgentAPIView):
         change, target = run_action(
             request.user, action, serializer.validated_data
         )
-        return _result(change, action, target)
+        return Response(
+            StaffActionResultSerializer(
+                {
+                    "action": action.name,
+                    "tier": action.tier,
+                    "state": change.state,
+                    "change": change.pk,
+                    "result": action.output_serializer(target).data,
+                }
+            ).data
+        )
 
 
-class StaffAgentProposalConfirmView(StaffAgentAPIView):
-    """Confirm a proposal the AI app made, for the person it acted for.
+class StaffAgentProposalView(StaffAgentAPIView):
+    """How a proposal stands: waiting, applied, declined or expired.
 
-    The gateway calls this after the person said yes in the chat. Only the
-    staff member whose AI app made the proposal, through that same app,
-    finds it (404 ``unknown_proposal`` for any other, in any store). Then,
-    inside one transaction (``agent.actions.proposals.apply``): a proposal
-    already decided or expired is 409 (``proposal_applied``,
-    ``proposal_declined``, ``proposal_expired``); the refusals of
-    ``_open_to`` are read again now, so a scope or a role lost since is
-    403; the input is validated again (400); a state that changed since
-    the proposal is 409 ``proposal_stale`` and nothing is overwritten;
-    the service's own errors pass through. It answers 200 with the result,
-    as a tier A run does.
+    Read-only. Only the staff member whose AI app made the proposal,
+    through that same app, finds it (404 ``unknown_proposal`` for any
+    other, and in any other store). A waiting proposal past its time is
+    reported expired. The AI app cannot decide it: the person does, in
+    their own signed-in admin, at ``adminUrl``.
     """
 
     permission_classes = [IsStaffAiAccessEnabled, IsAuthenticated]
-    throttle_classes = [StaffAgentThrottle, StaffAgentWriteThrottle]
 
     @extend_schema(
-        operation_id="confirmAgentStaffProposal",
-        request=None,
+        operation_id="getAgentStaffProposal",
         responses={
-            200: StaffActionResultSerializer,
-            400: ErrorResponseSerializer,
+            200: StaffProposalSerializer,
             401: ErrorResponseSerializer,
             403: ErrorResponseSerializer,
             404: ErrorResponseSerializer,
-            409: ErrorResponseSerializer,
         },
-        summary="Confirm a proposed change (store-admin agent surface)",
+        summary="How a proposed change stands (store-admin agent surface)",
         tags=_TAGS,
     )
-    def post(self, request: Request, pk: UUID) -> Response:
+    def get(self, request: Request, pk: UUID) -> Response:
         change = AgentChange.objects.filter(
             pk=pk,
             staff_id=staff_id(request.user),
@@ -256,9 +241,16 @@ class StaffAgentProposalConfirmView(StaffAgentAPIView):
             raise NotFound(
                 _("There is no such proposal."), code=UNKNOWN_PROPOSAL
             )
-        change, action, target = proposals.apply(
-            change.pk,
-            request.user,
-            authorize=lambda action: _open_to(self, request, action),
+        return Response(
+            StaffProposalSerializer(
+                {
+                    "action": change.action,
+                    "tier": change.tier,
+                    "state": proposals.effective_state(change),
+                    "change": change.pk,
+                    "expires_at": change.expires_at,
+                    "decided_at": change.decided_at,
+                    "admin_url": _admin_url(change),
+                }
+            ).data
         )
-        return _result(change, action, target)

@@ -550,24 +550,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
-  /api/v1/agent/staff/proposals/{id}/confirm:
-    post:
-      operationId: confirmAgentStaffProposal
+  /api/v1/agent/staff/proposals/{id}:
+    get:
+      operationId: getAgentStaffProposal
       description: |-
-        Confirm a proposal the AI app made, for the person it acted for.
+        How a proposal stands: waiting, applied, declined or expired.
 
-        The gateway calls this after the person said yes in the chat. Only the
-        staff member whose AI app made the proposal, through that same app,
-        finds it (404 ``unknown_proposal`` for any other, in any store). Then,
-        inside one transaction (``agent.actions.proposals.apply``): a proposal
-        already decided or expired is 409 (``proposal_applied``,
-        ``proposal_declined``, ``proposal_expired``); the refusals of
-        ``_open_to`` are read again now, so a scope or a role lost since is
-        403; the input is validated again (400); a state that changed since
-        the proposal is 409 ``proposal_stale`` and nothing is overwritten;
-        the service's own errors pass through. It answers 200 with the result,
-        as a tier A run does.
-      summary: Confirm a proposed change (store-admin agent surface)
+        Read-only. Only the staff member whose AI app made the proposal,
+        through that same app, finds it (404 ``unknown_proposal`` for any
+        other, and in any other store). A waiting proposal past its time is
+        reported expired. The AI app cannot decide it: the person does, in
+        their own signed-in admin, at ``adminUrl``.
+      summary: How a proposed change stands (store-admin agent surface)
       parameters:
       - in: path
         name: id
@@ -584,15 +578,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StaffActionResult'
-          description: ''
-        '400':
-          content:
-            application/json:
-              schema:
-                anyOf:
-                - $ref: '#/components/schemas/ApiValidationError'
-                - $ref: '#/components/schemas/ApiError'
+                $ref: '#/components/schemas/StaffProposal'
           description: ''
         '401':
           content:
@@ -607,12 +593,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: ''
-        '409':
           content:
             application/json:
               schema:
@@ -55573,16 +55553,16 @@ components:
         change:
           type: string
           format: uuid
-          description: 'The proposal''s id: what the person confirms.'
+          description: The proposal's id.
         expiresAt:
           type: string
           format: date-time
-          description: After this the proposal can no longer be confirmed.
+          description: After this the proposal can no longer be decided.
         adminUrl:
           type: string
           format: uri
-          description: Where a person approves or declines it in the store's admin,
-            for an app that cannot ask in the chat.
+          description: The page in the store's admin where the person decides it,
+            after signing in as usual.
       required:
       - action
       - adminUrl
@@ -56043,6 +56023,43 @@ components:
       - paymentFees
       - period
       - revenue
+    StaffProposal:
+      type: object
+      description: How a proposal stands, for the AI app that made it.
+      properties:
+        action:
+          type: string
+        tier:
+          $ref: '#/components/schemas/AgentActionTierEnum'
+        state:
+          $ref: '#/components/schemas/AgentChangeStateEnum'
+        change:
+          type: string
+          format: uuid
+          description: The proposal's id.
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: After this a waiting proposal can no longer be decided.
+        decidedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the person decided it, or when it expired.
+        adminUrl:
+          type: string
+          format: uri
+          description: The page in the store's admin where the person decides it,
+            after signing in as usual.
+      required:
+      - action
+      - adminUrl
+      - change
+      - decidedAt
+      - expiresAt
+      - state
+      - tier
     StaffReview:
       type: object
       properties:

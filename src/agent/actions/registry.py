@@ -166,6 +166,11 @@ def _problems(action: Action) -> Iterable[str]:
         elif audit_field.source != name:
             # The record reads the validated input by the field's name.
             yield f"audit field {name!r} reads another source"
+    for name, field in fields.items():
+        if action.tier != Tier.A and field.write_only:
+            # A proposal keeps what the serializer represents of the
+            # validated input, and a write-only field is not represented.
+            yield f"input field {name!r} is write-only"
 
 
 def holds_ids(field: serializers.Field) -> bool:

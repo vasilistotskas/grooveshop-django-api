@@ -2,22 +2,21 @@
 
 An action that changes what shoppers see (B) or reaches them (C) never
 runs on the AI app's word. ``propose`` records it as an ``AgentChange``
-in state ``proposed``, with the input as the app sent it, the digest of
-the state it would change and an expiry (the store's
-``AGENT_PROPOSAL_TTL_MINUTES``). A person then confirms it, in the chat
-(``POST /api/v1/agent/staff/proposals/<id>/confirm``) or in the admin
-list of AI changes, and ``apply`` runs the action's service; or declines
-it; or it expires. Read ``docs/agent-actions.md``.
+in state ``proposed``, with the validated input, the digest of the state
+it would change and an expiry (the store's ``AGENT_PROPOSAL_TTL_MINUTES``).
+The person then decides it in their own signed-in admin, on the page of
+the change: ``apply`` runs the action's service, ``decline`` drops it, or
+it expires. The AI app can read how it ended (``GET
+/api/v1/agent/staff/proposals/<id>``) but never decides it. Read
+``docs/agent-actions.md``.
 
-``apply`` is the one path that turns a proposal into a change, for both
-callers. Inside one transaction, with the row locked, it refuses a
-proposal that was decided or expired, asks its caller whether this person
-may apply this action (the caller's own rule: an AI app's token and role
-in the chat, the person's permission in the admin), validates the stored
-input again, compares the state the action would change with the one
-recorded (a value changed since is refused, never overwritten), and runs
-the service. A service error rolls the whole transaction back and leaves
-the proposal waiting.
+``apply`` runs inside one transaction with the row locked: it refuses a
+proposal that was decided or expired, a store feature switched off since,
+a person who does not hold the action's permission, an input that no
+longer validates and a state that changed since the proposal (a value
+changed since is refused, never overwritten), then runs the service. A
+service error rolls the whole transaction back and leaves the proposal
+waiting.
 """
 
 from __future__ import annotations
@@ -26,7 +25,6 @@ import hashlib
 import json
 import logging
 import time
-from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -37,11 +35,16 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from rest_framework import serializers, status
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import (
+    APIException,
+    NotFound,
+    PermissionDenied,
+)
+from rest_framework.utils.encoders import JSONEncoder
 
 from agent.actions.registry import REGISTRY, UNKNOWN_ACTION, Action
 from agent.actions.run import elapsed_ms, error_code, input_ids, log_fields
-from agent.enum import ChangeState
+from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
 from core import store_settings
 from tenant import features
@@ -49,9 +52,8 @@ from tenant.staff_actors import agent_client, agent_client_id
 
 logger = logging.getLogger(__name__)
 
-#: A client confirms inside its own window (claude.ai accepts an answer
-#: for four minutes), and a person reading a proposal needs more: below
-#: this a proposal could expire before anyone can answer it.
+#: A person has to be sent to the admin, sign in, read the proposal and
+#: decide it: below this a proposal could expire before anyone can.
 MIN_PROPOSAL_TTL_MINUTES = 10
 
 _NOT_OPEN: dict[str, StrOrPromise] = {
@@ -112,20 +114,28 @@ def state_digest(action: Action, user: Any, data: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+def features_on(action: Action) -> bool:
+    """Whether every store feature *action* needs is on for this store."""
+    return all(features.feature_on(name) for name in action.features)
+
+
 def propose(
     user: Any, action: Action, serializer: serializers.Serializer
 ) -> AgentChange:
     """Record *action* with the input of the valid *serializer* as a
-    proposal for *user*'s AI app, and queue nothing: a person decides it.
+    proposal for *user*'s AI app, and do nothing else: a person decides it.
 
-    The input is kept as the app sent it (snake case, only the
-    serializer's own fields), validated again when applied.
+    Only a tier B or C action is ever proposed; a tier A one (a draft, a
+    read) applies at once or answers directly. The input is stored as the
+    serializer represents it once validated, so the person sees exactly
+    what will be applied, and it is validated again when applied.
     """
+    if action.tier == Tier.A:
+        raise ValueError(f"{action.name} is tier A and is never proposed")
     started = time.monotonic()
     fields = log_fields(user, action)
-    sent = serializer.initial_data
-    raw = {name: sent[name] for name in serializer.fields if name in sent}
     validated = serializer.validated_data
+    stored = json.loads(json.dumps(serializer.data, cls=JSONEncoder))
     ttl = int(store_settings.store_setting("AGENT_PROPOSAL_TTL_MINUTES"))
     # ``current_state`` locks the rows it reads, which needs the transaction.
     with transaction.atomic():
@@ -137,7 +147,7 @@ def propose(
             agent_client=agent_client(user),
             agent_client_id=agent_client_id(user),
             input_ids=input_ids(action, validated),
-            input=raw,
+            input=stored,
             expected_state=state_digest(action, user, validated),
             expires_at=timezone.now() + timedelta(minutes=ttl),
         )
@@ -156,21 +166,16 @@ def propose(
     return change
 
 
-def apply(
-    change_id: Any,
-    user: Any,
-    *,
-    authorize: Callable[[Action], None],
-) -> tuple[AgentChange, Action, Model]:
-    """Apply the waiting proposal *change_id* for *user*; returns the
-    change, its action and the object the action changed.
+def apply(change_id: Any, user: Any) -> tuple[AgentChange, Action, Model]:
+    """Apply the waiting proposal *change_id* as *user*, the person who
+    confirms it; returns the change, its action and the object the action
+    changed.
 
-    ``authorize`` is given the proposal's action, inside the transaction,
-    and raises when *user* may not apply it. Refusals, all 409 but the
-    first: no such action (404), already decided or expired
-    (``ProposalNotOpen``; an overdue proposal is marked expired and kept
-    so), a state that moved on (``ProposalStale``), or the input no
-    longer valid (400).
+    Refusals: no such action or a tier A one (404), a store feature off
+    (the feature's 404), *user* without the action's permission (403),
+    already decided or expired (409 ``ProposalNotOpen``; an overdue
+    proposal is marked expired and kept so), a state that moved on (409
+    ``ProposalStale``), or the input no longer valid (400).
     """
     started = time.monotonic()
     expired = False
@@ -190,7 +195,7 @@ def apply(
                 _settle(change, ChangeState.EXPIRED, None)
                 expired = True
             else:
-                applied = _apply_locked(change, user, authorize)
+                applied = _apply_locked(change, user)
     except Exception as error:
         logger.warning(
             "AI app proposal %s failed",
@@ -264,6 +269,14 @@ def decline(change_id: Any, user: Any) -> AgentChange:
     return change
 
 
+def effective_state(change: AgentChange) -> str:
+    """The state a reader should see: a waiting proposal past its time is
+    expired, whether or not the sweep has marked it yet."""
+    if change.state == ChangeState.PROPOSED and _overdue(change):
+        return ChangeState.EXPIRED
+    return change.state
+
+
 def expire_due() -> int:
     """Mark every waiting proposal past its time expired, dropping its
     input; returns how many. A proposal being applied is locked by its own
@@ -303,16 +316,22 @@ def _settle(
 
 
 def _apply_locked(
-    change: AgentChange, user: Any, authorize: Callable[[Action], None]
+    change: AgentChange, user: Any
 ) -> tuple[AgentChange, Action, Model]:
     action = REGISTRY.get(change.action)
-    if action is None:
+    # A proposal is only ever B or C: a tier A action named by a stored row
+    # is not one this registry can apply.
+    if action is None or action.tier == Tier.A:
         raise NotFound(_("There is no such action."), code=UNKNOWN_ACTION)
-    # A store feature switched off since the proposal ends it, for the
-    # admin's approval as for the chat's: the feature's own 404.
-    if not all(features.feature_on(name) for name in action.features):
+    # A store feature switched off since the proposal ends it: the
+    # feature's own 404.
+    if not features_on(action):
         raise NotFound()
-    authorize(action)
+    # The person's own permission, read again inside the transaction.
+    if not user.has_perm(action.permission):
+        raise PermissionDenied(
+            _("Your role in this store does not allow this action.")
+        )
     serializer = action.input_serializer(data=change.input)
     serializer.is_valid(raise_exception=True)
     data = serializer.validated_data

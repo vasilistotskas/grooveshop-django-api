@@ -284,6 +284,54 @@ class TestList:
         assert client.post(_url("delete", waiting)).status_code == 403
 
 
+class TestThePageNeverWrites:
+    """A change is decided by its actions, which lock the row. The page of
+    a change only shows it, so a form saved after (or while) an approval
+    cannot write back what it was opened with."""
+
+    def test_the_page_offers_no_save(self, store, product):
+        waiting = _proposal(product)
+
+        body = (
+            _signed_in(_owner(store))
+            .get(_url("change", waiting))
+            .content.decode()
+        )
+
+        assert 'name="_save"' not in body
+        assert 'name="_continue"' not in body
+
+    def test_a_posted_form_is_refused_and_writes_nothing(self, store, product):
+        waiting = _proposal(product)
+
+        response = _signed_in(_owner(store)).post(
+            _url("change", waiting),
+            {"state": ChangeState.APPLIED, "_save": "Save"},
+        )
+
+        assert response.status_code == 405
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+        assert waiting.input is not None
+
+    def test_a_save_after_an_approval_cannot_revert_it(self, store, product):
+        waiting = _proposal(product)
+        client = _signed_in(_owner(store))
+        client.get(_url("change", waiting))
+        client.post(_url("approve", waiting), DIALOG)
+
+        late_save = client.post(
+            _url("change", waiting),
+            {"state": ChangeState.PROPOSED, "input": "{}", "_save": "Save"},
+        )
+
+        assert late_save.status_code == 405
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.APPLIED
+        assert waiting.input is None
+        assert _level(product) == PROPOSED_LEVEL
+
+
 class TestApprove:
     def test_it_makes_the_change_as_the_approver(self, store, product):
         waiting = _proposal(product)

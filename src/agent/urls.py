@@ -3,7 +3,7 @@ from django.urls import path
 from agent.actions.views import (
     StaffAgentActionRunView,
     StaffAgentActionsView,
-    StaffAgentProposalConfirmView,
+    StaffAgentProposalView,
 )
 from agent.staff_views import (
     StaffAgentCustomersView,
@@ -92,8 +92,8 @@ urlpatterns = [
         name="agent-staff-action-run",
     ),
     path(
-        "agent/staff/proposals/<uuid:pk>/confirm",
-        StaffAgentProposalConfirmView.as_view(),
-        name="agent-staff-proposal-confirm",
+        "agent/staff/proposals/<uuid:pk>",
+        StaffAgentProposalView.as_view(),
+        name="agent-staff-proposal",
     ),
 ]

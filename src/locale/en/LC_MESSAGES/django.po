@@ -194,6 +194,10 @@ msgstr[0] "%(count)d periodic task switched on."
 msgstr[1] "%(count)d periodic tasks switched on."
 
 #, python-format
+msgid "%(count)d posts have no author or no category and were left as drafts. Open each one and set them first."
+msgstr "%(count)d posts have no author or no category and were left as drafts. Open each one and set them first."
+
+#, python-format
 msgid "%(count)d posts were successfully marked as featured."
 msgstr "%(count)d posts were successfully marked as featured."
 
@@ -901,6 +905,12 @@ msgstr "A pickup-point rate belongs to the zone that covers the whole country: a
 
 msgid "A plan does not switch any feature on or off by itself: the loyalty and blog toggles are separate per-store flags, also platform-controlled. Changing a plan changes the label and nothing else."
 msgstr "A plan does not switch any feature on or off by itself: the loyalty and blog toggles are separate per-store flags, also platform-controlled. Changing a plan changes the label and nothing else."
+
+msgid "A post needs a category before it is published."
+msgstr "A post needs a category before it is published."
+
+msgid "A post needs an author before it is published."
+msgstr "A post needs an author before it is published."
 
 msgid "A post with this slug already exists."
 msgstr "A post with this slug already exists."

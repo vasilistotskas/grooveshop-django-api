@@ -199,6 +199,10 @@ msgstr[0] "Ενεργοποιήθηκε %(count)d περιοδική εργασ�
 msgstr[1] "Ενεργοποιήθηκαν %(count)d περιοδικές εργασίες."
 
 #, python-format
+msgid "%(count)d posts have no author or no category and were left as drafts. Open each one and set them first."
+msgstr "%(count)d άρθρα δεν έχουν συγγραφέα ή κατηγορία και έμειναν πρόχειρα. Ανοίξτε το καθένα και ορίστε τα πρώτα."
+
+#, python-format
 msgid "%(count)d posts were successfully marked as featured."
 msgstr "%(count)d άρθρα επισημάνθηκαν επιτυχώς ως προτεινόμενα."
 
@@ -906,6 +910,12 @@ msgstr "Μια τιμή για σημείο παραλαβής ανήκει στ
 
 msgid "A plan does not switch any feature on or off by itself: the loyalty and blog toggles are separate per-store flags, also platform-controlled. Changing a plan changes the label and nothing else."
 msgstr "Το πλάνο δεν ενεργοποιεί ούτε απενεργοποιεί καμία λειτουργία από μόνο του: οι διακόπτες loyalty και blog είναι ξεχωριστά flags ανά κατάστημα, επίσης ελεγχόμενα από την πλατφόρμα. Η αλλαγή πλάνου αλλάζει την ετικέτα και τίποτα άλλο."
+
+msgid "A post needs a category before it is published."
+msgstr "Ένα άρθρο χρειάζεται κατηγορία για να δημοσιευτεί."
+
+msgid "A post needs an author before it is published."
+msgstr "Ένα άρθρο χρειάζεται συγγραφέα για να δημοσιευτεί."
 
 msgid "A post with this slug already exists."
 msgstr "Υπάρχει ήδη άρθρο με αυτό το slug."

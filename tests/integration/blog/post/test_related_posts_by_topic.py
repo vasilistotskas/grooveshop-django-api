@@ -16,7 +16,7 @@ from rest_framework.test import APIClient
 
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
-from blog.models.post import BlogPostTranslation
+from blog.models.post import BlogPost, BlogPostTranslation
 from blog.strategies.shared_terms_related_posts_strategy import (
     SharedTermsRelatedPostsStrategy,
     ranked_by_shared_terms,
@@ -108,7 +108,11 @@ def test_inflected_and_accented_forms_are_one_word():
 
 
 def test_a_post_without_a_category_has_no_topic_neighbours():
-    post = post_in(None, "Οπτική ίνα")
+    """A category is deleted from under a live post: it cannot be published
+    without one, but it can lose it."""
+    post = post_in(BlogCategoryFactory(), "Οπτική ίνα")
+    BlogPost.objects.filter(pk=post.pk).update(category=None)
+    post.refresh_from_db()
 
     assert SharedTermsRelatedPostsStrategy().related_ids(post, 8) == []
 

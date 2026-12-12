@@ -1,4 +1,5 @@
 from django.contrib.postgres.indexes import BTreeIndex
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Count
 from django.utils.translation import gettext
@@ -122,7 +123,46 @@ class BlogPost(
             "author": author_name,
         }
 
+    def refuse_publication_without_author_or_category(self) -> None:
+        """A post goes live (or is scheduled) only with an author and a
+        category: the storefront parses both as required on every post it
+        lists, so one without either answers a 422 on the blog.
+
+        Every publication saves the post (the admin form, the bulk action,
+        the staff API, an AI app's draft later published), so this is the
+        one place all of them go through. A post that is live already may
+        be saved again whatever it lacks (a like, an edit that keeps it
+        live), or a deleted author would freeze it.
+        """
+        if not self.is_published:
+            return
+        missing = {
+            field: ValidationError(message, code=f"{field}_required")
+            for field, message, value in (
+                (
+                    "author",
+                    _("A post needs an author before it is published."),
+                    self.author_id,
+                ),
+                (
+                    "category",
+                    _("A post needs a category before it is published."),
+                    self.category_id,
+                ),
+            )
+            if value is None
+        }
+        if not missing:
+            return
+        if (
+            not self._state.adding
+            and BlogPost.objects.filter(pk=self.pk, is_published=True).exists()
+        ):
+            return
+        raise ValidationError(missing)
+
     def save(self, *args, **kwargs):
+        self.refuse_publication_without_author_or_category()
         if not self.slug:
             config = SlugifyConfig(
                 instance=self,

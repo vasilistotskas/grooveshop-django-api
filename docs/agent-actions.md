@@ -101,8 +101,14 @@ call the builder's own staff routes.
   (owner's decision, 12 Dec 2026).
 - **No author.** `BlogAuthor` belongs to a store account and an AI app acts
   for a platform identity, so a draft has no author, and neither category nor
-  tags are required: a person completes them in the admin before publishing
-  (the admin form requires an author and a category).
+  tags are required. Nothing publishes such a draft: `BlogPost.save` refuses
+  `is_published` without an author and a category
+  (`refuse_publication_without_author_or_category`; the storefront parses both
+  as required on every post, so a post without either answered a 422 for the
+  blog). Every publication goes through that save: the admin form (its fields
+  are required), the bulk action (leaves incomplete drafts as drafts and says
+  so), the staff API (a 400 with `fields`) and scheduling. A post already live
+  may still be saved whatever it lacks, so a deleted author freezes nothing.
 - Body HTML goes through the same `RichTextField` policy as the admin: markup
   it would drop is refused (400), never silently lost.
 - The `AgentChange` record keeps `category`, `tags`, `cover` and, for an

@@ -181,6 +181,7 @@ _shared_i18n_patterns = [
     path("rosetta/", include("rosetta.urls")),
     path("api/v1/", include("country.urls")),
     path("api/v1/", include("region.urls")),
+    path("api/v1/", include("releases.urls")),
     path("api/v1/", include("tenant.urls")),
     path("api/v1/health", health_check, name="api-health"),
     path("api/v1/health/live", health_live, name="api-health-live"),

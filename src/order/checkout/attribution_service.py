@@ -8,6 +8,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from django.conf import settings
+
 from cart.models import Cart, CartAttribution
 from order.checkout.attribution import (
     AttributionInput,
@@ -42,7 +44,8 @@ class OrderAttributionService:
             payload,
             user_agent=request.headers.get("User-Agent", ""),
             from_agent_gateway=is_internal_caller(
-                request.headers.get("X-Internal-Gateway", "")
+                request.headers.get("X-Internal-Gateway", ""),
+                secret=settings.AGENT_GATEWAY_INTERNAL_SECRET,
             ),
         )
 

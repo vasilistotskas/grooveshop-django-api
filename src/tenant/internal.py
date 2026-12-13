@@ -1,38 +1,44 @@
 """Internal-service surface: shared helpers + host-agnostic middleware.
 
-Cluster-internal consumers (the media-stream service) dial
-``backend-service`` directly — a Host no ``TenantDomain`` row can
-match, so ``TenantMainMiddleware`` would 404 the request before any
-view runs. ``InternalDomainsMiddleware`` answers the internal domains
-feed BEFORE tenant resolution (same placement rationale as
-``HealthProbeMiddleware``): the endpoint is internal-token
-authenticated and reads only SHARED tables, so the request host is
-irrelevant to it. The DRF view in ``src/tenant/views.py`` shares the same
-helpers and keeps serving host-routed callers (and the test client).
+Cluster-internal consumers (the media-stream service, the deployment
+recorder) dial ``backend-service`` directly — a Host no ``TenantDomain``
+row can match, so ``TenantMainMiddleware`` would 404 the request before
+any view runs. ``InternalRoutesMiddleware`` answers the internal route
+table BEFORE tenant resolution (same placement rationale as
+``HealthProbeMiddleware``): every route in the table is internal-token
+authenticated and reads or writes only SHARED tables, so the request host
+is irrelevant to it. The DRF views in ``src/tenant/views.py`` and
+``src/releases/views.py`` share the same helpers and keep serving
+host-routed callers (and the test client).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from secrets import compare_digest
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.http import JsonResponse
-from django_tenants.utils import get_public_schema_name
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django_tenants.utils import get_public_schema_name, schema_context
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import BasePermission
 
 from tenant.models import Tenant, TenantDomain
+lazy from releases.sync import (
+    INTERNAL_RELEASES_SYNC_PATH,
+    handle_sync_request,
+)
 
 INTERNAL_DOMAINS_PATH = "/api/v1/tenant/internal/domains"
 
 
-def is_internal_caller(token: str) -> bool:
-    """Constant-time check of the internal-services token (the same
-    secret the agent gateway presents on tenant resolve)."""
-    secret = settings.AGENT_GATEWAY_INTERNAL_SECRET
+def is_internal_caller(token: str, *, secret: str) -> bool:
+    """Constant-time check of an inbound internal-service token against
+    ``secret`` (empty secret always refuses)."""
     # Compare BYTES, not str: `compare_digest` raises TypeError on a
     # str containing a non-ASCII character, and Django decodes header
     # bytes with latin-1 — so any byte >= 0x80 in the header turned a
@@ -59,7 +65,10 @@ class InternalTokenAuthentication(BaseAuthentication):
     """
 
     def authenticate(self, request):
-        if is_internal_caller(request.headers.get("X-Internal-Token", "")):
+        if is_internal_caller(
+            request.headers.get("X-Internal-Token", ""),
+            secret=settings.AGENT_GATEWAY_INTERNAL_SECRET,
+        ):
             return AnonymousUser(), INTERNAL_CALLER
         return None
 
@@ -128,8 +137,37 @@ def build_domains_payload() -> dict:
     return {"domains": sorted(domains), "suspendedSchemas": sorted(suspended)}
 
 
-class InternalDomainsMiddleware:
-    """Serve the internal domains feed host-agnostically.
+def _handle_domains(_request: HttpRequest) -> HttpResponse:
+    return JsonResponse(build_domains_payload())
+
+
+@dataclass(frozen=True)
+class _InternalRoute:
+    method: str
+    path: str
+    secret_setting: str
+    handler: Callable[[HttpRequest], HttpResponse]
+
+
+def _internal_routes() -> tuple[_InternalRoute, ...]:
+    return (
+        _InternalRoute(
+            method="GET",
+            path=INTERNAL_DOMAINS_PATH,
+            secret_setting="AGENT_GATEWAY_INTERNAL_SECRET",
+            handler=_handle_domains,
+        ),
+        _InternalRoute(
+            method="PUT",
+            path=INTERNAL_RELEASES_SYNC_PATH,
+            secret_setting="RELEASES_SYNC_SECRET",
+            handler=handle_sync_request,
+        ),
+    )
+
+
+class InternalRoutesMiddleware:
+    """Serve internal-token-gated routes host-agnostically.
 
     MIDDLEWARE placement: after ``HealthProbeMiddleware``, BEFORE
     ``TenantMainMiddleware``.
@@ -138,13 +176,17 @@ class InternalDomainsMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
 
-    def __call__(self, request):
-        if request.method == "GET" and request.path == INTERNAL_DOMAINS_PATH:
-            token = request.headers.get("X-Internal-Token", "")
-            if not is_internal_caller(token):
-                # Same posture as the DRF view: existence not advertised.
-                return JsonResponse(
-                    {"detail": "Not found.", "code": "not_found"}, status=404
-                )
-            return JsonResponse(build_domains_payload())
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        for route in _internal_routes():
+            if request.method == route.method and request.path == route.path:
+                token = request.headers.get("X-Internal-Token", "")
+                secret = getattr(settings, route.secret_setting, "")
+                if not is_internal_caller(token, secret=secret):
+                    # Same posture as the DRF views: existence not advertised.
+                    return JsonResponse(
+                        {"detail": "Not found.", "code": "not_found"},
+                        status=404,
+                    )
+                with schema_context(get_public_schema_name()):
+                    return route.handler(request)
         return self.get_response(request)

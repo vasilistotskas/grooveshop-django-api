@@ -114,6 +114,10 @@ OUTSIDE_THE_SCHEMA = {
         "gated by the internal token and read only by the media service "
         "(`extend_schema(exclude=True)`)"
     ),
+    "/api/v1/internal/releases/sync": (
+        "gated by the releases sync secret and called only by the deployment "
+        "recorder (`extend_schema(exclude=True)`)"
+    ),
 }
 
 _PARAMETER = re.compile(r"\{[^}]+\}")

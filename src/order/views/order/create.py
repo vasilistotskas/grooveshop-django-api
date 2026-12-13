@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
@@ -108,7 +109,8 @@ class OrderCreateMixin:
             # (an active carrier, a country, a region), so any check could
             # refuse the repeat of an order that exists.
             from_gateway = is_internal_caller(
-                request.headers.get("X-Internal-Gateway", "")
+                request.headers.get("X-Internal-Gateway", ""),
+                secret=settings.AGENT_GATEWAY_INTERNAL_SECRET,
             )
             if not from_gateway:
                 self._refuse_agent_checkout(request)

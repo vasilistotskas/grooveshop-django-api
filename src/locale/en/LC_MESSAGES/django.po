@@ -1704,6 +1704,9 @@ msgstr "Agent Commerce"
 msgid "Agent Commerce Enabled"
 msgstr "Agent Commerce Enabled"
 
+msgid "Agent Gateway"
+msgstr "Agent Gateway"
+
 msgid "Agent Hosted Payment Selection"
 msgstr "Agent Hosted Payment Selection"
 
@@ -2085,6 +2088,9 @@ msgstr "Attribute value does not exist."
 msgid "Attributes"
 msgstr "Attributes"
 
+msgid "Audience"
+msgstr "Audience"
+
 msgid "Audit & Logs"
 msgstr "Audit & Logs"
 
@@ -2236,6 +2242,9 @@ msgstr "Back to product"
 
 msgid "Back to the default text."
 msgstr "Back to the default text."
+
+msgid "Backend"
+msgstr "Backend"
 
 msgid "Background Image"
 msgstr "Background Image"
@@ -4666,6 +4675,9 @@ msgstr "Document number"
 msgid "Document version"
 msgstr "Document version"
 
+msgid "Documentation"
+msgstr "Documentation"
+
 msgid "Documents"
 msgstr "Documents"
 
@@ -5108,6 +5120,15 @@ msgid "Entries older than %(days)d day are deleted automatically every night, to
 msgid_plural "Entries older than %(days)d days are deleted automatically every night, together with any attached files. Change the period with the CONTACT_RETENTION_DAYS setting."
 msgstr[0] "Entries older than %(days)d day are deleted automatically every night, together with any attached files. Change the period with the CONTACT_RETENTION_DAYS setting."
 msgstr[1] "Entries older than %(days)d days are deleted automatically every night, together with any attached files. Change the period with the CONTACT_RETENTION_DAYS setting."
+
+msgid "Entries published after this timestamp count as unread for this user."
+msgstr "Entries published after this timestamp count as unread for this user."
+
+msgid "Entry ID"
+msgstr "Entry ID"
+
+msgid "Environment"
+msgstr "Environment"
 
 msgid "Error"
 msgstr "Error"
@@ -6654,6 +6675,9 @@ msgstr "Fix in settings"
 msgid "Fix the cause in the storefront editor and schedule the publish again, or publish it now."
 msgstr "Fix the cause in the storefront editor and schedule the publish again, or publish it now."
 
+msgid "Fixed"
+msgstr "Fixed"
+
 msgid "Fixed NET (VAT-exclusive) price for this group. Wins over the group's discount percent."
 msgstr "Fixed NET (VAT-exclusive) price for this group. Wins over the group's discount percent."
 
@@ -7433,6 +7457,9 @@ msgstr "Guest orders can only be accessed via UUID."
 msgid "Guest: %(session)s…"
 msgstr "Guest: %(session)s…"
 
+msgid "Guide"
+msgstr "Guide"
+
 msgid "HERE'S WHAT YOU MIGHT HAVE MISSED:"
 msgstr "HERE'S WHAT YOU MIGHT HAVE MISSED:"
 
@@ -7867,6 +7894,9 @@ msgstr "Imported: {created} created, {updated} updated."
 
 msgid "Impression"
 msgstr "Impression"
+
+msgid "Improved"
+msgstr "Improved"
 
 #, python-format
 msgid "In case you forgot, your username is %(username)s."
@@ -8598,6 +8628,9 @@ msgstr "Live"
 msgid "Live Mode"
 msgstr "Live Mode"
 
+msgid "Live Since"
+msgstr "Live Since"
+
 msgid "Live key counts are unavailable — the cache backend did not answer. The figures below are not reliable; see the application log for the error."
 msgstr "Live key counts are unavailable — the cache backend did not answer. The figures below are not reliable; see the application log for the error."
 
@@ -9013,6 +9046,9 @@ msgstr "Media"
 
 msgid "Media & Sync"
 msgstr "Media & Sync"
+
+msgid "Media Stream"
+msgstr "Media Stream"
 
 msgid "Media asset"
 msgstr "Media asset"
@@ -12633,6 +12669,9 @@ msgstr "Remove the applied coupon code from the cart"
 msgid "Remove this store's wording and go back to the default?"
 msgstr "Remove this store's wording and go back to the default?"
 
+msgid "Removed"
+msgstr "Removed"
+
 msgid "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
 msgstr "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
 
@@ -13666,6 +13705,9 @@ msgstr "Series and number of that credit invoice."
 
 msgid "Series and number of the invoice issued in timologio."
 msgstr "Series and number of the invoice issued in timologio."
+
+msgid "Service"
+msgstr "Service"
 
 msgid "Service unavailable"
 msgstr "Service unavailable"
@@ -17739,6 +17781,15 @@ msgstr "What the voucher is (made in the ACS portal, handled at an ACS store, ..
 msgid "What to do"
 msgstr "What to do"
 
+msgid "What's New Entries"
+msgstr "What's New Entries"
+
+msgid "What's New Entry"
+msgstr "What's New Entry"
+
+msgid "What's New Seen At"
+msgstr "What's New Seen At"
+
 msgid "What's Next?"
 msgstr "What's Next?"
 
@@ -18011,6 +18062,9 @@ msgstr "Wishlist"
 
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
+
+msgid "Withdrawn At"
+msgstr "Withdrawn At"
 
 msgid "Without a category"
 msgstr "Without a category"

@@ -1709,6 +1709,9 @@ msgstr "Εμπόριο μέσω πρακτόρων AI"
 msgid "Agent Commerce Enabled"
 msgstr "Ενεργοποιημένο Εμπόριο AI Πρακτόρων"
 
+msgid "Agent Gateway"
+msgstr "Agent Gateway"
+
 msgid "Agent Hosted Payment Selection"
 msgstr "Επιλογή Hosted Πληρωμής από AI Πράκτορα"
 
@@ -2090,6 +2093,9 @@ msgstr "Δεν υπάρχει η τιμή ιδιότητας."
 msgid "Attributes"
 msgstr "Χαρακτηριστικά"
 
+msgid "Audience"
+msgstr "Κοινό"
+
 msgid "Audit & Logs"
 msgstr "Καταχωρήσεις & Logs"
 
@@ -2241,6 +2247,9 @@ msgstr "Επιστροφή στο προϊόν"
 
 msgid "Back to the default text."
 msgstr "Το κείμενο επανήλθε στο αρχικό."
+
+msgid "Backend"
+msgstr "Backend"
 
 msgid "Background Image"
 msgstr "Εικόνα φόντου"
@@ -4671,6 +4680,9 @@ msgstr "Αριθμός παραστατικού"
 msgid "Document version"
 msgstr "Έκδοση εγγράφου"
 
+msgid "Documentation"
+msgstr "Τεκμηρίωση"
+
 msgid "Documents"
 msgstr "Έγγραφα"
 
@@ -5113,6 +5125,15 @@ msgid "Entries older than %(days)d day are deleted automatically every night, to
 msgid_plural "Entries older than %(days)d days are deleted automatically every night, together with any attached files. Change the period with the CONTACT_RETENTION_DAYS setting."
 msgstr[0] "Οι εγγραφές παλαιότερες από %(days)d ημέρα διαγράφονται αυτόματα κάθε νύχτα, μαζί με τυχόν συνημμένα αρχεία. Αλλάξτε την περίοδο από τη ρύθμιση CONTACT_RETENTION_DAYS."
 msgstr[1] "Οι εγγραφές παλαιότερες από %(days)d ημέρες διαγράφονται αυτόματα κάθε νύχτα, μαζί με τυχόν συνημμένα αρχεία. Αλλάξτε την περίοδο από τη ρύθμιση CONTACT_RETENTION_DAYS."
+
+msgid "Entries published after this timestamp count as unread for this user."
+msgstr "Οι καταχωρήσεις που δημοσιεύτηκαν μετά από αυτή τη χρονική στιγμή μετρούν ως μη αναγνωσμένες για αυτόν τον χρήστη."
+
+msgid "Entry ID"
+msgstr "Αναγνωριστικό καταχώρησης"
+
+msgid "Environment"
+msgstr "Περιβάλλον"
 
 msgid "Error"
 msgstr "Σφάλμα"
@@ -6659,6 +6680,9 @@ msgstr "Διόρθωση στις ρυθμίσεις"
 msgid "Fix the cause in the storefront editor and schedule the publish again, or publish it now."
 msgstr "Διόρθωσε την αιτία στον επεξεργαστή του καταστήματος και προγραμμάτισε ξανά τη δημοσίευση, ή δημοσίευσέ την τώρα."
 
+msgid "Fixed"
+msgstr "Διορθώθηκε"
+
 msgid "Fixed NET (VAT-exclusive) price for this group. Wins over the group's discount percent."
 msgstr "Σταθερή καθαρή (προ ΦΠΑ) τιμή για αυτή την ομάδα. Υπερισχύει του ποσοστού έκπτωσης της ομάδας."
 
@@ -7440,6 +7464,9 @@ msgstr "Οι παραγγελίες επισκεπτών είναι προσβά
 msgid "Guest: %(session)s…"
 msgstr "Επισκέπτης: %(session)s…"
 
+msgid "Guide"
+msgstr "Οδηγός"
+
 msgid "HERE'S WHAT YOU MIGHT HAVE MISSED:"
 msgstr "ΔΕΙΤΕ ΤΙ ΜΠΟΡΕΙ ΝΑ ΧΑΣΑΤΕ:"
 
@@ -7874,6 +7901,9 @@ msgstr "Εισαγωγή: {created} δημιουργήθηκαν, {updated} εν
 
 msgid "Impression"
 msgstr "Προβολή"
+
+msgid "Improved"
+msgstr "Βελτιώθηκε"
 
 #, python-format
 msgid "In case you forgot, your username is %(username)s."
@@ -8606,6 +8636,9 @@ msgstr "Live"
 msgid "Live Mode"
 msgstr "Live mode"
 
+msgid "Live Since"
+msgstr "Ενεργό από"
+
 msgid "Live key counts are unavailable — the cache backend did not answer. The figures below are not reliable; see the application log for the error."
 msgstr "Οι τρέχουσες μετρήσεις κλειδιών δεν είναι διαθέσιμες — το backend της cache δεν απάντησε. Τα παρακάτω νούμερα δεν είναι αξιόπιστα· δείτε το αρχείο καταγραφής της εφαρμογής για το σφάλμα."
 
@@ -9021,6 +9054,9 @@ msgstr "Πολυμέσα"
 
 msgid "Media & Sync"
 msgstr "Πολυμέσα & Συγχρονισμός"
+
+msgid "Media Stream"
+msgstr "Media Stream"
 
 msgid "Media asset"
 msgstr "Αρχείο πολυμέσων"
@@ -12640,6 +12676,9 @@ msgstr "Αφαίρεση του εφαρμοσμένου κωδικού κουπ
 msgid "Remove this store's wording and go back to the default?"
 msgstr "Να αφαιρεθεί η διατύπωση του καταστήματος και να επανέλθει το αρχικό κείμενο;"
 
+msgid "Removed"
+msgstr "Αφαιρέθηκε"
+
 msgid "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
 msgstr "Η αφαίρεση μιας διεύθυνσης από εδώ επιτρέπει στο κατάστημα να της γράφει ξανά. Το Resend κρατά τη δική του λίστα αποκλεισμών για ολόκληρη την ομάδα και τίποτα εδώ δεν την αλλάζει: αν η διεύθυνση υπάρχει σε αυτήν, αφαιρέστε την και από τον πίνακα του Resend (Emails, Suppressions), αλλιώς τα email προς αυτήν θα συνεχίσουν να απορρίπτονται."
 
@@ -13672,6 +13711,9 @@ msgstr "Σειρά και αριθμός αυτού του πιστωτικού 
 
 msgid "Series and number of the invoice issued in timologio."
 msgstr "Σειρά και αριθμός του τιμολογίου που εκδόθηκε στο timologio."
+
+msgid "Service"
+msgstr "Υπηρεσία"
 
 msgid "Service unavailable"
 msgstr "Υπηρεσία μη διαθέσιμη"
@@ -17741,6 +17783,15 @@ msgstr "Τι είναι το voucher (δημιουργήθηκε στην πύλ
 msgid "What to do"
 msgstr "Τι να κάνετε"
 
+msgid "What's New Entries"
+msgstr "Καταχωρήσεις «Τι νέο υπάρχει»"
+
+msgid "What's New Entry"
+msgstr "Καταχώρηση «Τι νέο υπάρχει»"
+
+msgid "What's New Seen At"
+msgstr "Τελευταία προβολή «Τι νέο υπάρχει»"
+
 msgid "What's Next?"
 msgstr "Τι Ακολουθεί;"
 
@@ -18013,6 +18064,9 @@ msgstr "Λίστα επιθυμιών"
 
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "Με το ``reauthentication_required``: οι τρόποι με τους οποίους αυτός ο πελάτης μπορεί να επιβεβαιώσει ότι είναι ο ίδιος, στη συνεδρία allauth που ορίζει το αίτημα (``X-Session-Token``)."
+
+msgid "Withdrawn At"
+msgstr "Αποσύρθηκε στις"
 
 msgid "Without a category"
 msgstr "Χωρίς κατηγορία"

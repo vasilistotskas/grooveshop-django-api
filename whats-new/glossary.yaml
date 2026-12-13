@@ -1,0 +1,14 @@
+# Canonical en -> el terminology for What's New entries.
+# storefront #632 fills the rest of the terms; the entry check (django #1033)
+# enforces that every entry whose English text uses a term here uses its
+# approved Greek form in the Greek text.
+
+- en: Page Builder
+  el: Page Builder
+  note: Stays in English (owner decision).
+- en: Alert
+  el: Alert
+  note: Stays in English (owner decision).
+- en: Avatar
+  el: Εικόνα προφίλ
+  note: Matches the Greek UI label.

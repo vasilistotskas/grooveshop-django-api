@@ -511,6 +511,12 @@ NOT_PERSONAL: dict[str, str] = {
         "scheduler.PeriodicTask",
     ),
     **_exempt(
+        "platform release notes and What's New entries, no customer data",
+        "releases.Release",
+        "releases.WhatsNewEntry",
+        "releases.WhatsNewEntryTranslation",
+    ),
+    **_exempt(
         "how far a periodic sweep has got: a store name and a date",
         "core.SweepCursor",
     ),

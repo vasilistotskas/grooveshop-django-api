@@ -424,3 +424,9 @@ STAFF_AGENT_WAITING_PROPOSALS_LIMIT = int(
 STAFF_AGENT_REPORT_DEFAULT_DAYS = int(
     getenv("STAFF_AGENT_REPORT_DEFAULT_DAYS", "30")
 )
+
+# ---------- Releases / What's New (releases/) ---------------------------
+# Shared secret presented by the deployment-recorder job as
+# ``X-Internal-Token`` on ``PUT /api/v1/internal/releases/sync``
+# (``releases.sync``). Empty disables the endpoint (answers 404).
+RELEASES_SYNC_SECRET = getenv("RELEASES_SYNC_SECRET", "")

@@ -7,6 +7,8 @@ from django.contrib.auth.models import (
 )
 from django.contrib.postgres.indexes import BTreeIndex, GinIndex
 from django.db import models
+from django.db.models.functions import Now
+from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
@@ -185,6 +187,15 @@ class UserAccount(
         max_length=10,
         default=settings.LANGUAGE_CODE,
         help_text=_("Preferred language for emails and UI messages."),
+    )
+    whats_new_seen_at = models.DateTimeField(
+        _("What's New Seen At"),
+        default=timezone.now,
+        db_default=Now(),
+        help_text=_(
+            "Entries published after this timestamp count as unread for "
+            "this user."
+        ),
     )
 
     objects: UserAccountManager = UserAccountManager()

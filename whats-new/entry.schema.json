@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "area": {
+      "enum": [
+        "sales",
+        "catalog",
+        "customers",
+        "marketing",
+        "content",
+        "shipping",
+        "settings",
+        "platform"
+      ],
+      "type": "string"
+    },
+    "audience": {
+      "enum": [
+        "staff",
+        "admin",
+        "owner",
+        "platform"
+      ],
+      "type": "string"
+    },
+    "el": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "maxLength": 280,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "body",
+        "title"
+      ],
+      "type": "object"
+    },
+    "en": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "maxLength": 280,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "body",
+        "title"
+      ],
+      "type": "object"
+    },
+    "feature": {
+      "enum": [
+        "account_reviews",
+        "b2b_invoicing",
+        "blog",
+        "blog_comments",
+        "cart",
+        "catalogue",
+        "chat_widget",
+        "contact_attachments",
+        "customer_accounts",
+        "favourites",
+        "feedback",
+        "gift_cards",
+        "loyalty",
+        "newsletter",
+        "price_history",
+        "product_alerts",
+        "product_reviews",
+        "product_suggestions",
+        "promotions",
+        "staff_ai_access",
+        "wholesale",
+        null
+      ],
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "guide": {
+      "maxLength": 255,
+      "pattern": "^$|^/admin/[a-z0-9/_-]+$",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "new",
+        "improved",
+        "fixed",
+        "removed"
+      ],
+      "type": "string"
+    },
+    "requires": {
+      "items": {
+        "pattern": "^[a-z0-9-]+#[1-9][0-9]*$",
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "area",
+    "audience",
+    "el",
+    "en",
+    "feature",
+    "kind"
+  ],
+  "title": "GrooveShop What's New entry",
+  "type": "object"
+}

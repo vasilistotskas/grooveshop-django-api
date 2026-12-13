@@ -4,6 +4,7 @@ force, resolved before the order is placed and stored on it.
 
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from core.utils.i18n import active_language_code
@@ -71,7 +72,10 @@ class OrderLegalAcceptanceService:
         checkouts link the documents for the agent to present. Every
         other caller is the storefront's checkout consent.
         """
-        if is_internal_caller(request.headers.get("X-Internal-Gateway", "")):
+        if is_internal_caller(
+            request.headers.get("X-Internal-Gateway", ""),
+            secret=settings.AGENT_GATEWAY_INTERNAL_SECRET,
+        ):
             return LegalAcceptanceSource.AGENT_CHECKOUT
         return LegalAcceptanceSource.CHECKOUT_CONSENT
 

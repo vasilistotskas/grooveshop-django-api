@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connection, transaction
 from django.db.models import Prefetch
@@ -130,7 +131,10 @@ def tenant_resolve(request: Request) -> Response:
     # HTTP layer has to know that too: the body varies on the token
     # header, so a shared cache must key on it and never store the
     # secret-bearing variant.
-    is_gateway = is_internal_caller(request.headers.get("X-Internal-Token", ""))
+    is_gateway = is_internal_caller(
+        request.headers.get("X-Internal-Token", ""),
+        secret=settings.AGENT_GATEWAY_INTERNAL_SECRET,
+    )
     if is_gateway:
         data = {
             **data,

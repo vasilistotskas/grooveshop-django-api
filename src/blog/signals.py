@@ -3,7 +3,6 @@ import logging
 from django.conf import settings
 from django.db.models.signals import m2m_changed, post_save, pre_delete
 from django.dispatch import receiver
-from django.utils import timezone
 
 from blog.models import BlogAuthor, BlogCategory, BlogComment
 from blog.models.post import BlogPost, BlogPostTranslation
@@ -68,42 +67,45 @@ def _reindex_translations(post: BlogPost) -> None:
         )
 
 
+def _return_to_draft(posts) -> None:
+    """Send every published post of *posts*, live or scheduled, back to
+    draft, keeping its ``published_at`` date.
+
+    A post is published only with an author and a category
+    (``BlogPost.refuse_publication_without_author_or_category``), and
+    ``BlogPost.author`` and ``BlogPost.category`` are ``SET_NULL``: left
+    published, a live post would answer the storefront without one (its
+    schema requires both, so the blog answers 422) and a scheduled one
+    would go live without one at its date. Each post is saved, not
+    updated in bulk, so a live one leaves search and the caches and is
+    announced as gone, as any unpublished post is.
+    """
+    for post in posts.filter(is_published=True):
+        post.is_published = False
+        post.save(update_fields=["is_published", "updated_at"])
+
+
 @receiver(
     pre_delete,
     sender=BlogAuthor,
-    dispatch_uid="blog.unschedule_posts_on_author_delete",
+    dispatch_uid="blog.unpublish_posts_on_author_delete",
 )
-def unschedule_posts_on_author_delete(sender, instance, **kwargs):
-    """Return scheduled posts of a deleted author to drafts, keeping their
-    ``published_at`` date.
-
-    ``BlogPost.author`` is ``SET_NULL`` and ``BlogPost.objects.published()``
-    does not check it, so a scheduled post would otherwise go live without an
-    author at its date. Live posts stay untouched. A queryset ``.update()`` is
-    enough: a scheduled post is not in Meilisearch (``meili_filter`` indexes
-    live posts only) or IndexNow, and deleting the author already invalidates
-    the blog cache surface.
-    """
-    BlogPost.objects.scheduled().filter(author=instance).update(
-        is_published=False, updated_at=timezone.now()
-    )
+def unpublish_posts_on_author_delete(sender, instance, **kwargs):
+    """A deleted author's published posts return to draft
+    (``_return_to_draft``)."""
+    _return_to_draft(BlogPost.objects.filter(author=instance))
 
 
 @receiver(
     pre_delete,
     sender=BlogCategory,
-    dispatch_uid="blog.unschedule_posts_on_category_delete",
+    dispatch_uid="blog.unpublish_posts_on_category_delete",
 )
-def unschedule_posts_on_category_delete(sender, instance, **kwargs):
-    """Return scheduled posts of a deleted category to drafts, keeping their
-    ``published_at`` date.
-
-    Same invariant as ``unschedule_posts_on_author_delete`` for
-    ``BlogPost.category`` (also ``SET_NULL``).
-    """
-    BlogPost.objects.scheduled().filter(category=instance).update(
-        is_published=False, updated_at=timezone.now()
-    )
+def unpublish_posts_on_category_delete(sender, instance, **kwargs):
+    """A deleted category's published posts return to draft
+    (``_return_to_draft``). A category deleted with its parent
+    (``parent`` is ``CASCADE``) gets its own ``pre_delete``."""
+    _return_to_draft(BlogPost.objects.filter(category=instance))
 
 
 @receiver(

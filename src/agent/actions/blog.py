@@ -32,6 +32,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
@@ -138,6 +139,24 @@ _TRANSLATIONS_HELP = _(
 )
 
 
+def _untitled(
+    translations: dict[str, dict[str, Any]], *, has: Iterable[str] = ()
+) -> dict[str, dict[str, list[StrOrPromise]]] | None:
+    """The first language of *translations* left without a title, as a
+    field error, or ``None``.
+
+    A title given blank is refused, and a language the post does not
+    have yet (any, for a new post) needs one: the storefront and the
+    slug read it.
+    """
+    for language, fields in translations.items():
+        if ("title" in fields or language not in has) and not str(
+            fields.get("title", "")
+        ).strip():
+            return {language: {"title": [_("A title is required.")]}}
+    return None
+
+
 class CreatePostInputSerializer(_PostFieldsSerializer):
     translations = TranslatedFieldsFieldExtend(
         shared_model=BlogPost,
@@ -147,12 +166,8 @@ class CreatePostInputSerializer(_PostFieldsSerializer):
     def validate_translations(
         self, value: dict[str, dict[str, Any]]
     ) -> dict[str, dict[str, Any]]:
-        for language, fields in value.items():
-            if not str(fields.get("title", "")).strip():
-                raise serializers.ValidationError(
-                    {language: {"title": [_("A title is required.")]}},
-                    code="title_required",
-                )
+        if problem := _untitled(value):
+            raise serializers.ValidationError(problem, code="title_required")
         return value
 
 
@@ -174,6 +189,13 @@ class UpdateDraftPostInputSerializer(_PostFieldsSerializer):
         if not any(name in attrs for name in ("translations", *_CHANGES)):
             raise serializers.ValidationError(
                 _("Give at least one thing to change."), code="nothing_to_do"
+            )
+        if problem := _untitled(
+            attrs.get("translations", {}),
+            has=attrs["post"].get_available_languages(),
+        ):
+            raise serializers.ValidationError(
+                {"translations": problem}, code="title_required"
             )
         return attrs
 
@@ -230,7 +252,7 @@ class PostSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     slug = serializers.CharField()
     title = serializers.SerializerMethodField(
-        help_text="In the store's default language, else any."
+        help_text="In the request's language, else any the post has."
     )
     state = serializers.SerializerMethodField(
         help_text="draft, scheduled or published."
@@ -333,7 +355,23 @@ def update_draft_post(user: Any, data: dict[str, Any]) -> BlogPost:
     with transaction.atomic():
         # Locked, and read again here: it may have been published since
         # the input was checked.
-        post = BlogPost.objects.select_for_update().get(pk=data["post"].pk)
+        post = (
+            BlogPost.objects.select_for_update()
+            .filter(pk=data["post"].pk)
+            .first()
+        )
+        if post is None:
+            # Deleted since: the answer an unknown post gets.
+            raise serializers.ValidationError(
+                {
+                    "post": [
+                        PrimaryKeyRelatedField.default_error_messages[
+                            "does_not_exist"
+                        ].format(pk_value=data["post"].pk)
+                    ]
+                },
+                code="does_not_exist",
+            )
         if post.is_published:
             raise PostIsPublished()
         _set_texts(post, data.get("translations", {}))

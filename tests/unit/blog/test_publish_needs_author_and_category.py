@@ -12,6 +12,7 @@ own way, and each is proved here.
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest import mock
 
 import pytest
 from django.contrib.admin.sites import AdminSite
@@ -26,7 +27,7 @@ from blog.admin import BlogPostAdmin
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
-from blog.models import BlogAuthor, BlogPost
+from blog.models import BlogAuthor, BlogCategory, BlogPost
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -111,17 +112,15 @@ class TestTheModel:
         )
 
     @MISSING
-    def test_a_live_post_that_lost_it_can_still_be_saved(self, lacks, field):
-        """A deleted author leaves live posts behind; a like or an edit
-        that keeps one live must not fail because of it."""
+    def test_a_live_post_cannot_drop_it_either(self, lacks, field):
         post = BlogPostFactory(is_published=True)
-        BlogPost.objects.filter(pk=post.pk).update(**lacks)
-        post.refresh_from_db()
 
-        post.featured = not post.featured
-        post.save()
+        setattr(post, field, None)
+        with pytest.raises(ValidationError) as refused:
+            post.save()
 
-        assert BlogPost.objects.get(pk=post.pk).is_published
+        assert refused.value.error_dict[field][0].code == f"{field}_required"
+        assert getattr(BlogPost.objects.get(pk=post.pk), f"{field}_id")
 
     @MISSING
     def test_unpublishing_is_never_refused(self, lacks, field):
@@ -136,63 +135,92 @@ class TestTheModel:
 
 
 class TestDeletingAuthorOrCategory:
-    def test_deleting_an_author_returns_scheduled_posts_to_draft(self):
-        author = BlogAuthorFactory()
+    """Deleting a post's author or category (``SET_NULL``) sends every
+    published post of it back to draft, live or scheduled, keeping its
+    date: a live post without either would make the storefront's blog
+    answer 422, a scheduled one would go live without it."""
+
+    def _posts(self, **relation):
         publish_date = timezone.now() + timedelta(days=2)
         scheduled = BlogPostFactory(
-            author=author, is_published=True, published_at=publish_date
+            is_published=True, published_at=publish_date, **relation
         )
-        live = BlogPostFactory(author=author, is_published=True)
+        live_date = timezone.now() - timedelta(days=1)
+        live = BlogPostFactory(
+            is_published=True, published_at=live_date, **relation
+        )
+        draft = _draft(**relation)
+        return [
+            (scheduled, publish_date),
+            (live, live_date),
+            (draft, None),
+        ]
+
+    def _assert_drafts_without(self, posts, field):
+        for post, date in posts:
+            post.refresh_from_db()
+            assert post.is_published is False
+            assert post.published_at == date
+            assert getattr(post, f"{field}_id") is None
+
+    def test_deleting_an_author_returns_its_posts_to_draft(self):
+        author = BlogAuthorFactory()
+        posts = self._posts(author=author)
 
         author.delete()
 
-        scheduled.refresh_from_db()
-        live.refresh_from_db()
-        assert scheduled.is_published is False
-        assert scheduled.published_at == publish_date
-        assert scheduled.author_id is None
-        assert live.is_published is True
-        assert live.author_id is None
+        self._assert_drafts_without(posts, "author")
 
-    def test_deleting_a_category_returns_scheduled_posts_to_draft(self):
+    def test_deleting_a_category_returns_its_posts_to_draft(self):
         category = BlogCategoryFactory()
-        publish_date = timezone.now() + timedelta(days=2)
-        scheduled = BlogPostFactory(
-            category=category, is_published=True, published_at=publish_date
-        )
-        live = BlogPostFactory(category=category, is_published=True)
+        posts = self._posts(category=category)
 
         category.delete()
 
-        scheduled.refresh_from_db()
-        live.refresh_from_db()
-        assert scheduled.is_published is False
-        assert scheduled.published_at == publish_date
-        assert scheduled.category_id is None
-        assert live.is_published is True
-        assert live.category_id is None
+        self._assert_drafts_without(posts, "category")
 
-    def test_queryset_delete_of_authors_returns_scheduled_posts_to_draft(self):
+    def test_a_category_deleted_with_its_parent_returns_its_posts_to_draft(
+        self,
+    ):
+        parent = BlogCategoryFactory()
+        child = BlogCategoryFactory(parent=parent)
+        posts = self._posts(category=child)
+
+        parent.delete()
+
+        assert not BlogCategory.objects.filter(pk=child.pk).exists()
+        self._assert_drafts_without(posts, "category")
+
+    def test_queryset_delete_of_authors_returns_their_posts_to_draft(self):
         authors = BlogAuthorFactory.create_batch(2)
-        publish_date = timezone.now() + timedelta(days=2)
-        scheduled = [
-            BlogPostFactory(
-                author=author, is_published=True, published_at=publish_date
-            )
-            for author in authors
+        posts = [
+            pair for author in authors for pair in self._posts(author=author)
         ]
-        live = BlogPostFactory(author=authors[0], is_published=True)
 
         BlogAuthor.objects.filter(pk__in=[a.pk for a in authors]).delete()
 
-        for post in scheduled:
-            post.refresh_from_db()
-            assert post.is_published is False
-            assert post.published_at == publish_date
-            assert post.author_id is None
-        live.refresh_from_db()
-        assert live.is_published is True
-        assert live.author_id is None
+        self._assert_drafts_without(posts, "author")
+
+    def test_a_live_post_leaves_search_when_it_returns_to_draft(self, settings):
+        """Saved, not updated in bulk: the post's own receivers run, so its
+        search documents are removed as for any unpublished post."""
+        settings.MEILISEARCH = {**settings.MEILISEARCH, "OFFLINE": False}
+        author = BlogAuthorFactory()
+        live = BlogPostFactory(author=author, is_published=True)
+        pks = set(live.translations.values_list("pk", flat=True))
+
+        with (
+            mock.patch("blog.signals.dispatch_on_commit") as dispatched,
+            mock.patch("indexnow.signals._queue"),
+        ):
+            author.delete()
+
+        reindexed = {
+            call.kwargs["kwargs"]["pk"]
+            for call in dispatched.call_args_list
+            if call.kwargs["kwargs"].get("model_name") == "blogposttranslation"
+        }
+        assert pks <= reindexed
 
 
 class TestTheBulkAction:

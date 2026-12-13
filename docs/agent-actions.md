@@ -143,13 +143,19 @@ call the builder's own staff routes.
   as required on every post, so a post without either answered a 422 for the
   blog). Every publication goes through that save: the admin form (its fields
   are required), the bulk action (leaves incomplete drafts as drafts and says
-  so), the staff API (a 400 with `fields`) and scheduling. Only a post already
-  live (`BlogPost.objects.published()`) may still be saved whatever it lacks,
-  so a deleted author or category freezes nothing on live posts; a scheduled
-  post is not live yet and cannot drop either on save, and deleting its
-  `BlogAuthor` or `BlogCategory` returns it to a draft (`is_published=False`,
-  keeping `published_at`) in the same transaction (`pre_delete` receivers in
-  `src/blog/signals.py`).
+  so), the staff API (a 400 with `fields`) and scheduling. A published post,
+  live or scheduled, cannot drop either on save, and deleting its
+  `BlogAuthor` or `BlogCategory` (a category also when its parent is deleted,
+  `CASCADE`) returns it to a draft (`is_published=False`, keeping
+  `published_at`) in the same transaction (`pre_delete` receivers in
+  `src/blog/signals.py`). Each post is saved, so a live one leaves search and
+  the caches like any unpublished post.
+- **Texts.** `create_post` needs a title in every language it gives.
+  `update_draft_post` refuses a title given blank and needs one for a language
+  the post does not have yet (400 `title_required` under `translations`); a
+  language the post has keeps its title when the input leaves it out. A post
+  deleted between the check of the input and the locked read answers the 400
+  an unknown `post` gets (`does_not_exist`).
 - Body HTML goes through the same `RichTextField` policy as the admin: markup
   it would drop is refused (400), never silently lost.
 - The `AgentChange` record keeps `category`, `tags`, `cover` and, for an

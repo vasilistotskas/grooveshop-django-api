@@ -22,6 +22,7 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework import status
 
+from agent.actions.blog import UpdateDraftPostInputSerializer
 from agent.models import AgentChange
 from agent.staff import (
     SCOPE_STAFF_BLOG_READ,
@@ -480,6 +481,74 @@ class UpdateDraftPostTests(BlogActionTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("post", response.json()["fields"])
+
+    def test_a_title_cannot_be_emptied(self) -> None:
+        response = self._run(
+            UPDATE,
+            {"post": self.post.pk, "translations": {"el": {"title": "   "}}},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()["fields"]["translations"]["el"]["title"][0]["code"],
+            "title_required",
+        )
+        self.assertEqual(
+            BlogPost.objects.get(pk=self.post.pk).safe_translation_getter(
+                "title", language_code="el"
+            ),
+            "Παλιός τίτλος",
+        )
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_a_language_the_post_lacks_needs_a_title(self) -> None:
+        self.post.translations.filter(language_code="en").delete()
+
+        response = self._run(
+            UPDATE,
+            {"post": self.post.pk, "translations": {"en": {"subtitle": "x"}}},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()["fields"]["translations"]["en"]["title"][0]["code"],
+            "title_required",
+        )
+        self.assertFalse(
+            self.post.translations.filter(language_code="en").exists()
+        )
+
+    def test_a_language_the_post_has_keeps_its_title_when_left_out(
+        self,
+    ) -> None:
+        response = self._run(
+            UPDATE,
+            {"post": self.post.pk, "translations": {"el": {"subtitle": "Νέα"}}},
+        )
+
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK, response.content
+        )
+
+    def test_a_post_deleted_after_the_check_is_the_unknown_posts_400(
+        self,
+    ) -> None:
+        validate = UpdateDraftPostInputSerializer.validate
+        body = {"post": self.post.pk, "translations": {"el": {"title": "T"}}}
+
+        def validate_then_delete(serializer, attrs):
+            checked = validate(serializer, attrs)
+            BlogPost.objects.filter(pk=self.post.pk).delete()
+            return checked
+
+        with mock.patch.object(
+            UpdateDraftPostInputSerializer, "validate", validate_then_delete
+        ):
+            response = self._run(UPDATE, body)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json(), self._run(UPDATE, body).json())
+        self.assertFalse(AgentChange.objects.exists())
 
     def test_a_failed_change_leaves_the_draft_as_it_was(self) -> None:
         response = self._run(

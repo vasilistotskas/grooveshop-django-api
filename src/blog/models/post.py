@@ -130,11 +130,10 @@ class BlogPost(
 
         Every publication saves the post (the admin form, the bulk action,
         the staff API, an AI app's draft later published), so this is the
-        one place all of them go through. Only a post that is already live
-        (``BlogPost.objects.published()``) may be saved again whatever it
-        lacks (a like, an edit that keeps it live), or a deleted author
-        would freeze it; a scheduled post is not live yet and cannot drop
-        either.
+        one place all of them go through. Deleting an author or a category
+        sends its published posts back to draft first
+        (``blog.signals._return_to_draft``), so no published post is left
+        without either.
         """
         if not self.is_published:
             return
@@ -154,14 +153,8 @@ class BlogPost(
             )
             if value is None
         }
-        if not missing:
-            return
-        if (
-            not self._state.adding
-            and BlogPost.objects.published().filter(pk=self.pk).exists()
-        ):
-            return
-        raise ValidationError(missing)
+        if missing:
+            raise ValidationError(missing)
 
     def save(self, *args, **kwargs):
         self.refuse_publication_without_author_or_category()

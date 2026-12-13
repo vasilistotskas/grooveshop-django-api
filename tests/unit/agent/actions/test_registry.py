@@ -3,6 +3,8 @@ app is offered it."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ImproperlyConfigured
@@ -93,6 +95,19 @@ class TestDeclaration:
             )
 
         Registry([declared(input_serializer=Many, audit_fields=("products",))])
+
+    def test_an_audit_field_of_a_list_of_ids_is_accepted(self):
+        class Listed(serializers.Serializer):
+            products = serializers.ListField(
+                child=serializers.PrimaryKeyRelatedField(
+                    queryset=Product.objects.all()
+                ),
+                max_length=5,
+            )
+
+        Registry(
+            [declared(input_serializer=Listed, audit_fields=("products",))]
+        )
 
     @pytest.mark.parametrize("tier", [Tier.B, Tier.C])
     def test_a_proposed_tier_with_a_current_state_is_accepted(self, tier):
@@ -238,12 +253,15 @@ class TestRefusals:
         assert "current_state" in message
 
 
-def _proposed(input_serializer: type[serializers.Serializer]) -> Action:
+def _proposed(
+    input_serializer: type[serializers.Serializer], **changes: Any
+) -> Action:
     """A tier B action taking *input_serializer*."""
     return declared(
         tier=Tier.B,
         current_state=alert_level_now,
         input_serializer=input_serializer,
+        **changes,
     )
 
 
@@ -260,11 +278,49 @@ class TestProposedInput:
             lines = serializers.ListSerializer(
                 child=AlertLineSerializer(), max_length=5
             )
+            products = serializers.ListField(
+                child=serializers.PrimaryKeyRelatedField(
+                    queryset=Product.objects.all()
+                ),
+                max_length=5,
+            )
+            note = serializers.CharField(
+                allow_null=True, required=False, default=None, max_length=20
+            )
+
+        Registry([_proposed(Bounded, audit_fields=("product", "products"))])
+
+    def test_a_many_relation(self):
+        """It takes any number of ids: a bounded list of them is the way."""
+
+        class Many(SetAlertLevelInputSerializer):
             products = serializers.PrimaryKeyRelatedField(
                 many=True, queryset=Product.objects.all()
             )
 
-        Registry([_proposed(Bounded)])
+        assert "input field 'products' is a many=True relation" in _refused(
+            _proposed(Many)
+        )
+
+    def test_an_optional_nullable_field_without_a_default(self):
+        """Left out, it reads back as null, so what is stored is not what
+        was proposed."""
+
+        class Window(serializers.Serializer):
+            note = serializers.CharField(
+                allow_null=True, required=False, max_length=20
+            )
+
+        class Nullable(SetAlertLevelInputSerializer):
+            note = serializers.CharField(
+                allow_null=True, required=False, max_length=20
+            )
+            window = Window(required=False)
+
+        message = _refused(_proposed(Nullable))
+
+        assert "input field 'note' reads back as null when left out" in message
+        assert "input field 'window.note' reads back as null" in message
 
     def test_text_without_a_max_length(self):
         class Unbounded(SetAlertLevelInputSerializer):
@@ -345,10 +401,13 @@ class TestProposedInput:
             _proposed(ByUrl)
         )
 
-    def test_many_relations_found_by_slug(self):
+    def test_a_list_of_relations_found_by_slug(self):
         class BySlug(SetAlertLevelInputSerializer):
-            products = serializers.SlugRelatedField(
-                many=True, slug_field="sku", queryset=Product.objects.all()
+            products = serializers.ListField(
+                child=serializers.SlugRelatedField(
+                    slug_field="sku", queryset=Product.objects.all()
+                ),
+                max_length=5,
             )
 
         assert "'products[]' finds its object by something other" in _refused(

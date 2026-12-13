@@ -1382,6 +1382,9 @@ msgstr "AI app changes"
 msgid "AI app id"
 msgstr "AI app id"
 
+msgid "AI changes are switched off for this store."
+msgstr "AI changes are switched off for this store."
+
 msgid "AI tokens this month"
 msgstr "AI tokens this month"
 
@@ -8178,6 +8181,9 @@ msgstr "Issues today's ACS pickup list now, without waiting for the daily run. A
 
 msgid "Issuing receipts through myDATA"
 msgstr "Issuing receipts through myDATA"
+
+msgid "It conflicts with data the store already holds. Ask for it again."
+msgstr "It conflicts with data the store already holds. Ask for it again."
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart."
 msgstr "It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart."
@@ -15064,6 +15070,9 @@ msgstr "The ACS voucher was cancelled."
 msgid "The AI API key must contain only printable ASCII characters with no spaces."
 msgstr "The AI API key must contain only printable ASCII characters with no spaces."
 
+msgid "The AI app that asked for this is no longer allowed it: it was connected again without it."
+msgstr "The AI app that asked for this is no longer allowed it: it was connected again without it."
+
 msgid "The AI app that asked for this is no longer connected to this store."
 msgstr "The AI app that asked for this is no longer connected to this store."
 
@@ -15319,6 +15328,9 @@ msgstr "The export is queued, or the one already in flight"
 
 msgid "The failure's class and code; never the address."
 msgstr "The failure's class and code; never the address."
+
+msgid "The feature this change needs is switched off for this store."
+msgstr "The feature this change needs is switched off for this store."
 
 msgid "The file is empty."
 msgstr "The file is empty."

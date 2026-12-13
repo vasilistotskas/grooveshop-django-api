@@ -41,6 +41,10 @@ from tenant.staff_actors import agent_client
 # ``realm="agent"``.
 STAFF_AGENT_REALM = 'Bearer realm="agent-staff"'
 
+#: The code of a refusal for a scope the AI app was not granted when it
+#: was connected: the person connects it again and allows it.
+SCOPE_NOT_GRANTED = "scope_not_granted"
+
 
 class StaffAgentTokenAuthentication(BaseAuthentication):
     """Accept a platform-issued access token for this store's staff tools.
@@ -138,11 +142,12 @@ def store_staff_problem(user: Any) -> str | None:
     return None
 
 
-def app_connected(user: Any, client_id: str | None) -> bool:
-    """Whether the AI app *client_id* is still connected to the store on
-    the connection for *user*: it holds a live access or refresh token
-    from them whose one resource is this store's staff MCP server, the
-    resource ``StaffAgentTokenAuthentication`` requires.
+def connected_scopes(user: Any, client_id: str | None) -> set[str] | None:
+    """The scopes the AI app *client_id* still holds from *user* for the
+    store on the connection, or None when it is no longer connected: the
+    scopes of its live access and refresh tokens whose one resource is
+    this store's staff MCP server, the resource
+    ``StaffAgentTokenAuthentication`` requires.
 
     Live as allauth judges a token (``Token.is_valid``: not expired, its
     holder active, issued before their last password change); a
@@ -150,11 +155,12 @@ def app_connected(user: Any, client_id: str | None) -> bool:
     where the platform's issuer keeps them, in one query.
     """
     if client_id is None:
-        return False
+        return None
     resource = store_staff_mcp_resource()
     with schema_context(get_public_schema_name()):
-        tokens = (
-            Token.objects.valid()
+        tokens = [
+            token
+            for token in Token.objects.valid()
             .filter(
                 user_id=user.pk,
                 client_id=client_id,
@@ -162,8 +168,11 @@ def app_connected(user: Any, client_id: str | None) -> bool:
                 data__resources=[resource],
             )
             .select_related("user")
-        )
-        return any(token.is_valid() for token in tokens)
+            if token.is_valid()
+        ]
+    if not tokens:
+        return None
+    return {scope for token in tokens for scope in token.get_scopes()}
 
 
 def granted_scopes(request) -> set[str]:

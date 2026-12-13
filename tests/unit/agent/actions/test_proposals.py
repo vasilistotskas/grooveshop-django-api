@@ -54,7 +54,8 @@ class TestExpirySweep:
         overdue.refresh_from_db()
         assert overdue.state == ChangeState.EXPIRED
         assert overdue.input is None
-        assert overdue.decided_at is not None
+        # It ended when its time ran out, not when the sweep came by.
+        assert overdue.decided_at == overdue.expires_at
         assert overdue.decided_by_id is None
 
     def test_a_proposal_with_time_left_waits(self):

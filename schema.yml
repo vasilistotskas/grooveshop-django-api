@@ -56078,7 +56078,6 @@ components:
         expiresAt:
           type: string
           format: date-time
-          nullable: true
           description: After this a waiting proposal can no longer be decided.
         decidedAt:
           type: string

@@ -7,14 +7,16 @@ from uuid import UUID
 from django import urls
 from django.contrib import admin, messages
 from django.contrib.admin.options import IncorrectLookupParameters
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException
-from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
+from rest_framework.fields import ListField
+from rest_framework.relations import PrimaryKeyRelatedField
 from unfold.contrib.filters.admin import DropdownFilter, RangeDateTimeFilter
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
@@ -105,7 +107,13 @@ class StaffMemberFilter(DropdownFilter):
     parameter_name = "staff"
 
     def lookups(self, request, model_admin):
-        ids = AgentChange.objects.values_list("staff_id", flat=True).distinct()
+        # Without the model's ordering, which DISTINCT would otherwise
+        # take in and list a person once per change.
+        ids = (
+            AgentChange.objects.order_by()
+            .values_list("staff_id", flat=True)
+            .distinct()
+        )
         people = resolve_staff(ids)
         return sorted(
             ((pk, _actor_label(user)) for pk, user in people.items()),
@@ -161,7 +169,11 @@ def _proposed_text(field: Any, stored: Any, validated: Any) -> str:
     the proposal stored it."""
     if isinstance(field, PrimaryKeyRelatedField) and validated is not None:
         return str(validated)
-    if isinstance(field, ManyRelatedField) and validated is not None:
+    if (
+        isinstance(field, ListField)
+        and isinstance(field.child, PrimaryKeyRelatedField)
+        and validated is not None
+    ):
         return ", ".join(str(item) for item in validated)
     return _as_text(stored)
 
@@ -196,8 +208,22 @@ def proposal_rows(
     ]
 
 
-def _reason(error: APIException) -> str:
-    """What to tell a person whose approval was refused."""
+#: What a person is told when the change broke a database constraint:
+#: never the database's own text.
+_CONFLICT = _(
+    "It conflicts with data the store already holds. Ask for it again."
+)
+
+
+def _reason(
+    error: APIException | DjangoValidationError | IntegrityError,
+) -> str:
+    """What to tell a person whose approval was refused: the API error's
+    detail, a model check's own messages, or that it broke a constraint."""
+    if isinstance(error, IntegrityError):
+        return str(_CONFLICT)
+    if isinstance(error, DjangoValidationError):
+        return " ".join(error.messages)
     detail = error.detail
     return str(detail) if isinstance(detail, str) else str(error.default_detail)
 
@@ -249,15 +275,9 @@ class AgentChangeAdmin(BaseModelAdmin):
     ordering = ("-created_at",)
     list_per_page = 50
     actions_detail = ["approve", "decline"]
+    staff_actor_fields = ("staff", "decided_by")
     fields = CHANGE_FIELDS
     readonly_fields = CHANGE_FIELDS
-
-    def get_queryset(self, request: HttpRequest) -> QuerySet[AgentChange]:
-        return (
-            super()
-            .get_queryset(request)
-            .prefetch_related("staff", "decided_by")
-        )
 
     def changeform_view(
         self, request, object_id=None, form_url="", extra_context=None
@@ -412,7 +432,9 @@ class AgentChangeAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         try:
             proposals.apply(object_id, request.user)
-        except APIException as error:
+        # A service's own refusal, a model's check or a broken constraint:
+        # apply's transaction is rolled back and the proposal still waits.
+        except (APIException, DjangoValidationError, IntegrityError) as error:
             self.message_user(
                 request,
                 _("The change was not made: %(reason)s")

@@ -42,7 +42,7 @@ from agent.actions.serializers import (
 )
 from agent.enum import Tier
 from agent.models import AgentChange
-from agent.staff_auth import granted_scopes
+from agent.staff_auth import SCOPE_NOT_GRANTED, granted_scopes
 from agent.staff_views import StaffAgentAPIView
 from agent.throttles import StaffAgentThrottle, StaffAgentWriteThrottle
 from core.api.serializers import ErrorResponseSerializer
@@ -53,7 +53,6 @@ from tenant.staff_actors import agent_client_id, staff_id
 
 _TAGS = ["Agent staff"]
 
-SCOPE_NOT_GRANTED = "scope_not_granted"
 UNKNOWN_PROPOSAL = "unknown_proposal"
 
 
@@ -234,8 +233,10 @@ class StaffAgentProposalView(StaffAgentAPIView):
         tags=_TAGS,
     )
     def get(self, request: Request, pk: UUID) -> Response:
+        # A tier A change is a record, never a proposal.
         change = AgentChange.objects.filter(
             pk=pk,
+            tier__in=(Tier.B, Tier.C),
             staff_id=staff_id(request.user),
             agent_client_id=agent_client_id(request.user),
         ).first()
@@ -251,7 +252,7 @@ class StaffAgentProposalView(StaffAgentAPIView):
                     "state": proposals.effective_state(change),
                     "change": change.pk,
                     "expires_at": change.expires_at,
-                    "decided_at": change.decided_at,
+                    "decided_at": proposals.effective_decided_at(change),
                     "admin_url": _admin_url(change),
                 }
             ).data

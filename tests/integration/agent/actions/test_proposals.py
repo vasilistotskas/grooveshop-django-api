@@ -13,21 +13,22 @@ the apply path look it up.
 
 from __future__ import annotations
 
-import json
 from datetime import timedelta
 from typing import Any
 from unittest import mock
 from uuid import uuid4
 
-from allauth.idp.oidc.models import Client, Token
+from allauth.idp.oidc.models import Client
 from django.core.cache.backends.locmem import LocMemCache
+from django.db import connection
 from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from extra_settings.models import Setting
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.exceptions import (
-    APIException,
     NotFound,
     PermissionDenied,
     ValidationError,
@@ -37,110 +38,56 @@ from agent.actions import proposals
 from agent.actions.registry import Registry
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
-from agent.staff import STAFF_CLIENT_SCOPES, STAFF_SCOPE_PERMISSIONS
+from agent.staff import STAFF_CLIENT_SCOPES
 from agent.throttles import StaffAgentWriteThrottle
-from product.factories.product import ProductFactory
 from product.models.product import Product
-from tenant.auth_backends import AGENT_CLIENT_ATTR, AGENT_CLIENT_ID_ATTR
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
 from tests.utils.agent_actions import (
-    OWNER_ONLY_PERMISSION,
+    NOTE_MAX_LENGTH,
     SET_ALERT_LEVEL,
     SET_ALERT_LEVEL_LIVE,
-    alert_level_now,
+    SetAlertLevelInputSerializer,
     declared,
-    with_test_scope,
+)
+from tests.utils.agent_proposals import (
+    FAILING,
+    GATED,
+    LATER_LEVEL,
+    OTHER_SCOPES,
+    OWNER_ONLY,
+    PROPOSED_LEVEL,
+    START_LEVEL,
+    Conflict,
+    ProposalTestCase,
 )
 from tests.utils.staff import stamp_platform_identity
-from tests.utils.staff_agent import StaffAgentTestCase, issue_token
 from tests.utils.store_settings import switch_store_settings
 
-START_LEVEL = 1
-PROPOSED_LEVEL = 7
-LATER_LEVEL = 3
 TTL_MINUTES = 15
+
+
+class OptionalNoteSerializer(SetAlertLevelInputSerializer):
+    note = serializers.CharField(
+        allow_null=True, required=False, max_length=NOTE_MAX_LENGTH
+    )
+
+
+def _level_and_fields(data: dict[str, Any]) -> dict[str, Any]:
+    """What a partial update would overwrite: the level, and which fields
+    it was given."""
+    product = Product.objects.select_for_update().get(pk=data["product"].pk)
+    return {"level": product.low_stock_threshold, "fields": sorted(data)}
+
+
+PARTIAL = declared(
+    name="set_level_partially",
+    tier=Tier.B,
+    input_serializer=OptionalNoteSerializer,
+    current_state=_level_and_fields,
+)
 WAITING_LIMIT = 2
-OTHER_SCOPES = list(STAFF_SCOPE_PERMISSIONS)
 OLD_CONFIRM_ROUTE = "/api/v1/agent/staff/proposals/{}/confirm"
-
-
-class Conflict(APIException):
-    status_code = status.HTTP_409_CONFLICT
-    default_detail = "The draft changed."
-    default_code = "revision_conflict"
-
-
-def _failing_run(user: Any, data: dict[str, Any]) -> Product:
-    product = data["product"]
-    product.low_stock_threshold = data["level"]
-    product.save(update_fields=["low_stock_threshold"])
-    raise Conflict
-
-
-FAILING = declared(
-    name="set_level_in_conflict",
-    tier=Tier.B,
-    current_state=alert_level_now,
-    run=_failing_run,
-)
-OWNER_ONLY = declared(
-    name="set_level_as_owner",
-    tier=Tier.B,
-    current_state=alert_level_now,
-    permission=OWNER_ONLY_PERMISSION,
-)
-GATED = declared(
-    name="set_level_when_newsletter",
-    tier=Tier.B,
-    current_state=alert_level_now,
-    features=("newsletter",),
-)
-
-
-class ProposalTestCase(StaffAgentTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        self.enterContext(with_test_scope())
-        self.actions = Registry(
-            [SET_ALERT_LEVEL, SET_ALERT_LEVEL_LIVE, FAILING, GATED, OWNER_ONLY]
-        )
-        for module in (
-            "agent.actions.views",
-            "agent.actions.proposals",
-            "agent.staff_views",
-        ):
-            self.enterContext(mock.patch(f"{module}.REGISTRY", self.actions))
-        self.product = ProductFactory.create(
-            low_stock_threshold=START_LEVEL, num_images=0, num_reviews=0
-        )
-        self.owner = self._member(TenantMembershipRole.OWNER)
-        self.token = self._bearer(self.owner)
-
-    def _propose(
-        self, name: str = SET_ALERT_LEVEL_LIVE.name, **body: Any
-    ) -> Any:
-        return self.client.post(
-            reverse("agent-staff-action-run", args=[name]),
-            data=json.dumps(
-                body or {"product": self.product.pk, "level": PROPOSED_LEVEL}
-            ),
-            content_type="application/json",
-        )
-
-    def _proposal(
-        self, name: str = SET_ALERT_LEVEL_LIVE.name, **body: Any
-    ) -> AgentChange:
-        """The proposal an owner's AI app made, as the endpoint records it."""
-        response = self._propose(name, **body)
-        self.assertEqual(
-            response.status_code, status.HTTP_202_ACCEPTED, response.content
-        )
-        return AgentChange.objects.get(pk=response.data["change"])
-
-    def _level(self) -> int:
-        self.product.refresh_from_db()
-        return self.product.low_stock_threshold
 
 
 class ProposeTests(ProposalTestCase):
@@ -325,6 +272,17 @@ class WaitingLimitTests(ProposalTestCase):
 
         self.assertEqual(self._propose().status_code, status.HTTP_202_ACCEPTED)
 
+    def test_a_second_app_of_the_same_person_has_its_own_limit(self) -> None:
+        self._fill()
+        self.oidc_client = Client.objects.create(name="Another AI app")
+        self.oidc_client.set_scopes(list(STAFF_CLIENT_SCOPES))
+        self.oidc_client.save()
+        self._bearer(self.owner)
+
+        self.assertEqual(self._propose().status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(self._propose().status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(self._propose().status_code, status.HTTP_409_CONFLICT)
+
 
 class ReadProposalTests(ProposalTestCase):
     """The AI app reads how its proposal stands; it cannot decide it."""
@@ -367,9 +325,28 @@ class ReadProposalTests(ProposalTestCase):
             expires_at=timezone.now() - timedelta(seconds=1)
         )
 
-        self.assertEqual(self._get(change).data["state"], ChangeState.EXPIRED)
+        response = self._get(change)
+
         change.refresh_from_db()
+        self.assertEqual(response.data["state"], ChangeState.EXPIRED)
+        self.assertEqual(
+            parse_datetime(response.data["decided_at"]), change.expires_at
+        )
         self.assertEqual(change.state, ChangeState.PROPOSED)
+
+    def test_a_change_applied_at_once_is_no_proposal(self) -> None:
+        """A tier A change of the same person and app is a record, not a
+        proposal: it has no expiry and nothing to decide."""
+        self.assertEqual(
+            self._propose(SET_ALERT_LEVEL.name).status_code,
+            status.HTTP_200_OK,
+        )
+        applied = AgentChange.objects.get(tier=Tier.A)
+
+        response = self._get(applied)
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.json()["code"], "unknown_proposal")
 
     def test_another_team_member_finds_no_such_proposal(self) -> None:
         change = self._proposal()
@@ -523,6 +500,39 @@ class ApplyTests(ProposalTestCase):
         change.refresh_from_db()
         self.assertEqual(change.state, ChangeState.EXPIRED)
         self.assertIsNone(change.input)
+        # It ended when its time ran out, not when someone tried it.
+        self.assertEqual(change.decided_at, change.expires_at)
+
+    def test_applying_writes_the_record_once(self) -> None:
+        change = self._proposal()
+
+        with CaptureQueriesContext(connection) as queries:
+            proposals.apply(change.pk, self.approver)
+
+        updates = [
+            query["sql"]
+            for query in queries.captured_queries
+            if query["sql"].startswith('UPDATE "agent_agentchange"')
+        ]
+        self.assertEqual(len(updates), 1, updates)
+
+    def test_propose_and_apply_read_the_same_input(self) -> None:
+        """What the proposal stores is what both its digest and the apply
+        are taken from. The action here is one the registry refuses since
+        (an optional nullable field left out reads back as null), declared
+        past it to show the two cannot drift apart."""
+        serializer = PARTIAL.input_serializer(
+            data={"product": self.product.pk, "level": PROPOSED_LEVEL}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        with mock.patch(
+            "agent.actions.proposals.REGISTRY", {PARTIAL.name: PARTIAL}
+        ):
+            change = proposals.propose(self._app_user(), PARTIAL, serializer)
+            proposals.apply(change.pk, self.approver)
+
+        self.assertEqual(self._level(), PROPOSED_LEVEL)
 
     def test_a_value_changed_since_is_refused_never_overwritten(self) -> None:
         change = self._proposal()
@@ -551,9 +561,10 @@ class ApplyTests(ProposalTestCase):
             type(self.owner).objects.get(pk=self.owner.pk)
         )
 
-        with self.assertRaises(PermissionDenied):
+        with self.assertRaises(PermissionDenied) as raised:
             proposals.apply(change.pk, approver)
 
+        self.assertEqual(raised.exception.get_codes(), "permission_denied")
         self.assertEqual(self._level(), START_LEVEL)
         change.refresh_from_db()
         self.assertEqual(change.state, ChangeState.PROPOSED)
@@ -638,185 +649,3 @@ class ApplyTests(ProposalTestCase):
             proposals.apply(change.pk, self.approver)
 
         self._assert_waiting(change)
-
-
-class ProposerTests(ProposalTestCase):
-    """What the proposer's AI app could no longer do is not applied on
-    another person's confirmation: the proposer is checked again as their
-    app's token would be."""
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.change = self._proposal()
-        self.approver = stamp_platform_identity(
-            self._member(TenantMembershipRole.OWNER)
-        )
-
-    def _assert_refused(self) -> None:
-        with self.assertRaises(PermissionDenied) as raised:
-            proposals.apply(self.change.pk, self.approver)
-
-        self.assertEqual(raised.exception.get_codes(), "proposer_not_allowed")
-        self.assertEqual(self._level(), START_LEVEL)
-        self.change.refresh_from_db()
-        self.assertEqual(self.change.state, ChangeState.PROPOSED)
-
-    def test_a_proposer_still_on_the_team_is_applied(self) -> None:
-        proposals.apply(self.change.pk, self.approver)
-
-        self.assertEqual(self._level(), PROPOSED_LEVEL)
-
-    def test_a_proposer_removed_from_the_team_is_refused(self) -> None:
-        UserTenantMembership.objects.filter(
-            user=self.owner, tenant=self.tenant
-        ).update(is_active=False)
-
-        self._assert_refused()
-
-    def test_a_proposer_whose_role_lost_the_permission_is_refused(
-        self,
-    ) -> None:
-        UserTenantMembership.objects.filter(
-            user=self.owner, tenant=self.tenant
-        ).update(role=TenantMembershipRole.STAFF)
-
-        self._assert_refused()
-
-    def test_a_proposer_no_longer_staff_is_refused(self) -> None:
-        type(self.owner).objects.filter(pk=self.owner.pk).update(is_staff=False)
-
-        self._assert_refused()
-
-    def test_a_proposer_whose_account_is_gone_is_refused(self) -> None:
-        AgentChange.objects.filter(pk=self.change.pk).update(
-            staff_id=self.owner.pk + 10_000
-        )
-
-        self._assert_refused()
-
-
-class AppConnectionTests(ProposalTestCase):
-    """Disconnecting an AI app stops what it asked for: a proposal is
-    applied only while the app still holds a live token from its person
-    for this store."""
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.change = self._proposal()
-        self.approver = stamp_platform_identity(
-            self._member(TenantMembershipRole.OWNER)
-        )
-
-    def _disconnect(self) -> None:
-        Token.objects.filter(user=self.owner, client=self.oidc_client).delete()
-
-    def _assert_refused(self) -> None:
-        with self.assertRaises(PermissionDenied) as raised:
-            proposals.apply(self.change.pk, self.approver)
-
-        self.assertEqual(raised.exception.get_codes(), "app_not_connected")
-        self.assertEqual(self._level(), START_LEVEL)
-        self.change.refresh_from_db()
-        self.assertEqual(self.change.state, ChangeState.PROPOSED)
-
-    def test_a_connected_app_is_applied(self) -> None:
-        proposals.apply(self.change.pk, self.approver)
-
-        self.assertEqual(self._level(), PROPOSED_LEVEL)
-
-    def test_a_refresh_token_keeps_it_connected(self) -> None:
-        self._disconnect()
-        issue_token(
-            self.oidc_client,
-            self.owner,
-            OTHER_SCOPES,
-            token_type=Token.Type.REFRESH_TOKEN,
-        )
-
-        proposals.apply(self.change.pk, self.approver)
-
-        self.assertEqual(self._level(), PROPOSED_LEVEL)
-
-    def test_a_disconnected_app_is_refused(self) -> None:
-        self._disconnect()
-
-        self._assert_refused()
-
-    def test_an_expired_token_is_refused(self) -> None:
-        Token.objects.filter(user=self.owner, client=self.oidc_client).update(
-            expires_at=timezone.now() - timedelta(seconds=1)
-        )
-
-        self._assert_refused()
-
-    def test_a_token_for_another_store_is_refused(self) -> None:
-        self._disconnect()
-        issue_token(
-            self.oidc_client,
-            self.owner,
-            OTHER_SCOPES,
-            resources=("https://other-staff.example/mcp/admin",),
-        )
-
-        self._assert_refused()
-
-    def test_another_apps_token_is_refused(self) -> None:
-        self._disconnect()
-        other_app = Client.objects.create(name="Another AI app")
-        issue_token(other_app, self.owner, OTHER_SCOPES)
-
-        self._assert_refused()
-
-    def test_a_token_of_another_person_is_refused(self) -> None:
-        self._disconnect()
-        issue_token(self.oidc_client, self.approver, OTHER_SCOPES)
-
-        self._assert_refused()
-
-
-class PersonOnlyTests(ProposalTestCase):
-    """Only a person decides a proposal: an AI app's user is refused at
-    the service, whatever route reached it."""
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.change = self._proposal()
-
-    def _app_user(self) -> Any:
-        user = type(self.owner).objects.get(pk=self.owner.pk)
-        setattr(user, AGENT_CLIENT_ATTR, self.oidc_client.name)
-        setattr(user, AGENT_CLIENT_ID_ATTR, self.oidc_client.id)
-        return stamp_platform_identity(user)
-
-    def _assert_still_waiting(self) -> None:
-        self.assertEqual(self._level(), START_LEVEL)
-        self.change.refresh_from_db()
-        self.assertEqual(self.change.state, ChangeState.PROPOSED)
-
-    def test_an_ai_app_cannot_apply(self) -> None:
-        with self.assertRaises(PermissionDenied) as raised:
-            proposals.apply(self.change.pk, self._app_user())
-
-        self.assertEqual(raised.exception.get_codes(), "person_required")
-        self._assert_still_waiting()
-
-    def test_an_ai_app_cannot_decline(self) -> None:
-        with self.assertRaises(PermissionDenied) as raised:
-            proposals.decline(self.change.pk, self._app_user())
-
-        self.assertEqual(raised.exception.get_codes(), "person_required")
-        self._assert_still_waiting()
-
-    def test_who_may_not_make_the_change_cannot_decline_it(self) -> None:
-        change = self._proposal(
-            OWNER_ONLY.name, product=self.product.pk, level=PROPOSED_LEVEL
-        )
-        admin = stamp_platform_identity(
-            self._member(TenantMembershipRole.ADMIN)
-        )
-
-        with self.assertRaises(PermissionDenied):
-            proposals.decline(change.pk, admin)
-
-        change.refresh_from_db()
-        self.assertEqual(change.state, ChangeState.PROPOSED)

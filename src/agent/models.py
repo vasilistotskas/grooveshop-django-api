@@ -214,6 +214,13 @@ class AgentChange(models.Model):
                 ),
                 name="agent_change_proposal_complete",
             ),
+            # A proposal (tier B or C) always has its expiry, decided or
+            # not: the AI app reads it (``StaffProposalSerializer``).
+            models.CheckConstraint(
+                condition=models.Q(tier=Tier.A)
+                | models.Q(expires_at__isnull=False),
+                name="agent_change_proposal_expires",
+            ),
         ]
 
     def __str__(self) -> str:

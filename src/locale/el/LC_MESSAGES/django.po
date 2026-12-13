@@ -1387,6 +1387,9 @@ msgstr "Αλλαγές από εφαρμογές AI"
 msgid "AI app id"
 msgstr "Αναγνωριστικό εφαρμογής AI"
 
+msgid "AI changes are switched off for this store."
+msgstr "Οι αλλαγές από εφαρμογές AI είναι απενεργοποιημένες για αυτό το κατάστημα."
+
 msgid "AI tokens this month"
 msgstr "Tokens AI αυτόν τον μήνα"
 
@@ -8185,6 +8188,9 @@ msgstr "Εκδίδει τώρα τη σημερινή λίστα παραλαβ�
 
 msgid "Issuing receipts through myDATA"
 msgstr "Έκδοση αποδείξεων μέσω myDATA"
+
+msgid "It conflicts with data the store already holds. Ask for it again."
+msgstr "Συγκρούεται με δεδομένα που έχει ήδη το κατάστημα. Ζητήστε την ξανά."
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart."
 msgstr "Φαίνεται ότι ξεκινήσατε ολοκλήρωση αγοράς αλλά δεν την τελειώσατε. Τα προϊόντα δεν είναι πλέον δεσμευμένα, αλλά σας περιμένουν στο καλάθι σας."
@@ -15066,6 +15072,9 @@ msgstr "Το voucher ACS ακυρώθηκε."
 msgid "The AI API key must contain only printable ASCII characters with no spaces."
 msgstr "Το κλειδί API AI πρέπει να περιέχει μόνο εκτυπώσιμους χαρακτήρες ASCII χωρίς κενά."
 
+msgid "The AI app that asked for this is no longer allowed it: it was connected again without it."
+msgstr "Η εφαρμογή AI που ζήτησε αυτή την αλλαγή δεν έχει πλέον αυτή την άδεια: συνδέθηκε ξανά χωρίς αυτήν."
+
 msgid "The AI app that asked for this is no longer connected to this store."
 msgstr "Η εφαρμογή AI που ζήτησε αυτή την αλλαγή δεν είναι πλέον συνδεδεμένη με αυτό το κατάστημα."
 
@@ -15321,6 +15330,9 @@ msgstr "Η εξαγωγή έχει μπει στην ουρά ή είναι ήδ
 
 msgid "The failure's class and code; never the address."
 msgstr "Η κλάση και ο κωδικός του σφάλματος· ποτέ η διεύθυνση."
+
+msgid "The feature this change needs is switched off for this store."
+msgstr "Η λειτουργία που χρειάζεται αυτή η αλλαγή είναι απενεργοποιημένη για αυτό το κατάστημα."
 
 msgid "The file is empty."
 msgstr "Το αρχείο είναι κενό."

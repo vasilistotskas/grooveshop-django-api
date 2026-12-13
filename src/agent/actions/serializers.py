@@ -27,6 +27,10 @@ class StaffActionSerializer(serializers.Serializer):
         help_text="MCP idempotentHint: calling it again with the same "
         "arguments has no further effect."
     )
+    read_only_hint = serializers.BooleanField(
+        help_text="MCP readOnlyHint: the action only reads. It is run at "
+        "agent/staff/actions/<name>/read, never at the write route."
+    )
     input_schema = serializers.DictField(
         help_text="JSON Schema (2020-12) of the request body the action "
         "accepts."
@@ -50,6 +54,13 @@ class StaffActionResultSerializer(serializers.Serializer):
     change = serializers.UUIDField(help_text="The record of this change.")
     result = serializers.DictField(
         help_text="The action's own output: what it made or changed."
+    )
+
+
+class StaffActionReadResultSerializer(serializers.Serializer):
+    action = serializers.CharField()
+    result = serializers.DictField(
+        help_text="What the read found, in the shape its action describes."
     )
 
 

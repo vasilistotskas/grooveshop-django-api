@@ -27,7 +27,8 @@ from admin.base import BaseModelAdmin
 from admin.mixins import IsSuperuserOnlyModelAdmin
 from admin.responses import hx_redirect
 from agent.actions import proposals
-from agent.actions.registry import REGISTRY, Action
+from agent.actions.areas import REGISTRY
+from agent.actions.registry import Action
 from agent.enum import ChangeState
 from agent.models import AgentChange, AgentOrderEvent
 from agent.outbox import retry_now

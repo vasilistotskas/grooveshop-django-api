@@ -152,7 +152,9 @@ topic of the `NEWSLETTER` category can be named: what the visitor ticks says
 the topic. Anything else answers `404 newsletter_unavailable`, like a store with
 no default topic, an answer about the store and never about the address.
 `GET` on the same route takes the same optional `topic` and answers whether the
-form can be honoured.
+form can be honoured together with the topic's display name in the request's
+language (`name`, or `null` when unavailable) for the storefront's consent
+sentence.
 
 `POST /api/v1/user/subscription/newsletter` answers every visitor the same
 `202` and does every address-dependent step in `subscribe_to_newsletter_task`,

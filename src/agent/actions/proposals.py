@@ -53,12 +53,8 @@ from rest_framework.exceptions import (
 )
 from rest_framework.utils.encoders import JSONEncoder
 
-from agent.actions.registry import (
-    REGISTRY,
-    UNKNOWN_ACTION,
-    Action,
-    role_allows,
-)
+from agent.actions.areas import REGISTRY
+from agent.actions.registry import UNKNOWN_ACTION, Action, role_allows
 from agent.actions.run import elapsed_ms, error_code, input_ids, log_fields
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange

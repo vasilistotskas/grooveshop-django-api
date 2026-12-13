@@ -11,8 +11,8 @@ from django.core.exceptions import ImproperlyConfigured
 from django.utils import translation
 from rest_framework import serializers
 
+from agent.actions.areas import REGISTRY
 from agent.actions.registry import (
-    REGISTRY,
     VERSION_LENGTH,
     Action,
     Registry,
@@ -20,6 +20,7 @@ from agent.actions.registry import (
 from agent.enum import Tier
 from agent.staff import (
     SCOPE_STAFF_BUILDER_WRITE,
+    SCOPE_STAFF_CATALOG_READ,
     STAFF_SCOPE_PERMISSIONS,
     STAFF_WRITE_SCOPES,
     WriteScope,
@@ -456,6 +457,75 @@ class TestProposedInput:
             )
 
         Registry([declared(input_serializer=Free)])
+
+
+def _read(**changes):
+    """A valid read: a view permission of its read scope's own app."""
+    return declared(
+        **{
+            "name": "read_level",
+            "scope": SCOPE_STAFF_CATALOG_READ,
+            "permission": "product.view_product",
+            "read_only": True,
+            "destructive_hint": False,
+            "idempotent_hint": True,
+            "audit_fields": (),
+            **changes,
+        }
+    )
+
+
+class TestReads:
+    def test_a_read_is_accepted_and_marked_read_only_in_the_catalogue(self):
+        entry = Registry([_read()]).catalogue().entries[0]
+
+        assert entry["read_only_hint"] is True
+        assert (
+            Registry([SET_ALERT_LEVEL]).catalogue().entries[0]["read_only_hint"]
+            is False
+        )
+
+    def test_a_write_scope_is_no_read_scope(self):
+        assert "is a write scope" in _refused(_read(scope=TEST_SCOPE))
+
+    def test_an_unknown_scope(self):
+        assert "not a staff scope" in _refused(
+            _read(scope="admin:nothing:read")
+        )
+
+    def test_a_permission_that_changes_something(self):
+        assert "not a view permission" in _refused(
+            _read(permission="product.change_product")
+        )
+
+    def test_a_permission_of_another_app(self):
+        assert "outside the app" in _refused(
+            _read(permission="order.view_order")
+        )
+
+    def test_a_read_is_never_above_tier_a(self):
+        """So it is never proposed (``agent.actions.proposals``)."""
+        assert "a read is tier A" in _refused(_read(tier=Tier.B))
+
+    @pytest.mark.parametrize(
+        "hints", [{"destructive_hint": True}, {"idempotent_hint": False}]
+    )
+    def test_a_read_that_is_destructive_or_not_idempotent(self, hints):
+        assert "not destructive and is idempotent" in _refused(_read(**hints))
+
+    def test_a_read_records_no_ids(self):
+        assert "no audit fields" in _refused(_read(audit_fields=("product",)))
+
+    def test_a_read_declares_no_current_state(self):
+        assert "has no current_state" in _refused(
+            _read(current_state=alert_level_now)
+        )
+
+    def test_a_read_still_needs_a_known_feature_and_a_tool_name(self):
+        message = _refused(_read(features=("blogs",), name="Read"))
+
+        assert "is not a store feature" in message
+        assert "name must match" in message
 
 
 class TestWriteScopes:

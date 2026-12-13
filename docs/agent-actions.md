@@ -4,16 +4,19 @@ The writes a store's staff member may let their AI app make through the
 store's staff MCP server (`/mcp/admin`, served by the agent gateway). Each
 write is an **action** declared once in Django; the gateway reads the
 catalogue and offers every action as an MCP tool, so a new write is a
-Django-only change.
+Django-only change. An action either writes or, if it only finds data, reads
+(`Action.read_only`).
 
-Source: `src/agent/actions/` (`registry.py`, `schema.py`, `run.py`,
-`proposals.py`, `views.py`, `serializers.py`), `src/agent/enum.py`,
-`AgentChange` in `src/agent/models.py`, its admin in `src/agent/admin.py`,
-`role_has_permission` in `src/agent/staff.py` and `StaffAgentWriteThrottle`
-in `src/agent/throttles.py`. Tests: `tests/unit/agent/actions/`,
+Source: `src/agent/actions/` (`registry.py`, `areas.py`, `schema.py`,
+`run.py`, `proposals.py`, `views.py`, `serializers.py`, and one module per
+area, `blog.py`), `src/agent/enum.py`, `AgentChange` in `src/agent/models.py`,
+its admin in `src/agent/admin.py`, `role_has_permission` in
+`src/agent/staff.py` and `StaffAgentWriteThrottle` in
+`src/agent/throttles.py`. Tests: `tests/unit/agent/actions/`,
 `tests/integration/agent/actions/` and
 `tests/integration/agent/test_agent_change_admin.py`. The design is
-django#986 and django#987 (epic django#985). The code wins over this page.
+django#986, django#987 and django#988 (epic django#985). The code wins over
+this page.
 
 ## An action
 
@@ -23,13 +26,14 @@ django#986 and django#987 (epic django#985). The code wins over this page.
 |---|---|
 | `name` | The MCP tool name: `^[a-z][a-z0-9_]{1,63}$`, unique. |
 | `title`, `description` | `gettext_lazy` text, served in the request's language. |
-| `scope` | The consent scope it needs: a write scope, a key of `STAFF_WRITE_SCOPES` (and of `STAFF_SCOPE_PERMISSIONS`). |
+| `scope` | The consent scope it needs: for a write, a write scope, a key of `STAFF_WRITE_SCOPES` (and of `STAFF_SCOPE_PERMISSIONS`); for a read, a read scope (`read_only` below). |
 | `permission` | `app_label.codename`, which the person's role must hold, read through `TenantRolePermissionBackend` (never `has_perm`, whose superuser short-circuit would open every store). |
 | `tier` | `Tier.A` (draft: changes nothing customers see), `Tier.B` (live) or `Tier.C` (outward). Fixed per action. It decides how the action runs: A applies at once, B and C are proposed and the person confirms them in the admin (below); the gateway reads what the action does from the two hints below. |
 | `input_serializer`, `output_serializer` | DRF serializers. The input gets no request in its context. |
-| `run` | `run(user, validated_data) -> Model`: the service call. It never takes the request, so a proposal applied later runs the same call. |
+| `run` | `run(user, validated_data)`: the service call; a write returns the model it changed, a read the data it found. It never takes the request, so a proposal applied later runs the same call. |
 | `destructive_hint` | MCP `ToolAnnotations.destructiveHint`: `True` when the action may change or remove what exists (overwrite a value, hide, delete), `False` when it only adds (creates a draft). Required: only the action knows. |
 | `idempotent_hint` | MCP `ToolAnnotations.idempotentHint`: `True` when calling it again with the same arguments has no further effect on the store (setting a value), `False` when each call adds (creating a draft). Required. The `AgentChange` record each run leaves is the audit trail, not an effect of the action. |
+| `read_only` | `True` for a **read**: it finds data and changes nothing. A read needs a read scope (`admin:<area>:read`) and a `view_*` permission of that scope's own app, is always tier A (so it is never proposed), is not destructive and is idempotent, has no `audit_fields`, writes no `AgentChange`, and returns plain data for its `output_serializer` instead of a model. It is run at `POST .../actions/<name>/read`. Default `False`. |
 | `audit_fields` | The input fields recorded on the change: id fields only. |
 | `current_state` | `current_state(validated_data) -> Mapping`: what a tier B or C action would overwrite, as JSON (a price, a status), nothing when it only adds. It takes no user: it is read for the proposer, for whoever opens the proposal in the admin and for the approver, and answers the same for each. Required for B and C, refused for A. A value under an input field's name is shown beside the proposed one in the admin. See "Proposals". |
 | `features` | The store features (`tenant.features.STORE_FEATURES`) it needs; empty by default. While one is off, the action is missing from the catalogue and a call answers the feature's own 404. |
@@ -41,8 +45,10 @@ scope's ceiling, an unknown store feature, an audit field that is no id field
 (`PrimaryKeyRelatedField`, `IntegerField`, `UUIDField`, or a
 `ManyRelatedField` or `ListField` whose child is one)
 or reads another source, a tier B or C action without a `current_state` and
-a tier A action with one. A test checks that every action's permission
-exists as a `Permission` row.
+a tier A action with one. A read has its own checks (`_read_problems`): a
+read scope, a `view_*` permission of that scope's app, tier A, not
+destructive, idempotent, and no `audit_fields` or `current_state`. A test
+checks that every action's permission exists as a `Permission` row.
 
 A tier B or C action's input is stored while a person decides it and is
 applied later, so its input serializer is held to more, at any depth
@@ -83,7 +89,7 @@ scope's own permission lies in its area.
 | Scope | Permission | Apps | Ceiling | Planned actions |
 |---|---|---|---|---|
 | `admin:builder:write` | `builder.change_builderdocument` | `builder` | A | none here: the gateway's builder tools (drafts and previews, never a publish) |
-| `admin:blog:write` | `blog.change_blogpost` | `blog` | B | django#988 |
+| `admin:blog:write` | `blog.change_blogpost` | `blog` | B | the blog actions below; editing a published post is B (django#1039) |
 | `admin:catalog:write` | `product.change_product` | `product`, `tag` | B | django#989, the categories and tags of django#990 |
 | `admin:reviews:write` | `product.change_productreview` | `product` | C | the reviews of django#990 (a reply reaches the customer) |
 | `admin:orders:write` | `order.change_order` | `order` | C | django#991 (a status change emails the customer) |
@@ -91,7 +97,7 @@ scope's own permission lies in its area.
 
 The read scopes the writes lean on, `admin:blog:read` (`blog.view_blogpost`)
 and `admin:promotions:read` (`promotion.view_promotion`), are declared with
-them; their reads arrive with django#988, #992 and #993.
+them; their reads are read actions, the blog's above (django#988); #992 and #993 add the rest.
 
 Every area's scopes are declared at once, ahead of their actions
 (`src/tenant/migrations/0085_staff_clients_action_scopes.py` widens the
@@ -100,13 +106,69 @@ so connected staff connect again once, not once per area. A scope whose
 actions have not shipped opens nothing: the catalogue lists only the
 actions `REGISTRY` holds.
 
-`REGISTRY` is built from an explicit tuple, with no import side effects. An
-area adds its module (`agent/actions/<area>.py`) to it with its first
-write. A scope added later needs its entries in `STAFF_SCOPE_PERMISSIONS`,
+`REGISTRY` (`src/agent/actions/areas.py`, apart from `registry.py` because an
+area imports `Action` from it) is built from an explicit tuple, with no
+import side effects. An area adds its module's `ACTIONS` (`agent/actions/<area>.py`)
+to it with its first write. A scope added later needs its entries in `STAFF_SCOPE_PERMISSIONS`,
 `STAFF_SCOPE_DISPLAY` and `STAFF_WRITE_SCOPES` and a migration like `0085`
 (`tests/unit/tenant/test_staff_clients_scope_migrations.py` fails without
 one). The page builder is not in the registry: the gateway's builder tools
 call the builder's own staff routes.
+
+## The actions on offer
+
+### Blog (`src/agent/actions/blog.py`, scopes `admin:blog:write` and `admin:blog:read`, store feature `blog`)
+
+| Action | Tier | Permission | What it does |
+|---|---|---|---|
+| `create_post` | A | `blog.add_blogpost` | Creates a post as a draft: its texts by language (`title` required in each language given, `subtitle` as the excerpt, `body`, the SEO fields), and optionally a `category`, `tags` (active ones, at most `MAX_TAGS_PER_POST`) and a `cover`. |
+| `update_draft_post` | A | `blog.change_blogpost` | Changes a draft: only what is given. `tags` replaces the post's tags; a language the post lacks is added. A post that is published or scheduled is refused: 409 `post_is_published`. |
+
+- **A draft only.** Neither input can set `is_published`, `published_at` or
+  `featured` (a field the serializer does not declare is dropped), so there
+  is no way to publish: a person does it in the admin. A draft is not in
+  search (`BlogPostTranslation.meili_filter`) and every public read hides it.
+- **Editing live text is tier B.** `update_published_post` will be a
+  proposal a person confirms (django#1039); `update_draft_post` re-reads the
+  post under a row lock and refuses it once published.
+- **The cover is a library image.** `cover` is the id of a `MediaAsset`
+  (`builder`); its file is copied to the post's own image, so deleting the
+  asset later leaves the cover. An AI app never fetches an image from a link
+  (owner's decision, 12 Dec 2026).
+- **No author.** `BlogAuthor` belongs to a store account and an AI app acts
+  for a platform identity, so a draft has no author, and neither category nor
+  tags are required. Nothing publishes such a draft: `BlogPost.save` refuses
+  `is_published` without an author and a category
+  (`refuse_publication_without_author_or_category`; the storefront parses both
+  as required on every post, so a post without either answered a 422 for the
+  blog). Every publication goes through that save: the admin form (its fields
+  are required), the bulk action (leaves incomplete drafts as drafts and says
+  so), the staff API (a 400 with `fields`) and scheduling. A published post,
+  live or scheduled, cannot drop either on save, and deleting its
+  `BlogAuthor` or `BlogCategory` (a category also when its parent is deleted,
+  `CASCADE`) returns it to a draft (`is_published=False`, keeping
+  `published_at`) in the same transaction (`pre_delete` receivers in
+  `src/blog/signals.py`). Each post is saved, so a live one leaves search and
+  the caches like any unpublished post.
+- **Texts.** `create_post` needs a title in every language it gives.
+  `update_draft_post` refuses a title given blank and needs one for a language
+  the post does not have yet (400 `title_required` under `translations`); a
+  language the post has keeps its title when the input leaves it out. A post
+  deleted between the check of the input and the locked read answers the 400
+  an unknown `post` gets (`does_not_exist`).
+- Body HTML goes through the same `RichTextField` policy as the admin: markup
+  it would drop is refused (400), never silently lost.
+- The `AgentChange` record keeps `category`, `tags`, `cover` and, for an
+  update, `post`: ids, never the text.
+- **Reads** are read actions under `admin:blog:read` (`blog.view_blogpost`),
+  behind the blog plan:
+
+  | Action | What it does |
+  |---|---|
+  | `list_posts` | `{count, results}` of posts, most recently changed first: id, slug, title, `state` (`draft`, `scheduled` or `published`), category, dates. Inputs: `state`, `search` (title or address, at most `SEARCH_MAX_LENGTH` characters), `limit` (at most `STAFF_AGENT_LIST_LIMIT`), `offset` (at most `OFFSET_MAX`). |
+  | `get_post` | One post: the same fields plus the texts of every language, tags and the cover path. An unknown id is a 400 on `post`, as for a write. |
+
+  Categories and tags arrive with django#993.
 
 ## Scopes are fixed at consent
 
@@ -156,14 +218,14 @@ contract the storefront and the gateway are generated from.
 
 ## Endpoints
 
-Both sit on the store host behind `StaffAgentTokenAuthentication`
+They all sit on the store host behind `StaffAgentTokenAuthentication`
 (`docs/api-staff-identity.md` for staff identities) and the store's
 `STAFF_AI_ACCESS_ENABLED` switch: off, they answer 404.
 
 ### `GET /api/v1/agent/staff/actions` (`listAgentStaffActions`)
 
 `{version, actions: [{name, title, description, tier, scope, destructiveHint,
-idempotentHint, inputSchema}]}`. The two hints are the action's own, served
+idempotentHint, readOnlyHint, inputSchema}]}`. The three hints (`readOnlyHint` is true for a read) are the action's own, served
 under their MCP names so the gateway passes them on as the tool's
 annotations unchanged. No rule ties them to the tier: per the MCP
 definitions a live (B) or outward (C) action can still be purely additive,
@@ -185,7 +247,7 @@ The body is the tool call's arguments, JSON only. In order:
 
 | Check | Answer |
 |---|---|
-| No such action | 404 `unknown_action` |
+| No such action, or a read (it has its own route, below) | 404 `unknown_action` |
 | A store feature it needs is off | the feature's 404 `not_found` |
 | The scope is not on the token | 403 `scope_not_granted` (connect the app again) |
 | The role lacks the scope's or the action's permission | 403 `permission_denied` |
@@ -202,6 +264,32 @@ the store's admin (on its API host). The link is the plain page: the person
 signs in as usual, and decides the proposal there, in their own session. No
 route a token reaches applies, confirms or declines a proposal.
 
+The run's throttles are `StaffAgentThrottle` (`agent_staff`) and
+`StaffAgentWriteThrottle` (`agent_staff_write`), per staff member and store;
+the catalogue has the first only. The write budget fails closed: while Redis
+is unreachable a run answers 503 `temporarily_unavailable`
+(`core.api.throttling`).
+
+### `POST /api/v1/agent/staff/actions/<name>/read` (`readAgentStaffAction`)
+
+Runs a **read** action (`readOnlyHint` true in the catalogue). The arguments are
+the tool call's JSON, as for a write, and are validated by the action's input
+serializer, so a refusal has the same 400 body with `code` and `fields`; the
+refusals before that are the write route's, in the same order (404
+`unknown_action`, the feature's 404, 403 `scope_not_granted`, 403
+`permission_denied`). It answers 200 `{action, result}`: no `change` and no
+`state`, which mean nothing for a read, so the write route's body is unchanged.
+
+Why a route of its own, and a POST: the write route's body carries a record of
+the change and, for a tier B or C action, a 202 proposal; a read has neither, and
+loosening that body would break the consumers generated from it. The gateway
+picks the route from `readOnlyHint`, one rule for every read. The arguments are
+a nested JSON object, so they are posted, as for a write, rather than squeezed
+into a query. Each route refuses the other kind (404 `unknown_action`), so the
+write route can never run a read nor a read route a write, and a read can never
+reach the proposal branch. A read spends `StaffAgentThrottle` only: the write
+budget is for writes.
+
 ### `GET /api/v1/agent/staff/proposals/<id>` (`getAgentStaffProposal`)
 
 How a proposal stands, so the AI app can tell the person what happened:
@@ -216,12 +304,6 @@ throttle. Only a tier B or C change is a proposal, and only the staff member
 whose AI app made it, through that same app (its OAuth client id), finds it:
 a tier A change, any other caller, and any other store get 404
 `unknown_proposal`.
-
-The run's throttles are `StaffAgentThrottle` (`agent_staff`) and
-`StaffAgentWriteThrottle` (`agent_staff_write`), per staff member and store;
-the catalogue has the first only. The write budget fails closed: while Redis
-is unreachable a run answers 503 `temporarily_unavailable`
-(`core.api.throttling`).
 
 ## The record
 

@@ -3,6 +3,172 @@
 
 
 
+## v3.299.0 (2026-12-13)
+
+### Bug fixes
+
+* fix(user): a newsletter topic with no name takes no sign-ups ([`65209f1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65209f133e6cccac9d1bb65fad58020173fec3c6))
+
+* fix(agent): show a waiting proposal's input only to who may make the change ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* fix(agent): hide a proposal's input when its action no longer exists ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* fix(agent): apply refuses a proposal whose store feature is off, scrub proposal input in staging, no row actions ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* fix(blog): a post is published only with an author and a category
+
+The storefront parses both as required on every post it lists, so a
+published post without either answered a 422 for the blog. BlogPost.save
+refuses is_published without them, the one place the admin form, the bulk
+action, the staff API and an AI app's draft go through. The bulk action
+leaves incomplete drafts as drafts and says so; the staff API answers a
+field error. A post already live may still be saved. ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* fix(agent): re-check the proposer, AI access and limits when a proposal is decided
+
+- apply refuses a proposal once the store's staff AI access is off (the
+  feature's 404), and when its proposer is no longer active staff on the
+  store's team or their role no longer opens the action (403
+  proposer_not_allowed); the staff-now check is shared with the token
+  authentication (staff_auth.store_staff_problem)
+- apply and decline refuse an AI app's user (403 person_required); decline
+  checks the action's permission itself (proposals.may_decline, also used
+  by the admin)
+- propose refuses with 409 too_many_proposals once the app has
+  STAFF_AGENT_WAITING_PROPOSALS_LIMIT proposals waiting for its person,
+  counted under a transaction-scoped advisory lock
+- AGENT_PROPOSAL_TTL_MINUTES is bounded to 10..10080 and its description
+  says so and names the admin's list as where a change is confirmed
+- the registry refuses, on a tier B or C input at any depth, text and
+  lists without max_length, mappings, and relations not found by primary key
+- the admin shows a proposal field by field with related objects by name
+  and the current value beside it, and a non-numeric store-user filter is
+  a bad lookup instead of a 500
+- staging's anonymiser blanks the state digest as well as the input ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* fix(blog): a scheduled post keeps its author and category until it goes live
+
+- Restrict BlogPost.refuse_publication_without_author_or_category's exemption to posts already in BlogPost.objects.published(), so scheduled posts cannot drop their author or category before going live.
+- Add pre_delete receivers on BlogAuthor and BlogCategory in src/blog/signals.py to return scheduled posts to drafts (is_published=False, published_at preserved) in the same transaction while leaving live posts untouched, and document the rule in docs/agent-actions.md.
+- Enforce MAX_TAGS_PER_POST in _BoundedManyRelatedField.to_internal_value on the blog agent actions before any BlogTag query runs, publishing maxItems in the generated inputSchema via MaxLengthValidator. ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* fix(agent): refuse a proposal whose AI app is no longer connected to the store
+
+apply now also requires a live access or refresh token of the proposing
+OAuth client for the proposer, bound to this store's /mcp/admin, read in
+the public schema (staff_auth.app_connected); otherwise 403
+app_not_connected. Disconnecting the app, which deletes its tokens, stops
+its waiting proposals. ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* fix(agent): proposals store and apply the same input, and apply checks the app's scope
+
+- the registry refuses, on a tier B or C input, an optional nullable field
+  without a default (it reads back as null when left out) and a many=True
+  relation; a bounded ListField of primary keys holds ids instead
+- propose validates the stored input again and takes the digest and ids
+  from it, as apply does
+- apply requires the proposer's live token to still hold the action's
+  scope (403 scope_not_granted), says which switch is off when AI changes
+  or the action's feature are off, and writes the record once
+- the admin shows a model check's or a constraint's refusal as a message
+  instead of a 500, and lists each store user once in its filter
+- GET /agent/staff/proposals/<id> finds only tier B or C changes, whose
+  expiresAt a check constraint now guarantees, and reports an expired
+  proposal's decidedAt as its expiry, which every writer records
+- current_state no longer takes a user (the previous commit); the admin
+  uses BaseModelAdmin's staff_actor_fields
+- the anonymiser leaves a decided change's null input null ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* fix(agent): a proposal applies what the person saw, and expiry holds through the target lock
+
+- propose refuses an action whose stored input does not validate back to
+  itself (ImproperlyConfigured naming the action), so apply writes the
+  value the person approved
+- apply checks the expiry again once current_state has locked the target
+  rows, and marks the proposal expired instead of running it
+- the registry refuses a tier B or C ListField whose items no field checks
+- the proposal status and the admin read the state and its end from one
+  reading of the clock (proposals.proposal_status); the admin shows an
+  overdue proposal as expired and offers no decision on it
+- the agent admin and isolation tests use status constants ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* fix(blog): deleting an author or category returns live posts to draft, and a draft keeps a title
+
+- update_draft_post refuses a title given blank and needs one for a
+  language the post does not have yet (title_required), as create_post
+- a post deleted between the input check and the locked read answers the
+  400 an unknown post gets (does_not_exist) instead of a 500
+- deleting a blog author or category (a child category too, through its
+  parent's CASCADE) saves each of its published posts, live or scheduled,
+  back to draft, so no live post lacks the author and category the
+  storefront requires; the save-time allowance for live posts that lost
+  one is gone with the case it covered
+- get_post and list_posts describe the title in the request's language ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+### Features
+
+* feat(user): the newsletter availability answer names the topic (#1040) ([`65209f1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65209f133e6cccac9d1bb65fad58020173fec3c6))
+
+* feat(user): the newsletter availability answer names the topic ([`65209f1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65209f133e6cccac9d1bb65fad58020173fec3c6))
+
+* feat(agent): blog actions: create a draft, change a draft, read posts as read actions (#1036) ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* feat(agent): proposed changes a person confirms, and the admin list of AI changes
+
+A tier B or C action is no longer refused: the run endpoint records it as
+a proposal (an AgentChange in state proposed, with the input, a digest of
+the state it would change and an expiry from the new store setting
+AGENT_PROPOSAL_TTL_MINUTES) and answers 202. A person applies it with
+POST /api/v1/agent/staff/proposals/<id>/confirm (only the staff member
+whose AI app made it, through that app) or with Approve in the admin list
+of AI changes, or declines it there, or it expires.
+
+Applying runs in one transaction with the row locked: it refuses a decided
+or overdue proposal, asks the caller's own authorization again, validates
+the stored input again and refuses a state that changed since the proposal
+(proposal_stale) instead of overwriting it. An action declares what it
+would overwrite as current_state, required for B and C. A decided
+proposal keeps ids only.
+
+The admin lists every change and proposal, read-only, with filters per
+store user and AI app, and Approve and Decline on waiting proposals. ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* feat(agent): blog actions: create a draft, change a draft, read posts
+
+create_post and update_draft_post are tier A actions under admin:blog:write:
+a draft only, with no way to publish, and a published or scheduled post is
+refused (post_is_published). The blog reads, list and get, are staff views
+under admin:blog:read. The registry's REGISTRY moves to agent.actions.areas
+so an area module can import Action.
+
+Closes #988 ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* feat(agent): read actions: list_posts and get_post replace the blog read views
+
+The registry gains a read kind (Action.read_only): a read finds data and
+changes nothing, so it needs a read scope and a view permission, is always
+tier A, writes no AgentChange and is never proposed. The catalogue marks it
+readOnlyHint and it runs at POST agent/staff/actions/<name>/read. ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* feat(agent): the person confirms a proposal in their signed-in admin, and the AI app reads its state ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+### Refactoring
+
+* refactor(agent): an action's current_state reads only its input
+
+It is read for the proposer, whoever opens the proposal in the admin and
+the approver, so it must answer the same for each: it no longer takes a
+user, and the admin no longer threads the viewer through to it. ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+### Testing
+
+* test(agent): import json for the read-route proposal test after the proposals test split ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
+* test(agent): read the proposal clock where proposals looks it up
+
+Patch agent.actions.proposals.timezone instead of django.utils.timezone.now,
+which a module that imports now by name would never see. ([`e7d4814`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e7d4814b7da819cfa478b8858619ac057cc8812e))
+
 ## v3.298.0 (2026-12-13)
 
 ### Bug fixes

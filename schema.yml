@@ -208,6 +208,61 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/agent/staff/actions/{name}/read:
+    post:
+      operationId: readAgentStaffAction
+      description: The body is the action's arguments, as its inputSchema in the catalogue
+        describes them. Only actions the catalogue marks readOnlyHint are read here.
+      summary: Run a read action (store-admin agent surface)
+      parameters:
+      - in: path
+        name: name
+        schema:
+          type: string
+        required: true
+      tags:
+      - Agent staff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - staffAgentAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffActionReadResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/agent/staff/customers:
     get:
       operationId: listAgentStaffCustomers
@@ -36178,7 +36233,9 @@ paths:
       operationId: getNewsletterAvailability
       description: True όταν το κατάστημα έχει προεπιλεγμένο θέμα newsletter, ή το
         θέμα newsletter που ορίζει το ``topic``, δηλαδή όταν μια υποβολή της φόρμας
-        newsletter μπορεί να εξυπηρετηθεί.
+        newsletter μπορεί να εξυπηρετηθεί. Επιστρέφει επίσης το εμφανιζόμενο όνομα
+        του θέματος στη γλώσσα του αιτήματος για τη φράση συγκατάθεσης, ή null όταν
+        δεν είναι διαθέσιμο.
       summary: Αν μπορεί να προσφερθεί η φόρμα ενημερωτικού δελτίου
       parameters:
       - in: query
@@ -44575,8 +44632,17 @@ components:
           readOnly: true
           description: Αν το κατάστημα έχει προεπιλεγμένο θέμα ενημερωτικού δελτίου
             στο οποίο μπορεί να εγγράψει η φόρμα.
+        name:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Εμφανιζόμενο όνομα του θέματος newsletter στο οποίο εγγράφει
+            η φόρμα, στη γλώσσα του αιτήματος· null όταν δεν είναι διαθέσιμο.
+          maxLength: 100
+          minLength: 1
       required:
       - available
+      - name
     NewsletterSubscribeRequest:
       type: object
       description: |-
@@ -55570,6 +55636,10 @@ components:
           type: boolean
           description: 'MCP idempotentHint: calling it again with the same arguments
             has no further effect.'
+        readOnlyHint:
+          type: boolean
+          description: 'MCP readOnlyHint: the action only reads. It is run at agent/staff/actions/<name>/read,
+            never at the write route.'
         inputSchema:
           type: object
           additionalProperties: {}
@@ -55580,6 +55650,7 @@ components:
       - idempotentHint
       - inputSchema
       - name
+      - readOnlyHint
       - scope
       - tier
       - title
@@ -55628,6 +55699,18 @@ components:
       - expiresAt
       - state
       - tier
+    StaffActionReadResult:
+      type: object
+      properties:
+        action:
+          type: string
+        result:
+          type: object
+          additionalProperties: {}
+          description: What the read found, in the shape its action describes.
+      required:
+      - action
+      - result
     StaffActionResult:
       type: object
       properties:

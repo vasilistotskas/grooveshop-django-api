@@ -1,10 +1,10 @@
 import logging
 
 from django.conf import settings
-from django.db.models.signals import m2m_changed, post_save
+from django.db.models.signals import m2m_changed, post_save, pre_delete
 from django.dispatch import receiver
 
-from blog.models import BlogComment
+from blog.models import BlogAuthor, BlogCategory, BlogComment
 from blog.models.post import BlogPost, BlogPostTranslation
 from blog.tasks import notify_comment_liked_task
 from core.publication import went_live
@@ -65,6 +65,47 @@ def _reindex_translations(post: BlogPost) -> None:
                 "pk": pk,
             },
         )
+
+
+def _return_to_draft(posts) -> None:
+    """Send every published post of *posts*, live or scheduled, back to
+    draft, keeping its ``published_at`` date.
+
+    A post is published only with an author and a category
+    (``BlogPost.refuse_publication_without_author_or_category``), and
+    ``BlogPost.author`` and ``BlogPost.category`` are ``SET_NULL``: left
+    published, a live post would answer the storefront without one (its
+    schema requires both, so the blog answers 422) and a scheduled one
+    would go live without one at its date. Each post is saved, not
+    updated in bulk, so a live one leaves search and the caches and is
+    announced as gone, as any unpublished post is.
+    """
+    for post in posts.filter(is_published=True):
+        post.is_published = False
+        post.save(update_fields=["is_published", "updated_at"])
+
+
+@receiver(
+    pre_delete,
+    sender=BlogAuthor,
+    dispatch_uid="blog.unpublish_posts_on_author_delete",
+)
+def unpublish_posts_on_author_delete(sender, instance, **kwargs):
+    """A deleted author's published posts return to draft
+    (``_return_to_draft``)."""
+    _return_to_draft(BlogPost.objects.filter(author=instance))
+
+
+@receiver(
+    pre_delete,
+    sender=BlogCategory,
+    dispatch_uid="blog.unpublish_posts_on_category_delete",
+)
+def unpublish_posts_on_category_delete(sender, instance, **kwargs):
+    """A deleted category's published posts return to draft
+    (``_return_to_draft``). A category deleted with its parent
+    (``parent`` is ``CASCADE``) gets its own ``pre_delete``."""
+    _return_to_draft(BlogPost.objects.filter(category=instance))
 
 
 @receiver(

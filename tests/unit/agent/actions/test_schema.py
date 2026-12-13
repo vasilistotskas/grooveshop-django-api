@@ -14,7 +14,7 @@ from django.utils import translation
 from jsonschema import Draft202012Validator
 from rest_framework import serializers
 
-from agent.actions.registry import REGISTRY
+from agent.actions.areas import REGISTRY
 from agent.actions.schema import DEFS_REF_PREFIX, ROOT_REF, input_schema
 from tests.utils.agent_actions import (
     NOTE_MAX_LENGTH,

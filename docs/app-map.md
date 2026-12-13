@@ -446,9 +446,10 @@ delivered by `src/agent/outbox.py` and retried by a per-store sweep
 OAuth-scoped `/api/v1/agent/*` surface that the agent gateway calls: the shopper tools (`src/agent/views.py`, behind the
 gateway's `/mcp`, with the store's own issuer and customers) and the
 read-only store-admin tools (`src/agent/staff_views.py`, `/agent/staff/*`
-behind `/mcp/admin`), and the writes a staff member's AI app may make
-there: the action registry (`src/agent/actions/`,
-`/agent/staff/actions`), each run recorded as an `AgentChange`, and a
+behind `/mcp/admin`), and the reads and writes a staff member's AI app
+may make there: the action registry (`src/agent/actions/`,
+`/agent/staff/actions`; a read runs at `.../actions/<name>/read` and
+records nothing), each write recorded as an `AgentChange`, and a
 tier B or C action proposed for the person to confirm in their own signed-in
 admin (`src/agent/admin.py`, `src/agent/actions/proposals.py`; the AI app
 reads how it ended at `/agent/staff/proposals/<id>`); read

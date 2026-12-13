@@ -95,3 +95,53 @@ dependencies). Extra keys are rejected.
      `CONFIGURE_PERMISSION`.
 - `unread_count(request)` counts `visible_entries(request)` with
   `published_at > request.user.whats_new_seen_at`.
+
+## CI checks and PR declaration
+
+- **Entry validator**: `scripts/whats_new_check.py` (PEP 723 `uv run --script`
+  inline script). For every `whats-new/<slug>.yaml` in the checked repository
+  (ignoring `README.md`, `entry.schema.json`, and `glossary.yaml`), it enforces:
+  1. valid single-mapping YAML matching `whats-new/entry.schema.json` (Draft
+     2020-12);
+  2. filename matches `^[a-z0-9]+(-[a-z0-9]+)*\.yaml$` and slugs are unique
+     case-insensitively;
+  3. glossary rule from `whats-new/glossary.yaml`: when the English `title` or
+     `body` uses a glossary term (case-insensitive, whole word), the Greek
+     `title` or `body` must contain its approved Greek form;
+  4. no placeholder text (`TODO`, `TBD`, `XXX`, `lorem ipsum`,
+     case-insensitive) in any `title` or `body`;
+  5. `requires` entries are `<repo>#<n>` naming a GrooveShop repository, and
+     with `--check-prs` each resolves against the GitHub REST API.
+- **PR declaration validator**: `scripts/whats_new_declaration.py`. Pull
+  requests whose title starts with `feat`, `fix`, or `perf` (Angular format,
+  optional scope and `!`) must include exactly one line in the PR body:
+  - `What's new: whats-new/<slug>.yaml` — the declared file must be among the
+    PR's changed files;
+  - `What's new: in <repo>#<number>` — when the entry is committed in another
+    GrooveShop repository;
+  - `What's new: none` — for internal or non-user-facing changes.
+  Other PR titles (`docs:`, `chore:`, `ci:`, `refactor:`, `test:`, etc.) pass
+  without a declaration.
+- **Reusable workflow**: `.github/workflows/whats-new-check.yml`
+  (`workflow_call`). It checks out the caller repository plus this repository's
+  `scripts/` and `whats-new/` at the ref the workflow was called with, runs
+  `scripts/whats_new_check.py --check-prs`, and on `pull_request` events runs
+  `scripts/whats_new_declaration.py` with the PR title, body, and changed files.
+  This repository calls it from `.github/workflows/whats-new.yml` on every pull
+  request (`opened`, `edited`, `synchronize`, `reopened`) and push to `main`.
+  Other GrooveShop repositories call it pinned by commit SHA:
+
+  ```yaml
+  permissions:
+    contents: read
+    pull-requests: read
+
+  jobs:
+    whats-new:
+      uses: vasilistotskas/grooveshop-django-api/.github/workflows/whats-new-check.yml@<commit-sha>
+  ```
+
+- **CodeRabbit review instructions**: `.coderabbit.yaml` configures
+  `reviews.path_instructions` for `whats-new/**` to review bilingual parity,
+  natural Greek for shop owners, exact UI labels, glossary compliance, length
+  and plain-text limits, and `audience`/`feature`/`area` accuracy.

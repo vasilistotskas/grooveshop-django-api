@@ -1,9 +1,9 @@
 """Demo-store dataset for non-production tenants.
 
 ``manage.py seed_demo_store --schema <schema>`` applies this: the data
-every feature the platform ships needs in order to be *visible*. It
-exists because ``scripts/staging-refresh.sh`` DROPS the staging
-database and restores prod over it — anything created by hand in the
+every feature the platform ships needs in order to be *visible*. It exists
+because ``grooveshop-infrastructure/scripts/staging-refresh.sh`` DROPS the
+staging database and restores prod over it — anything created by hand in the
 admin is gone on the next refresh, so demo data has to be code.
 
 Scope and non-scope

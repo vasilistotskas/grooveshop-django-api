@@ -4,7 +4,7 @@ A restored production database carries every store's payment and carrier
 credentials, and staging can decrypt them (its field-encryption keys open
 production's tokens). The anonymiser therefore clears them, and staging
 gets sandbox credentials only from its own sealed secrets
-(``scripts/staging-arm-features.py`` in the infrastructure repo).
+(``grooveshop-infrastructure/scripts/staging-arm-features.py``).
 
 The list is derived, never written out:
 

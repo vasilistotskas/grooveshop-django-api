@@ -79,7 +79,7 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
   wiped and the OAuth app secrets blanked. After clearing, the run checks every
   `EncryptedCharField` column of every model itself and fails if any holds a
   value. Staging's own sandbox credentials come from its sealed secrets,
-  written by `scripts/staging-arm-features.py` in the infrastructure repo, through
+  written by `grooveshop-infrastructure/scripts/staging-arm-features.py`, through
   `credentials.arm_credentials`: it reads the `STAGING_TENANT_CREDENTIALS` JSON
   (`{schema: {field: value}}`), accepts only the credential columns this module
   derives, and refuses to run unless `SYSTEM_ENV` is `staging`, and refuses a tenant that has a

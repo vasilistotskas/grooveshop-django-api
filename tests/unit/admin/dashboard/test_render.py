@@ -43,10 +43,11 @@ pytestmark = pytest.mark.django_db
 # day: the ACS voucher hold is one more count; 83 cold on 2026-11-22: the
 # payments to review are one more count; 84 cold on 2026-12-02: allauth 65.23
 # tracks a session with an UPDATE first, one query more on the request that
-# creates the tracked session and one fewer on every later one); re-measure
-# before raising.
-WARM_BUDGET = 39
-COLD_BUDGET = 84
+# creates the tracked session and one fewer on every later one; 40 warm /
+# 85 cold on 2026-12-13: the What's New header badge adds one unread_count
+# query per page in each_context); re-measure before raising.
+WARM_BUDGET = 40
+COLD_BUDGET = 85
 
 
 @pytest.fixture

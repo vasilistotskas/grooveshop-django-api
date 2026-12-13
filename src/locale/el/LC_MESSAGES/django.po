@@ -3263,6 +3263,9 @@ msgstr "Άλλαξε από (προσωπικό)"
 msgid "Changed only"
 msgstr "Μόνο όσα άλλαξαν"
 
+msgid "Changelog"
+msgstr "Ιστορικό αλλαγών"
+
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Δεν αλλάζει τίποτα: ανακατευθύνει στη σελίδα του καταστήματος όπου ο παραλήπτης επιβεβαιώνει την απεγγραφή με ένα κουμπί."
 
@@ -9744,6 +9747,9 @@ msgstr "Χωρίς παρακολούθηση"
 msgid "No tracking movement, or the voucher was never created"
 msgstr "Χωρίς κίνηση στην παρακολούθηση ή δεν δημιουργήθηκε το voucher"
 
+msgid "No updates have been published yet."
+msgstr "Δεν έχουν δημοσιευτεί ενημερώσεις ακόμη."
+
 msgid "No voucher at ACS: request again"
 msgstr "Κανένα voucher στην ACS: νέο αίτημα"
 
@@ -12205,6 +12211,9 @@ msgstr "Επανέλεγχος παρακολούθησης ACS"
 msgid "Re-poll tracking for selected shipments"
 msgstr "Επανέλεγχος παρακολούθησης για τις επιλεγμένες αποστολές"
 
+msgid "Read the guide"
+msgstr "Διαβάστε τον οδηγό"
+
 msgid "Ready"
 msgstr "Έτοιμο"
 
@@ -12281,6 +12290,9 @@ msgstr "Πρόσφατες Παραγγελίες"
 
 msgid "Recent activity"
 msgstr "Πρόσφατη δραστηριότητα"
+
+msgid "Recent updates and improvements available for your workspace."
+msgstr "Πρόσφατες ενημερώσεις και βελτιώσεις διαθέσιμες για τον χώρο εργασίας σας."
 
 msgid "Recently Added"
 msgstr "Πρόσφατα προστέθηκε"
@@ -17795,6 +17807,9 @@ msgstr "Τελευταία προβολή «Τι νέο υπάρχει»"
 msgid "What's Next?"
 msgstr "Τι Ακολουθεί;"
 
+msgid "What's new"
+msgstr "Τι νέο υπάρχει"
+
 msgid "When"
 msgstr "Όταν"
 
@@ -18261,6 +18276,9 @@ msgstr "Λάβατε μια δωροκάρτα!"
 
 msgid "You will receive a second email as soon as we confirm your payment."
 msgstr "Θα λάβετε ένα δεύτερο email μόλις επιβεβαιώσουμε την πληρωμή σας."
+
+msgid "You're all caught up — nothing new since your last visit."
+msgstr "Είστε ενημερωμένοι — δεν υπάρχει κάτι νέο από την τελευταία σας επίσκεψη."
 
 msgid "You're already subscribed"
 msgstr "Είστε ήδη εγγεγραμμένος/η"
@@ -20390,9 +20408,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Ready Status"
 #~ msgstr "Κατάσταση Ετοιμότητας"
-
-#~ msgid "Ready to use"
-#~ msgstr "Έτοιμο για χρήση"
 
 #~ msgid "Real Order"
 #~ msgstr "Πραγματική παραγγελία"

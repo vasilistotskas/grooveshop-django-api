@@ -35,6 +35,7 @@ from core.views import (
 )
 from emails.webhooks import ResendWebhookView
 from order.webhooks.viva.endpoint import viva_wallet_webhook
+from releases.views import WhatsNewSummaryView
 
 app_name = "core"
 
@@ -251,6 +252,11 @@ _storefront_i18n_patterns = [
     path("api/v1/", include("page_config.urls")),
     path("api/v1/", include("texts.urls")),
     path("api/v1/", include("builder.urls")),
+    path(
+        "api/v1/whats-new/summary",
+        WhatsNewSummaryView.as_view(),
+        name="whats-new-summary",
+    ),
     path("api/v1/", include("promotion.urls")),
 ]
 

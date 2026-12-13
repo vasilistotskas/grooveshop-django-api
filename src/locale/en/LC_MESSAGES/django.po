@@ -3256,6 +3256,9 @@ msgstr "Changed by (staff)"
 msgid "Changed only"
 msgstr "Changed only"
 
+msgid "Changelog"
+msgstr "Changelog"
+
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 
@@ -9737,6 +9740,9 @@ msgstr "No tracking"
 msgid "No tracking movement, or the voucher was never created"
 msgstr "No tracking movement, or the voucher was never created"
 
+msgid "No updates have been published yet."
+msgstr "No updates have been published yet."
+
 msgid "No voucher at ACS: request again"
 msgstr "No voucher at ACS: request again"
 
@@ -12198,6 +12204,9 @@ msgstr "Re-poll ACS tracking"
 msgid "Re-poll tracking for selected shipments"
 msgstr "Re-poll tracking for selected shipments"
 
+msgid "Read the guide"
+msgstr "Read the guide"
+
 msgid "Ready"
 msgstr "Ready"
 
@@ -12274,6 +12283,9 @@ msgstr "Recent Orders"
 
 msgid "Recent activity"
 msgstr "Recent activity"
+
+msgid "Recent updates and improvements available for your workspace."
+msgstr "Recent updates and improvements available for your workspace."
 
 msgid "Recently Added"
 msgstr "Recently Added"
@@ -17793,6 +17805,9 @@ msgstr "What's New Seen At"
 msgid "What's Next?"
 msgstr "What's Next?"
 
+msgid "What's new"
+msgstr "What's new"
+
 msgid "When"
 msgstr "When"
 
@@ -18259,6 +18274,9 @@ msgstr "You received a gift card!"
 
 msgid "You will receive a second email as soon as we confirm your payment."
 msgstr "You will receive a second email as soon as we confirm your payment."
+
+msgid "You're all caught up — nothing new since your last visit."
+msgstr "You're all caught up — nothing new since your last visit."
 
 msgid "You're already subscribed"
 msgstr "You're already subscribed"

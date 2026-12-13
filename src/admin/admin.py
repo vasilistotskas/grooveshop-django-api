@@ -28,6 +28,7 @@ from admin.turnover import (
     TurnoverView,
     TurnoverXlsxView,
 )
+from admin.whats_new import AdminWhatsNewMixin
 from builder.admin_views import edit_storefront
 from core.cache import CacheService
 from core.cache.models import CachePurgeLog
@@ -84,6 +85,7 @@ class MyAdminSite(
     StaffPasswordResetMixin,
     CommandSearchMixin,
     AdminFooterMixin,
+    AdminWhatsNewMixin,
     UnfoldAdminSite,
 ):
     index_title = _("Dashboard")

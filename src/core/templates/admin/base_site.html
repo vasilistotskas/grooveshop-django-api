@@ -5,8 +5,10 @@ admin/base_site.html. Its first three blocks are Unfold's, verbatim (diff
 them on every django-unfold upgrade); the two that follow are what this
 file adds through the empty blocks Unfold leaves for it:
 
-- nav-global-side: a link to the store's own storefront in the header,
-  on the store admin only (`storefront_url`, MyAdminSite.each_context);
+- nav-global-side: the "What's new" button with unread badge (both sites,
+  `whats_new_url` / `whats_new_unread`, AdminWhatsNewMixin.each_context), and a
+  link to the store's own storefront on the store admin only (`storefront_url`,
+  MyAdminSite.each_context);
 - footer: admin/footer.html, on every page but popups.
 {% endcomment %}
 {% load i18n %}
@@ -20,6 +22,15 @@ file adds through the empty blocks Unfold leaves for it:
 {% block nav-global %}{% endblock %}
 
 {% block nav-global-side %}
+    {% if whats_new_url %}
+        <a href="{{ whats_new_url }}" class="flex font-medium gap-1.5 items-center px-2 py-1.5 rounded-default text-font-default-light whitespace-nowrap hover:bg-base-100 hover:text-primary-600 dark:text-font-default-dark dark:hover:bg-white/[.06] dark:hover:text-primary-500">
+            <span class="material-symbols-outlined md-18" aria-hidden="true">campaign</span>
+            {% trans "What's new" %}
+            {% if whats_new_unread %}
+                {% include "unfold/helpers/badge.html" with value=whats_new_unread variant="primary" %}
+            {% endif %}
+        </a>
+    {% endif %}
     {% if storefront_url %}
         <a href="{{ storefront_url }}" target="_blank" rel="noopener" class="flex font-medium gap-1 items-center px-2 py-1.5 rounded-default text-font-default-light whitespace-nowrap hover:bg-base-100 hover:text-primary-600 dark:text-font-default-dark dark:hover:bg-white/[.06] dark:hover:text-primary-500">
             {% trans "View store" %}

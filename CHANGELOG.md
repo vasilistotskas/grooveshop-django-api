@@ -3,6 +3,28 @@
 
 
 
+## v3.300.0 (2026-12-13)
+
+### Documentation
+
+* docs(releases): document What's New pipeline, sync endpoint and visibility rules ([`008b074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/008b0745da28b29f026f67ac6caafe3178f40f3c))
+
+### Features
+
+* feat(releases): What's new entries, the sync endpoint and the read marker (#1042) ([`008b074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/008b0745da28b29f026f67ac6caafe3178f40f3c))
+
+* feat(releases): add releases app, entry schema, visibility and sync endpoint ([`008b074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/008b0745da28b29f026f67ac6caafe3178f40f3c))
+
+* feat(releases): the glossary holds the owner's Greek terms ([`008b074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/008b0745da28b29f026f67ac6caafe3178f40f3c))
+
+### Performance improvements
+
+* perf(releases): a sync writes only the entries, translations and withdrawals that changed ([`008b074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/008b0745da28b29f026f67ac6caafe3178f40f3c))
+
+### Refactoring
+
+* refactor(releases): import tenant utils as a module, read each internal route's secret directly ([`008b074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/008b0745da28b29f026f67ac6caafe3178f40f3c))
+
 ## v3.299.1 (2026-12-13)
 
 ### Bug fixes

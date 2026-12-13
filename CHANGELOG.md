@@ -3,6 +3,88 @@
 
 
 
+## v3.297.0 (2026-12-13)
+
+### Bug fixes
+
+* fix(user): an empty topic on the newsletter availability read names no topic ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
+* fix(core): read a number from a request or a remote header without a 500 on a long run of digits
+
+int() raises for a decimal string of more than 4300 digits. The topic and the
+link search, the staff agent's search, the builder's If-Match, the contact
+upload's declared size, a fetched body's declared length and the blog's
+trending days each converted before bounding what they were given. ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
+* fix(blog): a trending window that is no whole number of days is a 400 ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
+* fix(core): close the class of numbers read from a request or a header that answered 500
+
+A review window (recent_days, published_recent_days, days_inactive, blog
+trending) is a whole number of days up to MAX_WINDOW_DAYS; the test email's
+order, a fetched body's declared length and the search's offset and limit are
+read without isdigit() and int(), and the engine takes the largest paging
+number the API accepts. ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
+* fix(core): one parse for a record id in a body and a query, one constant for a bigint, and the day windows typed as integers
+
+The newsletter topic is read by parse_id in the availability read and, through
+RecordIdField, in the subscribe body, so the read cannot say unavailable for a
+value the form would subscribe. sizes reuses MAX_ID. The three day-window
+filter methods declare value: int, which drf-spectacular reads. ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
+### Chores
+
+* chore(api-contract): hold the four accepted breaks until the storefront regenerates
+
+Storefront v3.380.0 was cut without the regeneration, and v3.381.0 is
+the open-slots release, so the first storefront release that no longer
+needs these lines is the regeneration after this one: v3.382.0. ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
+### Continuous integration
+
+* ci(api-contract): accept link-search naming topic until the storefront regenerates ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
+### Features
+
+* feat(builder): pin the storefront's open slots, menu links and footer columns (#1038) ([`0a77d96`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0a77d9621073538c31c7a66191df0e2ad58b6111))
+
+* feat(builder): pin the storefront's menu link to the one link model and the footer column without its icon
+
+The pinned catalogues state nav_link and footer_column at version 3 and carry
+the storefront's cases for their upgrades. The demo store's footer and mobile
+menu are upgraded to them, and a menu link to a record is held to be indexed
+under its kind. ([`0a77d96`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0a77d9621073538c31c7a66191df0e2ad58b6111))
+
+* feat(builder): pin the storefront's open slots and give cta_banner and hero_showcase their empty extras part
+
+The sync takes storefront main (7e97fce, #629 and #631): the element_group
+block and the extras slot of cta_banner 5 and hero_showcase 4. Their
+upgrade steps make the empty part, as the storefront's upgradeIntoParts
+does; the pinned upgrade cases hold both. ([`0a77d96`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0a77d9621073538c31c7a66191df0e2ad58b6111))
+
+* feat(builder): a newsletter band can name its newsletter (#1020) ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
+* feat(builder): a newsletter band can name its newsletter
+
+The newsletter form's POST and availability GET take an optional topic: an
+unknown, inactive or non-newsletter topic answers like a store with no
+default. A topic is a builder reference kind, indexed, checked at publish
+and offered by the editor's picker when asked for by name. ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
+### Testing
+
+* test(builder): Django holds the storefront's open slots to their limits ([`0a77d96`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0a77d9621073538c31c7a66191df0e2ad58b6111))
+
+* test(builder): every older version a pinned catalogue names has a step here
+
+The pin test only held each step here to a case; nothing held the other
+direction, so a storefront step below every case's starting version
+would reach persist_block_upgrades as NoUpgradePath. Also names the
+storefront PR in the open slot's comment. ([`0a77d96`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0a77d9621073538c31c7a66191df0e2ad58b6111))
+
+* test(order): an id list holding a number no id can be is an empty page ([`b9c8776`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9c87766aaa38106e2bbcd2d4450530d4a425124))
+
 ## v3.296.0 (2026-12-12)
 
 ### Documentation

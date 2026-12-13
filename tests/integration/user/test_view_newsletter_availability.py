@@ -202,6 +202,19 @@ class TestNewsletterAvailabilityName:
             "name": None,
         }
 
+    def test_a_topic_blank_in_one_language_is_unavailable_in_every_language(
+        self, client
+    ):
+        _topic_with_names(
+            slug="half-named",
+            names={"el": "Ενημερωτικό δελτίο", "en": ""},
+            is_default=True,
+        )
+
+        for language in ("el", "en"):
+            response = client.get(URL, headers={"x-language": language})
+            assert response.json() == {"available": False, "name": None}
+
     def test_available_read_query_count(
         self, client, django_assert_num_queries
     ):

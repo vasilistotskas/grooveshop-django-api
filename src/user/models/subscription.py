@@ -22,6 +22,11 @@ from user.managers.subscription import (
 CONFIRMATION_TTL = timedelta(days=7)
 
 
+#: The longest topic name: it goes into the newsletter consent sentence,
+#: which the subscription stores and caps (``consent_text``).
+TOPIC_NAME_MAX_LENGTH = 100
+
+
 class SubscriptionTopic(TranslatableModel, TimeStampMixinModel, UUIDModel):
     class TopicCategory(models.TextChoices):
         MARKETING = "MARKETING", _("Marketing Campaigns")
@@ -93,7 +98,7 @@ class SubscriptionTopic(TranslatableModel, TimeStampMixinModel, UUIDModel):
     translations = TranslatedFields(
         name=models.CharField(
             _("Name"),
-            max_length=100,
+            max_length=TOPIC_NAME_MAX_LENGTH,
             help_text=_("Human-readable name for the topic"),
         ),
         description=models.TextField(

@@ -986,7 +986,7 @@ msgstr "Η επανάληψη επαναλαμβάνει ακριβώς ό,τι 
 
 #, python-format
 msgid "A return of %(amount)s onto gift cards and loyalty points stopped before it finished. Refunding this amount finishes it; nothing is given back twice."
-msgstr "Μια επιστροφή %(amount)s σε δωροκάρτες και πόντους επιβράβευσης σταμάτησε πριν ολοκληρωθεί. Η επιστροφή αυτού του ποσού την ολοκληρώνει· τίποτα δεν επιστρέφεται δύο φορές."
+msgstr "Μια επιστροφή %(amount)s σε δωροκάρτες και πόντους Loyalty σταμάτησε πριν ολοκληρωθεί. Η επιστροφή αυτού του ποσού την ολοκληρώνει· τίποτα δεν επιστρέφεται δύο φορές."
 
 msgid "A review is waiting for approval"
 msgstr "Μια κριτική περιμένει έγκριση"
@@ -1844,7 +1844,7 @@ msgid "An AI app can only look at the media library. Ask a store admin or owner 
 msgstr "Μια εφαρμογή AI μπορεί μόνο να βλέπει τη βιβλιοθήκη πολυμέσων. Ζητήστε από έναν διαχειριστή ή τον ιδιοκτήτη του καταστήματος να προσθέσει, να αλλάξει ή να διαγράψει εικόνες."
 
 msgid "An AI app's save is credited to the app; only a person keeps a change from the editor's assistant."
-msgstr "Η αποθήκευση μιας εφαρμογής AI πιστώνεται στην εφαρμογή· μόνο ένα πρόσωπο κρατά μια αλλαγή από τον βοηθό του επεξεργαστή."
+msgstr "Η αποθήκευση μιας εφαρμογής AI πιστώνεται στην εφαρμογή· μόνο ένα πρόσωπο κρατά μια αλλαγή από τον βοηθό του Page Builder."
 
 msgid "An IP address is not a store domain; use a host name."
 msgstr "Μια διεύθυνση IP δεν είναι domain καταστήματος· χρησιμοποιήστε όνομα host."
@@ -1868,7 +1868,7 @@ msgid "An email address was removed from your account"
 msgstr "Αφαιρέθηκε μια διεύθυνση email από τον λογαριασμό σας"
 
 msgid "An email type, or * for every marketing type."
-msgstr "Ένας τύπος email ή * για κάθε τύπο διαφημιστικού email."
+msgstr "Ένας τύπος email ή * για κάθε τύπο email marketing."
 
 msgid "An error occurred while processing your request."
 msgstr "Παρουσιάστηκε σφάλμα κατά την επεξεργασία του αιτήματός σας."
@@ -6685,7 +6685,7 @@ msgid "Fix in settings"
 msgstr "Διόρθωση στις ρυθμίσεις"
 
 msgid "Fix the cause in the storefront editor and schedule the publish again, or publish it now."
-msgstr "Διόρθωσε την αιτία στον επεξεργαστή του καταστήματος και προγραμμάτισε ξανά τη δημοσίευση, ή δημοσίευσέ την τώρα."
+msgstr "Διόρθωσε την αιτία στο Page Builder και προγραμμάτισε ξανά τη δημοσίευση, ή δημοσίευσέ την τώρα."
 
 msgid "Fixed NET (VAT-exclusive) price for this group. Wins over the group's discount percent."
 msgstr "Σταθερή καθαρή (προ ΦΠΑ) τιμή για αυτή την ομάδα. Υπερισχύει του ποσοστού έκπτωσης της ομάδας."
@@ -8832,7 +8832,7 @@ msgstr "Έκπτωση πόντων"
 
 #, python-format
 msgid "Loyalty discount (%(discount)s %(currency)s) exceeds the maximum allowed amount (%(max)s %(currency)s). Points can only be applied against the products total."
-msgstr "Η έκπτωση πιστότητας (%(discount)s %(currency)s) υπερβαίνει το μέγιστο επιτρεπόμενο ποσό (%(max)s %(currency)s). Οι πόντοι μπορούν να εφαρμοστούν μόνο στο σύνολο των προϊόντων."
+msgstr "Η έκπτωση Loyalty (%(discount)s %(currency)s) υπερβαίνει το μέγιστο επιτρεπόμενο ποσό (%(max)s %(currency)s). Οι πόντοι μπορούν να εφαρμοστούν μόνο στο σύνολο των προϊόντων."
 
 #, python-format
 msgid "Loyalty off from %(start)s"
@@ -8855,7 +8855,7 @@ msgid "Loyalty settings, tiers, and summaries surfaced on the storefront. Backen
 msgstr "Ρυθμίσεις Loyalty, βαθμίδες και συνόψεις που εμφανίζονται στο κατάστημα. Τα backend Loyalty ViewSets δεν φέρουν τον διακοσμητή ``@cache_methods``, άρα η εκκαθάριση αυτή αφορά μόνο την cache του Nuxt SSR."
 
 msgid "Loyalty system is currently disabled."
-msgstr "Το σύστημα πιστότητας είναι προσωρινά απενεργοποιημένο."
+msgstr "Το σύστημα Loyalty είναι προσωρινά απενεργοποιημένο."
 
 msgid "Loyalty tier promotion"
 msgstr "Αναβάθμιση βαθμίδας Loyalty"
@@ -11579,7 +11579,7 @@ msgid "Prepaid"
 msgstr "Προπληρωμένο"
 
 msgid "Present when wholesale group pricing is applied to this cart's line prices; null for retail carts. Lets the storefront show a wholesale badge and hide the coupon input (promotions don't stack on B2B prices unless the merchant opts in)."
-msgstr "Υπάρχει όταν στις τιμές γραμμών αυτού του καλαθιού εφαρμόζεται τιμολόγηση ομάδας χονδρικής· null για καλάθια λιανικής. Επιτρέπει στο storefront να εμφανίσει σήμα χονδρικής και να κρύψει το πεδίο κουπονιού (οι προσφορές δεν συνδυάζονται με τιμές B2B, εκτός αν το ενεργοποιήσει ο έμπορος)."
+msgstr "Υπάρχει όταν στις τιμές γραμμών αυτού του καλαθιού εφαρμόζεται τιμολόγηση ομάδας χονδρικής· null για καλάθια λιανικής. Επιτρέπει στο storefront να εμφανίσει badge χονδρικής και να κρύψει το πεδίο κουπονιού (οι προσφορές δεν συνδυάζονται με τιμές B2B, εκτός αν το ενεργοποιήσει ο έμπορος)."
 
 msgid "Preview"
 msgstr "Προεπισκόπηση"
@@ -13806,7 +13806,7 @@ msgid "Set when a voucher request was sent to ACS and its answer was lost (a tim
 msgstr "Ορίζεται όταν ένα αίτημα voucher στάλθηκε στην ACS και η απάντησή του χάθηκε (λήξη χρόνου, διακοπή σύνδεσης, σφάλμα διακομιστή ή διεργασία που σταμάτησε πριν την αποθήκευση). Η ACS μπορεί να έχει voucher για αυτή την παραγγελία, γι' αυτό δεν στέλνεται νέο αίτημα όσο είναι ορισμένο. Το προσωπικό το καθαρίζει με «Υιοθέτηση voucher ACS» ή «Κανένα voucher στην ACS: νέο αίτημα»."
 
 msgid "Set when the customer unsubscribed from all marketing email (the one-click link in a marketing email). Every marketing send skips the account while this is set."
-msgstr "Ορίζεται όταν ο πελάτης απεγγράφηκε από κάθε διαφημιστικό email (με τον σύνδεσμο ενός κλικ σε διαφημιστικό email). Όσο ισχύει, καμία αποστολή marketing δεν στέλνεται στον λογαριασμό."
+msgstr "Ορίζεται όταν ο πελάτης απεγγράφηκε από κάθε email marketing (με τον σύνδεσμο ενός κλικ σε email marketing). Όσο ισχύει, καμία αποστολή marketing δεν στέλνεται στον λογαριασμό."
 
 msgid "Set when the voucher request was not sent because ACS was failing (an ACS voucher hold was in force). Nothing reached ACS; the request is sent automatically once ACS answers again."
 msgstr "Ορίζεται όταν το αίτημα voucher δεν στάλθηκε επειδή η ACS παρουσίαζε πρόβλημα (ίσχυε αναμονή αιτημάτων voucher ACS). Τίποτα δεν έφτασε στην ACS· το αίτημα στέλνεται αυτόματα μόλις η ACS απαντήσει ξανά."
@@ -15061,7 +15061,7 @@ msgid "Thank you. Check your inbox for a link to confirm your subscription."
 msgstr "Ευχαριστούμε. Θα βρείτε στα εισερχόμενά σας έναν σύνδεσμο για να επιβεβαιώσετε την εγγραφή σας."
 
 msgid "Thanks for shopping with us. Your loyalty points have been credited to your account."
-msgstr "Ευχαριστούμε που ψώνισες μαζί μας. Οι πόντοι πιστότητας πιστώθηκαν στον λογαριασμό σου."
+msgstr "Ευχαριστούμε που ψώνισες μαζί μας. Οι πόντοι Loyalty πιστώθηκαν στον λογαριασμό σου."
 
 msgid "Thanks — we've received your order and will keep you posted as it progresses."
 msgstr "Ευχαριστούμε — λάβαμε την παραγγελία σου και θα σε κρατάμε ενήμερο καθώς προχωράει."
@@ -15674,7 +15674,7 @@ msgid "The payment this share is refunded against; none for gift cards and point
 msgstr "Η πληρωμή από την οποία επιστρέφεται αυτό το μερίδιο· καμία για δωροκάρτες και πόντους."
 
 msgid "The person kept this change from the editor's AI assistant."
-msgstr "Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του επεξεργαστή."
+msgstr "Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του Page Builder."
 
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "Το σημείο παραλαβής δεν μπορεί να ελεγχθεί αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο."
@@ -16385,7 +16385,7 @@ msgid "This store has no credentials for the payment provider, so the payment ca
 msgstr "Το κατάστημα δεν έχει διαπιστευτήρια για τον πάροχο πληρωμών, επομένως η πληρωμή δεν μπορεί να επιστραφεί από εδώ."
 
 msgid "This store has no newsletter to subscribe to."
-msgstr "Αυτό το κατάστημα δεν διαθέτει ενημερωτικό δελτίο."
+msgstr "Αυτό το κατάστημα δεν διαθέτει newsletter."
 
 msgid "This store has not turned on AI app access for its team."
 msgstr "Αυτό το κατάστημα δεν έχει ενεργοποιήσει την πρόσβαση εφαρμογών AI για την ομάδα του."
@@ -17468,7 +17468,7 @@ msgid "View your favourite products"
 msgstr "Προβολή των αγαπημένων σας προϊόντων"
 
 msgid "View your loyalty points and tier"
-msgstr "Προβολή των πόντων πιστότητας και της βαθμίδας σας"
+msgstr "Προβολή των πόντων Loyalty και της βαθμίδας σας"
 
 msgid "View your order"
 msgstr "Προβολή της παραγγελίας σας"
@@ -18510,7 +18510,7 @@ msgid "Your payment went through. We're preparing your order now."
 msgstr "Η πληρωμή σου ολοκληρώθηκε. Ετοιμάζουμε την παραγγελία σου."
 
 msgid "Your personal data export is ready to download. The archive contains every record we hold that relates to you: profile, addresses, orders, favourites, reviews, blog comments, loyalty activity, notifications, and subscriptions."
-msgstr "Η εξαγωγή των προσωπικών σας δεδομένων είναι έτοιμη για λήψη. Το αρχείο περιέχει κάθε εγγραφή που τηρούμε σχετικά με εσάς: προφίλ, διευθύνσεις, παραγγελίες, αγαπημένα, αξιολογήσεις, σχόλια σε άρθρα, δραστηριότητα πιστότητας, ειδοποιήσεις και εγγραφές."
+msgstr "Η εξαγωγή των προσωπικών σας δεδομένων είναι έτοιμη για λήψη. Το αρχείο περιέχει κάθε εγγραφή που τηρούμε σχετικά με εσάς: προφίλ, διευθύνσεις, παραγγελίες, αγαπημένα, αξιολογήσεις, σχόλια σε άρθρα, δραστηριότητα Loyalty, ειδοποιήσεις και εγγραφές."
 
 #, python-format
 msgid "Your plan for %(store)s has expired"

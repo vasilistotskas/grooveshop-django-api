@@ -41602,7 +41602,7 @@ components:
           readOnly: true
           description: Υπάρχει όταν στις τιμές γραμμών αυτού του καλαθιού εφαρμόζεται
             τιμολόγηση ομάδας χονδρικής· null για καλάθια λιανικής. Επιτρέπει στο
-            storefront να εμφανίσει σήμα χονδρικής και να κρύψει το πεδίο κουπονιού
+            storefront να εμφανίσει badge χονδρικής και να κρύψει το πεδίο κουπονιού
             (οι προσφορές δεν συνδυάζονται με τιμές B2B, εκτός αν το ενεργοποιήσει
             ο έμπορος).
         createdAt:
@@ -58425,7 +58425,8 @@ components:
           type: boolean
           readOnly: true
           title: Από τον βοηθό
-          description: Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του επεξεργαστή.
+          description: Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του Page
+            Builder.
         sizeBytes:
           type: integer
           readOnly: true
@@ -58507,7 +58508,8 @@ components:
           type: boolean
           readOnly: true
           title: Από τον βοηθό
-          description: Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του επεξεργαστή.
+          description: Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του Page
+            Builder.
         sizeBytes:
           type: integer
           readOnly: true

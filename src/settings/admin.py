@@ -26,12 +26,12 @@ DJANGO_ADMIN_FORCE_ALLAUTH = (
 # belongs on the control plane.
 # ─────────────────────────────────────────────────────────────────────
 
-# The documentation site's tenant-admin guide, linked from every admin
-# page's footer as "Help & Guides". Env-gated like the ops links below so
-# a local checkout renders no link at all rather than one to a site that
-# may not carry this build's pages yet; production sets the platform
-# docs host in backend-config.
-ADMIN_DOCS_URL = getenv("ADMIN_DOCS_URL", "").strip()
+# Documentation site origin (e.g. "https://docs.grooveshop.space", no path
+# or trailing slash), used to build the footer "Help & Guides" link and the
+# What's New guide links in the reader's active language. Env-gated like the
+# ops links below so a local checkout renders no link at all; infrastructure
+# sets DOCS_URL per environment in backend-config.
+DOCS_URL = getenv("DOCS_URL", "").strip().rstrip("/")
 
 # Platform ops consoles, listed in both admins' site menu for
 # platform superusers only, and only when the URL is configured. In dev,

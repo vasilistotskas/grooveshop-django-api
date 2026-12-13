@@ -113,8 +113,8 @@ dependencies). Extra keys are rejected.
   tabs:
   - **What's new**: unread visible entries (`published_at > whats_new_seen_at`),
     grouped by `Area` in sidebar order, with a `Kind` badge, title, body, and
-    a "Read the guide" link (`ADMIN_DOCS_URL` + `/el` when the reader's active
-    language is `el` + `guide`, omitted when `ADMIN_DOCS_URL` or `guide` is
+    a "Read the guide" link (`DOCS_URL` + `/el` when the reader's active
+    language is `el` + `guide`, omitted when `DOCS_URL` or `guide` is
     empty).
   - **Changelog**: every visible entry, newest first, grouped by localised
     month and year.

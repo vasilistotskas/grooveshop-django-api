@@ -167,7 +167,7 @@ class TestStoreWhatsNewPage:
             "No updates have been published yet." in resp_log.content.decode()
         )
 
-    def test_guide_link_respects_admin_docs_url_and_reader_language(
+    def test_guide_and_help_links_respect_docs_url_and_reader_language(
         self, tenant
     ):
         now = timezone.now()
@@ -175,50 +175,66 @@ class TestStoreWhatsNewPage:
         _make_entry(
             entry_id="backend/with-guide",
             published_at=now + timedelta(minutes=1),
-            guide="/admin/orders/tracking",
-            en_title="Tracking update",
-            el_title="Ενημέρωση παρακολούθησης",
+            guide="/admin/sales/orders",
+            en_title="Orders update",
+            el_title="Ενημέρωση παραγγελιών",
         )
         client = _staff_client(user)
 
-        # With ADMIN_DOCS_URL set, English has no /el prefix.
+        # With DOCS_URL set, English uses unprefixed /admin/... paths.
         UserAccount.objects.filter(pk=user.pk).update(
             whats_new_seen_at=now - timedelta(minutes=5)
         )
         with (
-            override_settings(ADMIN_DOCS_URL="https://docs.grooveshop.space"),
+            override_settings(DOCS_URL="https://docs.grooveshop.space"),
             translation.override("en"),
         ):
             resp_en = client.get(reverse("admin:whats-new"))
+        html_en = resp_en.content.decode()
         assert (
-            'href="https://docs.grooveshop.space/admin/orders/tracking"'
-            in resp_en.content.decode()
+            'href="https://docs.grooveshop.space/admin/sales/orders"' in html_en
         )
+        assert resp_en.context["admin_footer"]["links"] == [
+            {
+                "title": "Help & Guides",
+                "link": "https://docs.grooveshop.space/admin/",
+            }
+        ]
+        assert 'href="https://docs.grooveshop.space/admin/"' in html_en
 
-        # Greek adds /el prefix.
+        # Greek adds the /el prefix; a trailing slash on DOCS_URL is stripped.
         UserAccount.objects.filter(pk=user.pk).update(
             whats_new_seen_at=now - timedelta(minutes=5)
         )
         with (
-            override_settings(ADMIN_DOCS_URL="https://docs.grooveshop.space/"),
+            override_settings(DOCS_URL="https://docs.grooveshop.space/"),
             translation.override("el"),
         ):
             resp_el = client.get(reverse("admin:whats-new"))
+        html_el = resp_el.content.decode()
         assert (
-            'href="https://docs.grooveshop.space/el/admin/orders/tracking"'
-            in resp_el.content.decode()
+            'href="https://docs.grooveshop.space/el/admin/sales/orders"'
+            in html_el
         )
+        help_links_el = resp_el.context["admin_footer"]["links"]
+        assert len(help_links_el) == 1
+        assert (
+            help_links_el[0]["link"]
+            == "https://docs.grooveshop.space/el/admin/"
+        )
+        assert 'href="https://docs.grooveshop.space/el/admin/"' in html_el
 
-        # Empty ADMIN_DOCS_URL renders no guide link.
+        # Empty DOCS_URL renders neither the guide link nor Help & Guides.
         UserAccount.objects.filter(pk=user.pk).update(
             whats_new_seen_at=now - timedelta(minutes=5)
         )
         with (
-            override_settings(ADMIN_DOCS_URL=""),
+            override_settings(DOCS_URL=""),
             translation.override("en"),
         ):
             resp_empty = client.get(reverse("admin:whats-new"))
-        assert "/admin/orders/tracking" not in resp_empty.content.decode()
+        assert "/admin/sales/orders" not in resp_empty.content.decode()
+        assert resp_empty.context["admin_footer"]["links"] == []
 
     def test_opening_advances_only_callers_watermark(self, tenant):
         old_mark = timezone.now() - timedelta(days=5)

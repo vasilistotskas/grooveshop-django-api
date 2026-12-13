@@ -21,15 +21,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from django import urls
-from django.conf import settings
 from django.contrib.admin.options import IS_POPUP_VAR
-from django.utils import timezone, translation
+from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import TemplateView
 from django_tenants import utils as tenant_utils
 from unfold.views import UnfoldSiteViewMixin
 
+from admin.docs import active_language_code, admin_guide_url
 from releases.enum import Area, Kind
 from releases.models import WhatsNewEntry
 from releases.visibility import unread_count, visible_entries
@@ -45,19 +45,9 @@ KIND_BADGE_VARIANTS: dict[str, str] = {
 _AREA_ORDER: tuple[str, ...] = tuple(Area.values)
 
 
-def _active_language_code() -> str:
-    """Reader's active admin language code (e.g. ``"el"`` or ``"en"``)."""
-    return translation.get_language().split("-")[0]
-
-
 def _guide_url(guide: str, lang_code: str) -> str:
     """Build the admin-guide link for *guide* in *lang_code*, or ``""``."""
-    docs_base = settings.ADMIN_DOCS_URL.rstrip("/")
-    if not docs_base or not guide:
-        return ""
-    prefix = "/el" if lang_code == "el" else ""
-    guide_path = guide if guide.startswith("/") else f"/{guide}"
-    return f"{docs_base}{prefix}{guide_path}"
+    return admin_guide_url(guide, lang_code)
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +146,7 @@ class WhatsNewView(UnfoldSiteViewMixin, TemplateView):
 
         context = super().get_context_data(**kwargs)
 
-        lang_code = _active_language_code()
+        lang_code = active_language_code()
         active_tab = (
             "changelog" if request.GET.get("tab") == "changelog" else "new"
         )

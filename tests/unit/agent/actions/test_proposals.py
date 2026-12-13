@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -99,9 +100,10 @@ class TestStatus:
         change = _change()
         just_before = change.expires_at - timedelta(microseconds=1)
 
+        readings = iter([just_before, change.expires_at])
         with patch(
-            "django.utils.timezone.now",
-            side_effect=[just_before, change.expires_at],
+            "agent.actions.proposals.timezone",
+            SimpleNamespace(now=lambda: next(readings)),
         ):
             status = proposals.proposal_status(change)
 
@@ -110,7 +112,10 @@ class TestStatus:
     def test_at_its_expiry_it_reads_expired_and_ended_then(self):
         change = _change()
 
-        with patch("django.utils.timezone.now", return_value=change.expires_at):
+        with patch(
+            "agent.actions.proposals.timezone",
+            SimpleNamespace(now=lambda: change.expires_at),
+        ):
             status = proposals.proposal_status(change)
 
         assert status == (ChangeState.EXPIRED, change.expires_at)

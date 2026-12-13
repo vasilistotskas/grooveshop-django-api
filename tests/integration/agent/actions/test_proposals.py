@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 from uuid import uuid4
@@ -566,8 +567,10 @@ class ApplyTests(ProposalTestCase):
         )
         with (
             mock.patch("agent.actions.proposals.REGISTRY", {slow.name: slow}),
+            # The clock proposals reads; the rest of the apply keeps time.
             mock.patch(
-                "django.utils.timezone.now", side_effect=lambda: clock[0]
+                "agent.actions.proposals.timezone",
+                SimpleNamespace(now=lambda: clock[0]),
             ),
             self.assertRaises(proposals.ProposalNotOpen) as raised,
         ):

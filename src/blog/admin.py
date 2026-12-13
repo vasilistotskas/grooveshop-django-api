@@ -3,7 +3,7 @@ from html import unescape
 from django import forms
 from django.contrib import admin, messages
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.html import format_html, strip_tags
 from django.utils.text import Truncator
@@ -678,11 +678,27 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
         # now would discard the schedule) and a live post keeps the date it
         # went live on.
         scheduled = queryset.scheduled().count()
+        drafts = queryset.filter(is_published=False)
+        # Without an author and a category a post cannot go live
+        # (``BlogPost.refuse_publication_without_author_or_category``).
+        incomplete = drafts.filter(
+            Q(author__isnull=True) | Q(category__isnull=True)
+        ).count()
         updated = update_each(
-            queryset.filter(is_published=False),
+            drafts.filter(author__isnull=False, category__isnull=False),
             is_published=True,
             published_at=timezone.now(),
         )
+        if incomplete:
+            self.message_user(
+                request,
+                _(
+                    "%(count)d posts have no author or no category and were "
+                    "left as drafts. Open each one and set them first."
+                )
+                % {"count": incomplete},
+                messages.WARNING,
+            )
         self.message_user(
             request,
             _("%(count)d posts were successfully published.")

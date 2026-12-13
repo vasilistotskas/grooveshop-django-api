@@ -1,6 +1,7 @@
-from typing import cast
+from typing import Any, cast
 
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.helpers import lazy_serializer
@@ -21,6 +22,9 @@ from blog.utils import calculate_reading_time
 from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
+
+#: The most tags a post carries.
+MAX_TAGS_PER_POST = 10
 
 
 @extend_schema_field(generate_schema_multi_lang(BlogPost))
@@ -263,6 +267,17 @@ class BlogPostWriteSerializer(
             "is_published",
         )
 
+    def save(self, **kwargs: Any) -> BlogPost:
+        """Publishing a post that lacks an author or a category is refused
+        by the model (``BlogPost.save``); say so as a field error."""
+        try:
+            return super().save(**kwargs)
+        except DjangoValidationError as error:
+            # The codes the model gave each field stay on its messages.
+            raise serializers.ValidationError(
+                serializers.as_serializer_error(error), code="invalid"
+            ) from error
+
     def validate_slug(self, value: str) -> str:
         if not value:
             raise serializers.ValidationError(
@@ -286,7 +301,7 @@ class BlogPostWriteSerializer(
                 _("At least one tag is required."), code="tags_required"
             )
 
-        if len(value) > 10:
+        if len(value) > MAX_TAGS_PER_POST:
             raise serializers.ValidationError(
                 _("Maximum 10 tags allowed per post."), code="too_many_tags"
             )

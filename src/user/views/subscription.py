@@ -526,7 +526,9 @@ class NewsletterSubscribeView(APIView):
         description=_(
             "True when the store has a default newsletter topic, or the "
             "newsletter topic named by ``topic``, i.e. when a newsletter "
-            "form submission can be honoured."
+            "form submission can be honoured. Also returns the topic's "
+            "display name in the request language for the consent sentence, "
+            "or null when unavailable."
         ),
         tags=["User Subscriptions"],
         parameters=[
@@ -550,19 +552,38 @@ class NewsletterSubscribeView(APIView):
         # An empty ``topic`` names none: the store's default.
         raw = request.query_params.get("topic") or None
         if raw is None:
-            return Response({"available": self._topic(None) is not None})
-        topic_id = parse_id(raw)
-        available = topic_id is not None and self._topic(topic_id) is not None
-        return Response({"available": available})
+            topic = self._topic(None, with_translations=True)
+        else:
+            topic_id = parse_id(raw)
+            topic = (
+                self._topic(topic_id, with_translations=True)
+                if topic_id is not None
+                else None
+            )
+        if topic is None:
+            return Response({"available": False, "name": None})
+        return Response(
+            {
+                "available": True,
+                "name": topic.safe_translation_getter("name"),
+            }
+        )
 
     @staticmethod
-    def _topic(topic_id: int | None) -> SubscriptionTopic | None:
+    def _topic(
+        topic_id: int | None, *, with_translations: bool = False
+    ) -> SubscriptionTopic | None:
         """The topic a form subscribes to: the one it names, or the store's
         default. An answer about the store, never about the address."""
         topics = SubscriptionTopic.objects
-        if topic_id is None:
-            return topics.default_newsletter().first()
-        return topics.newsletters().filter(pk=topic_id).first()
+        qs = (
+            topics.default_newsletter().named()
+            if topic_id is None
+            else topics.newsletters().filter(pk=topic_id)
+        )
+        if with_translations:
+            qs = qs.with_translations()
+        return qs.first()
 
     @extend_schema(
         operation_id="subscribeToNewsletter",

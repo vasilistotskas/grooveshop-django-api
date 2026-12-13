@@ -147,7 +147,7 @@ class TestAvailability:
     def test_available_with_a_default_newsletter_topic(self, client, topic):
         response = client.get(URL)
         assert response.status_code == status.HTTP_200_OK
-        assert response.json() == {"available": True}
+        assert response.json() == {"available": True, "name": "Newsletter"}
 
     def test_unavailable_without_one(self, client):
         SubscriptionTopic.objects.create(
@@ -156,7 +156,7 @@ class TestAvailability:
             category=SubscriptionTopic.TopicCategory.NEWSLETTER,
         )
         response = client.get(URL)
-        assert response.json() == {"available": False}
+        assert response.json() == {"available": False, "name": None}
 
 
 class TestSubscribe:
@@ -803,9 +803,10 @@ class TestAFormThatNamesATopic:
         assert row.confirmation_token in mail.outbox[0].body
 
     def test_a_store_with_no_default_can_still_offer_one(self, client, weekly):
-        assert client.get(URL).json() == {"available": False}
+        assert client.get(URL).json() == {"available": False, "name": None}
         assert client.get(URL, {"topic": weekly.pk}).json() == {
-            "available": True
+            "available": True,
+            "name": weekly.name,
         }
 
     @pytest.mark.parametrize(
@@ -833,8 +834,22 @@ class TestAFormThatNamesATopic:
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["code"] == "newsletter_unavailable"
         assert client.get(URL, {"topic": other.pk}).json() == {
-            "available": False
+            "available": False,
+            "name": None,
         }
+        assert UserSubscription.objects.count() == 0
+
+    def test_one_with_no_name_is_like_no_newsletter_at_all(self, client, topic):
+        unnamed = SubscriptionTopic.objects.create(
+            slug="unnamed",
+            category=SubscriptionTopic.TopicCategory.NEWSLETTER,
+            is_active=True,
+        )
+
+        response = _post(client, topic=unnamed.pk)
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["code"] == "newsletter_unavailable"
         assert UserSubscription.objects.count() == 0
 
     def test_an_unknown_one_is_like_no_newsletter_at_all(self, client, topic):
@@ -849,7 +864,8 @@ class TestAFormThatNamesATopic:
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["code"] == "newsletter_unavailable"
         assert client.get(URL, {"topic": gone_id}).json() == {
-            "available": False
+            "available": False,
+            "name": None,
         }
 
     def test_one_too_large_for_an_id_is_refused_and_unavailable(
@@ -861,19 +877,24 @@ class TestAFormThatNamesATopic:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert client.get(URL, {"topic": str(huge)}).json() == {
-            "available": False
+            "available": False,
+            "name": None,
         }
 
     def test_an_empty_topic_asks_about_the_default_like_no_topic(
         self, client, topic
     ):
-        assert client.get(URL, {"topic": ""}).json() == {"available": True}
+        assert client.get(URL, {"topic": ""}).json() == {
+            "available": True,
+            "name": "Newsletter",
+        }
 
     def test_a_number_too_long_to_be_an_id_is_like_an_unknown_one(
         self, client, topic
     ):
         assert client.get(URL, {"topic": "9" * 5000}).json() == {
-            "available": False
+            "available": False,
+            "name": None,
         }
 
     @pytest.mark.parametrize(
@@ -896,7 +917,10 @@ class TestAFormThatNamesATopic:
         response = _post(client, topic=value)
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert client.get(URL, {"topic": value}).json() == {"available": False}
+        assert client.get(URL, {"topic": value}).json() == {
+            "available": False,
+            "name": None,
+        }
 
     @pytest.mark.parametrize("as_text", [False, True], ids=["number", "text"])
     def test_a_topic_the_availability_offers_is_one_the_form_subscribes_to(
@@ -904,7 +928,10 @@ class TestAFormThatNamesATopic:
     ):
         value = str(weekly.pk) if as_text else weekly.pk
 
-        assert client.get(URL, {"topic": value}).json() == {"available": True}
+        assert client.get(URL, {"topic": value}).json() == {
+            "available": True,
+            "name": weekly.name,
+        }
         with django_capture_on_commit_callbacks(execute=True):
             response = _post(client, topic=value)
         assert response.status_code == status.HTTP_202_ACCEPTED
@@ -925,5 +952,6 @@ class TestAFormThatNamesATopic:
             == status.HTTP_400_BAD_REQUEST
         )
         assert client.get(URL, {"topic": "weekly"}).json() == {
-            "available": False
+            "available": False,
+            "name": None,
         }

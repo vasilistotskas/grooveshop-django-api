@@ -108,7 +108,19 @@ def test_inflected_and_accented_forms_are_one_word():
 
 
 def test_a_post_without_a_category_has_no_topic_neighbours():
-    post = post_in(None, "Οπτική ίνα")
+    """Only a draft lacks a category (a published post cannot, and
+    deleting its category returns it to draft); staff may still read a
+    draft's related posts."""
+    post_in(BlogCategoryFactory(), "Οπτική ίνα")
+    post = BlogPostFactory(
+        category=None,
+        is_published=False,
+        translations=[
+            BlogPostTranslation(
+                language_code=GREEK, title="Οπτική ίνα", subtitle="", body=""
+            )
+        ],
+    )
 
     assert SharedTermsRelatedPostsStrategy().related_ids(post, 8) == []
 

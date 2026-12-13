@@ -13,6 +13,7 @@ the apply path look it up.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
@@ -241,6 +242,22 @@ class ProposeTests(ProposalTestCase):
         with self.assertRaises(ValueError):
             proposals.propose(self.owner, SET_ALERT_LEVEL, serializer)
 
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_the_read_route_neither_runs_nor_proposes_a_write(self) -> None:
+        response = self.client.post(
+            reverse(
+                "agent-staff-action-read", args=[SET_ALERT_LEVEL_LIVE.name]
+            ),
+            data=json.dumps(
+                {"product": self.product.pk, "level": PROPOSED_LEVEL}
+            ),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.json()["code"], "unknown_action")
+        self.assertEqual(self._level(), START_LEVEL)
         self.assertFalse(AgentChange.objects.exists())
 
     def test_the_catalogue_offers_the_proposed_action_with_its_tier(

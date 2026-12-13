@@ -130,9 +130,11 @@ class BlogPost(
 
         Every publication saves the post (the admin form, the bulk action,
         the staff API, an AI app's draft later published), so this is the
-        one place all of them go through. A post that is live already may
-        be saved again whatever it lacks (a like, an edit that keeps it
-        live), or a deleted author would freeze it.
+        one place all of them go through. Only a post that is already live
+        (``BlogPost.objects.published()``) may be saved again whatever it
+        lacks (a like, an edit that keeps it live), or a deleted author
+        would freeze it; a scheduled post is not live yet and cannot drop
+        either.
         """
         if not self.is_published:
             return
@@ -156,7 +158,7 @@ class BlogPost(
             return
         if (
             not self._state.adding
-            and BlogPost.objects.filter(pk=self.pk, is_published=True).exists()
+            and BlogPost.objects.published().filter(pk=self.pk).exists()
         ):
             return
         raise ValidationError(missing)

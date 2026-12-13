@@ -1,10 +1,11 @@
 import logging
 
 from django.conf import settings
-from django.db.models.signals import m2m_changed, post_save
+from django.db.models.signals import m2m_changed, post_save, pre_delete
 from django.dispatch import receiver
+from django.utils import timezone
 
-from blog.models import BlogComment
+from blog.models import BlogAuthor, BlogCategory, BlogComment
 from blog.models.post import BlogPost, BlogPostTranslation
 from blog.tasks import notify_comment_liked_task
 from core.publication import went_live
@@ -65,6 +66,44 @@ def _reindex_translations(post: BlogPost) -> None:
                 "pk": pk,
             },
         )
+
+
+@receiver(
+    pre_delete,
+    sender=BlogAuthor,
+    dispatch_uid="blog.unschedule_posts_on_author_delete",
+)
+def unschedule_posts_on_author_delete(sender, instance, **kwargs):
+    """Return scheduled posts of a deleted author to drafts, keeping their
+    ``published_at`` date.
+
+    ``BlogPost.author`` is ``SET_NULL`` and ``BlogPost.objects.published()``
+    does not check it, so a scheduled post would otherwise go live without an
+    author at its date. Live posts stay untouched. A queryset ``.update()`` is
+    enough: a scheduled post is not in Meilisearch (``meili_filter`` indexes
+    live posts only) or IndexNow, and deleting the author already invalidates
+    the blog cache surface.
+    """
+    BlogPost.objects.scheduled().filter(author=instance).update(
+        is_published=False, updated_at=timezone.now()
+    )
+
+
+@receiver(
+    pre_delete,
+    sender=BlogCategory,
+    dispatch_uid="blog.unschedule_posts_on_category_delete",
+)
+def unschedule_posts_on_category_delete(sender, instance, **kwargs):
+    """Return scheduled posts of a deleted category to drafts, keeping their
+    ``published_at`` date.
+
+    Same invariant as ``unschedule_posts_on_author_delete`` for
+    ``BlogPost.category`` (also ``SET_NULL``).
+    """
+    BlogPost.objects.scheduled().filter(category=instance).update(
+        is_published=False, updated_at=timezone.now()
+    )
 
 
 @receiver(

@@ -26,7 +26,7 @@ from blog.admin import BlogPostAdmin
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
-from blog.models import BlogPost
+from blog.models import BlogAuthor, BlogPost
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -90,6 +90,27 @@ class TestTheModel:
         assert BlogPost.objects.published().filter(pk=post.pk).exists()
 
     @MISSING
+    def test_a_scheduled_post_cannot_drop_it(self, lacks, field):
+        """A scheduled post is not live yet: clearing its author or category
+        would let it go live incomplete when its date passes."""
+        post = BlogPostFactory(
+            is_published=True,
+            published_at=timezone.now() + timedelta(days=2),
+        )
+        original_id = getattr(post, f"{field}_id")
+
+        setattr(post, field, None)
+        with pytest.raises(ValidationError) as refused:
+            post.save()
+
+        assert field in refused.value.message_dict
+        assert refused.value.error_dict[field][0].code == f"{field}_required"
+        assert (
+            getattr(BlogPost.objects.get(pk=post.pk), f"{field}_id")
+            == original_id
+        )
+
+    @MISSING
     def test_a_live_post_that_lost_it_can_still_be_saved(self, lacks, field):
         """A deleted author leaves live posts behind; a like or an edit
         that keeps one live must not fail because of it."""
@@ -112,6 +133,66 @@ class TestTheModel:
         post.save()
 
         assert not BlogPost.objects.get(pk=post.pk).is_published
+
+
+class TestDeletingAuthorOrCategory:
+    def test_deleting_an_author_returns_scheduled_posts_to_draft(self):
+        author = BlogAuthorFactory()
+        publish_date = timezone.now() + timedelta(days=2)
+        scheduled = BlogPostFactory(
+            author=author, is_published=True, published_at=publish_date
+        )
+        live = BlogPostFactory(author=author, is_published=True)
+
+        author.delete()
+
+        scheduled.refresh_from_db()
+        live.refresh_from_db()
+        assert scheduled.is_published is False
+        assert scheduled.published_at == publish_date
+        assert scheduled.author_id is None
+        assert live.is_published is True
+        assert live.author_id is None
+
+    def test_deleting_a_category_returns_scheduled_posts_to_draft(self):
+        category = BlogCategoryFactory()
+        publish_date = timezone.now() + timedelta(days=2)
+        scheduled = BlogPostFactory(
+            category=category, is_published=True, published_at=publish_date
+        )
+        live = BlogPostFactory(category=category, is_published=True)
+
+        category.delete()
+
+        scheduled.refresh_from_db()
+        live.refresh_from_db()
+        assert scheduled.is_published is False
+        assert scheduled.published_at == publish_date
+        assert scheduled.category_id is None
+        assert live.is_published is True
+        assert live.category_id is None
+
+    def test_queryset_delete_of_authors_returns_scheduled_posts_to_draft(self):
+        authors = BlogAuthorFactory.create_batch(2)
+        publish_date = timezone.now() + timedelta(days=2)
+        scheduled = [
+            BlogPostFactory(
+                author=author, is_published=True, published_at=publish_date
+            )
+            for author in authors
+        ]
+        live = BlogPostFactory(author=authors[0], is_published=True)
+
+        BlogAuthor.objects.filter(pk__in=[a.pk for a in authors]).delete()
+
+        for post in scheduled:
+            post.refresh_from_db()
+            assert post.is_published is False
+            assert post.published_at == publish_date
+            assert post.author_id is None
+        live.refresh_from_db()
+        assert live.is_published is True
+        assert live.author_id is None
 
 
 class TestTheBulkAction:

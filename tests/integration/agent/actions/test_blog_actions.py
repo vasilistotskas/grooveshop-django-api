@@ -15,6 +15,8 @@ from typing import Any
 from unittest import mock
 
 from django.core.files.base import ContentFile
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -30,6 +32,7 @@ from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
 from blog.factories.tag import BlogTagFactory
 from blog.models.post import BlogPost
+from blog.serializers.post import MAX_TAGS_PER_POST
 from builder.factories import MediaAssetFactory
 from tenant.enum import TenantMembershipRole
 from tests.utils.staff_agent import StaffAgentTestCase
@@ -167,6 +170,20 @@ class CatalogueTests(BlogActionTestCase):
 
         self.assertEqual(self._catalogue(), [LIST, GET, CREATE, UPDATE])
 
+    def test_tags_input_schema_publishes_max_items(self) -> None:
+        actions = {
+            entry["name"]: entry
+            for entry in self.client.get(reverse("agent-staff-actions")).json()[
+                "actions"
+            ]
+        }
+
+        for name in (CREATE, UPDATE):
+            self.assertEqual(
+                actions[name]["inputSchema"]["properties"]["tags"]["maxItems"],
+                MAX_TAGS_PER_POST,
+            )
+
 
 class CreatePostTests(BlogActionTestCase):
     def test_it_creates_a_draft_with_every_text(self) -> None:
@@ -296,13 +313,21 @@ class CreatePostTests(BlogActionTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_more_tags_than_a_post_carries_are_refused(self) -> None:
-        tags = BlogTagFactory.create_batch(11, active=True)
+        tags = BlogTagFactory.create_batch(MAX_TAGS_PER_POST + 1, active=True)
 
-        response = self._run(
-            CREATE, {"translations": TEXTS, "tags": [tag.pk for tag in tags]}
-        )
+        with CaptureQueriesContext(connection) as queries:
+            response = self._run(
+                CREATE,
+                {"translations": TEXTS, "tags": [tag.pk for tag in tags]},
+            )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json()["fields"]["tags"][0]["code"], "too_many_tags"
+        )
+        self.assertEqual(
+            [q["sql"] for q in queries if "blog_blogtag" in q["sql"]], []
+        )
         self.assertFalse(BlogPost.objects.exists())
 
     def test_an_inactive_tag_is_refused(self) -> None:

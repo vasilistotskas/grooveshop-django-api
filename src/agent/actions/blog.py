@@ -21,10 +21,12 @@ admin, like the category and tags the app left out. Read
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from django.conf import settings
 from django.core.files import File
+from django.core.validators import MaxLengthValidator
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -32,7 +34,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
-from rest_framework.relations import PrimaryKeyRelatedField
+from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
 
 from agent.actions.registry import Action
 from agent.enum import PostState, Tier
@@ -70,6 +72,34 @@ class PostIsPublished(APIException):
     )
 
 
+class _BoundedManyRelatedField(ManyRelatedField):
+    """A ``ManyRelatedField`` that refuses an oversized list before resolving
+    any primary key against the database.
+
+    DRF's ``ManyRelatedField`` takes no ``max_length`` argument (and
+    ``ListField(max_length=...)`` runs ``MaxLengthValidator`` only after
+    resolving every child). Checking the length in ``to_internal_value``
+    skips the per-item lookups, and registering ``MaxLengthValidator`` makes
+    drf-spectacular publish ``maxItems``.
+    """
+
+    def __init__(self, *, max_length: int, **kwargs: Any) -> None:
+        self.max_length = max_length
+        super().__init__(**kwargs)
+        self.validators.append(MaxLengthValidator(max_length))
+
+    def to_internal_value(self, data: Any) -> Iterable[Any]:
+        if isinstance(data, (str, Mapping)) or not hasattr(data, "__iter__"):
+            self.fail("not_a_list", input_type=type(data).__name__)
+        if len(data) > self.max_length:
+            raise serializers.ValidationError(
+                _("Maximum %(max)d tags allowed per post.")
+                % {"max": self.max_length},
+                code="too_many_tags",
+            )
+        return super().to_internal_value(data)
+
+
 class _PostFieldsSerializer(serializers.Serializer):
     """What a draft's input says beside its texts."""
 
@@ -78,9 +108,11 @@ class _PostFieldsSerializer(serializers.Serializer):
         required=False,
         help_text=_("The id of the post's category."),
     )
-    tags = PrimaryKeyRelatedField(
-        queryset=BlogTag.objects.filter(active=True),
-        many=True,
+    tags = _BoundedManyRelatedField(
+        child_relation=PrimaryKeyRelatedField(
+            queryset=BlogTag.objects.filter(active=True),
+        ),
+        max_length=MAX_TAGS_PER_POST,
         required=False,
         help_text=format_lazy(
             _(
@@ -98,15 +130,6 @@ class _PostFieldsSerializer(serializers.Serializer):
             "post's cover. An image cannot be added from a web link."
         ),
     )
-
-    def validate_tags(self, value: list[BlogTag]) -> list[BlogTag]:
-        if len(value) > MAX_TAGS_PER_POST:
-            raise serializers.ValidationError(
-                _("Maximum %(max)d tags allowed per post.")
-                % {"max": MAX_TAGS_PER_POST},
-                code="too_many_tags",
-            )
-        return value
 
 
 _TRANSLATIONS_HELP = _(

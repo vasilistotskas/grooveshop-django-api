@@ -122,8 +122,9 @@ dependencies). Extra keys are rejected.
   language (via django-parler translations), never the store's
   `available_locales`.
 - Watermark update: opening the page reads the unread entries first, then
-  updates only the caller's own `UserAccount.whats_new_seen_at = now` in a
-  single public-schema `UPDATE`.
+  advances only the caller's own `UserAccount.whats_new_seen_at` to the newest
+  `published_at` read (skipped when nothing newer was read) in a single
+  public-schema `UPDATE`.
 
 ## Editor summary endpoint
 

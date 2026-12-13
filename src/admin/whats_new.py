@@ -138,11 +138,21 @@ class WhatsNewView(UnfoldSiteViewMixin, TemplateView):
         ]
 
         # Advance ONLY the caller's own watermark in the public schema,
-        # AFTER reading the unread list so this page still shows what was new.
-        now = timezone.now()
-        with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
-            UserAccount.objects.filter(pk=user.pk).update(whats_new_seen_at=now)
-        user.whats_new_seen_at = now
+        # AFTER reading the unread list so this page still shows what was new,
+        # and only as far as the newest entry this request actually read (so a
+        # sync committing between read and update is not skipped).
+        if unread_entries:
+            new_seen_at = max(
+                seen_at,
+                max(entry.published_at for entry in unread_entries),
+            )
+            with tenant_utils.schema_context(
+                tenant_utils.get_public_schema_name()
+            ):
+                UserAccount.objects.filter(
+                    pk=user.pk, whats_new_seen_at__lt=new_seen_at
+                ).update(whats_new_seen_at=new_seen_at)
+            user.whats_new_seen_at = new_seen_at
 
         context = super().get_context_data(**kwargs)
 

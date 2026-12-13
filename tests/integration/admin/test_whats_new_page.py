@@ -262,6 +262,67 @@ class TestStoreWhatsNewPage:
         assert len(first.context["unread_groups"]) == 1
         assert second.context["unread_groups"] == []
 
+    def test_watermark_advances_only_to_newest_shown_entry(self, tenant):
+        now = timezone.now()
+        old_mark = now - timedelta(hours=3)
+        shown_at = now - timedelta(hours=1)
+        later_at = now - timedelta(minutes=30)
+
+        user = store_staff(tenant, role=TenantMembershipRole.STAFF)
+        UserAccount.objects.filter(pk=user.pk).update(
+            whats_new_seen_at=old_mark
+        )
+        _make_entry(
+            entry_id="backend/shown-first",
+            published_at=shown_at,
+            en_title="Shown first",
+        )
+
+        client = _staff_client(user)
+        with translation.override("en"):
+            first = client.get(reverse("admin:whats-new"))
+
+        assert [
+            e.title
+            for g in first.context["unread_groups"]
+            for e in g["entries"]
+        ] == ["Shown first"]
+        user.refresh_from_db()
+        assert user.whats_new_seen_at == shown_at
+
+        # An entry published after the newest shown entry (even though earlier
+        # than wall-clock now) stays unread until the next visit.
+        _make_entry(
+            entry_id="backend/arrived-between",
+            published_at=later_at,
+            en_title="Arrived between read and update",
+        )
+        with translation.override("en"):
+            second = client.get(reverse("admin:whats-new"))
+
+        assert [
+            e.title
+            for g in second.context["unread_groups"]
+            for e in g["entries"]
+        ] == ["Arrived between read and update"]
+        user.refresh_from_db()
+        assert user.whats_new_seen_at == later_at
+
+        # Opening the page with nothing newer does not update the watermark.
+        with (
+            CaptureQueriesContext(connection) as queries,
+            translation.override("en"),
+        ):
+            third = client.get(reverse("admin:whats-new"))
+
+        assert third.context["unread_groups"] == []
+        assert not any(
+            "whats_new_seen_at" in q["sql"] and "UPDATE" in q["sql"]
+            for q in queries.captured_queries
+        )
+        user.refresh_from_db()
+        assert user.whats_new_seen_at == later_at
+
     def test_language_follows_reader_not_store_available_locales(self, tenant):
         # Store only serves Greek, but staff reads admin in English (and vice versa).
         tenant.available_locales = ["el"]

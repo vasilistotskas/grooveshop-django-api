@@ -26,6 +26,7 @@ from django_tenants.utils import (
     schema_context,
     tenant_context,
 )
+from rest_framework import status
 
 from agent.actions.registry import Registry
 from agent.enum import ChangeState
@@ -154,7 +155,7 @@ def test_a_proposal_is_recorded_in_its_own_store_only(stores):
 
     response = _propose(store_a, token_a, product_a)
 
-    assert response.status_code == 202, response.content
+    assert response.status_code == status.HTTP_202_ACCEPTED, response.content
     with tenant_context(store_a):
         assert AgentChange.objects.filter(
             pk=response.json()["change"], state=ChangeState.PROPOSED
@@ -178,7 +179,7 @@ def test_another_stores_proposal_cannot_be_read_from_here(stores):
 
     response = _get(store_b, token_b, proposal)
 
-    assert response.status_code == 404
+    assert response.status_code == status.HTTP_404_NOT_FOUND
     assert response.json()["code"] == "unknown_proposal"
 
 
@@ -188,7 +189,7 @@ def test_the_proposal_reads_in_its_own_store(stores):
 
     response = _get(store_a, token_a, proposal)
 
-    assert response.status_code == 200, response.content
+    assert response.status_code == status.HTTP_200_OK, response.content
     assert response.json()["state"] == ChangeState.PROPOSED
     assert _level(store_a, product_a) == START_LEVEL
 
@@ -205,7 +206,7 @@ def test_no_token_decides_a_proposal_in_any_store(stores):
             f"/api/v1/agent/staff/proposals/{proposal}/confirm",
             HTTP_AUTHORIZATION=f"Bearer {token}",
         )
-        assert response.status_code == 404
+        assert response.status_code == status.HTTP_404_NOT_FOUND
 
     assert _level(store_a, product_a) == START_LEVEL
     assert _level(store_b, product_b) == START_LEVEL

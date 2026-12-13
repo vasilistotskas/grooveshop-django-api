@@ -27,9 +27,9 @@ applied later, so its input serializer is held to more, at any depth: no
 write-only field and no optional nullable field without a default (a
 proposal keeps what the serializer represents, which leaves the first out
 and reads the second back as null when it was left out), no text or list
-without a ``max_length``, no mapping and no ``many=True`` relation (what a
-proposal stores is bounded: a list of primary keys with a ``max_length``
-instead), and no relation found by anything but its primary key (the
+without a ``max_length``, no list whose items no field checks, no mapping
+and no ``many=True`` relation (what a proposal stores is bounded: a list of
+primary keys with a ``max_length`` instead), and no relation found by anything but its primary key (the
 stored id names the same object when it is applied).
 """
 
@@ -46,7 +46,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import get_language
 from django_stubs_ext import StrOrPromise
 from rest_framework import serializers
-from rest_framework.fields import empty
+from rest_framework.fields import _UnvalidatedField, empty
 from rest_framework.relations import (
     ManyRelatedField,
     PrimaryKeyRelatedField,
@@ -276,6 +276,9 @@ def _proposed_input_problems(fields: Mapping[str, Any]) -> Iterator[str]:
             # Represented as null when it was left out, so the stored
             # input would set what the AI app did not ask to change.
             yield f"input field {path!r} reads back as null when left out"
+        if isinstance(field, _UnvalidatedField):
+            # A ListField's default child takes any value as an item.
+            yield f"input field {path!r} is checked by no field"
         if isinstance(field, ManyRelatedField):
             yield (
                 f"input field {path!r} is a many=True relation, which takes "

@@ -24,6 +24,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
+from rest_framework import status
 
 from agent.actions import proposals
 from agent.actions.registry import Registry
@@ -228,7 +229,7 @@ class TestList:
             reverse("admin:agent_agentchange_changelist")
         )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         rows = {c.pk for c in response.context["cl"].result_list}
         assert rows == {applied.pk, waiting.pk}
 
@@ -285,7 +286,7 @@ class TestList:
             reverse("admin:agent_agentchange_changelist"), {"staff": "abc"}
         )
 
-        assert response.status_code == 302
+        assert response.status_code == status.HTTP_302_FOUND
         assert response["Location"].endswith("?e=1")
 
     def test_it_filters_by_ai_app(self, store, product, proposer):
@@ -345,7 +346,7 @@ class TestList:
 
         response = _signed_in(_owner(store)).get(_url("change", waiting))
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         body = response.content.decode()
         assert "Set a product&#x27;s low-stock alert level" in body
         assert _row("Level", PROPOSED_LEVEL, START_LEVEL) in body
@@ -399,7 +400,7 @@ class TestList:
         admin_page = as_admin.get(_url("change", waiting))
         owner_page = as_owner.get(_url("change", waiting))
 
-        assert admin_page.status_code == 200
+        assert admin_page.status_code == status.HTTP_200_OK
         assert "<th>Level</th>" not in admin_page.content.decode()
         assert "<th>Level</th>" in owner_page.content.decode()
 
@@ -413,7 +414,7 @@ class TestList:
         with mock.patch("agent.admin.REGISTRY", gone):
             page = _signed_in(_owner(store)).get(_url("change", waiting))
 
-        assert page.status_code == 200
+        assert page.status_code == status.HTTP_200_OK
         assert "<th>Level</th>" not in page.content.decode()
 
     def test_a_decided_change_offers_no_decision(
@@ -428,7 +429,7 @@ class TestList:
 
         response = _signed_in(_owner(store)).get(_url("change", done))
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert _url("approve", done) not in response.content.decode()
 
     def test_nothing_can_be_added_or_deleted(self, store, product, proposer):
@@ -437,9 +438,12 @@ class TestList:
 
         assert (
             client.get(reverse("admin:agent_agentchange_add")).status_code
-            == 403
+            == status.HTTP_403_FORBIDDEN
         )
-        assert client.post(_url("delete", waiting)).status_code == 403
+        assert (
+            client.post(_url("delete", waiting)).status_code
+            == status.HTTP_403_FORBIDDEN
+        )
 
 
 class TestThePageNeverWrites:
@@ -469,7 +473,7 @@ class TestThePageNeverWrites:
             {"state": ChangeState.APPLIED, "_save": "Save"},
         )
 
-        assert response.status_code == 405
+        assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.PROPOSED
         assert waiting.input is not None
@@ -487,7 +491,7 @@ class TestThePageNeverWrites:
             {"state": ChangeState.PROPOSED, "input": "{}", "_save": "Save"},
         )
 
-        assert late_save.status_code == 405
+        assert late_save.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.APPLIED
         assert waiting.input is None
@@ -503,7 +507,7 @@ class TestApprove:
 
         response = _signed_in(approver).post(_url("approve", waiting), DIALOG)
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert _level(product) == PROPOSED_LEVEL
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.APPLIED
@@ -529,9 +533,11 @@ class TestApprove:
         assert waiting.state == ChangeState.PROPOSED
         assert "changed since it was proposed" in _flash(response)[0]
 
-    def test_an_overdue_proposal_expires_instead(
+    def test_an_overdue_proposal_cannot_be_approved(
         self, store, product, proposer
     ):
+        """Past its time it is expired, swept or not: no decision is
+        offered, and the apply path refuses it all the same."""
         waiting = _proposal(
             product, proposer, expires_at=timezone.now() - timedelta(seconds=1)
         )
@@ -540,10 +546,29 @@ class TestApprove:
             _url("approve", waiting), DIALOG
         )
 
+        assert response.status_code == status.HTTP_403_FORBIDDEN
         assert _level(product) == START_LEVEL
-        waiting.refresh_from_db()
-        assert waiting.state == ChangeState.EXPIRED
-        assert "not confirmed in time" in _flash(response)[0]
+
+    def test_an_overdue_proposal_reads_expired_before_the_sweep(
+        self, store, product, proposer
+    ):
+        waiting = _proposal(
+            product, proposer, expires_at=timezone.now() - timedelta(seconds=1)
+        )
+        client = _signed_in(_owner(store))
+
+        page = client.get(_url("change", waiting)).content.decode()
+        listed = client.get(
+            reverse("admin:agent_agentchange_changelist")
+        ).content.decode()
+
+        # The page shows its state as text, the list as a label.
+        assert ">Expired</div>" in page
+        assert ">Proposed</div>" not in page
+        assert "Expired\n</span>" in listed
+        assert "Proposed\n</span>" not in listed
+        assert _url("approve", waiting) not in page
+        assert _url("decline", waiting) not in page
 
     def test_a_decided_proposal_cannot_be_approved(
         self, store, product, proposer
@@ -557,7 +582,7 @@ class TestApprove:
 
         response = _signed_in(_owner(store)).post(_url("approve", done), DIALOG)
 
-        assert response.status_code == 403
+        assert response.status_code == status.HTTP_403_FORBIDDEN
         assert _level(product) == START_LEVEL
 
     def test_who_may_not_make_the_change_cannot_approve_it(
@@ -570,7 +595,7 @@ class TestApprove:
 
         response = _signed_in(admin).post(_url("approve", waiting), DIALOG)
 
-        assert response.status_code == 403
+        assert response.status_code == status.HTTP_403_FORBIDDEN
         assert _level(product) == START_LEVEL
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.PROPOSED
@@ -584,7 +609,7 @@ class TestApprove:
             _url("approve", waiting), DIALOG
         )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.APPLIED
         assert _level(product) == PROPOSED_LEVEL
@@ -657,7 +682,7 @@ class TestApprove:
             _url("approve", waiting), DIALOG
         )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.PROPOSED
         assert _flash(response) == [
@@ -676,7 +701,7 @@ class TestApprove:
             _url("approve", waiting), DIALOG
         )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.PROPOSED
         assert _flash(response) == [
@@ -712,7 +737,7 @@ class TestApprove:
                 _url("approve", waiting), DIALOG
             )
 
-        assert response.status_code == 403
+        assert response.status_code == status.HTTP_403_FORBIDDEN
         assert _level(product) == START_LEVEL
 
     def test_a_get_never_makes_the_change(self, store, product, proposer):
@@ -723,7 +748,7 @@ class TestApprove:
         assert _level(product) == START_LEVEL
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.PROPOSED
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
 
 
 class TestDecline:
@@ -735,7 +760,7 @@ class TestDecline:
 
         response = _signed_in(decider).post(_url("decline", waiting), DIALOG)
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert _level(product) == START_LEVEL
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.DECLINED
@@ -754,7 +779,7 @@ class TestDecline:
             _url("approve", waiting), DIALOG
         )
 
-        assert response.status_code == 403
+        assert response.status_code == status.HTTP_403_FORBIDDEN
         assert _level(product) == START_LEVEL
 
     def test_it_can_clear_away_a_proposal_whose_action_is_gone(
@@ -772,7 +797,7 @@ class TestDecline:
                 _url("decline", waiting), DIALOG
             )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.DECLINED
 
@@ -786,7 +811,7 @@ class TestDecline:
 
         response = _signed_in(admin).post(_url("decline", waiting), DIALOG)
 
-        assert response.status_code == 403
+        assert response.status_code == status.HTTP_403_FORBIDDEN
         assert _level(product) == START_LEVEL
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.PROPOSED
@@ -800,7 +825,7 @@ class TestDecline:
             _url("decline", waiting), DIALOG
         )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.DECLINED
         assert _level(product) == START_LEVEL

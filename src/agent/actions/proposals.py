@@ -37,6 +37,7 @@ from typing import Any
 
 from django import db
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import F, Model
@@ -170,7 +171,10 @@ def propose(
     serializer represents it once validated, so the person sees exactly
     what will be applied; that stored input is validated again here, and
     the digest and ids are taken from the result, exactly as ``apply``
-    will take them.
+    will take them. It must validate back to itself: an input that a
+    validator changes again each time would apply another value than the
+    person approves, which is a defect of the action
+    (``ImproperlyConfigured``, a 500 naming it), and nothing is stored.
 
     Refused with 409 ``too_many_proposals`` while the AI app already has
     ``STAFF_AGENT_WAITING_PROPOSALS_LIMIT`` proposals waiting for *user*
@@ -181,10 +185,10 @@ def propose(
         raise ValueError(f"{action.name} is tier A and is never proposed")
     started = time.monotonic()
     fields = log_fields(user, action)
-    stored = json.loads(json.dumps(serializer.data, cls=JSONEncoder))
+    stored = _represented(serializer)
     # The digest and the ids come from the stored input, validated as the
     # apply will validate it, so the two read the same data.
-    validated = _validated(action, stored)
+    validated = _fixed_point(action, stored)
     ttl = int(store_settings.store_setting("AGENT_PROPOSAL_TTL_MINUTES"))
     # ``current_state`` locks the rows it reads, which needs the transaction.
     with transaction.atomic():
@@ -232,7 +236,8 @@ def apply(change_id: Any, user: Any) -> tuple[AgentChange, Action, Model]:
     longer valid (400).
     """
     started = time.monotonic()
-    expired = False
+    # None while nothing was applied: then the proposal ran out of time.
+    applied: tuple[AgentChange, Action, Model] | None = None
     fields: dict[str, Any] = {}
     try:
         _require_person(user)
@@ -248,7 +253,6 @@ def apply(change_id: Any, user: Any) -> tuple[AgentChange, Action, Model]:
             _require_open(change)
             if _overdue(change):
                 _settle(change, ChangeState.EXPIRED, None)
-                expired = True
             else:
                 applied = _apply_locked(change, user)
     except Exception as error:
@@ -265,7 +269,7 @@ def apply(change_id: Any, user: Any) -> tuple[AgentChange, Action, Model]:
             },
         )
         raise
-    if expired:
+    if applied is None:
         logger.warning(
             "AI app proposal %s failed",
             change_id,
@@ -340,21 +344,15 @@ def may_decline(user: Any, change: AgentChange) -> bool:
     return action is None or user.has_perm(action.permission)
 
 
-def effective_state(change: AgentChange) -> str:
-    """The state a reader should see: a waiting proposal past its time is
-    expired, whether or not the sweep has marked it yet."""
+def proposal_status(change: AgentChange) -> tuple[str, datetime | None]:
+    """The state a reader should see and when it ended, from one reading
+    of the clock: a waiting proposal past its time is expired, whether or
+    not the sweep has marked it yet, and ended when its time ran out
+    (``expires_at``), which is also what the sweep, apply and decline
+    write once they mark it."""
     if change.state == ChangeState.PROPOSED and _overdue(change):
-        return ChangeState.EXPIRED
-    return change.state
-
-
-def effective_decided_at(change: AgentChange) -> datetime | None:
-    """When a reader should see it ended: an expired proposal ended when
-    its time ran out (``expires_at``), which is also what the sweep, apply
-    and decline write once they mark it."""
-    if change.state == ChangeState.PROPOSED and _overdue(change):
-        return change.expires_at
-    return change.decided_at
+        return ChangeState.EXPIRED, change.expires_at
+    return change.state, change.decided_at
 
 
 def expire_due() -> int:
@@ -406,6 +404,28 @@ def _validated(action: Action, data: Any) -> dict[str, Any]:
     """*data* validated by *action*'s input serializer, or its 400."""
     serializer = action.input_serializer(data=data)
     serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+def _represented(serializer: serializers.Serializer) -> Any:
+    """What a valid *serializer* represents, as the JSON a proposal
+    stores."""
+    return json.loads(json.dumps(serializer.data, cls=JSONEncoder))
+
+
+def _fixed_point(action: Action, stored: Any) -> dict[str, Any]:
+    """*stored* validated by *action*'s input serializer, refused unless
+    it represents back to exactly *stored*: what the person reads is then
+    what ``apply`` validates and writes."""
+    serializer = action.input_serializer(data=stored)
+    serializer.is_valid(raise_exception=True)
+    if _represented(serializer) != stored:
+        raise ImproperlyConfigured(
+            f"Action {action.name!r}: its input does not validate back to "
+            "itself, so a proposal would apply another value than the "
+            "person approves. Make its validators keep a value they "
+            "already returned."
+        )
     return serializer.validated_data
 
 
@@ -481,7 +501,10 @@ def _settle(
 
 def _apply_locked(
     change: AgentChange, user: Any
-) -> tuple[AgentChange, Action, Model]:
+) -> tuple[AgentChange, Action, Model] | None:
+    """Run the waiting *change* as *user*, or None when it ran out of time
+    while the rows it would overwrite were being locked: then it is
+    marked expired in this transaction and nothing is run."""
     action = REGISTRY.get(change.action)
     # A proposal is only ever B or C: a tier A action named by a stored row
     # is not one this registry can apply.
@@ -506,6 +529,11 @@ def _apply_locked(
     data = _validated(action, change.input)
     if state_digest(action, data) != change.expected_state:
         raise ProposalStale
+    # ``current_state`` may have waited for its row locks; the time spent
+    # there counts.
+    if _overdue(change):
+        _settle(change, ChangeState.EXPIRED, None)
+        return None
     ids = input_ids(action, data)
     target = action.run(user, data)
     change.input_ids = ids

@@ -66,6 +66,9 @@ input and is skipped):
   `many=True` relation (`ManyRelatedField`, which takes any number of ids):
   what a proposal stores is bounded, so several objects are a `ListField`
   of a `PrimaryKeyRelatedField` with a `max_length`;
+- no `ListField` without a typed `child`: its default child (DRF's
+  `_UnvalidatedField`) takes any item, a mapping or text of any length,
+  inside the bounded list;
 - no relation found by anything but its primary key (`SlugRelatedField`,
   `HyperlinkedRelatedField` or any other `RelatedField` that is not a
   `PrimaryKeyRelatedField`): the stored id names the same object when the
@@ -285,7 +288,9 @@ How a proposal stands, so the AI app can tell the person what happened:
 `{action, tier, state, change, expiresAt, decidedAt, adminUrl}`, with `state`
 one of `proposed`, `applied`, `declined` or `expired` (a waiting proposal past
 its time is reported expired, with `decidedAt` its `expiresAt`, before the
-sweep has marked it). `expiresAt` is never null: every proposal has one (a
+sweep has marked it; both come from one reading of the clock,
+`proposals.proposal_status`, so a read at the boundary never reports a
+waiting proposal that has already ended). `expiresAt` is never null: every proposal has one (a
 check constraint, `agent_change_proposal_expires`). Read-only, with the read
 throttle. Only a tier B or C change is a proposal, and only the staff member
 whose AI app made it, through that same app (its OAuth client id), finds it:
@@ -339,7 +344,13 @@ never become a proposal. Nothing else happens until the person decides.
 
 `propose` validates the stored input once more and takes the digest and the
 ids from that result, so the proposal and its apply read exactly the same
-data: what was stored, validated by the same serializer.
+data: what was stored, validated by the same serializer. The stored input
+must be a fixed point of that validation: validated again, it must
+represent back to exactly what is stored. A validator that changes a value
+it already returned (one that adds one, say) would have the person approve
+one value and `apply` write another, so `propose` raises
+`ImproperlyConfigured` naming the action (a 500: the action is defective)
+and stores nothing.
 
 **Waiting proposals are bounded.** One staff member's AI app (matched on
 `staff_id` and its OAuth client id) may have at most
@@ -383,9 +394,11 @@ still read and decide on it:
   its waiting proposals) and one of them still holds the action's scope (403
   `scope_not_granted`, the run endpoint's code for the same thing, when the
   person connected the app again without it), the stored input still
-  validates and the state it
-  would change is the one recorded. The row then holds the target and the
-  ids, as a tier A change does.
+  validates and the state it would change is the one recorded. Reading that
+  state locks its rows, which can wait, so the expiry is checked again once
+  they are locked and before `run`: past it, the proposal is marked expired
+  in the same transaction (input cleared) and refused, and nothing runs.
+  The row then holds the target and the ids, as a tier A change does.
 - **declined**, by **Decline** on the same page (`proposals.decline`); nothing
   is changed. Only a person who may make that change themselves
   (`proposals.may_decline`: the action's own permission, or anyone once the
@@ -417,8 +430,12 @@ read-only, filtered by state, tier, store user (`staff_id` resolved in the
 public schema), AI app (the OAuth client id; the name is the app's own
 choice) and date.
 
-- **The page of a change holds Approve and Decline** (a dialog first), for a
-  person who holds `agent.change_agentchange` and the action's own permission.
+- **State is shown as a reader should see it** (`proposals.proposal_status`):
+  a proposal past its time reads "Expired", with its expiry as when it was
+  decided, in the list and on its page, before the sweep has marked it.
+- **The page of a change holds Approve and Decline** (a dialog first), while
+  it is waiting and not past its time, for a person who holds
+  `agent.change_agentchange` and the action's own permission.
   Unfold offers a row action only without an object (`get_actions_row` takes
   none), so a per-proposal check cannot place a button on a list row: the
   list has none, and a person opens the change.

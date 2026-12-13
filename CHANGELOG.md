@@ -3,6 +3,136 @@
 
 
 
+## v3.298.0 (2026-12-13)
+
+### Bug fixes
+
+* fix(agent): show a waiting proposal's input only to who may make the change ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+* fix(agent): hide a proposal's input when its action no longer exists ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+* fix(agent): apply refuses a proposal whose store feature is off, scrub proposal input in staging, no row actions ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+* fix(agent): re-check the proposer, AI access and limits when a proposal is decided
+
+- apply refuses a proposal once the store's staff AI access is off (the
+  feature's 404), and when its proposer is no longer active staff on the
+  store's team or their role no longer opens the action (403
+  proposer_not_allowed); the staff-now check is shared with the token
+  authentication (staff_auth.store_staff_problem)
+- apply and decline refuse an AI app's user (403 person_required); decline
+  checks the action's permission itself (proposals.may_decline, also used
+  by the admin)
+- propose refuses with 409 too_many_proposals once the app has
+  STAFF_AGENT_WAITING_PROPOSALS_LIMIT proposals waiting for its person,
+  counted under a transaction-scoped advisory lock
+- AGENT_PROPOSAL_TTL_MINUTES is bounded to 10..10080 and its description
+  says so and names the admin's list as where a change is confirmed
+- the registry refuses, on a tier B or C input at any depth, text and
+  lists without max_length, mappings, and relations not found by primary key
+- the admin shows a proposal field by field with related objects by name
+  and the current value beside it, and a non-numeric store-user filter is
+  a bad lookup instead of a 500
+- staging's anonymiser blanks the state digest as well as the input ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+* fix(agent): refuse a proposal whose AI app is no longer connected to the store
+
+apply now also requires a live access or refresh token of the proposing
+OAuth client for the proposer, bound to this store's /mcp/admin, read in
+the public schema (staff_auth.app_connected); otherwise 403
+app_not_connected. Disconnecting the app, which deletes its tokens, stops
+its waiting proposals. ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+* fix(agent): proposals store and apply the same input, and apply checks the app's scope
+
+- the registry refuses, on a tier B or C input, an optional nullable field
+  without a default (it reads back as null when left out) and a many=True
+  relation; a bounded ListField of primary keys holds ids instead
+- propose validates the stored input again and takes the digest and ids
+  from it, as apply does
+- apply requires the proposer's live token to still hold the action's
+  scope (403 scope_not_granted), says which switch is off when AI changes
+  or the action's feature are off, and writes the record once
+- the admin shows a model check's or a constraint's refusal as a message
+  instead of a 500, and lists each store user once in its filter
+- GET /agent/staff/proposals/<id> finds only tier B or C changes, whose
+  expiresAt a check constraint now guarantees, and reports an expired
+  proposal's decidedAt as its expiry, which every writer records
+- current_state no longer takes a user (the previous commit); the admin
+  uses BaseModelAdmin's staff_actor_fields
+- the anonymiser leaves a decided change's null input null ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+* fix(agent): a proposal applies what the person saw, and expiry holds through the target lock
+
+- propose refuses an action whose stored input does not validate back to
+  itself (ImproperlyConfigured naming the action), so apply writes the
+  value the person approved
+- apply checks the expiry again once current_state has locked the target
+  rows, and marks the proposal expired instead of running it
+- the registry refuses a tier B or C ListField whose items no field checks
+- the proposal status and the admin read the state and its end from one
+  reading of the clock (proposals.proposal_status); the admin shows an
+  overdue proposal as expired and offers no decision on it
+- the agent admin and isolation tests use status constants ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+* fix(agent): proposals read back as stored at apply, and the admin shows the effective state everywhere
+
+- apply refuses with 409 proposal_stale a proposal whose stored input the
+  action, as deployed now, would not represent back to itself, and leaves
+  it as it was; an expiry reached while the target rows were locked is
+  settled before a stale state is refused
+- propose treats a second validation that refuses its own output as a
+  defect of the action (ImproperlyConfigured), and logs a failed line for
+  any proposal it refuses
+- the state digest keeps times to the microsecond
+- the registry refuses read-only fields on tier B and C inputs
+- AgentChange.effective_status reads the clock once per object; the status
+  API and the admin use it, the admin's state filter agrees with it, and a
+  proposal past its time no longer shows its input
+- the admin's filters keep deleted staff accounts and offer one choice per
+  AI app, and a related object is shown with its id ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+### Features
+
+* feat(agent): proposed changes a person confirms, and the admin list of AI changes (#1035) ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+* feat(agent): proposed changes a person confirms, and the admin list of AI changes
+
+A tier B or C action is no longer refused: the run endpoint records it as
+a proposal (an AgentChange in state proposed, with the input, a digest of
+the state it would change and an expiry from the new store setting
+AGENT_PROPOSAL_TTL_MINUTES) and answers 202. A person applies it with
+POST /api/v1/agent/staff/proposals/<id>/confirm (only the staff member
+whose AI app made it, through that app) or with Approve in the admin list
+of AI changes, or declines it there, or it expires.
+
+Applying runs in one transaction with the row locked: it refuses a decided
+or overdue proposal, asks the caller's own authorization again, validates
+the stored input again and refuses a state that changed since the proposal
+(proposal_stale) instead of overwriting it. An action declares what it
+would overwrite as current_state, required for B and C. A decided
+proposal keeps ids only.
+
+The admin lists every change and proposal, read-only, with filters per
+store user and AI app, and Approve and Decline on waiting proposals. ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+* feat(agent): the person confirms a proposal in their signed-in admin, and the AI app reads its state ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+### Refactoring
+
+* refactor(agent): an action's current_state reads only its input
+
+It is read for the proposer, whoever opens the proposal in the admin and
+the approver, so it must answer the same for each: it no longer takes a
+user, and the admin no longer threads the viewer through to it. ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
+### Testing
+
+* test(agent): read the proposal clock where proposals looks it up
+
+Patch agent.actions.proposals.timezone instead of django.utils.timezone.now,
+which a module that imports now by name would never see. ([`dc59de4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dc59de4c9f3cff10d655d05360bdfe47a834793f))
+
 ## v3.297.0 (2026-12-13)
 
 ### Bug fixes

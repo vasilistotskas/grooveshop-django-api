@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -638,6 +639,32 @@ class ProductReviewFilterTest(APITestCase):
 
         response = self.client.get(url, {"recent_days": 0})
         self.assertEqual(response.status_code, 200)
+
+    def test_a_window_that_is_no_number_of_days_is_a_400(self):
+        url = reverse("product-review-list")
+        for name in ("recent_days", "published_recent_days"):
+            for days in (
+                "abc",
+                "-1",
+                "1.5",
+                "1e10",
+                "9" * 5000,
+                str(settings.MAX_WINDOW_DAYS + 1),
+            ):
+                with self.subTest(name=name, days=days):
+                    response = self.client.get(url, {name: days})
+
+                    self.assertEqual(response.status_code, 400)
+
+    def test_the_longest_window_is_answered(self):
+        url = reverse("product-review-list")
+        for name in ("recent_days", "published_recent_days"):
+            with self.subTest(name=name):
+                response = self.client.get(
+                    url, {name: settings.MAX_WINDOW_DAYS}
+                )
+
+                self.assertEqual(response.status_code, 200)
 
     def tearDown(self):
         ProductReview.objects.all().delete()

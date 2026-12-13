@@ -27,6 +27,7 @@ from builder.rendering import (
     BuilderJSONRenderer,
 )
 from core.api.permissions import StoreStaffModelPermissions
+from core.utils.ids import parse_count
 
 
 def expected_revision(request: Request) -> int:
@@ -35,11 +36,12 @@ def expected_revision(request: Request) -> int:
     if raw is None:
         raise PreconditionRequired()
     value = raw.strip().removeprefix("W/").strip('"')
-    if not value.isdigit():
+    revision = parse_count(value)
+    if revision is None:
         raise BuilderError(
             _("If-Match must be a revision number."), code="invalid_revision"
         )
-    return int(value)
+    return revision
 
 
 def etagged(response: Response, revision: int) -> Response:

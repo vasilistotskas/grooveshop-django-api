@@ -47,6 +47,9 @@ BUILDER_MAX_SECTIONS_PER_DOCUMENT = int(
     getenv("BUILDER_MAX_SECTIONS_PER_DOCUMENT", "40")
 )
 BUILDER_MAX_BLOCKS_PER_NODE = int(getenv("BUILDER_MAX_BLOCKS_PER_NODE", "50"))
+# The furthest back a "last N days" window may reach (blog trending, review
+# and cart filters): a larger value is a 400, not a date that cannot exist.
+MAX_WINDOW_DAYS = int(getenv("MAX_WINDOW_DAYS", "36500"))
 # Ids a single ``builder/link-targets`` call resolves, per kind.
 BUILDER_LINK_TARGETS_MAX_IDS = int(
     getenv("BUILDER_LINK_TARGETS_MAX_IDS", "100")

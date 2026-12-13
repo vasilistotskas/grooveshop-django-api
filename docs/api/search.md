@@ -304,6 +304,12 @@ Failures are plain DRF `ValidationError` responses — HTTP 400 with a
 field-keyed body, camelized like any other response. There is no error-code
 envelope.
 
+`limit` and `offset` are whole numbers from 0 up to 2^63 - 1 (`core.utils.ids.MAX_ID`):
+Meilisearch takes any unsigned 64-bit value and clamps both to the index's
+`maxTotalHits`, so a larger number, or one that is no integer, is this 400 and
+the engine is not called. The largest value the API accepts is answered by the
+live engine (`tests/integration/search/test_search_numbers_live.py`).
+
 ```json
 { "limit": ["Must be a valid integer."] }
 { "languageCode": ["Invalid language code."] }

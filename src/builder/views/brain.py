@@ -12,7 +12,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from agent.staff_auth import AgentBuilderAccess
-from builder import brain, references
+from builder import brain
 from builder.errors import InvalidBrainSearch, InvalidReviewSummary
 from builder.localization import (
     LOCALE_PARAM,
@@ -32,6 +32,7 @@ from builder.serializers import (
 )
 from builder.views.base import StaffView
 from core.api.permissions import StoreStaffModelPermissions
+from core.utils.ids import parse_id
 from core.utils.redaction import contains_contact_details
 from tenant.features import feature_gates
 from tenant.membership import bound_tenant
@@ -223,14 +224,8 @@ class BrainReviewsView(StaffView):
         raw = request.query_params.get("product")
         if raw is None or raw == "":
             return None
-        try:
-            value = int(raw)
-        except ValueError as exc:
-            raise InvalidReviewSummary(
-                _("product must be a positive id."),
-                param="product",
-            ) from exc
-        if not (0 < value <= references.MAX_ID):
+        value = parse_id(raw)
+        if value is None:
             raise InvalidReviewSummary(
                 _("product must be a positive id."),
                 param="product",

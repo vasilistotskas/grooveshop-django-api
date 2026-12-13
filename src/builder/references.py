@@ -32,15 +32,16 @@ from builder.models import (
     MediaAsset,
     ReferenceKind,
 )
+from core.utils.ids import MAX_ID
 from page_config.models import ContentPage
 from product.models.category import ProductCategory
 from product.models.product import Product
+from user.models.subscription import SubscriptionTopic
 
 #: ``{kind: {target id: [node pointers]}}``, what a version records.
 Refs = dict[str, dict[str, list[str]]]
 
 
-MAX_ID = 2**63 - 1  # a bigint primary key
 _MAX_NAME = 64  # a page or content page slug, as ``BuilderReference.target``
 
 
@@ -55,6 +56,7 @@ def accepts_value(kind: str, value: Any) -> bool:
         ReferenceKind.CATEGORY,
         ReferenceKind.BLOG_CATEGORY,
         ReferenceKind.BLOG_POST,
+        ReferenceKind.TOPIC,
         ReferenceKind.MEDIA,
     }:
         return (
@@ -82,6 +84,11 @@ def _blog_posts() -> QuerySet[Any]:
     return BlogPost.objects.published()
 
 
+def _topics() -> QuerySet[Any]:
+    """A topic the newsletter form may subscribe a visitor to."""
+    return SubscriptionTopic.objects.newsletters()
+
+
 def _content_pages() -> QuerySet[Any]:
     """A content page (a policy, an info page), in any state: a menu may
     link a page before the store publishes it."""
@@ -107,6 +114,7 @@ VISIBLE: dict[str, Callable[[], QuerySet[Any]]] = {
     ReferenceKind.BLOG_POST: _blog_posts,
     ReferenceKind.CONTENT_PAGE: _content_pages,
     ReferenceKind.PAGE: _pages,
+    ReferenceKind.TOPIC: _topics,
 }
 
 #: The field a kind of reference is named by in the store (everything else

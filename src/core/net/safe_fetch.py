@@ -56,6 +56,7 @@ from urllib3.exceptions import (
 )
 
 from core.retry import is_permanent_http_status
+from core.utils.sizes import parse_size
 
 ALLOWED_SCHEMES = frozenset({"http", "https"})
 ALLOWED_PORTS = frozenset({80, 443})
@@ -343,7 +344,15 @@ def _get(
             headers={"Host": host_header},
             preload_content=False,
         )
-        response = conn.getresponse()
+        try:
+            response = conn.getresponse()
+        except ValueError as exc:
+            # ``http.client`` converts ``Content-Length`` with ``int()``,
+            # which refuses a number of more than 4300 digits: a length no
+            # cap can hold.
+            raise ResponseTooLargeError(
+                f"{hostname} declared a length too long to be a number"
+            ) from exc
         result = _read(response, parts, deadline, max_bytes)
         if watchdog.fired:
             raise FetchTimeoutError(f"{hostname} took over {TOTAL_TIMEOUT}s")
@@ -405,8 +414,8 @@ def _read(
         if is_permanent_http_status(status):
             raise FetchStatusError(status, url)
         raise FetchTemporaryError(f"{url} answered {status}")
-    declared = response.headers.get("Content-Length")
-    if declared and declared.isdigit() and int(declared) > max_bytes:
+    declared = parse_size(response.headers.get("Content-Length", ""))
+    if declared is not None and declared > max_bytes:
         raise ResponseTooLargeError(f"{url} is {declared} bytes")
     body = bytearray()
     for chunk in response.stream(CHUNK_BYTES, decode_content=True):

@@ -10,6 +10,7 @@ from core.filters.camel_case_filters import (
     CamelCasePublishableTimeStampFilterSet,
 )
 from core.filters.core import UUIDFilterMixin
+from core.filters.days import DaysFilter
 from order.enum.status import OrderStatus
 from order.models.item import OrderItem
 from product.enum.review import RateEnum, ReviewStatus
@@ -112,11 +113,11 @@ class ProductReviewFilter(
         help_text=_("Filter by user last name (partial match)"),
     )
 
-    recent_days = filters.NumberFilter(
+    recent_days = DaysFilter(
         method="filter_recent_days",
         help_text=_("Filter reviews from the last N days"),
     )
-    published_recent_days = filters.NumberFilter(
+    published_recent_days = DaysFilter(
         method="filter_published_recent_days",
         help_text=_("Filter reviews published in the last N days"),
     )
@@ -168,14 +169,14 @@ class ProductReviewFilter(
             ).distinct()
         return queryset
 
-    def filter_recent_days(self, queryset, name, value):
+    def filter_recent_days(self, queryset, name, value: int):
         """Filter reviews from the last N days"""
         if value and value > 0:
             cutoff_date = timezone.now() - timedelta(days=int(value))
             return queryset.filter(created_at__gte=cutoff_date)
         return queryset
 
-    def filter_published_recent_days(self, queryset, name, value):
+    def filter_published_recent_days(self, queryset, name, value: int):
         """Filter reviews published in the last N days"""
         if value and value > 0:
             cutoff_date = timezone.now() - timedelta(days=int(value))

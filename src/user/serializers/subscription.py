@@ -7,6 +7,7 @@ from core.api.record_id_field import RecordIdField
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
 from user.models.subscription import (
+    TOPIC_NAME_MAX_LENGTH,
     NewsletterSubscribeStatus,
     SubscriptionTopic,
     UserSubscription,
@@ -348,6 +349,8 @@ class NewsletterAvailabilitySerializer(serializers.Serializer):
     name = serializers.CharField(
         allow_null=True,
         read_only=True,
+        min_length=1,
+        max_length=TOPIC_NAME_MAX_LENGTH,
         help_text=_(
             "Display name of the newsletter topic the form subscribes to, "
             "in the request language; null when unavailable."

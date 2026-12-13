@@ -48,16 +48,15 @@ class SubscriptionTopicQuerySet(TranslatableOptimizedQuerySet):
         return self.filter(is_active=True, category="NEWSLETTER").named()
 
     def named(self) -> Self:
-        """Topics with a name in at least one language. The newsletter
-        form asks for consent to a newsletter by its name, so a topic that
-        has none cannot take sign-ups."""
-        translation = self.model._parler_meta.root_model
-        return self.filter(
-            Exists(
-                translation.objects.filter(master=OuterRef("pk")).exclude(
-                    name=""
-                )
-            )
+        """Topics named in every language they have, and in at least one.
+        The newsletter form asks for consent to a newsletter by its name,
+        so a topic with a blank name in the language a visitor reads
+        cannot take sign-ups."""
+        translations = self.model._parler_meta.root_model.objects.filter(
+            master=OuterRef("pk")
+        )
+        return self.filter(Exists(translations)).exclude(
+            Exists(translations.filter(name=""))
         )
 
     def for_list(self) -> Self:

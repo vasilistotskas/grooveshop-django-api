@@ -44618,6 +44618,8 @@ components:
           nullable: true
           description: Εμφανιζόμενο όνομα του θέματος newsletter στο οποίο εγγράφει
             η φόρμα, στη γλώσσα του αιτήματος· null όταν δεν είναι διαθέσιμο.
+          maxLength: 100
+          minLength: 1
       required:
       - available
       - name

@@ -15,6 +15,7 @@ from django.utils.module_loading import import_string
 
 from agent.actions import proposals
 from agent.actions.proposals import (
+    MAX_PROPOSAL_TTL_MINUTES,
     MIN_PROPOSAL_TTL_MINUTES,
     ProposalNotOpen,
     validate_proposal_ttl_minutes_setting,
@@ -122,23 +123,47 @@ class TestDigest:
 
 
 class TestTtlSetting:
-    @pytest.mark.parametrize("value", [MIN_PROPOSAL_TTL_MINUTES, 60, 1440])
+    @pytest.mark.parametrize(
+        "value", [MIN_PROPOSAL_TTL_MINUTES, 60, 1440, MAX_PROPOSAL_TTL_MINUTES]
+    )
     def test_a_time_a_person_can_answer_in_is_accepted(self, value):
         assert validate_proposal_ttl_minutes_setting(value) is True
 
+    def test_the_longest_wait_is_a_week(self):
+        assert MAX_PROPOSAL_TTL_MINUTES == 7 * 24 * 60
+
     @pytest.mark.parametrize(
         "value",
-        [MIN_PROPOSAL_TTL_MINUTES - 1, 0, -5, True, "60", 1.5, None],
+        [
+            MIN_PROPOSAL_TTL_MINUTES - 1,
+            MAX_PROPOSAL_TTL_MINUTES + 1,
+            0,
+            -5,
+            True,
+            "60",
+            1.5,
+            None,
+        ],
     )
     def test_anything_else_is_refused(self, value):
         assert validate_proposal_ttl_minutes_setting(value) is False
 
-    def test_the_declared_default_is_valid_and_its_validator_imports(self):
-        declared = next(
+    @staticmethod
+    def _declared() -> dict[str, Any]:
+        return next(
             row
             for row in settings.EXTRA_SETTINGS_DEFAULTS
             if row["name"] == "AGENT_PROPOSAL_TTL_MINUTES"
         )
+
+    def test_its_description_states_both_bounds(self):
+        description = self._declared()["description"]
+
+        assert f"From {MIN_PROPOSAL_TTL_MINUTES}," in description
+        assert f"to {MAX_PROPOSAL_TTL_MINUTES} (a week)" in description
+
+    def test_the_declared_default_is_valid_and_its_validator_imports(self):
+        declared = self._declared()
 
         assert validate_proposal_ttl_minutes_setting(declared["value"])
         assert (

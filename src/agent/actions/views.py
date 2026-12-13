@@ -27,7 +27,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from agent.actions import proposals
-from agent.actions.registry import REGISTRY, UNKNOWN_ACTION, Action
+from agent.actions.registry import (
+    REGISTRY,
+    UNKNOWN_ACTION,
+    Action,
+    role_allows,
+)
 from agent.actions.run import run_action
 from agent.actions.serializers import (
     StaffActionCatalogueSerializer,
@@ -37,7 +42,6 @@ from agent.actions.serializers import (
 )
 from agent.enum import Tier
 from agent.models import AgentChange
-from agent.staff import role_has_permission, role_permission_holds
 from agent.staff_auth import granted_scopes
 from agent.staff_views import StaffAgentAPIView
 from agent.throttles import StaffAgentThrottle, StaffAgentWriteThrottle
@@ -51,13 +55,6 @@ _TAGS = ["Agent staff"]
 
 SCOPE_NOT_GRANTED = "scope_not_granted"
 UNKNOWN_PROPOSAL = "unknown_proposal"
-
-
-def _role_allows(user, action: Action) -> bool:
-    """The role holds the scope's permission and the action's own."""
-    return role_permission_holds(user, action.scope) and role_has_permission(
-        user, action.permission
-    )
 
 
 def _open_to(view: StaffAgentAPIView, request: Request, action: Action):
@@ -81,7 +78,7 @@ def _open_to(view: StaffAgentAPIView, request: Request, action: Action):
             ),
             code=SCOPE_NOT_GRANTED,
         )
-    if not _role_allows(request.user, action):
+    if not role_allows(request.user, action):
         raise PermissionDenied(
             _("Your role in this store does not allow this action.")
         )
@@ -121,7 +118,7 @@ class StaffAgentActionsView(StaffAgentAPIView):
             for action in REGISTRY
             if action.scope in granted
             and proposals.features_on(action)
-            and _role_allows(request.user, action)
+            and role_allows(request.user, action)
         }
         return Response(
             StaffActionCatalogueSerializer(
@@ -146,7 +143,9 @@ class StaffAgentActionRunView(StaffAgentAPIView):
     result and the record of the change. A tier B or C action is only
     proposed: 202 with the proposal and ``adminUrl``, where the person
     approves it in their own signed-in admin (``StaffAgentProposalView``
-    reads how it ended).
+    reads how it ended), or 409 ``too_many_proposals`` while the app
+    already has ``STAFF_AGENT_WAITING_PROPOSALS_LIMIT`` waiting for its
+    person in this store.
     """
 
     permission_classes = [IsStaffAiAccessEnabled, IsAuthenticated]
@@ -164,10 +163,13 @@ class StaffAgentActionRunView(StaffAgentAPIView):
             401: ErrorResponseSerializer,
             403: ErrorResponseSerializer,
             404: ErrorResponseSerializer,
+            409: ErrorResponseSerializer,
         },
         summary="Run an action (store-admin agent surface)",
         description="The body is the action's arguments, as its "
-        "inputSchema in the catalogue describes them.",
+        "inputSchema in the catalogue describes them. A proposed action "
+        "is refused with 409 too_many_proposals while the AI app already "
+        "has as many proposals waiting for its person as it may.",
         tags=_TAGS,
     )
     def post(self, request: Request, name: str) -> Response:

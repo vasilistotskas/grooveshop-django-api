@@ -21,6 +21,7 @@ from uuid import uuid4
 
 from allauth.idp.oidc.models import Client
 from django.core.cache.backends.locmem import LocMemCache
+from django.test import override_settings
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from extra_settings.models import Setting
@@ -40,6 +41,7 @@ from agent.staff import STAFF_CLIENT_SCOPES, STAFF_SCOPE_PERMISSIONS
 from agent.throttles import StaffAgentWriteThrottle
 from product.factories.product import ProductFactory
 from product.models.product import Product
+from tenant.auth_backends import AGENT_CLIENT_ATTR, AGENT_CLIENT_ID_ATTR
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
 from tests.utils.agent_actions import (
@@ -58,6 +60,7 @@ START_LEVEL = 1
 PROPOSED_LEVEL = 7
 LATER_LEVEL = 3
 TTL_MINUTES = 15
+WAITING_LIMIT = 2
 OTHER_SCOPES = list(STAFF_SCOPE_PERMISSIONS)
 OLD_CONFIRM_ROUTE = "/api/v1/agent/staff/proposals/{}/confirm"
 
@@ -285,6 +288,44 @@ class ProposeTests(ProposalTestCase):
         self.assertEqual(AgentChange.objects.count(), 1)
 
 
+@override_settings(STAFF_AGENT_WAITING_PROPOSALS_LIMIT=WAITING_LIMIT)
+class WaitingLimitTests(ProposalTestCase):
+    """An AI app cannot pile up proposals for its person: past the limit
+    it is refused until some are decided or expire."""
+
+    def _fill(self) -> list[AgentChange]:
+        return [self._proposal() for _ in range(WAITING_LIMIT)]
+
+    def test_past_the_limit_nothing_is_proposed(self) -> None:
+        self._fill()
+
+        response = self._propose()
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.json()["code"], "too_many_proposals")
+        self.assertEqual(AgentChange.objects.count(), WAITING_LIMIT)
+
+    def test_a_decided_proposal_frees_its_place(self) -> None:
+        first, *_rest = self._fill()
+        proposals.decline(first.pk, stamp_platform_identity(self.owner))
+
+        self.assertEqual(self._propose().status_code, status.HTTP_202_ACCEPTED)
+
+    def test_an_overdue_proposal_frees_its_place(self) -> None:
+        first, *_rest = self._fill()
+        AgentChange.objects.filter(pk=first.pk).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+
+        self.assertEqual(self._propose().status_code, status.HTTP_202_ACCEPTED)
+
+    def test_the_limit_is_per_person_and_app(self) -> None:
+        self._fill()
+        self._bearer(self._member(TenantMembershipRole.OWNER))
+
+        self.assertEqual(self._propose().status_code, status.HTTP_202_ACCEPTED)
+
+
 class ReadProposalTests(ProposalTestCase):
     """The AI app reads how its proposal stands; it cannot decide it."""
 
@@ -411,8 +452,15 @@ class ApplyTests(ProposalTestCase):
     def setUp(self) -> None:
         super().setUp()
         # A second owner, so the first can be moved down a role.
-        self._member(TenantMembershipRole.OWNER)
+        self.other_owner = self._member(TenantMembershipRole.OWNER)
         self.approver = stamp_platform_identity(self.owner)
+
+    def _assert_waiting(self, change: AgentChange) -> None:
+        """Refused, and nothing changed: the proposal still waits."""
+        self.assertEqual(self._level(), START_LEVEL)
+        change.refresh_from_db()
+        self.assertEqual(change.state, ChangeState.PROPOSED)
+        self.assertIsNotNone(change.input)
 
     def test_applying_makes_the_change(self) -> None:
         change = self._proposal()
@@ -579,3 +627,117 @@ class ApplyTests(ProposalTestCase):
             proposals.apply(change.pk, self.approver)
 
         self.assertEqual(self._level(), START_LEVEL)
+
+    def test_ai_access_switched_off_since_is_refused(self) -> None:
+        """The store's switch for its team's AI apps stops what they
+        asked for, as it stops the apps themselves."""
+        change = self._proposal()
+        switch_store_settings(STAFF_AI_ACCESS_ENABLED=False)
+
+        with self.assertRaises(NotFound):
+            proposals.apply(change.pk, self.approver)
+
+        self._assert_waiting(change)
+
+
+class ProposerTests(ProposalTestCase):
+    """What the proposer's AI app could no longer do is not applied on
+    another person's confirmation: the proposer is checked again as their
+    app's token would be."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.change = self._proposal()
+        self.approver = stamp_platform_identity(
+            self._member(TenantMembershipRole.OWNER)
+        )
+
+    def _assert_refused(self) -> None:
+        with self.assertRaises(PermissionDenied) as raised:
+            proposals.apply(self.change.pk, self.approver)
+
+        self.assertEqual(raised.exception.get_codes(), "proposer_not_allowed")
+        self.assertEqual(self._level(), START_LEVEL)
+        self.change.refresh_from_db()
+        self.assertEqual(self.change.state, ChangeState.PROPOSED)
+
+    def test_a_proposer_still_on_the_team_is_applied(self) -> None:
+        proposals.apply(self.change.pk, self.approver)
+
+        self.assertEqual(self._level(), PROPOSED_LEVEL)
+
+    def test_a_proposer_removed_from_the_team_is_refused(self) -> None:
+        UserTenantMembership.objects.filter(
+            user=self.owner, tenant=self.tenant
+        ).update(is_active=False)
+
+        self._assert_refused()
+
+    def test_a_proposer_whose_role_lost_the_permission_is_refused(
+        self,
+    ) -> None:
+        UserTenantMembership.objects.filter(
+            user=self.owner, tenant=self.tenant
+        ).update(role=TenantMembershipRole.STAFF)
+
+        self._assert_refused()
+
+    def test_a_proposer_no_longer_staff_is_refused(self) -> None:
+        type(self.owner).objects.filter(pk=self.owner.pk).update(is_staff=False)
+
+        self._assert_refused()
+
+    def test_a_proposer_whose_account_is_gone_is_refused(self) -> None:
+        AgentChange.objects.filter(pk=self.change.pk).update(
+            staff_id=self.owner.pk + 10_000
+        )
+
+        self._assert_refused()
+
+
+class PersonOnlyTests(ProposalTestCase):
+    """Only a person decides a proposal: an AI app's user is refused at
+    the service, whatever route reached it."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.change = self._proposal()
+
+    def _app_user(self) -> Any:
+        user = type(self.owner).objects.get(pk=self.owner.pk)
+        setattr(user, AGENT_CLIENT_ATTR, self.oidc_client.name)
+        setattr(user, AGENT_CLIENT_ID_ATTR, self.oidc_client.id)
+        return stamp_platform_identity(user)
+
+    def _assert_still_waiting(self) -> None:
+        self.assertEqual(self._level(), START_LEVEL)
+        self.change.refresh_from_db()
+        self.assertEqual(self.change.state, ChangeState.PROPOSED)
+
+    def test_an_ai_app_cannot_apply(self) -> None:
+        with self.assertRaises(PermissionDenied) as raised:
+            proposals.apply(self.change.pk, self._app_user())
+
+        self.assertEqual(raised.exception.get_codes(), "person_required")
+        self._assert_still_waiting()
+
+    def test_an_ai_app_cannot_decline(self) -> None:
+        with self.assertRaises(PermissionDenied) as raised:
+            proposals.decline(self.change.pk, self._app_user())
+
+        self.assertEqual(raised.exception.get_codes(), "person_required")
+        self._assert_still_waiting()
+
+    def test_who_may_not_make_the_change_cannot_decline_it(self) -> None:
+        change = self._proposal(
+            OWNER_ONLY.name, product=self.product.pk, level=PROPOSED_LEVEL
+        )
+        admin = stamp_platform_identity(
+            self._member(TenantMembershipRole.ADMIN)
+        )
+
+        with self.assertRaises(PermissionDenied):
+            proposals.decline(change.pk, admin)
+
+        change.refresh_from_db()
+        self.assertEqual(change.state, ChangeState.PROPOSED)

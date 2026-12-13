@@ -893,6 +893,9 @@ msgstr "A password was set on your account"
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "A payment for this order was received and is being confirmed. Do not pay again."
 
+msgid "A person decides this in the store admin, not an AI app."
+msgstr "A person decides this in the store admin, not an AI app."
+
 msgid "A pickup-point order is delivered to its point's address, which can't be changed."
 msgstr "A pickup-point order is delivered to its point's address, which can't be changed."
 
@@ -5430,6 +5433,9 @@ msgstr "Fees"
 msgid "Fetches every active locker from BOX NOW and updates the list: new ones are added and removed ones are deactivated."
 msgstr "Fetches every active locker from BOX NOW and updates the list: new ones are added and removed ones are deactivated."
 
+msgid "Field"
+msgstr "Field"
+
 msgid "Fifth Floor"
 msgstr "Fifth Floor"
 
@@ -9846,6 +9852,9 @@ msgstr "Notifications"
 
 msgid "Notified at"
 msgstr "Notified at"
+
+msgid "Now"
+msgstr "Now"
 
 msgid "Null until the enquiry that claims this upload is submitted."
 msgstr "Null until the enquiry that claims this upload is submitted."
@@ -15833,6 +15842,9 @@ msgstr "The storefront's catalogue is not valid, so the change cannot be checked
 msgid "The stores on this platform, their plans and the health of background work."
 msgstr "The stores on this platform, their plans and the health of background work."
 
+msgid "The team member whose AI app asked for this can no longer make this change through it."
+msgstr "The team member whose AI app asked for this can no longer make this change through it."
+
 msgid "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 msgstr "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 
@@ -16453,6 +16465,9 @@ msgstr "Token hash"
 
 msgid "Tone is required for every language the store serves."
 msgstr "Tone is required for every language the store serves."
+
+msgid "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
+msgstr "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
 
 msgid "Too many failed sign-in attempts. Try again later."
 msgstr "Too many failed sign-in attempts. Try again later."

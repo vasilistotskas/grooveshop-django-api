@@ -6,12 +6,15 @@ from uuid import UUID
 
 from django import urls
 from django.contrib import admin, messages
+from django.contrib.admin.options import IncorrectLookupParameters
 from django.core.serializers.json import DjangoJSONEncoder
+from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException
+from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
 from unfold.contrib.filters.admin import DropdownFilter, RangeDateTimeFilter
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
@@ -113,7 +116,13 @@ class StaffMemberFilter(DropdownFilter):
         value = self.value()
         if not value:
             return queryset
-        return queryset.filter(staff_id=value)
+        try:
+            pk = int(value)
+        except ValueError as error:
+            # The changelist answers its own "?e=1" page, as for any lookup
+            # value its fields refuse.
+            raise IncorrectLookupParameters(error) from error
+        return queryset.filter(staff_id=pk)
 
 
 class AgentClientFilter(DropdownFilter):
@@ -135,6 +144,61 @@ class AgentClientFilter(DropdownFilter):
         if not value:
             return queryset
         return queryset.filter(agent_client_id=value)
+
+
+#: The attribute ``get_object`` sets on the change it reads: the person
+#: looking at it, whom ``current_state`` is read for, as it is for the
+#: person who approves.
+_VIEWER = "_viewer"
+
+_NOTHING = "—"
+
+
+def _as_text(value: Any) -> str:
+    """A proposed or current value as the page shows it."""
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, cls=DjangoJSONEncoder, sort_keys=True)
+
+
+def _proposed_text(field: Any, stored: Any, validated: Any) -> str:
+    """A related object by its name, many by theirs; any other value as
+    the proposal stored it."""
+    if isinstance(field, PrimaryKeyRelatedField) and validated is not None:
+        return str(validated)
+    if isinstance(field, ManyRelatedField) and validated is not None:
+        return ", ".join(str(item) for item in validated)
+    return _as_text(stored)
+
+
+def proposal_rows(
+    action_: Action, proposed: dict[str, Any], viewer: Any
+) -> list[tuple[str, str, str]]:
+    """What a proposal asks for, field by field: its label, the proposed
+    value, and the value now where the action's ``current_state`` names
+    one under the field's name.
+
+    The stored input is validated, as applying it would, to name related
+    objects; an input that no longer validates is shown as stored, with
+    no current values (approving it is refused). ``current_state`` locks
+    the rows it reads, so it is read in a transaction of its own.
+    """
+    serializer = action_.input_serializer(data=proposed)
+    valid = serializer.is_valid()
+    validated = serializer.validated_data if valid else {}
+    now: Any = {}
+    if valid and action_.current_state is not None:
+        with transaction.atomic():
+            now = action_.current_state(viewer, validated)
+    return [
+        (
+            str(field.label or name),
+            _proposed_text(field, proposed[name], validated.get(name)),
+            _as_text(now[name]) if name in now else _NOTHING,
+        )
+        for name, field in serializer.fields.items()
+        if name in proposed
+    ]
 
 
 def _reason(error: APIException) -> str:
@@ -192,6 +256,12 @@ class AgentChangeAdmin(BaseModelAdmin):
     actions_detail = ["approve", "decline"]
     fields = CHANGE_FIELDS
     readonly_fields = CHANGE_FIELDS
+
+    def get_object(self, request, object_id, from_field=None):
+        change = super().get_object(request, object_id, from_field)
+        if change is not None:
+            setattr(change, _VIEWER, request.user)
+        return change
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[AgentChange]:
         return (
@@ -284,12 +354,22 @@ class AgentChangeAdmin(BaseModelAdmin):
 
     @display(description=_("Proposed input"))
     def proposed_input(self, obj: AgentChange):
-        if obj.input is None:
-            return "—"
+        """What a waiting proposal asks for, beside what is there now
+        (``proposal_rows``). Only offered with the action's permission
+        (``get_fields``), so a proposal whose action is gone shows none."""
+        action_ = self._action_of(obj)
+        if obj.input is None or action_ is None:
+            return _NOTHING
         return format_html(
-            "<pre>{}</pre>",
-            json.dumps(
-                obj.input, cls=DjangoJSONEncoder, indent=2, sort_keys=True
+            "<table><thead><tr><th>{}</th><th>{}</th><th>{}</th></tr>"
+            "</thead><tbody>{}</tbody></table>",
+            _("Field"),
+            _("Proposed"),
+            _("Now"),
+            format_html_join(
+                "",
+                "<tr><th>{}</th><td>{}</td><td>{}</td></tr>",
+                proposal_rows(action_, obj.input, getattr(obj, _VIEWER, None)),
             ),
         )
 
@@ -305,10 +385,9 @@ class AgentChangeAdmin(BaseModelAdmin):
         """The same, and also for a proposal whose action has since been
         removed, which nobody could approve."""
         change = self._waiting(object_id)
-        if change is None:
-            return False
-        action_ = self._action_of(change)
-        return action_ is None or request.user.has_perm(action_.permission)
+        return change is not None and proposals.may_decline(
+            request.user, change
+        )
 
     @staticmethod
     def _waiting(object_id) -> AgentChange | None:

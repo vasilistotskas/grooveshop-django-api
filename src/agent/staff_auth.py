@@ -88,11 +88,9 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
             raise AuthenticationFailed("This token was issued to no app.")
         if resources != [store_staff_mcp_resource()]:
             raise AuthenticationFailed("Invalid target resource.")
-        if not (user.is_active and user.is_staff):
-            raise AuthenticationFailed("This account cannot use staff tools.")
-        setattr(user, PLATFORM_IDENTITY_ATTR, True)
-        if get_membership(user, get_current_tenant()) is None:
-            raise AuthenticationFailed("Not a member of this store's team.")
+        problem = store_staff_problem(user)
+        if problem is not None:
+            raise AuthenticationFailed(problem)
         setattr(user, AGENT_CLIENT_ATTR, app)
         setattr(user, AGENT_CLIENT_ID_ATTR, app_id)
         return user, access_token
@@ -118,6 +116,25 @@ class StaffAgentTokenScheme(OpenApiAuthenticationExtension):
                 "staff member, bound to this store's /mcp/admin."
             ),
         }
+
+
+def store_staff_problem(user: Any) -> str | None:
+    """Why *user*, read from the public schema, may not use the staff
+    tools of the store on the connection now, or None when they may.
+
+    Active, still ``is_staff`` (the platform's revocation flag) and on the
+    store's team: what a token's holder is held to on every call, and what
+    the person whose AI app proposed a change is held to again when it is
+    applied (``agent.actions.proposals``). Stamps *user* as a platform
+    identity, since it was read from the public schema, so the role
+    backend answers for it.
+    """
+    if not (user.is_active and user.is_staff):
+        return "This account cannot use staff tools."
+    setattr(user, PLATFORM_IDENTITY_ATTR, True)
+    if get_membership(user, get_current_tenant()) is None:
+        return "Not a member of this store's team."
+    return None
 
 
 def granted_scopes(request) -> set[str]:

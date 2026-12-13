@@ -575,9 +575,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "description": (
             "How many minutes a change your team's AI app proposes (one "
             "that customers would see or be told about) waits for someone "
-            "to confirm it, in the chat or in the list of AI changes. "
-            "After that it expires and the app has to ask again. At least "
-            "10, so a person has time to read it."
+            "to confirm it in the admin's list of AI changes. After that it "
+            "expires and the app has to ask again. From 10, so a person has "
+            "time to read it, to 10080 (a week)."
         ),
     },
     {

@@ -144,7 +144,8 @@ paths:
     post:
       operationId: runAgentStaffAction
       description: The body is the action's arguments, as its inputSchema in the catalogue
-        describes them.
+        describes them. A proposed action is refused with 409 too_many_proposals while
+        the AI app already has as many proposals waiting for its person as it may.
       summary: Run an action (store-admin agent surface)
       parameters:
       - in: path
@@ -196,6 +197,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '409':
           content:
             application/json:
               schema:
@@ -37760,7 +37767,7 @@ components:
       - expired
       type: string
       description: |-
-        * `proposed` - Proposed
+        * `proposed` - Προτεινόμενη
         * `applied` - Εφαρμόστηκε
         * `declined` - Απορρίφθηκε
         * `expired` - Έληξε

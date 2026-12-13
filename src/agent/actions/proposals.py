@@ -10,13 +10,19 @@ it expires. The AI app can read how it ended (``GET
 /api/v1/agent/staff/proposals/<id>``) but never decides it. Read
 ``docs/agent-actions.md``.
 
-``apply`` runs inside one transaction with the row locked: it refuses a
-proposal that was decided or expired, a store feature switched off since,
-a person who does not hold the action's permission, an input that no
-longer validates and a state that changed since the proposal (a value
-changed since is refused, never overwritten), then runs the service. A
-service error rolls the whole transaction back and leaves the proposal
-waiting.
+``propose`` refuses (409 ``too_many_proposals``) once the person's AI app
+has ``STAFF_AGENT_WAITING_PROPOSALS_LIMIT`` proposals waiting in the store.
+
+``apply`` and ``decline`` are a person's: an AI app's token is refused
+both. ``apply`` runs inside one transaction with the row locked: it
+refuses a proposal that was decided or expired, the store's AI access or
+a feature the action needs switched off since, a person who does not hold
+the action's permission, a proposer who could no longer make the change
+through their AI app (no longer active staff on the store's team, or their
+role no longer opens the action), an input that no longer validates and a
+state that changed since the proposal (a value changed since is refused,
+never overwritten), then runs the service. A service error rolls the
+whole transaction back and leaves the proposal waiting.
 """
 
 from __future__ import annotations
@@ -28,6 +34,8 @@ import time
 from datetime import timedelta
 from typing import Any
 
+from django import db
+from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import Model
@@ -42,19 +50,37 @@ from rest_framework.exceptions import (
 )
 from rest_framework.utils.encoders import JSONEncoder
 
-from agent.actions.registry import REGISTRY, UNKNOWN_ACTION, Action
+from agent.actions.registry import (
+    REGISTRY,
+    UNKNOWN_ACTION,
+    Action,
+    role_allows,
+)
 from agent.actions.run import elapsed_ms, error_code, input_ids, log_fields
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
+from agent.staff_auth import store_staff_problem
 from core import store_settings
+from core.db.locks import held_across_calls
 from tenant import features
-from tenant.staff_actors import agent_client, agent_client_id
+from tenant.staff_actors import (
+    agent_client,
+    agent_client_id,
+    resolve_staff,
+    staff_id,
+)
 
 logger = logging.getLogger(__name__)
 
 #: A person has to be sent to the admin, sign in, read the proposal and
 #: decide it: below this a proposal could expire before anyone can.
 MIN_PROPOSAL_TTL_MINUTES = 10
+#: A week: a proposal waits on a state read when it was made, and one
+#: left longer is more likely refused as stale than worth deciding.
+MAX_PROPOSAL_TTL_MINUTES = 7 * 24 * 60
+
+#: The store feature every AI app's access to a store hangs on.
+STAFF_AI_ACCESS = "staff_ai_access"
 
 _NOT_OPEN: dict[str, StrOrPromise] = {
     ChangeState.APPLIED: _("This change was already made."),
@@ -87,12 +113,25 @@ class ProposalStale(APIException):
     )
 
 
+class TooManyProposals(APIException):
+    """The AI app already has as many proposals waiting for its person in
+    this store as it may (``STAFF_AGENT_WAITING_PROPOSALS_LIMIT``)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "too_many_proposals"
+    default_detail = _(
+        "Too many changes this AI app asked for are waiting for a decision. "
+        "Decide them in the store admin, or wait for them to expire, then "
+        "ask again."
+    )
+
+
 def validate_proposal_ttl_minutes_setting(value: object) -> bool:
     """django-extra-settings validator for ``AGENT_PROPOSAL_TTL_MINUTES``."""
     return (
         isinstance(value, int)
         and not isinstance(value, bool)
-        and value >= MIN_PROPOSAL_TTL_MINUTES
+        and MIN_PROPOSAL_TTL_MINUTES <= value <= MAX_PROPOSAL_TTL_MINUTES
     )
 
 
@@ -129,6 +168,11 @@ def propose(
     read) applies at once or answers directly. The input is stored as the
     serializer represents it once validated, so the person sees exactly
     what will be applied, and it is validated again when applied.
+
+    Refused with 409 ``too_many_proposals`` while the AI app already has
+    ``STAFF_AGENT_WAITING_PROPOSALS_LIMIT`` proposals waiting for *user*
+    in this store; the count is taken under a lock of its own, so two
+    calls at once cannot both take the last place.
     """
     if action.tier == Tier.A:
         raise ValueError(f"{action.name} is tier A and is never proposed")
@@ -139,6 +183,7 @@ def propose(
     ttl = int(store_settings.store_setting("AGENT_PROPOSAL_TTL_MINUTES"))
     # ``current_state`` locks the rows it reads, which needs the transaction.
     with transaction.atomic():
+        _require_room(user)
         change = AgentChange.objects.create(
             action=action.name,
             tier=action.tier,
@@ -171,16 +216,20 @@ def apply(change_id: Any, user: Any) -> tuple[AgentChange, Action, Model]:
     confirms it; returns the change, its action and the object the action
     changed.
 
-    Refusals: no such action or a tier A one (404), a store feature off
-    (the feature's 404), *user* without the action's permission (403),
-    already decided or expired (409 ``ProposalNotOpen``; an overdue
-    proposal is marked expired and kept so), a state that moved on (409
-    ``ProposalStale``), or the input no longer valid (400).
+    Refusals: *user* is an AI app (403 ``person_required``), no such
+    action or a tier A one (404), the store's AI access or a feature the
+    action needs off (the feature's 404), *user* without the action's
+    permission (403), the proposer no longer able to make it through their
+    AI app (403 ``proposer_not_allowed``), already decided or expired (409
+    ``ProposalNotOpen``; an overdue proposal is marked expired and kept
+    so), a state that moved on (409 ``ProposalStale``), or the input no
+    longer valid (400).
     """
     started = time.monotonic()
     expired = False
     fields: dict[str, Any] = {}
     try:
+        _require_person(user)
         with transaction.atomic():
             change = AgentChange.objects.select_for_update().get(pk=change_id)
             fields = {
@@ -242,9 +291,17 @@ def apply(change_id: Any, user: Any) -> tuple[AgentChange, Action, Model]:
 
 
 def decline(change_id: Any, user: Any) -> AgentChange:
-    """A person declines the waiting proposal; its input is dropped."""
+    """A person declines the waiting proposal; its input is dropped.
+
+    Refused to an AI app (403 ``person_required``) and to a person who may
+    not decline it (``may_decline``, 403)."""
+    _require_person(user)
     with transaction.atomic():
         change = AgentChange.objects.select_for_update().get(pk=change_id)
+        if not may_decline(user, change):
+            raise PermissionDenied(
+                _("Your role in this store does not allow this action.")
+            )
         _require_open(change)
         if _overdue(change):
             _settle(change, ChangeState.EXPIRED, None)
@@ -269,6 +326,14 @@ def decline(change_id: Any, user: Any) -> AgentChange:
     return change
 
 
+def may_decline(user: Any, change: AgentChange) -> bool:
+    """Whether *user* may decline *change*: who may make that change
+    themselves (the action's own permission), or anyone who can reach it
+    once its action is gone, since nobody could approve it."""
+    action = REGISTRY.get(change.action)
+    return action is None or user.has_perm(action.permission)
+
+
 def effective_state(change: AgentChange) -> str:
     """The state a reader should see: a waiting proposal past its time is
     expired, whether or not the sweep has marked it yet."""
@@ -290,6 +355,48 @@ def _overdue(change: AgentChange) -> bool:
     """A waiting proposal always has its expiry (a check constraint)."""
     assert change.expires_at is not None
     return change.expires_at <= timezone.now()
+
+
+def _require_person(user: Any) -> None:
+    """A proposal is decided by a person in their own signed-in admin,
+    never through an AI app's token."""
+    if agent_client(user) is not None:
+        raise PermissionDenied(
+            _("A person decides this in the store admin, not an AI app."),
+            code="person_required",
+        )
+
+
+def _require_room(user: Any) -> None:
+    """Refuse a proposal past ``STAFF_AGENT_WAITING_PROPOSALS_LIMIT`` for
+    *user* and their AI app. Runs inside the transaction that records it,
+    under a lock taken for that person, app and store, so the count and
+    the insert are one step."""
+    staff, client = staff_id(user), agent_client_id(user)
+    with held_across_calls(
+        f"agent-proposals:{db.connection.schema_name}:{staff}:{client}"
+    ):
+        waiting = AgentChange.objects.filter(
+            state=ChangeState.PROPOSED,
+            expires_at__gt=timezone.now(),
+            staff_id=staff,
+            agent_client_id=client,
+        ).count()
+    if waiting >= settings.STAFF_AGENT_WAITING_PROPOSALS_LIMIT:
+        raise TooManyProposals
+
+
+def _proposer_may(change: AgentChange, action: Action) -> bool:
+    """Whether the person whose AI app proposed *change* could still make
+    it through that app: active staff on this store's team whose role
+    opens the action, as the app's token is held to on every call
+    (``staff_auth.store_staff_problem``, ``registry.role_allows``)."""
+    proposer = resolve_staff([change.staff_id]).get(change.staff_id)
+    return (
+        proposer is not None
+        and store_staff_problem(proposer) is None
+        and role_allows(proposer, action)
+    )
 
 
 def _require_open(change: AgentChange) -> None:
@@ -323,14 +430,22 @@ def _apply_locked(
     # is not one this registry can apply.
     if action is None or action.tier == Tier.A:
         raise NotFound(_("There is no such action."), code=UNKNOWN_ACTION)
-    # A store feature switched off since the proposal ends it: the
-    # feature's own 404.
-    if not features_on(action):
+    # The store's AI access, or a feature the action needs, switched off
+    # since the proposal ends it: the feature's own 404.
+    if not (features.feature_on(STAFF_AI_ACCESS) and features_on(action)):
         raise NotFound()
     # The person's own permission, read again inside the transaction.
     if not user.has_perm(action.permission):
         raise PermissionDenied(
             _("Your role in this store does not allow this action.")
+        )
+    if not _proposer_may(change, action):
+        raise PermissionDenied(
+            _(
+                "The team member whose AI app asked for this can no longer "
+                "make this change through it."
+            ),
+            code="proposer_not_allowed",
         )
     serializer = action.input_serializer(data=change.input)
     serializer.is_valid(raise_exception=True)

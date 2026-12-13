@@ -898,6 +898,9 @@ msgstr "Ορίστηκε κωδικός πρόσβασης στον λογαρι
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "Μια πληρωμή για αυτή την παραγγελία ελήφθη και επιβεβαιώνεται. Μην πληρώσετε ξανά."
 
+msgid "A person decides this in the store admin, not an AI app."
+msgstr "Αυτό το αποφασίζει ένας άνθρωπος στο διαχειριστικό του καταστήματος, όχι μια εφαρμογή AI."
+
 msgid "A pickup-point order is delivered to its point's address, which can't be changed."
 msgstr "Μια παραγγελία σε σημείο παραλαβής παραδίδεται στη διεύθυνση του σημείου, η οποία δεν μπορεί να αλλάξει."
 
@@ -5435,6 +5438,9 @@ msgstr "Χρεώσεις"
 msgid "Fetches every active locker from BOX NOW and updates the list: new ones are added and removed ones are deactivated."
 msgstr "Φέρνει όλα τα ενεργά lockers από το BOX NOW και ενημερώνει τη λίστα: τα νέα προστίθενται και όσα αφαιρέθηκαν απενεργοποιούνται."
 
+msgid "Field"
+msgstr "Πεδίο"
+
 msgid "Fifth Floor"
 msgstr "5ος όροφος"
 
@@ -9852,6 +9858,9 @@ msgstr "Ειδοποιήσεις"
 
 msgid "Notified at"
 msgstr "Ειδοποιήθηκε στις"
+
+msgid "Now"
+msgstr "Τώρα"
 
 msgid "Null until the enquiry that claims this upload is submitted."
 msgstr "Null μέχρι να υποβληθεί το μήνυμα επικοινωνίας που δεσμεύει αυτό το ανεβασμένο αρχείο."
@@ -15835,6 +15844,9 @@ msgstr "Ο κατάλογος του καταστήματος δεν είναι 
 msgid "The stores on this platform, their plans and the health of background work."
 msgstr "Τα καταστήματα της πλατφόρμας, τα πλάνα τους και η κατάσταση των εργασιών παρασκηνίου."
 
+msgid "The team member whose AI app asked for this can no longer make this change through it."
+msgstr "Το μέλος της ομάδας του οποίου η εφαρμογή AI ζήτησε αυτή την αλλαγή δεν μπορεί πλέον να την κάνει μέσω αυτής."
+
 msgid "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 msgstr "Το ΔΙΚΟ του καταστήματος μυστικό κλειδί Stripe (sk_live_*, sk_test_* ή περιορισμένο κλειδί rk_*). Μυστικό — δεν πρέπει ποτέ να εκτίθεται στον browser. Κενό σημαίνει ότι το Stripe δεν είναι διαθέσιμο για αυτό το κατάστημα — δεν υπάρχει εναλλακτική τιμή σε επίπεδο πλατφόρμας."
 
@@ -16455,6 +16467,9 @@ msgstr "Αποτύπωμα κωδικού"
 
 msgid "Tone is required for every language the store serves."
 msgstr "Ο τόνος είναι υποχρεωτικός για κάθε γλώσσα που υποστηρίζει το κατάστημα."
+
+msgid "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
+msgstr "Πάρα πολλές αλλαγές που ζήτησε αυτή η εφαρμογή AI περιμένουν απόφαση. Αποφασίστε τες στο διαχειριστικό του καταστήματος ή περιμένετε να λήξουν και ζητήστε ξανά."
 
 msgid "Too many failed sign-in attempts. Try again later."
 msgstr "Πάρα πολλές αποτυχημένες προσπάθειες σύνδεσης. Δοκιμάστε ξανά αργότερα."

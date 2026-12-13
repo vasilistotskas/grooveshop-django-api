@@ -16,6 +16,13 @@ scope covers, a tier above its scope's ceiling, an unknown store feature,
 an audit field that could hold free text, a duplicate name, a tier B or
 C action that cannot say what it would change (``current_state``) and a
 tier A action that names one.
+
+A tier B or C action's input is stored while a person decides it, and
+applied later, so its input serializer is held to more, at any depth: no
+write-only field (a proposal keeps only what the serializer represents),
+no text or list without a ``max_length`` and no mapping (what a proposal
+stores is bounded), and no relation found by anything but its primary key
+(the stored id names the same object when it is applied).
 """
 
 from __future__ import annotations
@@ -23,7 +30,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -32,11 +39,20 @@ from django.db.models import Model
 from django.utils.translation import get_language
 from django_stubs_ext import StrOrPromise
 from rest_framework import serializers
-from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
+from rest_framework.relations import (
+    ManyRelatedField,
+    PrimaryKeyRelatedField,
+    RelatedField,
+)
 
 from agent.actions.schema import input_schema
 from agent.enum import Tier
-from agent.staff import STAFF_SCOPE_PERMISSIONS, STAFF_WRITE_SCOPES
+from agent.staff import (
+    STAFF_SCOPE_PERMISSIONS,
+    STAFF_WRITE_SCOPES,
+    role_has_permission,
+    role_permission_holds,
+)
 from tenant.features import STORE_FEATURES
 
 #: The code of the 404 for an action that does not exist.
@@ -54,6 +70,20 @@ ID_FIELDS: tuple[type[serializers.Field], ...] = (
     PrimaryKeyRelatedField,
     serializers.IntegerField,
     serializers.UUIDField,
+)
+
+#: Input fields that take a value of any size unless given a
+#: ``max_length``: text, and a list of values or of nested inputs.
+SIZED_FIELDS: tuple[type[serializers.Field], ...] = (
+    serializers.CharField,
+    serializers.ListField,
+    serializers.ListSerializer,
+)
+
+#: Input fields that take a mapping of any size, which nothing bounds.
+UNBOUNDED_FIELDS: tuple[type[serializers.Field], ...] = (
+    serializers.DictField,
+    serializers.JSONField,
 )
 
 #: How many hex characters of the catalogue's sha256 make its version.
@@ -166,11 +196,63 @@ def _problems(action: Action) -> Iterable[str]:
         elif audit_field.source != name:
             # The record reads the validated input by the field's name.
             yield f"audit field {name!r} reads another source"
-    for name, field in fields.items():
-        if action.tier != Tier.A and field.write_only:
+    if action.tier != Tier.A:
+        yield from _proposed_input_problems(fields)
+
+
+def _proposed_input_problems(fields: Mapping[str, Any]) -> Iterator[str]:
+    """What keeps a tier B or C action's input from being stored as a
+    proposal and applied later, at any depth."""
+    for path, field in _input_fields(fields):
+        if field.write_only:
             # A proposal keeps what the serializer represents of the
             # validated input, and a write-only field is not represented.
-            yield f"input field {name!r} is write-only"
+            yield f"input field {path!r} is write-only"
+        if isinstance(field, SIZED_FIELDS) and field.max_length is None:
+            yield f"input field {path!r} has no max_length"
+        if isinstance(field, UNBOUNDED_FIELDS):
+            yield f"input field {path!r} takes a mapping of any size"
+        if isinstance(field, RelatedField) and not isinstance(
+            field, PrimaryKeyRelatedField
+        ):
+            yield (
+                f"input field {path!r} finds its object by something other "
+                "than its primary key"
+            )
+
+
+def _input_fields(
+    fields: Mapping[str, Any], prefix: str = ""
+) -> Iterator[tuple[str, serializers.Field]]:
+    """Every field that takes input, by its path (``window.starts_at``,
+    ``lines[]``), nested serializers and the items of lists included."""
+    for name, field in fields.items():
+        if not field.read_only:
+            yield from _input_field(f"{prefix}{name}", field)
+
+
+def _input_field(
+    path: str, field: serializers.Field
+) -> Iterator[tuple[str, serializers.Field]]:
+    yield path, field
+    if isinstance(field, ManyRelatedField):
+        yield from _input_field(f"{path}[]", field.child_relation)
+    elif isinstance(field, serializers.ListField):
+        yield from _input_field(f"{path}[]", field.child)
+    elif isinstance(field, serializers.ListSerializer):
+        # Always built with its child; ``None`` is only the class default.
+        if field.child is not None:
+            yield from _input_field(f"{path}[]", field.child)
+    elif isinstance(field, serializers.Serializer):
+        yield from _input_fields(field.fields, f"{path}.")
+
+
+def role_allows(user: Any, action: Action) -> bool:
+    """Whether *user*'s role in the store on the connection opens
+    *action* now: the permission of its scope and its own."""
+    return role_permission_holds(user, action.scope) and role_has_permission(
+        user, action.permission
+    )
 
 
 def holds_ids(field: serializers.Field) -> bool:

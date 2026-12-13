@@ -33,3 +33,11 @@ class ChangeState(models.TextChoices):
     APPLIED = "applied", _("Applied")
     DECLINED = "declined", _("Declined")
     EXPIRED = "expired", _("Expired")
+
+
+class PostState(models.TextChoices):
+    """Where a blog post stands for shoppers (``agent.actions.blog``)."""
+
+    DRAFT = "draft", _("Draft")
+    SCHEDULED = "scheduled", _("Scheduled")
+    PUBLISHED = "published", _("Published")

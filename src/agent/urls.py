@@ -1,6 +1,7 @@
 from django.urls import path
 
 from agent.actions.views import (
+    StaffAgentActionReadView,
     StaffAgentActionRunView,
     StaffAgentActionsView,
     StaffAgentProposalView,
@@ -85,6 +86,11 @@ urlpatterns = [
         "agent/staff/actions",
         StaffAgentActionsView.as_view(),
         name="agent-staff-actions",
+    ),
+    path(
+        "agent/staff/actions/<str:name>/read",
+        StaffAgentActionReadView.as_view(),
+        name="agent-staff-action-read",
     ),
     path(
         "agent/staff/actions/<str:name>",

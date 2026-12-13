@@ -45,11 +45,6 @@ KIND_BADGE_VARIANTS: dict[str, str] = {
 _AREA_ORDER: tuple[str, ...] = tuple(Area.values)
 
 
-def _guide_url(guide: str, lang_code: str) -> str:
-    """Build the admin-guide link for *guide* in *lang_code*, or ``""``."""
-    return admin_guide_url(guide, lang_code)
-
-
 @dataclass(frozen=True, slots=True)
 class RenderedEntry:
     entry_id: str
@@ -75,7 +70,7 @@ def _render_entry(entry: WhatsNewEntry, lang_code: str) -> RenderedEntry:
         area_label=str(entry.get_area_display()),
         title=entry.safe_translation_getter("title", language_code=lang_code),
         body=entry.safe_translation_getter("body", language_code=lang_code),
-        guide_url=_guide_url(entry.guide, lang_code),
+        guide_url=admin_guide_url(entry.guide, lang_code),
         published_date=date_format(local_published, "DATE_FORMAT"),
     )
 

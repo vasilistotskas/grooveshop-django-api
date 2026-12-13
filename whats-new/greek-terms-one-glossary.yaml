@@ -1,0 +1,12 @@
+kind: improved
+area: content
+audience: staff
+feature: null
+requires:
+  - grooveshop-storefront-ui-node-nuxt#637
+el:
+  title: Ίδιοι ελληνικοί όροι στη διαχείριση και στο Page Builder
+  body: Οι ελληνικές ετικέτες ακολουθούν πλέον μία λίστα όρων παντού. Τα Page Builder, Blog, Loyalty, Newsletter, Badge, Alert, Slider και Call to action μένουν στα αγγλικά, και το πάνελ της επωνυμίας λέγεται Οδηγός επωνυμίας.
+en:
+  title: The same Greek terms in the admin and the Page Builder
+  body: The Greek labels now follow one list of terms everywhere. Page Builder, Blog, Loyalty, Newsletter, Badge, Alert, Slider and Call to action stay in English, and the brand voice panel is called Οδηγός επωνυμίας in Greek. The English admin is unchanged.

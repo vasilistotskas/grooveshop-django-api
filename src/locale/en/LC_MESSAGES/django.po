@@ -4403,6 +4403,10 @@ msgstr "Deleted at ACS"
 msgid "Deleted product"
 msgstr "Deleted product"
 
+#, python-format
+msgid "Deleted staff account (%(id)s)"
+msgstr "Deleted staff account (%(id)s)"
+
 msgid "Deletes the voucher at ACS. ACS allows it only while the voucher is on no pickup list. It is refused while an order waits for a voucher whose request had an unknown outcome, because this may be that order's voucher."
 msgstr "Deletes the voucher at ACS. ACS allows it only while the voucher is on no pickup list. It is refused while an order waits for a voucher whose request had an unknown outcome, because this may be that order's voucher."
 

@@ -4408,6 +4408,10 @@ msgstr "Διαγράφηκε στην ACS"
 msgid "Deleted product"
 msgstr "Διαγραμμένο προϊόν"
 
+#, python-format
+msgid "Deleted staff account (%(id)s)"
+msgstr "Λογαριασμός προσωπικού που διαγράφηκε (%(id)s)"
+
 msgid "Deletes the voucher at ACS. ACS allows it only while the voucher is on no pickup list. It is refused while an order waits for a voucher whose request had an unknown outcome, because this may be that order's voucher."
 msgstr "Διαγράφει το voucher στην ACS. Η ACS το επιτρέπει μόνο όσο το voucher δεν περιλαμβάνεται σε λίστα παραλαβής. Δεν επιτρέπεται όσο μια παραγγελία περιμένει voucher του οποίου το αίτημα είχε άγνωστη έκβαση, γιατί μπορεί να είναι το voucher εκείνης της παραγγελίας."
 

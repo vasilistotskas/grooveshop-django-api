@@ -10,7 +10,7 @@ from django.contrib.admin.options import IncorrectLookupParameters
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
@@ -111,15 +111,26 @@ class StaffMemberFilter(DropdownFilter):
     def lookups(self, request, model_admin):
         # Without the model's ordering, which DISTINCT would otherwise
         # take in and list a person once per change.
-        ids = (
+        ids = list(
             AgentChange.objects.order_by()
             .values_list("staff_id", flat=True)
             .distinct()
         )
         people = resolve_staff(ids)
+        # An account deleted since keeps its changes in the list, so it
+        # stays a choice, named by its id.
         return sorted(
-            ((pk, _actor_label(user)) for pk, user in people.items()),
-            key=lambda choice: choice[1].casefold(),
+            (
+                (
+                    pk,
+                    _actor_label(people[pk])
+                    if pk in people
+                    else _("Deleted staff account (%(id)s)") % {"id": pk},
+                )
+                for pk in ids
+                if pk is not None
+            ),
+            key=lambda choice: str(choice[1]).casefold(),
         )
 
     def queryset(self, request, queryset):
@@ -143,10 +154,19 @@ class AgentClientFilter(DropdownFilter):
     parameter_name = "agent_client"
 
     def lookups(self, request, model_admin):
-        return list(
-            AgentChange.objects.order_by("agent_client", "agent_client_id")
+        """One choice per client id, named as the app last named itself,
+        with the id, which tells apart two apps of the same name."""
+        latest = (
+            AgentChange.objects.order_by("agent_client_id", "-created_at")
+            .distinct("agent_client_id")
             .values_list("agent_client_id", "agent_client")
-            .distinct()
+        )
+        return sorted(
+            (
+                (client_id, f"{name} ({client_id})")
+                for client_id, name in latest
+            ),
+            key=lambda choice: choice[1].casefold(),
         )
 
     def queryset(self, request, queryset):
@@ -154,6 +174,30 @@ class AgentClientFilter(DropdownFilter):
         if not value:
             return queryset
         return queryset.filter(agent_client_id=value)
+
+
+class StateFilter(DropdownFilter):
+    """The changes in a state as the list shows it: a proposal past its
+    time is expired before the sweep has marked it, so it is under
+    Expired and not under Proposed."""
+
+    title = _("State")
+    parameter_name = "state"
+
+    def lookups(self, request, model_admin):
+        return ChangeState.choices
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        now = timezone.now()
+        overdue = Q(state=ChangeState.PROPOSED, expires_at__lte=now)
+        if value == ChangeState.PROPOSED:
+            return queryset.filter(state=ChangeState.PROPOSED).exclude(overdue)
+        if value == ChangeState.EXPIRED:
+            return queryset.filter(Q(state=ChangeState.EXPIRED) | overdue)
+        return queryset.filter(state=value)
 
 
 _NOTHING = "—"
@@ -167,17 +211,23 @@ def _as_text(value: Any) -> str:
 
 
 def _proposed_text(field: Any, stored: Any, validated: Any) -> str:
-    """A related object by its name, many by theirs; any other value as
-    the proposal stored it."""
+    """A related object by its name and id, a list of them by theirs; any
+    other value as the proposal stored it."""
     if isinstance(field, PrimaryKeyRelatedField) and validated is not None:
-        return str(validated)
+        return _named(validated)
     if (
         isinstance(field, ListField)
         and isinstance(field.child, PrimaryKeyRelatedField)
         and validated is not None
     ):
-        return ", ".join(str(item) for item in validated)
+        return ", ".join(_named(item) for item in validated)
     return _as_text(stored)
+
+
+def _named(obj: Any) -> str:
+    """A related object by its name and its id: two products can share a
+    name."""
+    return f"{obj} ({obj.pk})"
 
 
 def proposal_rows(
@@ -266,7 +316,7 @@ class AgentChangeAdmin(BaseModelAdmin):
         "expires_at",
     )
     list_filter = (
-        "state",
+        StateFilter,
         "tier",
         StaffMemberFilter,
         AgentClientFilter,
@@ -303,15 +353,21 @@ class AgentChangeAdmin(BaseModelAdmin):
 
     def get_fields(self, request: HttpRequest, obj=None) -> tuple[str, ...]:
         """What a waiting proposal asks for is shown only to who may make
-        that change: the list is the whole team's, and a proposed value
-        (a cost price) is not."""
+        that change, and only while it can still be decided: the list is
+        the whole team's, and a proposed value (a cost price) is not. Past
+        its time nobody reads it, swept or not."""
         if obj is not None and not self._may_read_input(request, obj):
             return tuple(f for f in CHANGE_FIELDS if f != "proposed_input")
         return CHANGE_FIELDS
 
     def _may_read_input(self, request: HttpRequest, obj: AgentChange) -> bool:
+        state, _ended = obj.effective_status
         action_ = self._action_of(obj)
-        return action_ is not None and request.user.has_perm(action_.permission)
+        return (
+            state == ChangeState.PROPOSED
+            and action_ is not None
+            and request.user.has_perm(action_.permission)
+        )
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         return False
@@ -349,20 +405,20 @@ class AgentChangeAdmin(BaseModelAdmin):
     def state_label(self, obj: AgentChange):
         """The state a person should see: a proposal past its time is
         expired before the sweep has marked it."""
-        state, _ended = proposals.proposal_status(obj)
+        state, _ended = obj.effective_status
         return state, ChangeState(state).label
 
     @display(description=_("State"))
     def state_shown(self, obj: AgentChange) -> str:
         """``state_label`` as text, for the page of a change, where a
         label is not drawn."""
-        state, _ended = proposals.proposal_status(obj)
+        state, _ended = obj.effective_status
         return str(ChangeState(state).label)
 
     @display(description=_("Decided at"))
     def ended_at(self, obj: AgentChange):
         """When it was decided, or when it expired, swept or not."""
-        _state, ended = proposals.proposal_status(obj)
+        _state, ended = obj.effective_status
         return ended if ended is not None else _NOTHING
 
     @display(description=_("Store user"))
@@ -383,9 +439,15 @@ class AgentChangeAdmin(BaseModelAdmin):
     def proposed_input(self, obj: AgentChange):
         """What a waiting proposal asks for, beside what is there now
         (``proposal_rows``). Only offered with the action's permission
-        (``get_fields``), so a proposal whose action is gone shows none."""
+        while it can be decided (``get_fields``), so a proposal whose
+        action is gone, or past its time, shows none."""
+        state, _ended = obj.effective_status
         action_ = self._action_of(obj)
-        if obj.input is None or action_ is None:
+        if (
+            obj.input is None
+            or action_ is None
+            or state != ChangeState.PROPOSED
+        ):
             return _NOTHING
         return format_html(
             "<table><thead><tr><th>{}</th><th>{}</th><th>{}</th></tr>"

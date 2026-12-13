@@ -33,6 +33,7 @@ import json
 import logging
 import time
 from datetime import datetime, timedelta
+from datetime import time as time_of_day
 from typing import Any
 
 from django import db
@@ -148,11 +149,22 @@ def state_digest(action: Action, data: dict[str, Any]) -> str:
         raise ValueError(f"{action.name} has no current_state")
     canonical = json.dumps(
         action.current_state(data),
-        cls=DjangoJSONEncoder,
+        cls=_DigestEncoder,
         sort_keys=True,
         separators=(",", ":"),
     )
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+class _DigestEncoder(DjangoJSONEncoder):
+    """Django's encoder, with times kept to the microsecond: it cuts them
+    to the millisecond, so a change within one would leave the digest
+    as it was."""
+
+    def default(self, o: Any) -> Any:
+        if isinstance(o, datetime | time_of_day):
+            return o.isoformat()
+        return super().default(o)
 
 
 def features_on(action: Action) -> bool:
@@ -185,26 +197,22 @@ def propose(
         raise ValueError(f"{action.name} is tier A and is never proposed")
     started = time.monotonic()
     fields = log_fields(user, action)
-    stored = _represented(serializer)
-    # The digest and the ids come from the stored input, validated as the
-    # apply will validate it, so the two read the same data.
-    validated = _fixed_point(action, stored)
-    ttl = int(store_settings.store_setting("AGENT_PROPOSAL_TTL_MINUTES"))
-    # ``current_state`` locks the rows it reads, which needs the transaction.
-    with transaction.atomic():
-        _require_room(user)
-        change = AgentChange.objects.create(
-            action=action.name,
-            tier=action.tier,
-            state=ChangeState.PROPOSED,
-            staff=user,
-            agent_client=agent_client(user),
-            agent_client_id=agent_client_id(user),
-            input_ids=input_ids(action, validated),
-            input=stored,
-            expected_state=state_digest(action, validated),
-            expires_at=timezone.now() + timedelta(minutes=ttl),
+    try:
+        change = _record(user, action, serializer)
+    except Exception as error:
+        logger.warning(
+            "AI app action %s not proposed",
+            action.name,
+            extra={
+                "fields": {
+                    **fields,
+                    "outcome": "failed",
+                    "code": error_code(error),
+                    "duration_ms": elapsed_ms(started),
+                }
+            },
         )
+        raise
     logger.info(
         "AI app action %s proposed",
         action.name,
@@ -218,6 +226,32 @@ def propose(
         },
     )
     return change
+
+
+def _record(
+    user: Any, action: Action, serializer: serializers.Serializer
+) -> AgentChange:
+    """Store the proposal: ``propose`` without its log line."""
+    stored = _represented(serializer)
+    # The digest and the ids come from the stored input, validated as the
+    # apply will validate it, so the two read the same data.
+    validated = _fixed_point(action, stored)
+    ttl = int(store_settings.store_setting("AGENT_PROPOSAL_TTL_MINUTES"))
+    # ``current_state`` locks the rows it reads, which needs the transaction.
+    with transaction.atomic():
+        _require_room(user)
+        return AgentChange.objects.create(
+            action=action.name,
+            tier=action.tier,
+            state=ChangeState.PROPOSED,
+            staff=user,
+            agent_client=agent_client(user),
+            agent_client_id=agent_client_id(user),
+            input_ids=input_ids(action, validated),
+            input=stored,
+            expected_state=state_digest(action, validated),
+            expires_at=timezone.now() + timedelta(minutes=ttl),
+        )
 
 
 def apply(change_id: Any, user: Any) -> tuple[AgentChange, Action, Model]:
@@ -344,17 +378,6 @@ def may_decline(user: Any, change: AgentChange) -> bool:
     return action is None or user.has_perm(action.permission)
 
 
-def proposal_status(change: AgentChange) -> tuple[str, datetime | None]:
-    """The state a reader should see and when it ended, from one reading
-    of the clock: a waiting proposal past its time is expired, whether or
-    not the sweep has marked it yet, and ended when its time ran out
-    (``expires_at``), which is also what the sweep, apply and decline
-    write once they mark it."""
-    if change.state == ChangeState.PROPOSED and _overdue(change):
-        return ChangeState.EXPIRED, change.expires_at
-    return change.state, change.decided_at
-
-
 def expire_due() -> int:
     """Mark every waiting proposal past its time expired, dropping its
     input and recording that it ended at its ``expires_at``; returns how
@@ -400,13 +423,6 @@ def _require_room(user: Any) -> None:
         raise TooManyProposals
 
 
-def _validated(action: Action, data: Any) -> dict[str, Any]:
-    """*data* validated by *action*'s input serializer, or its 400."""
-    serializer = action.input_serializer(data=data)
-    serializer.is_valid(raise_exception=True)
-    return serializer.validated_data
-
-
 def _represented(serializer: serializers.Serializer) -> Any:
     """What a valid *serializer* represents, as the JSON a proposal
     stores."""
@@ -414,18 +430,32 @@ def _represented(serializer: serializers.Serializer) -> Any:
 
 
 def _fixed_point(action: Action, stored: Any) -> dict[str, Any]:
-    """*stored* validated by *action*'s input serializer, refused unless
-    it represents back to exactly *stored*: what the person reads is then
-    what ``apply`` validates and writes."""
+    """*stored*, which the action's input serializer just represented,
+    validated again; refused as a defect of the action unless it
+    validates and represents back to exactly *stored*: what the person
+    reads is then what ``apply`` validates and writes. A second pass that
+    refuses what the first produced is the action's fault too, never the
+    request's."""
     serializer = action.input_serializer(data=stored)
-    serializer.is_valid(raise_exception=True)
-    if _represented(serializer) != stored:
+    if not serializer.is_valid() or _represented(serializer) != stored:
         raise ImproperlyConfigured(
             f"Action {action.name!r}: its input does not validate back to "
             "itself, so a proposal would apply another value than the "
             "person approves. Make its validators keep a value they "
             "already returned."
         )
+    return serializer.validated_data
+
+
+def _still_reads(action: Action, stored: Any) -> dict[str, Any]:
+    """The stored input of a waiting proposal, validated by the action as
+    it is now: its 400 when it no longer validates, and ``ProposalStale``
+    when it would apply another value than the one the person reads (the
+    action changed since, by a deploy)."""
+    serializer = action.input_serializer(data=stored)
+    serializer.is_valid(raise_exception=True)
+    if _represented(serializer) != stored:
+        raise ProposalStale
     return serializer.validated_data
 
 
@@ -526,14 +556,16 @@ def _apply_locked(
             _("Your role in this store does not allow this action.")
         )
     _require_proposer(change, action)
-    data = _validated(action, change.input)
-    if state_digest(action, data) != change.expected_state:
-        raise ProposalStale
+    data = _still_reads(action, change.input)
+    digest = state_digest(action, data)
     # ``current_state`` may have waited for its row locks; the time spent
-    # there counts.
+    # there counts, and an expiry is settled before a stale state is
+    # refused, which would leave the input stored.
     if _overdue(change):
         _settle(change, ChangeState.EXPIRED, None)
         return None
+    if digest != change.expected_state:
+        raise ProposalStale
     ids = input_ids(action, data)
     target = action.run(user, data)
     change.input_ids = ids

@@ -52,9 +52,11 @@ checks that every action's permission exists as a `Permission` row.
 
 A tier B or C action's input is stored while a person decides it and is
 applied later, so its input serializer is held to more, at any depth
-(nested serializers and the items of a list; a read-only field takes no
-input and is skipped):
+(nested serializers and the items of a list):
 
+- no read-only field (a `SerializerMethodField`, or any field with
+  `read_only=True`): it takes no input, yet what it represents would be
+  stored with the proposal, where none of these checks reach it;
 - no write-only field: a proposal keeps what the serializer represents of
   the validated input, which leaves a write-only field out;
 - no optional nullable field without a default (`allow_null=True`,
@@ -289,7 +291,7 @@ How a proposal stands, so the AI app can tell the person what happened:
 one of `proposed`, `applied`, `declined` or `expired` (a waiting proposal past
 its time is reported expired, with `decidedAt` its `expiresAt`, before the
 sweep has marked it; both come from one reading of the clock,
-`proposals.proposal_status`, so a read at the boundary never reports a
+`AgentChange.effective_status`, so a read at the boundary never reports a
 waiting proposal that has already ended). `expiresAt` is never null: every proposal has one (a
 check constraint, `agent_change_proposal_expires`). Read-only, with the read
 throttle. Only a tier B or C change is a proposal, and only the staff member
@@ -315,7 +317,8 @@ its module (`agent.actions.run`, `agent.actions.proposals`), with
 `extra={"fields": ...}` (`core.logging.JsonFormatter`): `action`, `tier`,
 `staff_id`, `agent_client_id`, `outcome` (`applied`, `proposed`, `declined`
 or `failed`), `code` on a failure, `change` and `target` on success, and
-`duration_ms`. Never the input.
+`duration_ms`. Never the input. A proposal refused inside `propose` (the
+waiting limit, a defective action) logs its `failed` line too.
 
 `AgentChange` rows are kept as long as the store's admin history, under
 the same store setting, `ADMIN_LOG_RETENTION_DAYS` (730 days; `0` keeps
@@ -350,7 +353,16 @@ represent back to exactly what is stored. A validator that changes a value
 it already returned (one that adds one, say) would have the person approve
 one value and `apply` write another, so `propose` raises
 `ImproperlyConfigured` naming the action (a 500: the action is defective)
-and stores nothing.
+and stores nothing. So does a second validation that refuses what the
+first produced (a validator that lifts 10 to 11 under a maximum of 10): the
+request was valid, the action is not.
+
+`apply` holds a waiting proposal to the same rule with the action as it is
+now: if a deploy has changed its input serializer so that the stored input
+no longer represents back to itself, applying it would write a value the
+person did not read, so it is refused with 409 `proposal_stale` and the
+proposal is left as it was (an input that no longer validates at all is
+its 400, as before).
 
 **Waiting proposals are bounded.** One staff member's AI app (matched on
 `staff_id` and its OAuth client id) may have at most
@@ -394,10 +406,12 @@ still read and decide on it:
   its waiting proposals) and one of them still holds the action's scope (403
   `scope_not_granted`, the run endpoint's code for the same thing, when the
   person connected the app again without it), the stored input still
-  validates and the state it would change is the one recorded. Reading that
-  state locks its rows, which can wait, so the expiry is checked again once
-  they are locked and before `run`: past it, the proposal is marked expired
-  in the same transaction (input cleared) and refused, and nothing runs.
+  validates (and still reads back as stored) and the state it would change
+  is the one recorded. Reading that state locks its rows, which can wait,
+  so the expiry is checked again once they are locked, before the state is
+  compared and before `run`: past it, the proposal is marked expired in the
+  same transaction (input cleared) and refused, and nothing runs, even when
+  the state also changed meanwhile.
   The row then holds the target and the ids, as a tier A change does.
 - **declined**, by **Decline** on the same page (`proposals.decline`); nothing
   is changed. Only a person who may make that change themselves
@@ -414,7 +428,9 @@ still read and decide on it:
 read when the proposal is made and again inside the transaction that applies
 it, and the proposal is refused (409 `proposal_stale`) when the two digests
 differ. Only the digest is kept, never the values, which may be text the
-store would not want repeated. A `current_state` must lock the rows it reads
+store would not want repeated. It is taken with times to the microsecond
+(Django's JSON encoder cuts them to the millisecond, which would hide a
+change within one). A `current_state` must lock the rows it reads
 (`select_for_update`) so nothing changes them between the check and `run`;
 an action that only adds returns `{}`. An action's `run` must also save with
 `update_fields`, or re-read the row under the lock, so it never writes back
@@ -427,12 +443,15 @@ deploy since refuses an old proposal instead of running it.
 `AgentChangeAdmin` (`src/agent/admin.py`, sidebar Settings, "AI Changes"):
 every change an AI app made (tier A included, as applied) and every proposal,
 read-only, filtered by state, tier, store user (`staff_id` resolved in the
-public schema), AI app (the OAuth client id; the name is the app's own
-choice) and date.
+public schema; an account deleted since stays a choice, "Deleted staff
+account (id)"), AI app (one choice per OAuth client id, named as the app
+last named itself, with the id; the name is the app's own choice) and date.
 
-- **State is shown as a reader should see it** (`proposals.proposal_status`):
-  a proposal past its time reads "Expired", with its expiry as when it was
-  decided, in the list and on its page, before the sweep has marked it.
+- **State is shown as a reader should see it** (`AgentChange.effective_status`,
+  one reading of the clock per row and page): a proposal past its time reads
+  "Expired", with its expiry as when it was decided, in the list and on its
+  page, before the sweep has marked it. The state filter agrees: Proposed
+  leaves such a proposal out, Expired takes it in.
 - **The page of a change holds Approve and Decline** (a dialog first), while
   it is waiting and not past its time, for a person who holds
   `agent.change_agentchange` and the action's own permission.
@@ -449,12 +468,14 @@ choice) and date.
   messages, and an `IntegrityError` only that the change conflicts with data
   the store already holds, never the database's text.
 - What a waiting proposal asks for is shown only to a person who holds the
-  action's own permission (an admin sees that an owner-only proposal exists,
-  not its value, and nobody sees it once its action has been removed). A
-  proposal whose action has been removed since can only be declined.
+  action's own permission, and only while it can still be decided (an admin
+  sees that an owner-only proposal exists, not its value; nobody sees it
+  once its action has been removed, or once it is past its time, swept or
+  not). A proposal whose action has been removed since can only be
+  declined.
 - It is shown field by field (`admin.proposal_rows`): the field's label, the
-  proposed value (a primary-key relation by the related object's name, a list
-  of them by theirs) and, where the action's `current_state` returns a value under
+  proposed value (a primary-key relation by the related object's name and
+  its id, since two can share a name, a list of them by theirs) and, where the action's `current_state` returns a value under
   the field's name, the value now, read in a transaction of its own since
   it locks the rows it reads. Every value is
   escaped. An input that no longer validates is shown as stored, with no

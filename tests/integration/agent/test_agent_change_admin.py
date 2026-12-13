@@ -9,8 +9,11 @@ path look the registry up.
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -28,7 +31,11 @@ from rest_framework import status
 
 from agent.actions import proposals
 from agent.actions.registry import Registry
-from agent.admin import AgentChangeAdmin, StaffMemberFilter
+from agent.admin import (
+    AgentChangeAdmin,
+    AgentClientFilter,
+    StaffMemberFilter,
+)
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
 from agent.staff import staff_mcp_resource
@@ -44,6 +51,7 @@ from tests.utils.agent_actions import (
     TEST_SCOPE,
     alert_level_now,
     declared,
+    set_alert_level,
     with_test_scope,
 )
 from tests.utils.staff import (
@@ -193,6 +201,31 @@ def _url(name: str, change: AgentChange) -> str:
     return reverse(f"admin:agent_agentchange_{name}", args=[change.pk])
 
 
+def _listed(store, **query: str) -> list[object]:
+    """The rows the list of AI changes shows for *query*."""
+    response = _signed_in(_owner(store)).get(
+        reverse("admin:agent_agentchange_changelist"), query
+    )
+    assert response.status_code == status.HTTP_200_OK
+    return [change.pk for change in response.context["cl"].result_list]
+
+
+def _filter(response, kind: type) -> Any:
+    """The list's filter of *kind*."""
+    return next(
+        spec
+        for spec in response.context["cl"].filter_specs
+        if isinstance(spec, kind)
+    )
+
+
+def _decided_at(body: str) -> str:
+    """What the page of a change shows as when it was decided."""
+    label = body.index(">Decided at</label>")
+    start = body.index('">', body.index("readonly", label)) + 2
+    return body[start : body.index("</div>", start)].strip()
+
+
 def _flash(response) -> list[str]:
     return [str(m) for m in get_messages(response.wsgi_request)]
 
@@ -217,7 +250,7 @@ class TestList:
             action=SET_ALERT_LEVEL.name,
             tier=Tier.A,
             state=ChangeState.APPLIED,
-            staff_id=1,
+            staff_id=proposer.pk,
             agent_client="Claude",
             agent_client_id="client-a",
             target_type="product.Product",
@@ -270,11 +303,7 @@ class TestList:
                 'FROM "agent_agentchange"'
             )
         ]
-        choices = next(
-            spec
-            for spec in response.context["cl"].filter_specs
-            if isinstance(spec, StaffMemberFilter)
-        ).lookup_choices
+        choices = _filter(response, StaffMemberFilter).lookup_choices
         assert [pk for pk, _label in choices] == [proposer.pk]
 
     def test_a_store_user_that_is_no_id_is_a_bad_lookup(
@@ -314,13 +343,59 @@ class TestList:
             input=None,
         )
 
-        response = _signed_in(_owner(store)).get(
-            reverse("admin:agent_agentchange_changelist"),
-            {"state__exact": ChangeState.APPLIED},
+        assert _listed(store, state=ChangeState.APPLIED) == [applied.pk]
+
+    def test_the_state_filter_agrees_with_the_state_shown(
+        self, store, product, proposer
+    ):
+        """An overdue proposal reads expired before the sweep marks it, so
+        it is listed under Expired and not under Proposed."""
+        waiting = _proposal(product, proposer)
+        overdue = _proposal(
+            product, proposer, expires_at=timezone.now() - timedelta(seconds=1)
+        )
+        swept = _proposal(
+            product, proposer, state=ChangeState.EXPIRED, input=None
         )
 
-        assert [c.pk for c in response.context["cl"].result_list] == [
-            applied.pk
+        assert _listed(store, state=ChangeState.PROPOSED) == [waiting.pk]
+        assert sorted(
+            _listed(store, state=ChangeState.EXPIRED), key=str
+        ) == sorted([overdue.pk, swept.pk], key=str)
+
+    def test_a_deleted_staff_account_can_still_be_chosen(
+        self, store, product, proposer
+    ):
+        """Its changes stay in the list, so the person who made them stays
+        in the filter, by their id."""
+        gone_id = proposer.pk + 10_000
+        theirs = _proposal(product, proposer, staff_id=gone_id)
+
+        response = _signed_in(_owner(store)).get(
+            reverse("admin:agent_agentchange_changelist")
+        )
+
+        choices = dict(_filter(response, StaffMemberFilter).lookup_choices)
+        assert choices[gone_id] == f"Deleted staff account ({gone_id})"
+        assert _listed(store, staff=str(gone_id)) == [theirs.pk]
+
+    def test_an_ai_app_is_one_choice_whatever_it_was_named(
+        self, store, product, proposer
+    ):
+        """An app that renamed itself is one client id, named as it was
+        last; the id tells apart two apps that chose the same name."""
+        older = _proposal(product, proposer, agent_client="Old name")
+        AgentChange.objects.filter(pk=older.pk).update(
+            created_at=timezone.now() - timedelta(days=1)
+        )
+        _proposal(product, proposer, agent_client="New name")
+
+        response = _signed_in(_owner(store)).get(
+            reverse("admin:agent_agentchange_changelist")
+        )
+
+        assert _filter(response, AgentClientFilter).lookup_choices == [
+            (AGENT_CLIENT_ID, f"New name ({AGENT_CLIENT_ID})")
         ]
 
     def test_the_filters_offer_the_store_users_and_apps_seen(
@@ -369,8 +444,55 @@ class TestList:
             .content.decode()
         )
 
-        assert _row("Product", escape(str(product)), _NOTHING_NOW) in body
+        assert (
+            _row(
+                "Product",
+                f"{escape(str(product))} ({product.pk})",
+                _NOTHING_NOW,
+            )
+            in body
+        )
         assert "<b>Vinyl</b>" not in body
+
+    def test_what_an_overdue_proposal_asked_is_hidden(
+        self, store, product, proposer
+    ):
+        """It can no longer be decided, so nobody reads it any more, swept
+        or not."""
+        overdue = _proposal(
+            product, proposer, expires_at=timezone.now() - timedelta(seconds=1)
+        )
+
+        body = (
+            _signed_in(_owner(store))
+            .get(_url("change", overdue))
+            .content.decode()
+        )
+
+        assert "<th>Level</th>" not in body
+        assert "Proposed input" not in body
+
+    def test_the_state_and_its_end_come_from_one_reading_of_the_clock(
+        self, store, product, proposer
+    ):
+        """Read a microsecond before the expiry, then at it: the page shows
+        a waiting proposal, not a waiting one that has already ended."""
+        waiting = _proposal(product, proposer)
+        readings = itertools.chain(
+            [waiting.expires_at - timedelta(microseconds=1)],
+            itertools.repeat(waiting.expires_at),
+        )
+        clock = SimpleNamespace(now=lambda: next(readings))
+        client = _signed_in(_owner(store))
+
+        with (
+            mock.patch("agent.models.timezone", clock),
+            mock.patch("agent.actions.proposals.timezone", clock),
+        ):
+            body = client.get(_url("change", waiting)).content.decode()
+
+        assert ">Proposed</div>" in body
+        assert _decided_at(body) == _NOTHING_NOW
 
     def test_input_that_no_longer_validates_is_shown_as_stored(
         self, store, product, proposer
@@ -504,10 +626,22 @@ class TestApprove:
     ):
         waiting = _proposal(product, proposer)
         approver = _owner(store)
+        ran_as: list[int] = []
 
-        response = _signed_in(approver).post(_url("approve", waiting), DIALOG)
+        def run(user, data):
+            ran_as.append(user.pk)
+            return set_alert_level(user, data)
+
+        spied = replace(SET_ALERT_LEVEL_LIVE, run=run)
+        with mock.patch(
+            "agent.actions.proposals.REGISTRY", {spied.name: spied}
+        ):
+            response = _signed_in(approver).post(
+                _url("approve", waiting), DIALOG
+            )
 
         assert response.status_code == status.HTTP_200_OK
+        assert ran_as == [approver.pk]
         assert _level(product) == PROPOSED_LEVEL
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.APPLIED

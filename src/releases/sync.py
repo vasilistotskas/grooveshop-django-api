@@ -201,9 +201,9 @@ def sync_releases_payload(payload: Any) -> None:
 
         existing = {
             entry.entry_id: entry
-            for entry in WhatsNewEntry.objects.select_for_update().filter(
-                environment=environment
-            )
+            for entry in WhatsNewEntry.objects.select_for_update()
+            .filter(environment=environment)
+            .prefetch_related("translations")
         }
         seen_ids: set[str] = set()
 
@@ -227,43 +227,51 @@ def sync_releases_payload(payload: Any) -> None:
                     withdrawn_at=None,
                 )
             else:
+                # The recorder sends the full state on every run, so most
+                # entries arrive unchanged: write only what differs.
                 entry_obj = existing[entry_id]
-                entry_obj.kind = item["kind"]
-                entry_obj.area = item["area"]
-                entry_obj.audience = item["audience"]
-                entry_obj.feature = feature_value
-                entry_obj.guide = guide_value
-                entry_obj.withdrawn_at = None
-                entry_obj.save(
-                    update_fields=[
-                        "kind",
-                        "area",
-                        "audience",
-                        "feature",
-                        "guide",
-                        "withdrawn_at",
-                        "updated_at",
-                    ]
-                )
+                wanted = {
+                    "kind": item["kind"],
+                    "area": item["area"],
+                    "audience": item["audience"],
+                    "feature": feature_value,
+                    "guide": guide_value,
+                    "withdrawn_at": None,
+                }
+                changed = [
+                    field
+                    for field, value in wanted.items()
+                    if getattr(entry_obj, field) != value
+                ]
+                if changed:
+                    for field in changed:
+                        setattr(entry_obj, field, wanted[field])
+                    entry_obj.save(update_fields=[*changed, "updated_at"])
 
+            stored = {
+                row.language_code: (row.title, row.body)
+                for row in entry_obj.translations.all()
+            }
             for lang_code in languages:
                 lang_data = item[lang_code]
+                text = (lang_data["title"], lang_data["body"])
+                if stored.get(lang_code) == text:
+                    continue
                 translation_model.objects.update_or_create(
                     master=entry_obj,
                     language_code=lang_code,
-                    defaults={
-                        "title": lang_data["title"],
-                        "body": lang_data["body"],
-                    },
+                    defaults={"title": text[0], "body": text[1]},
                 )
 
-        WhatsNewEntry.objects.filter(
-            environment=environment,
-            withdrawn_at__isnull=True,
-        ).exclude(entry_id__in=seen_ids).update(
-            withdrawn_at=now,
-            updated_at=now,
-        )
+        withdrawn = [
+            entry.pk
+            for entry_id, entry in existing.items()
+            if entry_id not in seen_ids and entry.withdrawn_at is None
+        ]
+        if withdrawn:
+            WhatsNewEntry.objects.filter(pk__in=withdrawn).update(
+                withdrawn_at=now, updated_at=now
+            )
 
 
 def handle_sync_request(request: HttpRequest) -> HttpResponse:

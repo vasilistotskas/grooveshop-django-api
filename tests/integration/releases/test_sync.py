@@ -7,8 +7,10 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
 from django.http import HttpResponse
 from django.test import RequestFactory, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from releases.enum import Area, Audience, Environment, Kind, Service
@@ -195,6 +197,22 @@ class TestReleasesSyncIngest:
             "el": "Ενημερωμένο φίλτρο παραγγελιών",
             "en": "Updated orders filter",
         }
+
+    def test_an_unchanged_sync_writes_no_entry_or_translation(self, client):
+        # The recorder sends the full state every five minutes: an entry
+        # that did not change must not be rewritten.
+        assert _put_sync(client, _batch()).status_code == 204
+
+        with CaptureQueriesContext(connection) as queries:
+            assert _put_sync(client, _batch()).status_code == 204
+
+        writes = [
+            query["sql"]
+            for query in queries.captured_queries
+            if query["sql"].lstrip().upper().startswith(("UPDATE", "INSERT"))
+            and "releases_" in query["sql"]
+        ]
+        assert writes == []
 
     def test_withdrawal_sets_withdrawn_at_once_and_return_clears_it(
         self, client

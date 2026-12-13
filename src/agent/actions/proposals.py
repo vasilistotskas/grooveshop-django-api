@@ -136,7 +136,7 @@ def validate_proposal_ttl_minutes_setting(value: object) -> bool:
     )
 
 
-def state_digest(action: Action, user: Any, data: dict[str, Any]) -> str:
+def state_digest(action: Action, data: dict[str, Any]) -> str:
     """The digest of what *action* would change, now.
 
     Only a tier B or C action has a ``current_state`` (the registry
@@ -146,7 +146,7 @@ def state_digest(action: Action, user: Any, data: dict[str, Any]) -> str:
     if action.current_state is None:
         raise ValueError(f"{action.name} has no current_state")
     canonical = json.dumps(
-        action.current_state(user, data),
+        action.current_state(data),
         cls=DjangoJSONEncoder,
         sort_keys=True,
         separators=(",", ":"),
@@ -194,7 +194,7 @@ def propose(
             agent_client_id=agent_client_id(user),
             input_ids=input_ids(action, validated),
             input=stored,
-            expected_state=state_digest(action, user, validated),
+            expected_state=state_digest(action, validated),
             expires_at=timezone.now() + timedelta(minutes=ttl),
         )
     logger.info(
@@ -462,7 +462,7 @@ def _apply_locked(
     serializer = action.input_serializer(data=change.input)
     serializer.is_valid(raise_exception=True)
     data = serializer.validated_data
-    if state_digest(action, user, data) != change.expected_state:
+    if state_digest(action, data) != change.expected_state:
         raise ProposalStale
     ids = input_ids(action, data)
     target = action.run(user, data)

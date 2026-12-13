@@ -151,7 +151,7 @@ def _proposal(product: Product, proposer, **fields) -> AgentChange:
             "input": {"product": product.pk, "level": PROPOSED_LEVEL},
             "input_ids": {"product": product.pk},
             "expected_state": proposals.state_digest(
-                SET_ALERT_LEVEL_LIVE, None, data
+                SET_ALERT_LEVEL_LIVE, data
             ),
             "expires_at": timezone.now() + timedelta(minutes=30),
             **fields,

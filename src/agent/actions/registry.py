@@ -92,8 +92,8 @@ VERSION_LENGTH = 16
 type Run = Callable[[Any, dict[str, Any]], Model]
 
 #: What an action would change, as JSON: the values its ``run`` is about
-#: to overwrite, read now.
-type CurrentState = Callable[[Any, dict[str, Any]], Mapping[str, Any]]
+#: to overwrite, read now from the validated input alone.
+type CurrentState = Callable[[dict[str, Any]], Mapping[str, Any]]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -107,9 +107,12 @@ class Action:
     reason.
 
     ``current_state`` is what a tier B or C action declares so a proposal
-    is never applied over a change made since: it takes the same user and
+    is never applied over a change made since: it takes the validated
     input and returns, as JSON, the values ``run`` would overwrite (a
-    price, a status), nothing when it only adds. It is read when the
+    price, a status), nothing when it only adds. It takes no user: it is
+    read for the AI app's person when the proposal is made, for whoever
+    opens it in the admin and for whoever approves it, and must answer
+    the same for each. It is read when the
     proposal is made and again, inside the transaction that applies it,
     and the proposal is refused when the two differ. It must lock the rows
     it reads (``select_for_update``) so nothing changes them between the

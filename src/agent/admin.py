@@ -146,11 +146,6 @@ class AgentClientFilter(DropdownFilter):
         return queryset.filter(agent_client_id=value)
 
 
-#: The attribute ``get_object`` sets on the change it reads: the person
-#: looking at it, whom ``current_state`` is read for, as it is for the
-#: person who approves.
-_VIEWER = "_viewer"
-
 _NOTHING = "—"
 
 
@@ -172,7 +167,7 @@ def _proposed_text(field: Any, stored: Any, validated: Any) -> str:
 
 
 def proposal_rows(
-    action_: Action, proposed: dict[str, Any], viewer: Any
+    action_: Action, proposed: dict[str, Any]
 ) -> list[tuple[str, str, str]]:
     """What a proposal asks for, field by field: its label, the proposed
     value, and the value now where the action's ``current_state`` names
@@ -189,7 +184,7 @@ def proposal_rows(
     now: Any = {}
     if valid and action_.current_state is not None:
         with transaction.atomic():
-            now = action_.current_state(viewer, validated)
+            now = action_.current_state(validated)
     return [
         (
             str(field.label or name),
@@ -256,12 +251,6 @@ class AgentChangeAdmin(BaseModelAdmin):
     actions_detail = ["approve", "decline"]
     fields = CHANGE_FIELDS
     readonly_fields = CHANGE_FIELDS
-
-    def get_object(self, request, object_id, from_field=None):
-        change = super().get_object(request, object_id, from_field)
-        if change is not None:
-            setattr(change, _VIEWER, request.user)
-        return change
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[AgentChange]:
         return (
@@ -369,7 +358,7 @@ class AgentChangeAdmin(BaseModelAdmin):
             format_html_join(
                 "",
                 "<tr><th>{}</th><td>{}</td><td>{}</td></tr>",
-                proposal_rows(action_, obj.input, getattr(obj, _VIEWER, None)),
+                proposal_rows(action_, obj.input),
             ),
         )
 

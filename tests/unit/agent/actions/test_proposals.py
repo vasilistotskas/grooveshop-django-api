@@ -101,10 +101,8 @@ class TestDecline:
 
 
 def _digest(state: dict[str, Any]) -> str:
-    action = replace(
-        SET_ALERT_LEVEL_LIVE, current_state=lambda user, data: state
-    )
-    return proposals.state_digest(action, None, {})
+    action = replace(SET_ALERT_LEVEL_LIVE, current_state=lambda data: state)
+    return proposals.state_digest(action, {})
 
 
 class TestDigest:

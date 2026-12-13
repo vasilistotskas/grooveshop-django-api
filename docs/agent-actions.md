@@ -31,7 +31,7 @@ django#986 and django#987 (epic django#985). The code wins over this page.
 | `destructive_hint` | MCP `ToolAnnotations.destructiveHint`: `True` when the action may change or remove what exists (overwrite a value, hide, delete), `False` when it only adds (creates a draft). Required: only the action knows. |
 | `idempotent_hint` | MCP `ToolAnnotations.idempotentHint`: `True` when calling it again with the same arguments has no further effect on the store (setting a value), `False` when each call adds (creating a draft). Required. The `AgentChange` record each run leaves is the audit trail, not an effect of the action. |
 | `audit_fields` | The input fields recorded on the change: id fields only. |
-| `current_state` | `current_state(user, validated_data) -> Mapping`: what a tier B or C action would overwrite, as JSON (a price, a status), nothing when it only adds. Required for B and C, refused for A. A value under an input field's name is shown beside the proposed one in the admin. See "Proposals". |
+| `current_state` | `current_state(validated_data) -> Mapping`: what a tier B or C action would overwrite, as JSON (a price, a status), nothing when it only adds. It takes no user: it is read for the proposer, for whoever opens the proposal in the admin and for the approver, and answers the same for each. Required for B and C, refused for A. A value under an input field's name is shown beside the proposed one in the admin. See "Proposals". |
 | `features` | The store features (`tenant.features.STORE_FEATURES`) it needs; empty by default. While one is off, the action is missing from the catalogue and a call answers the feature's own 404. |
 
 `Registry` checks every declaration when it is built and refuses, naming
@@ -340,8 +340,8 @@ choice) and date.
 - It is shown field by field (`admin.proposal_rows`): the field's label, the
   proposed value (a primary-key relation by the related object's name, many
   by theirs) and, where the action's `current_state` returns a value under
-  the field's name, the value now, read for the person looking, in a
-  transaction of its own since it locks the rows it reads. Every value is
+  the field's name, the value now, read in a transaction of its own since
+  it locks the rows it reads. Every value is
   escaped. An input that no longer validates is shown as stored, with no
   current values.
 - The store-user filter takes a staff id; any other value is a bad lookup,

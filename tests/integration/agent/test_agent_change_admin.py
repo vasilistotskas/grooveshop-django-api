@@ -11,22 +11,26 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import timedelta
+from typing import Any
 from unittest import mock
 
 import pytest
 from allauth.idp.oidc.models import Client as OAuthClient
 from django.contrib.messages import get_messages
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
 
 from agent.actions import proposals
 from agent.actions.registry import Registry
-from agent.admin import AgentChangeAdmin
+from agent.admin import AgentChangeAdmin, StaffMemberFilter
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
-from agent.staff import STAFF_SCOPE_PERMISSIONS, staff_mcp_resource
+from agent.staff import staff_mcp_resource
 from product.factories.product import ProductFactory
 from product.models.product import Product
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
@@ -36,6 +40,7 @@ from tests.utils.agent_actions import (
     OWNER_ONLY_PERMISSION,
     SET_ALERT_LEVEL,
     SET_ALERT_LEVEL_LIVE,
+    TEST_SCOPE,
     alert_level_now,
     declared,
     with_test_scope,
@@ -81,12 +86,34 @@ def proposer(store):
     issue_token(
         app,
         owner,
-        list(STAFF_SCOPE_PERMISSIONS),
+        [TEST_SCOPE],
         resources=(staff_mcp_resource(STORE_DOMAIN),),
     )
     return owner
 
 
+def _refused_by_the_store(data: dict[str, Any]) -> Product:
+    """A service that refuses the change as a model's own check would."""
+    raise DjangoValidationError("The level is above the shelf's capacity.")
+
+
+def _conflicting_row(data: dict[str, Any]) -> Product:
+    """A service whose write breaks a database constraint."""
+    raise IntegrityError("duplicate key value violates unique constraint")
+
+
+REFUSED_LIVE = declared(
+    name="set_level_refused",
+    tier=Tier.B,
+    current_state=alert_level_now,
+    run=lambda user, data: _refused_by_the_store(data),
+)
+CONFLICT_LIVE = declared(
+    name="set_level_conflicting",
+    tier=Tier.B,
+    current_state=alert_level_now,
+    run=lambda user, data: _conflicting_row(data),
+)
 GATED_LIVE = declared(
     name="set_level_when_newsletter",
     tier=Tier.B,
@@ -110,6 +137,8 @@ def registry() -> Iterator[Registry]:
                 SET_ALERT_LEVEL_LIVE,
                 OWNER_ONLY_LIVE,
                 GATED_LIVE,
+                REFUSED_LIVE,
+                CONFLICT_LIVE,
             ]
         )
         with (
@@ -151,7 +180,7 @@ def _proposal(product: Product, proposer, **fields) -> AgentChange:
             "input": {"product": product.pk, "level": PROPOSED_LEVEL},
             "input_ids": {"product": product.pk},
             "expected_state": proposals.state_digest(
-                SET_ALERT_LEVEL_LIVE, None, data
+                SET_ALERT_LEVEL_LIVE, data
             ),
             "expires_at": timezone.now() + timedelta(minutes=30),
             **fields,
@@ -215,6 +244,38 @@ class TestList:
 
         assert [c.pk for c in response.context["cl"].result_list] == [mine.pk]
 
+    def test_the_store_user_choices_are_one_distinct_staff_id_each(
+        self, store, product, proposer
+    ):
+        """The model's ordering is left out of the DISTINCT, or a person
+        would be listed once per change."""
+        _proposal(product, proposer)
+        _proposal(product, proposer)
+
+        with CaptureQueriesContext(connection) as queries:
+            response = _signed_in(_owner(store)).get(
+                reverse("admin:agent_agentchange_changelist")
+            )
+
+        distinct = [
+            query["sql"]
+            for query in queries.captured_queries
+            if query["sql"].startswith("SELECT DISTINCT")
+            and '"agent_agentchange"."staff_id"' in query["sql"]
+        ]
+        assert distinct == [
+            (
+                'SELECT DISTINCT "agent_agentchange"."staff_id" AS "staff_id" '
+                'FROM "agent_agentchange"'
+            )
+        ]
+        choices = next(
+            spec
+            for spec in response.context["cl"].filter_specs
+            if isinstance(spec, StaffMemberFilter)
+        ).lookup_choices
+        assert [pk for pk, _label in choices] == [proposer.pk]
+
     def test_a_store_user_that_is_no_id_is_a_bad_lookup(
         self, store, product, proposer
     ):
@@ -250,7 +311,6 @@ class TestList:
             proposer,
             state=ChangeState.APPLIED,
             input=None,
-            expires_at=None,
         )
 
         response = _signed_in(_owner(store)).get(
@@ -364,7 +424,6 @@ class TestList:
             proposer,
             state=ChangeState.DECLINED,
             input=None,
-            expires_at=None,
         )
 
         response = _signed_in(_owner(store)).get(_url("change", done))
@@ -494,7 +553,6 @@ class TestApprove:
             proposer,
             state=ChangeState.DECLINED,
             input=None,
-            expires_at=None,
         )
 
         response = _signed_in(_owner(store)).post(_url("approve", done), DIALOG)
@@ -534,8 +592,9 @@ class TestApprove:
     def test_the_apply_path_asks_again_whatever_the_page_offered(
         self, store, product, proposer
     ):
-        """The permission is read once for the button and again inside the
-        transaction that applies, where a role can no longer have changed."""
+        """The page's offer is not trusted: the apply path checks the
+        approver's permission again itself, inside the transaction that
+        applies."""
         waiting = _proposal(product, proposer, action=OWNER_ONLY_LIVE.name)
         admin = store_staff(store, TenantMembershipRole.ADMIN)
 
@@ -562,7 +621,71 @@ class TestApprove:
         assert _level(product) == START_LEVEL
         waiting.refresh_from_db()
         assert waiting.state == ChangeState.PROPOSED
-        assert "The change was not made" in _flash(response)[0]
+        assert _flash(response) == [
+            (
+                "The change was not made: The feature this change needs is "
+                "switched off for this store."
+            )
+        ]
+
+    def test_ai_changes_switched_off_since_stop_the_approval(
+        self, store, product, proposer
+    ):
+        waiting = _proposal(product, proposer)
+        switch_store_settings(STAFF_AI_ACCESS_ENABLED=False)
+
+        response = _signed_in(_owner(store)).post(
+            _url("approve", waiting), DIALOG
+        )
+
+        assert _level(product) == START_LEVEL
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+        assert _flash(response) == [
+            (
+                "The change was not made: AI changes are switched off for this "
+                "store."
+            )
+        ]
+
+    def test_a_check_of_the_store_refuses_it_with_its_reason(
+        self, store, product, proposer
+    ):
+        waiting = _proposal(product, proposer, action=REFUSED_LIVE.name)
+
+        response = _signed_in(_owner(store)).post(
+            _url("approve", waiting), DIALOG
+        )
+
+        assert response.status_code == 200
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+        assert _flash(response) == [
+            (
+                "The change was not made: The level is above the shelf's "
+                "capacity."
+            )
+        ]
+
+    def test_a_conflict_in_the_database_refuses_it(
+        self, store, product, proposer
+    ):
+        waiting = _proposal(product, proposer, action=CONFLICT_LIVE.name)
+
+        response = _signed_in(_owner(store)).post(
+            _url("approve", waiting), DIALOG
+        )
+
+        assert response.status_code == 200
+        waiting.refresh_from_db()
+        assert waiting.state == ChangeState.PROPOSED
+        assert _flash(response) == [
+            (
+                "The change was not made: It conflicts with data the store "
+                "already holds. Ask for it again."
+            )
+        ]
+        assert "duplicate key" not in _flash(response)[0]
 
     def test_the_same_proposal_applies_while_the_feature_is_on(
         self, store, product, proposer

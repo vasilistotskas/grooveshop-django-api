@@ -24,10 +24,13 @@ fields or ``current_state``.
 
 A tier B or C action's input is stored while a person decides it, and
 applied later, so its input serializer is held to more, at any depth: no
-write-only field (a proposal keeps only what the serializer represents),
-no text or list without a ``max_length`` and no mapping (what a proposal
-stores is bounded), and no relation found by anything but its primary key
-(the stored id names the same object when it is applied).
+write-only field and no optional nullable field without a default (a
+proposal keeps what the serializer represents, which leaves the first out
+and reads the second back as null when it was left out), no text or list
+without a ``max_length``, no mapping and no ``many=True`` relation (what a
+proposal stores is bounded: a list of primary keys with a ``max_length``
+instead), and no relation found by anything but its primary key (the
+stored id names the same object when it is applied).
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import get_language
 from django_stubs_ext import StrOrPromise
 from rest_framework import serializers
+from rest_framework.fields import empty
 from rest_framework.relations import (
     ManyRelatedField,
     PrimaryKeyRelatedField,
@@ -68,8 +72,8 @@ PERMISSION = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 
 #: The fields whose values are ids, the only input an ``AgentChange``
 #: records: no field that can carry text a person typed. A
-#: ``ManyRelatedField`` (``many=True``) holds ids when its child does
-#: (``holds_ids``).
+#: ``ManyRelatedField`` (``many=True``) or a ``ListField`` holds ids when
+#: its child does (``holds_ids``).
 ID_FIELDS: tuple[type[serializers.Field], ...] = (
     PrimaryKeyRelatedField,
     serializers.IntegerField,
@@ -97,8 +101,8 @@ VERSION_LENGTH = 16
 type Run = Callable[[Any, dict[str, Any]], Any]
 
 #: What an action would change, as JSON: the values its ``run`` is about
-#: to overwrite, read now.
-type CurrentState = Callable[[Any, dict[str, Any]], Mapping[str, Any]]
+#: to overwrite, read now from the validated input alone.
+type CurrentState = Callable[[dict[str, Any]], Mapping[str, Any]]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -112,9 +116,12 @@ class Action:
     reason.
 
     ``current_state`` is what a tier B or C action declares so a proposal
-    is never applied over a change made since: it takes the same user and
+    is never applied over a change made since: it takes the validated
     input and returns, as JSON, the values ``run`` would overwrite (a
-    price, a status), nothing when it only adds. It is read when the
+    price, a status), nothing when it only adds. It takes no user: it is
+    read for the AI app's person when the proposal is made, for whoever
+    opens it in the admin and for whoever approves it, and must answer
+    the same for each. It is read when the
     proposal is made and again, inside the transaction that applies it,
     and the proposal is refused when the two differ. It must lock the rows
     it reads (``select_for_update``) so nothing changes them between the
@@ -265,6 +272,16 @@ def _proposed_input_problems(fields: Mapping[str, Any]) -> Iterator[str]:
             # A proposal keeps what the serializer represents of the
             # validated input, and a write-only field is not represented.
             yield f"input field {path!r} is write-only"
+        if field.allow_null and not field.required and field.default is empty:
+            # Represented as null when it was left out, so the stored
+            # input would set what the AI app did not ask to change.
+            yield f"input field {path!r} reads back as null when left out"
+        if isinstance(field, ManyRelatedField):
+            yield (
+                f"input field {path!r} is a many=True relation, which takes "
+                "any number of ids: declare a ListField of its relation with "
+                "a max_length"
+            )
         if isinstance(field, SIZED_FIELDS) and field.max_length is None:
             yield f"input field {path!r} has no max_length"
         if isinstance(field, UNBOUNDED_FIELDS):
@@ -292,9 +309,7 @@ def _input_field(
     path: str, field: serializers.Field
 ) -> Iterator[tuple[str, serializers.Field]]:
     yield path, field
-    if isinstance(field, ManyRelatedField):
-        yield from _input_field(f"{path}[]", field.child_relation)
-    elif isinstance(field, serializers.ListField):
+    if isinstance(field, serializers.ListField):
         yield from _input_field(f"{path}[]", field.child)
     elif isinstance(field, serializers.ListSerializer):
         # Always built with its child; ``None`` is only the class default.
@@ -313,9 +328,12 @@ def role_allows(user: Any, action: Action) -> bool:
 
 
 def holds_ids(field: serializers.Field) -> bool:
-    """Whether every value *field* validates to is an id."""
+    """Whether every value *field* validates to is an id: an id field, or
+    a ``many=True`` relation or a ``ListField`` of one."""
     if isinstance(field, ManyRelatedField):
         return holds_ids(field.child_relation)
+    if isinstance(field, serializers.ListField):
+        return holds_ids(field.child)
     return isinstance(field, ID_FIELDS)
 
 

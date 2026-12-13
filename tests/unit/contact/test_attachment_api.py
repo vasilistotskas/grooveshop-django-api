@@ -407,6 +407,19 @@ class TestTheCeilings:
         assert response.status_code == status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
         assert ContactAttachment.objects.count() == 0
 
+    def test_a_declared_size_too_long_to_be_a_number_is_413(
+        self, client, private_tree, attachments_on
+    ):
+        response = client.post(
+            UPLOAD_URL,
+            data={"file": SimpleUploadedFile("x.pdf", pdf_bytes(64))},
+            format="multipart",
+            headers={"content-length": "9" * 5000},
+        )
+
+        assert response.status_code == status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+        assert ContactAttachment.objects.count() == 0
+
     def test_a_full_unclaimed_buffer_refuses_with_503_and_stores_nothing(
         self, client, private_tree, attachments_on, settings
     ):

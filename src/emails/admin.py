@@ -51,6 +51,7 @@ from unfold.widgets import (
 from admin.base import BaseModelAdmin
 from admin.displays import label_cell, relative_time
 from core.utils.i18n import active_language_code
+from core.utils.ids import parse_id
 from emails import figures, switches, testsend
 from emails.models import (
     EmailEvent,
@@ -481,10 +482,9 @@ class EmailSwitchAdmin(BaseModelAdmin):
         language = request.POST.get("language", "")
         if language not in dict(settings.LANGUAGES):
             language = active_language_code()
-        order = request.POST.get("order", "")
         order_id = (
-            int(order)
-            if order.isdigit() and self._may_pick_orders(request)
+            parse_id(request.POST.get("order", ""))
+            if self._may_pick_orders(request)
             else None
         )
         back = self._url("type", email_type.key)

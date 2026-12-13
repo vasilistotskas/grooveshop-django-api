@@ -88,7 +88,6 @@ class StaffProposalSerializer(serializers.Serializer):
     state = serializers.ChoiceField(choices=ChangeState.choices)
     change = serializers.UUIDField(help_text="The proposal's id.")
     expires_at = serializers.DateTimeField(
-        allow_null=True,
         help_text="After this a waiting proposal can no longer be decided.",
     )
     decided_at = serializers.DateTimeField(

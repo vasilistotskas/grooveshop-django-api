@@ -295,6 +295,17 @@ class TestSendTest:
         assert message.to == [user.email]
         assert "victim@example.test" not in str(message.message())
 
+    @pytest.mark.parametrize(
+        "order", ["²", "9" * 5000, str(2**63), "abc", "-1", ""]
+    )
+    def test_an_order_that_is_no_id_sends_the_sample_order(self, admin, order):
+        client, _ = admin
+
+        response = self.post(client, order=order)
+
+        assert response.status_code == 302
+        assert len(mail.outbox) == 1
+
     def test_it_is_marked_as_a_test_and_names_who_sent_it(self, admin):
         client, user = admin
 

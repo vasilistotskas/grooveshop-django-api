@@ -12,6 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
 from core.store_settings import store_setting
+from core.utils.ids import MAX_ID
 from product.attribute_selection import ATTRIBUTE_VALUES_FIELD
 
 VALID_LANGUAGE_CODES = frozenset(
@@ -56,14 +57,21 @@ def get_max_search_limit() -> int:
 
 
 def parse_int(value: str | None, default: int, name: str) -> int:
+    """A paging number: 0 or more, at most ``MAX_ID``. Meilisearch takes an
+    ``offset`` or a ``limit`` of any unsigned 64-bit integer (it clamps both
+    to the index's ``maxTotalHits``) and refuses a larger one, so a bigger
+    value is a 400 here, before any call to it."""
     if value is None:
         return default
     try:
-        return max(0, int(value))
+        number = max(0, int(value))
     except ValueError, TypeError:
+        number = None
+    if number is None or number > MAX_ID:
         raise ValidationError(
             {name: _("Must be a valid integer.")}, code="invalid_integer"
         )
+    return number
 
 
 def parse_optional_int(value: str | None, name: str) -> int | None:

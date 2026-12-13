@@ -112,7 +112,7 @@ def declared(**changes: Any) -> Action:
     return replace(SET_ALERT_LEVEL, **changes)
 
 
-def alert_level_now(user: Any, data: dict[str, Any]) -> dict[str, Any]:
+def alert_level_now(data: dict[str, Any]) -> dict[str, Any]:
     """The level ``set_alert_level`` would overwrite, locked."""
     product = Product.objects.select_for_update().get(pk=data["product"].pk)
     return {"level": product.low_stock_threshold}

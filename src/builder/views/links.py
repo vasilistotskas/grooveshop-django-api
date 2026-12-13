@@ -47,21 +47,17 @@ from builder.serializers import (
     LinkTargetsResponseSerializer,
 )
 from builder.views.base import StaffView
+from core.utils.ids import parse_id
 from core.utils.string_case import camel_to_snake
 
 
 def _parse_ids(raw: str) -> set[int] | None:
     """The positive ids of a comma-separated list, or ``None`` when it has
     something else in it or more ids than a call may resolve."""
-    try:
-        ids = {int(part) for part in raw.split(",") if part}
-    except ValueError:
+    parsed = {parse_id(part) for part in raw.split(",") if part}
+    if len(parsed) > settings.BUILDER_LINK_TARGETS_MAX_IDS or None in parsed:
         return None
-    if len(ids) > settings.BUILDER_LINK_TARGETS_MAX_IDS or not all(
-        0 < pk <= references.MAX_ID for pk in ids
-    ):
-        return None
-    return ids
+    return {pk for pk in parsed if pk is not None}
 
 
 def _parse_keys(kind: ReferenceKind, raw: str) -> set[str] | None:
@@ -160,7 +156,9 @@ class LinkSearchView(StaffView):
                     "Comma-separated kinds to search, in the order of the "
                     "answer: "
                     + ", ".join(k.value for k in link_picker.PICKER_KINDS)
-                    + ". All when omitted."
+                    + ". When omitted, what a link may point at: "
+                    + ", ".join(k.value for k in link_picker.LINK_KINDS)
+                    + "."
                 ),
             ),
             LOCALE_OPENAPI_PARAMETER,
@@ -173,10 +171,11 @@ class LinkSearchView(StaffView):
         description=(
             "`{results: [{kind, id, label, slug, active}]}`, grouped by "
             "kind and ordered by label, at most `BUILDER_LINK_SEARCH_LIMIT` "
-            "of each kind. Only what a link may point at (the rule a "
+            "of each kind. Only what a setting may point at (the rule a "
             "publish checks references with), so `active` is always true. "
-            "`id` is a number for products, categories, posts and blog "
-            "categories and the key or slug for pages and content pages; "
+            "`id` is a number for products, categories, posts, blog "
+            "categories and topics and the key or slug for pages and "
+            "content pages; "
             "a page result also has `source` (`page` or `template`). The "
             "label is in `locale`, else the default language, else the "
             "slug. The storefront builds the path from the slug."
@@ -197,7 +196,7 @@ class LinkSearchView(StaffView):
     def _kinds(request: Request) -> list[ReferenceKind]:
         raw = request.query_params.get("kinds")
         if not raw:
-            return list(link_picker.PICKER_KINDS)
+            return list(link_picker.LINK_KINDS)
         kinds: list[ReferenceKind] = []
         for part in raw.split(","):
             if part not in link_picker.PICKER_KINDS:

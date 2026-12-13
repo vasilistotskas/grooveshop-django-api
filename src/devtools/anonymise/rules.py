@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from django.apps import apps
+from django.db import models
 from django.db.models import Q
 
 from devtools.anonymise import credentials
@@ -413,7 +414,15 @@ REGISTRY: dict[str, Scrub | Delete] = {
     # both are emptied on every row. A decided change keeps ids only, and
     # its input is already gone.
     "agent.AgentChange": Scrub(
-        fields={}, clear=lambda: {"input": {}, "expected_state": ""}
+        fields={},
+        clear=lambda: {
+            # A decided change's input is already gone: kept null.
+            "input": models.Case(
+                models.When(input__isnull=True, then=models.F("input")),
+                default=models.Value({}, output_field=models.JSONField()),
+            ),
+            "expected_state": "",
+        },
     ),
     # ── credentials, sessions and logs ──────────────────────────────
     "account.EmailConfirmation": Delete(),

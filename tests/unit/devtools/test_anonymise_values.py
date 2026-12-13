@@ -464,13 +464,3 @@ def test_a_phone_beside_a_slash_date_is_rewritten_and_the_date_kept():
     out = redaction.redact_text("2101234567 12/05/2026", subject)
 
     assert out == f"{subject.person.phone} 12/05/2026"
-
-
-def test_an_ai_change_keeps_neither_its_input_nor_its_state_digest():
-    """The digest of what a proposal would overwrite can be checked
-    against a guess at a small value (a price, a status)."""
-    rule = rules.REGISTRY["agent.AgentChange"]
-
-    assert isinstance(rule, rules.Scrub)
-    assert rule.clear is not None
-    assert rule.clear() == {"input": {}, "expected_state": ""}

@@ -29,7 +29,10 @@ Domain models compose multiple mixins, e.g. `Product(SoftDeleteModel, Translatab
 
 **Composable FilterSets** (`src/core/filters/`):
 - Mixin-based (`src/core/filters/core.py`): `TimeStampFilterMixin`, `UUIDFilterMixin`, `SortableFilterMixin`, `MetaDataFilterMixin` — each a real `FilterSet` subclass, because plain-class mixins were silently dropped by django-filter (see the module docstring)
+- `DaysFilter` (`src/core/filters/days.py`): a "last N days" window as a whole number from 0 to `settings.MAX_WINDOW_DAYS`; anything else is a 400, so the date it reaches back to exists (a plain `NumberFilter` hands the method a `Decimal`, which `timedelta` refuses). Blog trending's `days` reads the same bound
 - CamelCase variants (`src/core/filters/camel_case_filters.py`): `CamelCaseFilterMixin` auto-converts query param names; bases `CamelCaseTimeStampFilterSet` and `CamelCasePublishableTimeStampFilterSet`
+
+**Numbers from a request** (`src/core/utils/ids.py`, `sizes.py`): `int()` raises `ValueError` for a decimal string of more than 4300 digits, and `str.isdigit()` is true for `²`, so a number read from a query string, a form, a header or a remote answer goes through `parse_id` (a positive record id), `parse_count` (0 or more) or `parse_size` (a byte count that saturates, since a length past every limit is over each of them), never through `isdigit()` and `int()`. They return `None` for what is no such number; the caller answers 400 (or ignores a malformed header).
 
 **Pagination** (`src/core/pagination/`): `PageNumberPaginator`, `CursorPaginator`, `LimitOffsetPaginator` — all return consistent envelope: `{links, count, total_pages, page_size, page_total_results, page, results}`
 

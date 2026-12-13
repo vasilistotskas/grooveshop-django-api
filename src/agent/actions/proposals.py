@@ -32,14 +32,14 @@ import hashlib
 import json
 import logging
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from django import db
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Model
+from django.db.models import F, Model
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -56,7 +56,11 @@ from agent.actions.registry import UNKNOWN_ACTION, Action, role_allows
 from agent.actions.run import elapsed_ms, error_code, input_ids, log_fields
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
-from agent.staff_auth import app_connected, store_staff_problem
+from agent.staff_auth import (
+    SCOPE_NOT_GRANTED,
+    connected_scopes,
+    store_staff_problem,
+)
 from core import store_settings
 from core.db.locks import held_across_calls
 from tenant import features
@@ -132,7 +136,7 @@ def validate_proposal_ttl_minutes_setting(value: object) -> bool:
     )
 
 
-def state_digest(action: Action, user: Any, data: dict[str, Any]) -> str:
+def state_digest(action: Action, data: dict[str, Any]) -> str:
     """The digest of what *action* would change, now.
 
     Only a tier B or C action has a ``current_state`` (the registry
@@ -142,7 +146,7 @@ def state_digest(action: Action, user: Any, data: dict[str, Any]) -> str:
     if action.current_state is None:
         raise ValueError(f"{action.name} has no current_state")
     canonical = json.dumps(
-        action.current_state(user, data),
+        action.current_state(data),
         cls=DjangoJSONEncoder,
         sort_keys=True,
         separators=(",", ":"),
@@ -164,7 +168,9 @@ def propose(
     Only a tier B or C action is ever proposed; a tier A one (a draft, a
     read) applies at once or answers directly. The input is stored as the
     serializer represents it once validated, so the person sees exactly
-    what will be applied, and it is validated again when applied.
+    what will be applied; that stored input is validated again here, and
+    the digest and ids are taken from the result, exactly as ``apply``
+    will take them.
 
     Refused with 409 ``too_many_proposals`` while the AI app already has
     ``STAFF_AGENT_WAITING_PROPOSALS_LIMIT`` proposals waiting for *user*
@@ -175,8 +181,10 @@ def propose(
         raise ValueError(f"{action.name} is tier A and is never proposed")
     started = time.monotonic()
     fields = log_fields(user, action)
-    validated = serializer.validated_data
     stored = json.loads(json.dumps(serializer.data, cls=JSONEncoder))
+    # The digest and the ids come from the stored input, validated as the
+    # apply will validate it, so the two read the same data.
+    validated = _validated(action, stored)
     ttl = int(store_settings.store_setting("AGENT_PROPOSAL_TTL_MINUTES"))
     # ``current_state`` locks the rows it reads, which needs the transaction.
     with transaction.atomic():
@@ -190,7 +198,7 @@ def propose(
             agent_client_id=agent_client_id(user),
             input_ids=input_ids(action, validated),
             input=stored,
-            expected_state=state_digest(action, user, validated),
+            expected_state=state_digest(action, validated),
             expires_at=timezone.now() + timedelta(minutes=ttl),
         )
     logger.info(
@@ -340,13 +348,23 @@ def effective_state(change: AgentChange) -> str:
     return change.state
 
 
+def effective_decided_at(change: AgentChange) -> datetime | None:
+    """When a reader should see it ended: an expired proposal ended when
+    its time ran out (``expires_at``), which is also what the sweep, apply
+    and decline write once they mark it."""
+    if change.state == ChangeState.PROPOSED and _overdue(change):
+        return change.expires_at
+    return change.decided_at
+
+
 def expire_due() -> int:
     """Mark every waiting proposal past its time expired, dropping its
-    input; returns how many. A proposal being applied is locked by its own
-    transaction, so it is decided there, not here."""
+    input and recording that it ended at its ``expires_at``; returns how
+    many. A proposal being applied is locked by its own transaction, so it
+    is decided there, not here."""
     return AgentChange.objects.filter(
         state=ChangeState.PROPOSED, expires_at__lte=timezone.now()
-    ).update(state=ChangeState.EXPIRED, input=None, decided_at=timezone.now())
+    ).update(state=ChangeState.EXPIRED, input=None, decided_at=F("expires_at"))
 
 
 def _overdue(change: AgentChange) -> bool:
@@ -384,13 +402,20 @@ def _require_room(user: Any) -> None:
         raise TooManyProposals
 
 
+def _validated(action: Action, data: Any) -> dict[str, Any]:
+    """*data* validated by *action*'s input serializer, or its 400."""
+    serializer = action.input_serializer(data=data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
 def _require_proposer(change: AgentChange, action: Action) -> None:
     """Refuse unless the person whose AI app proposed *change* could
     still make it through that app, as the app's token is held to on
     every call: active staff on this store's team whose role opens the
     action (``staff_auth.store_staff_problem``, ``registry.role_allows``),
-    and the app still connected to this store for them
-    (``staff_auth.app_connected``)."""
+    the app still connected to this store for them and still holding the
+    action's scope (``staff_auth.connected_scopes``)."""
     proposer = resolve_staff([change.staff_id]).get(change.staff_id)
     if not (
         proposer is not None
@@ -404,13 +429,22 @@ def _require_proposer(change: AgentChange, action: Action) -> None:
             ),
             code="proposer_not_allowed",
         )
-    if not app_connected(proposer, change.agent_client_id):
+    scopes = connected_scopes(proposer, change.agent_client_id)
+    if scopes is None:
         raise PermissionDenied(
             _(
                 "The AI app that asked for this is no longer connected to "
                 "this store."
             ),
             code="app_not_connected",
+        )
+    if action.scope not in scopes:
+        raise PermissionDenied(
+            _(
+                "The AI app that asked for this is no longer allowed it: it "
+                "was connected again without it."
+            ),
+            code=SCOPE_NOT_GRANTED,
         )
 
 
@@ -420,12 +454,19 @@ def _require_open(change: AgentChange) -> None:
 
 
 def _settle(
-    change: AgentChange, state: ChangeState, decided_by: Any | None
+    change: AgentChange,
+    state: ChangeState,
+    decided_by: Any | None,
+    *also: str,
 ) -> None:
-    """End a proposal: its state, who decided it and when, and no input."""
+    """End a proposal in one write: its state, who decided it and when (an
+    expired one ended at its ``expires_at``), no input, and the fields
+    named in *also*, set by the caller."""
     change.state = state
     change.input = None
-    change.decided_at = timezone.now()
+    change.decided_at = (
+        change.expires_at if state == ChangeState.EXPIRED else timezone.now()
+    )
     change.decided_by = decided_by
     change.save(
         update_fields=[
@@ -433,6 +474,7 @@ def _settle(
             "input",
             "decided_at",
             "decided_by_id",
+            *also,
         ]
     )
 
@@ -446,25 +488,35 @@ def _apply_locked(
     if action is None or action.tier == Tier.A:
         raise NotFound(_("There is no such action."), code=UNKNOWN_ACTION)
     # The store's AI access, or a feature the action needs, switched off
-    # since the proposal ends it: the feature's own 404.
-    if not (features.feature_on(STAFF_AI_ACCESS) and features_on(action)):
-        raise NotFound()
-    # The person's own permission, read again inside the transaction.
+    # since the proposal ends it: a 404, as the feature's routes answer.
+    if not features.feature_on(STAFF_AI_ACCESS):
+        raise NotFound(_("AI changes are switched off for this store."))
+    if not features_on(action):
+        raise NotFound(
+            _("The feature this change needs is switched off for this store.")
+        )
+    # The approver's permission, checked here whatever the page offered.
+    # Their role is what this request loaded (Django and the membership
+    # lookup cache it on the user object), not read again.
     if not user.has_perm(action.permission):
         raise PermissionDenied(
             _("Your role in this store does not allow this action.")
         )
     _require_proposer(change, action)
-    serializer = action.input_serializer(data=change.input)
-    serializer.is_valid(raise_exception=True)
-    data = serializer.validated_data
-    if state_digest(action, user, data) != change.expected_state:
+    data = _validated(action, change.input)
+    if state_digest(action, data) != change.expected_state:
         raise ProposalStale
     ids = input_ids(action, data)
     target = action.run(user, data)
     change.input_ids = ids
     change.target_type = target._meta.label
     change.target_id = str(target.pk)
-    _settle(change, ChangeState.APPLIED, user)
-    change.save(update_fields=["input_ids", "target_type", "target_id"])
+    _settle(
+        change,
+        ChangeState.APPLIED,
+        user,
+        "input_ids",
+        "target_type",
+        "target_id",
+    )
     return change, action, target

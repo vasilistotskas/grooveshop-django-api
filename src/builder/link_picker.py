@@ -37,12 +37,12 @@ from django.db.models.functions import Coalesce, NullIf, StrIndex, Substr
 
 from builder import references
 from builder.models import BuilderDocument, DocumentKind, ReferenceKind
+from core.utils.ids import parse_id
 
-#: The kinds a picker offers, in the order a search without ``kinds``
-#: answers them, and the translated field each one is named by. A page
-#: has no parler translation (its label is in the document), a content
-#: page is named by its slug in the store and its title for the person.
-PICKER_KINDS: tuple[ReferenceKind, ...] = (
+#: What a link may point at, in the order a search without ``kinds`` answers
+#: them. A page has no parler translation (its label is in the document), a
+#: content page is named by its slug in the store and its title for the person.
+LINK_KINDS: tuple[ReferenceKind, ...] = (
     ReferenceKind.PRODUCT,
     ReferenceKind.CATEGORY,
     ReferenceKind.BLOG_POST,
@@ -50,6 +50,10 @@ PICKER_KINDS: tuple[ReferenceKind, ...] = (
     ReferenceKind.PAGE,
     ReferenceKind.CONTENT_PAGE,
 )
+
+#: What a picker finds when asked: what a link may point at, and what only a
+#: setting of that kind names, which has no page of its own to link to.
+PICKER_KINDS: tuple[ReferenceKind, ...] = (*LINK_KINDS, ReferenceKind.TOPIC)
 
 #: As choices, for the schema (``ENUM_NAME_OVERRIDES`` names them).
 KIND_CHOICES = [(kind.value, kind.label) for kind in PICKER_KINDS]
@@ -65,6 +69,7 @@ _LABEL_FIELD = {
     ReferenceKind.BLOG_POST: "title",
     ReferenceKind.BLOG_CATEGORY: "name",
     ReferenceKind.CONTENT_PAGE: "title",
+    ReferenceKind.TOPIC: "name",
 }
 
 #: Kinds named by a number; the others (``page``, ``contentPage``) by text.
@@ -74,6 +79,7 @@ NUMERIC_KINDS = frozenset(
         ReferenceKind.CATEGORY,
         ReferenceKind.BLOG_POST,
         ReferenceKind.BLOG_CATEGORY,
+        ReferenceKind.TOPIC,
     }
 )
 
@@ -140,13 +146,8 @@ def _matching(queryset: QuerySet[Any], kind: str, query: str) -> QuerySet[Any]:
         match |= Q(name__icontains=query)
     else:
         match |= Q(slug__icontains=query)
-        if (
-            kind in NUMERIC_KINDS
-            and query.isascii()
-            and query.isdigit()
-            and int(query) <= references.MAX_ID
-        ):
-            match |= Q(pk=int(query))
+        if kind in NUMERIC_KINDS and (pk := parse_id(query)) is not None:
+            match |= Q(pk=pk)
     return queryset.filter(match)
 
 

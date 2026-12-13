@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 from unittest import mock
+from urllib.parse import urlsplit
 
 from django.urls import reverse
 from rest_framework import status
@@ -119,6 +120,13 @@ class ProposalTestCase(StaffAgentTestCase):
         setattr(user, AGENT_CLIENT_ATTR, self.oidc_client.name)
         setattr(user, AGENT_CLIENT_ID_ATTR, self.oidc_client.id)
         return stamp_platform_identity(user)
+
+    def _assert_admin_url(self, url: str, change: AgentChange) -> None:
+        """*url* opens *change*'s page in the store's admin."""
+        self.assertEqual(
+            urlsplit(url).path,
+            reverse("admin:agent_agentchange_change", args=[change.pk]),
+        )
 
     def _level(self) -> int:
         self.product.refresh_from_db()

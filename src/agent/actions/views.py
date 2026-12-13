@@ -244,7 +244,7 @@ class StaffAgentProposalView(StaffAgentAPIView):
             raise NotFound(
                 _("There is no such proposal."), code=UNKNOWN_PROPOSAL
             )
-        state, decided_at = proposals.proposal_status(change)
+        state, decided_at = change.effective_status
         return Response(
             StaffProposalSerializer(
                 {

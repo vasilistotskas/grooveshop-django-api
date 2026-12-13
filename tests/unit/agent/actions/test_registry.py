@@ -330,6 +330,28 @@ class TestProposedInput:
             _proposed(Unbounded)
         )
 
+    def test_a_read_only_field(self):
+        """It takes no input, yet its representation would be stored with
+        the proposal, unchecked."""
+
+        class Annotated(SetAlertLevelInputSerializer):
+            summary = serializers.SerializerMethodField()
+            label = serializers.CharField(read_only=True)
+
+            def get_summary(self, data: dict[str, Any]) -> dict[str, Any]:
+                return {"note": "x" * 10_000}
+
+        message = _refused(_proposed(Annotated))
+
+        assert "input field 'summary' is read-only" in message
+        assert "input field 'label' is read-only" in message
+
+    def test_a_read_only_field_is_fine_on_a_tier_a_action(self):
+        class Annotated(SetAlertLevelInputSerializer):
+            label = serializers.CharField(read_only=True)
+
+        Registry([declared(input_serializer=Annotated)])
+
     def test_a_list_whose_items_nothing_checks(self):
         """A ListField without a child takes any value as an item: a
         mapping, or text of any length, inside the bounded list."""

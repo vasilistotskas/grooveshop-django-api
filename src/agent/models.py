@@ -6,9 +6,11 @@ AI apps made or proposed through actions (``docs/agent-actions.md``).
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from django.db import models
 from django.utils import timezone
+from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
@@ -227,3 +229,20 @@ class AgentChange(models.Model):
         return (
             f"{self.action} {self.target_type}:{self.target_id} [{self.state}]"
         )
+
+    @cached_property
+    def effective_status(self) -> tuple[str, datetime | None]:
+        """The state a reader should see and when it ended, from one
+        reading of the clock, kept for as long as this object is read (one
+        response, one admin page): a waiting proposal past its time is
+        expired, whether or not the sweep has marked it yet, and ended when
+        its time ran out, which is also what the sweep, apply and decline
+        write once they mark it. Deciding a proposal reads the clock again
+        itself (``agent.actions.proposals``)."""
+        if (
+            self.state == ChangeState.PROPOSED
+            and self.expires_at is not None
+            and self.expires_at <= timezone.now()
+        ):
+            return ChangeState.EXPIRED, self.expires_at
+        return self.state, self.decided_at

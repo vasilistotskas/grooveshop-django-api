@@ -19,7 +19,8 @@ tier A action that names one.
 
 A tier B or C action's input is stored while a person decides it, and
 applied later, so its input serializer is held to more, at any depth: no
-write-only field and no optional nullable field without a default (a
+read-only field (it takes no input, yet what it represents would be
+stored, unchecked), no write-only field and no optional nullable field without a default (a
 proposal keeps what the serializer represents, which leaves the first out
 and reads the second back as null when it was left out), no text or list
 without a ``max_length``, no list whose items no field checks, no mapping
@@ -211,6 +212,11 @@ def _proposed_input_problems(fields: Mapping[str, Any]) -> Iterator[str]:
     """What keeps a tier B or C action's input from being stored as a
     proposal and applied later, at any depth."""
     for path, field in _input_fields(fields):
+        if field.read_only:
+            # It takes no input, yet what it represents would be stored
+            # with the proposal, where none of these checks reach it.
+            yield f"input field {path!r} is read-only"
+            continue
         if field.write_only:
             # A proposal keeps what the serializer represents of the
             # validated input, and a write-only field is not represented.
@@ -244,17 +250,19 @@ def _proposed_input_problems(fields: Mapping[str, Any]) -> Iterator[str]:
 def _input_fields(
     fields: Mapping[str, Any], prefix: str = ""
 ) -> Iterator[tuple[str, serializers.Field]]:
-    """Every field that takes input, by its path (``window.starts_at``,
-    ``lines[]``), nested serializers and the items of lists included."""
+    """Every field of an input serializer, by its path
+    (``window.starts_at``, ``lines[]``), nested serializers and the items
+    of lists included; a read-only field's own fields are not walked."""
     for name, field in fields.items():
-        if not field.read_only:
-            yield from _input_field(f"{prefix}{name}", field)
+        yield from _input_field(f"{prefix}{name}", field)
 
 
 def _input_field(
     path: str, field: serializers.Field
 ) -> Iterator[tuple[str, serializers.Field]]:
     yield path, field
+    if field.read_only:
+        return
     if isinstance(field, serializers.ListField):
         yield from _input_field(f"{path}[]", field.child)
     elif isinstance(field, serializers.ListSerializer):

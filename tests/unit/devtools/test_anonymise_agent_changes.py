@@ -14,6 +14,7 @@ from django.utils import timezone
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
 from devtools.anonymise import rules
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -25,7 +26,7 @@ def _change(**fields) -> AgentChange:
         **{
             "action": "set_level",
             "tier": Tier.B,
-            "staff_id": 1,
+            "staff_id": UserAccountFactory(is_staff=True).pk,
             "agent_client": "AI app",
             "agent_client_id": "app",
             "expected_state": DIGEST,

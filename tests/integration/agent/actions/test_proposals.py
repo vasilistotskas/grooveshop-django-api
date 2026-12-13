@@ -97,6 +97,30 @@ BUMPING = declared(
     input_serializer=BumpingSerializer,
     current_state=alert_level_now,
 )
+#: The highest level the capped action takes; its validator then adds one.
+CAPPED_LEVEL = 10
+
+
+class CappedBumpingSerializer(SetAlertLevelInputSerializer):
+    level = serializers.IntegerField(min_value=0, max_value=CAPPED_LEVEL)
+
+    def validate_level(self, value: int) -> int:
+        return value + 1
+
+
+class FlooringSerializer(SetAlertLevelInputSerializer):
+    """What a deploy might make of the level: never below ten."""
+
+    def validate_level(self, value: int) -> int:
+        return max(value, CAPPED_LEVEL)
+
+
+CAPPED_BUMPING = declared(
+    name="set_level_capped_bumped",
+    tier=Tier.B,
+    input_serializer=CappedBumpingSerializer,
+    current_state=alert_level_now,
+)
 PARTIAL = declared(
     name="set_level_partially",
     tier=Tier.B,
@@ -120,11 +144,7 @@ class ProposeTests(ProposalTestCase):
         self.assertEqual(response.data["state"], ChangeState.PROPOSED)
         self.assertEqual(response.data["tier"], Tier.B)
         self.assertEqual(str(change.pk), str(response.data["change"]))
-        self.assertTrue(
-            response.data["admin_url"].endswith(
-                f"/admin/agent/agentchange/{change.pk}/change/"
-            )
-        )
+        self._assert_admin_url(response.data["admin_url"], change)
         self.assertEqual(self._level(), START_LEVEL)
 
     def test_the_proposal_records_who_asked_and_what(self) -> None:
@@ -269,6 +289,24 @@ class WaitingLimitTests(ProposalTestCase):
         self.assertEqual(response.json()["code"], "too_many_proposals")
         self.assertEqual(AgentChange.objects.count(), WAITING_LIMIT)
 
+    def test_a_refused_proposal_is_logged_as_failed(self) -> None:
+        """One line, as for a proposal that went through: ids, the code and
+        the time it took, never the input."""
+        self._fill()
+
+        with self.assertLogs("agent.actions.proposals", "WARNING") as logs:
+            self._propose()
+
+        [record] = logs.records
+        fields = record.fields
+        self.assertEqual(fields["outcome"], "failed")
+        self.assertEqual(fields["code"], "too_many_proposals")
+        self.assertEqual(fields["action"], SET_ALERT_LEVEL_LIVE.name)
+        self.assertEqual(fields["staff_id"], self.owner.pk)
+        self.assertEqual(fields["agent_client_id"], self.oidc_client.id)
+        self.assertIn("duration_ms", fields)
+        self.assertNotIn(str(PROPOSED_LEVEL), record.getMessage())
+
     def test_a_decided_proposal_frees_its_place(self) -> None:
         first, *_rest = self._fill()
         proposals.decline(first.pk, stamp_platform_identity(self.owner))
@@ -318,11 +356,7 @@ class ReadProposalTests(ProposalTestCase):
         self.assertEqual(response.data["action"], SET_ALERT_LEVEL_LIVE.name)
         self.assertEqual(str(response.data["change"]), str(change.pk))
         self.assertIsNone(response.data["decided_at"])
-        self.assertTrue(
-            response.data["admin_url"].endswith(
-                f"/admin/agent/agentchange/{change.pk}/change/"
-            )
-        )
+        self._assert_admin_url(response.data["admin_url"], change)
 
     def test_it_reports_how_it_ended(self) -> None:
         change = self._proposal()
@@ -548,6 +582,72 @@ class ApplyTests(ProposalTestCase):
             proposals.propose(self._app_user(), BUMPING, serializer)
 
         self.assertFalse(AgentChange.objects.exists())
+
+    def test_an_input_its_own_second_validation_refuses_is_a_defect(
+        self,
+    ) -> None:
+        """A valid request whose validated value its own field then refuses
+        (10 becomes 11, above the field's maximum) is the action's fault,
+        not the request's: no 400 pointing at a valid request."""
+        serializer = CAPPED_BUMPING.input_serializer(
+            data={"product": self.product.pk, "level": CAPPED_LEVEL}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        with self.assertRaisesMessage(
+            ImproperlyConfigured, CAPPED_BUMPING.name
+        ):
+            proposals.propose(self._app_user(), CAPPED_BUMPING, serializer)
+
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_a_proposal_its_action_now_reads_otherwise_is_stale(self) -> None:
+        """Deployed since, the action's input would apply another value
+        than the one the person reads: refused, and left as it was."""
+        change = self._proposal()
+        flooring = replace(
+            SET_ALERT_LEVEL_LIVE, input_serializer=FlooringSerializer
+        )
+
+        with (
+            mock.patch(
+                "agent.actions.proposals.REGISTRY", {flooring.name: flooring}
+            ),
+            self.assertRaises(proposals.ProposalStale),
+        ):
+            proposals.apply(change.pk, self.approver)
+
+        self.assertEqual(self._level(), START_LEVEL)
+        stored = change.input
+        change.refresh_from_db()
+        self.assertEqual(change.state, ChangeState.PROPOSED)
+        self.assertEqual(change.input, stored)
+
+    def test_a_proposal_out_of_time_and_changed_since_is_expired(self) -> None:
+        """Both happened while the rows were locked: it is expired, its
+        input dropped, rather than left waiting as stale."""
+        change = self._proposal()
+        clock = [timezone.now()]
+
+        def changed_and_late(data: dict[str, Any]) -> dict[str, Any]:
+            clock[0] = change.expires_at + timedelta(seconds=1)
+            return {"level": LATER_LEVEL}
+
+        late = replace(SET_ALERT_LEVEL_LIVE, current_state=changed_and_late)
+        with (
+            mock.patch("agent.actions.proposals.REGISTRY", {late.name: late}),
+            mock.patch(
+                "agent.actions.proposals.timezone",
+                SimpleNamespace(now=lambda: clock[0]),
+            ),
+            self.assertRaises(proposals.ProposalNotOpen) as raised,
+        ):
+            proposals.apply(change.pk, self.approver)
+
+        self.assertEqual(raised.exception.get_codes(), "proposal_expired")
+        change.refresh_from_db()
+        self.assertEqual(change.state, ChangeState.EXPIRED)
+        self.assertIsNone(change.input)
 
     def test_a_proposal_that_expires_while_its_target_is_locked_is_expired(
         self,

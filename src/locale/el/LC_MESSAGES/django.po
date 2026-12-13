@@ -9879,6 +9879,9 @@ msgstr "Δεν έχει αλλάξει τίποτα από την τελευτα
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Δεν αλλάζει τίποτα. Η εφαρμογή AI πρέπει να το ζητήσει ξανά αν πρέπει να γίνει."
 
+msgid "Nothing new since your last visit."
+msgstr "Τίποτα νέο από την τελευταία σας επίσκεψη."
+
 msgid "Nothing retained"
 msgstr "Δεν διατηρήθηκε τίποτα"
 
@@ -12291,8 +12294,8 @@ msgstr "Πρόσφατες Παραγγελίες"
 msgid "Recent activity"
 msgstr "Πρόσφατη δραστηριότητα"
 
-msgid "Recent updates and improvements available for your workspace."
-msgstr "Πρόσφατες ενημερώσεις και βελτιώσεις διαθέσιμες για τον χώρο εργασίας σας."
+msgid "Recent changes to your admin and your store."
+msgstr "Πρόσφατες αλλαγές στη διαχείριση και στο κατάστημά σας."
 
 msgid "Recently Added"
 msgstr "Πρόσφατα προστέθηκε"
@@ -18277,9 +18280,6 @@ msgstr "Λάβατε μια δωροκάρτα!"
 msgid "You will receive a second email as soon as we confirm your payment."
 msgstr "Θα λάβετε ένα δεύτερο email μόλις επιβεβαιώσουμε την πληρωμή σας."
 
-msgid "You're all caught up — nothing new since your last visit."
-msgstr "Είστε ενημερωμένοι — δεν υπάρχει κάτι νέο από την τελευταία σας επίσκεψη."
-
 msgid "You're already subscribed"
 msgstr "Είστε ήδη εγγεγραμμένος/η"
 
@@ -20417,6 +20417,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Recent Activity"
 #~ msgstr "Πρόσφατη δραστηριότητα"
+
+#~ msgid "Recent updates and improvements available for your workspace."
+#~ msgstr "Πρόσφατες ενημερώσεις και βελτιώσεις διαθέσιμες για τον χώρο εργασίας σας."
 
 #~ msgid "Recently Viewed Rail"
 #~ msgstr "Λωρίδα πρόσφατα προβληθέντων"

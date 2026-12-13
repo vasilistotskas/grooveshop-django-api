@@ -159,7 +159,7 @@ class TestStoreWhatsNewPage:
 
         assert resp_new.status_code == status.HTTP_200_OK
         assert resp_new.context["unread_groups"] == []
-        assert "caught up" in resp_new.content.decode()
+        assert "Nothing new since your last visit." in resp_new.content.decode()
 
         assert resp_log.status_code == status.HTTP_200_OK
         assert resp_log.context["changelog_groups"] == []

@@ -47,8 +47,7 @@ _AREA_ORDER: tuple[str, ...] = tuple(Area.values)
 
 def _active_language_code() -> str:
     """Reader's active admin language code (e.g. ``"el"`` or ``"en"``)."""
-    lang = translation.get_language() or settings.LANGUAGE_CODE
-    return lang.split("-")[0]
+    return translation.get_language().split("-")[0]
 
 
 def _guide_url(guide: str, lang_code: str) -> str:
@@ -84,14 +83,8 @@ def _render_entry(entry: WhatsNewEntry, lang_code: str) -> RenderedEntry:
         kind_variant=KIND_BADGE_VARIANTS.get(entry.kind, "default"),
         area=entry.area,
         area_label=str(entry.get_area_display()),
-        title=entry.safe_translation_getter(
-            "title", language_code=lang_code, any_language=True
-        )
-        or "",
-        body=entry.safe_translation_getter(
-            "body", language_code=lang_code, any_language=True
-        )
-        or "",
+        title=entry.safe_translation_getter("title", language_code=lang_code),
+        body=entry.safe_translation_getter("body", language_code=lang_code),
         guide_url=_guide_url(entry.guide, lang_code),
         published_date=date_format(local_published, "DATE_FORMAT"),
     )
@@ -106,16 +99,14 @@ def _group_by_area(
             _render_entry(entry, lang_code)
         )
 
-    area_labels = {choice.value: str(choice.label) for choice in Area}
-    ordered_areas = [a for a in _AREA_ORDER if a in buckets]
-    ordered_areas.extend(a for a in buckets if a not in area_labels)
     return [
         {
             "area": area,
-            "label": area_labels.get(area, area),
+            "label": str(Area(area).label),
             "entries": buckets[area],
         }
-        for area in ordered_areas
+        for area in _AREA_ORDER
+        if area in buckets
     ]
 
 
@@ -147,15 +138,13 @@ class WhatsNewView(UnfoldSiteViewMixin, TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         request = self.request
         user = request.user
-        seen_at = getattr(user, "whats_new_seen_at", None)
+        seen_at = user.whats_new_seen_at
 
         entries = list(
             visible_entries(request).order_by("-published_at", "-pk")
         )
         unread_entries = [
-            entry
-            for entry in entries
-            if seen_at is not None and entry.published_at > seen_at
+            entry for entry in entries if entry.published_at > seen_at
         ]
 
         # Advance ONLY the caller's own watermark in the public schema,

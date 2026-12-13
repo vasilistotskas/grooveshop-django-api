@@ -12,7 +12,7 @@ on both the store admin and the platform control plane.
     <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
         <div>
             {% component "unfold/components/title.html" %}{% trans "What's new" %}{% endcomponent %}
-            {% component "unfold/components/text.html" with class="mt-1" %}{% trans "Recent updates and improvements available for your workspace." %}{% endcomponent %}
+            {% component "unfold/components/text.html" with class="mt-1" %}{% trans "Recent changes to your admin and your store." %}{% endcomponent %}
         </div>
         {% component "unfold/components/navigation.html" with items=tabs %}{% endcomponent %}
     </div>
@@ -23,23 +23,7 @@ on both the store admin and the platform control plane.
                 {% component "unfold/components/card.html" with title=group.label %}
                     <div class="divide-y divide-base-200 dark:divide-base-800">
                         {% for item in group.entries %}
-                            <article class="py-4 first:pt-0 last:pb-0 flex flex-col gap-2">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    {% include "unfold/helpers/label.html" with text=item.kind_label variant=item.kind_variant size="md" %}
-                                    <span class="text-xs font-medium text-subtle">{{ item.area_label }}</span>
-                                    <span class="text-xs text-subtle ml-auto tabular-nums">{{ item.published_date }}</span>
-                                </div>
-                                <h3 class="font-semibold text-base text-important">{{ item.title }}</h3>
-                                <p class="text-sm text-font-default-light dark:text-font-default-dark">{{ item.body }}</p>
-                                {% if item.guide_url %}
-                                    <div class="pt-1">
-                                        <a href="{{ item.guide_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300">
-                                            {% trans "Read the guide" %}
-                                            <span class="material-symbols-outlined md-18" aria-hidden="true">open_in_new</span>
-                                        </a>
-                                    </div>
-                                {% endif %}
-                            </article>
+                            {% include "admin/whats_new_entry.html" with show_area=True %}
                         {% endfor %}
                     </div>
                 {% endcomponent %}
@@ -56,29 +40,14 @@ on both the store admin and the platform control plane.
                 {% component "unfold/components/card.html" with title=group.label %}
                     <div class="divide-y divide-base-200 dark:divide-base-800">
                         {% for item in group.entries %}
-                            <article class="py-4 first:pt-0 last:pb-0 flex flex-col gap-2">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    {% include "unfold/helpers/label.html" with text=item.kind_label variant=item.kind_variant size="md" %}
-                                    <span class="text-xs text-subtle ml-auto tabular-nums">{{ item.published_date }}</span>
-                                </div>
-                                <h3 class="font-semibold text-base text-important">{{ item.title }}</h3>
-                                <p class="text-sm text-font-default-light dark:text-font-default-dark">{{ item.body }}</p>
-                                {% if item.guide_url %}
-                                    <div class="pt-1">
-                                        <a href="{{ item.guide_url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300">
-                                            {% trans "Read the guide" %}
-                                            <span class="material-symbols-outlined md-18" aria-hidden="true">open_in_new</span>
-                                        </a>
-                                    </div>
-                                {% endif %}
-                            </article>
+                            {% include "admin/whats_new_entry.html" %}
                         {% endfor %}
                     </div>
                 {% endcomponent %}
             {% endfor %}
         {% else %}
             {% component "unfold/components/card.html" %}
-                {% trans "You're all caught up — nothing new since your last visit." as empty_unread_text %}
+                {% trans "Nothing new since your last visit." as empty_unread_text %}
                 {% include "admin/dashboard/components/empty_state.html" with icon="check_circle" text=empty_unread_text %}
             {% endcomponent %}
         {% endif %}

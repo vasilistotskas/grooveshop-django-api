@@ -4636,6 +4636,9 @@ msgstr "Dispatched tracking poll for %(count)d shipment(s)."
 msgid "Display Name"
 msgstr "Display Name"
 
+msgid "Display name of the newsletter topic the form subscribes to, in the request language; null when unavailable."
+msgstr "Display name of the newsletter topic the form subscribes to, in the request language; null when unavailable."
+
 msgid "Display name shown to customers (e.g. 'ACS Courier')."
 msgstr "Display name shown to customers (e.g. 'ACS Courier')."
 
@@ -16736,8 +16739,8 @@ msgstr "True when the cart is heavier than this option carries; choosing it is r
 msgid "True when the pay way has a fee and the cart reached its free-above threshold."
 msgstr "True when the pay way has a fee and the cart reached its free-above threshold."
 
-msgid "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured."
-msgstr "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured."
+msgid "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured. Also returns the topic's display name in the request language for the consent sentence, or null when unavailable."
+msgstr "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured. Also returns the topic's display name in the request language for the consent sentence, or null when unavailable."
 
 msgid "Try using a different email address."
 msgstr "Try using a different email address."

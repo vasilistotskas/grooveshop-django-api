@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Self
 
+from django.db.models import Exists, OuterRef
+
 from core.managers import (
     OptimizedManager,
     OptimizedQuerySet,
@@ -43,7 +45,20 @@ class SubscriptionTopicQuerySet(TranslatableOptimizedQuerySet):
         """The topics the newsletter form may subscribe a visitor to. Only
         newsletters: what the visitor ticks says so, and it is stored as the
         proof of their consent, so it must be true of the topic."""
-        return self.filter(is_active=True, category="NEWSLETTER")
+        return self.filter(is_active=True, category="NEWSLETTER").named()
+
+    def named(self) -> Self:
+        """Topics with a name in at least one language. The newsletter
+        form asks for consent to a newsletter by its name, so a topic that
+        has none cannot take sign-ups."""
+        translation = self.model._parler_meta.root_model
+        return self.filter(
+            Exists(
+                translation.objects.filter(master=OuterRef("pk")).exclude(
+                    name=""
+                )
+            )
+        )
 
     def for_list(self) -> Self:
         """

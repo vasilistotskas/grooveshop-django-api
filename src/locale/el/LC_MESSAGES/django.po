@@ -4641,6 +4641,9 @@ msgstr "Στάλθηκε αίτημα ενημέρωσης παρακολούθ�
 msgid "Display Name"
 msgstr "Εμφανιζόμενο όνομα"
 
+msgid "Display name of the newsletter topic the form subscribes to, in the request language; null when unavailable."
+msgstr "Εμφανιζόμενο όνομα του θέματος newsletter στο οποίο εγγράφει η φόρμα, στη γλώσσα του αιτήματος· null όταν δεν είναι διαθέσιμο."
+
 msgid "Display name shown to customers (e.g. 'ACS Courier')."
 msgstr "Όνομα εμφάνισης προς τους πελάτες (π.χ. 'ACS Courier')."
 
@@ -16738,8 +16741,8 @@ msgstr "Αληθές όταν το καλάθι είναι βαρύτερο απ
 msgid "True when the pay way has a fee and the cart reached its free-above threshold."
 msgstr "Αληθές όταν η μέθοδος πληρωμής έχει επιβάρυνση και το καλάθι έφτασε το όριο πάνω από το οποίο είναι δωρεάν."
 
-msgid "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured."
-msgstr "True όταν το κατάστημα έχει προεπιλεγμένο θέμα newsletter, ή το θέμα newsletter που ορίζει το ``topic``, δηλαδή όταν μια υποβολή της φόρμας newsletter μπορεί να εξυπηρετηθεί."
+msgid "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured. Also returns the topic's display name in the request language for the consent sentence, or null when unavailable."
+msgstr "True όταν το κατάστημα έχει προεπιλεγμένο θέμα newsletter, ή το θέμα newsletter που ορίζει το ``topic``, δηλαδή όταν μια υποβολή της φόρμας newsletter μπορεί να εξυπηρετηθεί. Επιστρέφει επίσης το εμφανιζόμενο όνομα του θέματος στη γλώσσα του αιτήματος για τη φράση συγκατάθεσης, ή null όταν δεν είναι διαθέσιμο."
 
 msgid "Try using a different email address."
 msgstr "Δοκιμάστε μια διαφορετική διεύθυνση email."

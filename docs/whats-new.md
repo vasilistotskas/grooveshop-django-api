@@ -110,8 +110,12 @@ dependencies). Extra keys are rejected.
      `title` or `body` must contain its approved Greek form;
   4. no placeholder text (`TODO`, `TBD`, `XXX`, `lorem ipsum`,
      case-insensitive) in any `title` or `body`;
-  5. `requires` entries are `<repo>#<n>` naming a GrooveShop repository, and
-     with `--check-prs` each resolves against the GitHub REST API.
+  5. `requires` entries are `<repo>#<n>` naming one of the four public
+     services (django-api, storefront-ui-node-nuxt, agent-gateway,
+     media-stream): the publisher can only hold an entry for a pull request
+     whose repository's live tag it reads, and a workflow token cannot read
+     the private docs and infrastructure repositories. With `--check-prs` each
+     resolves against the GitHub REST API.
 - **PR declaration validator**: `scripts/whats_new_declaration.py`. Pull
   requests whose title starts with `feat`, `fix`, or `perf` (Angular format,
   optional scope and `!`) must include exactly one line in the PR body:
@@ -120,6 +124,9 @@ dependencies). Extra keys are rejected.
   - `What's new: in <repo>#<number>` — when the entry is committed in another
     GrooveShop repository;
   - `What's new: none` — for internal or non-user-facing changes.
+  The line is exactly one of these, with nothing after it (a typographic
+  apostrophe is read as `'`); a `What's new:` line in another shape is
+  reported as malformed. A PR that adds several entries declares one of them.
   Other PR titles (`docs:`, `chore:`, `ci:`, `refactor:`, `test:`, etc.) pass
   without a declaration.
 - **Reusable workflow**: `.github/workflows/whats-new-check.yml`

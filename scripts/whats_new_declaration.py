@@ -46,9 +46,25 @@ def check_declaration(
     if not title_requires_declaration(title):
         return []
 
+    # Editors turn the apostrophe into a typographic one; read both.
+    declared = [
+        line.strip().replace("\u2019", "'")
+        for line in body.splitlines()
+        if line.strip().replace("\u2019", "'").lower().startswith("what's new:")
+    ]
+    malformed = [line for line in declared if not DECLARATION_RE.match(line)]
+    if malformed:
+        return [
+            (
+                f"malformed 'What's new:' line '{line}': the line must be "
+                "exactly 'What's new: whats-new/<slug>.yaml', "
+                "'What's new: in <repo>#<number>' or 'What's new: none'"
+            )
+            for line in malformed
+        ]
     matches = [
         match.group(1)
-        for line in body.splitlines()
+        for line in declared
         if (match := DECLARATION_RE.match(line)) is not None
     ]
 

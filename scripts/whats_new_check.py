@@ -34,14 +34,18 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from jsonschema.protocols import Validator
 
+# The repositories a ``requires`` entry may name: the four public services.
+# The publisher holds an entry until each named pull request is in its
+# repository's live tag, which it can only check for a service it publishes,
+# and a workflow's GITHUB_TOKEN cannot read another repository that is
+# private (grooveshop-docs, grooveshop-infrastructure), so this check could
+# not verify one either.
 ALLOWED_REPOS: frozenset[str] = frozenset(
     {
         "grooveshop-django-api",
         "grooveshop-storefront-ui-node-nuxt",
         "grooveshop-agent-gateway",
         "grooveshop-media-stream",
-        "grooveshop-docs",
-        "grooveshop-infrastructure",
     }
 )
 GITHUB_OWNER = "vasilistotskas"
@@ -257,8 +261,8 @@ def _check_requires(
         number = int(match.group("number"))
         if repo not in ALLOWED_REPOS:
             problems.append(
-                f"{rel}: requires '{item}' references unknown repository "
-                f"'{repo}'"
+                f"{rel}: requires '{item}' names '{repo}'; requires may name "
+                f"only {', '.join(sorted(ALLOWED_REPOS))}"
             )
             continue
         if pr_checker is not None:

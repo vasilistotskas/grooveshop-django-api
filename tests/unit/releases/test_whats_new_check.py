@@ -267,9 +267,31 @@ def test_requires_rejects_unknown_repo(tmp_path):
     assert problems == [
         (
             "whats-new/bad-requires.yaml: requires 'other-org-repo#12' "
-            "references unknown repository 'other-org-repo'"
+            "names 'other-org-repo'; requires may name only "
+            "grooveshop-agent-gateway, grooveshop-django-api, "
+            "grooveshop-media-stream, grooveshop-storefront-ui-node-nuxt"
         )
     ]
+
+
+@pytest.mark.parametrize(
+    "repo", ["grooveshop-infrastructure", "grooveshop-docs"]
+)
+def test_requires_refuses_a_private_repository(tmp_path, repo):
+    # Neither the publisher nor a workflow's token can read a private
+    # repository, so an entry could never be released or verified.
+    _write_entry(
+        tmp_path,
+        "private-requires.yaml",
+        _valid_entry(requires=[f"{repo}#3"]),
+    )
+
+    _, problems = check.check_repo(
+        tmp_path, schema_path=SCHEMA_PATH, glossary_path=GLOSSARY_PATH
+    )
+
+    assert len(problems) == 1
+    assert f"names '{repo}'" in problems[0]
 
 
 def test_check_prs_verifies_existence_and_fails_closed(tmp_path):

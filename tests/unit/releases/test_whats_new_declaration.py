@@ -151,3 +151,33 @@ def test_main_missing_title_fails_closed(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert exit_code == 2
     assert "--title or PR_TITLE is required" in captured.err
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "What's new: none. The launch content ships elsewhere.",
+        "What's new: in grooveshop-django-api#1034 (the launch entry)",
+        "what's new: None",
+    ],
+)
+def test_a_declaration_line_in_another_shape_is_malformed(line):
+    problems = decl.check_declaration(
+        "feat: launch", f"Summary\n\n{line}\n", ["src/a.py"]
+    )
+
+    assert problems == [
+        (
+            f"malformed 'What's new:' line '{line}': the line must be exactly "
+            "'What's new: whats-new/<slug>.yaml', 'What's new: in "
+            "<repo>#<number>' or 'What's new: none'"
+        )
+    ]
+
+
+def test_a_typographic_apostrophe_is_read_as_a_plain_one():
+    problems = decl.check_declaration(
+        "fix: x", "What\u2019s new: none\n", ["src/a.py"]
+    )
+
+    assert problems == []

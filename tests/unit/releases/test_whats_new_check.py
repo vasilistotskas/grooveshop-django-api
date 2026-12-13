@@ -350,7 +350,12 @@ def test_this_repos_own_whats_new_directory_passes():
         glossary_path=GLOSSARY_PATH,
     )
 
-    assert count == 0
+    entries = [
+        path
+        for path in (REPO_ROOT / "whats-new").glob("*.yaml")
+        if path.name not in check.NON_ENTRY_FILES
+    ]
+    assert count == len(entries)
     assert problems == []
 
 

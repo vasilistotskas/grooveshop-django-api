@@ -15,6 +15,7 @@ from allauth.idp.oidc.internal.oauthlib.utils import (
     extract_params,
     get_validator_context,
 )
+from allauth.idp.oidc.models import Token
 from django_tenants.utils import get_public_schema_name, schema_context
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework.authentication import BaseAuthentication
@@ -135,6 +136,34 @@ def store_staff_problem(user: Any) -> str | None:
     if get_membership(user, get_current_tenant()) is None:
         return "Not a member of this store's team."
     return None
+
+
+def app_connected(user: Any, client_id: str | None) -> bool:
+    """Whether the AI app *client_id* is still connected to the store on
+    the connection for *user*: it holds a live access or refresh token
+    from them whose one resource is this store's staff MCP server, the
+    resource ``StaffAgentTokenAuthentication`` requires.
+
+    Live as allauth judges a token (``Token.is_valid``: not expired, its
+    holder active, issued before their last password change); a
+    disconnected app's tokens are deleted. Read in the public schema,
+    where the platform's issuer keeps them, in one query.
+    """
+    if client_id is None:
+        return False
+    resource = store_staff_mcp_resource()
+    with schema_context(get_public_schema_name()):
+        tokens = (
+            Token.objects.valid()
+            .filter(
+                user_id=user.pk,
+                client_id=client_id,
+                type__in=[Token.Type.ACCESS_TOKEN, Token.Type.REFRESH_TOKEN],
+                data__resources=[resource],
+            )
+            .select_related("user")
+        )
+        return any(token.is_valid() for token in tokens)
 
 
 def granted_scopes(request) -> set[str]:

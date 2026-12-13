@@ -14,6 +14,7 @@ from datetime import timedelta
 from unittest import mock
 
 import pytest
+from allauth.idp.oidc.models import Client as OAuthClient
 from django.contrib.messages import get_messages
 from django.test import Client
 from django.urls import reverse
@@ -25,10 +26,12 @@ from agent.actions.registry import Registry
 from agent.admin import AgentChangeAdmin
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
+from agent.staff import STAFF_SCOPE_PERMISSIONS, staff_mcp_resource
 from product.factories.product import ProductFactory
 from product.models.product import Product
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
+from tenant.models import TenantDomain
 from tests.utils.agent_actions import (
     OWNER_ONLY_PERMISSION,
     SET_ALERT_LEVEL,
@@ -43,11 +46,14 @@ from tests.utils.staff import (
     store_tenant,
     unbind_store_tenant,
 )
+from tests.utils.staff_agent import issue_token
 from tests.utils.store_settings import switch_store_settings
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
 DIALOG = {"_form_submitted": "true"}
+STORE_DOMAIN = "agent-change-admin.example"
+AGENT_CLIENT_ID = "client-a"
 START_LEVEL = 1
 PROPOSED_LEVEL = 7
 LATER_LEVEL = 3
@@ -56,6 +62,9 @@ LATER_LEVEL = 3
 @pytest.fixture(autouse=True)
 def store() -> Iterator[object]:
     tenant = store_tenant("agent_change_admin")
+    TenantDomain.objects.create(
+        tenant=tenant, domain=STORE_DOMAIN, is_primary=True
+    )
     previous = bind_store_tenant(tenant)
     # The store lets its team's AI apps in, or no proposal applies.
     switch_store_settings(STAFF_AI_ACCESS_ENABLED=True)
@@ -65,8 +74,17 @@ def store() -> Iterator[object]:
 
 @pytest.fixture
 def proposer(store):
-    """The owner whose AI app made the proposals, still on the team."""
-    return store_staff(store, TenantMembershipRole.OWNER)
+    """The owner whose AI app made the proposals, still on the team and
+    with the app still connected to this store."""
+    owner = store_staff(store, TenantMembershipRole.OWNER)
+    app = OAuthClient.objects.create(id=AGENT_CLIENT_ID, name="Claude")
+    issue_token(
+        app,
+        owner,
+        list(STAFF_SCOPE_PERMISSIONS),
+        resources=(staff_mcp_resource(STORE_DOMAIN),),
+    )
+    return owner
 
 
 GATED_LIVE = declared(
@@ -129,7 +147,7 @@ def _proposal(product: Product, proposer, **fields) -> AgentChange:
             "state": ChangeState.PROPOSED,
             "staff_id": proposer.pk,
             "agent_client": "Claude",
-            "agent_client_id": "client-a",
+            "agent_client_id": AGENT_CLIENT_ID,
             "input": {"product": product.pk, "level": PROPOSED_LEVEL},
             "input_ids": {"product": product.pk},
             "expected_state": proposals.state_digest(

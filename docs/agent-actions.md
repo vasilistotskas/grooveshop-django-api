@@ -282,12 +282,16 @@ still read and decide on it:
   schema, is active and `is_staff` and holds an active membership in this
   store, `agent.staff_auth.store_staff_problem`, the check the app's token is
   held to on every call, and their role holds the scope's and the action's
-  permissions, `registry.role_allows`, as the run endpoint asks), the
-  stored input still validates and the state it would change is the one
-  recorded. The row then holds the target and the ids, as a tier A change
-  does. Whether the AI app is still connected (a grant for this store) is not
-  re-checked at apply: a disconnected app's waiting proposals stay decidable
-  until they expire.
+  permissions, `registry.role_allows`, as the run endpoint asks), the AI app
+  is still connected to this store for the proposer (403 `app_not_connected`
+  otherwise: `agent.staff_auth.app_connected`, a live access or refresh
+  `allauth_idp_oidc.Token` of that OAuth client for that person, read in the
+  public schema, whose one resource is this store's `/mcp/admin`, the
+  resource the token authentication requires; live as allauth judges it,
+  `Token.is_valid`, so disconnecting the app, which deletes its tokens, stops
+  its waiting proposals), the stored input still validates and the state it
+  would change is the one recorded. The row then holds the target and the
+  ids, as a tier A change does.
 - **declined**, by **Decline** on the same page (`proposals.decline`); nothing
   is changed. Only a person who may make that change themselves
   (`proposals.may_decline`: the action's own permission, or anyone once the
@@ -327,7 +331,8 @@ choice) and date.
   refused (405): a form saved while an approval runs would write back the
   values it was opened with. Only the actions change a row, and they lock it.
 - An approval that is refused (stale, expired, input invalid, a feature off,
-  the service's error) says why in a message and changes nothing.
+  the proposer no longer allowed, the app disconnected, the service's error)
+  says why in a message and changes nothing.
 - What a waiting proposal asks for is shown only to a person who holds the
   action's own permission (an admin sees that an owner-only proposal exists,
   not its value, and nobody sees it once its action has been removed). A

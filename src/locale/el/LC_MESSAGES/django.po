@@ -15057,6 +15057,9 @@ msgstr "Το voucher ACS ακυρώθηκε."
 msgid "The AI API key must contain only printable ASCII characters with no spaces."
 msgstr "Το κλειδί API AI πρέπει να περιέχει μόνο εκτυπώσιμους χαρακτήρες ASCII χωρίς κενά."
 
+msgid "The AI app that asked for this is no longer connected to this store."
+msgstr "Η εφαρμογή AI που ζήτησε αυτή την αλλαγή δεν είναι πλέον συνδεδεμένη με αυτό το κατάστημα."
+
 msgid "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 msgstr "Η εφαρμογή AI που έκανε αυτή την αλλαγή για λογαριασμό του προσώπου που αναφέρεται, με το όνομα που είχε τότε· κενό όταν την έκανε το ίδιο το πρόσωπο."
 

@@ -18,8 +18,9 @@ both. ``apply`` runs inside one transaction with the row locked: it
 refuses a proposal that was decided or expired, the store's AI access or
 a feature the action needs switched off since, a person who does not hold
 the action's permission, a proposer who could no longer make the change
-through their AI app (no longer active staff on the store's team, or their
-role no longer opens the action), an input that no longer validates and a
+through their AI app (no longer active staff on the store's team, their
+role no longer opens the action, or the app is no longer connected to the
+store for them), an input that no longer validates and a
 state that changed since the proposal (a value changed since is refused,
 never overwritten), then runs the service. A service error rolls the
 whole transaction back and leaves the proposal waiting.
@@ -59,7 +60,7 @@ from agent.actions.registry import (
 from agent.actions.run import elapsed_ms, error_code, input_ids, log_fields
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
-from agent.staff_auth import store_staff_problem
+from agent.staff_auth import app_connected, store_staff_problem
 from core import store_settings
 from core.db.locks import held_across_calls
 from tenant import features
@@ -220,7 +221,8 @@ def apply(change_id: Any, user: Any) -> tuple[AgentChange, Action, Model]:
     action or a tier A one (404), the store's AI access or a feature the
     action needs off (the feature's 404), *user* without the action's
     permission (403), the proposer no longer able to make it through their
-    AI app (403 ``proposer_not_allowed``), already decided or expired (409
+    AI app (403 ``proposer_not_allowed``) or the app disconnected from this
+    store (403 ``app_not_connected``), already decided or expired (409
     ``ProposalNotOpen``; an overdue proposal is marked expired and kept
     so), a state that moved on (409 ``ProposalStale``), or the input no
     longer valid (400).
@@ -386,17 +388,34 @@ def _require_room(user: Any) -> None:
         raise TooManyProposals
 
 
-def _proposer_may(change: AgentChange, action: Action) -> bool:
-    """Whether the person whose AI app proposed *change* could still make
-    it through that app: active staff on this store's team whose role
-    opens the action, as the app's token is held to on every call
-    (``staff_auth.store_staff_problem``, ``registry.role_allows``)."""
+def _require_proposer(change: AgentChange, action: Action) -> None:
+    """Refuse unless the person whose AI app proposed *change* could
+    still make it through that app, as the app's token is held to on
+    every call: active staff on this store's team whose role opens the
+    action (``staff_auth.store_staff_problem``, ``registry.role_allows``),
+    and the app still connected to this store for them
+    (``staff_auth.app_connected``)."""
     proposer = resolve_staff([change.staff_id]).get(change.staff_id)
-    return (
+    if not (
         proposer is not None
         and store_staff_problem(proposer) is None
         and role_allows(proposer, action)
-    )
+    ):
+        raise PermissionDenied(
+            _(
+                "The team member whose AI app asked for this can no longer "
+                "make this change through it."
+            ),
+            code="proposer_not_allowed",
+        )
+    if not app_connected(proposer, change.agent_client_id):
+        raise PermissionDenied(
+            _(
+                "The AI app that asked for this is no longer connected to "
+                "this store."
+            ),
+            code="app_not_connected",
+        )
 
 
 def _require_open(change: AgentChange) -> None:
@@ -439,14 +458,7 @@ def _apply_locked(
         raise PermissionDenied(
             _("Your role in this store does not allow this action.")
         )
-    if not _proposer_may(change, action):
-        raise PermissionDenied(
-            _(
-                "The team member whose AI app asked for this can no longer "
-                "make this change through it."
-            ),
-            code="proposer_not_allowed",
-        )
+    _require_proposer(change, action)
     serializer = action.input_serializer(data=change.input)
     serializer.is_valid(raise_exception=True)
     data = serializer.validated_data

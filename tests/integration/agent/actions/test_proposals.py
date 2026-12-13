@@ -19,7 +19,7 @@ from typing import Any
 from unittest import mock
 from uuid import uuid4
 
-from allauth.idp.oidc.models import Client
+from allauth.idp.oidc.models import Client, Token
 from django.core.cache.backends.locmem import LocMemCache
 from django.test import override_settings
 from django.urls import NoReverseMatch, reverse
@@ -53,7 +53,7 @@ from tests.utils.agent_actions import (
     with_test_scope,
 )
 from tests.utils.staff import stamp_platform_identity
-from tests.utils.staff_agent import StaffAgentTestCase
+from tests.utils.staff_agent import StaffAgentTestCase, issue_token
 from tests.utils.store_settings import switch_store_settings
 
 START_LEVEL = 1
@@ -691,6 +691,85 @@ class ProposerTests(ProposalTestCase):
         AgentChange.objects.filter(pk=self.change.pk).update(
             staff_id=self.owner.pk + 10_000
         )
+
+        self._assert_refused()
+
+
+class AppConnectionTests(ProposalTestCase):
+    """Disconnecting an AI app stops what it asked for: a proposal is
+    applied only while the app still holds a live token from its person
+    for this store."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.change = self._proposal()
+        self.approver = stamp_platform_identity(
+            self._member(TenantMembershipRole.OWNER)
+        )
+
+    def _disconnect(self) -> None:
+        Token.objects.filter(user=self.owner, client=self.oidc_client).delete()
+
+    def _assert_refused(self) -> None:
+        with self.assertRaises(PermissionDenied) as raised:
+            proposals.apply(self.change.pk, self.approver)
+
+        self.assertEqual(raised.exception.get_codes(), "app_not_connected")
+        self.assertEqual(self._level(), START_LEVEL)
+        self.change.refresh_from_db()
+        self.assertEqual(self.change.state, ChangeState.PROPOSED)
+
+    def test_a_connected_app_is_applied(self) -> None:
+        proposals.apply(self.change.pk, self.approver)
+
+        self.assertEqual(self._level(), PROPOSED_LEVEL)
+
+    def test_a_refresh_token_keeps_it_connected(self) -> None:
+        self._disconnect()
+        issue_token(
+            self.oidc_client,
+            self.owner,
+            OTHER_SCOPES,
+            token_type=Token.Type.REFRESH_TOKEN,
+        )
+
+        proposals.apply(self.change.pk, self.approver)
+
+        self.assertEqual(self._level(), PROPOSED_LEVEL)
+
+    def test_a_disconnected_app_is_refused(self) -> None:
+        self._disconnect()
+
+        self._assert_refused()
+
+    def test_an_expired_token_is_refused(self) -> None:
+        Token.objects.filter(user=self.owner, client=self.oidc_client).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+
+        self._assert_refused()
+
+    def test_a_token_for_another_store_is_refused(self) -> None:
+        self._disconnect()
+        issue_token(
+            self.oidc_client,
+            self.owner,
+            OTHER_SCOPES,
+            resources=("https://other-staff.example/mcp/admin",),
+        )
+
+        self._assert_refused()
+
+    def test_another_apps_token_is_refused(self) -> None:
+        self._disconnect()
+        other_app = Client.objects.create(name="Another AI app")
+        issue_token(other_app, self.owner, OTHER_SCOPES)
+
+        self._assert_refused()
+
+    def test_a_token_of_another_person_is_refused(self) -> None:
+        self._disconnect()
+        issue_token(self.oidc_client, self.approver, OTHER_SCOPES)
 
         self._assert_refused()
 

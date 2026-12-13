@@ -345,6 +345,14 @@ class NewsletterAvailabilitySerializer(serializers.Serializer):
             "can subscribe to."
         ),
     )
+    name = serializers.CharField(
+        allow_null=True,
+        read_only=True,
+        help_text=_(
+            "Display name of the newsletter topic the form subscribes to, "
+            "in the request language; null when unavailable."
+        ),
+    )
 
 
 class NewsletterSubscribeResponseSerializer(serializers.Serializer):

@@ -36117,7 +36117,9 @@ paths:
       operationId: getNewsletterAvailability
       description: True όταν το κατάστημα έχει προεπιλεγμένο θέμα newsletter, ή το
         θέμα newsletter που ορίζει το ``topic``, δηλαδή όταν μια υποβολή της φόρμας
-        newsletter μπορεί να εξυπηρετηθεί.
+        newsletter μπορεί να εξυπηρετηθεί. Επιστρέφει επίσης το εμφανιζόμενο όνομα
+        του θέματος στη γλώσσα του αιτήματος για τη φράση συγκατάθεσης, ή null όταν
+        δεν είναι διαθέσιμο.
       summary: Αν μπορεί να προσφερθεί η φόρμα ενημερωτικού δελτίου
       parameters:
       - in: query
@@ -44487,8 +44489,15 @@ components:
           readOnly: true
           description: Αν το κατάστημα έχει προεπιλεγμένο θέμα ενημερωτικού δελτίου
             στο οποίο μπορεί να εγγράψει η φόρμα.
+        name:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Εμφανιζόμενο όνομα του θέματος newsletter στο οποίο εγγράφει
+            η φόρμα, στη γλώσσα του αιτήματος· null όταν δεν είναι διαθέσιμο.
       required:
       - available
+      - name
     NewsletterSubscribeRequest:
       type: object
       description: |-

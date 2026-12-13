@@ -3,6 +3,18 @@
 
 
 
+## v3.299.1 (2026-12-13)
+
+### Bug fixes
+
+* fix(user): a newsletter is named in every language it has, and its name fits the consent sentence (#1045) ([`3cc3d2b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3cc3d2bf30929354924caeee74fad9374131d0bd))
+
+* fix(user): a newsletter is named in every language it has, and its name fits the consent sentence ([`3cc3d2b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3cc3d2bf30929354924caeee74fad9374131d0bd))
+
+### Chores
+
+* chore(api-contract): drop the entries storefront v3.382.0 retires ([`3cc3d2b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3cc3d2bf30929354924caeee74fad9374131d0bd))
+
 ## v3.299.0 (2026-12-13)
 
 ### Bug fixes

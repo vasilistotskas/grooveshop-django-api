@@ -21,7 +21,7 @@ from secrets import compare_digest
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django_tenants.utils import get_public_schema_name, schema_context
+from django_tenants import utils as tenant_utils
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import NotFound
@@ -131,7 +131,7 @@ def build_domains_payload() -> dict:
             )
     suspended = (
         Tenant.objects.filter(is_active=False)
-        .exclude(schema_name=get_public_schema_name())
+        .exclude(schema_name=tenant_utils.get_public_schema_name())
         .values_list("schema_name", flat=True)
     )
     return {"domains": sorted(domains), "suspendedSchemas": sorted(suspended)}
@@ -145,7 +145,7 @@ def _handle_domains(_request: HttpRequest) -> HttpResponse:
 class _InternalRoute:
     method: str
     path: str
-    secret_setting: str
+    secret: Callable[[], str]
     handler: Callable[[HttpRequest], HttpResponse]
 
 
@@ -154,13 +154,13 @@ def _internal_routes() -> tuple[_InternalRoute, ...]:
         _InternalRoute(
             method="GET",
             path=INTERNAL_DOMAINS_PATH,
-            secret_setting="AGENT_GATEWAY_INTERNAL_SECRET",
+            secret=lambda: settings.AGENT_GATEWAY_INTERNAL_SECRET,
             handler=_handle_domains,
         ),
         _InternalRoute(
             method="PUT",
             path=INTERNAL_RELEASES_SYNC_PATH,
-            secret_setting="RELEASES_SYNC_SECRET",
+            secret=lambda: settings.RELEASES_SYNC_SECRET,
             handler=handle_sync_request,
         ),
     )
@@ -180,13 +180,14 @@ class InternalRoutesMiddleware:
         for route in _internal_routes():
             if request.method == route.method and request.path == route.path:
                 token = request.headers.get("X-Internal-Token", "")
-                secret = getattr(settings, route.secret_setting, "")
-                if not is_internal_caller(token, secret=secret):
+                if not is_internal_caller(token, secret=route.secret()):
                     # Same posture as the DRF views: existence not advertised.
                     return JsonResponse(
                         {"detail": "Not found.", "code": "not_found"},
                         status=404,
                     )
-                with schema_context(get_public_schema_name()):
+                with tenant_utils.schema_context(
+                    tenant_utils.get_public_schema_name()
+                ):
                     return route.handler(request)
         return self.get_response(request)

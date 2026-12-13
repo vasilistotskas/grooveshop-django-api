@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpResponse
-from django_tenants.utils import get_public_schema_name, schema_context
+from django_tenants import utils as tenant_utils
 from drf_spectacular.utils import extend_schema
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.decorators import (
@@ -41,5 +41,5 @@ class ReleasesSyncTokenAuthentication(BaseAuthentication):
 @throttle_classes([])
 def internal_releases_sync(request: Request) -> HttpResponse:
     """Host-routed counterpart to ``InternalRoutesMiddleware`` for the sync path."""
-    with schema_context(get_public_schema_name()):
+    with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
         return handle_sync_request(request._request)

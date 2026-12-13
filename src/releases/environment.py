@@ -14,7 +14,7 @@ def expected_sync_environment() -> Environment | None:
     and ``ci`` return ``None`` so any valid ``Environment`` enum value in the
     sync body is accepted.
     """
-    env = (getattr(settings, "SYSTEM_ENV", "") or "").lower()
+    env = settings.SYSTEM_ENV
     if env == Environment.PRODUCTION:
         return Environment.PRODUCTION
     if env == Environment.STAGING:

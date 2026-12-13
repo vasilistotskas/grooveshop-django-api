@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/refunds-and-disputes
+el:
+  title: Οι ειδοποιήσεις καθυστερημένων πληρωμών έρχονται μία φορά και δεν χάνονται
+  body: Όταν έρχεται πληρωμή για ήδη ακυρωμένη παραγγελία ή με ποσό που δεν ταιριάζει, το κατάστημα λαμβάνει ένα email ειδοποίησης ανά πληρωμή. Ένας αργός ή προβληματικός διακομιστής email δεν το χάνει πια και μια δεύτερη χρέωση δεν επαναλαμβάνει την πρώτη.
+en:
+  title: Late-payment warnings arrive once and are no longer lost
+  body: When a payment arrives for an order that was already canceled, or does not match the order total, your store gets one warning email per payment. A slow or failing mail server no longer loses the warning, and a second charge on a canceled order no longer repeats the first one.

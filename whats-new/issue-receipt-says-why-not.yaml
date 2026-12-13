@@ -1,0 +1,11 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/receipts
+el:
+  title: Η Έκδοση απόδειξης σας λέει γιατί δεν γίνεται έκδοση
+  body: 'Στην παραγγελία, η Έκδοση απόδειξης (myDATA) έλεγε ότι η έκδοση προγραμματίστηκε ακόμη κι αν η πλατφόρμα θα αρνούνταν. Τώρα δείχνει τον λόγο: η παραγγελία δεν είναι έτοιμη, επιστράφηκε ολόκληρη πριν την απόδειξη ή το κατάστημα εκδίδει αποδείξεις εκτός πλατφόρμας.'
+en:
+  title: Issue receipt now tells you why no receipt can be issued
+  body: 'On an order, Issue receipt (myDATA) used to say the receipt was scheduled even when the platform would refuse it. It now shows the reason: the order is not ready for one, it was refunded in full before its receipt, or your store issues receipts outside the platform.'

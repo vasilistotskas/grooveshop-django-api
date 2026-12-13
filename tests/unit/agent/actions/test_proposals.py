@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from django.conf import settings
@@ -89,6 +90,30 @@ class TestExpirySweep:
         assert raised.value.get_codes() == "proposal_expired"
         overdue.refresh_from_db()
         assert overdue.state == ChangeState.EXPIRED
+
+
+class TestStatus:
+    def test_one_reading_of_the_clock_decides_state_and_end(self):
+        """A read a microsecond before the expiry reports a waiting
+        proposal, never a waiting one that has already ended."""
+        change = _change()
+        just_before = change.expires_at - timedelta(microseconds=1)
+
+        with patch(
+            "django.utils.timezone.now",
+            side_effect=[just_before, change.expires_at],
+        ):
+            status = proposals.proposal_status(change)
+
+        assert status == (ChangeState.PROPOSED, None)
+
+    def test_at_its_expiry_it_reads_expired_and_ended_then(self):
+        change = _change()
+
+        with patch("django.utils.timezone.now", return_value=change.expires_at):
+            status = proposals.proposal_status(change)
+
+        assert status == (ChangeState.EXPIRED, change.expires_at)
 
 
 class TestDecline:

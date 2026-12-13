@@ -12,6 +12,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
+from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException
@@ -232,7 +233,7 @@ def _reason(
 CHANGE_FIELDS: tuple[str, ...] = (
     "action_title",
     "tier",
-    "state",
+    "state_shown",
     "staff_member",
     "agent_client",
     "agent_client_id",
@@ -241,7 +242,7 @@ CHANGE_FIELDS: tuple[str, ...] = (
     "target",
     "expires_at",
     "decided_by_member",
-    "decided_at",
+    "ended_at",
     "created_at",
 )
 
@@ -345,7 +346,23 @@ class AgentChangeAdmin(BaseModelAdmin):
         },
     )
     def state_label(self, obj: AgentChange):
-        return obj.state, obj.get_state_display()
+        """The state a person should see: a proposal past its time is
+        expired before the sweep has marked it."""
+        state, _ended = proposals.proposal_status(obj)
+        return state, ChangeState(state).label
+
+    @display(description=_("State"))
+    def state_shown(self, obj: AgentChange) -> str:
+        """``state_label`` as text, for the page of a change, where a
+        label is not drawn."""
+        state, _ended = proposals.proposal_status(obj)
+        return str(ChangeState(state).label)
+
+    @display(description=_("Decided at"))
+    def ended_at(self, obj: AgentChange):
+        """When it was decided, or when it expired, swept or not."""
+        _state, ended = proposals.proposal_status(obj)
+        return ended if ended is not None else _NOTHING
 
     @display(description=_("Store user"))
     def staff_member(self, obj: AgentChange) -> str:
@@ -404,8 +421,10 @@ class AgentChangeAdmin(BaseModelAdmin):
             pk = UUID(str(object_id))
         except ValueError:
             return None
+        # A proposal past its time is expired, swept or not: nothing is
+        # left to decide (and the apply path refuses it all the same).
         return AgentChange.objects.filter(
-            pk=pk, state=ChangeState.PROPOSED
+            pk=pk, state=ChangeState.PROPOSED, expires_at__gt=timezone.now()
         ).first()
 
     @staticmethod

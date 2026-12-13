@@ -330,6 +330,17 @@ class TestProposedInput:
             _proposed(Unbounded)
         )
 
+    def test_a_list_whose_items_nothing_checks(self):
+        """A ListField without a child takes any value as an item: a
+        mapping, or text of any length, inside the bounded list."""
+
+        class Untyped(SetAlertLevelInputSerializer):
+            tags = serializers.ListField(max_length=5)
+
+        assert "input field 'tags[]' is checked by no field" in _refused(
+            _proposed(Untyped)
+        )
+
     def test_a_list_without_a_max_length(self):
         class Unbounded(SetAlertLevelInputSerializer):
             tags = serializers.ListField(

@@ -13,6 +13,7 @@ the apply path look it up.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 from unittest import mock
@@ -20,6 +21,7 @@ from uuid import uuid4
 
 from allauth.idp.oidc.models import Client
 from django.core.cache.backends.locmem import LocMemCache
+from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
@@ -48,6 +50,7 @@ from tests.utils.agent_actions import (
     SET_ALERT_LEVEL,
     SET_ALERT_LEVEL_LIVE,
     SetAlertLevelInputSerializer,
+    alert_level_now,
     declared,
 )
 from tests.utils.agent_proposals import (
@@ -80,6 +83,19 @@ def _level_and_fields(data: dict[str, Any]) -> dict[str, Any]:
     return {"level": product.low_stock_threshold, "fields": sorted(data)}
 
 
+class BumpingSerializer(SetAlertLevelInputSerializer):
+    """A validator that does not leave its own output as it is."""
+
+    def validate_level(self, value: int) -> int:
+        return value + 1
+
+
+BUMPING = declared(
+    name="set_level_bumped",
+    tier=Tier.B,
+    input_serializer=BumpingSerializer,
+    current_state=alert_level_now,
+)
 PARTIAL = declared(
     name="set_level_partially",
     tier=Tier.B,
@@ -515,6 +531,54 @@ class ApplyTests(ProposalTestCase):
             if query["sql"].startswith('UPDATE "agent_agentchange"')
         ]
         self.assertEqual(len(updates), 1, updates)
+
+    def test_an_input_that_validation_changes_again_is_never_stored(
+        self,
+    ) -> None:
+        """What the person approves must be what is applied: an input that
+        does not validate back to itself is a defect of its action, and
+        nothing is proposed."""
+        serializer = BUMPING.input_serializer(
+            data={"product": self.product.pk, "level": PROPOSED_LEVEL}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        with self.assertRaisesMessage(ImproperlyConfigured, BUMPING.name):
+            proposals.propose(self._app_user(), BUMPING, serializer)
+
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_a_proposal_that_expires_while_its_target_is_locked_is_expired(
+        self,
+    ) -> None:
+        """The time spent waiting for the rows the change would overwrite
+        counts: past its expiry by then, it is marked expired, its input
+        dropped, and nothing is run."""
+        change = self._proposal()
+        clock = [timezone.now()]
+
+        def locked_past_the_expiry(data: dict[str, Any]) -> dict[str, Any]:
+            clock[0] = change.expires_at + timedelta(seconds=1)
+            return alert_level_now(data)
+
+        slow = replace(
+            SET_ALERT_LEVEL_LIVE, current_state=locked_past_the_expiry
+        )
+        with (
+            mock.patch("agent.actions.proposals.REGISTRY", {slow.name: slow}),
+            mock.patch(
+                "django.utils.timezone.now", side_effect=lambda: clock[0]
+            ),
+            self.assertRaises(proposals.ProposalNotOpen) as raised,
+        ):
+            proposals.apply(change.pk, self.approver)
+
+        self.assertEqual(raised.exception.get_codes(), "proposal_expired")
+        self.assertEqual(self._level(), START_LEVEL)
+        change.refresh_from_db()
+        self.assertEqual(change.state, ChangeState.EXPIRED)
+        self.assertIsNone(change.input)
+        self.assertEqual(change.decided_at, change.expires_at)
 
     def test_propose_and_apply_read_the_same_input(self) -> None:
         """What the proposal stores is what both its digest and the apply

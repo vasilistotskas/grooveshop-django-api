@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema_field
 from parler_rest.serializers import TranslatableModelSerializer
 from rest_framework import serializers
 
+from core.api.record_id_field import RecordIdField
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
 from user.models.subscription import (
@@ -319,6 +320,13 @@ class NewsletterSubscribeSerializer(serializers.Serializer):
         max_length=500,
         trim_whitespace=True,
         help_text=_("The exact consent sentence shown to the visitor."),
+    )
+    topic = RecordIdField(
+        required=False,
+        help_text=_(
+            "The newsletter topic to subscribe to. The store's default when "
+            "left out."
+        ),
     )
 
     def validate_consent(self, value: bool) -> bool:

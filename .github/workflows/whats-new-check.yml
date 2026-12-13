@@ -59,6 +59,14 @@ jobs:
             scripts
             whats-new
 
+      # The scripts need the Python the tooling repository pins; the setup-uv
+      # release in use cannot download it, and a calling repository may pin
+      # none. Sparse checkout keeps root files, so .python-version is there.
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: '.whats-new-tooling/.python-version'
+
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:

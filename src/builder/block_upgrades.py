@@ -419,7 +419,7 @@ _TWO_BUTTONS = PartsUpgrade(
     }
 )
 
-#: The storefront's open slot (storefront #598): an empty ``element_group``
+#: The storefront's open slot (storefront #598, PR #631): an empty ``element_group``
 #: part a section takes elements into, made from none of the node's settings.
 _EXTRAS_SLOT = PartsUpgrade({"extras": UpgradePart("element_group@1", {})})
 

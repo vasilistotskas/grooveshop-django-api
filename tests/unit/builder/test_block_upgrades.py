@@ -212,6 +212,21 @@ def test_every_upgrade_here_has_a_case():
     assert steps <= _steps_a_case_runs()
 
 
+@pytest.mark.parametrize("design", DESIGNS)
+def test_every_older_version_a_catalogue_names_has_a_step_here(design):
+    """The other way round from the test above: each block the storefront
+    serves can be brought here from every version below its current one, so
+    ``persist_block_upgrades`` never meets a version it has no step for."""
+    missing = [
+        f"{definition.type}@{version}"
+        for definition in real_catalogue(design).blocks
+        for version in range(1, definition.version)
+        if version not in UPGRADES.get(definition.type, {})
+    ]
+
+    assert missing == []
+
+
 def test_a_node_at_its_current_version_is_left_alone():
     node = {"type": "offers_preview@2", "settings": {"offers": {"limit": 1}}}
 

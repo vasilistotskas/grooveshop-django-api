@@ -3,6 +3,66 @@
 
 
 
+## v3.301.0 (2026-12-13)
+
+### Bug fixes
+
+* fix(admin): guide and help links built from the docs site origin in the reader's language ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* fix(releases): the What's new summary links the store's admin host ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* fix(releases): the read marker moves only past entries the page showed ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* fix(admin): the Greek admin follows the owner's glossary (#1046) ([`a20218c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a20218c1503e9ba1ccc338611b58f73715083745))
+
+* fix(admin): the Greek admin follows the owner's glossary
+
+Update staff-facing Greek msgstr entries in django.po to follow the owner's glossary:
+- Page Builder (replacing Δημιουργός σελίδων / δημιουργού σελίδων / επεξεργαστή σελίδων, neuter article το/του)
+- Loyalty (replacing Πιστότητα / Πιστότητας / πιστότητας in staff-facing labels; shopper-facing texts unchanged)
+- Dashboard: sentence case (Πίνακας ελέγχου)
+- Blog, Marketing, Newsletter, Cache, Email kept in English in staff-facing labels/descriptions ([`a20218c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a20218c1503e9ba1ccc338611b58f73715083745))
+
+* fix(admin): the remaining Loyalty, newsletter, email marketing, Page Builder and badge strings follow the glossary ([`a20218c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a20218c1503e9ba1ccc338611b58f73715083745))
+
+### Documentation
+
+* docs(releases): document What's New pipeline, sync endpoint and visibility rules ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* docs(schema): regenerate the Greek descriptions after the glossary ([`a20218c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a20218c1503e9ba1ccc338611b58f73715083745))
+
+### Features
+
+* feat(releases): the admin's What's new page, header button and editor summary (#1043) ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* feat(releases): add releases app, entry schema, visibility and sync endpoint ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* feat(releases): add admin What's New page, header badge and summary API ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* feat(releases): the glossary holds the owner's Greek terms ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* feat(releases): launch What's new with the last week's changes for store staff
+
+Five entries for the admin changes live in production from 6 to 13 December, so the page opens with real news (owner decision: backfill 7 days, no welcome entry). ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* feat(admin): What's new entry for the Greek terms ([`a20218c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a20218c1503e9ba1ccc338611b58f73715083745))
+
+### Performance improvements
+
+* perf(releases): a sync writes only the entries, translations and withdrawals that changed ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+### Refactoring
+
+* refactor(releases): import tenant utils as a module, read each internal route's secret directly ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* refactor(releases): one entry template for both tabs, entry text without fallbacks, plainer page strings ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+* refactor(admin): What's new links call the docs helper directly ([`2c687d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2c687d11d0de8ed9426ff9c4da9ad930c255b08d))
+
+### Testing
+
+* test(emails): golden Greek emails follow the glossary wording ([`a20218c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a20218c1503e9ba1ccc338611b58f73715083745))
+
 ## v3.300.0 (2026-12-13)
 
 ### Documentation

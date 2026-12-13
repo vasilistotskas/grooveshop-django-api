@@ -23,38 +23,57 @@
             "blocks": {
               "1c42a14a-ebc0-47d3-8c60-b09328a37741": {
                 "settings": {
-                  "contentPage": "cookies",
-                  "label": "Πολιτική Cookies"
+                  "label": "Πολιτική Cookies",
+                  "to": {
+                    "ref": {
+                      "id": "cookies",
+                      "kind": "contentPage"
+                    }
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "39fa1fbf-b813-47f6-b478-d6acb331344b": {
                 "settings": {
-                  "contentPage": "privacy",
-                  "label": "Πολιτική Απορρήτου"
+                  "label": "Πολιτική Απορρήτου",
+                  "to": {
+                    "ref": {
+                      "id": "privacy",
+                      "kind": "contentPage"
+                    }
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "60662956-2ba4-4b2a-bbff-0d5cec12be9f": {
                 "settings": {
-                  "contentPage": "terms",
-                  "label": "Όροι Χρήσης"
+                  "label": "Όροι Χρήσης",
+                  "to": {
+                    "ref": {
+                      "id": "terms",
+                      "kind": "contentPage"
+                    }
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "ab620003-6e14-4df9-bf28-54d5bf12623d": {
                 "settings": {
-                  "contentPage": "return-policy",
-                  "label": "Πολιτική Επιστροφών"
+                  "label": "Πολιτική Επιστροφών",
+                  "to": {
+                    "ref": {
+                      "id": "return-policy",
+                      "kind": "contentPage"
+                    }
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               }
             },
             "settings": {
-              "icon": "i-heroicons-rectangle-group",
               "label": "Όροι & Προϋποθέσεις"
             },
-            "type": "footer_column@2"
+            "type": "footer_column@3"
           },
           "87389a9a-e3c2-4409-aacd-4ac369166c72": {
             "blockOrder": [
@@ -65,23 +84,29 @@
               "d21b42c1-657a-4ffe-806e-bd2b8560bf0c": {
                 "settings": {
                   "label": "Σχετικά με εμάς",
-                  "page": "about"
+                  "to": {
+                    "ref": {
+                      "id": "about",
+                      "kind": "page"
+                    }
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "dafe0b08-b6b6-4d3b-80ea-c169540e8e1f": {
                 "settings": {
                   "label": "Blog",
-                  "route": "/blog"
+                  "to": {
+                    "route": "/blog"
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               }
             },
             "settings": {
-              "icon": "i-heroicons-information-circle",
               "label": "Η εταιρεία"
             },
-            "type": "footer_column@2"
+            "type": "footer_column@3"
           },
           "8cbaab6f-7f90-4172-9eb8-a8089af402d1": {
             "blockOrder": [
@@ -94,37 +119,56 @@
               "861b0498-c2e2-4044-ad18-b0325dc94c97": {
                 "settings": {
                   "label": "Επικοινωνία",
-                  "page": "contact"
+                  "to": {
+                    "ref": {
+                      "id": "contact",
+                      "kind": "page"
+                    }
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "a6fb1722-dc35-4f47-ac22-3d204cf7ef45": {
                 "settings": {
-                  "contentPage": "faq",
-                  "label": "Συχνές Ερωτήσεις"
+                  "label": "Συχνές Ερωτήσεις",
+                  "to": {
+                    "ref": {
+                      "id": "faq",
+                      "kind": "contentPage"
+                    }
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "bdb2a4c5-83e2-4eb6-9df5-148f89fa6753": {
                 "settings": {
-                  "contentPage": "shipping-info",
-                  "label": "Πληροφορίες Αποστολής"
+                  "label": "Πληροφορίες Αποστολής",
+                  "to": {
+                    "ref": {
+                      "id": "shipping-info",
+                      "kind": "contentPage"
+                    }
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "cc6b21e9-3028-4fff-997c-fb1c38fd8369": {
                 "settings": {
                   "label": "Αξιολόγησε μας",
-                  "page": "feedback"
+                  "to": {
+                    "ref": {
+                      "id": "feedback",
+                      "kind": "page"
+                    }
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               }
             },
             "settings": {
-              "icon": "i-heroicons-lifebuoy",
               "label": "Εξυπηρέτηση"
             },
-            "type": "footer_column@2"
+            "type": "footer_column@3"
           },
           "afb4a7da-9c56-482b-9c98-250b781e4115": {
             "blockOrder": [
@@ -137,37 +181,44 @@
               "333a23ac-d5fd-4e6f-bae2-71f132ebf0f7": {
                 "settings": {
                   "label": "Όλα τα προϊόντα",
-                  "route": "/products"
+                  "to": {
+                    "route": "/products"
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "8aac0bdf-53e6-4df8-bfb7-e0f745eacd07": {
                 "settings": {
                   "label": "Προσφορές",
-                  "route": "/offers"
+                  "to": {
+                    "route": "/offers"
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "c335e1d3-572e-44c6-8ed2-57a36a715039": {
                 "settings": {
                   "label": "Πρόγραμμα Επιβράβευσης",
-                  "route": "/loyalty-program"
+                  "to": {
+                    "route": "/loyalty-program"
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               },
               "ce5ad2f1-61fc-4e02-bad7-a4663e7e51d4": {
                 "settings": {
                   "label": "Δωροκάρτες",
-                  "route": "/gift-cards"
+                  "to": {
+                    "route": "/gift-cards"
+                  }
                 },
-                "type": "nav_link@2"
+                "type": "nav_link@3"
               }
             },
             "settings": {
-              "icon": "i-heroicons-shopping-bag",
               "label": "Κατάστημα"
             },
-            "type": "footer_column@2"
+            "type": "footer_column@3"
           }
         },
         "settings": {},

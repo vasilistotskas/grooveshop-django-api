@@ -419,6 +419,10 @@ _TWO_BUTTONS = PartsUpgrade(
     }
 )
 
+#: The storefront's open slot (storefront #598, PR #631): an empty ``element_group``
+#: part a section takes elements into, made from none of the node's settings.
+_EXTRAS_SLOT = PartsUpgrade({"extras": UpgradePart("element_group@1", {})})
+
 #: A hero's two buttons and picture became its ``primaryButton``,
 #: ``secondaryButton`` and ``image`` parts.
 _HERO_PARTS = PartsUpgrade(
@@ -523,6 +527,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
                 ),
             }
         ),
+        3: _EXTRAS_SLOT,
     },
     "loyalty_hero": {1: _TWO_BUTTONS},
     "contact_panel": {1: _title_into_heading},
@@ -537,6 +542,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
                 )
             }
         ),
+        4: _EXTRAS_SLOT,
     },
     "hero_banner": {
         1: _title_into_heading,

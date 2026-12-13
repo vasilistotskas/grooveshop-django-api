@@ -709,7 +709,7 @@ msgstr "Το στοιχείο %(type)s χρειάζεται μια λειτου�
 
 #, python-format
 msgid "%(user)s received a %(points)d loyalty points adjustment."
-msgstr "Ο/Η %(user)s έλαβε προσαρμογή %(points)d πόντων πιστότητας."
+msgstr "Ο/Η %(user)s έλαβε προσαρμογή %(points)d πόντων Loyalty."
 
 #, python-format
 msgid "%(value)s%% VAT"
@@ -813,7 +813,7 @@ msgid "A click carries the impression id of its showing."
 msgstr "Ένα κλικ φέρει το αναγνωριστικό προβολής της εμφάνισής του."
 
 msgid "A completed payment needs an amount due, unless discounts, loyalty points or gift cards cover the whole order total."
-msgstr "Μια ολοκληρωμένη πληρωμή χρειάζεται οφειλόμενο ποσό, εκτός αν εκπτώσεις, πόντοι πιστότητας ή δωροκάρτες καλύπτουν όλο το σύνολο της παραγγελίας."
+msgstr "Μια ολοκληρωμένη πληρωμή χρειάζεται οφειλόμενο ποσό, εκτός αν εκπτώσεις, πόντοι Loyalty ή δωροκάρτες καλύπτουν όλο το σύνολο της παραγγελίας."
 
 #, python-format
 msgid "A confirmed %(provider)s payment arrived and no order of the store carries it. The customer has been charged and nothing will ship."
@@ -1477,7 +1477,7 @@ msgid "Account already exists"
 msgstr "Ο λογαριασμός υπάρχει ήδη"
 
 msgid "Account and system topics: new users are subscribed automatically. Newsletter topic: the one the storefront newsletter form subscribes visitors to (at most one active). Topics of any other category are never subscribed automatically — they need the recipient's consent."
-msgstr "Θέματα λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται αυτόματα. Θέμα ενημερωτικού δελτίου: αυτό στο οποίο εγγράφει τους επισκέπτες η φόρμα ενημερωτικού δελτίου του καταστήματος (το πολύ ένα ενεργό). Θέματα κάθε άλλης κατηγορίας δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση του παραλήπτη."
+msgstr "Θέματα λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται αυτόματα. Θέμα newsletter: αυτό στο οποίο εγγράφει τους επισκέπτες η φόρμα newsletter του καταστήματος (το πολύ ένα ενεργό). Θέματα κάθε άλλης κατηγορίας δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση του παραλήπτη."
 
 msgid "Account email"
 msgstr "Email λογαριασμού"
@@ -1666,7 +1666,7 @@ msgid "Adjust gift card balance"
 msgstr "Προσαρμογή υπολοίπου δωροκάρτας"
 
 msgid "Adjust loyalty points"
-msgstr "Προσαρμογή πόντων πιστότητας"
+msgstr "Προσαρμογή πόντων Loyalty"
 
 msgid "Adjustment amount"
 msgstr "Ποσό προσαρμογής"
@@ -1826,7 +1826,7 @@ msgid "Amount collected at delivery. Required when ``charge_type`` = COD; ignore
 msgstr "Ποσό που εισπράττεται κατά την παράδοση. Υποχρεωτικό όταν το ``charge_type`` = COD· αγνοείται διαφορετικά."
 
 msgid "Amount deducted from the order total in exchange for loyalty points. Deducted by calculate_order_total_amount()."
-msgstr "Ποσό που αφαιρείται από το σύνολο της παραγγελίας σε αντάλλαγμα για πόντους πιστότητας. Αφαιρείται από την calculate_order_total_amount()."
+msgstr "Ποσό που αφαιρείται από το σύνολο της παραγγελίας σε αντάλλαγμα για πόντους Loyalty. Αφαιρείται από την calculate_order_total_amount()."
 
 msgid "Amount received"
 msgstr "Ποσό που εισπράχθηκε"
@@ -2464,10 +2464,10 @@ msgid "Blog Tags"
 msgstr "Ετικέτες Blog"
 
 msgid "Blog category"
-msgstr "Κατηγορία ιστολογίου"
+msgstr "Κατηγορία Blog"
 
 msgid "Blog category list"
-msgstr "Λίστα κατηγοριών ιστολογίου"
+msgstr "Λίστα κατηγοριών Blog"
 
 msgid "Blog comment liked"
 msgstr "Επισήμανση σχολίου blog"
@@ -2476,10 +2476,10 @@ msgid "Blog comments to approve"
 msgstr "Σχόλια blog προς έγκριση"
 
 msgid "Blog post"
-msgstr "Άρθρο ιστολογίου"
+msgstr "Άρθρο Blog"
 
 msgid "Blog post list"
-msgstr "Λίστα άρθρων ιστολογίου"
+msgstr "Λίστα άρθρων Blog"
 
 msgid "Blog post list/detail, related posts, comments, categories, tags, and authors."
 msgstr "Λίστα/λεπτομέρειες άρθρων, σχετικά άρθρα, σχόλια, κατηγορίες, ετικέτες και συντάκτες."
@@ -2638,22 +2638,22 @@ msgid "Budget (€0-€20)"
 msgstr "Οικονομικό (€0-€20)"
 
 msgid "Builder document"
-msgstr "Έγγραφο δημιουργού σελίδων"
+msgstr "Έγγραφο Page Builder"
 
 msgid "Builder documents"
-msgstr "Έγγραφα δημιουργού σελίδων"
+msgstr "Έγγραφα Page Builder"
 
 msgid "Builder page text"
-msgstr "Κείμενο σελίδας δημιουργού"
+msgstr "Κείμενο σελίδας Page Builder"
 
 msgid "Builder page texts"
-msgstr "Κείμενα σελίδων δημιουργού"
+msgstr "Κείμενα σελίδων Page Builder"
 
 msgid "Builder reference"
-msgstr "Αναφορά δημιουργού σελίδων"
+msgstr "Αναφορά Page Builder"
 
 msgid "Builder references"
-msgstr "Αναφορές δημιουργού σελίδων"
+msgstr "Αναφορές Page Builder"
 
 msgid "Builder release"
 msgstr "Έκδοση δημοσίευσης"
@@ -2662,10 +2662,10 @@ msgid "Builder releases"
 msgstr "Εκδόσεις δημοσίευσης"
 
 msgid "Builder version"
-msgstr "Έκδοση εγγράφου δημιουργού"
+msgstr "Έκδοση εγγράφου Page Builder"
 
 msgid "Builder versions"
-msgstr "Εκδόσεις εγγράφων δημιουργού"
+msgstr "Εκδόσεις εγγράφων Page Builder"
 
 msgid "Bulk update category images"
 msgstr "Μαζική ενημέρωση εικόνων κατηγορίας"
@@ -2858,7 +2858,7 @@ msgid "Calculations"
 msgstr "Υπολογισμοί"
 
 msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and, for an account, its active subscriptions end. Idempotent: repeating it changes nothing."
-msgstr "Καλείται από τη σελίδα επιβεβαίωσης του καταστήματος. Το token αναφέρει οποιονδήποτε τύπο email του καταστήματος· όλοι οι τύποι μάρκετινγκ απενεργοποιούνται και, για λογαριασμό, λήγουν οι ενεργές συνδρομές του. Idempotent: η επανάληψη δεν αλλάζει τίποτα."
+msgstr "Καλείται από τη σελίδα επιβεβαίωσης του καταστήματος. Το token αναφέρει οποιονδήποτε τύπο email του καταστήματος· όλοι οι τύποι marketing απενεργοποιούνται και, για λογαριασμό, λήγουν οι ενεργές συνδρομές του. Idempotent: η επανάληψη δεν αλλάζει τίποτα."
 
 msgctxt "order source type"
 msgid "Campaign"
@@ -3226,7 +3226,7 @@ msgid "Change (%)"
 msgstr "Μεταβολή (%)"
 
 msgid "Change Email"
-msgstr "Αλλαγή ηλεκτρονικού ταχυδρομείου"
+msgstr "Αλλαγή email"
 
 msgid "Change ID"
 msgstr "Αναγνωριστικό αλλαγής"
@@ -3648,7 +3648,7 @@ msgid "Configuration"
 msgstr "Διαμόρφωση"
 
 msgid "Configure loyalty points earning for this product. Points coefficient multiplies the global points factor, and bonus points are awarded as a fixed amount on purchase."
-msgstr "Διαμορφώστε την απόκτηση πόντων πιστότητας για αυτό το προϊόν. Ο συντελεστής πόντων πολλαπλασιάζει τον καθολικό συντελεστή πόντων και οι μπόνους πόντοι αποδίδονται ως σταθερό ποσό κατά την αγορά."
+msgstr "Διαμορφώστε την απόκτηση πόντων Loyalty για αυτό το προϊόν. Ο συντελεστής πόντων πολλαπλασιάζει τον καθολικό συντελεστή πόντων και οι μπόνους πόντοι αποδίδονται ως σταθερό ποσό κατά την αγορά."
 
 msgid "Confirm a guest's product alert via email token"
 msgstr "Επιβεβαίωση ειδοποίησης προϊόντος επισκέπτη μέσω token email"
@@ -4245,7 +4245,7 @@ msgid "Danger"
 msgstr "Κίνδυνος"
 
 msgid "Dashboard"
-msgstr "Πίνακας Ελέγχου"
+msgstr "Πίνακας ελέγχου"
 
 msgid "Data"
 msgstr "Δεδομένα"
@@ -6735,7 +6735,7 @@ msgstr "Για επιστροφή που δεν αφορά γραμμή της �
 
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded: %(provider)s through the payment provider, then %(stored)s back onto the gift cards and loyalty points the order paid with."
-msgstr "Για επιστροφή που δεν αφορά γραμμή της παραγγελίας. Μπορούν να επιστραφούν ακόμη έως %(refundable)s: %(provider)s μέσω του παρόχου πληρωμών και %(stored)s πίσω στις δωροκάρτες και τους πόντους πιστότητας με τους οποίους πληρώθηκε η παραγγελία."
+msgstr "Για επιστροφή που δεν αφορά γραμμή της παραγγελίας. Μπορούν να επιστραφούν ακόμη έως %(refundable)s: %(provider)s μέσω του παρόχου πληρωμών και %(stored)s πίσω στις δωροκάρτες και τους πόντους Loyalty με τους οποίους πληρώθηκε η παραγγελία."
 
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "Για ειδοποιήσεις price_drop: ενεργοποιείται όταν η τιμή του προϊόντος πέσει στο ή κάτω από αυτή την τιμή. Αγνοείται για ειδοποιήσεις επαναδιαθεσιμότητας."
@@ -7008,10 +7008,10 @@ msgid "Get liked posts"
 msgstr "Λήψη άρθρων με επισήμανση"
 
 msgid "Get loyalty points preview for several products"
-msgstr "Λήψη προεπισκόπησης πόντων πιστότητας για πολλά προϊόντα"
+msgstr "Λήψη προεπισκόπησης πόντων Loyalty για πολλά προϊόντα"
 
 msgid "Get loyalty summary"
-msgstr "Λήψη σύνοψης πιστότητας"
+msgstr "Λήψη σύνοψης Loyalty"
 
 msgid "Get most popular blog posts based on all-time engagement metrics."
 msgstr "Λήψη των πιο δημοφιλών άρθρων βάσει δεικτών αλληλεπίδρασης όλων των εποχών."
@@ -7038,7 +7038,7 @@ msgid "Get product images"
 msgstr "Λήψη εικόνων προϊόντος"
 
 msgid "Get product loyalty points preview"
-msgstr "Λήψη προεπισκόπησης πόντων πιστότητας προϊόντος"
+msgstr "Λήψη προεπισκόπησης πόντων Loyalty προϊόντος"
 
 msgid "Get product price history"
 msgstr "Λήψη ιστορικού τιμών προϊόντος"
@@ -8562,7 +8562,7 @@ msgid "List all available settings"
 msgstr "Λίστα όλων των ρυθμίσεων"
 
 msgid "List all loyalty tiers"
-msgstr "Λίστα όλων των βαθμίδων πιστότητας"
+msgstr "Λίστα όλων των βαθμίδων Loyalty"
 
 msgid "List blog posts"
 msgstr "Λίστα άρθρων blog"
@@ -8574,7 +8574,7 @@ msgid "List current user's orders"
 msgstr "Λίστα παραγγελιών τρέχοντος χρήστη"
 
 msgid "List loyalty transactions"
-msgstr "Λίστα συναλλαγών πιστότητας"
+msgstr "Λίστα συναλλαγών Loyalty"
 
 msgid "List of categories with new sort orders"
 msgstr "Λίστα κατηγοριών με νέες σειρές ταξινόμησης"
@@ -8801,31 +8801,31 @@ msgid "Lowest threshold across active providers — the headline 'free shipping 
 msgstr "Χαμηλότερο όριο μεταξύ των ενεργών παρόχων — ο κύριος αριθμός 'δωρεάν αποστολή από X €'. Null όταν κανένας ενεργός πάροχος δεν δηλώνει όριο."
 
 msgid "Loyalty"
-msgstr "Πιστότητα"
+msgstr "Loyalty"
 
 msgid "Loyalty Discount"
 msgstr "Έκπτωση πόντων"
 
 msgid "Loyalty Enabled"
-msgstr "Ενεργοποιημένο Πρόγραμμα Πιστότητας"
+msgstr "Ενεργοποιημένο Loyalty"
 
 msgid "Loyalty Pause"
-msgstr "Παύση πιστότητας"
+msgstr "Παύση Loyalty"
 
 msgid "Loyalty Pauses"
-msgstr "Παύσεις πιστότητας"
+msgstr "Παύσεις Loyalty"
 
 msgid "Loyalty Points"
-msgstr "Πόντοι πιστότητας"
+msgstr "Πόντοι Loyalty"
 
 msgid "Loyalty Tier"
-msgstr "Βαθμίδα Πιστότητας"
+msgstr "Βαθμίδα Loyalty"
 
 msgid "Loyalty Tiers"
-msgstr "Βαθμίδες Πιστότητας"
+msgstr "Βαθμίδες Loyalty"
 
 msgid "Loyalty and gift cards"
-msgstr "Πιστότητα και δωροκάρτες"
+msgstr "Loyalty και δωροκάρτες"
 
 msgid "Loyalty discount"
 msgstr "Έκπτωση πόντων"
@@ -8836,10 +8836,10 @@ msgstr "Η έκπτωση πιστότητας (%(discount)s %(currency)s) υπ�
 
 #, python-format
 msgid "Loyalty off from %(start)s"
-msgstr "Πιστότητα ανενεργή από %(start)s"
+msgstr "Loyalty ανενεργό από %(start)s"
 
 msgid "Loyalty points the shopper will redeem at order creation; the amount due subtracts the resulting discount. Pass the same value in the order-create body. Requires an authenticated request."
-msgstr "Πόντοι πιστότητας που θα εξαργυρώσει ο αγοραστής κατά τη δημιουργία της παραγγελίας· από το οφειλόμενο ποσό αφαιρείται η έκπτωση που προκύπτει. Στείλτε την ίδια τιμή στο σώμα της δημιουργίας παραγγελίας. Απαιτεί πιστοποιημένο αίτημα."
+msgstr "Πόντοι Loyalty που θα εξαργυρώσει ο αγοραστής κατά τη δημιουργία της παραγγελίας· από το οφειλόμενο ποσό αφαιρείται η έκπτωση που προκύπτει. Στείλτε την ίδια τιμή στο σώμα της δημιουργίας παραγγελίας. Απαιτεί πιστοποιημένο αίτημα."
 
 #, python-brace-format
 msgid "Loyalty redemption cannot be applied: {reason}"
@@ -8852,13 +8852,13 @@ msgid "Loyalty redemption requires a signed-in customer."
 msgstr "Η εξαργύρωση πόντων απαιτεί συνδεδεμένο πελάτη."
 
 msgid "Loyalty settings, tiers, and summaries surfaced on the storefront. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
-msgstr "Ρυθμίσεις πιστότητας, βαθμίδες και συνόψεις που εμφανίζονται στο κατάστημα. Τα backend Loyalty ViewSets δεν φέρουν τον διακοσμητή ``@cache_methods``, άρα η εκκαθάριση αυτή αφορά μόνο την cache του Nuxt SSR."
+msgstr "Ρυθμίσεις Loyalty, βαθμίδες και συνόψεις που εμφανίζονται στο κατάστημα. Τα backend Loyalty ViewSets δεν φέρουν τον διακοσμητή ``@cache_methods``, άρα η εκκαθάριση αυτή αφορά μόνο την cache του Nuxt SSR."
 
 msgid "Loyalty system is currently disabled."
 msgstr "Το σύστημα πιστότητας είναι προσωρινά απενεργοποιημένο."
 
 msgid "Loyalty tier promotion"
-msgstr "Αναβάθμιση βαθμίδας πιστότητας"
+msgstr "Αναβάθμιση βαθμίδας Loyalty"
 
 msgid "Luxury (€500+)"
 msgstr "Πολυτελές (€500+)"
@@ -9163,7 +9163,7 @@ msgid "Meta Pixel ID must contain digits only (e.g. '123456789012345')."
 msgstr "Το Meta Pixel ID πρέπει να περιέχει μόνο ψηφία (π.χ. '123456789012345')."
 
 msgid "Meta Pixel context: keys ``fbp``, ``fbc``, ``client_user_agent``, ``event_ids`` (dict of {purchase, initiate_checkout, add_payment_info}), ``consent`` (dict with ``ads`` boolean). A ``client_ip_address`` sent here is ignored: the server sets it from the verified edge address. Empty dict / null when the customer declined marketing cookies; the CAPI dispatcher then skips the send."
-msgstr "Πλαίσιο Meta Pixel: κλειδιά ``fbp``, ``fbc``, ``client_user_agent``, ``event_ids`` (dict με {purchase, initiate_checkout, add_payment_info}), ``consent`` (dict με boolean ``ads``). Ένα ``client_ip_address`` που σταλεί εδώ αγνοείται: ο server το ορίζει από την επαληθευμένη διεύθυνση του edge. Κενό dict / null όταν ο πελάτης αρνήθηκε τα cookies μάρκετινγκ· ο αποστολέας CAPI τότε παραλείπει την αποστολή."
+msgstr "Πλαίσιο Meta Pixel: κλειδιά ``fbp``, ``fbc``, ``client_user_agent``, ``event_ids`` (dict με {purchase, initiate_checkout, add_payment_info}), ``consent`` (dict με boolean ``ads``). Ένα ``client_ip_address`` που σταλεί εδώ αγνοείται: ο server το ορίζει από την επαληθευμένη διεύθυνση του edge. Κενό dict / null όταν ο πελάτης αρνήθηκε τα cookies marketing· ο αποστολέας CAPI τότε παραλείπει την αποστολή."
 
 msgid "Meta fbtrace_id"
 msgstr "Meta fbtrace_id"
@@ -9296,7 +9296,7 @@ msgid "Multiplier applied to earned points for users in this tier"
 msgstr "Πολλαπλασιαστής που εφαρμόζεται στους πόντους που κερδίζουν οι χρήστες σε αυτή τη βαθμίδα"
 
 msgid "Multiplier for loyalty points calculation (0 = no calculated points)"
-msgstr "Πολλαπλασιαστής για τον υπολογισμό πόντων πιστότητας (0 = χωρίς υπολογιζόμενους πόντους)"
+msgstr "Πολλαπλασιαστής για τον υπολογισμό πόντων Loyalty (0 = χωρίς υπολογιζόμενους πόντους)"
 
 msgid "Must be a comma-separated list of integers."
 msgstr "Πρέπει να είναι λίστα ακεραίων διαχωρισμένων με κόμμα."
@@ -9953,7 +9953,7 @@ msgid "Number of events Meta acknowledged. Should be 1; values >1 indicate batch
 msgstr "Πλήθος συμβάντων που επιβεβαίωσε η Meta. Θα πρέπει να είναι 1· τιμές >1 υποδηλώνουν ομαδικές αποστολές (batched), 0 υποδηλώνει απόρριψη επικύρωσης που καταγράψαμε αλλά η Meta απέρριψε."
 
 msgid "Number of loyalty points to redeem for discount on this order"
-msgstr "Αριθμός πόντων πιστότητας προς εξαργύρωση για έκπτωση σε αυτή την παραγγελία"
+msgstr "Αριθμός πόντων Loyalty προς εξαργύρωση για έκπτωση σε αυτή την παραγγελία"
 
 msgid "Number of re-engagement emails sent to this user."
 msgstr "Αριθμός emails επανενεργοποίησης που εστάλησαν σε αυτόν τον χρήστη."
@@ -10021,7 +10021,7 @@ msgid "Occurred at"
 msgstr "Συνέβη στις"
 
 msgid "Of a refund by lines, the part of the line's value that went back as loyalty points: a discount, so no room on the receipt and no credit, but value the line has had back."
-msgstr "Σε επιστροφή ανά γραμμές, το μέρος της αξίας της γραμμής που επέστρεψε ως πόντοι πιστότητας: έκπτωση, άρα δεν καταλαμβάνει χώρο στην απόδειξη και δεν πιστώνεται, αλλά είναι αξία που η γραμμή έχει πάρει πίσω."
+msgstr "Σε επιστροφή ανά γραμμές, το μέρος της αξίας της γραμμής που επέστρεψε ως πόντοι Loyalty: έκπτωση, άρα δεν καταλαμβάνει χώρο στην απόδειξη και δεν πιστώνεται, αλλά είναι αξία που η γραμμή έχει πάρει πίσω."
 
 msgid "Off"
 msgstr "Ανενεργό"
@@ -10109,7 +10109,7 @@ msgid "Only lockers that have a compartment of this size (1 small, 2 medium, 3 l
 msgstr "Μόνο lockers που έχουν θυρίδα αυτού του μεγέθους (1 μικρό, 2 μεσαίο, 3 μεγάλο), με ακριβή αντιστοίχιση όπως κάνει ο δικός της επιλογέας της BOX NOW. Ένα locker με άγνωστα μεγέθη δεν ταιριάζει ποτέ. Αγνοείται σε κατάστημα που δεν είναι στο live δίκτυο της BOX NOW, όπου κανένα locker δεν έχει μέγεθος."
 
 msgid "Only one active newsletter topic can be the default."
-msgstr "Μόνο ένα ενεργό θέμα ενημερωτικού δελτίου μπορεί να είναι το προεπιλεγμένο."
+msgstr "Μόνο ένα ενεργό θέμα newsletter μπορεί να είναι το προεπιλεγμένο."
 
 msgid "Only platform superusers may perform this action."
 msgstr "Μόνο οι υπερχρήστες της πλατφόρμας μπορούν να εκτελέσουν αυτή την ενέργεια."
@@ -10760,16 +10760,16 @@ msgid "Page Configuration"
 msgstr "Διαμόρφωση σελίδων"
 
 msgid "Page builder"
-msgstr "Δημιουργός σελίδων"
+msgstr "Page Builder"
 
 msgid "Page builder session"
-msgstr "Συνεδρία δημιουργού σελίδων"
+msgstr "Συνεδρία Page Builder"
 
 msgid "Page deleted"
 msgstr "Η σελίδα διαγράφηκε"
 
 msgid "Page editor assistant"
-msgstr "Βοηθός του επεξεργαστή σελίδων"
+msgstr "Βοηθός του Page Builder"
 
 msgid "Page number (pageNumber pagination strategy)"
 msgstr "Αριθμός σελίδας (στρατηγική σελιδοποίησης pageNumber)"
@@ -12411,7 +12411,7 @@ msgid "Redeem"
 msgstr "Εξαργύρωση"
 
 msgid "Redeem loyalty points"
-msgstr "Εξαργύρωση πόντων πιστότητας"
+msgstr "Εξαργύρωση πόντων Loyalty"
 
 msgid "Redemptions"
 msgstr "Εξαργυρώσεις"
@@ -14615,7 +14615,7 @@ msgid "Submitter"
 msgstr "Αποστολέας"
 
 msgid "Subscribe an email address to the newsletter"
-msgstr "Εγγραφή μιας διεύθυνσης email στο ενημερωτικό δελτίο"
+msgstr "Εγγραφή μιας διεύθυνσης email στο newsletter"
 
 msgid "Subscribe or unsubscribe from multiple topics at once."
 msgstr "Εγγραφή ή απεγγραφή από πολλαπλά θέματα ταυτόχρονα."
@@ -14904,7 +14904,7 @@ msgid "Tells the platform's operators that a store reached the expired or the su
 msgstr "Ενημερώνει τους διαχειριστές της πλατφόρμας ότι ένα κατάστημα έφτασε στο στάδιο χρέωσης «έληξε» ή «ανεστάλη»."
 
 msgid "Tells the platform's operators that the database, the cache or the media storage failed its health check."
-msgstr "Ενημερώνει τους διαχειριστές της πλατφόρμας ότι η βάση δεδομένων, η προσωρινή μνήμη ή ο χώρος αποθήκευσης αρχείων απέτυχε στον έλεγχο υγείας."
+msgstr "Ενημερώνει τους διαχειριστές της πλατφόρμας ότι η βάση δεδομένων, η cache ή ο χώρος αποθήκευσης αρχείων απέτυχε στον έλεγχο υγείας."
 
 msgid "Tells the platform's operators that the scheduled database backup failed."
 msgstr "Ενημερώνει τους διαχειριστές της πλατφόρμας ότι το προγραμματισμένο αντίγραφο ασφαλείας της βάσης δεδομένων απέτυχε."
@@ -15151,10 +15151,10 @@ msgid "The AI app's name when it made the change."
 msgstr "Το όνομα της εφαρμογής AI όταν έκανε την αλλαγή."
 
 msgid "The AI provider used by this store's chat assistant and page-builder AI tools. Chosen from the platform's list (never a free-form URL). Leave empty to disable AI features."
-msgstr "Ο πάροχος AI που χρησιμοποιείται από τον βοηθό συνομιλίας και τα εργαλεία AI του δημιουργού σελίδων αυτού του καταστήματος. Επιλέγεται από τη λίστα της πλατφόρμας (ποτέ αυθαίρετη διεύθυνση URL). Αφήστε το κενό για να απενεργοποιήσετε τις λειτουργίες AI."
+msgstr "Ο πάροχος AI που χρησιμοποιείται από τον βοηθό συνομιλίας και τα εργαλεία AI του Page Builder αυτού του καταστήματος. Επιλέγεται από τη λίστα της πλατφόρμας (ποτέ αυθαίρετη διεύθυνση URL). Αφήστε το κενό για να απενεργοποιήσετε τις λειτουργίες AI."
 
 msgid "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools, and the monthly token budget they are held to. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
-msgstr "Ο πάροχος AI, το μοντέλο, το κλειδί API και η προσπάθεια συλλογισμού που χρησιμοποιούν ο βοηθός συνομιλίας του καταστήματος και τα εργαλεία AI του δημιουργού σελίδων, και το μηνιαίο όριο tokens που τηρούν. Αδειάστε τον πάροχο, το μοντέλο και την προσπάθεια συλλογισμού για να απενεργοποιήσετε τις λειτουργίες AI· το αποθηκευμένο κλειδί αφαιρείται μαζί τους. Δεν υπάρχει εναλλακτική ρύθμιση της πλατφόρμας. Ένα αποθηκευμένο κλειδί δεν εμφανίζεται ποτέ ξανά."
+msgstr "Ο πάροχος AI, το μοντέλο, το κλειδί API και η προσπάθεια συλλογισμού που χρησιμοποιούν ο βοηθός συνομιλίας του καταστήματος και τα εργαλεία AI του Page Builder, και το μηνιαίο όριο tokens που τηρούν. Αδειάστε τον πάροχο, το μοντέλο και την προσπάθεια συλλογισμού για να απενεργοποιήσετε τις λειτουργίες AI· το αποθηκευμένο κλειδί αφαιρείται μαζί τους. Δεν υπάρχει εναλλακτική ρύθμιση της πλατφόρμας. Ένα αποθηκευμένο κλειδί δεν εμφανίζεται ποτέ ξανά."
 
 msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 msgstr "Τα πεδία Cloudflare αφορούν μόνο κατάστημα με δικό του domain σε δικό του λογαριασμό Cloudflare. Αφήστε τα κενά αν χρησιμοποιείτε hostname της πλατφόρμας."
@@ -15178,7 +15178,7 @@ msgid "The aade-user-id of the store's TAXISnet myDATA developer account. No pla
 msgstr "Το aade-user-id του λογαριασμού προγραμματιστή myDATA του καταστήματος στο TAXISnet. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί το myDATA."
 
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
-msgstr "Η διεύθυνση που δόθηκε στη φόρμα ενημερωτικού δελτίου. Είναι ο παραλήπτης μιας εγγραφής επισκέπτη· η εγγραφή ενός λογαριασμού αποστέλλεται στη διεύθυνση του λογαριασμού."
+msgstr "Η διεύθυνση που δόθηκε στη φόρμα newsletter. Είναι ο παραλήπτης μιας εγγραφής επισκέπτη· η εγγραφή ενός λογαριασμού αποστέλλεται στη διεύθυνση του λογαριασμού."
 
 msgid "The agent gateway's checkout that placed this order. A checkout places one order: a repeat of its order creation is answered with this order."
 msgstr "Η ολοκλήρωση αγοράς του agent gateway που δημιούργησε αυτή την παραγγελία. Μια ολοκλήρωση αγοράς δημιουργεί μία παραγγελία: μια επανάληψη της δημιουργίας της απαντάται με αυτή την παραγγελία."
@@ -15244,7 +15244,7 @@ msgid "The category a listing page is about, which scopes the effective_price st
 msgstr "Η κατηγορία στην οποία αναφέρεται μια σελίδα καταλόγου· περιορίζει τα στατιστικά effective_price του sidebarFacets στις υποκατηγορίες της. Σε αντίθεση με το categories, δεν φιλτράρει τα αποτελέσματα."
 
 msgid "The category's icon, one of the page builder's icons."
-msgstr "Το εικονίδιο της κατηγορίας, ένα από τα εικονίδια του δημιουργού σελίδων."
+msgstr "Το εικονίδιο της κατηγορίας, ένα από τα εικονίδια του Page Builder."
 
 msgid "The change was declined."
 msgstr "Η αλλαγή απορρίφθηκε."
@@ -15615,7 +15615,7 @@ msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of 
 msgstr "Ο φιλοξενούμενος σύνδεσμος πληρωμής της παραγγελίας (Stripe ή Viva Wallet). Όσο ένας σύνδεσμος της παραγγελίας μπορεί ακόμη να πληρωθεί, επιστρέφεται ξανά, με τη δική του λήξη, και τα successUrl και cancelUrl είναι αυτά με τα οποία άνοιξε· μόνο όταν κανένας δεν μπορεί να πληρωθεί ανοίγει νέος. 409 payment_in_progress: έγινε πληρωμή και επιβεβαιώνεται, οπότε δεν ανοίγει σύνδεσμος· διαβάστε ξανά την παραγγελία μετά το Retry-After. 503 payment_provider_unavailable: ο πάροχος δεν μπορεί να πει αν ένας σύνδεσμος πληρώνεται ακόμη· δοκιμάστε ξανά μετά το Retry-After."
 
 msgid "The pages, theme and sections a store published with the page builder, and every page rendered with them. Purges itself when a release is published or rolled back; saving a draft purges nothing."
-msgstr "Οι σελίδες, το θέμα και οι ενότητες που δημοσίευσε ένα κατάστημα με τον δημιουργό σελίδων, και κάθε σελίδα που εμφανίζεται με αυτά. Καθαρίζει μόνη της όταν δημοσιεύεται ή επαναφέρεται μια έκδοση· η αποθήκευση πρόχειρου δεν καθαρίζει τίποτα."
+msgstr "Οι σελίδες, το θέμα και οι ενότητες που δημοσίευσε ένα κατάστημα με το Page Builder, και κάθε σελίδα που εμφανίζεται με αυτά. Καθαρίζει μόνη της όταν δημοσιεύεται ή επαναφέρεται μια έκδοση· η αποθήκευση πρόχειρου δεν καθαρίζει τίποτα."
 
 msgid "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 msgstr "Η τιμή paid_until στην οποία αναφέρεται το στάδιο ειδοποίησης. Ασυμφωνία με το τρέχον paid_until σημαίνει ότι το στάδιο είναι παρωχημένο και μηδενίζεται στην επόμενη εκτέλεση χρέωσης."
@@ -15830,7 +15830,7 @@ msgid "The rendered PDF. Stored in per-tenant private storage — customer acces
 msgstr "Το παραχθέν PDF. Αποθηκεύεται σε ιδιωτικό χώρο αποθήκευσης ανά tenant — η πρόσβαση πελατών γίνεται μέσω ``OrderViewSet.invoice_download`` (μέσω ροής με ταυτοποίηση Django)· το ιδιωτικό δέντρο βρίσκεται εκτός κάθε δημόσιου web root ως επιπλέον επίπεδο ασφαλείας."
 
 msgid "The rendered pages of the page builder that show a product, category, blog post or promotion that changed. Purges itself when one is saved or deleted."
-msgstr "Οι σελίδες του page builder που εμφανίζουν ένα προϊόν, μια κατηγορία, ένα άρθρο ή μια προσφορά που άλλαξε. Καθαρίζεται από μόνο του όταν κάποιο από αυτά αποθηκεύεται ή διαγράφεται."
+msgstr "Οι σελίδες του Page Builder που εμφανίζουν ένα προϊόν, μια κατηγορία, ένα άρθρο ή μια προσφορά που άλλαξε. Καθαρίζεται από μόνο του όταν κάποιο από αυτά αποθηκεύεται ή διαγράφεται."
 
 #, python-brace-format
 msgid "The repayment reference can be at most {max_length} characters."
@@ -16366,7 +16366,7 @@ msgid "This staff token grants no access to this store."
 msgstr "Αυτό το token προσωπικού δεν παρέχει πρόσβαση σε αυτό το κατάστημα."
 
 msgid "This staff token is for the page builder only."
-msgstr "Αυτό το διακριτικό προσωπικού ισχύει μόνο για τον δημιουργό σελίδων."
+msgstr "Αυτό το διακριτικό προσωπικού ισχύει μόνο για το Page Builder."
 
 msgid "This status means"
 msgstr "Αυτή η κατάσταση σημαίνει"
@@ -16973,7 +16973,7 @@ msgid "Unsubscribe from a topic"
 msgstr "Απεγγραφή από θέμα"
 
 msgid "Unsubscribe from all marketing email of the store"
-msgstr "Απεγγραφή από όλα τα email μάρκετινγκ του καταστήματος"
+msgstr "Απεγγραφή από όλα τα email marketing του καταστήματος"
 
 msgid "Unsubscribe here"
 msgstr "Απεγγραφή εδώ"
@@ -17260,7 +17260,7 @@ msgid "VAT breakdown"
 msgstr "Ανάλυση ΦΠΑ"
 
 msgid "VAT contained in total_price once promotion_discount is taken off. A price discount reduces the taxable base, so this is the figure the invoice will carry. Loyalty points are redeemed against the order and are not reflected here."
-msgstr "ΦΠΑ που περιέχεται στο total_price αφού αφαιρεθεί το promotion_discount. Μια έκπτωση τιμής μειώνει τη φορολογητέα βάση, οπότε αυτό είναι το ποσό που θα φέρει το τιμολόγιο. Οι πόντοι πιστότητας εξαργυρώνονται στην παραγγελία και δεν αντικατοπτρίζονται εδώ."
+msgstr "ΦΠΑ που περιέχεται στο total_price αφού αφαιρεθεί το promotion_discount. Μια έκπτωση τιμής μειώνει τη φορολογητέα βάση, οπότε αυτό είναι το ποσό που θα φέρει το τιμολόγιο. Οι πόντοι Loyalty εξαργυρώνονται στην παραγγελία και δεν αντικατοπτρίζονται εδώ."
 
 msgid "VAT number (ΑΦΜ)"
 msgstr "ΑΦΜ"
@@ -17799,7 +17799,7 @@ msgid "What the provider reported"
 msgstr "Τι ανέφερε ο πάροχος"
 
 msgid "What the redeemed loyalty points take off."
-msgstr "Ό,τι αφαιρούν οι πόντοι πιστότητας που εξαργυρώνονται."
+msgstr "Ό,τι αφαιρούν οι πόντοι Loyalty που εξαργυρώνονται."
 
 msgid "What the shopper pays for this (provider, zone, kind), before ``free_shipping_threshold`` or a carrier's own ``live_quote`` override it."
 msgstr "Τι πληρώνει ο πελάτης για αυτόν τον συνδυασμό (πάροχος, ζώνη, τρόπος αποστολής), πριν από το ``free_shipping_threshold`` ή τη ζωντανή τιμή (``live_quote``) του courier."
@@ -17997,7 +17997,7 @@ msgid "Whether the customer can cancel the order now: its status allows it and t
 msgstr "Αν ο πελάτης μπορεί να ακυρώσει την παραγγελία τώρα: η κατάστασή της το επιτρέπει και ο courier δεν έχει ακόμη παραλάβει το δέμα. Προκύπτει από τοπικά δεδομένα, οπότε το ίδιο το αίτημα ακύρωσης ρωτά πάντα τον courier και μπορεί να απορριφθεί με ``error.type`` ``parcel_with_courier``."
 
 msgid "Whether the newsletter form can be offered"
-msgstr "Αν μπορεί να προσφερθεί η φόρμα ενημερωτικού δελτίου"
+msgstr "Αν μπορεί να προσφερθεί η φόρμα newsletter"
 
 msgid "Whether the operation was successful"
 msgstr "Αν η λειτουργία ήταν επιτυχής"
@@ -18009,7 +18009,7 @@ msgid "Whether the store delivers to this address at home today (its shipping zo
 msgstr "Αν το κατάστημα παραδίδει σήμερα σε αυτή τη διεύθυνση στο σπίτι (οι ζώνες αποστολής του). Μια διεύθυνση που αποθηκεύτηκε πριν το κατάστημα σταματήσει να παραδίδει στην περιφέρειά της διατηρείται και έχει τιμή false."
 
 msgid "Whether the store has a default newsletter topic the form can subscribe to."
-msgstr "Αν το κατάστημα έχει προεπιλεγμένο θέμα ενημερωτικού δελτίου στο οποίο μπορεί να εγγράψει η φόρμα."
+msgstr "Αν το κατάστημα έχει προεπιλεγμένο θέμα newsletter στο οποίο μπορεί να εγγράψει η φόρμα."
 
 msgid "Whether this code is the one currently on the cart."
 msgstr "Αν αυτός ο κωδικός είναι αυτός που βρίσκεται τώρα στο καλάθι."

@@ -62,6 +62,7 @@ PLATFORM_ONLY_APP_LABELS: frozenset[str] = frozenset(
         "region",
         "core",
         "scheduler",
+        "releases",
         "django_celery_results",
         "allauth_idp_oidc",
         "rosetta",

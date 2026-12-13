@@ -22,7 +22,7 @@ from rest_framework.test import APIClient
 
 from tenant.cache import tenant_resolve_key
 from tenant.enum import AIProvider, SuspendedReason, TenantMembershipRole
-from tenant.internal import InternalDomainsMiddleware
+from tenant.internal import InternalRoutesMiddleware
 from tenant.lifecycle import suspend_tenant
 from tenant.models import TenantDomain, UserTenantMembership
 from tests.utils.staff import store_tenant
@@ -522,7 +522,7 @@ class TestInternalDomains:
             tenant=tenant, domain="mw-feed.example", is_primary=True
         )
 
-        middleware = InternalDomainsMiddleware(
+        middleware = InternalRoutesMiddleware(
             lambda _request: HttpResponse(status=500)
         )
         factory = RequestFactory()

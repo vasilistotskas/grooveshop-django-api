@@ -26,15 +26,14 @@ HIGH_BYTE = "\xff"
 CART_ID = "521b14f2-da94-48eb-9426-9cfa922606f8"
 
 
-@override_settings(AGENT_GATEWAY_INTERNAL_SECRET="s3cret")
 def test_internal_caller_refuses_a_non_ascii_token():
-    assert is_internal_caller(HIGH_BYTE) is False
+    assert is_internal_caller(HIGH_BYTE, secret="s3cret") is False
 
 
-@override_settings(AGENT_GATEWAY_INTERNAL_SECRET="s3cret")
 def test_internal_caller_still_accepts_the_real_secret():
-    assert is_internal_caller("s3cret") is True
-    assert is_internal_caller("wrong") is False
+    assert is_internal_caller("s3cret", secret="s3cret") is True
+    assert is_internal_caller("wrong", secret="s3cret") is False
+    assert is_internal_caller("s3cret", secret="") is False
 
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET="s3cret")

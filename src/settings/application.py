@@ -55,6 +55,7 @@ SHARED_APPS = [
     # control plane, and never cleaned. tenant/migrations/0039 drops the
     # ones an earlier TENANT_APPS entry created.
     "scheduler",
+    "releases",
     "django_celery_results",
     # Platform-wide Setting table. Also in TENANT_APPS so per-tenant
     # settings can override.
@@ -209,10 +210,10 @@ MIDDLEWARE = [
     # ContextVar is reset on the way out.
     "core.middleware.correlation_id.CorrelationIdMiddleware",
     "core.middleware.access_log.AccessLogMiddleware",
-    # Internal-token-gated domains feed for cluster-internal services
-    # dialing backend-service directly (no resolvable tenant Host) —
-    # must answer BEFORE tenant resolution.
-    "tenant.internal.InternalDomainsMiddleware",
+    # Internal-token-gated routes for cluster-internal services dialing
+    # backend-service directly (no resolvable tenant Host) — must answer
+    # BEFORE tenant resolution.
+    "tenant.internal.InternalRoutesMiddleware",
     # django-tenants' host routing, plus the staff connect host.
     "tenant.middleware.PlatformTenantMainMiddleware",
     # Immediately after tenant resolution and before anything that

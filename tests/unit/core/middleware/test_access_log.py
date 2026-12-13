@@ -122,7 +122,7 @@ class TestOneLinePerRequest:
     def test_a_request_a_middleware_answers_is_named_by_its_route(
         self, client, access_lines
     ):
-        """``InternalDomainsMiddleware`` serves the feed before any view
+        """``InternalRoutesMiddleware`` serves the feed before any view
         runs, so ``resolver_match`` is empty; the line still names the
         route, never ``unmatched``."""
         response = client.get(

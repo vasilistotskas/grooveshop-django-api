@@ -1,0 +1,111 @@
+# Canonical en -> el terminology for What's New entries, the page editor and the
+# admin guide (storefront #632; owner decisions 2026-12-12 and 2026-12-13).
+# A term with no natural, established Greek word stays English; a term with one
+# keeps it. The entry check (scripts/whats_new_check.py) enforces that every
+# entry whose English text uses a term here uses its Greek form in the Greek text.
+
+# Stay English in the Greek interface.
+- en: Page Builder
+  el: Page Builder
+  note: Stays English (owner).
+- en: Alert
+  el: Alert
+  note: Stays English (owner).
+- en: Badge
+  el: Badge
+  note: Stays English (owner). Trust badges stay Greek («Σήματα εμπιστοσύνης»).
+- en: Call to action
+  el: Call to action
+  note: Stays English (owner).
+- en: Blog
+  el: Blog
+  note: Stays English (owner), e.g. «Άρθρα Blog», «Κατηγορίες Blog».
+- en: Feedback
+  el: Feedback
+  note: Stays English (owner); «Σχόλια» are blog comments.
+- en: Loyalty
+  el: Loyalty
+  note: Stays English (owner).
+- en: Slider
+  el: Slider
+  note: Stays English (owner).
+- en: Banner
+  el: Banner
+  note: Stays English.
+- en: Newsletter
+  el: Newsletter
+  note: Stays English.
+- en: Marketing
+  el: Marketing
+  note: Stays English.
+- en: Voucher
+  el: Voucher
+  note: Stays English.
+
+# Natural Greek.
+- en: Avatar
+  el: Εικόνα προφίλ
+  note: Owner.
+- en: Brand guide
+  el: Οδηγός επωνυμίας
+  note: Owner; the editor's brand voice panel uses the same name.
+- en: Carousel
+  el: Καρουζέλ
+- en: Slide
+  el: Διαφάνεια
+- en: Eyebrow
+  el: Υπέρτιτλος
+- en: FAQ
+  el: Συχνές ερωτήσεις
+- en: Pull quote
+  el: Απόσπασμα
+- en: Shopping promises
+  el: Υποσχέσεις αγοράς
+- en: Section
+  el: Ενότητα
+- en: Element
+  el: Στοιχείο
+- en: Header
+  el: Κεφαλίδα
+- en: Footer
+  el: Υποσέλιδο
+- en: Page outline
+  el: Δομή σελίδας
+- en: Panel
+  el: Πάνελ
+- en: Preview
+  el: Προεπισκόπηση
+- en: Image library
+  el: Βιβλιοθήκη εικόνων
+- en: Alt text
+  el: Εναλλακτικό κείμενο
+- en: Theme
+  el: Θέμα
+- en: Assistant
+  el: Βοηθός
+- en: Draft
+  el: Πρόχειρο
+- en: Version history
+  el: Ιστορικό εκδόσεων
+- en: Template
+  el: Πρότυπο
+- en: View only
+  el: Μόνο προβολή
+- en: Dashboard
+  el: Πίνακας ελέγχου
+- en: Command palette
+  el: Παλέτα εντολών
+- en: Brands
+  el: Μάρκες
+- en: Checkout
+  el: Ολοκλήρωση αγοράς
+- en: Publish
+  el: Δημοσίευση
+- en: Scheduled publishes
+  el: Προγραμματισμένες δημοσιεύσεις
+- en: Undo
+  el: Αναίρεση
+- en: Cancel
+  el: Ακύρωση
+- en: Duplicate
+  el: Αντιγραφή

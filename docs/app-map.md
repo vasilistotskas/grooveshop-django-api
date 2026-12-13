@@ -145,6 +145,17 @@ The periodic schedule's state. `CELERY_BEAT_SCHEDULE` in
 (`src/scheduler/beat.py`) reads the settings and deletes any row they do
 not declare. Read `docs/scheduler.md`.
 
+### `releases/`
+
+Live release metadata (`Release`) and bilingual What's New entries
+(`WhatsNewEntry`, parler-translated) stored in the `public` schema. Entry
+points: `src/releases/schema.py` (JSON Schema generator and `whats_new_schema`
+management command writing `whats-new/entry.schema.json`),
+`src/releases/sync.py` (`PUT /api/v1/internal/releases/sync`, served before
+tenant resolution by `tenant.internal.InternalRoutesMiddleware`), and
+`src/releases/visibility.py` (`visible_entries`, `unread_count`). Read
+`docs/whats-new.md`.
+
 ### `country/`, `region/`
 
 `Country` and `Region`: reference rows shared by every store, seeded from

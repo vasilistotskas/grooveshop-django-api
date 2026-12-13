@@ -4,6 +4,7 @@ from agent.actions.views import (
     StaffAgentActionReadView,
     StaffAgentActionRunView,
     StaffAgentActionsView,
+    StaffAgentProposalView,
 )
 from agent.staff_views import (
     StaffAgentCustomersView,
@@ -95,5 +96,10 @@ urlpatterns = [
         "agent/staff/actions/<str:name>",
         StaffAgentActionRunView.as_view(),
         name="agent-staff-action-run",
+    ),
+    path(
+        "agent/staff/proposals/<uuid:pk>",
+        StaffAgentProposalView.as_view(),
+        name="agent-staff-proposal",
     ),
 ]

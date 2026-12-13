@@ -142,7 +142,7 @@ class CatalogueTests(BlogActionTestCase):
         def holds(user: Any, permission: str) -> bool:
             return permission != "blog.add_blogpost"
 
-        with mock.patch("agent.actions.views.role_has_permission", holds):
+        with mock.patch("agent.actions.registry.role_has_permission", holds):
             self.assertEqual(self._catalogue(), [LIST, GET, UPDATE])
             response = self._run(CREATE, {"translations": TEXTS})
 
@@ -155,7 +155,7 @@ class CatalogueTests(BlogActionTestCase):
             return permission != "blog.change_blogpost"
 
         post = self._draft()
-        with mock.patch("agent.actions.views.role_has_permission", holds):
+        with mock.patch("agent.actions.registry.role_has_permission", holds):
             self.assertEqual(self._catalogue(), [LIST, GET, CREATE])
             response = self._run(
                 UPDATE,

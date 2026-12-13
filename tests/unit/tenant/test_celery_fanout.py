@@ -296,6 +296,14 @@ class TestFanoutTaskWrappers:
         )
 
     @pytest.mark.django_db
+    def test_fanout_expire_agent_proposals(self):
+
+        with patch("tenant.tasks.run_for_all_tenants") as run:
+            tenant_tasks.fanout_expire_agent_proposals()
+
+        run.assert_called_once_with("agent.tasks.expire_agent_proposals")
+
+    @pytest.mark.django_db
     def test_fanout_send_checkout_abandonment_emails(self):
 
         with patch("tenant.tasks.run_for_all_tenants") as run:

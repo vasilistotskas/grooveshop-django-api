@@ -8,6 +8,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from agent.enum import ChangeState, Tier
+from core.api.url_field import WebURLField
 
 
 class StaffActionSerializer(serializers.Serializer):
@@ -60,4 +61,41 @@ class StaffActionReadResultSerializer(serializers.Serializer):
     action = serializers.CharField()
     result = serializers.DictField(
         help_text="What the read found, in the shape its action describes."
+    )
+
+
+class StaffActionProposalSerializer(serializers.Serializer):
+    """The answer to a tier B or C action: nothing changed yet."""
+
+    action = serializers.CharField()
+    tier = serializers.ChoiceField(choices=Tier.choices)
+    state = serializers.ChoiceField(choices=ChangeState.choices)
+    change = serializers.UUIDField(help_text="The proposal's id.")
+    expires_at = serializers.DateTimeField(
+        help_text="After this the proposal can no longer be decided."
+    )
+    admin_url = WebURLField(
+        help_text="The page in the store's admin where the person decides it, "
+        "after signing in as usual."
+    )
+
+
+class StaffProposalSerializer(serializers.Serializer):
+    """How a proposal stands, for the AI app that made it."""
+
+    action = serializers.CharField()
+    tier = serializers.ChoiceField(choices=Tier.choices)
+    state = serializers.ChoiceField(choices=ChangeState.choices)
+    change = serializers.UUIDField(help_text="The proposal's id.")
+    expires_at = serializers.DateTimeField(
+        allow_null=True,
+        help_text="After this a waiting proposal can no longer be decided.",
+    )
+    decided_at = serializers.DateTimeField(
+        allow_null=True,
+        help_text="When the person decided it, or when it expired.",
+    )
+    admin_url = WebURLField(
+        help_text="The page in the store's admin where the person decides "
+        "it, after signing in as usual."
     )

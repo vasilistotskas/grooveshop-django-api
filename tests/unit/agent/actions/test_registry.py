@@ -30,10 +30,16 @@ from tests.utils.agent_actions import (
     TEST_SCOPE,
     SetAlertLevelInputSerializer,
     SetAlertLevelOutputSerializer,
+    alert_level_now,
     declared,
     set_alert_level,
     with_test_scope,
 )
+
+
+class AlertLineSerializer(serializers.Serializer):
+    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
+    level = serializers.IntegerField(min_value=0)
 
 
 @pytest.fixture(autouse=True)
@@ -89,6 +95,10 @@ class TestDeclaration:
 
         Registry([declared(input_serializer=Many, audit_fields=("products",))])
 
+    @pytest.mark.parametrize("tier", [Tier.B, Tier.C])
+    def test_a_proposed_tier_with_a_current_state_is_accepted(self, tier):
+        Registry([declared(tier=tier, current_state=alert_level_now)])
+
     def test_a_known_store_feature_is_accepted(self):
         Registry([declared(features=("newsletter",))])
 
@@ -123,8 +133,12 @@ class TestRefusals:
         )
 
     def test_a_tier_above_the_scope_ceiling(self):
+        STAFF_WRITE_SCOPES[TEST_SCOPE] = WriteScope(
+            frozenset({"product", "texts"}), Tier.A
+        )
+
         assert "above the ceiling of 'admin:test:write' (A)" in _refused(
-            declared(tier=Tier.B)
+            declared(tier=Tier.B, current_state=alert_level_now)
         )
 
     def test_an_unknown_scope(self):
@@ -138,16 +152,38 @@ class TestRefusals:
         )
 
     @pytest.mark.parametrize("tier", [Tier.B, Tier.C])
-    def test_a_tier_that_needs_a_proposal(self, tier):
-        """Even under a scope whose ceiling would allow it."""
-        STAFF_WRITE_SCOPES[TEST_SCOPE] = WriteScope(
-            frozenset({"product", "texts"}), Tier.C
+    def test_a_proposed_tier_without_a_current_state(self, tier):
+        """It could never be told that what it overwrites has changed."""
+        assert "must declare current_state" in _refused(declared(tier=tier))
+
+    def test_a_tier_a_action_with_a_current_state(self):
+        """It applies at once, so there is nothing to compare."""
+        assert "has no state to compare" in _refused(
+            declared(current_state=alert_level_now)
         )
 
-        message = _refused(declared(tier=tier))
+    def test_a_proposed_input_field_that_is_write_only(self):
+        """A proposal keeps what the serializer represents of the input,
+        which leaves a write-only field out."""
 
-        assert "needs proposals (django#987)" in message
-        assert "ceiling" not in message
+        class Secretive(SetAlertLevelInputSerializer):
+            pin = serializers.CharField(write_only=True)
+
+        message = _refused(
+            declared(
+                tier=Tier.B,
+                current_state=alert_level_now,
+                input_serializer=Secretive,
+            )
+        )
+
+        assert "input field 'pin' is write-only" in message
+
+    def test_a_write_only_field_is_fine_on_a_tier_a_action(self):
+        class Secretive(SetAlertLevelInputSerializer):
+            pin = serializers.CharField(write_only=True)
+
+        Registry([declared(input_serializer=Secretive)])
 
     def test_an_unknown_store_feature(self):
         assert "'blogs' is not a store feature" in _refused(
@@ -200,7 +236,135 @@ class TestRefusals:
         message = _refused(declared(permission="", tier=Tier.B))
 
         assert "app_label.codename" in message
-        assert "django#987" in message
+        assert "current_state" in message
+
+
+def _proposed(input_serializer: type[serializers.Serializer]) -> Action:
+    """A tier B action taking *input_serializer*."""
+    return declared(
+        tier=Tier.B,
+        current_state=alert_level_now,
+        input_serializer=input_serializer,
+    )
+
+
+class TestProposedInput:
+    """A tier B or C action's input waits in the store until a person
+    decides it, then is applied: what it stores is bounded and names its
+    objects by primary key, at any depth."""
+
+    def test_bounded_input_with_primary_keys_is_accepted(self):
+        class Bounded(SetAlertLevelInputSerializer):
+            tags = serializers.ListField(
+                child=serializers.CharField(max_length=20), max_length=5
+            )
+            lines = serializers.ListSerializer(
+                child=AlertLineSerializer(), max_length=5
+            )
+            products = serializers.PrimaryKeyRelatedField(
+                many=True, queryset=Product.objects.all()
+            )
+
+        Registry([_proposed(Bounded)])
+
+    def test_text_without_a_max_length(self):
+        class Unbounded(SetAlertLevelInputSerializer):
+            reply = serializers.CharField()
+
+        assert "input field 'reply' has no max_length" in _refused(
+            _proposed(Unbounded)
+        )
+
+    def test_a_list_without_a_max_length(self):
+        class Unbounded(SetAlertLevelInputSerializer):
+            tags = serializers.ListField(
+                child=serializers.CharField(max_length=20)
+            )
+
+        assert "input field 'tags' has no max_length" in _refused(
+            _proposed(Unbounded)
+        )
+
+    def test_unbounded_text_inside_a_list(self):
+        class Unbounded(SetAlertLevelInputSerializer):
+            tags = serializers.ListField(
+                child=serializers.CharField(), max_length=5
+            )
+
+        assert "input field 'tags[]' has no max_length" in _refused(
+            _proposed(Unbounded)
+        )
+
+    def test_a_list_of_nested_inputs_without_a_max_length(self):
+        class Unbounded(SetAlertLevelInputSerializer):
+            lines = serializers.ListSerializer(child=AlertLineSerializer())
+
+        assert "input field 'lines' has no max_length" in _refused(
+            _proposed(Unbounded)
+        )
+
+    def test_unbounded_text_in_a_nested_input(self):
+        class Window(serializers.Serializer):
+            note = serializers.CharField()
+
+        class Unbounded(SetAlertLevelInputSerializer):
+            window = Window()
+
+        assert "input field 'window.note' has no max_length" in _refused(
+            _proposed(Unbounded)
+        )
+
+    @pytest.mark.parametrize(
+        "field", [serializers.DictField, serializers.JSONField]
+    )
+    def test_a_mapping(self, field):
+        class Unbounded(SetAlertLevelInputSerializer):
+            extra = field()
+
+        assert "input field 'extra' takes a mapping of any size" in _refused(
+            _proposed(Unbounded)
+        )
+
+    def test_a_relation_found_by_slug(self):
+        class BySlug(SetAlertLevelInputSerializer):
+            product = serializers.SlugRelatedField(
+                slug_field="sku", queryset=Product.objects.all()
+            )
+
+        assert (
+            "input field 'product' finds its object by something other than "
+            "its primary key"
+        ) in _refused(_proposed(BySlug))
+
+    def test_a_relation_found_by_url(self):
+        class ByUrl(SetAlertLevelInputSerializer):
+            product = serializers.HyperlinkedRelatedField(
+                view_name="product-detail", queryset=Product.objects.all()
+            )
+
+        assert "'product' finds its object by something other" in _refused(
+            _proposed(ByUrl)
+        )
+
+    def test_many_relations_found_by_slug(self):
+        class BySlug(SetAlertLevelInputSerializer):
+            products = serializers.SlugRelatedField(
+                many=True, slug_field="sku", queryset=Product.objects.all()
+            )
+
+        assert "'products[]' finds its object by something other" in _refused(
+            _proposed(BySlug)
+        )
+
+    def test_a_tier_a_action_applies_at_once_and_stores_nothing(self):
+        class Free(SetAlertLevelInputSerializer):
+            reply = serializers.CharField()
+            extra = serializers.JSONField()
+            by_sku = serializers.SlugRelatedField(
+                slug_field="sku", queryset=Product.objects.all()
+            )
+
+        Registry([declared(input_serializer=Free)])
 
 
 def _read(**changes):
@@ -248,7 +412,7 @@ class TestReads:
         )
 
     def test_a_read_is_never_above_tier_a(self):
-        """So it can never reach the proposal branch (django#987)."""
+        """So it is never proposed (``agent.actions.proposals``)."""
         assert "a read is tier A" in _refused(_read(tier=Tier.B))
 
     @pytest.mark.parametrize(
@@ -259,6 +423,11 @@ class TestReads:
 
     def test_a_read_records_no_ids(self):
         assert "no audit fields" in _refused(_read(audit_fields=("product",)))
+
+    def test_a_read_declares_no_current_state(self):
+        assert "has no current_state" in _refused(
+            _read(current_state=alert_level_now)
+        )
 
     def test_a_read_still_needs_a_known_feature_and_a_tool_name(self):
         message = _refused(_read(features=("blogs",), name="Read"))

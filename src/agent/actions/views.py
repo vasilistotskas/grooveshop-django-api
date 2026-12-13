@@ -5,51 +5,62 @@ The agent gateway lists the catalogue and offers each action as an MCP
 tool on ``/mcp/admin``, then posts a call's arguments to the action. Each
 action needs its scope granted on the consent page, the scope's
 permission and the action's own permission on the person's role, all
-read on every call. Read ``docs/agent-actions.md``.
+read on every call. A tier B or C action is proposed, not run: the person
+confirms it in their own signed-in admin, on the page of the change, and
+the AI app reads how it ended (``StaffAgentProposalView``). A read runs
+on its own route (``StaffAgentActionReadView``) and is never proposed.
+Both routes check an action the same way (``_checked_action``). Read
+``docs/agent-actions.md``.
 """
 
 from __future__ import annotations
 
+from uuid import UUID
+
+from django import urls
 from django.utils.translation import gettext_lazy as _
 from djangorestframework_camel_case.parser import CamelCaseJSONParser
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from agent.actions import proposals
 from agent.actions.areas import REGISTRY
-from agent.actions.registry import Action
+from agent.actions.registry import UNKNOWN_ACTION, Action, role_allows
 from agent.actions.run import run_action
 from agent.actions.serializers import (
     StaffActionCatalogueSerializer,
+    StaffActionProposalSerializer,
     StaffActionReadResultSerializer,
     StaffActionResultSerializer,
+    StaffProposalSerializer,
 )
-from agent.staff import role_has_permission, role_permission_holds
+from agent.enum import Tier
+from agent.models import AgentChange
 from agent.staff_auth import granted_scopes
 from agent.staff_views import StaffAgentAPIView
 from agent.throttles import StaffAgentThrottle, StaffAgentWriteThrottle
 from core.api.serializers import ErrorResponseSerializer
+from core.utils.tenant_urls import get_tenant_api_base_url
 from tenant import features
 from tenant.permissions import IsStaffAiAccessEnabled
+from tenant.staff_actors import agent_client_id, staff_id
 
 _TAGS = ["Agent staff"]
 
-UNKNOWN_ACTION = "unknown_action"
 SCOPE_NOT_GRANTED = "scope_not_granted"
+UNKNOWN_PROPOSAL = "unknown_proposal"
 
 
-def _features_on(action: Action) -> bool:
-    return all(features.feature_on(name) for name in action.features)
-
-
-def _role_allows(user, action: Action) -> bool:
-    """The role holds the scope's permission and the action's own."""
-    return role_permission_holds(user, action.scope) and role_has_permission(
-        user, action.permission
+def _admin_url(change: AgentChange) -> str:
+    """Where a person approves the proposal, in the store's admin."""
+    return get_tenant_api_base_url() + urls.reverse(
+        "admin:agent_agentchange_change", args=[change.pk]
     )
 
 
@@ -82,7 +93,7 @@ def _checked_action(
             ),
             code=SCOPE_NOT_GRANTED,
         )
-    if not _role_allows(request.user, action):
+    if not role_allows(request.user, action):
         raise PermissionDenied(
             _("Your role in this store does not allow this action.")
         )
@@ -115,8 +126,8 @@ class StaffAgentActionsView(StaffAgentAPIView):
             action.name
             for action in REGISTRY
             if action.scope in granted
-            and _features_on(action)
-            and _role_allows(request.user, action)
+            and proposals.features_on(action)
+            and role_allows(request.user, action)
         }
         return Response(
             StaffActionCatalogueSerializer(
@@ -135,13 +146,15 @@ class StaffAgentActionsView(StaffAgentAPIView):
 class StaffAgentActionRunView(StaffAgentAPIView):
     """Run one action with the AI app's arguments.
 
-    In order: an unknown action is 404 ``unknown_action``; a store
-    feature the action needs that is off is the feature's 404; a scope not
-    granted on the consent page is 403 ``scope_not_granted`` (the person
-    connects again and grants it); a role without the scope's or the
-    action's permission is 403 ``permission_denied``; an input the
-    action refuses is 400 with ``fields``. A tier A action then applies
-    and answers 200 with its result and the record of the change.
+    In order: the refusals of ``_checked_action`` (a read is 404
+    ``unknown_action`` here); an input the action refuses is 400 with
+    ``fields``. A tier A action then applies and answers 200 with its
+    result and the record of the change. A tier B or C action is only
+    proposed: 202 with the proposal and ``adminUrl``, where the person
+    approves it in their own signed-in admin (``StaffAgentProposalView``
+    reads how it ended), or 409 ``too_many_proposals`` while the app
+    already has ``STAFF_AGENT_WAITING_PROPOSALS_LIMIT`` waiting for its
+    person in this store.
     """
 
     permission_classes = [IsStaffAiAccessEnabled, IsAuthenticated]
@@ -154,20 +167,39 @@ class StaffAgentActionRunView(StaffAgentAPIView):
         request=OpenApiTypes.OBJECT,
         responses={
             200: StaffActionResultSerializer,
+            202: StaffActionProposalSerializer,
             400: ErrorResponseSerializer,
             401: ErrorResponseSerializer,
             403: ErrorResponseSerializer,
             404: ErrorResponseSerializer,
+            409: ErrorResponseSerializer,
         },
         summary="Run an action (store-admin agent surface)",
         description="The body is the action's arguments, as its "
-        "inputSchema in the catalogue describes them.",
+        "inputSchema in the catalogue describes them. A proposed action "
+        "is refused with 409 too_many_proposals while the AI app already "
+        "has as many proposals waiting for its person as it may.",
         tags=_TAGS,
     )
     def post(self, request: Request, name: str) -> Response:
         action = _checked_action(request, self, name, read_only=False)
         serializer = action.input_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if action.tier != Tier.A:
+            change = proposals.propose(request.user, action, serializer)
+            return Response(
+                StaffActionProposalSerializer(
+                    {
+                        "action": action.name,
+                        "tier": action.tier,
+                        "state": change.state,
+                        "change": change.pk,
+                        "expires_at": change.expires_at,
+                        "admin_url": _admin_url(change),
+                    }
+                ).data,
+                status=status.HTTP_202_ACCEPTED,
+            )
         change, target = run_action(
             request.user, action, serializer.validated_data
         )
@@ -226,6 +258,54 @@ class StaffAgentActionReadView(StaffAgentAPIView):
                 {
                     "action": action.name,
                     "result": action.output_serializer(found).data,
+                }
+            ).data
+        )
+
+
+class StaffAgentProposalView(StaffAgentAPIView):
+    """How a proposal stands: waiting, applied, declined or expired.
+
+    Read-only. Only the staff member whose AI app made the proposal,
+    through that same app, finds it (404 ``unknown_proposal`` for any
+    other, and in any other store). A waiting proposal past its time is
+    reported expired. The AI app cannot decide it: the person does, in
+    their own signed-in admin, at ``adminUrl``.
+    """
+
+    permission_classes = [IsStaffAiAccessEnabled, IsAuthenticated]
+
+    @extend_schema(
+        operation_id="getAgentStaffProposal",
+        responses={
+            200: StaffProposalSerializer,
+            401: ErrorResponseSerializer,
+            403: ErrorResponseSerializer,
+            404: ErrorResponseSerializer,
+        },
+        summary="How a proposed change stands (store-admin agent surface)",
+        tags=_TAGS,
+    )
+    def get(self, request: Request, pk: UUID) -> Response:
+        change = AgentChange.objects.filter(
+            pk=pk,
+            staff_id=staff_id(request.user),
+            agent_client_id=agent_client_id(request.user),
+        ).first()
+        if change is None:
+            raise NotFound(
+                _("There is no such proposal."), code=UNKNOWN_PROPOSAL
+            )
+        return Response(
+            StaffProposalSerializer(
+                {
+                    "action": change.action,
+                    "tier": change.tier,
+                    "state": proposals.effective_state(change),
+                    "change": change.pk,
+                    "expires_at": change.expires_at,
+                    "decided_at": change.decided_at,
+                    "admin_url": _admin_url(change),
                 }
             ).data
         )

@@ -26,6 +26,32 @@ DOMAIN = "staff-agent.example"
 RESOURCE = f"https://{DOMAIN}/mcp/admin"
 
 
+def issue_token(
+    client: Client,
+    user,
+    scopes: list[str],
+    *,
+    resources=(RESOURCE,),
+    token_type=Token.Type.ACCESS_TOKEN,
+    expires_in: int = 3600,
+) -> tuple[Token, str]:
+    """A token the platform's issuer gave *client* for *user*, and its
+    value, which exists nowhere else."""
+    raw = secrets.token_urlsafe(32)
+    token = Token(
+        type=token_type,
+        client=client,
+        user=user,
+        expires_at=timezone.now() + timedelta(seconds=expires_in),
+    )
+    token.set_value(raw)
+    token.set_scopes(scopes)
+    if resources:
+        token.set_resources(list(resources))
+    token.save()
+    return token, raw
+
+
 class StaffAgentTestCase(APITestCase):
     """A store with its AI-app switch on, a second store, a staff OAuth
     client, and helpers for a team member and their AI app's token.
@@ -95,20 +121,14 @@ class StaffAgentTestCase(APITestCase):
         token_type=Token.Type.ACCESS_TOKEN,
         expires_in: int = 3600,
     ) -> Token:
-        raw = secrets.token_urlsafe(32)
-        token = Token(
-            type=token_type,
-            client=self.oidc_client,
-            user=user,
-            expires_at=timezone.now() + timedelta(seconds=expires_in),
+        token, raw = issue_token(
+            self.oidc_client,
+            user,
+            list(STAFF_SCOPE_PERMISSIONS) if scopes is None else scopes,
+            resources=resources,
+            token_type=token_type,
+            expires_in=expires_in,
         )
-        token.set_value(raw)
-        token.set_scopes(
-            list(STAFF_SCOPE_PERMISSIONS) if scopes is None else scopes
-        )
-        if resources:
-            token.set_resources(list(resources))
-        token.save()
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
         return token
 

@@ -7,6 +7,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from agent import outbox
+from agent.actions import proposals
 from agent.models import AgentChange, AgentOrderEvent, AgentOrderEventStatus
 from core import celery_app, store_settings
 from core.monitored_task import MonitoredTask
@@ -102,3 +103,24 @@ def purge_expired_agent_changes() -> dict[str, int]:
             "Purged %s AI app changes older than %s days", deleted, days
         )
     return {"deleted": deleted}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    autoretry_for=TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+    max_retries=3,
+)
+def expire_agent_proposals() -> dict[str, int]:
+    """Mark this store's waiting proposals past their time expired, so the
+    list of AI changes shows what can still be confirmed. A proposal is
+    refused after its time whether this has run or not
+    (``agent.actions.proposals.apply``).
+
+    Runs per tenant through ``tenant.tasks.fanout_expire_agent_proposals``.
+    """
+    expired = proposals.expire_due()
+    if expired:
+        logger.info("Expired %s AI app proposals", expired)
+    return {"expired": expired}

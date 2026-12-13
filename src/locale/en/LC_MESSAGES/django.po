@@ -897,6 +897,9 @@ msgstr "A password was set on your account"
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "A payment for this order was received and is being confirmed. Do not pay again."
 
+msgid "A person decides this in the store admin, not an AI app."
+msgstr "A person decides this in the store admin, not an AI app."
+
 msgid "A pickup-point order is delivered to its point's address, which can't be changed."
 msgstr "A pickup-point order is delivered to its point's address, which can't be changed."
 
@@ -1347,6 +1350,9 @@ msgstr "AI"
 msgid "AI API Key"
 msgstr "AI API Key"
 
+msgid "AI Changes"
+msgstr "AI Changes"
+
 msgid "AI Model"
 msgstr "AI Model"
 
@@ -1566,8 +1572,8 @@ msgstr "Actor"
 msgid "Actor email"
 msgstr "Actor email"
 
-msgid "Add and edit products, categories and tags; a change customers would see waits for your confirmation"
-msgstr "Add and edit products, categories and tags; a change customers would see waits for your confirmation"
+msgid "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
+msgstr "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
 
 msgid "Add synonyms, products or content for these."
 msgstr "Add synonyms, products or content for these."
@@ -1689,6 +1695,9 @@ msgstr "Affordable (€20-€50)"
 
 msgid "After"
 msgstr "After"
+
+msgid "After this a waiting proposal can no longer be applied."
+msgstr "After this a waiting proposal can no longer be applied."
 
 msgid "Agent API"
 msgstr "Agent API"
@@ -1945,8 +1954,11 @@ msgstr "Approve selected reviews"
 msgid "Approve the review"
 msgstr "Approve the review"
 
-msgid "Approve, hide and answer product reviews, each after your confirmation"
-msgstr "Approve, hide and answer product reviews, each after your confirmation"
+msgid "Approve this change"
+msgstr "Approve this change"
+
+msgid "Approve, hide and answer product reviews, each after you confirm it in the store admin"
+msgstr "Approve, hide and answer product reviews, each after you confirm it in the store admin"
 
 msgid "Approved"
 msgstr "Approved"
@@ -3212,8 +3224,8 @@ msgstr "Change Type"
 msgid "Change a blog post draft"
 msgstr "Change a blog post draft"
 
-msgid "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
-msgstr "Change an order's status and add its tracking, each after your confirmation (the customer is emailed)"
+msgid "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
+msgstr "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 
 msgid "Change in quantity (positive for increment, negative for decrement)"
 msgstr "Change in quantity (positive for increment, negative for decrement)"
@@ -3970,8 +3982,8 @@ msgstr "Create a new cart item. Requires authentication. For guest users, includ
 msgid "Create an account"
 msgstr "Create an account"
 
-msgid "Create and edit promotions; switching one on waits for your confirmation"
-msgstr "Create and edit promotions; switching one on waits for your confirmation"
+msgid "Create and edit promotions; switching one on waits until you confirm it in the store admin"
+msgstr "Create and edit promotions; switching one on waits until you confirm it in the store admin"
 
 msgid "Create cart"
 msgstr "Create cart"
@@ -4305,6 +4317,12 @@ msgstr "Decided by"
 msgid "Decisions"
 msgstr "Decisions"
 
+msgid "Decline"
+msgstr "Decline"
+
+msgid "Decline this change"
+msgstr "Decline this change"
+
 msgid "Declined"
 msgstr "Declined"
 
@@ -4514,6 +4532,9 @@ msgstr "Did you forget something? — {site_name}"
 
 msgid "Did you not ask for it? Do not give the code to anyone and change your password: someone may be signed in to your account."
 msgstr "Did you not ask for it? Do not give the code to anyone and change your password: someone may be signed in to your account."
+
+msgid "Digest of the state the proposal would change, taken when it was made. Applying is refused once the state is another."
+msgstr "Digest of the state the proposal would change, taken when it was made. Applying is refused once the state is another."
 
 msgid "Digits a local number is written with but that are not part of the E.164 number (e.g. Germany's leading '0'). Null when the country has none — most don't."
 msgstr "Digits a local number is written with but that are not part of the E.164 number (e.g. Germany's leading '0'). Null when the country has none — most don't."
@@ -5225,6 +5246,9 @@ msgstr "Excluded Products"
 msgid "Executed at"
 msgstr "Executed at"
 
+msgid "Expected state"
+msgstr "Expected state"
+
 msgid "Expense"
 msgstr "Expense"
 
@@ -5433,6 +5457,9 @@ msgstr "Fees"
 
 msgid "Fetches every active locker from BOX NOW and updates the list: new ones are added and removed ones are deactivated."
 msgstr "Fetches every active locker from BOX NOW and updates the list: new ones are added and removed ones are deactivated."
+
+msgid "Field"
+msgstr "Field"
 
 msgid "Fifth Floor"
 msgstr "Fifth Floor"
@@ -7734,6 +7761,9 @@ msgstr "Id of the platform staff member the AI app acted for (public schema, not
 msgid "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
 msgstr "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
 
+msgid "Id of the platform staff member who applied or declined the proposal."
+msgstr "Id of the platform staff member who applied or declined the proposal."
+
 msgid "Id of the platform staff member who last saved the draft (public schema, not a store user)."
 msgstr "Id of the platform staff member who last saved the draft (public schema, not a store user)."
 
@@ -8845,6 +8875,9 @@ msgstr "Mailpit"
 msgid "Main Image"
 msgstr "Main Image"
 
+msgid "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
+msgstr "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
+
 msgid "Manage your email preferences"
 msgstr "Manage your email preferences"
 
@@ -9820,6 +9853,9 @@ msgstr "Nothing has been sent yet."
 msgid "Nothing has changed since the last release."
 msgstr "Nothing has changed since the last release."
 
+msgid "Nothing is changed. The AI app has to ask again if it should be made."
+msgstr "Nothing is changed. The AI app has to ask again if it should be made."
+
 msgid "Nothing retained"
 msgstr "Nothing retained"
 
@@ -9860,6 +9896,9 @@ msgstr "Notifications"
 
 msgid "Notified at"
 msgstr "Notified at"
+
+msgid "Now"
+msgstr "Now"
 
 msgid "Null until the enquiry that claims this upload is submitted."
 msgstr "Null until the enquiry that claims this upload is submitted."
@@ -11875,6 +11914,12 @@ msgstr "Promotions Enabled"
 
 msgid "Proof of delivery"
 msgstr "Proof of delivery"
+
+msgid "Proposed"
+msgstr "Proposed"
+
+msgid "Proposed input"
+msgstr "Proposed input"
 
 msgid "Protected"
 msgstr "Protected"
@@ -14405,6 +14450,9 @@ msgstr "Store staff"
 msgid "Store suspended"
 msgstr "Store suspended"
 
+msgid "Store user"
+msgstr "Store user"
+
 msgid "Store vertical"
 msgstr "Store vertical"
 
@@ -15063,6 +15111,9 @@ msgstr "The ACS voucher was cancelled."
 msgid "The AI API key must contain only printable ASCII characters with no spaces."
 msgstr "The AI API key must contain only printable ASCII characters with no spaces."
 
+msgid "The AI app that asked for this is no longer connected to this store."
+msgstr "The AI app that asked for this is no longer connected to this store."
+
 msgid "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 msgstr "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 
@@ -15167,6 +15218,16 @@ msgstr "The category a listing page is about, which scopes the effective_price s
 
 msgid "The category's icon, one of the page builder's icons."
 msgstr "The category's icon, one of the page builder's icons."
+
+msgid "The change was declined."
+msgstr "The change was declined."
+
+msgid "The change was made."
+msgstr "The change was made."
+
+#, python-format
+msgid "The change was not made: %(reason)s"
+msgstr "The change was not made: %(reason)s"
 
 #, python-format
 msgid "The changes scheduled for %(scheduled_for)s did not go live. Nothing was published and your live pages are unchanged."
@@ -15473,8 +15534,8 @@ msgstr "The marketing emails this store sends, each with whether your account's 
 msgid "The model ID exactly as the chosen provider names it. Leave empty to disable AI features."
 msgstr "The model ID exactly as the chosen provider names it. Leave empty to disable AI features."
 
-msgid "The model of the object the change made or changed."
-msgstr "The model of the object the change made or changed."
+msgid "The model of the object the change made or changed. Empty until a proposal is applied."
+msgstr "The model of the object the change made or changed. Empty until a proposal is applied."
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "The money beyond the receipt and the goods short of it are acknowledged."
@@ -15859,6 +15920,9 @@ msgstr "The storefront's catalogue is not valid, so the change cannot be checked
 msgid "The stores on this platform, their plans and the health of background work."
 msgstr "The stores on this platform, their plans and the health of background work."
 
+msgid "The team member whose AI app asked for this can no longer make this change through it."
+msgstr "The team member whose AI app asked for this can no longer make this change through it."
+
 msgid "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 msgstr "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 
@@ -15981,6 +16045,9 @@ msgstr "There is no such image."
 msgid "There is no such preview link."
 msgstr "There is no such preview link."
 
+msgid "There is no such proposal."
+msgstr "There is no such proposal."
+
 msgid "There is no such release."
 msgstr "There is no such release."
 
@@ -16044,6 +16111,18 @@ msgstr "This attachment is withheld pending its scan result."
 
 msgid "This can't change once the order is placed: the shipping cost and VAT were priced for it."
 msgstr "This can't change once the order is placed: the shipping cost and VAT were priced for it."
+
+msgid "This change was already made."
+msgstr "This change was already made."
+
+msgid "This change was declined."
+msgstr "This change was declined."
+
+msgid "This change was not confirmed in time. Ask for it again."
+msgstr "This change was not confirmed in time. Ask for it again."
+
+msgid "This changed since it was proposed, so the change was not made. Ask for it again."
+msgstr "This changed since it was proposed, so the change was not made. Ask for it again."
 
 msgid "This confirmation is not a tax document. VAT is charged when the gift card is redeemed for goods."
 msgstr "This confirmation is not a tax document. VAT is charged when the gift card is redeemed for goods."
@@ -16470,6 +16549,9 @@ msgstr "Token hash"
 
 msgid "Tone is required for every language the store serves."
 msgstr "Tone is required for every language the store serves."
+
+msgid "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
+msgstr "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
 
 msgid "Too many failed sign-in attempts. Try again later."
 msgstr "Too many failed sign-in attempts. Try again later."
@@ -17668,6 +17750,9 @@ msgstr "What one unit costs the store, net of VAT. Copied onto each order line w
 msgid "What shoppers look for most."
 msgstr "What shoppers look for most."
 
+msgid "What the AI app asked for, kept while the proposal waits for a decision and cleared when it is decided."
+msgstr "What the AI app asked for, kept while the proposal waits for a decision and cleared when it is decided."
+
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 
@@ -17989,8 +18074,8 @@ msgstr "Working hours"
 msgid "Write a review"
 msgstr "Write a review"
 
-msgid "Write and edit blog posts; a change customers would see waits for your confirmation"
-msgstr "Write and edit blog posts; a change customers would see waits for your confirmation"
+msgid "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
+msgstr "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 
 msgid "Write what you checked at ACS."
 msgstr "Write what you checked at ACS."
@@ -19699,9 +19784,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Project Register"
 #~ msgstr "Project Register"
-
-#~ msgid "Props"
-#~ msgstr "Props"
 
 #~ msgid "Provider customer id to attach the payment to"
 #~ msgstr "Provider customer id to attach the payment to"

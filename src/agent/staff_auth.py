@@ -15,6 +15,7 @@ from allauth.idp.oidc.internal.oauthlib.utils import (
     extract_params,
     get_validator_context,
 )
+from allauth.idp.oidc.models import Token
 from django_tenants.utils import get_public_schema_name, schema_context
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from rest_framework.authentication import BaseAuthentication
@@ -88,11 +89,9 @@ class StaffAgentTokenAuthentication(BaseAuthentication):
             raise AuthenticationFailed("This token was issued to no app.")
         if resources != [store_staff_mcp_resource()]:
             raise AuthenticationFailed("Invalid target resource.")
-        if not (user.is_active and user.is_staff):
-            raise AuthenticationFailed("This account cannot use staff tools.")
-        setattr(user, PLATFORM_IDENTITY_ATTR, True)
-        if get_membership(user, get_current_tenant()) is None:
-            raise AuthenticationFailed("Not a member of this store's team.")
+        problem = store_staff_problem(user)
+        if problem is not None:
+            raise AuthenticationFailed(problem)
         setattr(user, AGENT_CLIENT_ATTR, app)
         setattr(user, AGENT_CLIENT_ID_ATTR, app_id)
         return user, access_token
@@ -118,6 +117,53 @@ class StaffAgentTokenScheme(OpenApiAuthenticationExtension):
                 "staff member, bound to this store's /mcp/admin."
             ),
         }
+
+
+def store_staff_problem(user: Any) -> str | None:
+    """Why *user*, read from the public schema, may not use the staff
+    tools of the store on the connection now, or None when they may.
+
+    Active, still ``is_staff`` (the platform's revocation flag) and on the
+    store's team: what a token's holder is held to on every call, and what
+    the person whose AI app proposed a change is held to again when it is
+    applied (``agent.actions.proposals``). Stamps *user* as a platform
+    identity, since it was read from the public schema, so the role
+    backend answers for it.
+    """
+    if not (user.is_active and user.is_staff):
+        return "This account cannot use staff tools."
+    setattr(user, PLATFORM_IDENTITY_ATTR, True)
+    if get_membership(user, get_current_tenant()) is None:
+        return "Not a member of this store's team."
+    return None
+
+
+def app_connected(user: Any, client_id: str | None) -> bool:
+    """Whether the AI app *client_id* is still connected to the store on
+    the connection for *user*: it holds a live access or refresh token
+    from them whose one resource is this store's staff MCP server, the
+    resource ``StaffAgentTokenAuthentication`` requires.
+
+    Live as allauth judges a token (``Token.is_valid``: not expired, its
+    holder active, issued before their last password change); a
+    disconnected app's tokens are deleted. Read in the public schema,
+    where the platform's issuer keeps them, in one query.
+    """
+    if client_id is None:
+        return False
+    resource = store_staff_mcp_resource()
+    with schema_context(get_public_schema_name()):
+        tokens = (
+            Token.objects.valid()
+            .filter(
+                user_id=user.pk,
+                client_id=client_id,
+                type__in=[Token.Type.ACCESS_TOKEN, Token.Type.REFRESH_TOKEN],
+                data__resources=[resource],
+            )
+            .select_related("user")
+        )
+        return any(token.is_valid() for token in tokens)
 
 
 def granted_scopes(request) -> set[str]:

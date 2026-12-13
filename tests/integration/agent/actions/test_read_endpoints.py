@@ -165,7 +165,7 @@ class ReadTests(ReadEndpointTestCase):
 
     def test_a_role_without_the_view_permission_is_refused(self) -> None:
         with mock.patch(
-            "agent.actions.views.role_has_permission", return_value=False
+            "agent.actions.registry.role_has_permission", return_value=False
         ):
             response = self._read()
 

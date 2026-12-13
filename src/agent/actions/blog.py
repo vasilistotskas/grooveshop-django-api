@@ -11,7 +11,7 @@ person publishes it in the admin. Publishing is never an action, so neither
 input has a way to set ``is_published`` or ``published_at``, and
 ``update_draft_post`` refuses a post that is published or scheduled
 (``post_is_published``): changing what shoppers read is tier B
-(``update_published_post``, with django#987).
+(``update_published_post``, proposed for a person to confirm, django#1039).
 
 A post's author is a tenant account (``BlogAuthor.user``) and an AI app acts
 for a platform identity, so a draft has none until a person sets it in the

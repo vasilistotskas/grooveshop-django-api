@@ -1,15 +1,35 @@
 from __future__ import annotations
 
+import json
+from typing import Any
+from uuid import UUID
+
+from django import urls
 from django.contrib import admin, messages
+from django.contrib.admin.options import IncorrectLookupParameters
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import transaction
 from django.db.models import QuerySet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
-from unfold.decorators import action
+from rest_framework.exceptions import APIException
+from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
+from unfold.contrib.filters.admin import DropdownFilter, RangeDateTimeFilter
+from unfold.dataclasses import ActionDialog
+from unfold.decorators import action, display
+from unfold.enums import ActionVariant
 
 from admin.base import BaseModelAdmin
 from admin.mixins import IsSuperuserOnlyModelAdmin
-from agent.models import AgentOrderEvent
+from admin.responses import hx_redirect
+from agent.actions import proposals
+from agent.actions.areas import REGISTRY
+from agent.actions.registry import Action
+from agent.enum import ChangeState
+from agent.models import AgentChange, AgentOrderEvent
 from agent.outbox import retry_now
+from tenant.staff_actors import UnknownActor, resolve_staff
 
 
 @admin.register(AgentOrderEvent)
@@ -68,3 +88,377 @@ class AgentOrderEventAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
             % {"count": queued},
             messages.SUCCESS,
         )
+
+
+def _actor_label(actor: Any) -> str:
+    """A staff member as the admin names them, or a dash for none or for
+    an account that no longer exists."""
+    if actor is None or isinstance(actor, UnknownActor):
+        return "—"
+    return actor.get_full_name() or str(actor)
+
+
+class StaffMemberFilter(DropdownFilter):
+    """The AI changes made for one store user, from the staff ids the rows
+    hold (public-schema accounts, so a plain id match, not a relation)."""
+
+    title = _("Store user")
+    parameter_name = "staff"
+
+    def lookups(self, request, model_admin):
+        ids = AgentChange.objects.values_list("staff_id", flat=True).distinct()
+        people = resolve_staff(ids)
+        return sorted(
+            ((pk, _actor_label(user)) for pk, user in people.items()),
+            key=lambda choice: choice[1].casefold(),
+        )
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        try:
+            pk = int(value)
+        except ValueError as error:
+            # The changelist answers its own "?e=1" page, as for any lookup
+            # value its fields refuse.
+            raise IncorrectLookupParameters(error) from error
+        return queryset.filter(staff_id=pk)
+
+
+class AgentClientFilter(DropdownFilter):
+    """The AI changes one AI app made, matched on its OAuth client id (the
+    name is the app's own choice)."""
+
+    title = _("AI app")
+    parameter_name = "agent_client"
+
+    def lookups(self, request, model_admin):
+        return list(
+            AgentChange.objects.order_by("agent_client", "agent_client_id")
+            .values_list("agent_client_id", "agent_client")
+            .distinct()
+        )
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value:
+            return queryset
+        return queryset.filter(agent_client_id=value)
+
+
+#: The attribute ``get_object`` sets on the change it reads: the person
+#: looking at it, whom ``current_state`` is read for, as it is for the
+#: person who approves.
+_VIEWER = "_viewer"
+
+_NOTHING = "—"
+
+
+def _as_text(value: Any) -> str:
+    """A proposed or current value as the page shows it."""
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, cls=DjangoJSONEncoder, sort_keys=True)
+
+
+def _proposed_text(field: Any, stored: Any, validated: Any) -> str:
+    """A related object by its name, many by theirs; any other value as
+    the proposal stored it."""
+    if isinstance(field, PrimaryKeyRelatedField) and validated is not None:
+        return str(validated)
+    if isinstance(field, ManyRelatedField) and validated is not None:
+        return ", ".join(str(item) for item in validated)
+    return _as_text(stored)
+
+
+def proposal_rows(
+    action_: Action, proposed: dict[str, Any], viewer: Any
+) -> list[tuple[str, str, str]]:
+    """What a proposal asks for, field by field: its label, the proposed
+    value, and the value now where the action's ``current_state`` names
+    one under the field's name.
+
+    The stored input is validated, as applying it would, to name related
+    objects; an input that no longer validates is shown as stored, with
+    no current values (approving it is refused). ``current_state`` locks
+    the rows it reads, so it is read in a transaction of its own.
+    """
+    serializer = action_.input_serializer(data=proposed)
+    valid = serializer.is_valid()
+    validated = serializer.validated_data if valid else {}
+    now: Any = {}
+    if valid and action_.current_state is not None:
+        with transaction.atomic():
+            now = action_.current_state(viewer, validated)
+    return [
+        (
+            str(field.label or name),
+            _proposed_text(field, proposed[name], validated.get(name)),
+            _as_text(now[name]) if name in now else _NOTHING,
+        )
+        for name, field in serializer.fields.items()
+        if name in proposed
+    ]
+
+
+def _reason(error: APIException) -> str:
+    """What to tell a person whose approval was refused."""
+    detail = error.detail
+    return str(detail) if isinstance(detail, str) else str(error.default_detail)
+
+
+#: What the page of an AI change shows, in order.
+CHANGE_FIELDS: tuple[str, ...] = (
+    "action_title",
+    "tier",
+    "state",
+    "staff_member",
+    "agent_client",
+    "agent_client_id",
+    "proposed_input",
+    "input_ids",
+    "target",
+    "expires_at",
+    "decided_by_member",
+    "decided_at",
+    "created_at",
+)
+
+
+@admin.register(AgentChange)
+class AgentChangeAdmin(BaseModelAdmin):
+    """What the team's AI apps changed or asked to change, read-only. A
+    proposal waits here to be approved or declined by a person who may
+    make that change themselves; a proposal that is not decided in time
+    expires."""
+
+    list_display = (
+        "created_at",
+        "action_title",
+        "tier_label",
+        "state_label",
+        "staff_member",
+        "agent_client",
+        "target",
+        "expires_at",
+    )
+    list_filter = (
+        "state",
+        "tier",
+        StaffMemberFilter,
+        AgentClientFilter,
+        ("created_at", RangeDateTimeFilter),
+    )
+    search_fields = ("action", "agent_client", "=target_id")
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
+    list_per_page = 50
+    actions_detail = ["approve", "decline"]
+    fields = CHANGE_FIELDS
+    readonly_fields = CHANGE_FIELDS
+
+    def get_object(self, request, object_id, from_field=None):
+        change = super().get_object(request, object_id, from_field)
+        if change is not None:
+            setattr(change, _VIEWER, request.user)
+        return change
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[AgentChange]:
+        return (
+            super()
+            .get_queryset(request)
+            .prefetch_related("staff", "decided_by")
+        )
+
+    def changeform_view(
+        self, request, object_id=None, form_url="", extra_context=None
+    ):
+        """The page of a change only shows it. A change is decided by its
+        actions, which lock the row; a saved form would write back the
+        values it was opened with, over whatever happened since."""
+        if request.method == "POST":
+            return HttpResponseNotAllowed(["GET"])
+        return super().changeform_view(
+            request,
+            object_id,
+            form_url,
+            {
+                **(extra_context or {}),
+                "show_save": False,
+                "show_save_and_continue": False,
+                "show_save_and_add_another": False,
+            },
+        )
+
+    def get_fields(self, request: HttpRequest, obj=None) -> tuple[str, ...]:
+        """What a waiting proposal asks for is shown only to who may make
+        that change: the list is the whole team's, and a proposed value
+        (a cost price) is not."""
+        if obj is not None and not self._may_read_input(request, obj):
+            return tuple(f for f in CHANGE_FIELDS if f != "proposed_input")
+        return CHANGE_FIELDS
+
+    def _may_read_input(self, request: HttpRequest, obj: AgentChange) -> bool:
+        action_ = self._action_of(obj)
+        return action_ is not None and request.user.has_perm(action_.permission)
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_delete_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False
+
+    @staticmethod
+    def _action_of(change: AgentChange) -> Action | None:
+        return REGISTRY.get(change.action)
+
+    @display(description=_("Action"), ordering="action")
+    def action_title(self, obj: AgentChange) -> str:
+        action_ = self._action_of(obj)
+        return str(action_.title) if action_ else obj.action
+
+    @display(
+        description=_("Tier"),
+        ordering="tier",
+        label={"a": "info", "b": "warning", "c": "danger"},
+    )
+    def tier_label(self, obj: AgentChange):
+        return obj.tier, obj.get_tier_display()
+
+    @display(
+        description=_("State"),
+        ordering="state",
+        label={
+            ChangeState.PROPOSED: "warning",
+            ChangeState.APPLIED: "success",
+            ChangeState.DECLINED: "danger",
+            ChangeState.EXPIRED: "info",
+        },
+    )
+    def state_label(self, obj: AgentChange):
+        return obj.state, obj.get_state_display()
+
+    @display(description=_("Store user"))
+    def staff_member(self, obj: AgentChange) -> str:
+        return _actor_label(obj.staff)
+
+    @display(description=_("Decided by"))
+    def decided_by_member(self, obj: AgentChange) -> str:
+        return _actor_label(obj.decided_by)
+
+    @display(description=_("Target"))
+    def target(self, obj: AgentChange) -> str:
+        if not obj.target_type:
+            return "—"
+        return f"{obj.target_type} {obj.target_id}"
+
+    @display(description=_("Proposed input"))
+    def proposed_input(self, obj: AgentChange):
+        """What a waiting proposal asks for, beside what is there now
+        (``proposal_rows``). Only offered with the action's permission
+        (``get_fields``), so a proposal whose action is gone shows none."""
+        action_ = self._action_of(obj)
+        if obj.input is None or action_ is None:
+            return _NOTHING
+        return format_html(
+            "<table><thead><tr><th>{}</th><th>{}</th><th>{}</th></tr>"
+            "</thead><tbody>{}</tbody></table>",
+            _("Field"),
+            _("Proposed"),
+            _("Now"),
+            format_html_join(
+                "",
+                "<tr><th>{}</th><td>{}</td><td>{}</td></tr>",
+                proposal_rows(action_, obj.input, getattr(obj, _VIEWER, None)),
+            ),
+        )
+
+    def has_approve_permission(self, request, object_id=None) -> bool:
+        """Offered on a waiting proposal, to someone who may make that
+        change themselves: the action's own permission, read from the
+        person, as for the change in its own admin."""
+        change = self._waiting(object_id)
+        action_ = self._action_of(change) if change else None
+        return action_ is not None and request.user.has_perm(action_.permission)
+
+    def has_decline_permission(self, request, object_id=None) -> bool:
+        """The same, and also for a proposal whose action has since been
+        removed, which nobody could approve."""
+        change = self._waiting(object_id)
+        return change is not None and proposals.may_decline(
+            request.user, change
+        )
+
+    @staticmethod
+    def _waiting(object_id) -> AgentChange | None:
+        try:
+            pk = UUID(str(object_id))
+        except ValueError:
+            return None
+        return AgentChange.objects.filter(
+            pk=pk, state=ChangeState.PROPOSED
+        ).first()
+
+    @staticmethod
+    def _back(object_id) -> HttpResponse:
+        return hx_redirect(
+            urls.reverse("admin:agent_agentchange_change", args=[object_id])
+        )
+
+    @action(
+        description=_("Approve"),
+        icon="check_circle",
+        permissions=["change", "approve"],
+        dialog=ActionDialog(
+            title=_("Approve this change"),
+            description=_(
+                "Makes the change now, as you: the AI app asked for it and "
+                "nothing has been done yet. It is refused if what it would "
+                "change has changed since."
+            ),
+        ),
+    )
+    def approve(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        try:
+            proposals.apply(object_id, request.user)
+        except APIException as error:
+            self.message_user(
+                request,
+                _("The change was not made: %(reason)s")
+                % {"reason": _reason(error)},
+                messages.ERROR,
+            )
+        else:
+            self.message_user(
+                request, _("The change was made."), messages.SUCCESS
+            )
+        return self._back(object_id)
+
+    @action(
+        description=_("Decline"),
+        icon="cancel",
+        variant=ActionVariant.DANGER,
+        permissions=["change", "decline"],
+        dialog=ActionDialog(
+            title=_("Decline this change"),
+            description=_(
+                "Nothing is changed. The AI app has to ask again if it "
+                "should be made."
+            ),
+        ),
+    )
+    def decline(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        try:
+            proposals.decline(object_id, request.user)
+        except APIException as error:
+            self.message_user(request, _reason(error), messages.ERROR)
+        else:
+            self.message_user(
+                request, _("The change was declined."), messages.SUCCESS
+            )
+        return self._back(object_id)

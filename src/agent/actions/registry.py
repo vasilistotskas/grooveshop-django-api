@@ -1,21 +1,33 @@
-"""The writes a store's AI app may make: one declaration per action.
+"""The reads and writes a store's AI app may make: one declaration per
+action.
 
 An action is everything the agent gateway needs to offer it as an MCP
 tool and everything Django needs to run it: its name, its text in the
 store's languages, the scope granted on the consent page, the Django
 permission the person's role must hold, its tier, its input and output
-serializers and the service call. A new write is a new ``Action`` in an
+serializers and the service call. A new action is a new ``Action`` in an
 area module (``agent/actions/<area>.py``) added to ``REGISTRY``'s tuple
 (``agent.actions.areas``);
 the gateway reads the catalogue (``GET /api/v1/agent/staff/actions``) and
 needs no release. Read ``docs/agent-actions.md``.
 
 ``Registry`` refuses a declaration that could open more than it says: a
-scope that is not a write scope (``agent.staff.STAFF_WRITE_SCOPES``), a
+write whose scope is not a write scope (``agent.staff.STAFF_WRITE_SCOPES``), a
 permission not in ``app_label.codename`` form or outside the apps its
 scope covers, a tier above its scope's ceiling, an unknown store feature,
-an audit field that could hold free text, a duplicate name, and, until
-proposals exist (django#987), any tier but A.
+an audit field that could hold free text, a duplicate name, a tier B or
+C action that cannot say what it would change (``current_state``) and a
+tier A action that names one. A read (``Action.read_only``) is held to
+its own rules (``_read_problems``): a read scope, a ``view_*`` permission
+of that scope's app, tier A, not destructive, idempotent, and no audit
+fields or ``current_state``.
+
+A tier B or C action's input is stored while a person decides it, and
+applied later, so its input serializer is held to more, at any depth: no
+write-only field (a proposal keeps only what the serializer represents),
+no text or list without a ``max_length`` and no mapping (what a proposal
+stores is bounded), and no relation found by anything but its primary key
+(the stored id names the same object when it is applied).
 """
 
 from __future__ import annotations
@@ -23,7 +35,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,12 +43,24 @@ from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import get_language
 from django_stubs_ext import StrOrPromise
 from rest_framework import serializers
-from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
+from rest_framework.relations import (
+    ManyRelatedField,
+    PrimaryKeyRelatedField,
+    RelatedField,
+)
 
 from agent.actions.schema import input_schema
 from agent.enum import Tier
-from agent.staff import STAFF_SCOPE_PERMISSIONS, STAFF_WRITE_SCOPES
+from agent.staff import (
+    STAFF_SCOPE_PERMISSIONS,
+    STAFF_WRITE_SCOPES,
+    role_has_permission,
+    role_permission_holds,
+)
 from tenant.features import STORE_FEATURES
+
+#: The code of the 404 for an action that does not exist.
+UNKNOWN_ACTION = "unknown_action"
 
 #: An action's name is its MCP tool name.
 ACTION_NAME = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
@@ -52,11 +76,29 @@ ID_FIELDS: tuple[type[serializers.Field], ...] = (
     serializers.UUIDField,
 )
 
+#: Input fields that take a value of any size unless given a
+#: ``max_length``: text, and a list of values or of nested inputs.
+SIZED_FIELDS: tuple[type[serializers.Field], ...] = (
+    serializers.CharField,
+    serializers.ListField,
+    serializers.ListSerializer,
+)
+
+#: Input fields that take a mapping of any size, which nothing bounds.
+UNBOUNDED_FIELDS: tuple[type[serializers.Field], ...] = (
+    serializers.DictField,
+    serializers.JSONField,
+)
+
 #: How many hex characters of the catalogue's sha256 make its version.
 VERSION_LENGTH = 16
 
 #: A write returns the object it changed, a read the data it found.
 type Run = Callable[[Any, dict[str, Any]], Any]
+
+#: What an action would change, as JSON: the values its ``run`` is about
+#: to overwrite, read now.
+type CurrentState = Callable[[Any, dict[str, Any]], Mapping[str, Any]]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -64,9 +106,19 @@ class Action:
     """One write an AI app may make for a staff member.
 
     ``run`` takes the user and the validated input and returns the object
-    it changed; it never takes the request, so a change applied later
-    (django#987) runs the same call. The input serializer gets no request
-    in its context for the same reason.
+    it changed; it never takes the request, so a change applied later (a
+    tier B or C proposal, ``agent.actions.proposals``) runs the same call.
+    The input serializer gets no request in its context for the same
+    reason.
+
+    ``current_state`` is what a tier B or C action declares so a proposal
+    is never applied over a change made since: it takes the same user and
+    input and returns, as JSON, the values ``run`` would overwrite (a
+    price, a status), nothing when it only adds. It is read when the
+    proposal is made and again, inside the transaction that applies it,
+    and the proposal is refused when the two differ. It must lock the rows
+    it reads (``select_for_update``) so nothing changes them between the
+    check and ``run``. A tier A action applies at once and names none.
 
     ``read_only`` marks a read: it finds data and changes nothing, so it
     needs a read scope and a ``view_*`` permission, is always tier A, is
@@ -100,6 +152,7 @@ class Action:
     audit_fields: tuple[str, ...] = ()
     features: tuple[str, ...] = ()
     read_only: bool = False
+    current_state: CurrentState | None = None
 
 
 @dataclass(frozen=True)
@@ -152,6 +205,8 @@ def _read_problems(action: Action) -> Iterable[str]:
         yield "a read is not destructive and is idempotent"
     if action.audit_fields:
         yield "a read records nothing, so it has no audit fields"
+    if action.current_state is not None:
+        yield "a read changes nothing, so it has no current_state"
 
 
 def _problems(action: Action) -> Iterable[str]:
@@ -181,8 +236,13 @@ def _problems(action: Action) -> Iterable[str]:
             f"tier {action.tier.upper()} is above the ceiling of "
             f"{action.scope!r} ({write_scope.max_tier.upper()})"
         )
-    if action.tier != Tier.A:
-        yield f"tier {action.tier.upper()} needs proposals (django#987)"
+    if action.tier == Tier.A and action.current_state is not None:
+        yield "tier A applies at once and has no state to compare"
+    if action.tier != Tier.A and action.current_state is None:
+        yield (
+            f"tier {action.tier.upper()} is proposed, so it must declare "
+            "current_state"
+        )
     fields = action.input_serializer().fields
     for name in action.audit_fields:
         audit_field = fields.get(name)
@@ -193,6 +253,63 @@ def _problems(action: Action) -> Iterable[str]:
         elif audit_field.source != name:
             # The record reads the validated input by the field's name.
             yield f"audit field {name!r} reads another source"
+    if action.tier != Tier.A:
+        yield from _proposed_input_problems(fields)
+
+
+def _proposed_input_problems(fields: Mapping[str, Any]) -> Iterator[str]:
+    """What keeps a tier B or C action's input from being stored as a
+    proposal and applied later, at any depth."""
+    for path, field in _input_fields(fields):
+        if field.write_only:
+            # A proposal keeps what the serializer represents of the
+            # validated input, and a write-only field is not represented.
+            yield f"input field {path!r} is write-only"
+        if isinstance(field, SIZED_FIELDS) and field.max_length is None:
+            yield f"input field {path!r} has no max_length"
+        if isinstance(field, UNBOUNDED_FIELDS):
+            yield f"input field {path!r} takes a mapping of any size"
+        if isinstance(field, RelatedField) and not isinstance(
+            field, PrimaryKeyRelatedField
+        ):
+            yield (
+                f"input field {path!r} finds its object by something other "
+                "than its primary key"
+            )
+
+
+def _input_fields(
+    fields: Mapping[str, Any], prefix: str = ""
+) -> Iterator[tuple[str, serializers.Field]]:
+    """Every field that takes input, by its path (``window.starts_at``,
+    ``lines[]``), nested serializers and the items of lists included."""
+    for name, field in fields.items():
+        if not field.read_only:
+            yield from _input_field(f"{prefix}{name}", field)
+
+
+def _input_field(
+    path: str, field: serializers.Field
+) -> Iterator[tuple[str, serializers.Field]]:
+    yield path, field
+    if isinstance(field, ManyRelatedField):
+        yield from _input_field(f"{path}[]", field.child_relation)
+    elif isinstance(field, serializers.ListField):
+        yield from _input_field(f"{path}[]", field.child)
+    elif isinstance(field, serializers.ListSerializer):
+        # Always built with its child; ``None`` is only the class default.
+        if field.child is not None:
+            yield from _input_field(f"{path}[]", field.child)
+    elif isinstance(field, serializers.Serializer):
+        yield from _input_fields(field.fields, f"{path}.")
+
+
+def role_allows(user: Any, action: Action) -> bool:
+    """Whether *user*'s role in the store on the connection opens
+    *action* now: the permission of its scope and its own."""
+    return role_permission_holds(user, action.scope) and role_has_permission(
+        user, action.permission
+    )
 
 
 def holds_ids(field: serializers.Field) -> bool:

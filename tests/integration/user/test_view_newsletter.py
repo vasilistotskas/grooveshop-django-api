@@ -839,6 +839,19 @@ class TestAFormThatNamesATopic:
         }
         assert UserSubscription.objects.count() == 0
 
+    def test_one_with_no_name_is_like_no_newsletter_at_all(self, client, topic):
+        unnamed = SubscriptionTopic.objects.create(
+            slug="unnamed",
+            category=SubscriptionTopic.TopicCategory.NEWSLETTER,
+            is_active=True,
+        )
+
+        response = _post(client, topic=unnamed.pk)
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["code"] == "newsletter_unavailable"
+        assert UserSubscription.objects.count() == 0
+
     def test_an_unknown_one_is_like_no_newsletter_at_all(self, client, topic):
         gone = SubscriptionTopicFactory(
             category=SubscriptionTopic.TopicCategory.NEWSLETTER

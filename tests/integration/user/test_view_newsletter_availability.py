@@ -179,6 +179,29 @@ class TestNewsletterAvailabilityName:
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {"available": False, "name": None}
 
+    @pytest.mark.parametrize(
+        "names",
+        [{}, {"el": "", "en": ""}],
+        ids=["no-translation", "empty-names"],
+    )
+    def test_a_topic_with_no_name_is_unavailable_with_null_name(
+        self, client, names
+    ):
+        default = _topic_with_names(
+            slug="unnamed-default", names=names, is_default=True
+        )
+        named = _topic_with_names(slug="unnamed-other", names=names)
+
+        assert client.get(URL).json() == {"available": False, "name": None}
+        assert client.get(URL, {"topic": named.pk}).json() == {
+            "available": False,
+            "name": None,
+        }
+        assert client.get(URL, {"topic": default.pk}).json() == {
+            "available": False,
+            "name": None,
+        }
+
     def test_available_read_query_count(
         self, client, django_assert_num_queries
     ):

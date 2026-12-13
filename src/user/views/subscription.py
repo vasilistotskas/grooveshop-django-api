@@ -577,7 +577,7 @@ class NewsletterSubscribeView(APIView):
         default. An answer about the store, never about the address."""
         topics = SubscriptionTopic.objects
         qs = (
-            topics.default_newsletter()
+            topics.default_newsletter().named()
             if topic_id is None
             else topics.newsletters().filter(pk=topic_id)
         )

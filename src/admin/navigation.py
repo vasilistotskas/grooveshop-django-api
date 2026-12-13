@@ -470,6 +470,7 @@ def store_sidebar(request: Any) -> list[Item]:
         [
             _store_profile(request),
             page("tenant.UserTenantMembership", _("Team"), "badge"),
+            page("agent.AgentChange", _("AI Changes"), "smart_toy"),
             page("extra_settings.Setting", _("Store Settings"), "settings"),
             page("pay_way.PayWay", _("Payment Methods"), "payments"),
             page(

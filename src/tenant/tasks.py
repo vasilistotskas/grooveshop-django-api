@@ -357,6 +357,13 @@ def fanout_purge_expired_agent_order_events():
     )
 
 
+# Proposals an AI app made that nobody confirmed in time. A suspended store
+# keeps its waiting proposals as they are: nobody confirms one there.
+@celery_app.task(base=TenantTask)
+def fanout_expire_agent_proposals():
+    return run_for_all_tenants("agent.tasks.expire_agent_proposals")
+
+
 # The records of AI-app changes, kept as long as the admin history.
 @celery_app.task(base=TenantTask)
 def fanout_purge_expired_agent_changes():

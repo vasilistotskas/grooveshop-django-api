@@ -415,6 +415,11 @@ PENDING_PAYMENT_FEE_RETENTION_DAYS = int(
 STAFF_CONNECT_HOST = getenv("STAFF_CONNECT_HOST", "")
 # The most rows one list on ``/api/v1/agent/staff/*`` returns.
 STAFF_AGENT_LIST_LIMIT = int(getenv("STAFF_AGENT_LIST_LIMIT", "50"))
+# The most proposals one staff member's AI app may have waiting in a store
+# at once (``agent.actions.proposals.propose``, 409 ``too_many_proposals``).
+STAFF_AGENT_WAITING_PROPOSALS_LIMIT = int(
+    getenv("STAFF_AGENT_WAITING_PROPOSALS_LIMIT", "50")
+)
 # The days a sales or profit report covers when no start is given.
 STAFF_AGENT_REPORT_DEFAULT_DAYS = int(
     getenv("STAFF_AGENT_REPORT_DEFAULT_DAYS", "30")

@@ -1,0 +1,11 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Η Επιστροφή στο απόθεμα αποθηκεύει τον λόγο στη γραμμή της παραγγελίας
+  body: Όταν χρησιμοποιείτε την Επιστροφή στο απόθεμα σε μια παραγγελία, ο λόγος που γράφετε προστίθεται πλέον στις σημειώσεις κάθε γραμμής που επαναφέρετε. Καμία σημείωση δεν χάνεται όταν δύο επαναφορές γίνονται την ίδια στιγμή.
+en:
+  title: Restock returned items now saves your reason on the order line
+  body: When you use Restock returned items on an order, the reason you type is now added to the notes of each line you restock. A note is no longer lost when two restocks happen at the same moment.

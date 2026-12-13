@@ -44,10 +44,17 @@ from tenant.enum import StaffTokenScope
 #: The URL namespace of the page builder's routes (``builder.urls``).
 BUILDER_ROUTES = "builder"
 
+#: Non-builder routes a page-builder session token is also allowed to read
+#: (the editor's own chrome: What's New unread count and admin link).
+BUILDER_SESSION_EXTRA_ROUTES: frozenset[str] = frozenset({"whats-new-summary"})
+
 
 def _on_builder_route(request) -> bool:
     match = getattr(request, "resolver_match", None)
-    return match is not None and match.app_name == BUILDER_ROUTES
+    return match is not None and (
+        match.app_name == BUILDER_ROUTES
+        or match.view_name in BUILDER_SESSION_EXTRA_ROUTES
+    )
 
 
 class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):

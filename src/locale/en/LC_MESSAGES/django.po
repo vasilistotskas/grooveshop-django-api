@@ -3272,6 +3272,9 @@ msgstr "Changed by (staff)"
 msgid "Changed only"
 msgstr "Changed only"
 
+msgid "Changelog"
+msgstr "Changelog"
+
 msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
 msgstr "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
 
@@ -9784,6 +9787,9 @@ msgstr "No tracking"
 msgid "No tracking movement, or the voucher was never created"
 msgstr "No tracking movement, or the voucher was never created"
 
+msgid "No updates have been published yet."
+msgstr "No updates have been published yet."
+
 msgid "No voucher at ACS: request again"
 msgstr "No voucher at ACS: request again"
 
@@ -9913,6 +9919,9 @@ msgstr "Nothing has changed since the last release."
 
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Nothing is changed. The AI app has to ask again if it should be made."
+
+msgid "Nothing new since your last visit."
+msgstr "Nothing new since your last visit."
 
 msgid "Nothing retained"
 msgstr "Nothing retained"
@@ -12254,6 +12263,9 @@ msgstr "Re-poll tracking for selected shipments"
 msgid "Read a blog post"
 msgstr "Read a blog post"
 
+msgid "Read the guide"
+msgstr "Read the guide"
+
 msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 msgstr "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 
@@ -12333,6 +12345,9 @@ msgstr "Recent Orders"
 
 msgid "Recent activity"
 msgstr "Recent activity"
+
+msgid "Recent changes to your admin and your store."
+msgstr "Recent changes to your admin and your store."
 
 msgid "Recently Added"
 msgstr "Recently Added"
@@ -17877,6 +17892,9 @@ msgstr "What's New Seen At"
 msgid "What's Next?"
 msgstr "What's Next?"
 
+msgid "What's new"
+msgstr "What's new"
+
 msgid "When"
 msgstr "When"
 
@@ -19890,6 +19908,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Recent"
 #~ msgstr "Recent"
+
+#~ msgid "Recent updates and improvements available for your workspace."
+#~ msgstr "Recent updates and improvements available for your workspace."
 
 #~ msgid "Recently Viewed Rail"
 #~ msgstr "Recently Viewed Rail"

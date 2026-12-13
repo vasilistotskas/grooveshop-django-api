@@ -95,3 +95,50 @@ dependencies). Extra keys are rejected.
      `CONFIGURE_PERMISSION`.
 - `unread_count(request)` counts `visible_entries(request)` with
   `published_at > request.user.whats_new_seen_at`.
+
+## Admin surface
+
+- Source: `src/admin/whats_new.py` (`AdminWhatsNewMixin`, `WhatsNewView`),
+  mixed into both `MyAdminSite` (`src/admin/admin.py`) and
+  `PlatformAdminSite` (`src/admin/platform_site.py`).
+- Templates: `src/core/templates/admin/base_site.html` (`nav-global-side`
+  header button and unread badge) and `src/core/templates/admin/whats_new.html`.
+- Header button: rendered in both the store admin and the platform control
+  plane with the unread count badge shown only while `whats_new_unread > 0`.
+  `AdminWhatsNewMixin.each_context` computes `unread_count(request)` in one
+  query and skips it on popups (`_popup`) and for callers without admin
+  access.
+- Page (`/admin/whats-new/`, `/en/admin/whats-new/`): mounted behind
+  `admin_view` (`admin:whats-new` and `platform_admin:whats-new`) with two
+  tabs:
+  - **What's new**: unread visible entries (`published_at > whats_new_seen_at`),
+    grouped by `Area` in sidebar order, with a `Kind` badge, title, body, and
+    a "Read the guide" link (`DOCS_URL` + `/el` when the reader's active
+    language is `el` + `guide`, omitted when `DOCS_URL` or `guide` is
+    empty).
+  - **Changelog**: every visible entry, newest first, grouped by localised
+    month and year.
+- Reader language: text and guide links follow the reader's active admin
+  language (via django-parler translations), never the store's
+  `available_locales`.
+- Watermark update: opening the page reads the unread entries first, then
+  advances only the caller's own `UserAccount.whats_new_seen_at` to the newest
+  `published_at` read (skipped when nothing newer was read) in a single
+  public-schema `UPDATE`.
+
+## Editor summary endpoint
+
+- Path: `GET /api/v1/whats-new/summary` (operation ID `getWhatsNewSummary`,
+  documented in `schema.yml`).
+- Source: `src/releases/views.py` (`WhatsNewSummaryView`,
+  `WhatsNewSummarySerializer`), mounted in the tenant URLconf
+  (`src/urls/__init__.py`, `_storefront_i18n_patterns`).
+- Response: `{unread: int, url: str}` where `unread` is
+  `unread_count(request)` and `url` is the absolute URL of the store admin's
+  What's New page on the store's API host (`get_tenant_api_base_url()`).
+- Auth & permissions: uses `STAFF_AUTHENTICATION` (`src/builder/views/base.py`)
+  and `[AgentBuilderAccess, StoreStaffModelPermissions]` over
+  `BuilderDocument`, matching the builder's staff endpoints.
+  `src/tenant/api_tokens.py` (`BUILDER_SESSION_EXTRA_ROUTES`) admits
+  `StaffTokenScope.BUILDER` tokens on this route so the storefront editor can
+  read the badge count with its builder session token.

@@ -38,6 +38,7 @@ from admin.mixins import AdminFooterMixin
 from admin.password_reset import StaffPasswordResetMixin
 from admin.platform_billing import PlanBillingView
 from admin.search import CommandSearchMixin
+from admin.whats_new import AdminWhatsNewMixin
 from tenant import auth_backends
 
 # Apps whose models belong on the control plane. Anything outside this
@@ -104,6 +105,7 @@ class PlatformAdminSite(
     StaffPasswordResetMixin,
     CommandSearchMixin,
     AdminFooterMixin,
+    AdminWhatsNewMixin,
     UnfoldAdminSite,
 ):
     """Control-plane admin, served only on the PUBLIC schema."""

@@ -20,6 +20,7 @@ from djstripe import utils
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 lazy from djstripe.admin.views import ConfirmCustomAction
 
+from admin.docs import active_language_code, admin_guide_url
 from admin.features import (
     PLACEMENTS,
     Gate,
@@ -111,10 +112,8 @@ class AdminFooterMixin:
     def each_context(self, request):
         context = super().each_context(request)
         links = []
-        if settings.ADMIN_DOCS_URL:
-            links.append(
-                {"title": _("Help & Guides"), "link": settings.ADMIN_DOCS_URL}
-            )
+        if help_url := admin_guide_url("/admin/", active_language_code()):
+            links.append({"title": _("Help & Guides"), "link": help_url})
         if self.api_docs_url_name and is_platform_superuser(request.user):
             links.append(
                 {

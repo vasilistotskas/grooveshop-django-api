@@ -3279,6 +3279,9 @@ msgstr "Άλλαξε από (προσωπικό)"
 msgid "Changed only"
 msgstr "Μόνο όσα άλλαξαν"
 
+msgid "Changelog"
+msgstr "Ιστορικό αλλαγών"
+
 msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
 msgstr "Αλλάζει ένα πρόχειρο άρθρο blog: κείμενα, κατηγορία, ετικέτες ή εικόνα εξωφύλλου. Αλλάζει μόνο ό,τι δίνεται. Ένα άρθρο που είναι δημοσιευμένο ή προγραμματισμένο απορρίπτεται (post_is_published): ένας άνθρωπος το επεξεργάζεται στο διαχειριστικό."
 
@@ -9791,6 +9794,9 @@ msgstr "Χωρίς παρακολούθηση"
 msgid "No tracking movement, or the voucher was never created"
 msgstr "Χωρίς κίνηση στην παρακολούθηση ή δεν δημιουργήθηκε το voucher"
 
+msgid "No updates have been published yet."
+msgstr "Δεν έχουν δημοσιευτεί ενημερώσεις ακόμη."
+
 msgid "No voucher at ACS: request again"
 msgstr "Κανένα voucher στην ACS: νέο αίτημα"
 
@@ -9919,6 +9925,9 @@ msgstr "Δεν έχει αλλάξει τίποτα από την τελευτα
 
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Δεν αλλάζει τίποτα. Η εφαρμογή AI πρέπει να το ζητήσει ξανά αν πρέπει να γίνει."
+
+msgid "Nothing new since your last visit."
+msgstr "Τίποτα νέο από την τελευταία σας επίσκεψη."
 
 msgid "Nothing retained"
 msgstr "Δεν διατηρήθηκε τίποτα"
@@ -12261,6 +12270,9 @@ msgstr "Επανέλεγχος παρακολούθησης για τις επι
 msgid "Read a blog post"
 msgstr "Ανάγνωση άρθρου blog"
 
+msgid "Read the guide"
+msgstr "Διαβάστε τον οδηγό"
+
 msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 msgstr "Διαβάζει ένα άρθρο blog: την κατάστασή του, τα κείμενα κάθε γλώσσας, την κατηγορία, τις ετικέτες και το εξώφυλλο."
 
@@ -12340,6 +12352,9 @@ msgstr "Πρόσφατες Παραγγελίες"
 
 msgid "Recent activity"
 msgstr "Πρόσφατη δραστηριότητα"
+
+msgid "Recent changes to your admin and your store."
+msgstr "Πρόσφατες αλλαγές στη διαχείριση και στο κατάστημά σας."
 
 msgid "Recently Added"
 msgstr "Πρόσφατα προστέθηκε"
@@ -17879,6 +17894,9 @@ msgstr "Τελευταία προβολή «Τι νέο υπάρχει»"
 msgid "What's Next?"
 msgstr "Τι Ακολουθεί;"
 
+msgid "What's new"
+msgstr "Τι νέο υπάρχει"
+
 msgid "When"
 msgstr "Όταν"
 
@@ -20475,9 +20493,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Ready Status"
 #~ msgstr "Κατάσταση Ετοιμότητας"
 
-#~ msgid "Ready to use"
-#~ msgstr "Έτοιμο για χρήση"
-
 #~ msgid "Real Order"
 #~ msgstr "Πραγματική παραγγελία"
 
@@ -20486,6 +20501,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Recent Activity"
 #~ msgstr "Πρόσφατη δραστηριότητα"
+
+#~ msgid "Recent updates and improvements available for your workspace."
+#~ msgstr "Πρόσφατες ενημερώσεις και βελτιώσεις διαθέσιμες για τον χώρο εργασίας σας."
 
 #~ msgid "Recently Viewed Rail"
 #~ msgstr "Λωρίδα πρόσφατα προβληθέντων"

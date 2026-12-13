@@ -1,0 +1,11 @@
+kind: new
+area: settings
+audience: staff
+feature: staff_ai_access
+guide: /admin/getting-started/ai-apps
+el:
+  title: Δείτε τι άλλαξαν οι εφαρμογές AI σας, στις Ρυθμίσεις
+  body: 'Η νέα σελίδα Αλλαγές AI στις Ρυθμίσεις δείχνει τι κάνουν ή προτείνουν οι εφαρμογές AI της ομάδας σας, όπως πρόχειρα άρθρα Blog: τι, ποια εφαρμογή, ποιος το ζήτησε και πότε. Ό,τι θα έβλεπαν οι πελάτες προτείνεται μόνο και εφαρμόζεται όταν το εγκρίνει άτομο με τον κατάλληλο ρόλο.'
+en:
+  title: See what your AI apps changed, in Settings
+  body: 'The new AI Changes page under Settings lists the changes your team''s AI apps make or propose, such as blog drafts: what, which app, who asked and when. Anything customers would see is only proposed there and takes effect when a person with the right role approves it.'

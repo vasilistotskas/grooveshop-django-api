@@ -1,0 +1,11 @@
+kind: new
+area: shipping
+audience: staff
+feature: null
+guide: /admin/shipping/acs
+el:
+  title: Αντικατάσταση voucher ACS με voucher από την πύλη του ACS
+  body: Αν στείλετε παραγγελία με voucher που φτιάξατε στην πύλη του ACS, πατήστε Αντικατάσταση με voucher της πύλης στη μεταφορά. Η παρακολούθηση, η κατάσταση παράδοσης και η αποπληρωμή αντικαταβολής ακολουθούν το πραγματικό δέμα. Ισχύει μόνο όσο το δέμα δεν είναι σε λίστα παραλαβής.
+en:
+  title: Replace an ACS voucher with one made in the ACS portal
+  body: If you ship an order under a voucher you made by hand in the ACS portal, use Replace with a portal voucher on the shipment. Tracking, delivery status and the cash on delivery payout then follow the real parcel. It works only until the parcel is on a pickup list.

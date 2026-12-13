@@ -1,0 +1,56 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+The admin's What's New & Changelog page, served by admin.whats_new.WhatsNewView
+on both the store admin and the platform control plane.
+{% endcomment %}
+{% load i18n unfold %}
+
+{% block title %}{% trans "What's new" %} | {{ site_title }}{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        <div>
+            {% component "unfold/components/title.html" %}{% trans "What's new" %}{% endcomponent %}
+            {% component "unfold/components/text.html" with class="mt-1" %}{% trans "Recent changes to your admin and your store." %}{% endcomponent %}
+        </div>
+        {% component "unfold/components/navigation.html" with items=tabs %}{% endcomponent %}
+    </div>
+
+    {% if active_tab == "changelog" %}
+        {% if changelog_groups %}
+            {% for group in changelog_groups %}
+                {% component "unfold/components/card.html" with title=group.label %}
+                    <div class="divide-y divide-base-200 dark:divide-base-800">
+                        {% for item in group.entries %}
+                            {% include "admin/whats_new_entry.html" with show_area=True %}
+                        {% endfor %}
+                    </div>
+                {% endcomponent %}
+            {% endfor %}
+        {% else %}
+            {% component "unfold/components/card.html" %}
+                {% trans "No updates have been published yet." as empty_changelog_text %}
+                {% include "admin/dashboard/components/empty_state.html" with icon="history" text=empty_changelog_text %}
+            {% endcomponent %}
+        {% endif %}
+    {% else %}
+        {% if unread_groups %}
+            {% for group in unread_groups %}
+                {% component "unfold/components/card.html" with title=group.label %}
+                    <div class="divide-y divide-base-200 dark:divide-base-800">
+                        {% for item in group.entries %}
+                            {% include "admin/whats_new_entry.html" %}
+                        {% endfor %}
+                    </div>
+                {% endcomponent %}
+            {% endfor %}
+        {% else %}
+            {% component "unfold/components/card.html" %}
+                {% trans "Nothing new since your last visit." as empty_unread_text %}
+                {% include "admin/dashboard/components/empty_state.html" with icon="check_circle" text=empty_unread_text %}
+            {% endcomponent %}
+        {% endif %}
+    {% endif %}
+</div>
+{% endblock %}

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 from rest_framework import status
@@ -14,7 +15,7 @@ from builder import staff_session
 from releases.enum import Audience, Environment
 from releases.factories import WhatsNewEntryFactory
 from tenant.enum import TenantMembershipRole
-from tenant.models import PlatformStaffToken
+from tenant.models import PlatformStaffToken, TenantDomain
 from tests.utils.openapi import assert_matches_response
 from tests.utils.staff import (
     bind_store_tenant,
@@ -31,6 +32,12 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def tenant():
     tenant = store_tenant("whats_new_summary")
+    TenantDomain.objects.create(
+        tenant=tenant, domain="shop.example", is_primary=True
+    )
+    TenantDomain.objects.create(
+        tenant=tenant, domain="api.shop.example", is_primary=False
+    )
     previous = bind_store_tenant(tenant)
     yield tenant
     unbind_store_tenant(previous)
@@ -88,7 +95,7 @@ class TestWhatsNewSummary:
         body = response.json()
         assert body == {
             "unread": 1,
-            "url": "http://api.shop.example/admin/whats-new/",
+            "url": "https://api.shop.example/admin/whats-new/",
         }
         assert_matches_response(
             openapi_schema, "/api/v1/whats-new/summary", body
@@ -117,7 +124,29 @@ class TestWhatsNewSummary:
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {
             "unread": 1,
-            "url": "http://api.shop.example/en/admin/whats-new/",
+            "url": "https://api.shop.example/en/admin/whats-new/",
+        }
+
+    def test_forwarded_storefront_host_returns_store_api_host_url(self, tenant):
+        staff = store_staff(tenant, role=TenantMembershipRole.STAFF)
+        ticket = staff_session.mint_ticket(staff)
+        session = staff_session.open_session(ticket)
+        client = _staff_bearer_client(session.token)
+
+        with (
+            override_settings(USE_X_FORWARDED_HOST=True),
+            translation.override("el"),
+        ):
+            response = client.get(
+                reverse("whats-new-summary"),
+                HTTP_HOST="shop.example",
+                HTTP_X_FORWARDED_HOST="shop.example",
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {
+            "unread": 0,
+            "url": "https://api.shop.example/admin/whats-new/",
         }
 
     def test_refuses_anonymous_caller(self, tenant):

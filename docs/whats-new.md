@@ -134,7 +134,7 @@ dependencies). Extra keys are rejected.
   (`src/urls/__init__.py`, `_storefront_i18n_patterns`).
 - Response: `{unread: int, url: str}` where `unread` is
   `unread_count(request)` and `url` is the absolute URL of the store admin's
-  What's New page for the request's host.
+  What's New page on the store's API host (`get_tenant_api_base_url()`).
 - Auth & permissions: uses `STAFF_AUTHENTICATION` (`src/builder/views/base.py`)
   and `[AgentBuilderAccess, StoreStaffModelPermissions]` over
   `BuilderDocument`, matching the builder's staff endpoints.

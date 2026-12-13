@@ -25,6 +25,7 @@ from builder.models import BuilderDocument
 from builder.views.base import STAFF_AUTHENTICATION
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.url_field import WebURLField
+from core.utils.tenant_urls import get_tenant_api_base_url
 from releases.sync import handle_sync_request
 from releases.visibility import unread_count
 from tenant.internal import (
@@ -74,12 +75,12 @@ class WhatsNewSummaryView(APIView):
         description=(
             "Unread What's New entry count for the signed-in store staff "
             "member and the absolute URL of the store admin's What's New "
-            "page for this request's host."
+            "page on the store's API host."
         ),
     )
     def get(self, request: Request) -> Response:
         payload = {
             "unread": unread_count(request),
-            "url": request.build_absolute_uri(urls.reverse("admin:whats-new")),
+            "url": get_tenant_api_base_url() + urls.reverse("admin:whats-new"),
         }
         return Response(WhatsNewSummarySerializer(payload).data)

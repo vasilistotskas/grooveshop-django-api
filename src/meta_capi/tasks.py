@@ -20,10 +20,10 @@ an advisory lock on the event, so two copies at the same moment send once.
 
 Every id is fixed before the task runs again: the browser-minted one when
 the order carries it, else the order's number (Purchase, InitiateCheckout);
-the account's number (CompleteRegistration); and the ledger's REFUND row
-(Refund). A task queued after a commit can run more than once
-(docs/deferred-dispatch.md), and a fresh id per run was a second event at
-Meta.
+the browser-minted one when the signup request carries it, else the account's
+number (CompleteRegistration); and the ledger's REFUND row (Refund). A task
+queued after a commit can run more than once (docs/deferred-dispatch.md), and
+a fresh id per run was a second event at Meta.
 """
 
 from __future__ import annotations
@@ -332,6 +332,7 @@ def dispatch_complete_registration_event(
     client_ip_address: str | None = None,
     client_user_agent: str | None = None,
     event_source_url: str | None = None,
+    event_id: str | None = None,
 ) -> None:
     if not is_capi_enabled():
         return
@@ -348,6 +349,7 @@ def dispatch_complete_registration_event(
         client_ip_address=client_ip_address,
         client_user_agent=client_user_agent,
         event_source_url=event_source_url,
+        event_id=event_id,
     )
     _dispatch(
         event=event,

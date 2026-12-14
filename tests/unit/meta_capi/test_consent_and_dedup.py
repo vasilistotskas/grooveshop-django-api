@@ -2,19 +2,25 @@
 
 - G0198: the COD Purchase fallback event_id must be deterministic per order
   so re-dispatches collide on Meta's dedup instead of double-counting.
-- G0199: CompleteRegistration must not send the registrant's PII to Meta
-  unless the signup request carries explicit ``ad_storage`` consent.
+- G0199 / django #1052: CompleteRegistration must not send the registrant's
+  PII to Meta unless the signup request carries ``X-Consent-Ads: granted``
+  from the storefront signup proxy, and deduplicates with the browser via
+  ``X-Meta-Event-Id``.
 """
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.db import connection
 from django.test import RequestFactory
 
-from meta_capi.services import build_purchase_event
+from meta_capi.services import (
+    build_complete_registration_event,
+    build_purchase_event,
+)
 from meta_capi.signals import _on_user_signed_up
 from meta_capi.tasks import _serialize_event_payload
 from order.factories.order import OrderFactory
@@ -73,23 +79,49 @@ class TestPurchaseEventDedup:
         assert id1 == id2
 
 
+def _fake_store_tenant(
+    primary_domain: str = "shop-b.example",
+    available_locales: list[str] | None = None,
+    default_locale: str = "el",
+):
+    primary_domain_obj = SimpleNamespace(domain=primary_domain)
+    domains_qs = MagicMock()
+    domains_qs.filter.return_value.first.return_value = primary_domain_obj
+    return SimpleNamespace(
+        schema_name="shop_b",
+        domains=domains_qs,
+        available_locales=(
+            available_locales if available_locales is not None else ["el", "en"]
+        ),
+        default_locale=default_locale,
+    )
+
+
 @pytest.mark.django_db
 class TestCompleteRegistrationConsent:
-    def _request(self, ad_storage=None):
-        req = RequestFactory().post("/signup")
-        req.COOKIES = {}
-        if ad_storage is not None:
-            req.COOKIES["ad_storage"] = ad_storage
-        return req
+    EVENT_UUID = "550e8400-e29b-41d4-a716-446655440000"
 
-    def test_dispatches_when_consent_granted(self):
+    def _request(self, **meta):
+        return RequestFactory().post("/_allauth/app/v1/auth/signup", **meta)
+
+    def test_dispatches_with_consent_fbp_fbc_and_uuid_event_id(
+        self, bind_tenant
+    ):
+        bind_tenant(_fake_store_tenant("shop-b.example"))
         user = UserAccountFactory()
+        req = self._request(
+            HTTP_X_CONSENT_ADS="granted",
+            HTTP_X_META_FBP="fb.1.1700000000.123456",
+            HTTP_X_META_FBC="fb.1.1700000000.AbCdEf",
+            HTTP_X_META_EVENT_ID=self.EVENT_UUID,
+            HTTP_USER_AGENT="TestBrowser/1.0",
+            HTTP_REFERER="https://ignored.example/ref",
+        )
         with patch(
             "meta_capi.signals.dispatch_complete_registration_event.apply_async"
         ) as mock_dispatch:
-            _on_user_signed_up(
-                sender=None, request=self._request("granted"), user=user
-            )
+            _on_user_signed_up(sender=None, request=req, user=user)
+
         # `apply_async` carrying the schema header, not a bare `delay`:
         # allauth's signup runs inside an atomic block, so the hook fires
         # after that block's schema context can unwind.
@@ -97,27 +129,103 @@ class TestCompleteRegistrationConsent:
         assert mock_dispatch.call_args.kwargs["headers"] == {
             "_schema_name": connection.schema_name
         }
+        assert mock_dispatch.call_args.kwargs["args"] == [user.id]
+        task_kwargs = mock_dispatch.call_args.kwargs["kwargs"]
+        assert task_kwargs == {
+            "fbp": "fb.1.1700000000.123456",
+            "fbc": "fb.1.1700000000.AbCdEf",
+            "client_ip_address": None,
+            "client_user_agent": "TestBrowser/1.0",
+            "event_source_url": "https://shop-b.example/account/signup",
+            "event_id": self.EVENT_UUID,
+        }
 
-    def test_no_dispatch_when_consent_denied_or_absent(self):
+        event, event_id = build_complete_registration_event(user, **task_kwargs)
+        assert event_id == self.EVENT_UUID
+        assert event.event_id == self.EVENT_UUID
+        assert event.user_data.fbp == "fb.1.1700000000.123456"
+        assert event.user_data.fbc == "fb.1.1700000000.AbCdEf"
+        assert event.event_source_url == "https://shop-b.example/account/signup"
+
+    def test_non_uuid_event_id_falls_back_to_server_id(self, bind_tenant):
+        bind_tenant(_fake_store_tenant("shop-b.example"))
         user = UserAccountFactory()
+        req = self._request(
+            HTTP_X_CONSENT_ADS="granted",
+            HTTP_X_META_EVENT_ID="not-a-uuid",
+        )
         with patch(
-            "meta_capi.signals.dispatch_complete_registration_event.delay"
-        ) as mock_delay:
-            _on_user_signed_up(
-                sender=None, request=self._request("denied"), user=user
-            )
-            _on_user_signed_up(
-                sender=None, request=self._request(None), user=user
-            )
-        mock_delay.assert_not_called()
+            "meta_capi.signals.dispatch_complete_registration_event.apply_async"
+        ) as mock_dispatch:
+            _on_user_signed_up(sender=None, request=req, user=user)
+
+        mock_dispatch.assert_called_once()
+        task_kwargs = mock_dispatch.call_args.kwargs["kwargs"]
+        assert task_kwargs["event_id"] is None
+
+        event, event_id = build_complete_registration_event(user, **task_kwargs)
+        assert event_id == f"complete-registration-{user.pk}"
+        assert event.event_id == f"complete-registration-{user.pk}"
+
+    @pytest.mark.parametrize(
+        "consent_value",
+        [None, "", "denied", "true", "1"],
+        ids=["missing", "empty", "denied", "true", "one"],
+    )
+    def test_no_dispatch_when_consent_header_missing_or_not_granted(
+        self, consent_value
+    ):
+        user = UserAccountFactory()
+        meta = (
+            {"HTTP_X_CONSENT_ADS": consent_value}
+            if consent_value is not None
+            else {}
+        )
+        req = self._request(**meta)
+        # Even if a stale cookie is present, only the proxy header grants
+        # consent.
+        req.COOKIES = {"ad_storage": "granted"}
+        with patch(
+            "meta_capi.signals.dispatch_complete_registration_event.apply_async"
+        ) as mock_dispatch:
+            _on_user_signed_up(sender=None, request=req, user=user)
+        mock_dispatch.assert_not_called()
 
     def test_no_dispatch_without_request(self):
         user = UserAccountFactory()
         with patch(
-            "meta_capi.signals.dispatch_complete_registration_event.delay"
-        ) as mock_delay:
+            "meta_capi.signals.dispatch_complete_registration_event.apply_async"
+        ) as mock_dispatch:
             _on_user_signed_up(sender=None, request=None, user=user)
-        mock_delay.assert_not_called()
+        mock_dispatch.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("language", "expected_url"),
+        [
+            ("el", "https://shop-b.example/account/signup"),
+            ("en", "https://shop-b.example/en/account/signup"),
+        ],
+    )
+    def test_event_source_url_is_store_signup_url_in_request_language(
+        self, bind_tenant, language, expected_url
+    ):
+        bind_tenant(_fake_store_tenant("shop-b.example"))
+        user = UserAccountFactory()
+        req = self._request(
+            HTTP_X_CONSENT_ADS="granted",
+            HTTP_X_LANGUAGE=language,
+            HTTP_REFERER="https://other.example/not-used",
+        )
+        with patch(
+            "meta_capi.signals.dispatch_complete_registration_event.apply_async"
+        ) as mock_dispatch:
+            _on_user_signed_up(sender=None, request=req, user=user)
+
+        mock_dispatch.assert_called_once()
+        assert (
+            mock_dispatch.call_args.kwargs["kwargs"]["event_source_url"]
+            == expected_url
+        )
 
 
 @pytest.mark.django_db
@@ -135,8 +243,12 @@ class TestCompleteRegistrationClientIp:
     FORGED = "198.51.100.66"
 
     def _sent_ip(self, **meta):
-        req = RequestFactory().post("/signup", REMOTE_ADDR="10.42.1.0", **meta)
-        req.COOKIES = {"ad_storage": "granted"}
+        req = RequestFactory().post(
+            "/_allauth/app/v1/auth/signup",
+            REMOTE_ADDR="10.42.1.0",
+            HTTP_X_CONSENT_ADS="granted",
+            **meta,
+        )
         with patch(
             "meta_capi.signals.dispatch_complete_registration_event.apply_async"
         ) as mock_dispatch:

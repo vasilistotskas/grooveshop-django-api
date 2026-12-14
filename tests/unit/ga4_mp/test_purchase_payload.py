@@ -9,7 +9,8 @@ from __future__ import annotations
 import pytest
 from django.conf import settings
 
-from ga4_mp.models import Ga4MpEventLog, Ga4MpEventStatus
+from core.order_event_log import EventStatus
+from ga4_mp.models import Ga4MpEventLog
 from ga4_mp.tasks import dispatch_purchase_event
 from tests.unit.ga4_mp.conftest import (
     API_SECRET,
@@ -107,7 +108,7 @@ def test_the_log_row_is_sent_and_holds_no_browser_identifier(ga4_store, post):
     dispatch_purchase_event.run(order.pk, paid_at)
 
     row = Ga4MpEventLog.objects.get(order=order)
-    assert row.status == Ga4MpEventStatus.SENT
+    assert row.status == EventStatus.SENT
     assert row.http_status == 204
     assert row.error_message == ""
     expected = _expected_body(order, paid_at)

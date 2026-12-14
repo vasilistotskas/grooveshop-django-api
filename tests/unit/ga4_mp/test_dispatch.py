@@ -14,8 +14,9 @@ import pytest
 import requests
 from django.conf import settings
 
+from core.order_event_log import EventStatus
 from ga4_mp.exceptions import Ga4MpTransientError
-from ga4_mp.models import Ga4MpEventLog, Ga4MpEventStatus, Ga4MpSkipReason
+from ga4_mp.models import Ga4MpEventLog, Ga4MpSkipReason
 from ga4_mp.tasks import dispatch_purchase_event
 from order.signals import order_paid
 from tests.unit.ga4_mp.conftest import (
@@ -83,7 +84,7 @@ class TestNothingIsSent:
 
         post.assert_not_called()
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.SKIPPED
+        assert row.status == EventStatus.SKIPPED
         assert row.skip_reason == Ga4MpSkipReason.NO_CONTEXT
         assert row.http_status is None
 
@@ -100,10 +101,10 @@ class TestNothingIsSent:
         row = Ga4MpEventLog.objects.get(order=order)
         if sent:
             post.assert_called_once()
-            assert row.status == Ga4MpEventStatus.SENT
+            assert row.status == EventStatus.SENT
         else:
             post.assert_not_called()
-            assert row.status == Ga4MpEventStatus.SKIPPED
+            assert row.status == EventStatus.SKIPPED
             assert row.skip_reason == Ga4MpSkipReason.TOO_OLD
 
     def test_an_order_that_vanished(self, ga4_store, post):
@@ -184,7 +185,7 @@ class TestRetry:
             dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.PENDING
+        assert row.status == EventStatus.PENDING
         assert row.http_status is None
         # The ``requests`` message quotes the URL, which holds the secret.
         for text in (row.error_message, str(raised.value)):
@@ -205,7 +206,7 @@ class TestRetry:
 
         assert post.call_count == 2
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.SENT
+        assert row.status == EventStatus.SENT
         assert row.http_status == 204
         assert row.error_message == ""
 
@@ -230,7 +231,7 @@ class TestRetry:
             )
 
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.status == EventStatus.FAILED
         assert row.error_message == "No answer from Google Analytics (Timeout)"
 
 
@@ -246,7 +247,7 @@ class TestAnAnswerEndsTheTask:
 
         post.assert_called_once()
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.status == EventStatus.FAILED
         assert row.http_status == status
         assert row.error_message == (f"Google Analytics answered HTTP {status}")
 
@@ -267,7 +268,7 @@ class TestAnAnswerEndsTheTask:
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.SENT
+        assert row.status == EventStatus.SENT
         assert row.http_status == status
 
     def test_a_request_that_cannot_be_made_is_failed_without_a_retry(
@@ -279,6 +280,6 @@ class TestAnAnswerEndsTheTask:
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.status == EventStatus.FAILED
         assert API_SECRET not in row.error_message
         assert settings.GA4_MP_ENDPOINT

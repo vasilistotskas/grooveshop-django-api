@@ -3,6 +3,48 @@
 
 
 
+## v3.303.0 (2026-12-14)
+
+### Bug fixes
+
+* fix(builder): refuse malformed document keys and parse remote numbers safely (#1049) ([`3c38b47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3c38b4791d80256517ab6fdbc488e97baf8ad9e0))
+
+* fix(builder): match document keys whole and refuse an unknown group name ([`3c38b47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3c38b4791d80256517ab6fdbc488e97baf8ad9e0))
+
+* fix(shipping): parse remote numbers with the bounded id parser ([`3c38b47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3c38b4791d80256517ab6fdbc488e97baf8ad9e0))
+
+### Chores
+
+* chore(builder): re-pin the storefront sources at the search and contact parts ([`8ac792c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac792c02258be060f971190c4d277542cb80d92))
+
+* chore(devtools): the demo store's FAQs at their new version, with the contact part ([`8ac792c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac792c02258be060f971190c4d277542cb80d92))
+
+* chore(claude): keep an added import in the auto-lint hook (#1048) ([`32d57b2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32d57b24efb4630b420b5181c7b17225162e023f))
+
+* chore(claude): keep an added import in the auto-lint hook
+
+ruff check --fix deleted an import added by one edit before the next edit used it (F401). The hook now leaves F401 unfixed; CI's ruff check still fails on an import left unused. ([`32d57b2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32d57b24efb4630b420b5181c7b17225162e023f))
+
+* chore(claude): format even when ruff check leaves a finding unfixed ([`32d57b2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/32d57b24efb4630b420b5181c7b17225162e023f))
+
+### Features
+
+* feat(builder): upgrade stored search bands, FAQs and contact panels into their parts (#1051) ([`8ac792c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac792c02258be060f971190c4d277542cb80d92))
+
+* feat(builder): upgrade stored search bands, FAQs and contact panels into their parts ([`8ac792c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8ac792c02258be060f971190c4d277542cb80d92))
+
+### Refactoring
+
+* refactor(api): one spelling per route, drop format_suffix_patterns from the remaining apps (#1050) ([`6bfa5b2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6bfa5b2ff6c2c0224e6ab155dff913d9119f6245))
+
+* refactor(api): one spelling per route, drop format_suffix_patterns from the remaining apps
+
+Seventeen apps still wrapped their routes in DRF's format_suffix_patterns, giving every route a second spelling (.json, .api) that no consumer sends. One test per app holds the suffixed spelling to 404. The scaffold-endpoint pattern no longer teaches the wrapper. ([`6bfa5b2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6bfa5b2ff6c2c0224e6ab155dff913d9119f6245))
+
+### Testing
+
+* test(api): walk both URL trees for a format-suffix spelling instead of one route per app ([`6bfa5b2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6bfa5b2ff6c2c0224e6ab155dff913d9119f6245))
+
 ## v3.302.0 (2026-12-14)
 
 ### Bug fixes

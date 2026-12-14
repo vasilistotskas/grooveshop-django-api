@@ -7,6 +7,7 @@ closed tab. Source: `src/ga4_mp/` (`models.py`, `figures.py`, `signals.py`,
 (`analyticsPurchase`), `src/order/checkout/discounts.py`
 (`discounted_line_gross`), `src/order/accounting/taxation.py` (`split_gross`),
 `src/order/checkout/ga4_context.py` (the shopper's identity the order stores),
+`src/core/order_event_log.py` (final-failure recording),
 `src/tenant/credentials.py` (`tenant_ga4_api_secret`, `tenant_ga_tracking_id`),
 `src/tenant/tasks.py` and `src/settings/schedule.py`. The code wins over this
 page.
@@ -102,13 +103,14 @@ publish (`docs/deferred-dispatch.md`) send nothing.
   sends again, which Google drops by `transaction_id`): the row stays
   `PENDING`, with the backoff of `meta_capi`
   (`retry_backoff=10`, at most 600 s, jitter, `max_retries=5`). The last
-  attempt marks the row `FAILED`. If the last automatic retry fails on a
-  database error before `_send_once` writes, the hourly
-  `fail-stale-pending-ga4-mp-events` sweep (`ga4_mp.tasks.fail_stale_pending_ga4_mp_events`
-  via `tenant.tasks.fanout_fail_stale_pending_ga4_mp_events`, registered in
-  `src/settings/schedule.py`) moves any `PENDING` row not updated for longer
-  than the retry window (`_stale_pending_age`, derived from `max_retries`,
-  `retry_backoff_max` and `GA4_MP_TIMEOUT_SECONDS`) to `FAILED`.
+  attempt marks the row `FAILED`. When the send runs out of retries (or fails
+  on a non-retried error), `OrderEventSenderTask.on_failure`
+  (`src/core/order_event_log.py`) queues
+  `core.order_event_log.mark_order_event_log_failed` in the store's schema to
+  move a still-`PENDING` row to `FAILED` with the exception's text; that task
+  retries `TRANSIENT_DB_ERRORS` with backoff so it outlasts a database outage
+  and leaves `SENT`, `SKIPPED` and already-`FAILED` rows untouched. There is no
+  time-window sweep, so a delayed retry is never cut short.
 - **Any HTTP answer ends the task.** 2xx is `SENT` (received, which is not
   the same as accepted: see the debug endpoint below); any other status is
   `FAILED` with its `http_status`, logged at ERROR, never retried.

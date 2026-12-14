@@ -259,14 +259,6 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_meta_capi_event_logs",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
-        "fail-stale-pending-ga4-mp-events": {
-            # Fanout: Ga4MpEventLog is per-tenant. A send whose final
-            # automatic retry fails on a database error leaves its row
-            # PENDING with no retry left; this marks rows older than the
-            # retry window FAILED.
-            "task": "tenant.tasks.fanout_fail_stale_pending_ga4_mp_events",
-            "schedule": SCHEDULE_PRESETS["every_hour"],
-        },
         "purge-expired-ga4-mp-event-logs": {
             # Fanout: Ga4MpEventLog is per-tenant. Deletes rows older than
             # GA4_MP_EVENT_LOG_RETENTION_DAYS.

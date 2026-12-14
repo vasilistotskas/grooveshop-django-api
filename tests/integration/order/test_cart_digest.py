@@ -580,6 +580,7 @@ NOT_PRICED = {
     "attribution",
     "meta",
     "ga_4",
+    "google_ads",
 }
 
 

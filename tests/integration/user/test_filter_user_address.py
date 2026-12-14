@@ -28,7 +28,7 @@ class UserAddressFilterTest(APITestCase):
         cls.ny_region = RegionFactory(country=cls.usa, alpha="NY")
         cls.ca_region = RegionFactory(country=cls.usa, alpha="CA")
         cls.on_region = RegionFactory(country=cls.canada, alpha="ON")
-        cls.att_region = RegionFactory(country=cls.greece, alpha="ATT")
+        cls.att_region = RegionFactory(country=cls.greece, alpha="GR-I")
 
         cls.now = timezone.now()
 

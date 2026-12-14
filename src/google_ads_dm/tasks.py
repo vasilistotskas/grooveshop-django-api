@@ -100,24 +100,33 @@ def _send_once(
         answer = client.send(body)
         return answer.status
 
-    order_event_log.send_and_record(
-        log,
-        post,
-        transient_error=GoogleAdsDmTransientError,
-        request_error=GoogleAdsDmRequestError,
-        service="Google Ads",
-        logger=logger,
-        prefix=_LOG_PREFIX,
-        final_attempt=final_attempt,
-    )
+    try:
+        order_event_log.send_and_record(
+            log,
+            post,
+            transient_error=GoogleAdsDmTransientError,
+            request_error=GoogleAdsDmRequestError,
+            service="Google Ads",
+            logger=logger,
+            prefix=_LOG_PREFIX,
+            final_attempt=final_attempt,
+        )
+    except GoogleAdsDmTransientError as exc:
+        # The last attempt's answer is the row's verdict, like a refusal's.
+        if final_attempt and exc.answer is not None:
+            log.http_status = exc.answer.status
+            log.save(update_fields=["http_status", "updated_at"])
+            _keep_answer(log, exc.answer)
+        raise
     if answer is not None:
         _keep_answer(log, answer)
 
 
 def _keep_answer(log: GoogleAdsDmEventLog, answer: client.IngestAnswer) -> None:
-    """Add Google's own words to the row ``send_and_record`` ended: the
-    request id of an accepted request, the message and the fields of a
-    refusal, and a WARNING for each optional field Google did not accept."""
+    """Add Google's own words to a row that has ended: the request id of an
+    accepted request, the message and the fields of a refusal or of the last
+    retryable answer, and a WARNING for each optional field Google did not
+    accept."""
     for field, description in answer.field_warnings:
         logger.warning(
             "%s: Google did not accept %s of order %s's purchase: %s",
@@ -191,7 +200,8 @@ def dispatch_purchase_event(
         # The holder is still waiting on Google; the next attempt finds its
         # row done.
         raise GoogleAdsDmTransientError(
-            f"The purchase of order {order_id} is being sent by another copy"
+            f"The purchase of order {order_id} is being sent by another copy",
+            answer=None,
         ) from exc
 
 

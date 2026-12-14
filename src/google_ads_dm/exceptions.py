@@ -1,3 +1,8 @@
+from __future__ import annotations
+
+lazy from google_ads_dm.client import IngestAnswer
+
+
 class GoogleAdsDmError(Exception):
     """Base error for a Data Manager send.
 
@@ -12,7 +17,18 @@ class GoogleAdsDmTransientError(GoogleAdsDmError):
 
     The only failure Celery's ``autoretry_for`` retries. Any other answer
     ends the task: a refused request fails the same way again.
+
+    ``answer`` is what Google answered, ``None`` when nothing came back.
     """
+
+    def __init__(self, message: str, answer: IngestAnswer | None) -> None:
+        super().__init__(message)
+        self.answer = answer
+
+    def __reduce__(self) -> tuple[type, tuple[str, IngestAnswer | None]]:
+        # Celery pickles a task's exception from the pool process to the
+        # worker; the default rebuilds it from ``args``, the message alone.
+        return type(self), (str(self), self.answer)
 
 
 class GoogleAdsDmRequestError(GoogleAdsDmError):

@@ -5,8 +5,8 @@ own Google Ads tag, so a purchase is not lost to an ad blocker or a closed
 tab. Source: `src/google_ads_dm/` (`models.py`, `signals.py`, `tasks.py`,
 `services.py`, `client.py`), `src/order/checkout/google_ads_context.py` (the
 click id and consent the order stores), `src/core/order_event_log.py` (how an
-answer is recorded and how stale `PENDING` rows are swept, shared with
-`ga4_mp`: `docs/ga4-measurement-protocol.md`), `src/pay_way/models.py`
+answer and a final failure are recorded, shared with `ga4_mp`:
+`docs/ga4-measurement-protocol.md`), `src/pay_way/models.py`
 (`PayWay.is_offline_settlement`), `src/tenant/credentials.py`
 (`tenant_google_ads_*`), `src/tenant/tasks.py` and `src/settings/schedule.py`.
 The code wins over this page.
@@ -123,13 +123,14 @@ whose status is not `PENDING` ends the task.
   retry after a send whose save failed sends again, which Google drops by
   `transactionId`). The row stays
   `PENDING`, with `retry_backoff=10`, at most 600 s, jitter, `max_retries=5`.
-  The last attempt marks the row `FAILED`, with the status in its message.
+  The last attempt marks the row `FAILED`; when Google answered it, the row
+  keeps that `http_status` and Google's message and fields, as for a refusal.
   When the send runs out of retries (or fails on an error it does not retry),
   `OrderEventSenderTask.on_failure` (`src/core/order_event_log.py`) queues
   `core.order_event_log.mark_order_event_log_failed` in the store's schema to
   move a still-`PENDING` row to `FAILED`; that task retries database errors
-  until the database is back. There is no time-window sweep, so a delayed
-  retry is never cut short.
+  with backoff (10 retries, about an hour at most). There is no time-window
+  sweep, so a delayed retry is never cut short.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never
@@ -140,7 +141,9 @@ whose status is not `PENDING` ends the task.
   look the request's status up with. `error_message` of a `FAILED` row is
   `Google Ads answered HTTP <status>: ` followed by Google's `error.message`
   and each `fieldViolations` entry's `field` path and `description` (never a
-  value), cut at 2,000 characters. Each `fieldWarnings` entry is logged at
+  value), cut at 2,000 characters (after a retryable answer on the last
+  attempt it starts `The Data Manager API answered HTTP <status>, to retry: `
+  instead). Each `fieldWarnings` entry is logged at
   WARNING (`google_ads_dm.tasks`) with its field and description.
 - The access token and the key are never logged, stored or put in an error
   message. One `google.auth` `AuthorizedSession` per process: it refreshes the

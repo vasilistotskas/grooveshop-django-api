@@ -11,6 +11,7 @@ mocked.
 from __future__ import annotations
 
 import logging
+import pickle
 from unittest.mock import patch
 
 import pytest
@@ -674,6 +675,36 @@ class TestARetryableAnswerIsRetried:
         assert row.status == EventStatus.FAILED
         assert row.http_status == 429
 
+    def test_an_earlier_attempt_carries_the_answer_and_leaves_the_row(
+        self, ads_store, post
+    ):
+        order = ads_order()
+        body = google_error(503, "UNAVAILABLE")
+        post.return_value = answer(503, body)
+
+        with pytest.raises(GoogleAdsDmTransientError) as raised:
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        assert raised.value.answer == client.IngestAnswer(status=503, body=body)
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.PENDING
+        assert row.http_status is None
+        assert row.error_message == (
+            "The Data Manager API answered HTTP 503, to retry"
+        )
+
+    def test_the_error_keeps_its_answer_through_pickling(self):
+        # As Celery sends it from the pool process to the worker.
+        error = GoogleAdsDmTransientError(
+            "answered HTTP 503",
+            answer=client.IngestAnswer(status=503, body={"error": {}}),
+        )
+
+        copy = pickle.loads(pickle.dumps(error))
+
+        assert str(copy) == "answered HTTP 503"
+        assert copy.answer == error.answer
+
     def test_the_retry_that_runs_out_ends_failed_with_the_reason(
         self, db, credentials, post
     ):
@@ -684,7 +715,7 @@ class TestARetryableAnswerIsRetried:
         )
         set_switch(True)
         order = ads_order()
-        post.return_value = answer(503)
+        post.return_value = answer(503, google_error(503, "UNAVAILABLE"))
 
         with pytest.raises(GoogleAdsDmTransientError):
             dispatch_purchase_event.apply(
@@ -696,8 +727,10 @@ class TestARetryableAnswerIsRetried:
 
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.FAILED
+        assert row.http_status == 503
         assert row.error_message == (
-            "The Data Manager API answered HTTP 503, to retry"
+            "The Data Manager API answered HTTP 503, to retry: "
+            "Google's message."
         )
 
 

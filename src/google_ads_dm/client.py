@@ -179,7 +179,7 @@ def send(body: dict[str, Any], *, validate_only: bool = False) -> IngestAnswer:
     Raises:
         GoogleAdsDmTransientError: no answer came back (connection error,
             timeout), or Google answered with a status it says to retry
-            (see the module docstring)
+            (see the module docstring; the error carries that answer)
         GoogleAdsDmRequestError: the request could not be made at all
     """
     session = _session(settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON)
@@ -191,7 +191,7 @@ def send(body: dict[str, Any], *, validate_only: bool = False) -> IngestAnswer:
         )
     except google_auth_exceptions.TransportError:
         raise GoogleAdsDmTransientError(
-            "No answer from Google's token endpoint"
+            "No answer from Google's token endpoint", answer=None
         ) from None
     except google_auth_exceptions.RefreshError:
         raise GoogleAdsDmRequestError(
@@ -199,7 +199,8 @@ def send(body: dict[str, Any], *, validate_only: bool = False) -> IngestAnswer:
         ) from None
     except (requests.ConnectionError, requests.Timeout) as exc:
         raise GoogleAdsDmTransientError(
-            f"No answer from the Data Manager API ({type(exc).__name__})"
+            f"No answer from the Data Manager API ({type(exc).__name__})",
+            answer=None,
         ) from None
     except requests.RequestException as exc:
         raise GoogleAdsDmRequestError(
@@ -211,6 +212,7 @@ def send(body: dict[str, Any], *, validate_only: bool = False) -> IngestAnswer:
     )
     if _is_transient(answer.status, _error_of(answer.body)):
         raise GoogleAdsDmTransientError(
-            f"The Data Manager API answered HTTP {answer.status}, to retry"
+            f"The Data Manager API answered HTTP {answer.status}, to retry",
+            answer=answer,
         )
     return answer

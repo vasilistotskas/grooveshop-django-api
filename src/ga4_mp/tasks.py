@@ -224,6 +224,57 @@ def schedule_purchase(order_id: int) -> None:
     )
 
 
+STALE_PENDING_ERROR_MESSAGE = "GA4 purchase send retries ran out"
+
+
+def _stale_pending_age() -> timedelta:
+    """How long a ``PENDING`` row can still have retries left: the worst
+    case of every retry waiting ``retry_backoff_max`` plus each attempt's
+    request timeout."""
+    attempts = dispatch_purchase_event.max_retries + 1
+    return timedelta(
+        seconds=(
+            dispatch_purchase_event.max_retries
+            * dispatch_purchase_event.retry_backoff_max
+            + attempts * settings.GA4_MP_TIMEOUT_SECONDS
+        )
+    )
+
+
+@shared_task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def fail_stale_pending_ga4_mp_events() -> dict[str, int]:
+    """Move ``PENDING`` rows whose retries can no longer be running to
+    ``FAILED``: a final automatic retry that fails on a database error
+    before ``_send_once`` writes leaves the row ``PENDING`` with no retry
+    left.
+
+    Runs per tenant through
+    ``tenant.tasks.fanout_fail_stale_pending_ga4_mp_events``.
+    """
+    now = timezone.now()
+    cutoff = now - _stale_pending_age()
+    updated = Ga4MpEventLog.objects.filter(
+        status=Ga4MpEventStatus.PENDING,
+        updated_at__lt=cutoff,
+    ).update(
+        status=Ga4MpEventStatus.FAILED,
+        error_message=STALE_PENDING_ERROR_MESSAGE,
+        updated_at=now,
+    )
+    if updated:
+        logger.warning(
+            "ga4_mp: marked %s stale PENDING event log rows as FAILED",
+            updated,
+        )
+    return {"failed": updated}
+
+
 @shared_task(
     base=MonitoredTask,
     max_retries=3,

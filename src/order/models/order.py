@@ -1285,11 +1285,16 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         """The VAT the order charged: the sum of its ``OrderVatLine`` rows,
         written at checkout from the receipt's own VAT lines, in the order's
         currency. What GA4's ``purchase`` reports as ``tax``, from the
-        browser and from the server alike."""
-        return Money(
-            sum((line.vat for line in self.vat_lines.all()), Decimal(0)),
-            self.total_price_items.currency,
-        )
+        browser and from the server alike. Read from the
+        ``vat_total_amount`` annotation (``OrderQuerySet.with_vat_total``)
+        when the order carries it."""
+        if "vat_total_amount" in self.__dict__:
+            amount = self.__dict__["vat_total_amount"]
+        else:
+            amount = sum(
+                (line.vat for line in self.vat_lines.all()), Decimal(0)
+            )
+        return Money(amount, self.total_price_items.currency)
 
     @property
     def grand_total(self) -> Money:

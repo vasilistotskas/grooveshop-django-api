@@ -36,3 +36,8 @@ class OrderEventLogAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
 
     def has_change_permission(self, request, obj=None):  # type: ignore[override]
         return False
+
+    def has_delete_permission(self, request, obj=None):  # type: ignore[override]
+        # A deleted row would let the order's purchase be sent again; the
+        # scheduled purge is what removes rows.
+        return False

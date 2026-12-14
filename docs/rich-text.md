@@ -23,6 +23,16 @@ admin, DRF, a shell, a command), in this order:
 The storefront re-sanitises the same markup on render, so it can only ever
 show less than what is stored.
 
+Links are stored as the author typed them (the editor's `convert_urls` is
+off), so a link to a store page may be a path such as `/blog/post/12`. The
+storefront resolves it against its own address; an email has none, so an
+email that shows rich text passes it through
+`core.utils.sanitize.resolve_relative_urls(html, get_tenant_base_url())`
+when it builds its context (the payment instructions in
+`src/order/emails.py`): relative `href` and `src` values become absolute on
+the store's domain, while absolute URLs, `mailto:`/`tel:` links and
+`#fragments` stay as written. The stored text is never changed.
+
 ## Typography belongs to the theme
 
 A store's typeface and type size are its theme's. Text pasted from Word or a

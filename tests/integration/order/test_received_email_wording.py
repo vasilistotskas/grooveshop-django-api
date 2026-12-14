@@ -25,6 +25,7 @@ import pytest
 from django.db.models.signals import post_save
 from factory.django import mute_signals
 
+from core.utils.tenant_urls import get_tenant_base_url
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.tasks.email import send_order_confirmation_email
@@ -39,13 +40,14 @@ INSTRUCTIONS = "Πληρώστε στον λογαριασμό GR00 0000 0000 00
 def _send(
     settlement: PaySettlement,
     payment_status: PaymentStatus = PaymentStatus.PENDING,
+    instructions: str = INSTRUCTIONS,
 ) -> tuple[str, str, str]:
     """Send the confirmation for an order, unpaid unless told otherwise;
     return the subject and the text and HTML bodies."""
     pay_way = PayWayFactory(settlement=settlement, active=True)
     for language in ("el", "en"):
         pay_way.set_current_language(language)
-        pay_way.instructions = INSTRUCTIONS
+        pay_way.instructions = instructions
     pay_way.save()
     with mute_signals(post_save):
         order = OrderFactory.create(
@@ -132,3 +134,14 @@ def test_a_bank_transfer_already_received_asks_for_no_payment():
         assert "αιτιολογία της πληρωμής" not in body
         assert "αναμένουμε την πληρωμή σας" not in body
         assert "Κατάσταση πληρωμής" in body
+
+
+def test_a_link_written_as_a_path_opens_from_the_email():
+    # The editor keeps a link as typed (#1055), and an email has no
+    # address to resolve a path against: the email names the store.
+    _subject, _text, html = _send(
+        PaySettlement.OFFLINE_TRANSFER,
+        instructions='<p>Δείτε <a href="/pages/bank">τους λογαριασμούς</a>.</p>',
+    )
+
+    assert f'href="{get_tenant_base_url()}/pages/bank"' in html

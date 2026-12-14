@@ -261,8 +261,9 @@ the attribution, inside the creation transaction: one
 - **How.** `source` is `agent_checkout` when the request carries the
   agent gateway's shared secret (`X-Internal-Gateway`,
   `is_internal_caller`), whose UCP/ACP checkouts link both documents for
-  the agent to present; any other caller is `checkout_consent`, the
-  storefront's ticked checkbox.
+  the agent to present; any other caller is `checkout_consent`: the
+  shopper placed the order with the storefront's terms notice, which links
+  both documents, shown beside the order button.
 - **No text, no order, no payment.** A document with no published,
   non-empty text in the language raises `LegalDocumentUnavailableError`:
   the buyer was shown a broken link, so nothing was accepted. Order

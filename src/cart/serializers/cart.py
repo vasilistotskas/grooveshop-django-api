@@ -75,6 +75,14 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "the line prices"
         ),
     )
+    payable_total = serializers.SerializerMethodField(
+        help_text=_(
+            "Amount payable for the cart's items after promotion_discount "
+            "is taken off, clamped to zero (the same figure free_threshold_value "
+            "is judged on). Excludes shipping, payment fees, loyalty points "
+            "and gift cards."
+        ),
+    )
     applied_promotions = serializers.SerializerMethodField(
         help_text=_(
             "Per-promotion breakdown of promotion_discount: one entry "
@@ -202,6 +210,14 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
     @extend_schema_field(OpenApiTypes.DECIMAL)
     def get_promotion_discount(self, obj: Cart):
         return self._promotion_result(obj).discount_total.amount
+
+    @extend_schema_field(OpenApiTypes.DECIMAL)
+    def get_payable_total(self, obj: Cart):
+        # The products after the offers: the one rule ``threshold_value``
+        # holds, so this and ``free_threshold_value`` never drift apart.
+        return threshold_value(
+            obj.total_price, self._promotion_result(obj).discount_total
+        ).amount
 
     @extend_schema_field(OpenApiTypes.DECIMAL)
     def get_free_threshold_value(self, obj: Cart):
@@ -534,6 +550,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "total_weight_grams",
             "currency",
             "promotion_discount",
+            "payable_total",
             "free_threshold_value",
             "applied_promotions",
             "promotion_free_shipping",
@@ -557,6 +574,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "total_items_unique",
             "total_weight_grams",
             "promotion_discount",
+            "payable_total",
             "free_threshold_value",
             "applied_promotions",
             "promotion_free_shipping",

@@ -41405,6 +41405,14 @@ components:
           description: Έκπτωση από τις ενεργές προσφορές (αυτόματες + κουπόνι που
             εφαρμόστηκε), επιπλέον οποιασδήποτε μείωσης τιμής προϊόντος περιλαμβάνεται
             ήδη στις τιμές των γραμμών
+        payableTotal:
+          type: number
+          format: double
+          readOnly: true
+          description: Πληρωτέο ποσό για τα προϊόντα του καλαθιού μετά την αφαίρεση
+            της promotion_discount, με κατώτατο όριο το μηδέν (το ίδιο ποσό με το
+            οποίο κρίνεται η free_threshold_value). Δεν περιλαμβάνει μεταφορικά, τέλη
+            πληρωμής, πόντους ανταμοιβής και δωροκάρτες.
         freeThresholdValue:
           type: number
           format: double
@@ -41652,6 +41660,7 @@ components:
       - id
       - items
       - lastActivity
+      - payableTotal
       - promotionDiscount
       - promotionFreeShipping
       - promotionGiftItems

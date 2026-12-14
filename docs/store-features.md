@@ -61,6 +61,16 @@ fallback for a setting it could not fetch.
   registry row, a field on `PublicSettingsSerializer` and an example in
   `tests/integration/core/test_public_settings_typed.py`; the storefront
   generates its parser from `schema.yml` and writes none.
+- A `"validator"` path is data: `sync_setting_metadata`
+  (`src/tenant/settings_metadata.py`) writes it into every store's row during
+  the PreSync `migrate_schemas`, before the new image rolls, and
+  django-extra-settings imports it on each save, raising `ValueError` when it
+  cannot. So a NEW validator function ships one release before its path is
+  attached: release N adds the function, release N+1 (once N runs in
+  production) names it on the declaration. Attaching it in the release that
+  adds it fails every save of that setting on the old pods until the rollout
+  ends. A path never moves once attached (it lives in a module named for the
+  purpose, like `loyalty.setting_validators`).
 - Every other public setting is also served typed, in `values` (a key per
   setting, e.g. `giftCardMinAmount: number`, `returnWindowDays: integer`,
   `storeGeoLat: number | null`) in the type its entry in

@@ -165,6 +165,12 @@ server's conversions are reporting only.
 ## Checking a request by hand
 
 `google_ads_dm.client.send(body, validate_only=True)` adds `validateOnly` to
-the body: Google validates it and ingests nothing, and answers only errors.
+the body. Google's reference says of the field: "If `true`, the request is
+validated but not executed. Only errors are returned, not results.", and its
+send-events guide that "the API runs the same basic validation checks as a
+regular request" (the answer is `IngestAnswer`, with Google's `error` when it
+refuses). The request is not executed, and Google's request status and diagnostics
+exist only for a request sent without `validateOnly`. Neither page says
+whether a validate-only answer carries `fieldWarnings`, so do not rely on it.
 Build the body with `google_ads_dm.services.build_purchase_body` for a paid
 order whose context you hold (a row's `payload` lacks the identifiers).

@@ -15225,6 +15225,12 @@ msgstr "Ο πάροχος AI, το μοντέλο, το κλειδί API και 
 msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 msgstr "Τα πεδία Cloudflare αφορούν μόνο κατάστημα με δικό του domain σε δικό του λογαριασμό Cloudflare. Αφήστε τα κενά αν χρησιμοποιείτε hostname της πλατφόρμας."
 
+msgid "The GA client id as the tag uses it: two numbers joined by a dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie without its ``GA1.1.`` prefix)."
+msgstr "Το αναγνωριστικό πελάτη GA όπως το χρησιμοποιεί η ετικέτα: δύο αριθμοί ενωμένοι με τελεία, π.χ. ``1234567890.1234567890`` (το cookie ``_ga`` χωρίς το πρόθεμα ``GA1.1.``)."
+
+msgid "The GA session id of the visit, digits only. Leave it out when the tag has no session: the server never makes one up."
+msgstr "Το αναγνωριστικό συνεδρίας GA της επίσκεψης, μόνο ψηφία. Παραλείψτε το όταν η ετικέτα δεν έχει συνεδρία: ο διακομιστής δεν επινοεί ποτέ κάποιο."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "Το endpoint εκκαθάρισης του Nuxt δεν έχει ρυθμιστεί (NUXT_INTERNAL_BASE_URL και NUXT_CACHE_PURGE_TOKEN). Τα κλειδιά του Django εκκαθαρίζονται κανονικά."
 
@@ -15964,6 +15970,9 @@ msgstr "Το voucher της αποστολής άλλαξε όσο το αντι
 
 msgid "The shipping of this order was already refunded."
 msgstr "Τα μεταφορικά αυτής της παραγγελίας έχουν ήδη επιστραφεί."
+
+msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
+msgstr "Η ταυτότητα του αγοραστή στο Google Analytics, που στέλνεται μόνο όταν αποδέχτηκε τα cookies αναλυτικών. Χωρίς αυτήν, η παραγγελία δεν αναφέρεται στο Google Analytics από τον διακομιστή."
 
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "Το αναγνωριστικό της εμφάνισης, που φέρει ένα κλικ. Μια προβολή δεν έχει: η απόκρισή της αναφέρει το αναγνωριστικό που δημιουργήθηκε για αυτή την εμφάνιση, το οποίο φέρουν τα κλικ της και η προσθήκη στο καλάθι που ακολουθεί."
@@ -18086,6 +18095,12 @@ msgstr "Αν η λειτουργία ήταν επιτυχής"
 
 msgid "Whether the product is currently in stock"
 msgstr "Αν το προϊόν είναι αυτή τη στιγμή διαθέσιμο σε απόθεμα"
+
+msgid "Whether the shopper consented to personalised advertising (Consent Mode ``ad_personalization``)."
+msgstr "Αν ο αγοραστής συναίνεσε σε εξατομικευμένη διαφήμιση (Consent Mode ``ad_personalization``)."
+
+msgid "Whether the shopper consented to sending their data to Google for advertising (Consent Mode ``ad_user_data``)."
+msgstr "Αν ο αγοραστής συναίνεσε να σταλούν τα δεδομένα του στη Google για διαφήμιση (Consent Mode ``ad_user_data``)."
 
 msgid "Whether the store delivers to this address at home today (its shipping zones). An address saved before the store stopped delivering to its region is kept and reads false."
 msgstr "Αν το κατάστημα παραδίδει σήμερα σε αυτή τη διεύθυνση στο σπίτι (οι ζώνες αποστολής του). Μια διεύθυνση που αποθηκεύτηκε πριν το κατάστημα σταματήσει να παραδίδει στην περιφέρειά της διατηρείται και έχει τιμή false."

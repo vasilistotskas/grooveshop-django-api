@@ -266,6 +266,7 @@ class OrderCreateMixin:
             loyalty_points_to_redeem=loyalty_points_to_redeem,
             gift_card_codes=validated_data.get("gift_card_codes"),
             meta_context=meta_context,
+            ga4_context=validated_data.get("ga_4"),
             attribution=OrderAttributionService.input_from_request(
                 request, validated_data.get("attribution")
             ),

@@ -145,6 +145,11 @@ class TestCompileUserDataCompleteness:
         ``Order.PERSONAL_METADATA``, the same definition erasure clears."""
         user = UserAccountFactory()
         meta = {"client_ip_address": "203.0.113.7", "fbp": "fb.1.2.3"}
+        ga4 = {
+            "client_id": "1234567890.1234567890",
+            "ad_user_data": True,
+            "ad_personalization": False,
+        }
         OrderFactory(
             user=user,
             customer_notes="Θυρωρός",
@@ -153,6 +158,7 @@ class TestCompileUserDataCompleteness:
             billing_street="Ερμού",
             metadata={
                 "meta": meta,
+                "ga4": ga4,
                 "cancellation": {"reason": "Λάθος μέγεθος", "by": 1},
                 "promotions": [{"code": "WELCOME"}],
             },
@@ -167,6 +173,7 @@ class TestCompileUserDataCompleteness:
         assert exported["billing_street"] == "Ερμού"
         assert exported["metadata"] == {
             "meta": meta,
+            "ga4": ga4,
             "cancellation": {"reason": "Λάθος μέγεθος"},
         }
 

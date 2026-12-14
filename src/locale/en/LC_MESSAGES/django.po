@@ -15223,6 +15223,12 @@ msgstr "The AI provider, model, API key and reasoning effort used by the storefr
 msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 msgstr "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 
+msgid "The GA client id as the tag uses it: two numbers joined by a dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie without its ``GA1.1.`` prefix)."
+msgstr "The GA client id as the tag uses it: two numbers joined by a dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie without its ``GA1.1.`` prefix)."
+
+msgid "The GA session id of the visit, digits only. Leave it out when the tag has no session: the server never makes one up."
+msgstr "The GA session id of the visit, digits only. Leave it out when the tag has no session: the server never makes one up."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 
@@ -15962,6 +15968,9 @@ msgstr "The shipment's voucher changed while you were replacing it; reload the p
 
 msgid "The shipping of this order was already refunded."
 msgstr "The shipping of this order was already refunded."
+
+msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
+msgstr "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
@@ -18084,6 +18093,12 @@ msgstr "Whether the operation was successful"
 
 msgid "Whether the product is currently in stock"
 msgstr "Whether the product is currently in stock"
+
+msgid "Whether the shopper consented to personalised advertising (Consent Mode ``ad_personalization``)."
+msgstr "Whether the shopper consented to personalised advertising (Consent Mode ``ad_personalization``)."
+
+msgid "Whether the shopper consented to sending their data to Google for advertising (Consent Mode ``ad_user_data``)."
+msgstr "Whether the shopper consented to sending their data to Google for advertising (Consent Mode ``ad_user_data``)."
 
 msgid "Whether the store delivers to this address at home today (its shipping zones). An address saved before the store stopped delivering to its region is kept and reads false."
 msgstr "Whether the store delivers to this address at home today (its shipping zones). An address saved before the store stopped delivering to its region is kept and reads false."

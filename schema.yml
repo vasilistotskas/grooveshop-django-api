@@ -43923,6 +43923,42 @@ components:
         label:
           type: string
           maxLength: 120
+    Ga4ContextRequest:
+      type: object
+      description: |-
+        The shopper's Google Analytics identity, from their own GA tag.
+
+        Refused when malformed, never trimmed or repaired: a wrong id would send
+        a purchase to a visitor who does not exist. The storefront sends the
+        object only for a shopper who accepted analytics cookies.
+      properties:
+        clientId:
+          type: string
+          minLength: 1
+          description: 'Το αναγνωριστικό πελάτη GA όπως το χρησιμοποιεί η ετικέτα:
+            δύο αριθμοί ενωμένοι με τελεία, π.χ. ``1234567890.1234567890`` (το cookie
+            ``_ga`` χωρίς το πρόθεμα ``GA1.1.``).'
+          maxLength: 31
+          pattern: ^[0-9]{1,15}\.[0-9]{1,15}(?!\n)$
+        sessionId:
+          type: string
+          minLength: 1
+          description: 'Το αναγνωριστικό συνεδρίας GA της επίσκεψης, μόνο ψηφία. Παραλείψτε
+            το όταν η ετικέτα δεν έχει συνεδρία: ο διακομιστής δεν επινοεί ποτέ κάποιο.'
+          maxLength: 15
+          pattern: ^[1-9][0-9]{0,14}(?!\n)$
+        adUserData:
+          type: boolean
+          description: Αν ο αγοραστής συναίνεσε να σταλούν τα δεδομένα του στη Google
+            για διαφήμιση (Consent Mode ``ad_user_data``).
+        adPersonalization:
+          type: boolean
+          description: Αν ο αγοραστής συναίνεσε σε εξατομικευμένη διαφήμιση (Consent
+            Mode ``ad_personalization``).
+      required:
+      - adPersonalization
+      - adUserData
+      - clientId
     GiftCard:
       type: object
       properties:
@@ -45831,6 +45867,13 @@ components:
             εδώ αγνοείται: ο server το ορίζει από την επαληθευμένη διεύθυνση του edge.
             Κενό dict / null όταν ο πελάτης αρνήθηκε τα cookies marketing· ο αποστολέας
             CAPI τότε παραλείπει την αποστολή.'
+        ga4:
+          allOf:
+          - $ref: '#/components/schemas/Ga4ContextRequest'
+          writeOnly: true
+          description: Η ταυτότητα του αγοραστή στο Google Analytics, που στέλνεται
+            μόνο όταν αποδέχτηκε τα cookies αναλυτικών. Χωρίς αυτήν, η παραγγελία
+            δεν αναφέρεται στο Google Analytics από τον διακομιστή.
         agentCheckout:
           type: string
           format: uuid

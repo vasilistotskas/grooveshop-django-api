@@ -9,6 +9,12 @@ from country import address as address_rules
 from country.models import Country
 from order.checkout.attribution import AGENT_PROTOCOLS, CLICK_ID_PARAMS
 from order.checkout.billing import InvoiceDetailsRefused, billing_fields
+from order.checkout.ga4_context import (
+    CLIENT_ID_MAX_LENGTH,
+    CLIENT_ID_PATTERN,
+    SESSION_ID_MAX_LENGTH,
+    SESSION_ID_PATTERN,
+)
 from order.checkout.quote_types import ShippingChoice
 from order.enum.create_error import OrderCreateErrorType
 from order.enum.document_type import OrderCreateDocumentTypeEnum
@@ -31,6 +37,48 @@ from shipping.interfaces import (
 )
 from shipping.services import ShippingService
 from shipping.zones import destination_errors
+
+
+class Ga4ContextSerializer(serializers.Serializer):
+    """The shopper's Google Analytics identity, from their own GA tag.
+
+    Refused when malformed, never trimmed or repaired: a wrong id would send
+    a purchase to a visitor who does not exist. The storefront sends the
+    object only for a shopper who accepted analytics cookies.
+    """
+
+    client_id = serializers.RegexField(
+        CLIENT_ID_PATTERN,
+        max_length=CLIENT_ID_MAX_LENGTH,
+        trim_whitespace=False,
+        help_text=_(
+            "The GA client id as the tag uses it: two numbers joined by a "
+            "dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie "
+            "without its ``GA1.1.`` prefix)."
+        ),
+    )
+    session_id = serializers.RegexField(
+        SESSION_ID_PATTERN,
+        max_length=SESSION_ID_MAX_LENGTH,
+        trim_whitespace=False,
+        required=False,
+        help_text=_(
+            "The GA session id of the visit, digits only. Leave it out when "
+            "the tag has no session: the server never makes one up."
+        ),
+    )
+    ad_user_data = serializers.BooleanField(
+        help_text=_(
+            "Whether the shopper consented to sending their data to Google "
+            "for advertising (Consent Mode ``ad_user_data``)."
+        )
+    )
+    ad_personalization = serializers.BooleanField(
+        help_text=_(
+            "Whether the shopper consented to personalised advertising "
+            "(Consent Mode ``ad_personalization``)."
+        )
+    )
 
 
 class OrderAttributionInputSerializer(serializers.Serializer):
@@ -375,6 +423,25 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
             "ignored: the server sets it from the verified edge address. "
             "Empty dict / null when the customer declined marketing "
             "cookies; the CAPI dispatcher then skips the send."
+        ),
+    )
+
+    # ---------- GA4 Measurement Protocol context ----------
+    # The server-side leg of the storefront's GA4 ``purchase``
+    # (``ga4_mp``) needs the client id the browser's tag holds. Persisted
+    # on ``order.metadata['ga4']`` as sent (it is validated, never
+    # repaired), and never serialised on Order detail responses.
+    #
+    # Named ``ga_4``, not ``ga4``: the camel-case parser underscores a
+    # digit (``ga4`` on the wire becomes ``ga_4``), and the schema writes
+    # the field back as ``ga4``, which is the name a client sends.
+    ga_4 = Ga4ContextSerializer(
+        required=False,
+        write_only=True,
+        help_text=_(
+            "The shopper's Google Analytics identity, sent only when they "
+            "accepted analytics cookies. Without it the order is not "
+            "reported to Google Analytics from the server."
         ),
     )
 

@@ -17,6 +17,7 @@ from order.checkout.attribution import (
     AttributionInput,
 )
 from order.checkout.attribution_service import OrderAttributionService
+from order.checkout.ga4_context import Ga4Context
 from order.checkout.legal_acceptance import (
     LegalAcceptance,
     OrderLegalAcceptanceService,
@@ -205,6 +206,7 @@ class CheckoutService:
         loyalty_points_to_redeem: int | None = None,
         gift_card_codes: list[str] | None = None,
         meta_context: dict[str, Any] | None = None,
+        ga4_context: Ga4Context | None = None,
         attribution: AttributionInput | None = None,
         legal_acceptance: LegalAcceptance,
         expected_total: ExpectedTotal,
@@ -284,6 +286,7 @@ class CheckoutService:
                 loyalty_points_to_redeem=loyalty_points_to_redeem,
                 gift_card_codes=gift_card_codes,
                 meta_context=meta_context,
+                ga4_context=ga4_context,
                 attribution=attribution,
                 legal_acceptance=legal_acceptance,
                 expected_total=expected_total,
@@ -312,6 +315,7 @@ class CheckoutService:
         loyalty_points_to_redeem: int | None,
         gift_card_codes: list[str] | None,
         meta_context: dict[str, Any] | None,
+        ga4_context: Ga4Context | None,
         attribution: AttributionInput | None,
         legal_acceptance: LegalAcceptance,
         expected_total: ExpectedTotal,
@@ -361,6 +365,7 @@ class CheckoutService:
                 loyalty_points_to_redeem=loyalty_points_to_redeem,
                 gift_card_codes=gift_card_codes,
                 meta_context=meta_context,
+                ga4_context=ga4_context,
                 legal_acceptance=legal_acceptance,
                 expected_total=expected_total,
                 expected_cart_digest=expected_cart_digest,
@@ -601,6 +606,8 @@ class CheckoutService:
             )
             if sanitised_meta:
                 order.metadata["meta"] = sanitised_meta
+            if ga4_context:
+                order.metadata["ga4"] = dict(ga4_context)
 
             # Step 5: Create OrderItems from CartItems
             # Cart item pk -> the line written for it: the promotion

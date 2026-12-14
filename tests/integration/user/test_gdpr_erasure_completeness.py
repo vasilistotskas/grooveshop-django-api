@@ -370,6 +370,12 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
                 "fbp": "fb.1.1700000000.subjectfbp",
                 "fbc": "fb.1.1700000000.subjectfbc",
             },
+            "ga4": {
+                "client_id": "987654321.1700000000",
+                "session_id": "1700000555",
+                "ad_user_data": True,
+                "ad_personalization": True,
+            },
             "promotions": [{"code": "WELCOME"}],
         },
     }
@@ -548,6 +554,8 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
             "SubjectBrowser",
             "subjectfbp",
             "subjectfbc",
+            "987654321.1700000000",
+            "1700000555",
             reason,
             "998877665",
         ]

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -88,8 +89,12 @@ class GoogleAdsDmEventLog(TimeStampMixinModel):
         verbose_name = _("Google Ads Event")
         verbose_name_plural = _("Google Ads Events")
         ordering = ("-created_at",)
+        # The mixin's ``%(class)s_created_at_ix`` names run past
+        # PostgreSQL's 32-character limit Django enforces (models.E034)
+        # for this class: the same indexes, named short.
         indexes = [
-            *TimeStampMixinModel.Meta.indexes,
+            BTreeIndex(fields=["created_at"], name="googleadsdm_created_at_ix"),
+            BTreeIndex(fields=["updated_at"], name="googleadsdm_updated_at_ix"),
             models.Index(fields=("status", "-created_at")),
         ]
 

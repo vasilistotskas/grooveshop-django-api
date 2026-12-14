@@ -32,7 +32,7 @@ class Migration(migrations.Migration):
                 'verbose_name_plural': 'Google Ads Events',
                 'ordering': ('-created_at',),
                 'abstract': False,
-                'indexes': [django.contrib.postgres.indexes.BTreeIndex(fields=['created_at'], name='googleadsdmeventlog_created_at_ix'), django.contrib.postgres.indexes.BTreeIndex(fields=['updated_at'], name='googleadsdmeventlog_updated_at_ix'), models.Index(fields=['status', '-created_at'], name='google_ads__status_65b106_idx')],
+                'indexes': [django.contrib.postgres.indexes.BTreeIndex(fields=['created_at'], name='googleadsdm_created_at_ix'), django.contrib.postgres.indexes.BTreeIndex(fields=['updated_at'], name='googleadsdm_updated_at_ix'), models.Index(fields=['status', '-created_at'], name='google_ads__status_65b106_idx')],
             },
         ),
     ]

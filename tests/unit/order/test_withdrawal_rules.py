@@ -4,7 +4,8 @@ do with a statement."""
 
 from __future__ import annotations
 
-from datetime import time, timedelta
+from datetime import date, time, timedelta
+from uuid import uuid4
 
 import pytest
 from django.utils import timezone
@@ -23,6 +24,7 @@ from order.withdrawals.service import (
     WithdrawalService,
     WithdrawalStatusError,
 )
+from shipping.delivery import next_business_day
 from tests.utils.store_settings import set_store_setting_int
 from tests.utils.withdrawals import delivered, withdrawal_order
 
@@ -43,10 +45,11 @@ def _open(order: Order) -> dict[int, int]:
 
 def _submit(order: Order, *lines: tuple[int, int]) -> OrderWithdrawal:
     return WithdrawalService.submit(
-        order, full_name="Maria Papadopoulou", lines=lines
+        order, key=uuid4(), full_name="Maria Papadopoulou", lines=lines
     )
 
 
+@pytest.mark.usefixtures("a_plain_wednesday")
 class TestPeriod:
     def test_it_is_open_before_delivery(self):
         order = withdrawal_order(2)
@@ -72,6 +75,24 @@ class TestPeriod:
         with pytest.raises(WithdrawalNotAvailable):
             _submit(order, (_lines(order)[0].pk, 1))
 
+    def test_a_period_ending_on_a_saturday_ends_on_the_monday(self):
+        """Regulation 1182/71 art. 3(4): delivered Saturday 7 Nov, the 14th
+        day is Saturday 21 Nov, so the period ends with Monday 23 Nov."""
+        order = withdrawal_order(1, status=OrderStatus.DELIVERED)
+        delivered(order, days_ago=11)
+
+        assert WithdrawalService.deadline(order) == date(2026, 11, 23)
+
+    def test_a_period_ending_on_a_public_holiday_ends_the_next_working_day(
+        self,
+    ):
+        """Delivered Wednesday 14 Oct, the 14th day is 28 Oct, a Greek
+        public holiday, so the period ends with Thursday 29 Oct."""
+        order = withdrawal_order(1, status=OrderStatus.DELIVERED)
+        delivered(order, days_ago=35)
+
+        assert WithdrawalService.deadline(order) == date(2026, 10, 29)
+
     def test_it_counts_from_the_first_delivery(self):
         order = withdrawal_order(1, status=OrderStatus.DELIVERED)
         delivered(order, days_ago=20)
@@ -89,7 +110,7 @@ class TestPeriod:
                 order, OrderStatus.DELIVERED
             )
 
-        assert WithdrawalService.deadline(order) == (
+        assert WithdrawalService.deadline(order) == next_business_day(
             timezone.localdate() + timedelta(days=14)
         )
 
@@ -102,7 +123,7 @@ class TestPeriod:
         delivered(order, days_ago=20)
 
         assert WithdrawalService.period_days() == period
-        assert WithdrawalService.deadline(order) == (
+        assert WithdrawalService.deadline(order) == next_business_day(
             timezone.localdate() + timedelta(days=period - 20)
         )
         assert bool(_open(order)) is (period > 20)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+import pytest
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -47,3 +48,11 @@ def delivered(order: Order, days_ago: int, at: time = time(12, 0)) -> None:
         order, OrderStatus.SHIPPED, OrderStatus.DELIVERED
     )
     OrderHistory.objects.filter(pk=row.pk).update(created_at=moment)
+
+
+@pytest.fixture
+def a_plain_wednesday(monkeypatch):
+    """Today is Wednesday 18 Nov 2026, three weeks clear of any Greek public
+    holiday, so a deadline counted from it moves only for a weekend."""
+    moment = timezone.make_aware(datetime(2026, 11, 18, 12, 0))
+    monkeypatch.setattr(timezone, "now", lambda: moment)

@@ -20418,8 +20418,8 @@ paths:
   /api/v1/order/{id}/withdrawals:
     get:
       operationId: listOrderWithdrawals
-      description: Οι δηλώσεις που έστειλε ο συνδεδεμένος κάτοχος για μια παραγγελία.
-      summary: Λίστα δηλώσεων υπαναχώρησης μιας παραγγελίας
+      description: The statements the signed-in owner sent for an order.
+      summary: List an order's withdrawal statements
       parameters:
       - in: path
         name: id
@@ -21400,11 +21400,10 @@ paths:
   /api/v1/order/withdrawal:
     post:
       operationId: createOrderWithdrawal
-      description: 'Αποστολή δήλωσης υπαναχώρησης με τον αριθμό παραγγελίας και το
-        email, ή μόνο με τον αριθμό παραγγελίας από τον συνδεδεμένο κάτοχό της. Η
-        δήλωση είναι οριστική: στέλνεται email επιβεβαίωσης με το περιεχόμενο και
-        την ώρα της.'
-      summary: Υπαναχώρηση από παραγγελία
+      description: 'Send a withdrawal statement, by the order number and email, or
+        as the order''s signed-in owner by the order number alone. The statement is
+        final: an acknowledgement is emailed with its content and time.'
+      summary: Withdraw from an order
       tags:
       - Orders
       requestBody:
@@ -21466,11 +21465,10 @@ paths:
   /api/v1/order/withdrawal/lookup:
     post:
       operationId: lookupOrderWithdrawal
-      description: Τα προϊόντα μιας παραγγελίας για τα οποία μπορεί ακόμη να γίνει
-        υπαναχώρηση και η τελευταία ημέρα αποστολής δήλωσης, με τον αριθμό παραγγελίας
-        και το email με το οποίο έγινε. Κάθε αριθμός και email που δεν ανοίγουν τίποτα
-        απαντούν με το ίδιο 404.
-      summary: Τι μπορεί να υπαναχωρηθεί από μια παραγγελία
+      description: The items of an order that are still open to a withdrawal and the
+        last day to send one, opened by the order number and the email it was placed
+        with. Every number and email that open nothing answer the same 404.
+      summary: List what an order can be withdrawn from
       tags:
       - Orders
       requestBody:
@@ -47149,18 +47147,16 @@ components:
         fullName:
           type: string
           readOnly: true
-          title: Ονοματεπώνυμο
         email:
           type: string
           format: email
           readOnly: true
-          description: Πού στάλθηκε η επιβεβαίωση της δήλωσης.
+          description: Where the acknowledgement of the statement went.
         reason:
           type: string
           readOnly: true
           title: Αιτία
-          description: 'Προαιρετική: ο πελάτης δεν είναι ποτέ υποχρεωμένος να δώσει
-            αιτία.'
+          description: 'Optional: a customer never has to give one.'
         status:
           allOf:
           - $ref: '#/components/schemas/OrderWithdrawalStatusEnum'
@@ -47173,7 +47169,6 @@ components:
           type: string
           format: date-time
           readOnly: true
-          title: Υποβλήθηκε στις
         lines:
           type: array
           items:
@@ -47195,14 +47190,19 @@ components:
         orderId:
           type: integer
           minimum: 1
-          description: Ο αριθμός παραγγελίας.
+          description: The order number.
         email:
           type: string
           format: email
           minLength: 1
-          description: Το email με το οποίο έγινε η παραγγελία. Απαιτείται, εκτός
-            αν τη δήλωση στέλνει ο συνδεδεμένος κάτοχος της παραγγελίας.
+          description: The email the order was placed with. Required unless the order's
+            signed-in owner sends the statement.
           maxLength: 255
+        key:
+          type: string
+          format: uuid
+          description: A key the client makes once for this statement. Sending the
+            same key again returns the statement it first recorded.
         fullName:
           type: string
           minLength: 1
@@ -47214,10 +47214,11 @@ components:
         reason:
           type: string
           default: ''
-          description: 'Προαιρετικό: δεν απαιτείται ποτέ αιτία.'
+          description: 'Optional: a reason is never required.'
           maxLength: 1000
       required:
       - fullName
+      - key
       - lines
       - orderId
     OrderWithdrawalEligibility:
@@ -47227,8 +47228,8 @@ components:
           type: string
           format: date
           nullable: true
-          description: Η τελευταία ημέρα αποστολής δήλωσης. Κενό όσο η παραγγελία
-            δεν έχει παραδοθεί.
+          description: The last day a statement can be sent. Empty while the order
+            has not been delivered.
         lines:
           type: array
           items:
@@ -47259,7 +47260,7 @@ components:
         item:
           type: integer
           minimum: 1
-          description: Το αναγνωριστικό της γραμμής παραγγελίας.
+          description: The order line's id.
         quantity:
           type: integer
           minimum: 1
@@ -47277,7 +47278,7 @@ components:
           type: string
           format: email
           minLength: 1
-          description: Το email με το οποίο έγινε η παραγγελία.
+          description: The email the order was placed with.
           maxLength: 255
       required:
       - email
@@ -47291,7 +47292,7 @@ components:
       type: string
       description: |-
         * `submitted` - Υποβλήθηκε
-        * `accepted` - Έγινε δεκτή
+        * `accepted` - Accepted
         * `rejected` - Απορρίφθηκε
         * `refunded` - Επιστράφηκαν τα χρήματα
     OrderWriteRequest:
@@ -59062,12 +59063,12 @@ components:
       properties:
         item:
           type: integer
-          description: Το αναγνωριστικό της γραμμής παραγγελίας.
+          description: The order line's id.
         name:
           type: string
         quantity:
           type: integer
-          description: Τεμάχια για τα οποία μπορεί ακόμη να γίνει υπαναχώρηση.
+          description: Units still open to a withdrawal.
       required:
       - item
       - name

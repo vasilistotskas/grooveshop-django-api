@@ -59,6 +59,7 @@ def _statement(order: Order, *, user=None, **body):
     item = order.items.order_by("pk").first()
     body = {
         "orderId": order.pk,
+        "key": str(uuid4()),
         "fullName": "Maria Papadopoulou",
         "lines": [{"item": item.pk, "quantity": 1}],
         **body,
@@ -81,23 +82,38 @@ def _account_order(**fields) -> Order:
 
 
 class TestLookup:
-    def test_an_account_order_opens_by_email_past_the_guest_window(self):
-        order = _account_order(status=OrderStatus.DELIVERED)
+    def test_a_guest_order_opens_by_email_past_the_guest_window(
+        self, a_plain_wednesday
+    ):
+        order = _guest_order(status=OrderStatus.DELIVERED)
         Order.objects.filter(pk=order.pk).update(
             created_at=timezone.now() - timedelta(days=60)
         )
         delivered(order, days_ago=3)
         item = order.items.get()
 
-        response = _lookup(order.pk, order.email.upper())
+        response = _lookup(order.pk, "GUEST@example.com")
 
         assert response.status_code == status.HTTP_200_OK, response.content
+        # Delivered Sunday 15 Nov: the 14th day is Sunday 29 Nov, so the
+        # period ends with Monday 30 Nov (Regulation 1182/71 art. 3(4)).
         assert response.json() == {
-            "deadline": (timezone.localdate() + timedelta(days=11)).isoformat(),
+            "deadline": "2026-11-30",
             "lines": [
                 {"item": item.pk, "name": item.product_name, "quantity": 2}
             ],
         }
+
+    def test_an_account_order_never_opens_by_email(self):
+        """An account holder withdraws signed in: knowing their email opens
+        nothing (owner, 2026-12-14)."""
+        order = _account_order(status=OrderStatus.DELIVERED)
+        delivered(order, days_ago=3)
+
+        response = _lookup(order.pk, order.email)
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["code"] == "withdrawal_not_available"
 
     def test_a_guest_order_not_delivered_yet_has_no_deadline(self):
         order = _guest_order()
@@ -165,6 +181,36 @@ class TestStatement:
             order=order, new_value__withdrawal_id=withdrawal.pk
         )
         assert note.user is None
+
+    def test_the_same_key_sent_twice_records_one_statement(self, monkeypatch):
+        order = _guest_order()
+        key = str(uuid4())
+        queued = []
+        # The suite runs on_commit callbacks at once; count them instead.
+        monkeypatch.setattr(
+            transaction,
+            "on_commit",
+            lambda func, using=None, robust=False: queued.append(func),
+        )
+
+        first = _statement(order, email="guest@example.com", key=key)
+        again = _statement(order, email="guest@example.com", key=key)
+
+        assert first.status_code == again.status_code == status.HTTP_201_CREATED
+        assert first.json() == again.json()
+        assert OrderWithdrawal.objects.filter(order=order).count() == 1
+        # The acknowledgement and the store alert, queued once.
+        assert len(queued) == 2
+
+    def test_a_key_used_for_another_order_is_refused(self):
+        order, other = _guest_order(), _guest_order()
+        key = str(uuid4())
+        _statement(order, email="guest@example.com", key=key)
+
+        response = _statement(other, email="guest@example.com", key=key)
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert not OrderWithdrawal.objects.filter(order=other).exists()
 
     def test_a_reason_is_kept_but_bounded(self):
         order = _guest_order()

@@ -169,6 +169,7 @@ class OrderWithdrawalViewSet(BaseModelViewSet):
         try:
             withdrawal = WithdrawalService.submit(
                 order,
+                key=data["key"],
                 full_name=data["full_name"],
                 lines=[
                     (line["item"], line["quantity"]) for line in data["lines"]

@@ -25,7 +25,11 @@ staff accept or reject it, and refund through "Return and refund"
 ### Until when
 
 `max(14, RETURN_WINDOW_DAYS)` days, counted from the first time the order
-reached DELIVERED; the last day counts whole, in the store's timezone. The 14
+reached DELIVERED; the last day counts whole, in the store's timezone. A
+period whose last day is a Saturday, a Sunday or a public holiday ends with
+the next working day (Regulation 1182/71 art. 3(4), applied by recital 41 of
+Directive 2011/83/EU): `shipping.delivery.next_business_day`, on the Greek
+public-holiday calendar the delivery dates use. The 14
 is the law's and a constant (`LEGAL_WITHDRAWAL_DAYS`): a store can lengthen
 the period and never shorten it.
 
@@ -53,26 +57,32 @@ no units and uses none up.
 
 ### Who
 
-- **Anyone with the order number and the email it was placed with**, for a
-  guest's and an account holder's order alike. Unlike tracking
+- **Anyone with the order number and the email it was placed with**, for an
+  order served as a guest's (`Order.served_as_guest`) only. Unlike tracking
   ([§1](overview.md)), it is not limited to `GUEST_ORDER_ACCESS_DAYS`: the
   withdrawal period bounds it.
-- **The signed-in owner**, by the order id. An order served as a guest's
-  (`Order.served_as_guest`) is opened by its number and email only.
+- **The signed-in owner**, by the order id, for an account holder's order.
+  Knowing someone's email never opens their account's orders (owner,
+  2026-12-14); signing in and the order page's link are the account holder's
+  way.
 
 ### API
 
 | Request | Answer |
 |---|---|
 | `POST /api/v1/order/withdrawal/lookup` `{orderId, email}` | `{deadline, lines: [{item, name, quantity}]}` |
-| `POST /api/v1/order/withdrawal` `{orderId, email?, fullName, lines: [{item, quantity}], reason?}` | `201`, the statement |
+| `POST /api/v1/order/withdrawal` `{orderId, key, email?, fullName, lines: [{item, quantity}], reason?}` | `201`, the statement |
 | `GET /api/v1/order/{id}/withdrawals` (signed-in owner) | the statements, newest first |
 
 An unknown number, a wrong email, someone else's order and an order with
 nothing left are one `404 withdrawal_not_available`. Lines that cannot be
 withdrawn from are a `400` with a `withdrawal_*` or `quantity_not_positive`
-code. The two public posts share one throttle budget (`order_withdrawal`),
-which fails closed. The reason is optional: the law does not allow asking for
+code. `key` is a UUID the client makes once per statement: the same key
+sent again (a retry, a second tap) answers with the statement it first
+recorded and writes and mails nothing, so a partial withdrawal is never
+recorded twice; a key used for another order is the `404`. A statement names
+at most `WITHDRAWAL_LINES_MAX` lines. The two public posts share one throttle
+budget (`order_withdrawal`), which fails closed. The reason is optional: the law does not allow asking for
 one as a condition.
 
 There is no feature switch: the right does not depend on the store's plan or

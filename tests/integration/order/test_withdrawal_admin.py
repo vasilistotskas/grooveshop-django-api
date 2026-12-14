@@ -4,6 +4,8 @@ else of a statement can be changed."""
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 import pytest
 from django.contrib.admin.models import LogEntry
 from django.contrib.messages import get_messages
@@ -41,6 +43,7 @@ def statement() -> OrderWithdrawal:
     order = withdrawal_order(2)
     return WithdrawalService.submit(
         order,
+        key=uuid4(),
         full_name="Maria Papadopoulou",
         lines=[(order.items.get().pk, 2)],
     )
@@ -149,6 +152,7 @@ class TestPages:
         other_order = withdrawal_order(1)
         other = WithdrawalService.submit(
             other_order,
+            key=uuid4(),
             full_name="Nikos Georgiou",
             lines=[(other_order.items.get().pk, 1)],
         )

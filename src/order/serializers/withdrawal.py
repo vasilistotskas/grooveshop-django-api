@@ -8,7 +8,10 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from order.models import OrderWithdrawal, OrderWithdrawalItem
-from order.models.withdrawal import WITHDRAWAL_REASON_MAX_LENGTH
+from order.models.withdrawal import (
+    WITHDRAWAL_LINES_MAX,
+    WITHDRAWAL_REASON_MAX_LENGTH,
+)
 
 
 class OrderWithdrawalLookupSerializer(serializers.Serializer):
@@ -67,8 +70,18 @@ class OrderWithdrawalCreateSerializer(serializers.Serializer):
             "order's signed-in owner sends the statement."
         ),
     )
+    key = serializers.UUIDField(
+        help_text=_(
+            "A key the client makes once for this statement. Sending the "
+            "same key again returns the statement it first recorded."
+        ),
+    )
     full_name = serializers.CharField(max_length=255)
-    lines = OrderWithdrawalLineRequestSerializer(many=True, allow_empty=False)
+    lines = serializers.ListSerializer(
+        child=OrderWithdrawalLineRequestSerializer(),
+        allow_empty=False,
+        max_length=WITHDRAWAL_LINES_MAX,
+    )
     reason = serializers.CharField(
         required=False,
         allow_blank=True,

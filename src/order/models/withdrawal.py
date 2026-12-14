@@ -23,6 +23,10 @@ from order.enum.withdrawal import OrderWithdrawalStatus
 #: The longest reason a customer may give; a reason is never required.
 WITHDRAWAL_REASON_MAX_LENGTH = 1000
 
+#: The most lines one statement may name: a bound on the request, far above
+#: the lines of any order a shopper places.
+WITHDRAWAL_LINES_MAX = 100
+
 
 class OrderWithdrawal(TimeStampMixinModel, UUIDModel):
     id = models.BigAutoField(primary_key=True)

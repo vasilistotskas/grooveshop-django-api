@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from uuid import UUID
 
 from django.db import transaction
 from django.utils import timezone
@@ -44,6 +45,7 @@ from order.tasks.withdrawal import (
     send_withdrawal_alert_email,
     send_withdrawal_received_email,
 )
+from shipping.delivery import next_business_day
 from tenant.celery import dispatch_on_commit
 from tenant.membership import is_store_staff
 
@@ -118,7 +120,13 @@ class WithdrawalService:
     @classmethod
     def deadline(cls, order: Order) -> date | None:
         """The last day of the period, counted from the first time the
-        order was delivered; ``None`` before that."""
+        order was delivered; ``None`` before that.
+
+        A period whose last day is a Saturday, a Sunday or a public holiday
+        ends with the next working day (Regulation 1182/71 art. 3(4), which
+        recital 41 of Directive 2011/83/EU applies to the withdrawal
+        period): ``next_business_day``, on the Greek public-holiday
+        calendar the platform's delivery dates use."""
         delivered_at = (
             OrderHistory.objects.deliveries()
             .filter(order=order)
@@ -128,8 +136,8 @@ class WithdrawalService:
         )
         if delivered_at is None:
             return None
-        return timezone.localdate(delivered_at) + timedelta(
-            days=cls.period_days()
+        return next_business_day(
+            timezone.localdate(delivered_at) + timedelta(days=cls.period_days())
         )
 
     @classmethod
@@ -203,11 +211,16 @@ class WithdrawalService:
     @staticmethod
     def find_by_email(order_id: int, email: str) -> Order | None:
         """The order the public form names: its number and the email it was
-        placed with. A guest's and an account holder's alike, however long
-        ago it was placed: the period, not the guest access window, bounds
-        it."""
+        placed with, for an order served as a guest's only. An account
+        holder's order is withdrawn signed in (``find_owned``), so knowing
+        someone's email never opens their account's orders (owner,
+        2026-12-14). The period, not the guest access window, bounds it."""
         order = Order.objects.filter(pk=order_id).first()
-        if order is None or not is_same_mailbox(email, order.email):
+        if (
+            order is None
+            or not order.served_as_guest
+            or not is_same_mailbox(email, order.email)
+        ):
             return None
         return order
 
@@ -233,6 +246,7 @@ class WithdrawalService:
         cls,
         order: Order,
         *,
+        key: UUID,
         full_name: str,
         lines: Sequence[tuple[int, int]],
         reason: str = "",
@@ -242,19 +256,34 @@ class WithdrawalService:
         note it on the order and queue the acknowledgement to the order's
         email and the alert to the store.
 
+        *key* is the one-time key the sender made for this statement: sent
+        again (a retry, a second tap), it returns the statement it first
+        recorded and writes and sends nothing, so a partial withdrawal is
+        never recorded twice. A key already used for another order is
+        refused like an order that cannot be withdrawn.
+
         Raises :class:`WithdrawalNotAvailable` or
         :class:`WithdrawalLinesError`, having written nothing.
         """
         # The lock the refunds and restocks take too: two statements, or a
         # statement and a refund, cannot both claim the same unit.
         locked = Order.objects.select_for_update().filter(pk=order.pk).first()
-        eligibility = cls.eligibility(locked) if locked else None
-        if locked is None or eligibility is None:
+        if locked is None:
+            raise WithdrawalNotAvailable
+        # Under the order's lock, so two sends of one key are serialised.
+        recorded = OrderWithdrawal.objects.filter(uuid=key).first()
+        if recorded is not None:
+            if recorded.order_id != locked.pk:
+                raise WithdrawalNotAvailable
+            return recorded
+        eligibility = cls.eligibility(locked)
+        if eligibility is None:
             raise WithdrawalNotAvailable
         available = {line.item.pk: line for line in eligibility.lines}
         cls._check_lines(lines, available)
 
         withdrawal = OrderWithdrawal.objects.create(
+            uuid=key,
             order=locked,
             full_name=full_name,
             email=locked.email,

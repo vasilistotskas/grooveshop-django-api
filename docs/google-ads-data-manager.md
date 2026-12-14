@@ -58,18 +58,22 @@ page.
 
 ## What is sent, and when
 
-One purchase per paid order, on `order.signals.order_paid`: the signal an
-online provider's webhook, a courier's cash-on-delivery remittance and staff
-all send (`google_ads_dm.signals`). The moment is fixed there and travels
+One purchase per order, at the moment the storefront's tag reports the
+conversion (`google_ads_dm.signals`): on `order.signals.order_paid` for an
+order paid online (the provider's webhook, seconds after checkout, or staff),
+and on `order.signals.order_created` for an order paid offline (cash on
+delivery), which the success page reports when it is placed while the
+courier's remittance can come days later. The log's one row per order makes
+the later `order_paid` send nothing. The moment is fixed there and travels
 with the task, so a retry or a redelivered copy reports the same
-`eventTimestamp`: the time the order was paid.
+`eventTimestamp`.
 
 | Field | Value |
 |---|---|
 | `destinations` | the store's `google_ads_customer_id` (and `google_ads_login_customer_id` when set) and its `google_ads_purchase_conversion_action_id`. |
 | `consent` | `ad_user_data` and `ad_personalization` of the order's `google_ads` context, as `CONSENT_GRANTED` / `CONSENT_DENIED`. |
 | `encoding` | `HEX`. |
-| `eventTimestamp` | when the order was paid. |
+| `eventTimestamp` | the moment above. |
 | `transactionId` | the order's id: what the storefront's tag reports on the success page (`useCheckoutSuccess`), so Google deduplicates the two. |
 | `conversionValue`, `currency` | `amount_due` and the order's currency: the figures the tag reports. |
 | `eventSource` | `WEB`. |
@@ -109,7 +113,10 @@ whose status is not `PENDING` ends the task.
   unless the `ErrorInfo` detail's `metadata.quota_limit` is
   `IngestionMutateRequestsPerDayPerProject`: the daily quota resets at
   midnight Pacific Time, a retry in minutes fails again. The mapping is
-  `google_ads_dm.client`'s, not the shared recorder's. The row stays
+  `google_ads_dm.client`'s, not the shared recorder's. A transient database
+  error before the send is retried too (`core.retry.TRANSIENT_DB_ERRORS`; a
+  retry after a send whose save failed sends again, which Google drops by
+  `transactionId`). The row stays
   `PENDING`, with `retry_backoff=10`, at most 600 s, jitter, `max_retries=5`.
   The last attempt marks the row `FAILED`, with the status in its message.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status

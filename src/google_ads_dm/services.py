@@ -137,7 +137,7 @@ def has_identifier(order: Order, context: GoogleAdsContext) -> bool:
 
 
 def build_purchase_body(
-    order: Order, context: GoogleAdsContext, *, paid_at_micros: int
+    order: Order, context: GoogleAdsContext, *, purchased_at_micros: int
 ) -> dict[str, Any]:
     """The request body of the order's purchase.
 
@@ -147,7 +147,8 @@ def build_purchase_body(
     purchase conversion action; ``conversionValue`` and ``currency`` are the
     tag's too (``amountDue`` and the order's currency). The click id goes as
     sent, and the hashed email and phone only when the shopper granted
-    ``ad_user_data``. ``eventTimestamp`` is the moment the order was paid.
+    ``ad_user_data``. ``eventTimestamp`` is the moment of the purchase
+    (``google_ads_dm.tasks.schedule_purchase``).
     """
     destination: dict[str, Any] = {
         "operatingAccount": {
@@ -167,7 +168,7 @@ def build_purchase_body(
 
     event: dict[str, Any] = {
         "eventTimestamp": datetime.fromtimestamp(
-            paid_at_micros / 1_000_000, tz=UTC
+            purchased_at_micros / 1_000_000, tz=UTC
         ).isoformat(),
         "transactionId": str(order.pk),
         "conversionValue": float(order.amount_due.amount),

@@ -171,10 +171,13 @@ class TestOneSendPerOrder:
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             order_created.send(sender=type(order), order=order)
 
-        (task, args), _kwargs = queue.call_args
-        assert task is dispatch_purchase_event
-        assert args[0] == order.pk
-        queue.assert_called_once()
+        # ``google_ads_dm`` queues its own task on the same signal.
+        ours = [
+            call
+            for call in queue.call_args_list
+            if call.args[0] is dispatch_purchase_event
+        ]
+        assert [call.args[1][0] for call in ours] == [order.pk]
 
     def test_an_order_paid_online_waits_for_its_payment(self, ga4_store):
         order = ga4_order()
@@ -184,7 +187,11 @@ class TestOneSendPerOrder:
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             order_created.send(sender=type(order), order=order)
 
-        queue.assert_not_called()
+        assert not [
+            call
+            for call in queue.call_args_list
+            if call.args[0] is dispatch_purchase_event
+        ]
 
 
 class TestRetry:

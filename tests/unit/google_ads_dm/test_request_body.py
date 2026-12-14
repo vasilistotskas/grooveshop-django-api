@@ -33,7 +33,9 @@ PHONE_HASH = hashlib.sha256(b"+306912345678").hexdigest()
 
 
 def _body(order, context):
-    return build_purchase_body(order, context, paid_at_micros=PAID_AT_MICROS)
+    return build_purchase_body(
+        order, context, purchased_at_micros=PAID_AT_MICROS
+    )
 
 
 class TestTheBody:

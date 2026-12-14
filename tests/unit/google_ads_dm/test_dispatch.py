@@ -18,11 +18,14 @@ import requests
 from google.auth import exceptions as google_auth_exceptions
 
 from core.order_event_log import EventStatus
+from core.retry import TRANSIENT_DB_ERRORS
 from google_ads_dm import client
 from google_ads_dm.exceptions import GoogleAdsDmTransientError
 from google_ads_dm.models import GoogleAdsDmEventLog, GoogleAdsDmSkipReason
 from google_ads_dm.tasks import dispatch_purchase_event
-from order.signals import order_paid
+from order.signals import order_created, order_paid
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
 from tests.unit.google_ads_dm.conftest import (
     ACCESS_TOKEN,
     ACTION_ID,
@@ -386,11 +389,36 @@ class TestOneSendPerOrder:
         assert before <= args[1] <= after
         assert ours[0].kwargs == {}
 
+    @pytest.mark.parametrize(
+        ("settlement", "queued"),
+        [(PaySettlement.COURIER_CASH, True), (PaySettlement.ONLINE, False)],
+        ids=["paid offline: sent when placed", "paid online: waits"],
+    )
+    def test_order_created_queues_only_an_order_paid_offline(
+        self, ads_store, settlement, queued
+    ):
+        order = ads_order()
+        order.pay_way = PayWayFactory(settlement=settlement)
+        order.save(update_fields=["pay_way"])
+
+        with patch(
+            "google_ads_dm.tasks.tenant_celery.dispatch_on_commit"
+        ) as queue:
+            order_created.send(sender=type(order), order=order)
+
+        ours = [
+            call.args[1][0]
+            for call in queue.call_args_list
+            if call.args[0] is dispatch_purchase_event
+        ]
+        assert ours == ([order.pk] if queued else [])
+
 
 class TestRetry:
-    def test_only_an_unanswered_request_is_retried(self):
+    def test_only_an_unanswered_request_or_a_database_blip_is_retried(self):
         assert dispatch_purchase_event.autoretry_for == (
             GoogleAdsDmTransientError,
+            *TRANSIENT_DB_ERRORS,
         )
         assert dispatch_purchase_event.max_retries == 5
 

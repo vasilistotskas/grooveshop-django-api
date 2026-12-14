@@ -63,7 +63,7 @@ _ERROR_MESSAGE_MAX_LENGTH = 2000
 
 
 def _send_once(
-    order: Order, *, paid_at_micros: int, final_attempt: bool
+    order: Order, *, purchased_at_micros: int, final_attempt: bool
 ) -> None:
     log, _ = GoogleAdsDmEventLog.objects.get_or_create(order=order)
     if not order_event_log.is_pending(
@@ -89,7 +89,9 @@ def _send_once(
         )
         return
 
-    body = build_purchase_body(order, context, paid_at_micros=paid_at_micros)
+    body = build_purchase_body(
+        order, context, purchased_at_micros=purchased_at_micros
+    )
     log.payload = loggable_body(body)
     answer: client.IngestAnswer | None = None
 
@@ -141,16 +143,18 @@ def _keep_answer(log: GoogleAdsDmEventLog, answer: client.IngestAnswer) -> None:
 @shared_task(
     base=MonitoredTask,
     bind=True,
-    autoretry_for=(GoogleAdsDmTransientError,),
+    autoretry_for=(GoogleAdsDmTransientError, *TRANSIENT_DB_ERRORS),
     retry_backoff=10,
     retry_backoff_max=600,
     retry_jitter=True,
     max_retries=5,
     ignore_result=True,
 )
-def dispatch_purchase_event(self, order_id: int, paid_at_micros: int) -> None:
-    """Send the Google Ads purchase of ``order_id``, paid at
-    ``paid_at_micros`` (Unix time in microseconds, fixed when ``order_paid``
+def dispatch_purchase_event(
+    self, order_id: int, purchased_at_micros: int
+) -> None:
+    """Send the Google Ads purchase of ``order_id``, made at
+    ``purchased_at_micros`` (Unix time in microseconds, fixed when the signal
     was sent so every copy and retry reports the same moment).
 
     Scheduled on commit by ``google_ads_dm.signals``, so the order is
@@ -179,7 +183,7 @@ def dispatch_purchase_event(self, order_id: int, paid_at_micros: int) -> None:
         ):
             _send_once(
                 order,
-                paid_at_micros=paid_at_micros,
+                purchased_at_micros=purchased_at_micros,
                 final_attempt=self.request.retries >= self.max_retries,
             )
     except LockWaitRanOut as exc:
@@ -191,16 +195,18 @@ def dispatch_purchase_event(self, order_id: int, paid_at_micros: int) -> None:
 
 
 def schedule_purchase(order_id: int) -> None:
-    """Queue the order's purchase for after the commit, with the moment it
-    was paid (now: ``order_paid`` is sent as the payment is recorded).
+    """Queue the order's purchase for after the commit, with the moment of
+    the purchase: now, as ``order_paid`` is sent when the payment is
+    recorded, or, for an order paid offline, when ``order_created`` is sent
+    (``google_ads_dm.signals``).
 
     ``dispatch_on_commit`` pins the schema for the paths that send
     ``order_paid`` outside a request (a webhook replay, a courier's
     remittance).
     """
-    paid_at_micros = int(timezone.now().timestamp() * _MICROS_PER_SECOND)
+    purchased_at_micros = int(timezone.now().timestamp() * _MICROS_PER_SECOND)
     tenant_celery.dispatch_on_commit(
-        dispatch_purchase_event, [order_id, paid_at_micros]
+        dispatch_purchase_event, [order_id, purchased_at_micros]
     )
 
 

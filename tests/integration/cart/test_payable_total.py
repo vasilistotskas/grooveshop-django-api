@@ -10,6 +10,7 @@ import pytest
 from django.conf import settings
 from django.urls import reverse
 from djmoney.money import Money
+from rest_framework import status
 from rest_framework.test import APIClient
 
 from cart.factories.cart import CartFactory
@@ -53,7 +54,7 @@ def test_empty_cart_payable_total_is_zero():
 
     response = client.get(reverse("cart-detail"))
 
-    assert response.status_code == 200, response.content
+    assert response.status_code == status.HTTP_200_OK, response.content
     assert Decimal(str(response.data["payable_total"])) == Decimal(0)
 
 
@@ -66,7 +67,7 @@ def test_cart_payable_total_without_promotions_equals_total_price():
 
     response = client.get(reverse("cart-detail"))
 
-    assert response.status_code == 200, response.content
+    assert response.status_code == status.HTTP_200_OK, response.content
     assert Decimal(str(response.data["total_price"])) == Decimal("51.00")
     assert Decimal(str(response.data["promotion_discount"])) == Decimal(0)
     assert Decimal(str(response.data["payable_total"])) == Decimal("51.00")
@@ -86,7 +87,7 @@ def test_cart_payable_total_subtracts_promotion_discount():
 
     response = client.get(reverse("cart-detail"))
 
-    assert response.status_code == 200, response.content
+    assert response.status_code == status.HTTP_200_OK, response.content
     assert Decimal(str(response.data["total_price"])) == Decimal("45.00")
     assert Decimal(str(response.data["promotion_discount"])) == Decimal("6.00")
     assert Decimal(str(response.data["payable_total"])) == Decimal("39.00")
@@ -119,5 +120,5 @@ def test_cart_payable_total_clamps_to_zero_when_discount_exceeds_total():
     ):
         response = client.get(reverse("cart-detail"))
 
-    assert response.status_code == 200, response.content
+    assert response.status_code == status.HTTP_200_OK, response.content
     assert Decimal(str(response.data["payable_total"])) == Decimal(0)

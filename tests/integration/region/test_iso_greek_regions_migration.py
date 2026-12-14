@@ -234,6 +234,25 @@ class TestTheRegionsAreReplaced:
         # One history record still holds the whole set.
         assert len(set(rows.values_list("history_id", flat=True))) == 1
 
+    def test_a_central_macedonia_zone_row_keeps_mount_athos(self, old_regions):
+        # Athos's postcodes were Central Macedonia's in 0009: a zone that
+        # covered it reached them and still does.
+        zone = ShippingZoneFactory(
+            country=Country.objects.get(alpha_2="GR"),
+            regions=list(Region.objects.filter(alpha__in=["GR-14", "GR-17"])),
+        )
+        rows = HistoricalZoneRegion.objects.filter(zone_id=zone.pk)
+
+        replace_greek_regions(old_regions)
+
+        assert _codes(ShippingZoneRegion.objects.filter(zone=zone)) == [
+            "GR-69",
+            "GR-B",
+            "GR-I",
+        ]
+        assert _codes(rows) == ["GR-69", "GR-B", "GR-I"]
+        assert len(set(rows.values_list("history_id", flat=True))) == 1
+
     def test_an_unclear_order_stops_the_migration_and_is_listed(
         self, old_regions
     ):

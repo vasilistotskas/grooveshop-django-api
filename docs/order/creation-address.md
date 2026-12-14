@@ -213,7 +213,8 @@ migration raises, listing schema, table and row id, when one names no single
 region. A saved address or an account (a profile hint) whose postcode names none
 loses its region instead, counted and logged at WARNING, so it never blocks a
 deploy. A zone holding it holds North and South Aegean instead; its history row
-keeps the original link-row id on both.
+keeps the original link-row id on both. A zone holding Central Macedonia also
+gains Mount Athos (`GR-69`), whose postcodes were Central Macedonia's until now.
 
 The migration reads its own frozen copy of the data
 (`src/region/migrations/_iso_greek_regions_data.py`: codes, names, the

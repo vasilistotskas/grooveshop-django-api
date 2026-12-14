@@ -45,6 +45,11 @@ NEW_CODES = {
 MERGED_AEGEAN = "GR-12"
 NORTH_AEGEAN = "GR-K"
 SOUTH_AEGEAN = "GR-L"
+#: Mount Athos had no row in ``0009``: its postcodes were Central
+#: Macedonia's (``GR-17``, now ``CENTRAL_MACEDONIA``), so a shipping zone
+#: that covered Central Macedonia reached it, and keeps reaching it.
+CENTRAL_MACEDONIA = "GR-B"
+MOUNT_ATHOS = "GR-69"
 OLD_CODES = (*NEW_CODES, MERGED_AEGEAN)
 
 

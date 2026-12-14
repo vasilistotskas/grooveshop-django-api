@@ -11,7 +11,9 @@ never guesses (an order's region is part of its record). A saved address or
 an account is a profile hint, never a reason to stop a deploy: one whose
 postcode names no single region loses its region, is counted and logged at
 WARNING, and the customer picks it again. A ``GR-12`` shipping-zone row has
-no postcode and covered both Aegean regions, so it becomes one row for each.
+no postcode and covered both Aegean regions, so it becomes one row for each;
+a Central Macedonia zone row also gains Mount Athos (``GR-69``), whose
+postcodes were Central Macedonia's until now.
 
 The data is frozen in ``_iso_greek_regions_data``, a copy of
 ``region.data.greece`` as it was when this was written: the migration does
@@ -64,8 +66,10 @@ from psycopg import sql
 
 from core.cache.invalidation import mark_model_stale
 from region.migrations._iso_greek_regions_data import (
+    CENTRAL_MACEDONIA,
     GREEK_REGIONS,
     MERGED_AEGEAN,
+    MOUNT_ATHOS,
     NEW_CODES,
     NORTH_AEGEAN,
     OLD_CODES,
@@ -202,16 +206,18 @@ def _resolve_aegean_rows(
 def _split_zone_rows(
     cursor, table: sql.Identifier, name: str, column: str
 ) -> None:
-    """The ``GR-12`` rows of a zone table become one per Aegean region."""
+    """Keep what each zone reached: its ``GR-12`` rows become one per Aegean
+    region, and each Central Macedonia row (already repointed from
+    ``GR-17``; nothing else can name ``GR-B`` yet) gains a Mount Athos row.
+    """
     region = sql.Identifier(column)
     columns = sql.SQL(", ").join(map(sql.Identifier, ZONE_TABLES[name]))
-    cursor.execute(
-        sql.SQL(
-            "INSERT INTO {table} ({columns}, {region}) "
-            "SELECT {columns}, %s FROM {table} WHERE {region} = %s"
-        ).format(table=table, columns=columns, region=region),
-        [SOUTH_AEGEAN, MERGED_AEGEAN],
-    )
+    copy = sql.SQL(
+        "INSERT INTO {table} ({columns}, {region}) "
+        "SELECT {columns}, %s FROM {table} WHERE {region} = %s"
+    ).format(table=table, columns=columns, region=region)
+    cursor.execute(copy, [MOUNT_ATHOS, CENTRAL_MACEDONIA])
+    cursor.execute(copy, [SOUTH_AEGEAN, MERGED_AEGEAN])
     cursor.execute(
         sql.SQL("UPDATE {} SET {} = %s WHERE {} = %s").format(
             table, region, region

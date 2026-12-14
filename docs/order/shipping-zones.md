@@ -189,7 +189,10 @@ Django's response cache keys on the full URL, so `?shippable=` and
 `0014_iso_greek_regions` replaced the twelve non-ISO Greek regions with the
 fourteen ISO 3166-2:GR ones ([§3.3](creation-address.md)). A zone's «Αιγαίο»
 (`GR-12`) row becomes two, North Aegean (`GR-K`) and South Aegean (`GR-L`),
-because the zone had no postcode to choose between them. Two consequences:
+because the zone had no postcode to choose between them. A Central Macedonia
+(`GR-17`, now `GR-B`) row also gains Mount Athos (`GR-69`): the old list had no
+Athos, so its postcodes were Central Macedonia's and the zone reached them. Two
+consequences:
 
 - A checkout form open during the deploy minute may send an old region code
   once. It is refused as an unknown region (`region_invalid`), and a reload

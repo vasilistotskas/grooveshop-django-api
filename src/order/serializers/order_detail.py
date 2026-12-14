@@ -1,3 +1,4 @@
+import logging
 from typing import ClassVar
 
 from django.conf import settings
@@ -5,6 +6,7 @@ from drf_spectacular.utils import extend_schema_field
 from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
 
+from ga4_mp.figures import PurchaseFigures, purchase_figures
 from loyalty.services import LoyaltyService
 from order.accounting.invoicing import specimen_available
 from order.enum.status import OrderStatus, PaymentStatus
@@ -30,6 +32,28 @@ from shipping.interfaces import (
     providers_by_field_rank,
 )
 from shipping.services import ShippingService
+
+logger = logging.getLogger(__name__)
+
+
+class AnalyticsPurchaseItemSerializer(serializers.Serializer):
+    """One line of ``analyticsPurchase.items`` (GA4 ``purchase`` shape)."""
+
+    item_id = serializers.CharField()
+    item_name = serializers.CharField()
+    quantity = serializers.IntegerField()
+    price = serializers.FloatField()
+    discount = serializers.FloatField(required=False)
+
+
+class AnalyticsPurchaseSerializer(serializers.Serializer):
+    """GA4 ``purchase`` figures shared by the storefront tag and server MP."""
+
+    currency = serializers.CharField()
+    value = serializers.FloatField()
+    tax = serializers.FloatField()
+    shipping = serializers.FloatField()
+    items = AnalyticsPurchaseItemSerializer(many=True)
 
 
 class OrderDetailSerializer(OrderSerializer):
@@ -173,6 +197,27 @@ class OrderDetailSerializer(OrderSerializer):
             "settled, canceled or refunded."
         )
     )
+    analytics_purchase = serializers.SerializerMethodField(
+        help_text=(
+            "GA4 purchase figures (net-of-VAT discounted item prices, unit "
+            "discounts, value, tax, shipping and currency), shared with the "
+            "server-side Measurement Protocol so the browser tag and server "
+            "report the same numbers. Null only when the order's discount "
+            "snapshots do not add up."
+        )
+    )
+
+    @extend_schema_field(AnalyticsPurchaseSerializer(allow_null=True))
+    def get_analytics_purchase(self, obj: Order) -> PurchaseFigures | None:
+        try:
+            return purchase_figures(obj)
+        except ValueError:
+            logger.error(
+                "Order %s has inconsistent discount snapshots; "
+                "returning analytics_purchase=null",
+                obj.pk,
+            )
+            return None
 
     @extend_schema_field(
         {"type": "string", "format": "date-time", "nullable": True}
@@ -676,6 +721,7 @@ class OrderDetailSerializer(OrderSerializer):
             "payment_decided_by",
             "payment_awaits_review",
             "agent_checkout",
+            "analytics_purchase",
         )
         read_only_fields = (
             *OrderSerializer.Meta.read_only_fields,
@@ -691,6 +737,7 @@ class OrderDetailSerializer(OrderSerializer):
             "payment_decided_by",
             "payment_awaits_review",
             "agent_checkout",
+            "analytics_purchase",
         )
 
 

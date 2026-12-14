@@ -213,6 +213,18 @@ def test_faq_items_are_saved_closed():
     assert config["details_serialized_state"] == "collapsed"
 
 
+def test_editor_keeps_urls_as_typed():
+    """Relative links written in the store admin must stay relative
+    instead of being rewritten against the API host; ``convert_urls:
+    False`` skips URL conversion altogether, making ``relative_urls``
+    and ``remove_script_host`` moot."""
+    config = settings.TINYMCE_DEFAULT_CONFIG
+
+    assert config["convert_urls"] is False
+    assert "relative_urls" not in config
+    assert "remove_script_host" not in config
+
+
 def test_an_faq_item_saved_open_is_stored_closed():
     """``open`` is display state, not content: it is dropped, not
     refused, so the item is stored closed like every other."""

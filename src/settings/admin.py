@@ -504,8 +504,11 @@ TINYMCE_DEFAULT_CONFIG = {
     # reaches the stored HTML, so the sanitiser does not allow it.
     "details_initial_state": "expanded",
     "details_serialized_state": "collapsed",
-    "relative_urls": False,
-    "remove_script_host": False,
+    # Keep every URL as typed so relative storefront links (e.g.
+    # /blog/post/...) are not rewritten against the admin's API host.
+    # TinyMCE's convertURL() returns early when convert_urls is False,
+    # making relative_urls and remove_script_host moot.
+    "convert_urls": False,
     "entity_encoding": "raw",
 }
 

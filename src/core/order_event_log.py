@@ -27,7 +27,6 @@ import logging
 from typing import Any
 
 from celery import shared_task
-from django import db
 from django.apps import apps
 from django.utils import timezone
 
@@ -138,10 +137,16 @@ class OrderEventSenderTask(MonitoredTask):
         # by the time Celery calls ``on_failure``, so ``connection.schema_name``
         # is back to ``public``. Read the store's schema from the task
         # request's headers, the same place ``TenantTask.__call__`` reads it.
-        headers = self.request.headers if self.request else None
-        schema_name = (headers or {}).get("_schema_name") or getattr(
-            db.connection, "schema_name", "public"
-        )
+        schema_name = (self.request.headers or {}).get("_schema_name")
+        if not schema_name:
+            logger.error(
+                "order_event_log: %s failed for order %s without its store's "
+                "schema; cannot mark %s FAILED",
+                self.name,
+                order_id,
+                self.event_log_model,
+            )
+            return
         mark_order_event_log_failed.apply_async(
             kwargs={
                 "model_label": self.event_log_model,

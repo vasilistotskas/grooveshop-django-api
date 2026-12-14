@@ -15998,6 +15998,10 @@ msgstr "Το κατάστημα δεν έχει τη γλώσσα %(language)s."
 msgid "The storefront has no page type called %(name)s."
 msgstr "Το κατάστημα δεν έχει τύπο σελίδας με όνομα %(name)s."
 
+#, python-format
+msgid "The storefront has no section group called %(name)s."
+msgstr "Το κατάστημα δεν έχει ομάδα ενοτήτων με όνομα %(name)s."
+
 msgid "The storefront has no text in this language."
 msgstr "Το κατάστημα δεν έχει κείμενο σε αυτή τη γλώσσα."
 

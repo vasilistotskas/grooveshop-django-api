@@ -62,17 +62,17 @@ class DocumentKind(models.TextChoices):
 THEME_KEY = "theme"
 _NAME = r"[a-z0-9][a-z0-9_-]{0,63}"
 _KEY_PATTERNS: dict[DocumentKind, re.Pattern[str]] = {
-    DocumentKind.THEME: re.compile(rf"^{THEME_KEY}$"),
-    DocumentKind.GROUP: re.compile(rf"^group:{_NAME}$"),
-    DocumentKind.TEMPLATE: re.compile(rf"^template:{_NAME}$"),
-    DocumentKind.PAGE: re.compile(rf"^page:{_NAME}$"),
+    DocumentKind.THEME: re.compile(THEME_KEY),
+    DocumentKind.GROUP: re.compile(rf"group:{_NAME}"),
+    DocumentKind.TEMPLATE: re.compile(rf"template:{_NAME}"),
+    DocumentKind.PAGE: re.compile(rf"page:{_NAME}"),
 }
 
 
 def kind_of_key(key: str) -> DocumentKind | None:
     """The kind a document key names, or ``None`` for a malformed key."""
     for kind, pattern in _KEY_PATTERNS.items():
-        if pattern.match(key):
+        if pattern.fullmatch(key):
             return kind
     return None
 

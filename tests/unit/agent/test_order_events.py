@@ -333,6 +333,17 @@ class AttemptTests(TestCase):
                 self.assertAlmostEqual(wait, seconds, delta=3)
                 event.delete()
 
+    def test_non_ascii_digit_retry_after_falls_back_to_backoff(self, post):
+        post.return_value = _response(503, Retry_After="²")
+        event = self.event()
+
+        before = timezone.now()
+        outbox.attempt(event.pk)
+        event.refresh_from_db()
+
+        wait = (event.next_attempt_at - before).total_seconds()
+        self.assertAlmostEqual(wait, BACKOFF, delta=3)
+
     def test_a_call_waits_the_outbox_timeouts(self, post):
         post.return_value = _response(204)
         event = self.event()

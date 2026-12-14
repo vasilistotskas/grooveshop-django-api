@@ -36,7 +36,7 @@ from jsonschema.protocols import Validator
 
 from builder import contrast as contrast_module
 from builder import data_sources, pointers
-from builder.models import ReferenceKind
+from builder.models import DocumentKind, ReferenceKind
 from core.storefront import StorefrontUnavailable, base_url
 
 logger = logging.getLogger(__name__)
@@ -195,6 +195,9 @@ class Catalogue:
     #: The page types that are fixed templates (home, about, ...); any
     #: other page is a custom ``page:<key>``. The storefront's routing.
     templates: frozenset[str] = frozenset()
+    #: The section groups declared by blocks of this design (e.g. header,
+    #: footer, mobile), excluding ``theme`` whose document key is ``theme``.
+    groups: frozenset[str] = frozenset()
     #: The first path segments no custom page can take (``reservedSegments``):
     #: the storefront's routes, locales, the gateway's paths and every page
     #: type a static route renders. Read by :meth:`serves_page`.
@@ -431,6 +434,12 @@ def parse_catalogue(payload: Any) -> Catalogue:
             blocks=blocks,
             roots=roots,
             templates=frozenset(str(t) for t in payload.get("templates") or ()),
+            groups=frozenset(
+                group
+                for block in blocks
+                for group in (block.groups or ())
+                if group != DocumentKind.THEME.value
+            ),
             reserved_segments=frozenset(
                 str(segment) for segment in payload["reservedSegments"]
             ),

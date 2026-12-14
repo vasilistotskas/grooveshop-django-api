@@ -12,13 +12,15 @@ class GoogleAdsDmError(Exception):
 
 class GoogleAdsDmTransientError(GoogleAdsDmError):
     """No HTTP answer came back (connection error, timeout), from the token
-    endpoint or from the Data Manager API, or Google answered with a status
-    it says to retry (``google_ads_dm.client``).
+    endpoint or from the Data Manager API, the token endpoint refused the
+    token request in a way google-auth marks retryable, or the API answered
+    with a status Google says to retry (``google_ads_dm.client``).
 
     The only failure Celery's ``autoretry_for`` retries. Any other answer
     ends the task: a refused request fails the same way again.
 
-    ``answer`` is what Google answered, ``None`` when nothing came back.
+    ``answer`` is what the Data Manager API answered, ``None`` when the
+    request never got an answer from it.
     """
 
     def __init__(self, message: str, answer: IngestAnswer | None) -> None:
@@ -33,5 +35,5 @@ class GoogleAdsDmTransientError(GoogleAdsDmError):
 
 class GoogleAdsDmRequestError(GoogleAdsDmError):
     """The request could not be made at all (the platform's key is not a
-    service account key, the token endpoint refused it, an invalid URL): the
-    same request fails the same way, so it is not retried."""
+    service account key, the token endpoint refused it for good, an invalid
+    URL): the same request fails the same way, so it is not retried."""

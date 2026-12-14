@@ -10,7 +10,8 @@ developer token and no per-store credential.
 for good, and raises ``GoogleAdsDmTransientError`` for what Google's "Understand API errors" page
 says to retry with exponential backoff (UNAVAILABLE, INTERNAL,
 DEADLINE_EXCEEDED, UNKNOWN, ABORTED, and RESOURCE_EXHAUSTED when it is the
-per-minute limit), so the mapping lives here, not in the shared recorder
+per-minute limit), and for a token request google-auth marks retryable, so
+the mapping lives here, not in the shared recorder
 (GA4's Measurement Protocol answers 2xx to everything). Nothing here carries
 the access token or the key into an error message: ``requests`` and
 ``google.auth`` errors are dropped (``from None``), not chained.
@@ -178,8 +179,10 @@ def send(body: dict[str, Any], *, validate_only: bool = False) -> IngestAnswer:
 
     Raises:
         GoogleAdsDmTransientError: no answer came back (connection error,
-            timeout), or Google answered with a status it says to retry
-            (see the module docstring; the error carries that answer)
+            timeout), the token endpoint refused the token request in a way
+            google-auth marks retryable, or Google answered with a status it
+            says to retry (see the module docstring; the error carries that
+            answer)
         GoogleAdsDmRequestError: the request could not be made at all
     """
     session = _session(settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON)
@@ -193,7 +196,16 @@ def send(body: dict[str, Any], *, validate_only: bool = False) -> IngestAnswer:
         raise GoogleAdsDmTransientError(
             "No answer from Google's token endpoint", answer=None
         ) from None
-    except google_auth_exceptions.RefreshError:
+    except google_auth_exceptions.RefreshError as exc:
+        # ``retryable`` is google-auth's verdict on the token endpoint's
+        # answer (``google.oauth2._client._can_retry``: HTTP 408, 429, 500,
+        # 503 or 504, or OAuth's ``server_error``,
+        # ``temporarily_unavailable`` and ``internal_failure``).
+        if exc.retryable:
+            raise GoogleAdsDmTransientError(
+                "Google's token endpoint refused the token request, to retry",
+                answer=None,
+            ) from None
         raise GoogleAdsDmRequestError(
             "Google refused the service account's token request"
         ) from None

@@ -307,6 +307,30 @@ class TestTheToken:
         assert row.status == EventStatus.FAILED
         assert PRIVATE_KEY not in row.error_message
 
+    def test_a_token_refusal_google_auth_would_retry_is_retried(
+        self, ads_store, credentials, post
+    ):
+        order = ads_order()
+        # As ``google.oauth2._client`` raises it for a token endpoint that
+        # answered 500 or ``temporarily_unavailable``.
+        credentials.refresh_attempts.side_effect = (
+            google_auth_exceptions.RefreshError(
+                f"server_error {PRIVATE_KEY}", retryable=True
+            )
+        )
+
+        with pytest.raises(GoogleAdsDmTransientError) as raised:
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.PENDING
+        assert row.error_message == (
+            "Google's token endpoint refused the token request, to retry"
+        )
+        assert raised.value.answer is None
+        assert raised.value.__suppress_context__
+
     @pytest.mark.parametrize("key", ["not json", "[1, 2]", "{}"])
     def test_a_key_that_is_not_a_service_account_key_fails_without_a_retry(
         self, bind_tenant, db, post, settings, key

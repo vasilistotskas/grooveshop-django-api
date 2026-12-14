@@ -110,8 +110,9 @@ on the order like `ga4_mp` (`core.order_event_log` holds the rules): a row
 whose status is not `PENDING` ends the task.
 
 - **Retried when no HTTP answer came back** (a connection error or a
-  timeout, from the token endpoint or from the API) **and when Google answers
-  with what its "Understand API errors" page says to retry**
+  timeout, from the token endpoint or from the API), **when google-auth marks
+  the token endpoint's refusal retryable** (`RefreshError.retryable`) **and
+  when Google answers with what its "Understand API errors" page says to retry**
   (`.../api/devguides/concepts/understand-errors`): HTTP 408, 500, 502, 503
   and 504, an `error.status` of `UNAVAILABLE`, `INTERNAL`,
   `DEADLINE_EXCEEDED`, `UNKNOWN` or `ABORTED`, and 429 (`RESOURCE_EXHAUSTED`)
@@ -135,7 +136,7 @@ whose status is not `PENDING` ends the task.
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never
   retried. A key that is not a service account key, or a token request Google
-  refuses, is `FAILED` without a retry.
+  refuses for good, is `FAILED` without a retry.
 - **Google's answer is kept on the row.** `SENT` is "Google accepted the
   request": the row's `request_id` is the `requestId` of the response, to
   look the request's status up with. `error_message` of a `FAILED` row is

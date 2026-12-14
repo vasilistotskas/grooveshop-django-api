@@ -1,3 +1,4 @@
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -17,6 +18,18 @@ class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         related_name="regions",
         on_delete=models.CASCADE,
         verbose_name=_("Country"),
+    )
+    postcode_prefixes = ArrayField(
+        models.CharField(max_length=10),
+        blank=True,
+        default=list,
+        db_default=[],
+        verbose_name=_("Postcode prefixes"),
+        help_text=_(
+            "Postcode starts this region covers. A postcode that matches "
+            "entries of two regions is ambiguous and is not filled "
+            "automatically."
+        ),
     )
     translations = TranslatedFields(
         name=models.CharField(_("Name"), max_length=100, blank=True, null=True)

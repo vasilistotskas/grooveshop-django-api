@@ -1601,6 +1601,9 @@ msgstr "Προσθέστε συνώνυμα, προϊόντα ή περιεχό�
 msgid "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
 msgstr "Προσθέστε τον αριθμό μετά το όνομα της οδού, για παράδειγμα Ερμού 12, ή συμπληρώστε τον στο πεδίο του αριθμού οδού."
 
+msgid "Add this email as a user in Google Ads"
+msgstr "Προσθέστε αυτό το email ως χρήστη στο Google Ads"
+
 msgid "Add tracking information to an existing order"
 msgstr "Προσθήκη πληροφοριών παρακολούθησης σε υπάρχουσα παραγγελία"
 

@@ -146,7 +146,11 @@ text, empty = off for every store), `GOOGLE_DATA_MANAGER_INGEST_ENDPOINT`,
    the Data Manager API on its project, and sets its key as
    `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON`.
 2. In Google Ads: Admin → Access and security → add the service account's
-   email as a user of the store's account.
+   email as a user of the store's account. The store finds the email in its
+   own admin, read-only beside the three ids below (the tenant's Marketing
+   tab, `display_google_ads_service_account`, the `client_email` of the key;
+   no row while the platform has no key). Without this step Google answers
+   403 for every order.
 3. In Google Ads: Goals → Conversions → open the store's purchase action (the
    one with source Website, the one the tag feeds) and copy its ID.
 4. In the store's admin, on the tenant's Marketing tab, paste the account's

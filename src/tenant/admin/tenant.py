@@ -24,6 +24,7 @@ from admin.base import BaseModelAdmin
 from admin.branding import store_mark_url
 from admin.displays import format_dt, header_two_line
 from core.db.encrypted_fields import EncryptedCharField
+from tenant import credentials as tenant_credentials
 from tenant import membership as tenant_membership
 from tenant import provisioning as tenant_provisioning
 from tenant.admin.tenant_actions import TenantActionsMixin
@@ -180,6 +181,7 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
         "billing_notice_stage",
         "billing_notice_term",
         "display_ai_month_tokens",
+        "display_google_ads_service_account",
     ]
     inlines = [TenantDomainInline]
 
@@ -237,6 +239,14 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
         if obj is None or obj.pk is None:
             return "—"
         return f"{month_tokens(obj):n}"
+
+    @display(description=_("Add this email as a user in Google Ads"))
+    def display_google_ads_service_account(self, obj):
+        """The platform's service account, which the store adds as a user
+        of its Google Ads account (Admin, Access and security) so the
+        server can report its purchases (``google_ads_dm``). Without that
+        step Google answers 403 for every order."""
+        return tenant_credentials.google_data_manager_service_account_email()
 
     @display(description=_("Last order"))
     def display_last_activity(self, obj):
@@ -311,6 +321,12 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
         )
         if obj is not None and not self.has_change_permission(request, obj):
             secrets.add("ai_api_key")
+        # Nothing to show, hence no row, while the platform has no key.
+        hidden = (
+            set()
+            if tenant_credentials.google_data_manager_service_account_email()
+            else {"display_google_ads_service_account"}
+        )
         return [
             (
                 name,
@@ -319,6 +335,7 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
                     "fields": [
                         f"{field}_is_set" if field in secrets else field
                         for field in options["fields"]
+                        if field not in hidden
                     ],
                 },
             )
@@ -582,6 +599,7 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
                     "google_ads_customer_id",
                     "google_ads_login_customer_id",
                     "google_ads_purchase_conversion_action_id",
+                    "display_google_ads_service_account",
                     "meta_capi_access_token",
                     "indexnow_key",
                 ],

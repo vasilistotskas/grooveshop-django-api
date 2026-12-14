@@ -26,6 +26,7 @@ Design rules:
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import TypedDict
 
@@ -360,6 +361,27 @@ def tenant_google_ads_purchase_conversion_action_id() -> str:
     Tenant-only.
     """
     return _get_tenant_field("google_ads_purchase_conversion_action_id")
+
+
+def google_data_manager_service_account_email() -> str:
+    """Return the ``client_email`` of the platform's Google Data Manager
+    service account: the user every store adds to its Google Ads account
+    (``docs/google-ads-data-manager.md``).
+
+    The one value here that is the platform's, not a tenant's: the key is
+    ``settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON``. ``""`` when the
+    key is empty or is not a service account key (the send then fails with
+    its own reason, ``google_ads_dm.client``). Only the email is read: the
+    key itself never leaves the setting.
+    """
+    try:
+        key = json.loads(settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON)
+    except ValueError:
+        return ""
+    if not isinstance(key, dict):
+        return ""
+    email = key.get("client_email")
+    return email if isinstance(email, str) else ""
 
 
 def tenant_meta_pixel_id() -> str:

@@ -1596,6 +1596,9 @@ msgstr "Add synonyms, products or content for these."
 msgid "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
 msgstr "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
 
+msgid "Add this email as a user in Google Ads"
+msgstr "Add this email as a user in Google Ads"
+
 msgid "Add tracking information to an existing order"
 msgstr "Add tracking information to an existing order"
 

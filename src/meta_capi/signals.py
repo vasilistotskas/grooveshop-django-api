@@ -26,7 +26,7 @@ from djmoney.money import Money
 
 from core.client_ip import edge_client_ip
 from core.utils.i18n import resolve_request_language
-from core.utils.tenant_urls import get_tenant_base_url, get_tenant_frontend_url
+from core.utils.tenant_urls import get_tenant_frontend_url
 from meta_capi.tasks import (
     dispatch_complete_registration_event,
     schedule_initiate_checkout,
@@ -132,13 +132,11 @@ def _on_user_signed_up(
     # browser's real address and does not require one, so it is omitted.
     ip_addr = edge_client_ip(request)
     ua = meta.get("HTTP_USER_AGENT", "") or ""
-    event_source_url = (
-        get_tenant_frontend_url(
-            "/account/signup",
-            language=resolve_request_language(request),
-        )
-        if get_tenant_base_url()
-        else ""
+    # The store's signup page: Meta needs an event_source_url for a
+    # website event, and the signup arrives through the storefront's proxy,
+    # which forwards no Referer.
+    event_source_url = get_tenant_frontend_url(
+        "/account/signup", language=resolve_request_language(request)
     )
 
     # Wrapped in on_commit so the worker sees the committed user row.
@@ -153,7 +151,7 @@ def _on_user_signed_up(
             "fbc": fbc or None,
             "client_ip_address": ip_addr,
             "client_user_agent": ua or None,
-            "event_source_url": event_source_url or None,
+            "event_source_url": event_source_url,
             "event_id": event_id,
         },
     )

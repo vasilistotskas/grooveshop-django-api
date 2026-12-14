@@ -39,8 +39,10 @@ too). An order has no delivery column. Before that row exists the period has
 not started and a statement can be sent. An order with no such row (created
 already delivered, or moved to COMPLETED without passing DELIVERED) stays open.
 
-A canceled order, one in status REFUNDED and one fully refunded
-(`payment_status`) have nothing to withdraw from.
+A canceled order, one in status RETURNED (its goods are back with the store,
+a parcel refused at the door included, which no delivery date would ever
+close), one in status REFUNDED and one fully refunded (`payment_status`) have
+nothing to withdraw from.
 
 ### Which units
 
@@ -81,7 +83,8 @@ withdrawn from are a `400` with a `withdrawal_*` or `quantity_not_positive`
 code. `key` is a UUID the client makes once per statement: the same key
 sent again (a retry, a second tap) answers with the statement it first
 recorded and writes and mails nothing, so a partial withdrawal is never
-recorded twice; a key used for another order is the `404`. A statement names
+recorded twice; a key used for another order is the `404`, also when both
+orders send it at the same moment. A statement names
 at most `WITHDRAWAL_LINES_MAX` lines. The two public posts share one throttle
 budget with the order lookup (`order_lookup`, one bucket per visitor
 whether signed in or not), which fails closed; the owner's reads need sign-in and stay outside it. The reason is optional: the law does not allow asking for

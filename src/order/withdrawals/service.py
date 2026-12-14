@@ -23,7 +23,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -55,8 +55,16 @@ logger = logging.getLogger(__name__)
 #: lengthen with ``RETURN_WINDOW_DAYS`` and never shorten.
 LEGAL_WITHDRAWAL_DAYS = 14
 
-#: Order statuses with nothing left to withdraw from.
-_CLOSED_STATUSES = frozenset({OrderStatus.CANCELED, OrderStatus.REFUNDED})
+#: Order statuses with nothing left to withdraw from: never sent, refunded,
+#: or RETURNED, whose goods are back with the store (a parcel refused at
+#: the door is one, and was never delivered, so no period would end it).
+_CLOSED_STATUSES = frozenset(
+    {
+        OrderStatus.CANCELED,
+        OrderStatus.RETURNED,
+        OrderStatus.REFUNDED,
+    }
+)
 
 #: What staff may move a statement to, from each status.
 _STATUS_MOVES: dict[str, frozenset[str]] = {
@@ -261,7 +269,9 @@ class WithdrawalService:
         again (a retry, a second tap), it returns the statement it first
         recorded and writes and sends nothing, so a partial withdrawal is
         never recorded twice. A key already used for another order is
-        refused like an order that cannot be withdrawn.
+        refused like an order that cannot be withdrawn, also when the
+        other order records it first while this one waits (the two hold
+        different order locks, so the key's unique constraint decides).
 
         Raises :class:`WithdrawalNotAvailable` or
         :class:`WithdrawalLinesError`, having written nothing.
@@ -283,13 +293,19 @@ class WithdrawalService:
         available = {line.item.pk: line for line in eligibility.lines}
         cls._check_lines(lines, available)
 
-        withdrawal = OrderWithdrawal.objects.create(
-            uuid=key,
-            order=locked,
-            full_name=full_name,
-            email=locked.email,
-            reason=reason,
-        )
+        try:
+            with transaction.atomic():
+                withdrawal = OrderWithdrawal.objects.create(
+                    uuid=key,
+                    order=locked,
+                    full_name=full_name,
+                    email=locked.email,
+                    reason=reason,
+                )
+        except IntegrityError:
+            if OrderWithdrawal.objects.filter(uuid=key).exists():
+                raise WithdrawalNotAvailable from None
+            raise
         OrderWithdrawalItem.objects.bulk_create(
             OrderWithdrawalItem(
                 withdrawal=withdrawal,

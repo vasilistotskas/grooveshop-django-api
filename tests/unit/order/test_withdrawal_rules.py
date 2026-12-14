@@ -131,9 +131,10 @@ class TestPeriod:
 
 class TestClosedOrders:
     @pytest.mark.parametrize(
-        "status", [OrderStatus.CANCELED, OrderStatus.REFUNDED]
+        "status",
+        [OrderStatus.CANCELED, OrderStatus.RETURNED, OrderStatus.REFUNDED],
     )
-    def test_a_canceled_or_refunded_order_has_nothing(self, status):
+    def test_a_canceled_returned_or_refunded_order_has_nothing(self, status):
         order = withdrawal_order(1)
         Order.objects.filter(pk=order.pk).update(status=status)
         order.refresh_from_db()
@@ -151,6 +152,41 @@ class TestClosedOrders:
         )
 
         assert _open(order) == {_lines(order)[0].pk: 2}
+
+
+class TestKey:
+    def test_a_key_another_order_records_first_is_refused(self, monkeypatch):
+        """The two orders' locks do not serialise one key: the other
+        statement commits between this one's check and its insert."""
+        first, second = withdrawal_order(1), withdrawal_order(1)
+        key = uuid4()
+        manager = OrderWithdrawal.objects
+        filter_ = manager.filter
+        checks: list[object] = []
+
+        def other_order_commits_after_the_check(*args, **kwargs):
+            if not checks:
+                checks.append(kwargs)
+                missed = filter_(*args, **kwargs).none()
+                manager.create(
+                    uuid=key, order=first, full_name="Other", email="o@x.test"
+                )
+                return missed
+            return filter_(*args, **kwargs)
+
+        monkeypatch.setattr(
+            manager, "filter", other_order_commits_after_the_check
+        )
+
+        with pytest.raises(WithdrawalNotAvailable):
+            WithdrawalService.submit(
+                second,
+                key=key,
+                full_name="Maria Papadopoulou",
+                lines=[(_lines(second)[0].pk, 1)],
+            )
+
+        assert checks == [{"uuid": key}]
 
 
 class TestUnitsLeft:

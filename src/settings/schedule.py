@@ -259,6 +259,14 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_meta_capi_event_logs",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "purge-expired-google-ads-dm-event-logs": {
+            # Fanout: GoogleAdsDmEventLog is per-tenant. Deletes rows older
+            # than GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS.
+            "task": (
+                "tenant.tasks.fanout_purge_expired_google_ads_dm_event_logs"
+            ),
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
         "purge-expired-ga4-mp-event-logs": {
             # Fanout: Ga4MpEventLog is per-tenant. Deletes rows older than
             # GA4_MP_EVENT_LOG_RETENTION_DAYS.

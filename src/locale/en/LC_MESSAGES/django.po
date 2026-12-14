@@ -7390,6 +7390,18 @@ msgstr "Google Ads Conversion ID"
 msgid "Google Ads Customer ID"
 msgstr "Google Ads Customer ID"
 
+msgid "Google Ads Data Manager"
+msgstr "Google Ads Data Manager"
+
+msgid "Google Ads Event"
+msgstr "Google Ads Event"
+
+msgid "Google Ads Event Log"
+msgstr "Google Ads Event Log"
+
+msgid "Google Ads Events"
+msgstr "Google Ads Events"
+
 msgid "Google Ads Manager Customer ID"
 msgstr "Google Ads Manager Customer ID"
 
@@ -9665,6 +9677,9 @@ msgstr "No carts or orders in this period"
 
 msgid "No changes to save."
 msgstr "No changes to save."
+
+msgid "No click id, and no email or phone the shopper allowed to be sent"
+msgstr "No click id, and no email or phone the shopper allowed to be sent"
 
 msgid "No comment"
 msgstr "No comment"
@@ -15718,6 +15733,9 @@ msgstr "The object to tag does not exist."
 msgid "The order carries no GA4 client context"
 msgstr "The order carries no GA4 client context"
 
+msgid "The order carries no Google Ads context"
+msgstr "The order carries no Google Ads context"
+
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
@@ -15962,6 +15980,9 @@ msgstr "The rendered pages of the page builder that show a product, category, bl
 #, python-brace-format
 msgid "The repayment reference can be at most {max_length} characters."
 msgstr "The repayment reference can be at most {max_length} characters."
+
+msgid "The request body without the shopper's click id, email and phone, for replay during incident debugging."
+msgstr "The request body without the shopper's click id, email and phone, for replay during incident debugging."
 
 msgid "The request body without the shopper's client and session ids, for replay during incident debugging."
 msgstr "The request body without the shopper's client and session ids, for replay during incident debugging."

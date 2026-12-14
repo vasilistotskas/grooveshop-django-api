@@ -439,6 +439,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "user.UserDataExport": Delete(),
     "meta_capi.MetaCapiEventLog": Delete(),
     "ga4_mp.Ga4MpEventLog": Delete(),
+    "google_ads_dm.GoogleAdsDmEventLog": Delete(),
     # Order events owed to production's agent gateway: staging must not
     # send them from a restored copy.
     "agent.AgentOrderEvent": Delete(),

@@ -112,8 +112,7 @@ class GoogleAdsContextSerializer(serializers.Serializer):
         trim_whitespace=False,
         required=False,
         help_text=_(
-            "The Google Ads click id of an iOS web-to-app visit "
-            "(``gbraid``)."
+            "The Google Ads click id of an iOS web-to-app visit (``gbraid``)."
         ),
     )
     wbraid = serializers.RegexField(
@@ -122,8 +121,7 @@ class GoogleAdsContextSerializer(serializers.Serializer):
         trim_whitespace=False,
         required=False,
         help_text=_(
-            "The Google Ads click id of an iOS app-to-web visit "
-            "(``wbraid``)."
+            "The Google Ads click id of an iOS app-to-web visit (``wbraid``)."
         ),
     )
     ad_user_data = serializers.BooleanField(

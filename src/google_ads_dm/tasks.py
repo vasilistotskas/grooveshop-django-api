@@ -1,0 +1,184 @@
+"""Celery tasks: the Google Ads purchase of a paid order, and the log's purge.
+
+Why the send is async: the round trip to Google is a request the paying
+shopper's webhook has no business waiting on.
+
+Idempotency: ``GoogleAdsDmEventLog`` has one row per order. The task claims
+it under an advisory lock on the order, and a row that is not ``PENDING``
+ends the task, so a second ``order_paid``, a redelivered message or the
+sweep's copy of a publish (``docs/deferred-dispatch.md``) sends nothing.
+Google deduplicates on ``transactionId`` within the conversion action, which
+covers the one case a lock cannot: a send whose answer was lost.
+
+Retry: only when no HTTP answer came back (``GoogleAdsDmTransientError``).
+The Data Manager API fails a whole request that does not validate, so an
+answer of any status ends the task: 2xx is ``SENT`` and any other is
+``FAILED``. The recording rules are ``core.order_event_log``'s.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+
+from celery import shared_task
+from django import db
+from django.conf import settings
+from django.utils import timezone
+
+from core import order_event_log
+from core.db.locks import LockWaitRanOut, held_across_calls
+from core.monitored_task import MonitoredTask
+from core.retention import delete_in_batches
+from core.retry import TRANSIENT_DB_ERRORS
+from google_ads_dm import client
+from google_ads_dm.exceptions import (
+    GoogleAdsDmRequestError,
+    GoogleAdsDmTransientError,
+)
+from google_ads_dm.models import GoogleAdsDmEventLog, GoogleAdsDmSkipReason
+from google_ads_dm.services import (
+    build_purchase_body,
+    google_ads_context,
+    has_identifier,
+    is_google_ads_dm_enabled,
+    loggable_body,
+)
+from order.models.order import Order
+from tenant import celery as tenant_celery
+
+logger = logging.getLogger(__name__)
+
+_MICROS_PER_SECOND = 1_000_000
+_LOG_PREFIX = "google_ads_dm"
+
+
+def _send_once(
+    order: Order, *, paid_at_micros: int, final_attempt: bool
+) -> None:
+    log, _ = GoogleAdsDmEventLog.objects.get_or_create(order=order)
+    if not order_event_log.is_pending(
+        log, logger=logger, prefix=_LOG_PREFIX, order_pk=order.pk
+    ):
+        return
+
+    context = google_ads_context(order)
+    if context is None:
+        order_event_log.skip(
+            log,
+            GoogleAdsDmSkipReason.NO_CONTEXT,
+            logger=logger,
+            prefix=_LOG_PREFIX,
+        )
+        return
+    if not has_identifier(order, context):
+        order_event_log.skip(
+            log,
+            GoogleAdsDmSkipReason.NO_IDENTIFIER,
+            logger=logger,
+            prefix=_LOG_PREFIX,
+        )
+        return
+
+    body = build_purchase_body(order, context, paid_at_micros=paid_at_micros)
+    log.payload = loggable_body(body)
+    order_event_log.send_and_record(
+        log,
+        lambda: client.send(body),
+        transient_error=GoogleAdsDmTransientError,
+        request_error=GoogleAdsDmRequestError,
+        service="Google Ads",
+        logger=logger,
+        prefix=_LOG_PREFIX,
+        final_attempt=final_attempt,
+    )
+
+
+@shared_task(
+    base=MonitoredTask,
+    bind=True,
+    autoretry_for=(GoogleAdsDmTransientError,),
+    retry_backoff=10,
+    retry_backoff_max=600,
+    retry_jitter=True,
+    max_retries=5,
+    ignore_result=True,
+)
+def dispatch_purchase_event(self, order_id: int, paid_at_micros: int) -> None:
+    """Send the Google Ads purchase of ``order_id``, paid at
+    ``paid_at_micros`` (Unix time in microseconds, fixed when ``order_paid``
+    was sent so every copy and retry reports the same moment).
+
+    Scheduled on commit by ``google_ads_dm.signals``, so the order is
+    visible by the time this runs.
+    """
+    if not is_google_ads_dm_enabled():
+        logger.info(
+            "google_ads_dm: off or not configured, purchase of order %s "
+            "not sent",
+            order_id,
+        )
+        return
+
+    try:
+        order = Order.objects.get(pk=order_id)
+    except Order.DoesNotExist:
+        logger.warning(
+            "google_ads_dm: order %s vanished before its purchase was sent",
+            order_id,
+        )
+        return
+
+    try:
+        with held_across_calls(
+            f"google_ads_dm.order:{db.connection.schema_name}:{order_id}"
+        ):
+            _send_once(
+                order,
+                paid_at_micros=paid_at_micros,
+                final_attempt=self.request.retries >= self.max_retries,
+            )
+    except LockWaitRanOut as exc:
+        # The holder is still waiting on Google; the next attempt finds its
+        # row done.
+        raise GoogleAdsDmTransientError(
+            f"The purchase of order {order_id} is being sent by another copy"
+        ) from exc
+
+
+def schedule_purchase(order_id: int) -> None:
+    """Queue the order's purchase for after the commit, with the moment it
+    was paid (now: ``order_paid`` is sent as the payment is recorded).
+
+    ``dispatch_on_commit`` pins the schema for the paths that send
+    ``order_paid`` outside a request (a webhook replay, a courier's
+    remittance).
+    """
+    paid_at_micros = int(timezone.now().timestamp() * _MICROS_PER_SECOND)
+    tenant_celery.dispatch_on_commit(
+        dispatch_purchase_event, [order_id, paid_at_micros]
+    )
+
+
+@shared_task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def purge_expired_google_ads_dm_event_logs() -> dict[str, int]:
+    """Delete log rows older than ``GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS``.
+
+    Runs per tenant through
+    ``tenant.tasks.fanout_purge_expired_google_ads_dm_event_logs``.
+    """
+    cutoff = timezone.now() - timedelta(
+        days=settings.GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS
+    )
+    deleted = delete_in_batches(
+        GoogleAdsDmEventLog.objects.filter(created_at__lt=cutoff)
+    )
+    if deleted:
+        logger.info("Purged %s Google Ads event log rows", deleted)
+    return {"deleted": deleted}

@@ -497,6 +497,15 @@ order), the receiver on `order_paid` (`src/ga4_mp/signals.py`) and the task
 that posts the order's `purchase` (`src/ga4_mp/tasks.py`) once, retrying only
 when Google did not answer. Read `docs/ga4-measurement-protocol.md`.
 
+### `google_ads_dm/`
+
+Google Ads through the Data Manager API: `GoogleAdsDmEventLog` (one row per
+order), the receiver on `order_paid` (`src/google_ads_dm/signals.py`) and the
+task that ingests the order's purchase (`src/google_ads_dm/tasks.py`) once,
+retrying only when Google did not answer; the recording rules it shares with
+`ga4_mp` are `src/core/order_event_log.py`. Read
+`docs/google-ads-data-manager.md`.
+
 ### `indexnow/`
 
 IndexNow notifications to search engines: the receivers

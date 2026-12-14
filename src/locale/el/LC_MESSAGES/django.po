@@ -7396,6 +7396,18 @@ msgstr "Αναγνωριστικό Μετατροπών Google Ads"
 msgid "Google Ads Customer ID"
 msgstr "Αναγνωριστικό πελάτη Google Ads"
 
+msgid "Google Ads Data Manager"
+msgstr "Google Ads Data Manager"
+
+msgid "Google Ads Event"
+msgstr "Συμβάν Google Ads"
+
+msgid "Google Ads Event Log"
+msgstr "Καταχωρήσεις Google Ads"
+
+msgid "Google Ads Events"
+msgstr "Συμβάντα Google Ads"
+
 msgid "Google Ads Manager Customer ID"
 msgstr "Αναγνωριστικό πελάτη διαχειριστή Google Ads"
 
@@ -9673,6 +9685,9 @@ msgstr "Κανένα καλάθι ή παραγγελία σε αυτή την �
 
 msgid "No changes to save."
 msgstr "Δεν υπάρχουν αλλαγές για αποθήκευση."
+
+msgid "No click id, and no email or phone the shopper allowed to be sent"
+msgstr "Ούτε αναγνωριστικό κλικ, ούτε email ή τηλέφωνο που ο αγοραστής επέτρεψε να σταλεί"
 
 msgid "No comment"
 msgstr "Χωρίς σχόλιο"
@@ -15720,6 +15735,9 @@ msgstr "Το αντικείμενο που θα πάρει την ετικέτα
 msgid "The order carries no GA4 client context"
 msgstr "Η παραγγελία δεν έχει στοιχεία πελάτη GA4"
 
+msgid "The order carries no Google Ads context"
+msgstr "Η παραγγελία δεν έχει στοιχεία Google Ads"
+
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστε ακριβώς αυτό το ποσό."
@@ -15964,6 +15982,9 @@ msgstr "Οι σελίδες του Page Builder που εμφανίζουν έν
 #, python-brace-format
 msgid "The repayment reference can be at most {max_length} characters."
 msgstr "Η αναφορά επιστροφής μπορεί να έχει το πολύ {max_length} χαρακτήρες."
+
+msgid "The request body without the shopper's click id, email and phone, for replay during incident debugging."
+msgstr "Το σώμα του αιτήματος χωρίς το αναγνωριστικό κλικ, το email και το τηλέφωνο του αγοραστή, για επανάληψη (replay) κατά τον εντοπισμό σφαλμάτων σε περιστατικά."
 
 msgid "The request body without the shopper's client and session ids, for replay during incident debugging."
 msgstr "Το σώμα του αιτήματος χωρίς το αναγνωριστικό πελάτη και συνεδρίας του αγοραστή, για επανάληψη (replay) κατά τον εντοπισμό σφαλμάτων σε περιστατικά."

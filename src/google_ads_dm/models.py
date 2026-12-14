@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+from core.models import TimeStampMixinModel
+from core.order_event_log import EventStatus
+
+
+class GoogleAdsDmSkipReason(models.TextChoices):
+    # A store with the feature off, or without its ids, or a platform
+    # without the service account key, writes no row: it has not opted in,
+    # and a row for every paid order of every store would dominate this
+    # table. The INFO log line says why. These are the reasons for an order
+    # of a store that did.
+    NO_CONTEXT = "no_context", _("The order carries no Google Ads context")
+    NO_IDENTIFIER = (
+        "no_identifier",
+        _("No click id, and no email or phone the shopper allowed to be sent"),
+    )
+
+
+class GoogleAdsDmEventLog(TimeStampMixinModel):
+    """What became of the Google Ads purchase of one paid order.
+
+    One row per order, which is what makes the send idempotent: the task
+    finds the row, and a status other than ``PENDING`` ends it. A transient
+    failure leaves the row ``PENDING`` for the retry. ``SENT`` means Google
+    answered 2xx: the Data Manager API fails a whole request when an event
+    fails validation, so the answer is the verdict
+    (``docs/google-ads-data-manager.md``).
+
+    ``payload`` is the request body without the shopper's click id and the
+    hashed email and phone, which are personal data.
+    """
+
+    order = models.OneToOneField(
+        "order.Order",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="google_ads_dm_event",
+        verbose_name=_("Order"),
+    )
+    status = models.CharField(
+        _("Status"),
+        max_length=16,
+        choices=EventStatus.choices,
+        default=EventStatus.PENDING,
+    )
+    skip_reason = models.CharField(
+        _("Skip reason"),
+        max_length=16,
+        choices=GoogleAdsDmSkipReason.choices,
+        blank=True,
+        default="",
+    )
+    http_status = models.PositiveSmallIntegerField(
+        _("HTTP status"),
+        null=True,
+        blank=True,
+        help_text=_("What Google answered. Empty when no answer came back."),
+    )
+    error_message = models.TextField(_("Error message"), blank=True, default="")
+    payload = models.JSONField(
+        _("Payload"),
+        default=dict,
+        blank=True,
+        help_text=_(
+            "The request body without the shopper's click id, email and "
+            "phone, for replay during incident debugging."
+        ),
+    )
+
+    class Meta(TimeStampMixinModel.Meta):
+        verbose_name = _("Google Ads Event")
+        verbose_name_plural = _("Google Ads Events")
+        ordering = ("-created_at",)
+        indexes = [
+            *TimeStampMixinModel.Meta.indexes,
+            models.Index(fields=("status", "-created_at")),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover — repr only
+        return f"purchase [{self.status}] order {self.order_id}"

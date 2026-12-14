@@ -328,6 +328,13 @@ BUILDERS: dict[str, Callable[[], object]] = {
             "order.factories.order", fromlist=["OrderFactory"]
         ).OrderFactory(num_order_items=0),
     ),
+    "google_ads_dm.GoogleAdsDmEventLog": lambda: __import__(
+        "google_ads_dm.models", fromlist=["GoogleAdsDmEventLog"]
+    ).GoogleAdsDmEventLog.objects.create(
+        order=__import__(
+            "order.factories.order", fromlist=["OrderFactory"]
+        ).OrderFactory(num_order_items=0),
+    ),
     "agent.AgentOrderEvent": lambda: __import__(
         "agent.models", fromlist=["AgentOrderEvent"]
     ).AgentOrderEvent.objects.create(

@@ -36,6 +36,8 @@ from tenant.credentials import (
     mydata_credentials,
     stripe_credentials,
     tenant_contact_email,
+    tenant_ga4_api_secret,
+    tenant_ga_tracking_id,
     tenant_logo_url,
     tenant_meta_capi_access_token,
     tenant_meta_pixel_id,
@@ -184,6 +186,18 @@ _TENANT_ONLY = [
         "meta_capi_access_token",
         "META_CAPI_ACCESS_TOKEN",
         "EAAshoptoken",
+    ),
+    _single(
+        tenant_ga4_api_secret,
+        "ga4_api_secret",
+        "GA4_API_SECRET",
+        "shop-ga4-secret",
+    ),
+    _single(
+        tenant_ga_tracking_id,
+        "ga_tracking_id",
+        "GA_TRACKING_ID",
+        "G-SHOPSTREAM",
     ),
     _single(
         tenant_meta_pixel_id,

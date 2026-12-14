@@ -879,6 +879,22 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
             "No platform fallback — empty disables Meta CAPI."
         ),
     )
+    ga4_api_secret = EncryptedCharField(
+        _("Google Analytics API secret"),
+        max_length=255,
+        db_column="ga4_api_secret_encrypted",
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "Google Analytics 4 Measurement Protocol API secret, used to "
+            "send each paid order to Google Analytics from the server. "
+            "Create it in Google Analytics: Admin → Data streams → your "
+            "web stream → Measurement Protocol API secrets. Secret — never "
+            "expose to the browser. No platform fallback — empty disables "
+            "the server-side purchase."
+        ),
+    )
 
     # === Payments — Viva Wallet ===
 
@@ -1253,6 +1269,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         excluded_fields=[
             "stripe_secret_key",
             "meta_capi_access_token",
+            "ga4_api_secret",
             "cloudflare_api_token",
             "resend_api_key",
             "resend_webhook_secret",

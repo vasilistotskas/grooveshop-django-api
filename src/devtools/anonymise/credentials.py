@@ -48,6 +48,7 @@ INTEGRATION_PREFIXES: tuple[str, ...] = (
     "openai_pixel",
     "clarity_project",
     "ga_tracking",
+    "ga4_",
     "google_ads_",
     "cloudflare_",
     "acp_",

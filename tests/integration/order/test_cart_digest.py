@@ -579,6 +579,7 @@ NOT_PRICED = {
     "agent_checkout",
     "attribution",
     "meta",
+    "ga_4",
 }
 
 

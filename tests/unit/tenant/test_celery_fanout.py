@@ -130,6 +130,7 @@ class TestSuspendedStores:
         "core.tasks.clear_expired_notifications_task",
         "core.tasks.purge_expired_admin_log_entries",
         "emails.tasks.purge_expired_email_logs",
+        "ga4_mp.tasks.purge_expired_ga4_mp_event_logs",
         "meta_capi.tasks.purge_expired_meta_capi_event_logs",
         "order.tasks.allocate_credit_sources",
         "order.tasks.finish_pending_shipment_cancels",

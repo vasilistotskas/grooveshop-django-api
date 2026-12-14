@@ -27,7 +27,8 @@ for how the services fit together. The developer docs are behind basic auth.
 - **Shipping**: a carrier abstraction with ACS and BoxNow integrations.
 - **Marketing**: a rule-based promotion engine with coupons, gift cards with a
   ledger, loyalty points and tiers, a B2B wholesale program with VIES
-  validation and group pricing, and Meta Conversions API events.
+  validation and group pricing, Meta Conversions API events and server-side
+  Google Analytics 4 purchases.
 - **Search**: Meilisearch product and blog search with Greeklish
   transliteration at index time, facets and search analytics.
 - **Content**: a blog, merchant-editable storefront layouts and navigation,
@@ -141,7 +142,7 @@ configuration, `tests/` and `docs/` stay at the repository root, and
 | Catalogue | `product`, `tag`, `recommendation` |
 | Checkout and orders | `cart`, `order`, `pay_way`, `vat`, `country`, `region` |
 | Shipping | `shipping`, `shipping_acs`, `shipping_boxnow` |
-| Marketing | `promotion`, `giftcard`, `loyalty`, `b2b`, `meta_capi` |
+| Marketing | `promotion`, `giftcard`, `loyalty`, `b2b`, `meta_capi`, `ga4_mp` |
 | Content | `blog`, `page_config`, `texts`, `builder`, `contact` |
 | Search | `search`, `meili` |
 | Accounts and real-time | `user`, `notification`, `agent` |

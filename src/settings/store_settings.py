@@ -309,6 +309,24 @@ EXTRA_SETTINGS_DEFAULTS = [
             "``ad_storage`` cookie consent on the storefront."
         ),
     },
+    # Google Analytics 4 Measurement Protocol
+    {
+        "name": "GA4_MEASUREMENT_PROTOCOL_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "Master kill switch for the server-side Google Analytics 4 "
+            "purchase. Defaults False so a fresh deploy sends nothing "
+            "while the Tenant's ``ga_tracking_id`` and "
+            "``ga4_api_secret`` are still unset. Flip to True once the "
+            "store has added its Measurement Protocol API secret (Google "
+            "Analytics: Admin → Data streams → Measurement Protocol API "
+            "secrets). Each paid order is then also reported from the "
+            "server, so an ad blocker or a closed tab does not lose it; "
+            "only for a shopper who accepted analytics cookies. The "
+            "browser tag is independent."
+        ),
+    },
     # IndexNow
     {
         "name": "INDEXNOW_ENABLED",

@@ -7,14 +7,18 @@ from django.db.models import (
     BooleanField,
     Case,
     Count,
+    DecimalField,
     ExpressionWrapper,
     F,
+    OuterRef,
     Prefetch,
     Q,
+    Subquery,
     Sum,
     Value,
     When,
 )
+from django.db.models.functions import Coalesce
 from djmoney.models.fields import MoneyField
 
 from core.managers import OptimizedManager, OptimizedQuerySet
@@ -33,6 +37,7 @@ from product.models.product import Product
 from shipping.interfaces import order_detail_prefetches, shipment_relations
 lazy from order.lifecycle.follow_up import follow_up_q
 lazy from order.models.item import OrderItem
+lazy from order.models.vat_line import OrderVatLine
 
 
 def awaiting_online_payment_q(prefix: str = "") -> Q:
@@ -242,6 +247,25 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
             ),
         )
 
+    def with_vat_total(self) -> Self:
+        """Annotate ``vat_total_amount``, the sum of the order's VAT lines,
+        which ``Order.vat_total`` reads instead of fetching the lines: one
+        subquery, not a join that would multiply the item sums above."""
+        per_order = (
+            OrderVatLine.objects.filter(order=OuterRef("pk"))
+            .order_by()
+            .values("order")
+            .annotate(total=Sum("vat"))
+            .values("total")
+        )
+        return self.annotate(
+            vat_total_amount=Coalesce(
+                Subquery(per_order),
+                Value(0),
+                output_field=DecimalField(max_digits=11, decimal_places=2),
+            )
+        )
+
     def for_list(self) -> Self:
         """
         Optimized queryset for list views.
@@ -286,6 +310,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
             .with_items()
             .with_counts()
             .with_total_amounts()
+            .with_vat_total()
             .select_related("shipping_provider")
             .prefetch_related(
                 Prefetch(
@@ -307,11 +332,13 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         customer, the history, the invoice or a carrier's shipment, so it
         prefetches the bare lines. ``with_total_amounts()`` keeps
         ``total_price_items`` off the aggregate the pricing breakdown
-        would otherwise run for each read.
+        would otherwise run for each read, ``with_vat_total()`` its VAT
+        off a read of the VAT lines.
         """
         return (
             self.exclude_deleted()
             .with_total_amounts()
+            .with_vat_total()
             .prefetch_related("items")
         )
 

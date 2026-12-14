@@ -303,6 +303,31 @@ class TestTheOrderTakesTheRepeatsOwnAnswers:
         again.refresh_from_db()
         assert "meta" not in again.metadata
 
+    def test_its_google_analytics_identity(self):
+        checkout = _Checkout()
+        first = {
+            "client_id": "111.222",
+            "ad_user_data": True,
+            "ad_personalization": True,
+        }
+        second = {
+            "client_id": "333.444",
+            "session_id": "1765720000",
+            "ad_user_data": False,
+            "ad_personalization": False,
+        }
+        earlier = checkout.order(extra={"ga4_context": first})
+        assert earlier.metadata["ga4"] == first
+
+        again = checkout.order(extra={"ga4_context": second})
+        again.refresh_from_db()
+        assert (again.pk, again.metadata["ga4"]) == (earlier.pk, second)
+
+        # A repeat that declined analytics cookies takes the identity off.
+        last = checkout.order(extra={"ga4_context": None})
+        last.refresh_from_db()
+        assert (last.pk, "ga4" in last.metadata) == (earlier.pk, False)
+
     def test_its_language(self):
         checkout = _Checkout()
         with translation.override("el"):

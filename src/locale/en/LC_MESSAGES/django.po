@@ -6906,6 +6906,15 @@ msgstr "Full webhook request body"
 msgid "Full-text search query (empty for no search filter)"
 msgstr "Full-text search query (empty for no search filter)"
 
+msgid "GA4 Event"
+msgstr "GA4 Event"
+
+msgid "GA4 Event Log"
+msgstr "GA4 Event Log"
+
+msgid "GA4 Events"
+msgstr "GA4 Events"
+
 msgctxt "legal details alert"
 msgid "GEMI number"
 msgstr "GEMI number"
@@ -7423,11 +7432,20 @@ msgstr "Google Ads conversion ID (AW-XXXXXXXXXX). Empty → no conversion events
 msgid "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 msgstr "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 
+msgid "Google Analytics 4 Measurement Protocol"
+msgstr "Google Analytics 4 Measurement Protocol"
+
+msgid "Google Analytics 4 Measurement Protocol API secret, used to send each paid order to Google Analytics from the server. Create it in Google Analytics: Admin → Data streams → your web stream → Measurement Protocol API secrets. Secret — never expose to the browser. No platform fallback — empty disables the server-side purchase."
+msgstr "Google Analytics 4 Measurement Protocol API secret, used to send each paid order to Google Analytics from the server. Create it in Google Analytics: Admin → Data streams → your web stream → Measurement Protocol API secrets. Secret — never expose to the browser. No platform fallback — empty disables the server-side purchase."
+
 msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX). Empty → GA is disabled for this tenant."
 msgstr "Google Analytics 4 measurement ID (G-XXXXXXXXXX). Empty → GA is disabled for this tenant."
 
 msgid "Google Analytics 4 measurement ID must be 'G-' followed by at least 8 uppercase letters or digits (e.g. 'G-ABCDE12345')."
 msgstr "Google Analytics 4 measurement ID must be 'G-' followed by at least 8 uppercase letters or digits (e.g. 'G-ABCDE12345')."
+
+msgid "Google Analytics API secret"
+msgstr "Google Analytics API secret"
 
 msgid "Google Analytics Tracking ID"
 msgstr "Google Analytics Tracking ID"
@@ -10939,6 +10957,9 @@ msgstr "Paid online at checkout"
 msgid "Paid to the carrier before pickup"
 msgstr "Paid to the carrier before pickup"
 
+msgid "Paid too long before the send"
+msgstr "Paid too long before the send"
+
 msgid "Paid too much"
 msgstr "Paid too much"
 
@@ -14237,6 +14258,9 @@ msgstr "Size (bytes)"
 msgid "Skip products that already carry a product-level markdown (discount percent > 0)"
 msgstr "Skip products that already carry a product-level markdown (discount percent > 0)"
 
+msgid "Skip reason"
+msgstr "Skip reason"
+
 msgid "Skipped"
 msgstr "Skipped"
 
@@ -15337,6 +15361,12 @@ msgstr "The AI provider, model, API key and reasoning effort used by the storefr
 msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 msgstr "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 
+msgid "The GA client id as the tag uses it: two numbers joined by a dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie without its ``GA1.1.`` prefix)."
+msgstr "The GA client id as the tag uses it: two numbers joined by a dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie without its ``GA1.1.`` prefix)."
+
+msgid "The GA session id of the visit, digits only. Leave it out when the tag has no session: the server never makes one up."
+msgstr "The GA session id of the visit, digits only. Leave it out when the tag has no session: the server never makes one up."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 
@@ -15790,6 +15820,9 @@ msgstr "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12
 msgid "The object to tag does not exist."
 msgstr "The object to tag does not exist."
 
+msgid "The order carries no GA4 client context"
+msgstr "The order carries no GA4 client context"
+
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
@@ -16041,6 +16074,9 @@ msgstr "The rendered pages of the page builder that show a product, category, bl
 msgid "The repayment reference can be at most {max_length} characters."
 msgstr "The repayment reference can be at most {max_length} characters."
 
+msgid "The request body without the shopper's client and session ids, for replay during incident debugging."
+msgstr "The request body without the shopper's client and session ids, for replay during incident debugging."
+
 msgid "The request could not be processed."
 msgstr "The request could not be processed."
 
@@ -16103,6 +16139,9 @@ msgstr "The shipment's voucher changed while you were replacing it; reload the p
 
 msgid "The shipping of this order was already refunded."
 msgstr "The shipping of this order was already refunded."
+
+msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
+msgstr "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
@@ -17976,6 +18015,9 @@ msgstr "Welcome back to"
 msgid "Well Reviewed (>7.0)"
 msgstr "Well Reviewed (>7.0)"
 
+msgid "What Google answered. Empty when no answer came back."
+msgstr "What Google answered. Empty when no answer came back."
+
 msgid "What This Means"
 msgstr "What This Means"
 
@@ -18254,6 +18296,12 @@ msgstr "Whether the operation was successful"
 
 msgid "Whether the product is currently in stock"
 msgstr "Whether the product is currently in stock"
+
+msgid "Whether the shopper consented to personalised advertising (Consent Mode ``ad_personalization``)."
+msgstr "Whether the shopper consented to personalised advertising (Consent Mode ``ad_personalization``)."
+
+msgid "Whether the shopper consented to sending their data to Google for advertising (Consent Mode ``ad_user_data``)."
+msgstr "Whether the shopper consented to sending their data to Google for advertising (Consent Mode ``ad_user_data``)."
 
 msgid "Whether the store delivers to this address at home today (its shipping zones). An address saved before the store stopped delivering to its region is kept and reads false."
 msgstr "Whether the store delivers to this address at home today (its shipping zones). An address saved before the store stopped delivering to its region is kept and reads false."
@@ -19732,6 +19780,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Go to Your Account"
 #~ msgstr "Go to Your Account"
+
+#~ msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Universal Analytics property (UA-XXXXXXXX-X). Empty → GA is disabled for this tenant."
+#~ msgstr "Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Universal Analytics property (UA-XXXXXXXX-X). Empty → GA is disabled for this tenant."
 
 #~ msgid "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."
 #~ msgstr "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."

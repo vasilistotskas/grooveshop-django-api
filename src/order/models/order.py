@@ -201,12 +201,14 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
     )
     #: The paths inside ``metadata`` that hold the buyer's own data: the
     #: browser identity the Conversions API reads (IP address, user agent,
-    #: Meta's browser and click ids), the reason typed when cancelling, and
-    #: the checkout's fingerprint, an HMAC of the address among the rest
+    #: Meta's browser and click ids), the Google Analytics client and session
+    #: ids the Measurement Protocol reads, the reason typed when cancelling,
+    #: and the checkout's fingerprint, an HMAC of the address among the rest
     #: (``order.checkout.resume``). Exported and erased with
     #: ``PERSONAL_FIELDS``.
     PERSONAL_METADATA: ClassVar[tuple[tuple[str, ...], ...]] = (
         ("meta",),
+        ("ga4",),
         ("cancellation", "reason"),
         ("checkout_fingerprint",),
     )
@@ -1275,6 +1277,22 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         return Money(
             items_total.amount + extras_total.amount, items_total.currency
         )
+
+    @property
+    def vat_total(self) -> Money:
+        """The VAT the order charged: the sum of its ``OrderVatLine`` rows,
+        written at checkout from the receipt's own VAT lines, in the order's
+        currency. What GA4's ``purchase`` reports as ``tax``, from the
+        browser and from the server alike. Read from the
+        ``vat_total_amount`` annotation (``OrderQuerySet.with_vat_total``)
+        when the order carries it."""
+        if "vat_total_amount" in self.__dict__:
+            amount = self.__dict__["vat_total_amount"]
+        else:
+            amount = sum(
+                (line.vat for line in self.vat_lines.all()), Decimal(0)
+            )
+        return Money(amount, self.total_price_items.currency)
 
     @property
     def grand_total(self) -> Money:

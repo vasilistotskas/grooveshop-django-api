@@ -406,7 +406,7 @@ class TenantConfigSerializer(serializers.Serializer):
     # Platform admins can read it via TenantAdminSerializer.
 
     # NOTE: ``from_email``, ``contact_email``, ``meta_capi_access_token``,
-    # all Viva Wallet keys, all ACS credentials,
+    # ``ga4_api_secret``, all Viva Wallet keys, all ACS credentials,
     # ``box_now_client_id``, ``box_now_client_secret``, ``box_now_warehouse_id``,
     # ``box_now_notify_phone``, ``stripe_secret_key``, ``ai_provider``,
     # ``ai_model``, ``ai_api_key`` and ``ai_reasoning_effort`` are
@@ -532,6 +532,7 @@ class TenantAdminSerializer(serializers.ModelSerializer):
             "google_ads_add_payment_info_label",
             "google_ads_page_view_label",
             "meta_capi_access_token",
+            "ga4_api_secret",
             # --- Authentication ---
             "totp_issuer",
             # --- Agentic Commerce ---

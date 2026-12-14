@@ -6913,6 +6913,15 @@ msgstr "Πλήρες σώμα webhook αιτήματος"
 msgid "Full-text search query (empty for no search filter)"
 msgstr "Ερώτημα αναζήτησης πλήρους κειμένου (κενό για χωρίς φίλτρο αναζήτησης)"
 
+msgid "GA4 Event"
+msgstr "Συμβάν GA4"
+
+msgid "GA4 Event Log"
+msgstr "Καταχωρήσεις GA4"
+
+msgid "GA4 Events"
+msgstr "Συμβάντα GA4"
+
 msgctxt "legal details alert"
 msgid "GEMI number"
 msgstr "Αριθμός ΓΕΜΗ"
@@ -7430,11 +7439,20 @@ msgstr "Αναγνωριστικό μετατροπών Google Ads (AW-XXXXXXXXX
 msgid "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 msgstr "Το αναγνωριστικό μετατροπών Google Ads πρέπει να είναι 'AW-' ακολουθούμενο από ψηφία (π.χ. 'AW-1234567890')."
 
+msgid "Google Analytics 4 Measurement Protocol"
+msgstr "Google Analytics 4 Measurement Protocol"
+
+msgid "Google Analytics 4 Measurement Protocol API secret, used to send each paid order to Google Analytics from the server. Create it in Google Analytics: Admin → Data streams → your web stream → Measurement Protocol API secrets. Secret — never expose to the browser. No platform fallback — empty disables the server-side purchase."
+msgstr "Μυστικό API του Measurement Protocol του Google Analytics 4, που χρησιμοποιείται για να στέλνεται κάθε πληρωμένη παραγγελία στο Google Analytics από τον διακομιστή. Δημιουργήστε το στο Google Analytics: Διαχείριση → Ροές δεδομένων → η ροή web σας → Μυστικά API του Measurement Protocol. Μυστικό — δεν πρέπει ποτέ να εκτίθεται στον browser. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί την αποστολή της αγοράς από τον διακομιστή."
+
 msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX). Empty → GA is disabled for this tenant."
 msgstr "Αναγνωριστικό μέτρησης Google Analytics 4 (G-XXXXXXXXXX). Κενό → το GA είναι απενεργοποιημένο για αυτό το κατάστημα."
 
 msgid "Google Analytics 4 measurement ID must be 'G-' followed by at least 8 uppercase letters or digits (e.g. 'G-ABCDE12345')."
 msgstr "Το αναγνωριστικό μέτρησης Google Analytics 4 πρέπει να είναι 'G-' ακολουθούμενο από τουλάχιστον 8 κεφαλαία γράμματα ή ψηφία (π.χ. 'G-ABCDE12345')."
+
+msgid "Google Analytics API secret"
+msgstr "Μυστικό API Google Analytics"
 
 msgid "Google Analytics Tracking ID"
 msgstr "Αναγνωριστικό Παρακολούθησης Google Analytics"
@@ -10947,6 +10965,9 @@ msgstr "Πληρωμή online κατά την ολοκλήρωση αγοράς"
 msgid "Paid to the carrier before pickup"
 msgstr "Πληρωμή στον μεταφορέα πριν από την παραλαβή"
 
+msgid "Paid too long before the send"
+msgstr "Πληρώθηκε πολύ πριν την αποστολή"
+
 msgid "Paid too much"
 msgstr "Επιπλέον ποσό που πληρώθηκε"
 
@@ -14244,6 +14265,9 @@ msgstr "Μέγεθος (bytes)"
 msgid "Skip products that already carry a product-level markdown (discount percent > 0)"
 msgstr "Παράλειψη προϊόντων που έχουν ήδη έκπτωση σε επίπεδο προϊόντος (ποσοστό έκπτωσης > 0)"
 
+msgid "Skip reason"
+msgstr "Λόγος παράλειψης"
+
 msgid "Skipped"
 msgstr "Παραλείφθηκε"
 
@@ -15340,6 +15364,12 @@ msgstr "Ο πάροχος AI, το μοντέλο, το κλειδί API και 
 msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 msgstr "Τα πεδία Cloudflare αφορούν μόνο κατάστημα με δικό του domain σε δικό του λογαριασμό Cloudflare. Αφήστε τα κενά αν χρησιμοποιείτε hostname της πλατφόρμας."
 
+msgid "The GA client id as the tag uses it: two numbers joined by a dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie without its ``GA1.1.`` prefix)."
+msgstr "Το αναγνωριστικό πελάτη GA όπως το χρησιμοποιεί η ετικέτα: δύο αριθμοί ενωμένοι με τελεία, π.χ. ``1234567890.1234567890`` (το cookie ``_ga`` χωρίς το πρόθεμα ``GA1.1.``)."
+
+msgid "The GA session id of the visit, digits only. Leave it out when the tag has no session: the server never makes one up."
+msgstr "Το αναγνωριστικό συνεδρίας GA της επίσκεψης, μόνο ψηφία. Παραλείψτε το όταν η ετικέτα δεν έχει συνεδρία: ο διακομιστής δεν επινοεί ποτέ κάποιο."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "Το endpoint εκκαθάρισης του Nuxt δεν έχει ρυθμιστεί (NUXT_INTERNAL_BASE_URL και NUXT_CACHE_PURGE_TOKEN). Τα κλειδιά του Django εκκαθαρίζονται κανονικά."
 
@@ -15793,6 +15823,9 @@ msgstr "Ο αριθμός κάτω από το barcode του προϊόντος
 msgid "The object to tag does not exist."
 msgstr "Το αντικείμενο που θα πάρει την ετικέτα δεν υπάρχει."
 
+msgid "The order carries no GA4 client context"
+msgstr "Η παραγγελία δεν έχει στοιχεία πελάτη GA4"
+
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστε ακριβώς αυτό το ποσό."
@@ -16044,6 +16077,9 @@ msgstr "Οι σελίδες του Page Builder που εμφανίζουν έν
 msgid "The repayment reference can be at most {max_length} characters."
 msgstr "Η αναφορά επιστροφής μπορεί να έχει το πολύ {max_length} χαρακτήρες."
 
+msgid "The request body without the shopper's client and session ids, for replay during incident debugging."
+msgstr "Το σώμα του αιτήματος χωρίς το αναγνωριστικό πελάτη και συνεδρίας του αγοραστή, για επανάληψη (replay) κατά τον εντοπισμό σφαλμάτων σε περιστατικά."
+
 msgid "The request could not be processed."
 msgstr "Το αίτημα δεν μπόρεσε να επεξεργαστεί."
 
@@ -16106,6 +16142,9 @@ msgstr "Το voucher της αποστολής άλλαξε όσο το αντι
 
 msgid "The shipping of this order was already refunded."
 msgstr "Τα μεταφορικά αυτής της παραγγελίας έχουν ήδη επιστραφεί."
+
+msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
+msgstr "Η ταυτότητα του αγοραστή στο Google Analytics, που στέλνεται μόνο όταν αποδέχτηκε τα cookies αναλυτικών. Χωρίς αυτήν, η παραγγελία δεν αναφέρεται στο Google Analytics από τον διακομιστή."
 
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "Το αναγνωριστικό της εμφάνισης, που φέρει ένα κλικ. Μια προβολή δεν έχει: η απόκρισή της αναφέρει το αναγνωριστικό που δημιουργήθηκε για αυτή την εμφάνιση, το οποίο φέρουν τα κλικ της και η προσθήκη στο καλάθι που ακολουθεί."
@@ -17979,6 +18018,9 @@ msgstr "Καλώς ήρθατε ξανά στο"
 msgid "Well Reviewed (>7.0)"
 msgstr "Καλά Αξιολογημένα (>7.0)"
 
+msgid "What Google answered. Empty when no answer came back."
+msgstr "Η απάντηση της Google. Κενό όταν δεν ήρθε απάντηση."
+
 msgid "What This Means"
 msgstr "Τι Σημαίνει Αυτό"
 
@@ -18257,6 +18299,12 @@ msgstr "Αν η λειτουργία ήταν επιτυχής"
 
 msgid "Whether the product is currently in stock"
 msgstr "Αν το προϊόν είναι αυτή τη στιγμή διαθέσιμο σε απόθεμα"
+
+msgid "Whether the shopper consented to personalised advertising (Consent Mode ``ad_personalization``)."
+msgstr "Αν ο αγοραστής συναίνεσε σε εξατομικευμένη διαφήμιση (Consent Mode ``ad_personalization``)."
+
+msgid "Whether the shopper consented to sending their data to Google for advertising (Consent Mode ``ad_user_data``)."
+msgstr "Αν ο αγοραστής συναίνεσε να σταλούν τα δεδομένα του στη Google για διαφήμιση (Consent Mode ``ad_user_data``)."
 
 msgid "Whether the store delivers to this address at home today (its shipping zones). An address saved before the store stopped delivering to its region is kept and reads false."
 msgstr "Αν το κατάστημα παραδίδει σήμερα σε αυτή τη διεύθυνση στο σπίτι (οι ζώνες αποστολής του). Μια διεύθυνση που αποθηκεύτηκε πριν το κατάστημα σταματήσει να παραδίδει στην περιφέρειά της διατηρείται και έχει τιμή false."
@@ -20043,6 +20091,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Go to Your Account"
 #~ msgstr "Μετάβαση στον Λογαριασμό σας"
+
+#~ msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Universal Analytics property (UA-XXXXXXXX-X). Empty → GA is disabled for this tenant."
+#~ msgstr "Αναγνωριστικό μέτρησης Google Analytics 4 (G-XXXXXXXXXX) ή ιδιότητα Universal Analytics (UA-XXXXXXXX-X). Κενό → το GA είναι απενεργοποιημένο για αυτό το κατάστημα."
 
 #~ msgid "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."
 #~ msgstr "Το αναγνωριστικό παρακολούθησης Google Analytics πρέπει να ξεκινά με 'G-' (GA4) ή 'UA-' (Universal Analytics)."

@@ -53,6 +53,13 @@ _service_loggers = {
         "filters": ["drop_system_exit"],
         "propagate": True,
     },
+    # urllib3 writes each request line, query string included, at DEBUG.
+    # Some providers take a credential there (GA4's Measurement Protocol
+    # ``api_secret``), so DEBUG on the root must never reach this logger.
+    "urllib3": {
+        "level": "WARNING",
+        "propagate": True,
+    },
 }
 
 if IS_KUBERNETES:

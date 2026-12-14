@@ -106,6 +106,18 @@ class TestRedisUp:
         assert allowed == [200] * per_minute
         assert response.status_code == 429
 
+    def test_an_ipv6_caller_counts_by_its_64(self):
+        middleware = _middleware()
+        network = ipaddress.IPv6Address(uuid.uuid4().int & ~((1 << 64) - 1))
+        addresses = [str(network + host) for host in range(1, 12)]
+
+        statuses = [
+            middleware(_post(TWO_FACTOR, address)).status_code
+            for address in addresses
+        ]
+
+        assert statuses == [200] * 10 + [429]
+
     def test_the_counters_are_strict_keys(self, monkeypatch):
         counted: list[str] = []
 

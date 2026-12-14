@@ -59,7 +59,7 @@ from unfold.widgets import (
 )
 
 from core.cache_backend import REDIS_UNAVAILABLE
-from core.client_ip import client_ip_or_peer
+from core.client_ip import client_ip_or_peer, rate_limit_network
 from tenant import staff_login_limits
 from tenant.celery import dispatch_on_commit
 from tenant.membership import get_current_tenant, get_membership
@@ -180,7 +180,8 @@ class StaffPasswordResetView(_SiteContextMixin, PasswordResetView):
     def post(self, request, *args, **kwargs):
         budget = settings.STAFF_PASSWORD_RESET
         try:
-            if _over_budget("ip", client_ip_or_peer(request), budget["PER_IP"]):
+            network = rate_limit_network(client_ip_or_peer(request))
+            if _over_budget("ip", network, budget["PER_IP"]):
                 return self._refuse(
                     _("Too many requests. Try again in a while."), 429
                 )

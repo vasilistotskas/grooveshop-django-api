@@ -3,8 +3,10 @@ module docstring says what each one does while Redis is unreachable)."""
 
 from __future__ import annotations
 
+from rest_framework.throttling import SimpleRateThrottle
+
 from cart.throttles import GatewayAnonThrottle, GatewayUserRateThrottle
-from core.api.throttling import UserOrIpRateThrottle
+from core.api.throttling import ResilientThrottleMixin, UserOrIpRateThrottle
 
 
 class PaymentAttemptThrottle(GatewayUserRateThrottle):
@@ -75,12 +77,22 @@ class OrderLookupThrottle(UserOrIpRateThrottle):
     fail_closed = True
 
 
-class OrderWithdrawalThrottle(UserOrIpRateThrottle):
-    """Per-caller budget for ``POST /order/withdrawal/lookup`` and
-    ``POST /order/withdrawal``: an existence oracle like
-    :class:`OrderLookupThrottle`, keyed the same way (a signed-in caller on
-    the account, anyone else on the visitor's address), and a statement
-    also sends mail."""
+class OrderWithdrawalThrottle(ResilientThrottleMixin, SimpleRateThrottle):
+    """The budget of ``POST /order/withdrawal/lookup`` and
+    ``POST /order/withdrawal``: :class:`OrderLookupThrottle`'s own.
 
-    scope = "order_withdrawal"
+    A number and an email that open a guest order answer the same question
+    on all three endpoints, so they share one scope and one bucket per
+    visitor (``get_ident``: the proven address, an IPv6 caller by its /64).
+    Keyed on the visitor even when signed in: the email form needs no
+    account, so each extra account would otherwise be a fresh budget.
+    """
+
+    scope = OrderLookupThrottle.scope
     fail_closed = True
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }

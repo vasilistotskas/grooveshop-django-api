@@ -83,7 +83,8 @@ sent again (a retry, a second tap) answers with the statement it first
 recorded and writes and mails nothing, so a partial withdrawal is never
 recorded twice; a key used for another order is the `404`. A statement names
 at most `WITHDRAWAL_LINES_MAX` lines. The two public posts share one throttle
-budget (`order_withdrawal`), which fails closed; the owner's reads need sign-in and stay outside it. The reason is optional: the law does not allow asking for
+budget with the order lookup (`order_lookup`, one bucket per visitor
+whether signed in or not), which fails closed; the owner's reads need sign-in and stay outside it. The reason is optional: the law does not allow asking for
 one as a condition.
 
 There is no feature switch: the right does not depend on the store's plan or

@@ -1,8 +1,9 @@
 """The withdrawal function's API (``order.views.withdrawal``).
 
-The public pair opens an order by its number and the email it was placed
-with, a guest's and an account holder's alike, for as long as the withdrawal
-period runs. Everything that opens nothing is the same 404.
+The public pair opens a guest order by its number and the email it was
+placed with, for as long as the withdrawal period runs; an account's order
+opens only to its signed-in owner. Everything that opens nothing is the
+same 404.
 """
 
 from __future__ import annotations
@@ -17,11 +18,16 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.test import APIClient
+from rest_framework.request import Request
+from rest_framework.test import (
+    APIClient,
+    APIRequestFactory,
+    force_authenticate,
+)
 
 from order.enum.status import OrderStatus
 from order.models import Order, OrderHistory, OrderWithdrawal
-from order.throttles import OrderWithdrawalThrottle
+from order.throttles import OrderLookupThrottle, OrderWithdrawalThrottle
 from order.views.withdrawal import OrderWithdrawalViewSet
 from tests.utils.staff import (
     bind_store_tenant,
@@ -403,9 +409,35 @@ class TestBudget:
 
         assert codes == [200, 201, 429]
 
+    def test_signing_in_opens_no_budget_of_its_own(self, two_a_minute):
+        guest_order = _guest_order()
+        first, second = _account_order(), _account_order()
+
+        codes = [
+            _lookup(guest_order.pk, "guest@example.com").status_code,
+            _statement(first, user=first.user).status_code,
+            _statement(second, user=second.user).status_code,
+        ]
+
+        assert codes == [200, 201, 429]
+
+    def test_it_draws_on_the_order_lookup_bucket(self):
+        signed_in = APIRequestFactory().post(LOOKUP_URL)
+        force_authenticate(signed_in, user=UserAccountFactory())
+        anonymous = APIRequestFactory().post(LOOKUP_URL)
+
+        def key(throttle, request):
+            return throttle.get_cache_key(Request(request), view=None)
+
+        assert (
+            key(OrderWithdrawalThrottle(), signed_in)
+            == key(OrderWithdrawalThrottle(), anonymous)
+            == key(OrderLookupThrottle(), anonymous)
+        )
+
     def test_the_budget_fails_closed_and_has_a_rate(self):
         assert OrderWithdrawalThrottle.fail_closed is True
         assert (
-            "order_withdrawal"
+            OrderWithdrawalThrottle.scope
             in settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
         )

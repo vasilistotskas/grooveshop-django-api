@@ -191,6 +191,21 @@ class TestRateLimits:
 
         assert statuses == [302, 302, 429]
 
+    def test_an_ipv6_caller_counts_by_its_64(self, settings):
+        settings.STAFF_PASSWORD_RESET = {
+            **settings.STAFF_PASSWORD_RESET,
+            "PER_IP": 2,
+        }
+
+        statuses = [
+            _ask(
+                f"nobody{n}@example.com", REMOTE_ADDR=f"2001:db8:7::{n + 1}"
+            ).status_code
+            for n in range(3)
+        ]
+
+        assert statuses == [302, 302, 429]
+
     def test_another_caller_has_its_own_budget(self, settings):
         settings.STAFF_PASSWORD_RESET = {
             **settings.STAFF_PASSWORD_RESET,

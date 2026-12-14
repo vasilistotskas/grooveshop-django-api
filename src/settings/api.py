@@ -115,10 +115,9 @@ REST_FRAMEWORK = {
         "view_count": None if DEBUG else "60/hour",
         "viva_return": None if DEBUG else "30/minute",
         # Tracking an order by its number and email is an existence oracle
-        # for "this person ordered here": as tight as the coupon guess.
+        # for "this person ordered here": as tight as the coupon guess. The
+        # withdrawal lookup and statement draw on the same budget.
         "order_lookup": None if DEBUG else "10/minute",
-        # The withdrawal function: the same oracle, and a statement mails.
-        "order_withdrawal": None if DEBUG else "10/minute",
         # Public proxies to rate-limited carrier partner APIs.
         "acs_address": None if DEBUG else "30/minute",
         "boxnow_nearest": None if DEBUG else "10/minute",

@@ -490,6 +490,13 @@ the send hold an advisory lock on it. It has no doc in this repository;
 the cross-service view is
 `grooveshop-docs/src/dev/flows/analytics-and-consent.md`.
 
+### `ga4_mp/`
+
+Google Analytics 4 Measurement Protocol: `Ga4MpEventLog` (one row per
+order), the receiver on `order_paid` (`src/ga4_mp/signals.py`) and the task
+that posts the order's `purchase` (`src/ga4_mp/tasks.py`) once, retrying only
+when Google did not answer. Read `docs/ga4-measurement-protocol.md`.
+
 ### `indexnow/`
 
 IndexNow notifications to search engines: the receivers

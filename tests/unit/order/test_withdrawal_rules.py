@@ -383,6 +383,22 @@ class TestStaffReview:
         with pytest.raises(WithdrawalStatusError):
             WithdrawalService.accept(withdrawal)
 
+    def test_an_erased_order_takes_no_rejection_note(self):
+        """A rejection that waited on the order's lock while it was being
+        erased cannot write the buyer's name back into a note."""
+        order = withdrawal_order(1)
+        withdrawal = _submit(order, (_lines(order)[0].pk, 1))
+        Order.objects.filter(pk=order.pk).update(
+            personal_data_erased_at=timezone.now()
+        )
+
+        with pytest.raises(WithdrawalStatusError):
+            WithdrawalService.reject(withdrawal, "Maria Papadopoulou called")
+
+        withdrawal.refresh_from_db()
+        assert withdrawal.status == OrderWithdrawalStatus.SUBMITTED
+        assert withdrawal.staff_note == ""
+
     def test_an_unaccepted_statement_is_not_marked_refunded(self):
         order = withdrawal_order(1)
         withdrawal = _submit(order, (_lines(order)[0].pk, 1))

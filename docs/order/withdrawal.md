@@ -110,7 +110,9 @@ turns it off. The alert goes to the store's contact and owner addresses.
 
 Staff move a statement `submitted` to `accepted` or `rejected` (with a note),
 and `accepted` to `refunded` or `rejected`. A rejected statement gives its
-units back. No move emails the customer. Who moved it is in the admin's log
+units back. Once the order's buyer data is erased a statement takes no
+note (`WithdrawalStatusError`, checked under the order lock the erasure holds),
+so a rejection cannot write the buyer's name back. No move emails the customer. Who moved it is in the admin's log
 (`LogEntry`), not the order history: a staff identity's id belongs to the
 platform's user table.
 

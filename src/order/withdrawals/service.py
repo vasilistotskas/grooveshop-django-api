@@ -407,10 +407,27 @@ class WithdrawalService:
     def _move(
         withdrawal: OrderWithdrawal, status: str, *, note: str | None = None
     ) -> None:
-        # The order first, as a submit does: rejecting gives units back.
-        Order.objects.all_with_deleted().select_for_update().filter(
-            pk=withdrawal.order_id
-        ).first()
+        # The order first, as a submit and an erasure do: rejecting gives
+        # units back.
+        order = (
+            Order.objects.all_with_deleted()
+            .select_for_update()
+            .filter(pk=withdrawal.order_id)
+            .first()
+        )
+        # Checked under the lock an erasure holds: a note written after it
+        # could name the buyer again, and nothing would ever erase it.
+        if (
+            note is not None
+            and order is not None
+            and order.personal_data_erased_at is not None
+        ):
+            raise WithdrawalStatusError(
+                _(
+                    "The buyer's personal data on this order was erased, so "
+                    "its statements can no longer take a note."
+                )
+            )
         locked = OrderWithdrawal.objects.select_for_update().get(
             pk=withdrawal.pk
         )

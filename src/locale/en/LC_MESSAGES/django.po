@@ -15376,6 +15376,9 @@ msgstr "The bounce type and sub-type; never an address."
 msgid "The buyer accepts the store's terms of use and privacy policy. Must be true."
 msgstr "The buyer accepts the store's terms of use and privacy policy. Must be true."
 
+msgid "The buyer's personal data on this order was erased, so its statements can no longer take a note."
+msgstr "The buyer's personal data on this order was erased, so its statements can no longer take a note."
+
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "The card can no longer be used to pay. Its balance is kept."
 

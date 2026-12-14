@@ -2,8 +2,8 @@
 
 Covers ``src/google_ads_dm/tasks.py``, ``client.py`` and ``signals.py``: each
 reason a paid order sends nothing, one send per order however often the task
-runs, retry only when no HTTP answer came back, a non-2xx answer logged as
-failed and never retried, and the access token and key never in a log or an
+runs, retry when no HTTP answer came back or Google's answer is one it says to
+retry, any other non-2xx answer logged as failed and never retried, and the access token and key never in a log or an
 error. ``requests.post`` and the Google credentials are the only things
 mocked.
 """
@@ -11,7 +11,7 @@ mocked.
 from __future__ import annotations
 
 import logging
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import pytest
 import requests
@@ -32,7 +32,10 @@ from tests.unit.google_ads_dm.conftest import (
     PRIVATE_KEY,
     ads_context,
     ads_order,
+    answer,
+    google_error,
     micros_ago,
+    quota_info,
     set_switch,
     store_stand_in,
 )
@@ -284,7 +287,7 @@ class TestTheToken:
         self, ads_store, post, caplog
     ):
         order = ads_order()
-        post.return_value = Mock(status_code=403)
+        post.return_value = answer(403)
 
         with caplog.at_level(logging.DEBUG):
             dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
@@ -384,7 +387,7 @@ class TestRetry:
         with pytest.raises(GoogleAdsDmTransientError):
             dispatch_purchase_event.run(order.pk, paid_at)
         post.side_effect = None
-        post.return_value = Mock(status_code=200)
+        post.return_value = answer(200, {})
 
         dispatch_purchase_event.run(order.pk, paid_at)
 
@@ -420,13 +423,132 @@ class TestRetry:
         )
 
 
-class TestAnAnswerEndsTheTask:
-    @pytest.mark.parametrize("status", [400, 401, 403, 429, 500, 503])
-    def test_a_non_2xx_is_logged_failed_and_not_retried(
+class TestARetryableAnswerIsRetried:
+    """Google's "Understand API errors" page lists what to retry."""
+
+    @pytest.mark.parametrize("status", [408, 500, 502, 503, 504])
+    def test_a_transient_status_leaves_the_row_pending_for_the_retry(
         self, ads_store, post, status
     ):
         order = ads_order()
-        post.return_value = Mock(status_code=status)
+        post.return_value = answer(status)
+
+        with pytest.raises(GoogleAdsDmTransientError):
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_called_once()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.PENDING
+        assert row.http_status is None
+        assert row.error_message == (
+            f"The Data Manager API answered HTTP {status}, to retry"
+        )
+
+    @pytest.mark.parametrize(
+        ("status", "grpc_status"),
+        [
+            (503, "UNAVAILABLE"),
+            (500, "INTERNAL"),
+            (504, "DEADLINE_EXCEEDED"),
+            (500, "UNKNOWN"),
+            (409, "ABORTED"),
+        ],
+    )
+    def test_each_retryable_grpc_status_is_retried(
+        self, ads_store, post, status, grpc_status
+    ):
+        post.return_value = answer(status, google_error(status, grpc_status))
+
+        with pytest.raises(GoogleAdsDmTransientError):
+            dispatch_purchase_event.run(ads_order().pk, micros_ago(minutes=1))
+
+    def test_a_conflict_that_is_not_aborted_is_a_refusal(self, ads_store, post):
+        order = ads_order()
+        post.return_value = answer(409, google_error(409, "ALREADY_EXISTS"))
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.http_status == 409
+
+    def test_the_per_minute_rate_limit_is_retried(self, ads_store, post):
+        order = ads_order()
+        post.return_value = answer(
+            429,
+            google_error(
+                429,
+                "RESOURCE_EXHAUSTED",
+                quota_info("IngestionMutateRequestsPerMinutePerProject"),
+            ),
+        )
+
+        with pytest.raises(GoogleAdsDmTransientError):
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        assert (
+            GoogleAdsDmEventLog.objects.get(order=order).status
+            == EventStatus.PENDING
+        )
+
+    def test_a_rate_limit_that_names_no_quota_is_retried(self, ads_store, post):
+        post.return_value = answer(429)
+
+        with pytest.raises(GoogleAdsDmTransientError):
+            dispatch_purchase_event.run(ads_order().pk, micros_ago(minutes=1))
+
+    def test_the_daily_quota_is_not_retried(self, ads_store, post):
+        order = ads_order()
+        post.return_value = answer(
+            429,
+            google_error(
+                429,
+                "RESOURCE_EXHAUSTED",
+                quota_info("IngestionMutateRequestsPerDayPerProject"),
+            ),
+        )
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_called_once()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.http_status == 429
+
+    def test_the_retry_that_runs_out_ends_failed_with_the_reason(
+        self, db, credentials, post
+    ):
+        store = store_tenant(
+            "google_ads_store",
+            google_ads_customer_id=CUSTOMER_ID,
+            google_ads_purchase_conversion_action_id=ACTION_ID,
+        )
+        set_switch(True)
+        order = ads_order()
+        post.return_value = answer(503)
+
+        with pytest.raises(GoogleAdsDmTransientError):
+            dispatch_purchase_event.apply(
+                (order.pk, micros_ago(minutes=1)),
+                retries=dispatch_purchase_event.max_retries,
+                headers={"_schema_name": store.schema_name},
+                throw=True,
+            )
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.error_message == (
+            "The Data Manager API answered HTTP 503, to retry"
+        )
+
+
+class TestAnAnswerEndsTheTask:
+    @pytest.mark.parametrize("status", [400, 401, 403, 404])
+    def test_a_refusal_is_logged_failed_and_not_retried(
+        self, ads_store, post, status
+    ):
+        order = ads_order()
+        post.return_value = answer(status)
 
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
@@ -438,7 +560,7 @@ class TestAnAnswerEndsTheTask:
 
     def test_a_failed_order_is_not_sent_again(self, ads_store, post):
         order = ads_order()
-        post.return_value = Mock(status_code=400)
+        post.return_value = answer(400)
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=2))
 
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))

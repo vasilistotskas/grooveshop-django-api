@@ -95,14 +95,23 @@ uploading within 24 hours of the tag's event.
 on the order like `ga4_mp` (`core.order_event_log` holds the rules): a row
 whose status is not `PENDING` ends the task.
 
-- **Retried only when no HTTP answer came back** (a connection error or a
-  timeout, from the token endpoint or from the API): the row stays `PENDING`,
-  with `retry_backoff=10`, at most 600 s, jitter, `max_retries=5`. The last
-  attempt marks the row `FAILED`.
-- **Any HTTP answer ends the task.** 2xx is `SENT`; any other status is
-  `FAILED` with its `http_status`, logged at ERROR, never retried. A key that
-  is not a service account key, or a token request Google refuses, is
-  `FAILED` without a retry.
+- **Retried when no HTTP answer came back** (a connection error or a
+  timeout, from the token endpoint or from the API) **and when Google answers
+  with what its "Understand API errors" page says to retry**
+  (`.../api/devguides/concepts/understand-errors`): HTTP 408, 500, 502, 503
+  and 504, an `error.status` of `UNAVAILABLE`, `INTERNAL`,
+  `DEADLINE_EXCEEDED`, `UNKNOWN` or `ABORTED`, and 429 (`RESOURCE_EXHAUSTED`)
+  unless the `ErrorInfo` detail's `metadata.quota_limit` is
+  `IngestionMutateRequestsPerDayPerProject`: the daily quota resets at
+  midnight Pacific Time, a retry in minutes fails again. The mapping is
+  `google_ads_dm.client`'s, not the shared recorder's. The row stays
+  `PENDING`, with `retry_backoff=10`, at most 600 s, jitter, `max_retries=5`.
+  The last attempt marks the row `FAILED`, with the status in its message.
+- **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
+  (400, 401, 403, 404, the daily quota...) is `FAILED` with its
+  `http_status`, logged at ERROR, never retried. A key that is not a service
+  account key, or a token request Google refuses, is `FAILED` without a
+  retry.
 - The access token and the key are never logged, stored or put in an error
   message. One credentials object per process, refreshed only when its token
   is no longer valid.

@@ -9,7 +9,8 @@ so it is written once here:
   other answer, or a request that could not be made) or ``SKIPPED`` (the
   order was not eligible); ``PENDING`` is the only status a task acts on,
   which is what makes a second copy of the task send nothing;
-* no answer at all (``transient_error``) is the one failure retried: the row
+* a failure the client calls transient (``transient_error``: no answer, or a
+  status the service says to retry) is the one retried: the row
   stays ``PENDING`` for the retry, and the last attempt ends it ``FAILED``.
 
 The log row is duck-typed: it has ``order_id``, ``status``, ``skip_reason``,

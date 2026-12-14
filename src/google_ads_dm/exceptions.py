@@ -7,10 +7,11 @@ class GoogleAdsDmError(Exception):
 
 class GoogleAdsDmTransientError(GoogleAdsDmError):
     """No HTTP answer came back (connection error, timeout), from the token
-    endpoint or from the Data Manager API.
+    endpoint or from the Data Manager API, or Google answered with a status
+    it says to retry (``google_ads_dm.client``).
 
-    The only failure Celery's ``autoretry_for`` retries. An answer of any
-    status ends the task: a refused request fails the same way again.
+    The only failure Celery's ``autoretry_for`` retries. Any other answer
+    ends the task: a refused request fails the same way again.
     """
 
 

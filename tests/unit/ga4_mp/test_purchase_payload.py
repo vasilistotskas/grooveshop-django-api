@@ -33,7 +33,7 @@ def _expected_body(order, paid_at, *, session_id=SESSION_ID):
         "currency": "EUR",
         "value": 36.62,
         "tax": 9.66,
-        "shipping": 4.5,
+        "shipping": 3.63,
         "items": [
             {
                 "item_id": str(order.items.get().product_id),

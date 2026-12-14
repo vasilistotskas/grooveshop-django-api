@@ -65,7 +65,8 @@ for both the Measurement Protocol payload and the order detail API's read-only
 `analyticsPurchase` field (`GET /api/v1/order/uuid/<uuid>`,
 `OrderDetailSerializer` in `src/order/serializers/order_detail.py`), so the
 browser tag and the server always report the same numbers. When an order's line
-discount snapshots do not add up (`discounted_line_gross` raises `ValueError`),
+discount snapshots do not add up (`discounted_line_gross` raises
+`DiscountSnapshotMismatch`),
 `analyticsPurchase` is `null` (logged at ERROR with the order id) and the
 server task marks the `Ga4MpEventLog` row `FAILED` without retrying.
 
@@ -76,11 +77,15 @@ server task marks the `Ga4MpEventLog` row `FAILED` without retrying.
 | `timestamp_micros` | the moment above. |
 | `transaction_id` | the order's id: what the storefront's tag reports on the success page (`useCheckoutSuccess`), so Google deduplicates the two. |
 | `currency`, `value` | the items' currency and the sum of `price * quantity` across `items` (to the cent), as Google's `purchase` reference asks: no `shipping` or `tax` included. Both the server payload and `analyticsPurchase` report the same figure. |
-| `shipping` | `shipping_price`, as `analyticsPurchase` reports it. |
-| `tax` | the sum of the order's VAT lines (`Order.vat_total`; `pricingBreakdown.vatTotal` and `analyticsPurchase.tax` on the order detail). |
+| `shipping` | the net of the order's `SHIPPING` VAT lines (`Order.shipping_net`), 0 when it has none; `analyticsPurchase.shipping` on the order detail. |
+| `tax` | the sum of the order's VAT lines, goods, shipping and payment fee (`Order.vat_total`; `pricingBreakdown.vatTotal` and `analyticsPurchase.tax` on the order detail). |
 | `items` | one per order line: `item_id` (the product's id as a string), `item_name` (the name the line was sold under, cut to 100 characters), `quantity`, `price` (net of VAT and after the line's snapshotted `discount_allocation`, via `discounted_line_gross` and `split_gross` at `item.vat_rate`, divided by `quantity` and rounded half-up to the cent), and `discount` (the undiscounted unit net minus `price`, omitted when zero). |
 | `session_id` | the context's, only when the tag had one. **Never invented**: an order whose tag had no session sends none. |
 | `engagement_time_msec` | 100. |
+
+Every figure is net of VAT and all VAT is in `tax`. The payment-method fee is
+neither goods nor shipping and GA4 has no parameter for it: its net is not
+reported, its VAT is inside `tax`.
 
 ## When nothing is sent
 

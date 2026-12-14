@@ -9,7 +9,7 @@ import logging
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import MAIL_TRANSIENT_ERRORS
-from emails.send import send_email, was_sent
+from emails import send as email_send
 from order.models import OrderWithdrawal
 
 logger = logging.getLogger(__name__)
@@ -29,8 +29,8 @@ def _send(type_key: str, withdrawal_id: int) -> bool:
             extra={"withdrawal_id": withdrawal_id},
         )
         return False
-    deliveries = send_email(type_key, withdrawal)
-    if not was_sent(deliveries):
+    deliveries = email_send.send_email(type_key, withdrawal)
+    if not email_send.was_sent(deliveries):
         logger.warning(
             "%s for withdrawal %s not sent (%s)",
             type_key,

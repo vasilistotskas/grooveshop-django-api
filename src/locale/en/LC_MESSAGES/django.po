@@ -856,6 +856,9 @@ msgstr "A heartbeat can name at most %(limit)s documents."
 msgid "A key is saved. Leave this blank to keep it, or enter a new key to replace it."
 msgstr "A key is saved. Leave this blank to keep it, or enter a new key to replace it."
 
+msgid "A key the client makes once for this statement. Sending the same key again returns the statement it first recorded."
+msgstr "A key the client makes once for this statement. Sending the same key again returns the statement it first recorded."
+
 msgid "A known channel's key (e.g. ``instagram``), the referring host, or the raw ``utm_source``. Empty for a direct visit."
 msgstr "A known channel's key (e.g. ``instagram``), the referring host, or the raw ``utm_source``. Empty for a direct visit."
 

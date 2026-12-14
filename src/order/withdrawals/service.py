@@ -28,7 +28,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
-from core.store_settings import store_setting
+from core import store_settings
 from core.utils.email import is_same_mailbox
 from order.checkout.discounts import discounted_line_gross
 from order.enum.status import OrderStatus, PaymentStatus
@@ -46,7 +46,7 @@ from order.tasks.withdrawal import (
     send_withdrawal_received_email,
 )
 from shipping.delivery import next_business_day
-from tenant.celery import dispatch_on_commit
+from tenant import celery as tenant_celery
 from tenant.membership import is_store_staff
 
 logger = logging.getLogger(__name__)
@@ -114,7 +114,8 @@ class WithdrawalService:
     @staticmethod
     def period_days() -> int:
         return max(
-            LEGAL_WITHDRAWAL_DAYS, int(store_setting("RETURN_WINDOW_DAYS"))
+            LEGAL_WITHDRAWAL_DAYS,
+            int(store_settings.store_setting("RETURN_WINDOW_DAYS")),
         )
 
     @classmethod
@@ -307,8 +308,12 @@ class WithdrawalService:
             user=user,
             withdrawal_id=withdrawal.pk,
         )
-        dispatch_on_commit(send_withdrawal_received_email, [withdrawal.pk])
-        dispatch_on_commit(send_withdrawal_alert_email, [withdrawal.pk])
+        tenant_celery.dispatch_on_commit(
+            send_withdrawal_received_email, [withdrawal.pk]
+        )
+        tenant_celery.dispatch_on_commit(
+            send_withdrawal_alert_email, [withdrawal.pk]
+        )
         logger.info(
             "Withdrawal %s submitted for order %s", withdrawal.pk, locked.pk
         )

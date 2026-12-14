@@ -7,10 +7,9 @@ are ``WithdrawalService``'s, and no action here moves money.
 
 from collections.abc import Callable
 
-from django import forms
+from django import forms, urls
 from django.contrib import admin, messages
 from django.http import Http404, HttpRequest, HttpResponse
-from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from unfold.admin import TabularInline
@@ -209,7 +208,7 @@ class OrderWithdrawalAdmin(BaseModelAdmin):
             self.log_change(request, withdrawal, str(done))
             messages.success(request, done)
         return hx_redirect(
-            reverse(
+            urls.reverse(
                 f"{self.admin_site.name}:order_orderwithdrawal_change",
                 args=[withdrawal.pk],
             )

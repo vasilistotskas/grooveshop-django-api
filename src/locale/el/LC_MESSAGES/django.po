@@ -861,6 +861,9 @@ msgstr "Ένας παλμός μπορεί να αναφέρει το πολύ %
 msgid "A key is saved. Leave this blank to keep it, or enter a new key to replace it."
 msgstr "Υπάρχει αποθηκευμένο κλειδί. Αφήστε το πεδίο κενό για να το κρατήσετε ή εισαγάγετε νέο κλειδί για να το αντικαταστήσετε."
 
+msgid "A key the client makes once for this statement. Sending the same key again returns the statement it first recorded."
+msgstr "Ένα κλειδί που δημιουργεί ο πελάτης μία φορά για αυτή τη δήλωση. Αν σταλεί ξανά το ίδιο κλειδί, επιστρέφεται η δήλωση που καταγράφηκε την πρώτη φορά."
+
 msgid "A known channel's key (e.g. ``instagram``), the referring host, or the raw ``utm_source``. Empty for a direct visit."
 msgstr "Το κλειδί ενός γνωστού καναλιού (π.χ. ``instagram``), ο ιστότοπος παραπομπής ή το ``utm_source`` όπως ήρθε. Κενό για απευθείας επίσκεψη."
 

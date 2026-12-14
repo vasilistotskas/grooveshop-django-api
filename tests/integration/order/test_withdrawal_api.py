@@ -22,6 +22,7 @@ from rest_framework.test import APIClient
 from order.enum.status import OrderStatus
 from order.models import Order, OrderHistory, OrderWithdrawal
 from order.throttles import OrderWithdrawalThrottle
+from order.views.withdrawal import OrderWithdrawalViewSet
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -69,6 +70,11 @@ def _statement(order: Order, *, user=None, **body):
 
 def _list(order: Order, user=None):
     url = reverse("order-withdrawals", kwargs={"pk": order.pk})
+    return _client(user).get(url)
+
+
+def _eligibility(order: Order, user=None):
+    url = reverse("order-withdrawal-eligibility", kwargs={"pk": order.pk})
     return _client(user).get(url)
 
 
@@ -281,6 +287,51 @@ class TestOwner:
         assert response.status_code == status.HTTP_200_OK, response.content
         assert [row["orderId"] for row in response.json()] == [order.pk]
         assert "staffNote" not in response.json()[0]
+
+    def test_the_owner_reads_what_is_left(self, a_plain_wednesday):
+        order = _account_order(status=OrderStatus.DELIVERED)
+        delivered(order, days_ago=3)
+        item = order.items.get()
+        _statement(order, user=order.user)
+
+        response = _eligibility(order, order.user)
+
+        assert response.status_code == status.HTTP_200_OK, response.content
+        assert response.json() == {
+            "deadline": "2026-11-30",
+            "lines": [
+                {"item": item.pk, "name": item.product_name, "quantity": 1}
+            ],
+        }
+
+    def test_nobody_else_reads_it(self):
+        order = _account_order()
+        guest = _guest_order()
+
+        assert _eligibility(order).status_code == status.HTTP_401_UNAUTHORIZED
+        for response in (
+            _eligibility(order, UserAccountFactory()),
+            _eligibility(guest, UserAccountFactory()),
+        ):
+            assert response.status_code == status.HTTP_404_NOT_FOUND
+            assert response.json()["code"] == "withdrawal_not_available"
+
+    def test_an_order_past_its_period_reads_as_nothing_open(self):
+        order = _account_order(status=OrderStatus.DELIVERED)
+        delivered(order, days_ago=60)
+
+        response = _eligibility(order, order.user)
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+
+    def test_the_owner_read_is_outside_the_public_budget(self):
+        view = OrderWithdrawalViewSet()
+        view.action = "eligibility_for_order"
+
+        assert not any(
+            isinstance(throttle, OrderWithdrawalThrottle)
+            for throttle in view.get_throttles()
+        )
 
     def test_nobody_else_lists_them(self):
         order = _account_order()

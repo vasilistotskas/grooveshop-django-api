@@ -13667,8 +13667,8 @@ msgstr "Seller name / VAT ID / address captured at issue time."
 msgid "Send a contact message to the site administrators."
 msgstr "Send a contact message to the site administrators."
 
-msgid "Send a withdrawal statement, by the order number and email, or as the order's signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
-msgstr "Send a withdrawal statement, by the order number and email, or as the order's signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
+msgid "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
+msgstr "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 
 msgid "Send again now"
 msgstr "Send again now"
@@ -15661,8 +15661,11 @@ msgstr "The image has too many pixels to be resized."
 msgid "The invoice or receipt (PDF or image). Kept private."
 msgstr "The invoice or receipt (PDF or image). Kept private."
 
-msgid "The items of an order that are still open to a withdrawal and the last day to send one, opened by the order number and the email it was placed with. Every number and email that open nothing answer the same 404."
-msgstr "The items of an order that are still open to a withdrawal and the last day to send one, opened by the order number and the email it was placed with. Every number and email that open nothing answer the same 404."
+msgid "The items of a guest's order that are still open to a withdrawal and the last day to send one, opened by the order number and the email it was placed with. An order placed from an account never opens here. Every number and email that open nothing answer the same 404."
+msgstr "The items of a guest's order that are still open to a withdrawal and the last day to send one, opened by the order number and the email it was placed with. An order placed from an account never opens here. Every number and email that open nothing answer the same 404."
+
+msgid "The items of the signed-in owner's order that are still open to a withdrawal and the last day to send one. 404 when nothing is open."
+msgstr "The items of the signed-in owner's order that are still open to a withdrawal and the last day to send one. 404 when nothing is open."
 
 msgid "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 msgstr "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
@@ -18008,6 +18011,9 @@ msgstr "What the customer owes for the order, fixed at creation: lines and extra
 
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "What the gift cards settle of the total; they are payment, applied last."
+
+msgid "What the owner can still withdraw from an order"
+msgstr "What the owner can still withdraw from an order"
 
 msgid "What the provider charged for this movement, as the provider reported it. Empty until reported; never an estimate."
 msgstr "What the provider charged for this movement, as the provider reported it. Empty until reported; never an estimate."

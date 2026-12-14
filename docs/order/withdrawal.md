@@ -72,6 +72,7 @@ no units and uses none up.
 |---|---|
 | `POST /api/v1/order/withdrawal/lookup` `{orderId, email}` | `{deadline, lines: [{item, name, quantity}]}` |
 | `POST /api/v1/order/withdrawal` `{orderId, key, email?, fullName, lines: [{item, quantity}], reason?}` | `201`, the statement |
+| `GET /api/v1/order/{id}/withdrawal-eligibility` (signed-in owner) | `{deadline, lines: [{item, name, quantity}]}`, as the lookup; `404` when nothing is open |
 | `GET /api/v1/order/{id}/withdrawals` (signed-in owner) | the statements, newest first |
 
 An unknown number, a wrong email, someone else's order and an order with
@@ -82,7 +83,7 @@ sent again (a retry, a second tap) answers with the statement it first
 recorded and writes and mails nothing, so a partial withdrawal is never
 recorded twice; a key used for another order is the `404`. A statement names
 at most `WITHDRAWAL_LINES_MAX` lines. The two public posts share one throttle
-budget (`order_withdrawal`), which fails closed. The reason is optional: the law does not allow asking for
+budget (`order_withdrawal`), which fails closed; the owner's reads need sign-in and stay outside it. The reason is optional: the law does not allow asking for
 one as a condition.
 
 There is no feature switch: the right does not depend on the store's plan or

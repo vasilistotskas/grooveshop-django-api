@@ -13674,8 +13674,8 @@ msgstr "Όνομα πωλητή / ΑΦΜ / διεύθυνση, καταγεγρ�
 msgid "Send a contact message to the site administrators."
 msgstr "Αποστολή μηνύματος επικοινωνίας στους διαχειριστές του ιστότοπου."
 
-msgid "Send a withdrawal statement, by the order number and email, or as the order's signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
-msgstr "Αποστολή δήλωσης υπαναχώρησης με τον αριθμό παραγγελίας και το email, ή μόνο με τον αριθμό παραγγελίας από τον συνδεδεμένο κάτοχό της. Η δήλωση είναι οριστική: στέλνεται email επιβεβαίωσης με το περιεχόμενο και την ώρα της."
+msgid "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
+msgstr "Αποστολή δήλωσης υπαναχώρησης: για παραγγελία επισκέπτη με τον αριθμό παραγγελίας και το email, για παραγγελία λογαριασμού από τον συνδεδεμένο κάτοχό της μόνο με τον αριθμό παραγγελίας. Η δήλωση είναι οριστική: στέλνεται email επιβεβαίωσης με το περιεχόμενο και την ώρα της."
 
 msgid "Send again now"
 msgstr "Αποστολή ξανά τώρα"
@@ -15664,8 +15664,11 @@ msgstr "Η εικόνα έχει υπερβολικά πολλά pixel για ν
 msgid "The invoice or receipt (PDF or image). Kept private."
 msgstr "Το τιμολόγιο ή η απόδειξη (PDF ή εικόνα). Παραμένει ιδιωτικό."
 
-msgid "The items of an order that are still open to a withdrawal and the last day to send one, opened by the order number and the email it was placed with. Every number and email that open nothing answer the same 404."
-msgstr "Τα προϊόντα μιας παραγγελίας για τα οποία μπορεί ακόμη να γίνει υπαναχώρηση και η τελευταία ημέρα αποστολής δήλωσης, με τον αριθμό παραγγελίας και το email με το οποίο έγινε. Κάθε αριθμός και email που δεν ανοίγουν τίποτα απαντούν με το ίδιο 404."
+msgid "The items of a guest's order that are still open to a withdrawal and the last day to send one, opened by the order number and the email it was placed with. An order placed from an account never opens here. Every number and email that open nothing answer the same 404."
+msgstr "Τα είδη μιας παραγγελίας επισκέπτη που επιδέχονται ακόμη υπαναχώρηση και η τελευταία ημέρα για να σταλεί, με τον αριθμό παραγγελίας και το email με το οποίο έγινε. Μια παραγγελία από λογαριασμό δεν ανοίγει ποτέ εδώ. Κάθε αριθμός και email που δεν ανοίγουν τίποτα παίρνουν την ίδια απάντηση 404."
+
+msgid "The items of the signed-in owner's order that are still open to a withdrawal and the last day to send one. 404 when nothing is open."
+msgstr "Τα είδη της παραγγελίας του συνδεδεμένου κατόχου που επιδέχονται ακόμη υπαναχώρηση και η τελευταία ημέρα για να σταλεί. 404 όταν δεν απομένει τίποτα."
 
 msgid "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 msgstr "Το κλειδί με το οποίο το κατάστημα αποδεικνύει στις μηχανές αναζήτησης ότι είναι ιδιοκτήτης του όταν τις ειδοποιεί μέσω IndexNow. Το storefront το σερβίρει στη διεύθυνση /<key>.txt όσο η ρύθμιση INDEXNOW_ENABLED του καταστήματος είναι ενεργή. Δημόσιο εκ σχεδιασμού."
@@ -18011,6 +18014,9 @@ msgstr "Το ποσό που οφείλει ο πελάτης για την πα
 
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "Το μέρος του συνόλου που εξοφλούν οι δωροκάρτες· είναι πληρωμή και εφαρμόζονται τελευταίες."
+
+msgid "What the owner can still withdraw from an order"
+msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"
 
 msgid "What the provider charged for this movement, as the provider reported it. Empty until reported; never an estimate."
 msgstr "Όσα χρέωσε ο πάροχος για αυτή την κίνηση, όπως τα ανέφερε. Κενό μέχρι να αναφερθούν· ποτέ εκτίμηση."

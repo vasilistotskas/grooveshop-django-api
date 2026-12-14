@@ -39,6 +39,11 @@ urlpatterns = [
         name="order-withdrawal-create",
     ),
     path(
+        "order/<int:pk>/withdrawal-eligibility",
+        OrderWithdrawalViewSet.as_view({"get": "eligibility_for_order"}),
+        name="order-withdrawal-eligibility",
+    ),
+    path(
         "order/<int:pk>/withdrawals",
         OrderWithdrawalViewSet.as_view({"get": "list_for_order"}),
         name="order-withdrawals",

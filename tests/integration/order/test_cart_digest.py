@@ -382,7 +382,7 @@ class TestThePickupPoint:
         the buyer's region (an island one, the region a home delivery could
         be priced by) pays what the same order without it pays."""
         checkout = locker_checkout
-        region = RegionFactory(country=checkout.country, alpha="ION")
+        region = RegionFactory(country=checkout.country, alpha="GR-F")
         with_region = {
             **checkout.choices,
             "boxnow_locker_id": "4",

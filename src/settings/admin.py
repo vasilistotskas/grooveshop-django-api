@@ -208,6 +208,7 @@ UNFOLD = {
             "models": [
                 "order.order",
                 "order.orderitem",
+                "order.orderwithdrawal",
                 "order.invoice",
                 "order.retailcredit",
                 "order.stocklog",
@@ -227,6 +228,13 @@ UNFOLD = {
                     "title": _("Order Items"),
                     "link": reverse_lazy(
                         "admin:order_orderitem_changelist",
+                        urlconf=ROOT_URLCONF,
+                    ),
+                },
+                {
+                    "title": _("Withdrawals"),
+                    "link": reverse_lazy(
+                        "admin:order_orderwithdrawal_changelist",
                         urlconf=ROOT_URLCONF,
                     ),
                 },

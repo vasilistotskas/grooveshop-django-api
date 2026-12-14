@@ -19,4 +19,5 @@ from order.admin import (  # noqa: F401
     retail_credit,
     stock_log,
     viva_webhook_event,
+    withdrawal,
 )

@@ -1,0 +1,14 @@
+{% load i18n %}{% trans "New withdrawal statement" %}
+
+{% blocktrans with order_id=order.id %}A customer withdrew from order #{{ order_id }}. Review the statement in the admin; no money has been refunded.{% endblocktrans %}
+
+{% trans "Statement" %}:
+- {% trans "Order Number" %}: #{{ order.id }}
+- {% trans "Full name" %}: {{ withdrawal.full_name }}
+- {% trans "Email" %}: {{ withdrawal.email }}
+- {% trans "Sent on" %}: {{ submitted_at|date:"SHORT_DATETIME_FORMAT" }} {{ submitted_at|date:"T" }}{% if withdrawal.reason %}
+- {% trans "Reason" %}: {{ withdrawal.reason }}{% endif %}
+
+{% trans "Items" %}:
+{% for line in lines %}- {{ line.order_item.product_name }} x {{ line.quantity }}
+{% endfor %}

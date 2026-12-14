@@ -18,6 +18,7 @@ and says which file holds each § number used here.
 | Refund (in-app, staff action or webhook): one per refund | `send_refund_confirmation_email(refund_id)` | `order_refunded` signal, queued on commit once per REFUND ledger row | a `RefundNotification` row per refund, inserted to claim the email before it is sent ([§7.2](refunds.md), [§7.3](payment-ledger.md)) |
 | Retail receipt registered with myDATA | `send_invoice_email` | from `send_invoice_to_mydata`, once the MARK is persisted ([§7.4](fiscal-mydata.md)) | `invoice_email_sent` |
 | Retail credit document registered with myDATA | `send_credit_email(credit_id)` | from `send_credit_to_mydata` ([§7.4](fiscal-mydata.md)) | `credit_email_sent_<credit id>` in `Order.metadata` |
+| Withdrawal statement sent ([§7.5](withdrawal.md)) | `send_withdrawal_received_email(id)` and the staff `send_withdrawal_alert_email(id)` | `WithdrawalService.submit`, queued on commit | the task id (one `EmailLog` delivery per queued task) |
 | Dispute opened (staff) | `send_dispute_notification_email` | `charge.dispute.created` webhook | n/a (rare) |
 | Dispute lost (staff) | `send_dispute_notification_email(lost=True)` | `charge.dispute.closed` webhook, once per CHARGEBACK row ([§4.2.1](payments.md)) | the ledger row (a repeat records nothing) |
 
@@ -67,8 +68,9 @@ the transactional `List-ID` and `List-Unsubscribe: mailto:` headers
 `order.received`, `order.payment_confirmed`,
 `order.shipped`, `order.delivered`, `order.completed`, `order.canceled`,
 `order.returned`, `order.status_refunded`, `order.refunded`,
-`order.receipt_issued`, `order.credit_issued` and the
-store-facing `team.new_order`, `team.dispute_opened`, `team.dispute_lost`.
+`order.receipt_issued`, `order.credit_issued`,
+`order.withdrawal_received` and the store-facing `team.new_order`,
+`team.withdrawal_received`, `team.dispute_opened`, `team.dispute_lost`.
 The order emails about a carrier's shipment,
 `shipping.acs_out_for_delivery` and `shipping.boxnow_at_locker`, are
 declared in their carrier's app (`src/shipping_acs/emails.py`,

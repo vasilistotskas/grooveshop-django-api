@@ -2,6 +2,7 @@ from django.urls import path
 
 from order.views.item import OrderItemViewSet
 from order.views.order.viewset import OrderViewSet
+from order.views.withdrawal import OrderWithdrawalViewSet
 
 urlpatterns = [
     # Order endpoints
@@ -26,6 +27,26 @@ urlpatterns = [
         "order/lookup",
         OrderViewSet.as_view({"post": "lookup"}),
         name="order-lookup",
+    ),
+    path(
+        "order/withdrawal/lookup",
+        OrderWithdrawalViewSet.as_view({"post": "lookup"}),
+        name="order-withdrawal-lookup",
+    ),
+    path(
+        "order/withdrawal",
+        OrderWithdrawalViewSet.as_view({"post": "create"}),
+        name="order-withdrawal-create",
+    ),
+    path(
+        "order/<int:pk>/withdrawal-eligibility",
+        OrderWithdrawalViewSet.as_view({"get": "eligibility_for_order"}),
+        name="order-withdrawal-eligibility",
+    ),
+    path(
+        "order/<int:pk>/withdrawals",
+        OrderWithdrawalViewSet.as_view({"get": "list_for_order"}),
+        name="order-withdrawals",
     ),
     path(
         "order/uuid/<uuid:uuid>",

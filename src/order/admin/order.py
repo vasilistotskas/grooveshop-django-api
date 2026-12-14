@@ -37,6 +37,7 @@ from order.admin.order_inlines import (
     OrderHistoryInline,
     OrderItemInline,
     OrderLegalAcceptanceInline,
+    OrderWithdrawalInline,
     PaymentTransactionInline,
     RetailCreditInline,
 )
@@ -410,6 +411,7 @@ class OrderAdmin(
         PaymentTransactionInline,
         InvoiceInline,
         RetailCreditInline,
+        OrderWithdrawalInline,
         OrderLegalAcceptanceInline,
         OrderHistoryInline,
     ]

@@ -37,7 +37,7 @@ cannot be chosen by the caller.
 
 from __future__ import annotations
 
-from ipaddress import ip_address
+from ipaddress import IPv6Address, ip_address, ip_network
 
 from django.conf import settings
 from django.http import HttpRequest
@@ -51,6 +51,10 @@ from django.utils.crypto import constant_time_compare
 # ``CF-Connecting-IP`` and forwards it as ``X-Real-IP``, which is why the
 # fallback is still needed.
 _IP_HEADERS = ("HTTP_CF_CONNECTING_IP", "HTTP_X_REAL_IP")
+
+#: IPv6 allocations are handed out by the /64, so one holder controls all
+#: of its addresses.
+IPV6_ALLOCATION_PREFIX = 64
 
 
 def _is_ip(value: str) -> bool:
@@ -130,3 +134,21 @@ def client_ip_or_peer(request: HttpRequest) -> str:
     if hops and _is_ip(hops[-1]):
         return hops[-1]
     return request.META.get("REMOTE_ADDR", "") or ""
+
+
+def rate_limit_network(address: str) -> str:
+    """The key an address counts under in a rate limit: the whole IPv4
+    address, the /64 of an IPv6 one (an IPv4-mapped IPv6 address counts as
+    its IPv4 address). Anything that is not an address is returned as given.
+    """
+    try:
+        parsed = ip_address(address.strip())
+    except ValueError:
+        return address.strip()
+    if isinstance(parsed, IPv6Address):
+        if parsed.ipv4_mapped is not None:
+            return str(parsed.ipv4_mapped)
+        return str(
+            ip_network(f"{parsed}/{IPV6_ALLOCATION_PREFIX}", strict=False)
+        )
+    return str(parsed)

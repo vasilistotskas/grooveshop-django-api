@@ -163,7 +163,8 @@ tenant resolution by `tenant.internal.InternalRoutesMiddleware`), and
 `Country` and `Region`: reference rows shared by every store, seeded from
 `src/country/seed_data.py` and `src/region/seed_data.py`. They have no doc
 of their own; `docs/order/creation-address.md` (section 3.3) has the delivery-address
-rules that read them.
+rules that read them, and Greece's ISO 3166-2 regions and postcode prefixes
+(`src/region/data/greece.py`).
 
 ### `devtools/`
 
@@ -235,8 +236,8 @@ covers what you are changing. Models under `src/order/models/`: `Order`,
 `OrderLegalAcceptance`, `OrderVatLine`, `PaymentTransaction`,
 `PendingPaymentFee`, `RefundAttempt`, `RefundNotification`,
 `ChargebackDecision`, `CreditAllocation`, `Invoice`, `InvoiceCounter`,
-`RetailCredit`, `CreditCounter`, `StockReservation`, `StockLog`, `Expense`
-and `VivaWebhookEvent`.
+`RetailCredit`, `CreditCounter`, `StockReservation`, `StockLog`, `Expense`,
+`OrderWithdrawal`, `OrderWithdrawalItem` and `VivaWebhookEvent`.
 
 Entry points: `src/order/checkout/service.py` (`CheckoutService`: order
 creation; beside it `validation.py` (`CheckoutValidation`: the cart and the
@@ -271,6 +272,8 @@ and `src/order/inventory/reservations.py` (`StockReservations`: the holds),
 `src/order/payments/payment_ledger.py` (`PaymentLedger`, the reads),
 `src/order/payments/ledger_entries.py` (`LedgerEntries`, the writes),
 `src/order/payments/overcharge.py` and `stored_value.py`,
+`src/order/withdrawals/service.py` (`WithdrawalService`: the EU withdrawal
+function, [`docs/order/withdrawal.md`](order/withdrawal.md)),
 `src/order/signals/handlers.py` (the side effects of a change),
 `src/order/webhooks/` (the Stripe receivers and the Viva webhook),
 `src/order/tasks/`, `src/order/emails.py`, `src/order/communications/notifications.py`

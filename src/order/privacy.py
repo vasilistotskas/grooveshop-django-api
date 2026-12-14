@@ -2,7 +2,8 @@
 clears (``user.services.gdpr``).
 
 One definition, on the model: ``Order.PERSONAL_FIELDS`` and
-``Order.PERSONAL_METADATA``, plus each carrier's own records of the order
+``Order.PERSONAL_METADATA``, plus the order's withdrawal statements and each
+carrier's own records of the order
 (``ShippingCarrierInterface.erase_recipient_data`` / ``recipient_data``).
 Soft-deleted orders are the subject's too, so every query here reads
 ``all_with_deleted``.
@@ -28,6 +29,7 @@ from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
 from order.models.stock_log import StockLog
+from order.models.withdrawal import OrderWithdrawal
 from shipping.interfaces import registered_providers
 
 logger = logging.getLogger(__name__)
@@ -55,12 +57,30 @@ def keeps_billing() -> Q:
 
 def export_order(order: Any) -> dict[str, Any]:
     """The personal part of *order* in a data export: every field in
-    ``PERSONAL_FIELDS`` and the ``PERSONAL_METADATA`` it holds."""
+    ``PERSONAL_FIELDS``, the ``PERSONAL_METADATA`` it holds and the
+    withdrawal statements sent for it."""
 
     return {
         **{field: getattr(order, field) for field in Order.PERSONAL_FIELDS},
         "phone": str(order.phone) if order.phone else None,
         "metadata": pick_paths(order.metadata, Order.PERSONAL_METADATA),
+        "withdrawals": [
+            {
+                "full_name": withdrawal.full_name,
+                "email": withdrawal.email,
+                "reason": withdrawal.reason,
+                "status": withdrawal.status,
+                "submitted_at": withdrawal.submitted_at.isoformat(),
+                "lines": [
+                    {
+                        "item_id": line.order_item_id,
+                        "quantity": line.quantity,
+                    }
+                    for line in withdrawal.items.all()
+                ],
+            }
+            for withdrawal in order.withdrawals.all()
+        ],
     }
 
 
@@ -84,11 +104,22 @@ def erase_orders(
 
     The buyer's values (email, name, phone, the typed cancel reason) are
     read first, while the order holds them: the copies in free text are
-    found by them.
+    found by them. Runs in the caller's transaction, which holds the
+    orders' locks to its end.
     """
 
     if not order_ids:
         return {"orders_anonymised": 0, "carrier_pii_scrubbed": 0}
+    # The orders' locks first, the ones a withdrawal's send and staff's
+    # decision on it take: neither can write the buyer's values between
+    # the read below and the erase.
+    list(
+        Order.objects.all_with_deleted()
+        .select_for_update()
+        .filter(id__in=order_ids)
+        .order_by("id")
+        .values_list("id", flat=True)
+    )
     values = _buyer_values(order_ids)
     counts = erase_carrier_data(order_ids, buyer_values=values)
     counts["copies_redacted"] = _erase_copies(values)
@@ -107,6 +138,9 @@ def erase_orders(
     }
     orders = Order.objects.all_with_deleted().filter(id__in=order_ids)
     counts["orders_anonymised"] = orders.update(user=None, **erased)
+    counts["withdrawals_anonymised"] = OrderWithdrawal.objects.filter(
+        order_id__in=order_ids
+    ).update(full_name=PLACEHOLDER_NAME, email=placeholder_email, reason="")
     _clear_and_stamp(order_ids)
     return counts
 
@@ -255,10 +289,12 @@ def finish_earlier_erasures() -> tuple[int, int]:
 
 def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
     """Each order's email, name, phone (also its national ten digits, as a
-    carrier or a note writes it) and typed cancel reason, the texts its
-    copies are found by."""
+    carrier or a note writes it) and typed cancel reason, and the name,
+    email (the order's when it was sent, which the order may since have
+    changed) and reason of its withdrawal statements, the texts its copies
+    are found by."""
 
-    values: dict[int, list[str]] = {}
+    found: dict[int, list[object]] = {}
     for order_id, email, first, last, phone, reason in (
         Order.objects.all_with_deleted()
         .filter(id__in=order_ids)
@@ -271,23 +307,32 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
             "metadata__cancellation__reason",
         )
     ):
-        texts = redaction_texts(
+        found[order_id] = [
             reason if isinstance(reason, str) else "",
             email,
             f"{first} {last}".strip(),
             str(phone or ""),
             str(phone or "")[-10:],
-        )
-        if texts:
-            values[order_id] = texts
-    return values
+        ]
+    for order_id, full_name, email, reason in OrderWithdrawal.objects.filter(
+        order_id__in=order_ids
+    ).values_list("order_id", "full_name", "email", "reason"):
+        found.setdefault(order_id, []).extend((full_name, email, reason))
+    # Sorted once over all of an order's values, longest first: a name
+    # inside a statement's reason must not be cut out before the reason.
+    return {
+        order_id: texts
+        for order_id, raw in found.items()
+        if (texts := redaction_texts(*raw))
+    }
 
 
 def _erase_copies(values: dict[int, list[str]], *, emails: bool = False) -> int:
     """Remove the buyer's values from the free text the order's own records
     copy them into: its history (``OrderHistory``: "email sent to <their
     address>", a refund's reason), the stock log of restocked lines, the
-    refund attempts and the ledger rows. The carriers' copies are in their
+    refund attempts, the ledger rows and staff's note on a withdrawal. The
+    carriers' copies are in their
     own records; the order's own are its ``PERSONAL_FIELDS`` and
     ``PERSONAL_METADATA``. With *emails*, every email address in them goes
     too, for an order whose buyer's address is already gone."""
@@ -298,6 +343,7 @@ def _erase_copies(values: dict[int, list[str]], *, emails: bool = False) -> int:
         (StockLog, ("reason",)),
         (RefundAttempt, ("reason",)),
         (PaymentTransaction, ("description",)),
+        (OrderWithdrawal, ("staff_note",)),
     ):
         for row in model.objects.filter(order_id__in=values):
             update = {}

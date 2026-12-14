@@ -285,6 +285,15 @@ REGISTRY: dict[str, Scrub | Delete] = {
     ),
     "order.OrderItemHistoryTranslation": _scrub_all(description=Kind.TEXT),
     "order.StockLog": _scrub_all(reason=Kind.TEXT),
+    "order.OrderWithdrawal": Scrub(
+        order_fk="order",
+        fields={
+            "full_name": Kind.FULL_NAME,
+            "email": Kind.EMAIL,
+            "reason": Kind.FREE_TEXT,
+            "staff_note": Kind.FREE_TEXT,
+        },
+    ),
     # Typed from an invoice: a payroll line can name the employee.
     "order.Expense": _scrub_all(description=Kind.FREE_TEXT),
     # ── carriers ────────────────────────────────────────────────────
@@ -619,6 +628,7 @@ NOT_PERSONAL: dict[str, str] = {
         "order.OrderAttribution",
         "order.OrderLegalAcceptance",
         "order.OrderVatLine",
+        "order.OrderWithdrawalItem",
         "order.CreditAllocation",
         "order.RefundNotification",
         "order.VivaWebhookEvent",

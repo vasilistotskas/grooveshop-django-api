@@ -101,6 +101,8 @@ order.tasks.send_order_status_update_email
 order.tasks.send_refund_confirmation_email
 order.tasks.send_review_request_emails
 order.tasks.send_shipping_notification_email
+order.tasks.send_withdrawal_alert_email
+order.tasks.send_withdrawal_received_email
 order.tasks.settle_canceled_receipt
 product.tasks.check_low_stock_products
 product.tasks.notify_back_in_stock_favourites_live

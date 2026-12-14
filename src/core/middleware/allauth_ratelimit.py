@@ -23,7 +23,7 @@ from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
 
 from core.cache_backend import REDIS_UNAVAILABLE, STRICT_NAMESPACE
-from core.client_ip import client_ip_or_peer
+from core.client_ip import client_ip_or_peer, rate_limit_network
 from core.middleware.strict_cache import unavailable_response
 
 logger = logging.getLogger(__name__)
@@ -58,8 +58,8 @@ def _client_key(request: HttpRequest) -> str:
     sending the login straight to a node IP chooses freely: a fresh
     login-throttle bucket per attempt.
     """
-    ip = client_ip_or_peer(request)
-    return hashlib.sha256(ip.encode()).hexdigest()[:32]
+    network = rate_limit_network(client_ip_or_peer(request))
+    return hashlib.sha256(network.encode()).hexdigest()[:32]
 
 
 def _is_rate_limited(cache_key: str, limit: int, window_seconds: int) -> bool:

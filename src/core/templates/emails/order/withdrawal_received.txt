@@ -1,0 +1,18 @@
+{% load i18n %}{% blocktrans with name=withdrawal.full_name %}Dear {{ name }},{% endblocktrans %}
+
+{% blocktrans with order_id=order.id %}This confirms that we received your statement that you withdraw from the items below of order #{{ order_id }}. Please keep this email.{% endblocktrans %}
+
+{% trans "Your statement" %}:
+- {% trans "Order Number" %}: #{{ order.id }}
+- {% trans "Full name" %}: {{ withdrawal.full_name }}
+- {% trans "Sent on" %}: {{ submitted_at|date:"SHORT_DATETIME_FORMAT" }} {{ submitted_at|date:"T" }}{% if withdrawal.reason %}
+- {% trans "Reason" %}: {{ withdrawal.reason }}{% endif %}
+
+{% trans "Items you withdraw from" %}:
+{% for line in lines %}- {{ line.order_item.product_name }} x {{ line.quantity }}
+{% endfor %}
+{% trans "If you have any questions about your order, please contact our customer service team." %}
+
+{% trans "Best regards" %},
+{{ SITE_NAME }} {% trans "Team" %}
+{{ INFO_EMAIL }}

@@ -17,6 +17,7 @@ from notification.enum import (
     NotificationKindEnum,
     NotificationTypeEnum,
 )
+from region.data.greece import GreekRegionCode
 from shipping.demo import ShipmentRow
 from shipping.enum import ShippingKind
 
@@ -99,7 +100,7 @@ ADDRESSES: tuple[AddressRow, ...] = (
         zipcode="54622",
         floor=FloorChoicesEnum.THIRD_FLOOR,
         is_main=True,
-        region="GR-17",
+        region=GreekRegionCode.CENTRAL_MACEDONIA,
     ),
     AddressRow(
         title="Γραφείο",
@@ -111,7 +112,7 @@ ADDRESSES: tuple[AddressRow, ...] = (
         zipcode="10679",
         floor=FloorChoicesEnum.FIRST_FLOOR,
         is_main=False,
-        region="GR-14",
+        region=GreekRegionCode.ATTICA,
     ),
     AddressRow(
         title="Κύπρος",

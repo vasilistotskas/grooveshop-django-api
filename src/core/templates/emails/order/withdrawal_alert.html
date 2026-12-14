@@ -1,0 +1,37 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{% trans "New withdrawal statement" %} - {{ SITE_NAME }}{% endblock %}
+
+{% block email_content %}
+<h1>{% trans "New withdrawal statement" %}</h1>
+
+<p>{% blocktrans with order_id=order.id %}A customer withdrew from order #{{ order_id }}. Review the statement in the admin; no money has been refunded.{% endblocktrans %}</p>
+
+<div class="email-card">
+    <h2>{% trans "Statement" %}</h2>
+    <p><strong>{% trans "Order Number" %}:</strong> #{{ order.id }}</p>
+    <p><strong>{% trans "Full name" %}:</strong> {{ withdrawal.full_name }}</p>
+    <p><strong>{% trans "Email" %}:</strong> <a href="mailto:{{ withdrawal.email }}">{{ withdrawal.email }}</a></p>
+    <p><strong>{% trans "Sent on" %}:</strong> {{ submitted_at|date:"SHORT_DATETIME_FORMAT" }} {{ submitted_at|date:"T" }}</p>
+    {% if withdrawal.reason %}<p><strong>{% trans "Reason" %}:</strong> {{ withdrawal.reason }}</p>{% endif %}
+</div>
+
+<h2>{% trans "Items" %}</h2>
+<table class="email-table">
+    <thead>
+        <tr>
+            <th>{% trans "Product" %}</th>
+            <th>{% trans "Quantity" %}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for line in lines %}
+        <tr>
+            <td>{{ line.order_item.product_name }}</td>
+            <td>{{ line.quantity }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

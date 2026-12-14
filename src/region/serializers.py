@@ -27,12 +27,14 @@ class RegionSerializer(
             "translations",
             "alpha",
             "country",
+            "postcode_prefixes",
             "sort_order",
             "created_at",
             "updated_at",
             "uuid",
         )
         read_only_fields = (
+            "postcode_prefixes",
             "sort_order",
             "created_at",
             "updated_at",

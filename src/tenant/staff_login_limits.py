@@ -50,7 +50,6 @@ stop the sign-in, not lift the limit).
 from __future__ import annotations
 
 import hashlib
-import ipaddress
 import logging
 from contextlib import contextmanager
 
@@ -59,15 +58,12 @@ from django.core.cache import cache
 from django.http import HttpRequest
 
 from core.cache_backend import REDIS_UNAVAILABLE, STRICT_NAMESPACE
-from core.client_ip import edge_client_ip
+from core.client_ip import edge_client_ip, rate_limit_network
 from tenant.cache import GLOBAL_CACHE_PREFIX
 
 logger = logging.getLogger(__name__)
 
 _KEY = f"{GLOBAL_CACHE_PREFIX}{STRICT_NAMESPACE}staff_login.failures:"
-
-#: IPv6 allocations are handed out by the /64.
-_IPV6_PREFIX = 64
 
 
 class StaffLoginLocked(Exception):
@@ -98,27 +94,11 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.strip().lower().encode()).hexdigest()
 
 
-def _network(address: str) -> str:
-    """The key an address counts under: the whole IPv4 address, the /64 of
-    an IPv6 one."""
-    try:
-        parsed = ipaddress.ip_address(address.strip())
-    except ValueError:
-        return address.strip()
-    if isinstance(parsed, ipaddress.IPv6Address):
-        if parsed.ipv4_mapped is not None:
-            return str(parsed.ipv4_mapped)
-        return str(
-            ipaddress.ip_network(f"{parsed}/{_IPV6_PREFIX}", strict=False)
-        )
-    return str(parsed)
-
-
 def _proven_network(request: HttpRequest | None) -> str | None:
     if request is None:
         return None
     address = edge_client_ip(request)
-    return None if address is None else _network(address)
+    return None if address is None else rate_limit_network(address)
 
 
 def count(key: str, window: int) -> int:

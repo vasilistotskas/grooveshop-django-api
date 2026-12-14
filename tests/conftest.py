@@ -47,6 +47,7 @@ from tests.utils.openapi import (
     response_schema,
     validate_against,
 )
+from tests.utils.withdrawals import a_plain_wednesday  # noqa: F401
 
 # The logger Django reports a failed robust ``on_commit`` callback to.
 _on_commit_logger = logging.getLogger("django.db.backends.base")

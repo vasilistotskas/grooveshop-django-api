@@ -16,6 +16,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext
 from djmoney.money import Money
 
+from core.utils.ids import parse_id
 from emails import send
 from order.lifecycle.service import OrderLifecycleService
 from order.payments.offline_settlement import OfflineSettlementService
@@ -177,9 +178,9 @@ class AcsCod:
                 # reference pick one of our orders would mark that order
                 # paid for a payout that is not its own.
                 ref1 = str(row.get("Customer_RefNo_1") or "").strip()
-                if ref1.isdigit():
+                if (order_id := parse_id(ref1)) is not None:
                     shipment = AcsShipment.objects.filter(
-                        order_id=int(ref1)
+                        order_id=order_id
                     ).first()
                 if shipment is None:
                     ref2 = str(row.get("Customer_RefNo_2") or "").strip()

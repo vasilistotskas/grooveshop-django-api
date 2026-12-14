@@ -33,6 +33,7 @@ from agent.models import (
     AgentOrderEventType,
 )
 from core.retry import is_permanent_http_status
+from core.utils.sizes import parse_size
 from order.enum.attribution import OrderSourceType
 from order.models.attribution import OrderAttribution
 from order.models.order import Order
@@ -318,8 +319,8 @@ def _retry_after(headers: Mapping[str, str]) -> timedelta | None:
     value = headers.get("Retry-After", "").strip()
     if not value:
         return None
-    if value.isdigit():
-        seconds = float(value)
+    if (delay := parse_size(value)) is not None:
+        seconds = float(delay)
     else:
         try:
             when = parsedate_to_datetime(value)

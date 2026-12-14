@@ -706,6 +706,19 @@ class TestBoxNowRateLimits:
 
         assert 100 < raised.value.retry_after <= 120
 
+    def test_a_non_ascii_digit_retry_after_falls_back_to_the_default_wait(
+        self, http, settings
+    ):
+        client = BoxNowClient(session=http)
+        http.answer(_LOOKUP, _rate_limited("²"))
+
+        with pytest.raises(BoxNowRetryableError) as raised:
+            client.get_parcel_info(parcel_id="9219709201")
+
+        assert raised.value.retry_after == (
+            settings.BOXNOW_RATE_LIMIT_DEFAULT_SECONDS
+        )
+
     def test_a_task_retries_no_sooner_than_boxnow_asked(self):
         exc = BoxNowRetryableError(429, retry_after=120)
 

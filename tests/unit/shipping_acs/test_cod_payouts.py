@@ -117,6 +117,24 @@ def test_reconcile_falls_back_to_customer_ref_order_id():
     assert order.payment_status == PaymentStatus.COMPLETED
 
 
+def test_reconcile_skips_non_ascii_digit_customer_ref_order_id():
+    row = {
+        **_BASE_ROW,
+        "POD": "",
+        "Customer_RefNo_1": "²",
+        "Customer_RefNo_2": "",
+    }
+    result = _reconcile([row])
+
+    assert result == {
+        "upserted": 0,
+        "linked": 0,
+        "skipped": 1,
+        "unmatched": 0,
+        "rows": 1,
+    }
+
+
 def test_reconcile_falls_back_to_customer_ref_order_uuid():
     """``Customer_RefNo_2`` echoes ``Reference_Key2`` (= order.uuid)."""
     order = OrderFactory(

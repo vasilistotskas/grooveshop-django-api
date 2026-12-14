@@ -11,6 +11,7 @@ import requests
 from django.conf import settings
 from django.core import cache as django_cache
 
+from core.utils.sizes import parse_size
 from shipping.carrier_http import carrier_session
 from shipping_boxnow.exceptions import (
     BoxNowAPIError,
@@ -70,8 +71,8 @@ def _retry_after(response: requests.Response) -> float | None:
     if not isinstance(value, str) or not value.strip():
         return None
     value = value.strip()
-    if value.isdigit():
-        seconds = float(value)
+    if (delay := parse_size(value)) is not None:
+        seconds = float(delay)
     else:
         try:
             when = parsedate_to_datetime(value)

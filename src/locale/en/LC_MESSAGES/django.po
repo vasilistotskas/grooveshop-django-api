@@ -585,6 +585,10 @@ msgid "%(product)s image (secondary)"
 msgstr "%(product)s image (secondary)"
 
 #, python-format
+msgid "%(product)s × %(quantity)s"
+msgstr "%(product)s × %(quantity)s"
+
+#, python-format
 msgid "%(provider)s dispute lost — Order #%(order_id)s"
 msgstr "%(provider)s dispute lost — Order #%(order_id)s"
 
@@ -823,6 +827,10 @@ msgstr "A content page with this slug already exists."
 
 msgid "A conversion label is letters, digits, '_' and '-' only — the part after the slash in 'AW-…/LABEL', not the whole 'send_to'."
 msgstr "A conversion label is letters, digits, '_' and '-' only — the part after the slash in 'AW-…/LABEL', not the whole 'send_to'."
+
+#, python-format
+msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
+msgstr "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
 
 #, python-format
 msgid "A daily billing task walks the estate and notifies the store owner at three points: an expiry warning %(warn)s days before the term ends, an expired notice the day after it lapses, and — %(grace)s days past the term end — suspension. Each stage is sent at most once per term; the expired and suspension notices also copy the platform admins."
@@ -1094,6 +1102,10 @@ msgstr "A voucher request is in progress and voucher %(voucher)s may be its answ
 
 msgid "A voucher request or cancellation for this shipment is already in progress. Try again in a few minutes."
 msgstr "A voucher request or cancellation for this shipment is already in progress. Try again in a few minutes."
+
+#, python-format
+msgid "A withdrawal that is %(from)s cannot become %(to)s."
+msgstr "A withdrawal that is %(from)s cannot become %(to)s."
 
 msgid "A zone with no regions covers the whole country. A zone with regions covers only those, and its rates replace the whole-country zone's there: give the islands their own price, or no home-delivery rate to stop delivering there. Pickup-point rates belong to the whole-country zone: a pickup point has no region."
 msgstr "A zone with no regions covers the whole country. A zone with regions covers only those, and its rates replace the whole-country zone's there: give the islands their own price, or no home-delivery rate to stop delivering there. Pickup-point rates belong to the whole-country zone: a pickup point has no region."
@@ -1432,8 +1444,17 @@ msgstr "Abandoned checkout reminder"
 msgid "Abandonment Notified"
 msgstr "Abandonment Notified"
 
+msgid "Accept"
+msgstr "Accept"
+
 msgid "Accept the terms of use to place your order."
 msgstr "Accept the terms of use to place your order."
+
+msgid "Accept the withdrawal"
+msgstr "Accept the withdrawal"
+
+msgid "Accepted"
+msgstr "Accepted"
 
 msgid "Accepted at"
 msgstr "Accepted at"
@@ -1873,6 +1894,9 @@ msgstr "An error occurred while processing your request."
 
 msgid "An impression's id is minted when it is recorded."
 msgstr "An impression's id is minted when it is recorded."
+
+msgid "An item chosen is not on this order or has nothing left to withdraw from."
+msgstr "An item chosen is not on this order or has nothing left to withdraw from."
 
 msgid "An opaque digest of what the order would be made of: the lines, the promotions and the delivery with its pickup point, not the pay way. Null until a delivery is chosen. Send it back as ``expectedCartDigest`` when creating the order: the order is created only if its cart is still this one."
 msgstr "An opaque digest of what the order would be made of: the lines, the promotions and the delivery with its pickup point, not the pay way. Null until a delivery is chosen. Send it back as ``expectedCartDigest`` when creating the order: the order is created only if its cart is still this one."
@@ -3438,6 +3462,9 @@ msgstr "Choose at least one document to publish."
 
 msgid "Choose at least one document to share."
 msgstr "Choose at least one document to share."
+
+msgid "Choose at least one item."
+msgstr "Choose at least one item."
 
 msgid "Choose at least one thing the app may view."
 msgstr "Choose at least one thing the app may view."
@@ -6759,8 +6786,14 @@ msgstr "For a refund that is no line of the order. Up to %(refundable)s can stil
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded: %(provider)s through the payment provider, then %(stored)s back onto the gift cards and loyalty points the order paid with."
 msgstr "For a refund that is no line of the order. Up to %(refundable)s can still be refunded: %(provider)s through the payment provider, then %(stored)s back onto the gift cards and loyalty points the order paid with."
 
+msgid "For a statement that does not count, for example one sent after the period or for goods that cannot be returned."
+msgstr "For a statement that does not count, for example one sent after the period or for goods that cannot be returned."
+
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
+
+msgid "For the store's staff only; never shown to the customer."
+msgstr "For the store's staff only; never shown to the customer."
 
 msgid "For your staff only, never shown to shoppers (e.g. 'Greece', 'Greek islands')."
 msgstr "For your staff only, never shown to shoppers (e.g. 'Greece', 'Greek islands')."
@@ -6851,6 +6884,9 @@ msgstr "Full delivery-request response and diagnostics from BoxNow"
 
 msgid "Full locker name"
 msgstr "Full locker name"
+
+msgid "Full name"
+msgstr "Full name"
 
 msgid "Full row from ACS_COD_Beneficiary_Info Table_Data."
 msgstr "Full row from ACS_COD_Beneficiary_Info Table_Data."
@@ -8281,12 +8317,18 @@ msgstr "Items"
 msgid "Items Update"
 msgstr "Items Update"
 
+msgid "Items you withdraw from"
+msgstr "Items you withdraw from"
+
 #, python-format
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 
 msgid "Kept from the assistant"
 msgstr "Kept from the assistant"
+
+msgid "Kept on the statement for your team. The customer is not emailed: tell them yourself."
+msgstr "Kept on the statement for your team. The customer is not emailed: tell them yourself."
 
 msgid "Key"
 msgstr "Key"
@@ -8589,6 +8631,9 @@ msgstr "List all available settings"
 msgid "List all loyalty tiers"
 msgstr "List all loyalty tiers"
 
+msgid "List an order's withdrawal statements"
+msgstr "List an order's withdrawal statements"
+
 msgid "List blog posts"
 msgstr "List blog posts"
 
@@ -8655,6 +8700,9 @@ msgstr "List the offers that apply to a product"
 
 msgid "List trending search queries"
 msgstr "List trending search queries"
+
+msgid "List what an order can be withdrawn from"
+msgstr "List what an order can be withdrawn from"
 
 msgid "Lists the ACS parcels that have shown no tracking movement for several days."
 msgstr "Lists the ACS parcels that have shown no tracking movement for several days."
@@ -8966,6 +9014,9 @@ msgstr "Mark as checked"
 msgid "Mark as reconciled"
 msgstr "Mark as reconciled"
 
+msgid "Mark as refunded"
+msgstr "Mark as refunded"
+
 msgid "Mark as spam and delete"
 msgstr "Mark as spam and delete"
 
@@ -9007,6 +9058,9 @@ msgstr "Mark specific notifications as unseen"
 
 msgid "Mark specific notifications as unseen for the authenticated user."
 msgstr "Mark specific notifications as unseen for the authenticated user."
+
+msgid "Mark the withdrawal as refunded"
+msgstr "Mark the withdrawal as refunded"
 
 msgid "Mark this voucher as checked"
 msgstr "Mark this voucher as checked"
@@ -9370,6 +9424,9 @@ msgstr "Name an image path of this store."
 msgid "Name between 1 and %(limit)s asset ids."
 msgstr "Name between 1 and %(limit)s asset ids."
 
+msgid "Name each item only once."
+msgstr "Name each item only once."
+
 #, python-format
 msgid "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s — Sort position: %(sort)s"
 msgstr "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s — Sort position: %(sort)s"
@@ -9540,6 +9597,9 @@ msgstr "New username"
 msgid "New value of the changed field(s)."
 msgstr "New value of the changed field(s)."
 
+msgid "New withdrawal statement"
+msgstr "New withdrawal statement"
+
 msgid "Newsletter"
 msgstr "Newsletter"
 
@@ -9689,6 +9749,9 @@ msgstr "No order found for transaction id {t}"
 
 msgid "No order with that number opens with these details."
 msgstr "No order with that number opens with these details."
+
+msgid "No order with these details can be withdrawn from."
+msgstr "No order with these details can be withdrawn from."
 
 msgid "No orders in this period"
 msgstr "No orders in this period"
@@ -10159,6 +10222,9 @@ msgstr "Only posts in this state."
 msgid "Only posts whose title or address contains this text."
 msgstr "Only posts whose title or address contains this text."
 
+msgid "Only records it. Refund the money first, with \"Return and refund\" on the order."
+msgstr "Only records it. Refund the money first, with \"Return and refund\" on the order."
+
 msgid "Only staff can add tracking information"
 msgstr "Only staff can add tracking information"
 
@@ -10300,6 +10366,12 @@ msgstr "Optional region code — drives the region-level shipping adjustment."
 
 msgid "Optional: Full Python path to a validator function (e.g., 'myapp.validators.my_validator')"
 msgstr "Optional: Full Python path to a validator function (e.g., 'myapp.validators.my_validator')"
+
+msgid "Optional: a customer never has to give one."
+msgstr "Optional: a customer never has to give one."
+
+msgid "Optional: a reason is never required."
+msgstr "Optional: a reason is never required."
 
 msgid "Options"
 msgstr "Options"
@@ -10680,6 +10752,18 @@ msgstr "Order with ID {order_id} not found"
 #, python-brace-format
 msgid "Order with UUID {uuid} not found"
 msgstr "Order with UUID {uuid} not found"
+
+msgid "Order withdrawal"
+msgstr "Order withdrawal"
+
+msgid "Order withdrawal line"
+msgstr "Order withdrawal line"
+
+msgid "Order withdrawal lines"
+msgstr "Order withdrawal lines"
+
+msgid "Order withdrawals"
+msgstr "Order withdrawals"
 
 msgid "Ordered list of strategy codes. Each fills the remaining slots in turn; a strategy that cannot answer for this store is skipped."
 msgstr "Ordered list of strategy codes. Each fills the remaining slots in turn; a strategy that cannot answer for this store is skipped."
@@ -11194,6 +11278,9 @@ msgstr "Payout marked as reconciled."
 
 msgid "Payroll"
 msgstr "Payroll"
+
+msgid "Pays nothing back. Once the goods are back, refund them with \"Return and refund\" on the order."
+msgstr "Pays nothing back. Once the goods are back, refund them with \"Return and refund\" on the order."
 
 msgid "Pending"
 msgstr "Pending"
@@ -12586,6 +12673,9 @@ msgstr "Refunded Amount"
 msgid "Refunded Quantity"
 msgstr "Refunded Quantity"
 
+msgid "Refunded before"
+msgstr "Refunded before"
+
 msgid "Refunded charge"
 msgstr "Refunded charge"
 
@@ -12671,6 +12761,9 @@ msgstr "Reject selected reviews"
 
 msgid "Reject the review"
 msgstr "Reject the review"
+
+msgid "Reject the withdrawal"
+msgstr "Reject the withdrawal"
 
 msgid "Rejected"
 msgstr "Rejected"
@@ -13571,6 +13664,9 @@ msgstr "Seller name / VAT ID / address captured at issue time."
 msgid "Send a contact message to the site administrators."
 msgstr "Send a contact message to the site administrators."
 
+msgid "Send a withdrawal statement, by the order number and email, or as the order's signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
+msgstr "Send a withdrawal statement, by the order number and email, or as the order's signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
+
 msgid "Send again now"
 msgstr "Send again now"
 
@@ -13615,6 +13711,9 @@ msgstr "Sent at"
 
 msgid "Sent from the admin's Send test, to the staff member."
 msgstr "Sent from the admin's Send test, to the staff member."
+
+msgid "Sent on"
+msgstr "Sent on"
 
 msgid "Sent once for every refund paid back to the customer."
 msgstr "Sent once for every refund paid back to the customer."
@@ -14332,6 +14431,9 @@ msgstr "Staff member who last changed the product from the admin. Id of a platfo
 msgid "Staff member who reviewed the company. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 msgstr "Staff member who reviewed the company. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 
+msgid "Staff note"
+msgstr "Staff note"
+
 msgid "Staff password reset"
 msgstr "Staff password reset"
 
@@ -14386,6 +14488,9 @@ msgstr "Starts At"
 
 msgid "State"
 msgstr "State"
+
+msgid "Statement"
+msgstr "Statement"
 
 msgid "Statistics"
 msgstr "Statistics"
@@ -14662,6 +14767,9 @@ msgstr "Submits this order's receipt to AADE now. Its status and MARK appear on 
 
 msgid "Submitted"
 msgstr "Submitted"
+
+msgid "Submitted at"
+msgstr "Submitted at"
 
 msgid "Submitter"
 msgstr "Submitter"
@@ -14976,6 +15084,9 @@ msgstr "Tells the store's staff that a confirmed payment collected a different a
 msgid "Tells the store's staff that a confirmed payment has no order behind it, so the customer must be refunded or the order found."
 msgstr "Tells the store's staff that a confirmed payment has no order behind it, so the customer must be refunded or the order found."
 
+msgid "Tells the store's staff that a customer withdrew."
+msgstr "Tells the store's staff that a customer withdrew."
+
 msgid "Tells the store's staff that a customer's review waits for their approval before it shows to shoppers."
 msgstr "Tells the store's staff that a customer's review waits for their approval before it shows to shoppers."
 
@@ -15232,6 +15343,9 @@ msgstr "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The 
 msgid "The aade-user-id of the store's TAXISnet myDATA developer account. No platform fallback — empty disables myDATA."
 msgstr "The aade-user-id of the store's TAXISnet myDATA developer account. No platform fallback — empty disables myDATA."
 
+msgid "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
+msgstr "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
+
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 
@@ -15416,6 +15530,12 @@ msgstr "The document is larger than %(limit)s KB."
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 
+msgid "The email the order was placed with."
+msgstr "The email the order was placed with."
+
+msgid "The email the order was placed with. Required unless the order's signed-in owner sends the statement."
+msgstr "The email the order was placed with. Required unless the order's signed-in owner sends the statement."
+
 msgid "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
 msgstr "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
 
@@ -15538,6 +15658,9 @@ msgstr "The image has too many pixels to be resized."
 msgid "The invoice or receipt (PDF or image). Kept private."
 msgstr "The invoice or receipt (PDF or image). Kept private."
 
+msgid "The items of an order that are still open to a withdrawal and the last day to send one, opened by the order number and the email it was placed with. Every number and email that open nothing answer the same 404."
+msgstr "The items of an order that are still open to a withdrawal and the last day to send one, opened by the order number and the email it was placed with. Every number and email that open nothing answer the same 404."
+
 msgid "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 msgstr "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 
@@ -15549,6 +15672,9 @@ msgstr "The landing page's ``document.referrer``. Only its host is kept, and not
 
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
+
+msgid "The last day a statement can be sent. Empty while the order has not been delivered."
+msgstr "The last day a statement can be sent. Empty while the order has not been delivered."
 
 msgid "The last digit of this GTIN does not match the others."
 msgstr "The last digit of this GTIN does not match the others."
@@ -15653,8 +15779,14 @@ msgstr "The order costs {due}; confirm exactly that amount."
 msgid "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 msgstr "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 
+msgid "The order line's id."
+msgstr "The order line's id."
+
 msgid "The order number the shopper was given."
 msgstr "The order number the shopper was given."
+
+msgid "The order number."
+msgstr "The order number."
 
 msgid "The order total has changed. Review the new total and place the order again."
 msgstr "The order total has changed. Review the new total and place the order again."
@@ -15960,6 +16092,9 @@ msgstr "The showing's id, which a click carries. An impression has none: its res
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 
+msgid "The statements the signed-in owner sent for an order."
+msgstr "The statements the signed-in owner sent for an order."
+
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 
@@ -16226,6 +16361,10 @@ msgid "This confirmation link has expired. Please subscribe again to get a new o
 msgstr "This confirmation link has expired. Please subscribe again to get a new one."
 
 #, python-format
+msgid "This confirms that we received your statement that you withdraw from the items below of order #%(order_id)s. Please keep this email."
+msgstr "This confirms that we received your statement that you withdraw from the items below of order #%(order_id)s. Please keep this email."
+
+#, python-format
 msgid "This content contains markup that cannot be published and would be removed: %(markup)s."
 msgstr "This content contains markup that cannot be published and would be removed: %(markup)s."
 
@@ -16331,6 +16470,9 @@ msgstr "This order has no specimen receipt."
 
 msgid "This order has no such shipment."
 msgstr "This order has no such shipment."
+
+msgid "This order has no withdrawal statement."
+msgstr "This order has no withdrawal statement."
 
 msgid "This order has not been paid yet."
 msgstr "This order has not been paid yet."
@@ -16928,11 +17070,17 @@ msgstr "Units a refund by lines asked for; informational."
 msgid "Units can only be restocked on a delivered, completed or returned order."
 msgstr "Units can only be restocked on a delivered, completed or returned order."
 
+msgid "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."
+msgstr "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."
+
 msgid "Units paid for"
 msgstr "Units paid for"
 
 msgid "Units sold"
 msgstr "Units sold"
+
+msgid "Units still open to a withdrawal."
+msgstr "Units still open to a withdrawal."
 
 #, python-format
 msgid "Units still to refund: %(left)s of %(sold)s, %(value)s left to refund (VAT %(rate)s%%)."
@@ -17738,6 +17886,13 @@ msgstr "We miss you!"
 msgid "We noticed you haven't visited us in a while, and we wanted to reach out because we miss having you around!"
 msgstr "We noticed you haven't visited us in a while, and we wanted to reach out because we miss having you around!"
 
+msgid "We received your withdrawal"
+msgstr "We received your withdrawal"
+
+#, python-brace-format
+msgid "We received your withdrawal - Order #{order_id}"
+msgstr "We received your withdrawal - Order #{order_id}"
+
 msgid "We will email you as your order progresses."
 msgstr "We will email you as your order progresses."
 
@@ -18028,6 +18183,9 @@ msgstr "Where an order stands, opened by its number and the email it was placed 
 msgid "Where orders come from"
 msgstr "Where orders come from"
 
+msgid "Where the acknowledgement of the statement went."
+msgstr "Where the acknowledgement of the statement went."
+
 msgid "Where the strip is rendered; selects the slot."
 msgstr "Where the strip is rendered; selects the slot."
 
@@ -18145,6 +18303,9 @@ msgstr "Why"
 msgid "Why it could not be released: [{path, code, message}]"
 msgstr "Why it could not be released: [{path, code, message}]"
 
+msgid "Why it is rejected"
+msgstr "Why it is rejected"
+
 msgid "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
 msgstr "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
 
@@ -18168,6 +18329,38 @@ msgstr "Wishlist"
 
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
+
+msgid "Withdraw from an order"
+msgstr "Withdraw from an order"
+
+msgid "Withdrawal"
+msgstr "Withdrawal"
+
+#, python-format
+msgid "Withdrawal %(id)s of order %(order)s"
+msgstr "Withdrawal %(id)s of order %(order)s"
+
+msgid "Withdrawal accepted. No money was refunded: use \"Return and refund\" on the order."
+msgstr "Withdrawal accepted. No money was refunded: use \"Return and refund\" on the order."
+
+msgid "Withdrawal marked as refunded."
+msgstr "Withdrawal marked as refunded."
+
+msgid "Withdrawal received"
+msgstr "Withdrawal received"
+
+msgid "Withdrawal rejected."
+msgstr "Withdrawal rejected."
+
+msgid "Withdrawal statement"
+msgstr "Withdrawal statement"
+
+#, python-brace-format
+msgid "Withdrawal statement - Order #{order_id}"
+msgstr "Withdrawal statement - Order #{order_id}"
+
+msgid "Withdrawals"
+msgstr "Withdrawals"
 
 msgid "Withdrawn At"
 msgstr "Withdrawn At"
@@ -18315,6 +18508,9 @@ msgstr "You can update your details from your account page and submit the applic
 
 msgid "You can view these texts but you do not have permission to change them."
 msgstr "You can view these texts but you do not have permission to change them."
+
+msgid "You cannot withdraw from more units than are left on this item."
+msgstr "You cannot withdraw from more units than are left on this item."
 
 msgid "You do not have permission to access this cart item."
 msgstr "You do not have permission to access this cart item."
@@ -18623,6 +18819,9 @@ msgstr "Your sign-in code is listed below. Please enter it in your open browser 
 
 msgid "Your sign-in has expired. Log in again."
 msgstr "Your sign-in has expired. Log in again."
+
+msgid "Your statement"
+msgstr "Your statement"
 
 msgid "Your stock reservation is no longer valid. Please try again."
 msgstr "Your stock reservation is no longer valid. Please try again."
@@ -19381,9 +19580,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Create a payment intent for Stripe payments on an existing order"
 #~ msgstr "Create a payment intent for Stripe payments on an existing order"
 
-#~ msgid "Create a payment intent for an order"
-#~ msgstr "Create a payment intent for an order"
-
 #~ msgid "Create payment intent from cart"
 #~ msgstr "Create payment intent from cart"
 
@@ -19809,10 +20005,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Payment Failed"
 #~ msgstr "Payment Failed"
 
-#, python-brace-format
-#~ msgid "Payment Failed - Order #{order_id}"
-#~ msgstr "Payment Failed - Order #{order_id}"
-
 #~ msgid "Payment amount"
 #~ msgstr "Payment amount"
 
@@ -19935,9 +20127,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Refund amount must be greater than 0"
 #~ msgstr "Refund amount must be greater than 0"
 
-#~ msgid "Refund order"
-#~ msgstr "Refund order"
-
 #~ msgid "Reminder Count"
 #~ msgstr "Reminder Count"
 
@@ -19987,9 +20176,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Sent when order is delivered"
 #~ msgstr "Sent when order is delivered"
-
-#~ msgid "Sent when order is shipped"
-#~ msgstr "Sent when order is shipped"
 
 #~ msgid "Serialized representation of the related content object"
 #~ msgstr "Serialized representation of the related content object"

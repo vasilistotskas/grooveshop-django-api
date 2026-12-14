@@ -33,6 +33,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 7.4 | [`fiscal-mydata.md`](fiscal-mydata.md) | myDATA: the receipt at shipment, credit documents, who may issue, the settings |
 | 7.4, movement | [`fiscal-movement-receipts.md`](fiscal-movement-receipts.md) | a courier or locker sale's receipt: issued when the carrier holds the parcel, its movement block, an unanswered send, an order canceled before the pickup (canceled in myDATA, credited, or held for staff) |
 | 7.4, VAT split | [`fiscal-credit-vat-split.md`](fiscal-credit-vat-split.md) | how a credit document is split over VAT rates (`CreditAllocation`), decided and undecided claims |
+| 7.5 | [`withdrawal.md`](withdrawal.md) | the EU withdrawal function: who may withdraw, until when, which units, the statement's API, emails and admin |
 | 8 | [`invariants.md`](invariants.md) | anything: the rules that must not be undone, each with where it is explained |
 | 9 | [`playbook.md`](playbook.md) | step lists: a new order email, a new status, a new API field, after a manual fix in production, a wrong email subject |
 
@@ -40,7 +41,8 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-12-02 (a shopper opens an order by its number and the
+Last refresh: 2026-12-14 (the withdrawal function, [§7.5](withdrawal.md)).
+Before that, 2026-12-02 (a shopper opens an order by its number and the
 email it was placed with, or a signed-in shopper's cart token,
 [§1](overview.md)). Before that, 2026-11-29 (`expectedCartDigest` is required on order
 creation, [§3.0](creation.md)). Before that, 2026-11-28 (settlement helpers take the locked cart as a

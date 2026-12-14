@@ -594,8 +594,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         blank=True,
         default="",
         help_text=_(
-            "Google Analytics 4 measurement ID (G-XXXXXXXXXX) or "
-            "Universal Analytics property (UA-XXXXXXXX-X). "
+            "Google Analytics 4 measurement ID (G-XXXXXXXXXX). "
             "Empty → GA is disabled for this tenant."
         ),
     )

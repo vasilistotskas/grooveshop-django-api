@@ -3,6 +3,23 @@
 
 
 
+## v3.303.1 (2026-12-14)
+
+### Bug fixes
+
+* fix(meta_capi): send CompleteRegistration on the storefront's consent headers, deduplicated with the browser (#1061) ([`65b044c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65b044c8cda40e6a2207bdc3734ef66638943448))
+
+* fix(meta_capi): send CompleteRegistration on the storefront's consent headers, deduplicated with the browser
+
+Closes #1052 ([`65b044c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65b044c8cda40e6a2207bdc3734ef66638943448))
+
+* fix(meta_capi): the signup's source page is always the store's signup URL
+
+A signup runs in a store's request, so the storefront URL is always there:
+no empty-URL branch.
+
+Part of #1052 ([`65b044c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65b044c8cda40e6a2207bdc3734ef66638943448))
+
 ## v3.303.0 (2026-12-14)
 
 ### Bug fixes

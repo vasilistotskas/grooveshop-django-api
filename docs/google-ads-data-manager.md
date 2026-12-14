@@ -169,18 +169,22 @@ text, empty = off for every store), `GOOGLE_DATA_MANAGER_INGEST_ENDPOINT`,
 1. The platform operator creates one Google Cloud service account, enables
    the Data Manager API on its project, and sets its key as
    `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON`.
-2. In Google Ads: Admin → Access and security → add the service account's
-   email as a user of the store's account. The store finds the email in its
-   own admin, read-only beside the three ids below (the tenant's Marketing
-   tab, `display_google_ads_service_account`, the `client_email` of the key;
-   no row while the platform has no key). Without this step Google answers
-   403 for every order.
-3. In Google Ads: Goals → Conversions → open the store's purchase action (the
-   one with source Website, the one the tag feeds) and copy its ID.
-4. In the store's admin, on the tenant's Marketing tab, paste the account's
-   customer ID (10 digits, no dashes), the manager's customer ID when the
-   account is reached through one, and the conversion action ID, beside the
-   Google Ads conversion ID and labels.
+2. The store, in Google Ads: Admin → Access and security → add the service
+   account's email as a user of its account. The store finds the email in its
+   own admin, on the tenant's Marketing tab (read-only,
+   `display_google_ads_service_account`, the `client_email` of the key; no row
+   while the platform has no key). Without this step Google answers 403 for
+   every order.
+3. The store sends the platform team its customer ID (10 digits, no dashes),
+   the manager's customer ID when the account is reached through one, and the
+   ID of its purchase action (Goals → Conversions → the one with source
+   Website, the one the tag feeds).
+4. **Platform staff** check that the account belongs to the store, then set
+   the three ids on the tenant's Marketing tab, beside the Google Ads
+   conversion ID and labels. A store role cannot set them: they choose which
+   Google Ads account receives the store's purchases through the platform's
+   one service account (`tenant.role_scopes`). The store sees them read-only,
+   so it can tell whether its account is connected.
 5. Switch `GOOGLE_ADS_SERVER_PURCHASES_ENABLED` on in the store's settings.
 
 The browser tag is independent of all of it. During the 14-day trial the

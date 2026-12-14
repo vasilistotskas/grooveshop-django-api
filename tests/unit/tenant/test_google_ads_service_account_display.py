@@ -100,7 +100,10 @@ class TestTheTenantAdminShowsIt:
 
         assert COLUMN in self._marketing_fields(request, tenant)
         assert COLUMN in self._admin().get_readonly_fields(request, tenant)
-        assert set(IDS).isdisjoint(
+        # The ids are read-only for the store and still on its page: it sees
+        # whether reporting is configured.
+        assert set(IDS) <= set(self._marketing_fields(request, tenant))
+        assert set(IDS) <= set(
             self._admin().get_readonly_fields(request, tenant)
         )
 

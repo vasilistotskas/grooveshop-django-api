@@ -4,7 +4,7 @@ audience: owner
 feature: null
 el:
   title: Οι πληρωμένες παραγγελίες στέλνονται και από τον διακομιστή στο Google Ads
-  body: Προσθέστε τα αναγνωριστικά Google Ads (Marketing), προσθέστε το email που εμφανίζεται εκεί ως χρήστη στο Google Ads και ενεργοποιήστε τη ρύθμιση GOOGLE_ADS_SERVER_PURCHASES_ENABLED. Αναφέρονται μόνο οι αγορές όσων αποδέχτηκαν τα cookies διαφήμισης.
+  body: Ζητήστε από την ομάδα της πλατφόρμας να συνδέσει το Google Ads σας, προσθέστε εκεί ως χρήστη το email της καρτέλας Marketing και ενεργοποιήστε τη ρύθμιση GOOGLE_ADS_SERVER_PURCHASES_ENABLED. Αναφέρονται μόνο οι αγορές όσων αποδέχτηκαν τα cookies διαφήμισης.
 en:
   title: Paid orders are also reported to Google Ads from the server
-  body: Add your Google Ads IDs in your Marketing settings, add the email shown there as a user in Google Ads, and switch on the GOOGLE_ADS_SERVER_PURCHASES_ENABLED setting. Only purchases by shoppers who accepted advertising cookies are reported.
+  body: Ask the platform team to connect your Google Ads account, add the email in your Marketing settings as a user there, and switch on GOOGLE_ADS_SERVER_PURCHASES_ENABLED. Only purchases by shoppers who accepted advertising cookies are reported.

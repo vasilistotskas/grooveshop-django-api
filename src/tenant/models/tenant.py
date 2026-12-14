@@ -672,6 +672,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
     # ingests the order. Not secrets: the account and conversion action ids
     # are in the Google Ads UI and in its URLs. The one credential, the
     # platform's service account, is ``GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON``.
+    # Set by platform staff only (``tenant.role_scopes``).
     google_ads_customer_id = models.CharField(
         _("Google Ads Customer ID"),
         max_length=GOOGLE_ADS_CUSTOMER_ID_LENGTH,

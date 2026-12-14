@@ -4,7 +4,7 @@ audience: owner
 feature: null
 el:
   title: Οι πληρωμένες παραγγελίες στέλνονται και από τον διακομιστή στο Google Analytics
-  body: Προσθέστε το μυστικό API Measurement Protocol δίπλα στο αναγνωριστικό Google Analytics (Marketing) και ενεργοποιήστε τη ρύθμιση GA4_MEASUREMENT_PROTOCOL_ENABLED. Κάθε πληρωμένη παραγγελία αναφέρεται και από τον διακομιστή, μόνο για όσους αποδέχτηκαν τα cookies αναλυτικών. Όπως ορίζει η Google, τα έσοδα στο Google Analytics εμφανίζονται χωρίς ΦΠΑ και μετά τις εκπτώσεις, ενώ ο ΦΠΑ και τα μεταφορικά αναφέρονται χωριστά.
+  body: Προσθέστε το μυστικό API Measurement Protocol στο Marketing και ενεργοποιήστε το GA4_MEASUREMENT_PROTOCOL_ENABLED. Κάθε πληρωμένη παραγγελία αναφέρεται και από τον διακομιστή, μόνο με συναίνεση σε cookies αναλυτικών, έσοδα χωρίς ΦΠΑ και μετά τις εκπτώσεις, όπως ορίζει η Google.
 en:
   title: Paid orders are also reported to Google Analytics from the server
-  body: Add your Measurement Protocol API secret next to the Google Analytics ID in your Marketing settings and switch on the GA4_MEASUREMENT_PROTOCOL_ENABLED setting. Each paid order is then also reported from the server, only for shoppers who accepted analytics cookies. As Google defines it, revenue in Google Analytics is shown without VAT and after discounts, with VAT and shipping reported separately.
+  body: Add your Measurement Protocol API secret in Marketing and switch on GA4_MEASUREMENT_PROTOCOL_ENABLED. Each paid order is also reported from the server, only for shoppers who accepted analytics cookies, with revenue without VAT and after discounts, as Google defines it.

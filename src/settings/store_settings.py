@@ -840,6 +840,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_XP_PER_LEVEL",
         "type": "int",
         "value": 1000,
+        "validator": (
+            "loyalty.setting_validators.validate_xp_per_level_setting"
+        ),
     },
     {
         "name": "LOYALTY_NEW_CUSTOMER_BONUS_ENABLED",
@@ -855,11 +858,17 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_REDEMPTION_RATIO_EUR",
         "type": "decimal",
         "value": 100.0,
+        "validator": (
+            "loyalty.setting_validators.validate_redemption_ratio_setting"
+        ),
     },
     {
         "name": "LOYALTY_REDEMPTION_RATIO_USD",
         "type": "decimal",
         "value": 100.0,
+        "validator": (
+            "loyalty.setting_validators.validate_redemption_ratio_setting"
+        ),
     },
     {
         "name": "LOYALTY_PRICE_BASIS",

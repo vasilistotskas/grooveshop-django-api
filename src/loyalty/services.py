@@ -735,8 +735,6 @@ class LoyaltyService:
         Formula: 1 + floor(total_xp / XP_PER_LEVEL)
         """
         xp_per_level = store_setting("LOYALTY_XP_PER_LEVEL")
-        if xp_per_level <= 0:
-            return 1
         return 1 + (user.total_xp // xp_per_level)
 
     @classmethod
@@ -755,8 +753,6 @@ class LoyaltyService:
         points_to_next_tier = None
         if next_tier is not None:
             xp_per_level = store_setting("LOYALTY_XP_PER_LEVEL")
-            if xp_per_level <= 0:
-                xp_per_level = 1000
             xp_needed_for_next_tier = (
                 next_tier.required_level - 1
             ) * xp_per_level

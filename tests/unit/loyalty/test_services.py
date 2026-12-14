@@ -1,6 +1,6 @@
 """Unit tests for LoyaltyService edge cases.
 
-Tests cover: disabled system, zero coefficient, zero XP_PER_LEVEL,
+Tests cover: disabled system, zero coefficient,
 empty transactions, balance clamping on reversal, over-redemption rejection,
 invalid currency, and negative points_amount.
 
@@ -239,35 +239,7 @@ class TestZeroCoefficient:
 
 
 # ===========================================================================
-# 3. Zero XP_PER_LEVEL — setting is 0 or negative
-# Validates: Requirement 8.2 (safe default)
-# ===========================================================================
-
-
-class TestZeroXPPerLevel:
-    """When XP_PER_LEVEL is 0 or negative, get_user_level returns 1."""
-
-    def test_zero_xp_per_level_returns_level_one(self):
-        user = MagicMock()
-        user.total_xp = 5000
-
-        with patch("extra_settings.models.Setting.get", return_value=0):
-            level = LoyaltyService.get_user_level(user)
-
-        assert level == 1
-
-    def test_negative_xp_per_level_returns_level_one(self):
-        user = MagicMock()
-        user.total_xp = 5000
-
-        with patch("extra_settings.models.Setting.get", return_value=-100):
-            level = LoyaltyService.get_user_level(user)
-
-        assert level == 1
-
-
-# ===========================================================================
-# 4. Empty transactions — user with no transactions
+# 3. Empty transactions — user with no transactions
 # Validates: Requirement 5.2
 # ===========================================================================
 

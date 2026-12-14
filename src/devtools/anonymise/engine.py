@@ -20,6 +20,7 @@ does again, so a caller cannot skip the command's check).
 
 from __future__ import annotations
 
+import copy
 import logging
 import os
 from collections import Counter
@@ -32,6 +33,7 @@ from django.db.models import Model, ProtectedError, Q
 from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
 
+from core.utils.json_paths import drop_paths
 from devtools.anonymise import credentials, fakes, redaction, rules, scan
 from devtools.anonymise.guard import require_staging
 from devtools.anonymise.rules import F, Kind
@@ -387,8 +389,12 @@ def _scrub_rows(
                     str(values[name]), linked, known
                 )
             else:
+                document = values[name]
+                if isinstance(spec, F) and spec.drop:
+                    document = copy.deepcopy(document)
+                    drop_paths(document, spec.drop)
                 new_values[name] = redaction.redact_json(
-                    values[name], linked, known
+                    document, linked, known
                 )
         if new_values == values:
             continue

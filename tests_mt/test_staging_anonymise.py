@@ -368,6 +368,45 @@ def _snapshot(tenant) -> tuple[list[tuple], list[tuple]]:
     return users, orders
 
 
+def test_the_ids_ad_platforms_know_a_visitor_by_are_removed(seeded, staging):
+    """Nothing in a click or client id says whose it is, so no fake stands
+    for it: the restored order must not carry it at all."""
+    tenant, _ = seeded
+    consent = {"ad_user_data": True, "ad_personalization": False}
+    with tenant_context(tenant):
+        order = Order.objects.get(user__isnull=False)
+        Order.objects.filter(pk=order.pk).update(
+            metadata={
+                "google_ads": {
+                    "gclid": "Cj0-production-gclid",
+                    "gbraid": "0AAAAA-production-gbraid",
+                    "wbraid": "CjkKCQ-production-wbraid",
+                    **consent,
+                },
+                "ga4": {"client_id": "987654321.1700000000", **consent},
+                "meta": {
+                    "fbp": "fb.1.1700000000.productionfbp",
+                    "fbc": "fb.1.1700000000.productionfbc",
+                    "consent": {"ads": True},
+                    "event_ids": {"purchase": "evt-purchase"},
+                },
+                "promotions": [{"code": "WELCOME"}],
+            }
+        )
+
+    call_command("staging_anonymise")
+
+    with tenant_context(tenant):
+        order.refresh_from_db()
+    assert order.metadata == {
+        "meta": {
+            "consent": {"ads": True},
+            "event_ids": {"purchase": "evt-purchase"},
+        },
+        "promotions": [{"code": "WELCOME"}],
+    }
+
+
 def test_bearer_credentials_valid_on_production_are_replaced(seeded, staging):
     """A copied gift-card code, personal coupon or guest order or cart UUID
     would still work against PRODUCTION; the public coupon is marketing."""

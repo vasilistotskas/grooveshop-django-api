@@ -8,10 +8,10 @@ slow Google endpoint never blocks a request thread. What is sent and why is
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Any
 
 from core import store_settings
+from ga4_mp.figures import PARAM_VALUE_MAX_LENGTH, purchase_figures
 from ga4_mp.models import Ga4MpEventLog
 from order.checkout.ga4_context import Ga4Context
 from order.models.order import Order
@@ -27,9 +27,19 @@ ENABLED_SETTING = "GA4_MEASUREMENT_PROTOCOL_ENABLED"
 #: parameter does not count toward the session's engagement.
 ENGAGEMENT_TIME_MSEC = 100
 
-#: Google: "Parameter values must be 100 characters or fewer" (standard
-#: property). The only free text in a purchase is an item's name.
-PARAM_VALUE_MAX_LENGTH = 100
+#: Re-exported from ``ga4_mp.figures`` for callers inspecting the limit.
+__all__ = [
+    "CONSENT_DENIED",
+    "CONSENT_GRANTED",
+    "ENABLED_SETTING",
+    "ENGAGEMENT_TIME_MSEC",
+    "PARAM_VALUE_MAX_LENGTH",
+    "build_purchase_payload",
+    "event_log_of",
+    "ga4_context",
+    "is_ga4_mp_enabled",
+    "loggable_payload",
+]
 
 #: The ``consent`` values Google takes (``ad_user_data`` and
 #: ``ad_personalization``).
@@ -68,43 +78,27 @@ def ga4_context(order: Order) -> Ga4Context | None:
     return (order.metadata or {}).get("ga4") or None
 
 
-def _amount(value: Any) -> float:
-    return float(value.amount if value is not None else Decimal(0))
-
-
 def build_purchase_payload(
     order: Order, context: Ga4Context, *, purchased_at_micros: int
 ) -> dict[str, Any]:
     """The request body of the order's ``purchase``.
 
-    ``transaction_id``, ``currency``, ``value``, ``tax`` and ``shipping``
-    are what the storefront's own tag reports on the success page
-    (``useCheckoutSuccess``), so Google deduplicates the two on
-    ``transaction_id`` and the figures agree. ``value`` is what Google's
-    ``purchase`` reference asks for: the sum of ``price * quantity`` of the
-    items, without shipping or tax added (``Order.total_price_items``);
-    shipping and the VAT travel in their own parameters. Items are the
-    order's lines at the price they were sold at.
+    ``currency``, ``value``, ``tax``, ``shipping`` and ``items`` come from
+    ``ga4_mp.figures.purchase_figures`` — the same figures the order detail
+    API returns as ``analyticsPurchase`` for the storefront's tag, so Google
+    deduplicates the two on ``transaction_id`` and the figures agree. Item
+    prices are net of VAT and after each line's snapshotted discount, with
+    unit ``discount`` present when above zero; ``value`` is the sum of
+    ``price * quantity`` across the items (excluding shipping and tax).
 
     ``session_id`` is sent only when the tag had one: the server never makes
     one up. ``timestamp_micros`` is the moment of the purchase
     (``ga4_mp.tasks.schedule_purchase``).
     """
+    figures = purchase_figures(order)
     params: dict[str, Any] = {
         "transaction_id": str(order.pk),
-        "currency": order.total_price_items.currency.code.upper(),
-        "value": _amount(order.total_price_items),
-        "tax": _amount(order.vat_total),
-        "shipping": _amount(order.shipping_price),
-        "items": [
-            {
-                "item_id": str(item.product_id),
-                "item_name": item.product_name[:PARAM_VALUE_MAX_LENGTH],
-                "price": _amount(item.price),
-                "quantity": item.quantity,
-            }
-            for item in order.items.all()
-        ],
+        **figures,
         "engagement_time_msec": ENGAGEMENT_TIME_MSEC,
     }
     if "session_id" in context:

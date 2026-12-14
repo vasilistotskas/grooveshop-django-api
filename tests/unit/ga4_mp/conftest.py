@@ -73,6 +73,7 @@ def ga4_order(*, metadata=None):
         product=ProductFactory(),
         price=Money("22.70", "EUR"),
         quantity=2,
+        vat_rate=Decimal("24.0"),
         product_name="Extra virgin olive oil",
     )
     OrderVatLine.objects.create(

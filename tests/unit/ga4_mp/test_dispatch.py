@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 import pytest
 import requests
 from django.conf import settings
+from djmoney.money import Money
 
 from core.retry import TRANSIENT_DB_ERRORS
 from ga4_mp.exceptions import Ga4MpTransientError
@@ -306,3 +307,18 @@ class TestAnAnswerEndsTheTask:
         assert row.status == Ga4MpEventStatus.FAILED
         assert API_SECRET not in row.error_message
         assert settings.GA4_MP_ENDPOINT
+
+    def test_broken_discount_snapshots_end_failed_without_a_retry(
+        self, ga4_store, post
+    ):
+        order = ga4_order()
+        order.discount_amount = Money("10.00", "EUR")
+        order.save(update_fields=["discount_amount"])
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        row = Ga4MpEventLog.objects.get(order=order)
+        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.http_status is None
+        assert "discount snapshots" in row.error_message

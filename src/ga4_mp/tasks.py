@@ -94,9 +94,20 @@ def _send_once(
         _skip(log, Ga4MpSkipReason.TOO_OLD)
         return
 
-    payload = build_purchase_payload(
-        order, context, purchased_at_micros=purchased_at_micros
-    )
+    try:
+        payload = build_purchase_payload(
+            order, context, purchased_at_micros=purchased_at_micros
+        )
+    except ValueError as exc:
+        log.status = Ga4MpEventStatus.FAILED
+        log.error_message = str(exc)
+        log.save(update_fields=["status", "error_message", "updated_at"])
+        logger.error(
+            "ga4_mp: purchase of order %s has unusable figures: %s",
+            order.pk,
+            exc,
+        )
+        return
     log.payload = loggable_payload(payload)
     try:
         http_status = client.send(payload)

@@ -25,17 +25,19 @@ pytestmark = pytest.mark.django_db
 
 
 def _expected_body(order, paid_at, *, session_id=SESSION_ID):
+    # Two units at 22.70 gross (24% VAT): line net 36.61, unit net 18.31,
+    # value = 18.31 * 2 = 36.62.
     params = {
         "transaction_id": str(order.pk),
         "currency": "EUR",
-        "value": 45.4,
+        "value": 36.62,
         "tax": 9.66,
         "shipping": 4.5,
         "items": [
             {
                 "item_id": str(order.items.get().product_id),
                 "item_name": "Extra virgin olive oil",
-                "price": 22.7,
+                "price": 18.31,
                 "quantity": 2,
             }
         ],

@@ -96,7 +96,7 @@ class RegionAdmin(PublicReferenceDataDeletionMixin, BaseTranslatableAdmin):
     fieldsets = (
         (
             _("Region Information"),
-            {"fields": ("alpha", "name", "country")},
+            {"fields": ("alpha", "name", "country", "postcode_prefixes")},
         ),
         (
             _("Organization"),

@@ -468,6 +468,35 @@ class TestPublicSchemaWrites:
         everywhere.assert_called_once_with("regions_countries")
         mark.assert_not_called()
 
+    @pytest.mark.parametrize(
+        ("label", "surface", "marker", "other"),
+        [
+            (
+                "region.Region",
+                "regions_countries",
+                "_mark_stale_everywhere",
+                "_mark_stale",
+            ),
+            (
+                "shipping.ShippingZoneRegion",
+                "shipping",
+                "_mark_stale",
+                "_mark_stale_everywhere",
+            ),
+        ],
+    )
+    def test_an_unsignalled_write_marks_what_a_save_would(
+        self, settings, label, surface, marker, other
+    ):
+        settings.DISABLE_CACHE = False
+        with (
+            mock.patch.object(invalidation, marker) as mark,
+            mock.patch.object(invalidation, other) as not_mark,
+        ):
+            invalidation.mark_model_stale(apps.get_model(label))
+        assert mock.call(surface) in mark.call_args_list
+        not_mark.assert_not_called()
+
     def test_only_models_of_shared_apps_alone_are_shared(self):
         assert invalidation._is_shared(apps.get_model("region.Region"))
         assert invalidation._is_shared(apps.get_model("country.Country"))

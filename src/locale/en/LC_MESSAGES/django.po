@@ -11691,6 +11691,12 @@ msgstr "Postal code of the locker"
 msgid "Postal/ZIP code. Must match the country's ``postal_code_pattern``; stored normalised (trimmed, upper-case, single spaces). Required for a home delivery; a pickup-point order takes the point's postcode instead."
 msgstr "Postal/ZIP code. Must match the country's ``postal_code_pattern``; stored normalised (trimmed, upper-case, single spaces). Required for a home delivery; a pickup-point order takes the point's postcode instead."
 
+msgid "Postcode prefixes"
+msgstr "Postcode prefixes"
+
+msgid "Postcode starts this region covers. A postcode that matches entries of two regions is ambiguous and is not filled automatically."
+msgstr "Postcode starts this region covers. A postcode that matches entries of two regions is ambiguous and is not filled automatically."
+
 msgid "Posts"
 msgstr "Posts"
 

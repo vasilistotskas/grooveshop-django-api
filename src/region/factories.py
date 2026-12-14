@@ -94,6 +94,7 @@ class RegionFactory(CustomDjangoModelFactory):
                     region = Region.objects.create(
                         alpha=region_data["alpha"],
                         country=country,
+                        **region_data.get("fields", {}),
                     )
 
                     for trans_lang in available_languages:

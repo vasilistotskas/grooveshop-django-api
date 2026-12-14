@@ -178,3 +178,48 @@ address it cannot place (prod order #316: street "1", street number
   found from the models' own reverse relations, hidden ones included, so
   a new model with a foreign key to `Country` is covered without a list
   to update.
+
+### Greek regions (ISO 3166-2:GR) and postcode prefixes
+
+Greece has 14 regions, coded as ISO 3166-2:GR: the 13 administrative regions
+`GR-A` to `GR-M` and Mount Athos, `GR-69`. Their codes, el/en names, sort order
+and postcode prefixes are one list, `src/region/data/greece.py`, which the data
+migration, `seed_data.py` and the demo accounts read.
+
+- **`Region.postcode_prefixes`** holds the postcode starts a region covers. It
+  is read-only in the region API (`postcodePrefixes`) and editable in the
+  platform admin. Only Greece's regions have any.
+- **The match rule** (`region_for_postcode`): strip the spaces, require five
+  digits, take the longest entry they start with. A two-digit entry covers
+  every postcode starting with it; an exact five-digit entry beats it
+  (`63086` and `63087`, Mount Athos, inside Central Macedonia's `63`).
+- **Ambiguity**: a postcode serving villages of two regions is listed under
+  both, so it matches twice and names no region: nothing is filled in and the
+  shopper chooses. These are `25004`, `27061`, `33056`, `35010`, `43150`,
+  `44200` and `47040`. A postcode no entry covers names no region either.
+- **Sources**, checked against each other with no mismatch: ISO 3166-2:GR
+  (Wikipedia, Debian iso-codes, CLDR); Eurostat GISCO postal code points 2020,
+  2024 and 2025; the Hellenic Post (ELTA) branch list; el.wikipedia's postcode
+  list. © European Union - GISCO, 2024, postal code point dataset, Licence
+  CC-BY-SA 4.0.
+
+**The migration (`region` `0014_iso_greek_regions`)** replaced the twelve
+non-ISO rows of `0009` (`GR-4` to `GR-17`) in one release. It runs in the public
+schema and repoints, in every schema, each column a foreign key names on
+`region_region` (read from `pg_constraint`, so a table added later is found),
+plus zone history, then deletes the old rows. «Αιγαίο» (`GR-12`)
+merged two regions: an order takes the region of its postcode, and the
+migration raises, listing schema, table and row id, when one names no single
+region. A saved address or an account (a profile hint) whose postcode names none
+loses its region instead, counted and logged at WARNING, so it never blocks a
+deploy. A zone holding it holds North and South Aegean instead; its history row
+keeps the original link-row id on both. A zone holding Central Macedonia also
+gains Mount Athos (`GR-69`), whose postcodes were Central Macedonia's until now.
+
+The migration reads its own frozen copy of the data
+(`src/region/migrations/_iso_greek_regions_data.py`: codes, names, the
+old-to-new mapping, postcode prefixes and the match rule), never
+`region.data.greece`. Editing `region.data.greece` changes what the app and
+`seed_data.py` use, and the databases that have not run `0014` yet still get
+the frozen copy; no database row changes either way. A later change to the
+list needs a data migration of its own, with its own copy of what it needs.

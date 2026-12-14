@@ -11699,6 +11699,12 @@ msgstr "Ταχ. κώδικας του locker"
 msgid "Postal/ZIP code. Must match the country's ``postal_code_pattern``; stored normalised (trimmed, upper-case, single spaces). Required for a home delivery; a pickup-point order takes the point's postcode instead."
 msgstr "Ταχυδρομικός κώδικας. Πρέπει να ταιριάζει με το ``postal_code_pattern`` της χώρας· αποθηκεύεται κανονικοποιημένος (χωρίς κενά στα άκρα, κεφαλαία, μονά κενά). Απαιτείται για παράδοση στο σπίτι· μια παραγγελία σε σημείο παραλαβής παίρνει αντί γι' αυτόν τον ταχυδρομικό κώδικα του σημείου."
 
+msgid "Postcode prefixes"
+msgstr "Αρχές ταχυδρομικών κωδικών"
+
+msgid "Postcode starts this region covers. A postcode that matches entries of two regions is ambiguous and is not filled automatically."
+msgstr "Οι αρχές των ταχυδρομικών κωδικών που καλύπτει αυτή η περιφέρεια. Ένας ταχυδρομικός κώδικας που ταιριάζει σε καταχωρίσεις δύο περιφερειών είναι διφορούμενος και δεν συμπληρώνεται αυτόματα."
+
 msgid "Posts"
 msgstr "Άρθρα"
 

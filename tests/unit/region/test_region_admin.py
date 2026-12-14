@@ -2,7 +2,9 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.admin.sites import AdminSite
+from django.contrib.admin.utils import flatten_fieldsets
 from django.contrib.auth import get_user_model
+from django.http import QueryDict
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import formats, timezone
 from django.utils.translation import gettext
@@ -225,6 +227,20 @@ class TestRegionAdmin(TestCase):
         self.assertTrue(self.admin.list_filter_submit)
         self.assertTrue(self.admin.list_filter_sheet)
         self.assertEqual(self.admin.list_per_page, 50)
+
+    def test_postcode_prefixes_are_edited_one_input_each(self):
+        field = self.admin.formfield_for_dbfield(
+            Region._meta.get_field("postcode_prefixes"), self.request
+        )
+        data = QueryDict(mutable=True)
+        data.setlist("postcode_prefixes", ["54", "63086"])
+
+        value = field.widget.value_from_datadict(data, {}, "postcode_prefixes")
+
+        self.assertEqual(field.clean(value), ["54", "63086"])
+        self.assertIn(
+            "postcode_prefixes", flatten_fieldsets(self.admin.fieldsets)
+        )
 
     def test_list_display(self):
         expected_display = [

@@ -1,87 +1,29 @@
 """The regions ``seed_all`` creates for each country that exists
-(``RegionFactory.custom_seed``), keyed by the country's alpha-2."""
+(``RegionFactory.custom_seed``), keyed by the country's alpha-2.
+``fields`` are further ``Region`` columns of a row."""
 
-COUNTRY_REGIONS_MAPPING = {
+from typing import NotRequired, TypedDict
+
+from region.data.greece import GREEK_REGIONS
+
+
+class RegionSeed(TypedDict):
+    alpha: str
+    names: dict[str, str]
+    fields: NotRequired[dict[str, int | list[str]]]
+
+
+COUNTRY_REGIONS_MAPPING: dict[str, list[RegionSeed]] = {
     "GR": [
         {
-            "alpha": "EMT",
-            "names": {
-                "el": "Ανατολική Μακεδονία και Θράκη",
-                "en": "East Macedonia and Thrace",
+            "alpha": region.code,
+            "names": {"el": region.el, "en": region.en},
+            "fields": {
+                "sort_order": region.sort_order,
+                "postcode_prefixes": list(region.postcode_prefixes),
             },
-        },
-        {
-            "alpha": "CMA",
-            "names": {
-                "el": "Κεντρική Μακεδονία",
-                "en": "Central Macedonia",
-            },
-        },
-        {
-            "alpha": "WMA",
-            "names": {
-                "el": "Δυτική Μακεδονία",
-                "en": "West Macedonia",
-            },
-        },
-        {
-            "alpha": "EPI",
-            "names": {"el": "Ήπειρος", "en": "Epirus"},
-        },
-        {
-            "alpha": "THS",
-            "names": {"el": "Θεσσαλία", "en": "Thessaly"},
-        },
-        {
-            "alpha": "ION",
-            "names": {
-                "el": "Ιόνια Νησιά",
-                "en": "Ionian Islands",
-            },
-        },
-        {
-            "alpha": "WGR",
-            "names": {
-                "el": "Δυτική Ελλάδα",
-                "en": "West Greece",
-            },
-        },
-        {
-            "alpha": "CGR",
-            "names": {
-                "el": "Στερεά Ελλάδα",
-                "en": "Central Greece",
-            },
-        },
-        {
-            "alpha": "ATT",
-            "names": {"el": "Αττική", "en": "Attica"},
-        },
-        {
-            "alpha": "PEL",
-            "names": {
-                "el": "Πελοπόννησος",
-                "en": "Peloponnese",
-            },
-        },
-        {
-            "alpha": "NAE",
-            "names": {
-                "el": "Βόρειο Αιγαίο",
-                "en": "North Aegean",
-            },
-        },
-        {
-            "alpha": "SAE",
-            "names": {
-                "el": "Νότιο Αιγαίο",
-                "en": "South Aegean",
-            },
-        },
-        {
-            "alpha": "CRT",
-            "names": {"el": "Κρήτη", "en": "Crete"},
-        },
+        }
+        for region in GREEK_REGIONS
     ],
     "GB": [
         {

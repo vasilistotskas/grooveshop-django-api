@@ -45,6 +45,24 @@ class RegionViewSetTestCase(APITestCase):
         self.assertEqual(response.data["results"], serializer.data)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+    def test_postcode_prefixes_are_read_only(self):
+        self.region.postcode_prefixes = ["54", "63086"]
+        self.region.save()
+        url = self.get_region_detail_url(self.region.pk)
+
+        written = self.client.patch(
+            url, data={"postcodePrefixes": ["99"]}, format="json"
+        )
+        read = self.client.get(url)
+        listed = self.client.get(self.get_region_list_url())
+
+        self.assertEqual(written.status_code, status.HTTP_200_OK)
+        self.assertEqual(read.json()["postcodePrefixes"], ["54", "63086"])
+        self.assertEqual(
+            [row["postcodePrefixes"] for row in listed.json()["results"]],
+            [["54", "63086"]],
+        )
+
     def test_create_valid(self):
         payload = {
             "alpha": "GRD",

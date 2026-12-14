@@ -168,7 +168,7 @@ surfaces both declare, in `invalidated_by`:
 
 A write no signal reports marks what a save would, through
 `core.cache.invalidation.mark_model_stale(model)` (every surface that
-declares the model):
+declares the model, in every schema for a shared row such as `Region`):
 
 - a region set changes through `bulk_create`, so
   `shipping.signals.zone_regions_changed` marks it on `m2m_changed`;
@@ -183,6 +183,23 @@ that declare `ShippingProvider`.
 
 Django's response cache keys on the full URL, so `?shippable=` and
 `regionId` are in its key.
+
+### The Greek regions migration (`region` `0014`)
+
+`0014_iso_greek_regions` replaced the twelve non-ISO Greek regions with the
+fourteen ISO 3166-2:GR ones ([§3.3](creation-address.md)). A zone's «Αιγαίο»
+(`GR-12`) row becomes two, North Aegean (`GR-K`) and South Aegean (`GR-L`),
+because the zone had no postcode to choose between them. A Central Macedonia
+(`GR-17`, now `GR-B`) row also gains Mount Athos (`GR-69`): the old list had no
+Athos, so its postcodes were Central Macedonia's and the zone reached them. Two
+consequences:
+
+- A checkout form open during the deploy minute may send an old region code
+  once. It is refused as an unknown region (`region_invalid`), and a reload
+  fixes it.
+- A zone's history keeps one record per change, so the split row's history
+  entries both keep the original link-row `id` (and `history_id`); nothing
+  makes that column unique there.
 
 ### Release history
 

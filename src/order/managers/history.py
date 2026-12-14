@@ -9,6 +9,7 @@ from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
+from order.enum.status import OrderStatus
 
 
 class OrderHistoryQuerySet(TranslatableOptimizedQuerySet):
@@ -29,6 +30,14 @@ class OrderHistoryQuerySet(TranslatableOptimizedQuerySet):
 
     def status_changes(self) -> Self:
         return self.filter(change_type="STATUS")
+
+    def deliveries(self) -> Self:
+        """The moves of an order to DELIVERED. ``Order`` has no delivery
+        column, so this is when it was delivered; an order created already
+        delivered has no such row."""
+        return self.status_changes().filter(
+            new_value__status=OrderStatus.DELIVERED
+        )
 
     def payment_changes(self) -> Self:
         return self.filter(change_type="PAYMENT")

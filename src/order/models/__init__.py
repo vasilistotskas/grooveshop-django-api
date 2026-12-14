@@ -16,6 +16,7 @@ from .stock_log import StockLog
 from .stock_reservation import StockReservation
 from .vat_line import OrderVatLine
 from .viva_webhook_event import VivaWebhookEvent
+from .withdrawal import OrderWithdrawal, OrderWithdrawalItem
 
 __all__ = [
     "ChargebackDecision",
@@ -31,6 +32,8 @@ __all__ = [
     "OrderItemHistory",
     "OrderLegalAcceptance",
     "OrderVatLine",
+    "OrderWithdrawal",
+    "OrderWithdrawalItem",
     "PaymentTransaction",
     "PendingPaymentFee",
     "RefundAttempt",

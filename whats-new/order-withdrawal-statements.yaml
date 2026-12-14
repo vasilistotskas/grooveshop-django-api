@@ -1,0 +1,10 @@
+kind: new
+area: sales
+audience: staff
+feature: null
+el:
+  title: Δηλώσεις υπαναχώρησης από παραγγελίες
+  body: Οι πελάτες μπορούν να στείλουν δήλωση υπαναχώρησης. Λαμβάνετε email και τη βρίσκετε στις Πωλήσεις, Υπαναχωρήσεις, και στην παραγγελία. Την αποδέχεστε ή την απορρίπτετε. Η αποδοχή δεν επιστρέφει χρήματα.
+en:
+  title: Customers can now withdraw from an order
+  body: A customer can send a withdrawal statement. You get an email and find it under Sales, Withdrawals, and on the order. You accept or reject it. Accepting pays nothing back.

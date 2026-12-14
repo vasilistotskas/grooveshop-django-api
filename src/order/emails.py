@@ -49,6 +49,7 @@ from django.utils.translation import gettext_noop
 from djmoney.money import Money
 
 from core.store_settings import store_setting
+from core.utils.i18n import get_order_language
 from core.utils.sanitize import resolve_relative_urls
 from core.utils.tenant_urls import (
     get_tenant_base_url,
@@ -65,6 +66,8 @@ from order.models import (
     Invoice,
     Order,
     OrderItem,
+    OrderWithdrawal,
+    OrderWithdrawalItem,
     PaymentTransaction,
     RetailCredit,
 )
@@ -440,6 +443,27 @@ def _new_order_alert(order: Order, env: RenderEnv) -> dict[str, Any]:
         }
 
 
+def _withdrawal_statement(
+    withdrawal: OrderWithdrawal, env: RenderEnv
+) -> dict[str, Any]:
+    """A withdrawal statement as it was sent: what the customer is
+    acknowledged and the store is told."""
+    order = withdrawal.order
+    lines = (
+        vars(withdrawal)["sample_lines"]
+        if _is_sample(order)
+        else withdrawal.items.select_related("order_item")
+    )
+    with _email_language(order, env.language):
+        return {
+            "order_id": order.id,
+            "order": order,
+            "withdrawal": withdrawal,
+            "lines": lines,
+            "submitted_at": withdrawal.submitted_at,
+        }
+
+
 def _dispute_notification(
     dispute: OrderDispute, env: RenderEnv, *, lost: bool
 ) -> dict[str, Any]:
@@ -585,6 +609,22 @@ def _sample_credit(env: RenderEnv) -> Any:
     )
 
 
+def _sample_withdrawal(env: RenderEnv) -> OrderWithdrawal:
+    order = _sample_order(env, status=OrderStatus.DELIVERED)
+    withdrawal = OrderWithdrawal(
+        order=order,
+        full_name=order.customer_full_name,
+        email=env.recipient.address,
+        reason="The colour is not what I expected.",
+        submitted_at=timezone.now(),
+    )
+    vars(withdrawal)["sample_lines"] = [
+        OrderWithdrawalItem(order_item=line, quantity=line.quantity)
+        for line in vars(order)["sample_items"]
+    ]
+    return withdrawal
+
+
 def _sample_dispute(env: RenderEnv) -> OrderDispute:
     return OrderDispute(
         order=_sample_order(env, payment_status=PaymentStatus.COMPLETED),
@@ -623,6 +663,13 @@ def _credit_of(order: Order) -> Any:
     return credit
 
 
+def _withdrawal_of(order: Order) -> OrderWithdrawal:
+    withdrawal = order.withdrawals.order_by("-pk").first()
+    if withdrawal is None:
+        raise NothingToPreview(_("This order has no withdrawal statement."))
+    return withdrawal
+
+
 def _dispute_of(order: Order) -> OrderDispute:
     chargeback = _latest_transaction(order, PaymentTransactionKind.CHARGEBACK)
     if chargeback is None:
@@ -653,6 +700,8 @@ _PREVIEW_OBJECTS: dict[str, Callable[[Order], Any]] = {
     "order.credit_issued": _credit_of,
     "team.dispute_opened": _dispute_of,
     "team.dispute_lost": _dispute_of,
+    "order.withdrawal_received": _withdrawal_of,
+    "team.withdrawal_received": _withdrawal_of,
 }
 
 
@@ -923,6 +972,34 @@ _customer_email(
     gates=(_mydata,),
 )
 
+_customer_email(
+    "order.withdrawal_received",
+    title=_("Withdrawal received"),
+    description=_(
+        "The acknowledgement the law requires of a customer's withdrawal "
+        "from an order: what they withdrew from and when."
+    ),
+    templates="withdrawal_received",
+    subject=gettext_noop("We received your withdrawal - Order #{order_id}"),
+    build_context=_withdrawal_statement,
+    sample=_sample_withdrawal,
+    list_id="order_withdrawal",
+    recipients=lambda withdrawal: [
+        Recipient(
+            address=withdrawal.email,
+            language=get_order_language(withdrawal.order),
+        )
+    ],
+)
+_staff_email(
+    "team.withdrawal_received",
+    title=_("Withdrawal statement"),
+    description=_("Tells the store's staff that a customer withdrew."),
+    templates="withdrawal_alert",
+    subject=gettext_noop("Withdrawal statement - Order #{order_id}"),
+    build_context=_withdrawal_statement,
+    sample=_sample_withdrawal,
+)
 _staff_email(
     "team.new_order",
     title=_("New order alert"),

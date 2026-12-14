@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -52,6 +53,7 @@ from order.models.attribution import OrderAttribution
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.models.stock_log import StockLog
+from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from promotion.factories.promotion import PromotionFactory
@@ -78,6 +80,7 @@ from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.models.parcel_event import BoxNowParcelEvent
 from tests.utils.orders import courier_cash_order
 from tests.utils.stripe_refunds import FakeStripeRefunds
+from tests.utils.withdrawals import withdrawal_order
 from user.factories.account import UserAccountFactory
 from user.models.data_export import UserDataExport
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
@@ -948,3 +951,41 @@ def test_an_order_erased_the_old_way_is_finished_by_the_next_sweep(subject):
     assert done.metadata["kept"] is True
     assert done.metadata["meta"] == {"fbp": "fb.1.2.3"}
     assert erase_late_carrier_data()["earlier_erasures_finished"] == 0
+
+
+def test_a_withdrawal_statement_keeps_nothing_of_the_subject(subject):
+    """The statement's name, email and reason go, and so does every copy
+    staff made of them in a rejection note: also the email the order had
+    when the statement was sent, and a reason that holds the name."""
+    order = withdrawal_order(
+        1,
+        user=subject,
+        first_name="Alice",
+        last_name="Example",
+        email="alice.first@example.gr",
+    )
+    reason = "Alice Example requires treatment at Clinic Delta"
+    statement = WithdrawalService.submit(
+        order,
+        key=uuid4(),
+        full_name="Alice Example",
+        lines=[(order.items.get().pk, 1)],
+        reason=reason,
+    )
+    Order.objects.filter(pk=order.pk).update(email="alice.later@example.gr")
+    WithdrawalService.reject(
+        statement,
+        f"{reason} (customer statement), sent from alice.first@example.gr",
+    )
+
+    anonymise_and_delete_user(subject)
+
+    statement.refresh_from_db()
+    kept = (
+        statement.full_name,
+        statement.email,
+        statement.reason,
+        statement.staff_note,
+    )
+    for value in ("Alice", "Clinic Delta", "alice.first", "alice.later"):
+        assert not any(value in text for text in kept), value

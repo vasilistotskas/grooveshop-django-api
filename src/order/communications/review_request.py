@@ -24,7 +24,6 @@ from django.utils import timezone
 
 from core.store_settings import store_setting
 from order.emails import REVIEW_INVITING_STATUSES
-from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
 from order.models.order import Order
 
@@ -67,10 +66,8 @@ def awaiting_review_request(
     """Orders still delivered (or completed), not reminded yet, whose
     delivery fell in *window*."""
     after, until = window
-    delivered = OrderHistory.objects.filter(
+    delivered = OrderHistory.objects.deliveries().filter(
         order=OuterRef("pk"),
-        change_type=OrderHistory.OrderHistoryChangeType.STATUS,
-        new_value__status=OrderStatus.DELIVERED,
         created_at__gt=after,
         created_at__lte=until,
     )

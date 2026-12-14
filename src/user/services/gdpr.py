@@ -256,7 +256,9 @@ def compile_user_data(user) -> dict[str, Any]:
     ]
 
     orders = []
-    user_orders = list(_subject_orders(user).prefetch_related("items"))
+    user_orders = list(
+        _subject_orders(user).prefetch_related("items", "withdrawals__items")
+    )
     reported = carrier_data([o.id for o in user_orders])
     for o in user_orders:
         orders.append(

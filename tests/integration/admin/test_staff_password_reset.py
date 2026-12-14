@@ -20,6 +20,7 @@ from django.core.cache import cache
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from redis.exceptions import ConnectionError as RedisConnectionError
+from rest_framework import status
 
 from admin.forms import PlatformAdminAuthenticationForm
 from tenant.models import PlatformStaffToken
@@ -63,7 +64,7 @@ def _set_password(client, link, password=NEW_PASSWORD):
     # Django swaps the token for a session marker on the first visit, so
     # the form is posted to the redirect it answers with.
     response = client.get(link)
-    assert response.status_code == 302
+    assert response.status_code == status.HTTP_302_FOUND
     return client.post(
         response["Location"],
         {"new_password1": password, "new_password2": password},
@@ -85,7 +86,7 @@ class TestTheLoginPageOffersIt:
     def test_the_link_is_on_the_login_page(self):
         response = Client().get(reverse("admin:login"), follow=True)
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert (
             reverse("admin:admin_password_reset") in response.content.decode()
         )
@@ -97,7 +98,7 @@ class TestAsking:
 
         response = _ask(user.email, HTTP_HOST="admin.example.test")
 
-        assert response.status_code == 302
+        assert response.status_code == status.HTTP_302_FOUND
         assert response["Location"] == reverse(
             "admin:admin_password_reset_done"
         )
@@ -173,7 +174,7 @@ class TestRateLimits:
         assert len(mail.outbox) == 2
         # The spent budget is not announced: every answer is the same.
         assert {(r.status_code, r["Location"]) for r in responses} == {
-            (302, reverse("admin:admin_password_reset_done"))
+            (status.HTTP_302_FOUND, reverse("admin:admin_password_reset_done"))
         }
 
     def test_one_caller_is_refused_after_its_budget(self, settings):
@@ -189,7 +190,30 @@ class TestRateLimits:
             for n in range(3)
         ]
 
-        assert statuses == [302, 302, 429]
+        assert statuses == [
+            status.HTTP_302_FOUND,
+            status.HTTP_302_FOUND,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        ]
+
+    def test_an_ipv6_caller_counts_by_its_64(self, settings):
+        settings.STAFF_PASSWORD_RESET = {
+            **settings.STAFF_PASSWORD_RESET,
+            "PER_IP": 2,
+        }
+
+        statuses = [
+            _ask(
+                f"nobody{n}@example.com", REMOTE_ADDR=f"2001:db8:7::{n + 1}"
+            ).status_code
+            for n in range(3)
+        ]
+
+        assert statuses == [
+            status.HTTP_302_FOUND,
+            status.HTTP_302_FOUND,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        ]
 
     def test_another_caller_has_its_own_budget(self, settings):
         settings.STAFF_PASSWORD_RESET = {
@@ -200,7 +224,7 @@ class TestRateLimits:
 
         response = _ask("b@example.com", REMOTE_ADDR="203.0.113.8")
 
-        assert response.status_code == 302
+        assert response.status_code == status.HTTP_302_FOUND
 
     def test_a_cache_that_cannot_count_closes_the_form(self):
         user = _staff()
@@ -263,7 +287,7 @@ class TestChoosingAPassword:
 
         again = Client().get(link, follow=True)
 
-        assert again.status_code == 200
+        assert again.status_code == status.HTTP_200_OK
         assert not again.context["validlink"]
 
     def test_a_link_expires(self, settings):
@@ -297,7 +321,7 @@ class TestChoosingAPassword:
             location, {"new_password1": "12345", "new_password2": "12345"}
         )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert response.context["form"].errors
         user.refresh_from_db()
         assert user.check_password(OLD_PASSWORD)

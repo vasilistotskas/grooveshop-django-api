@@ -269,6 +269,35 @@ class UserOrIpRateThrottleIdentityTestCase(TestCase):
         assert "203.0.113.9" in first
         assert "198.51.100.77" in second
 
+    def test_one_ipv6_allocation_is_one_visitor(self):
+        """An IPv6 holder controls its whole /64: two addresses in it share
+        a bucket, and the next /64 is another visitor."""
+
+        def key(address):
+            return self._key(
+                **{"x-origin-verify": EDGE_SECRET, "cf-connecting-ip": address}
+            )
+
+        same = key("2001:db8:1:2::1"), key("2001:db8:1:2:ffff:ffff:ffff:fffe")
+        assert same[0] == same[1]
+        assert "2001:db8:1:2::/64" in same[0]
+        assert key("2001:db8:1:3::1") != same[0]
+
+    def test_an_ipv4_mapped_address_is_its_ipv4_visitor(self):
+        mapped = self._key(
+            **{
+                "x-origin-verify": EDGE_SECRET,
+                "cf-connecting-ip": "::ffff:203.0.113.9",
+            }
+        )
+        plain = self._key(
+            **{
+                "x-origin-verify": EDGE_SECRET,
+                "cf-connecting-ip": "203.0.113.9",
+            }
+        )
+        assert mapped == plain
+
     def test_unproven_requests_share_the_coarse_fallback(self):
         """Without proof of edge the value is forgeable, so it is refused
         and the old un-spoofable identity is used instead."""

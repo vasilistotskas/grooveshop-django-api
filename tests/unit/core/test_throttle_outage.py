@@ -63,6 +63,7 @@ FAIL_CLOSED = {
 }
 FAIL_OPEN = {
     "UserOrIpRateThrottle",
+    "VisitorRateThrottle",
     "GatewayUserRateThrottle",
     "UserIdRateThrottle",
     "UserBudgetThrottle",

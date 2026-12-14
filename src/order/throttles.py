@@ -3,10 +3,8 @@ module docstring says what each one does while Redis is unreachable)."""
 
 from __future__ import annotations
 
-from rest_framework.throttling import SimpleRateThrottle
-
 from cart.throttles import GatewayAnonThrottle, GatewayUserRateThrottle
-from core.api.throttling import ResilientThrottleMixin, UserOrIpRateThrottle
+from core.api.throttling import UserOrIpRateThrottle, VisitorRateThrottle
 
 
 class PaymentAttemptThrottle(GatewayUserRateThrottle):
@@ -77,22 +75,16 @@ class OrderLookupThrottle(UserOrIpRateThrottle):
     fail_closed = True
 
 
-class OrderWithdrawalThrottle(ResilientThrottleMixin, SimpleRateThrottle):
+class OrderWithdrawalThrottle(VisitorRateThrottle):
     """The budget of ``POST /order/withdrawal/lookup`` and
     ``POST /order/withdrawal``: :class:`OrderLookupThrottle`'s own.
 
     A number and an email that open a guest order answer the same question
     on all three endpoints, so they share one scope and one bucket per
     visitor (``get_ident``: the proven address, an IPv6 caller by its /64).
-    Keyed on the visitor even when signed in: the email form needs no
-    account, so each extra account would otherwise be a fresh budget.
+    Keyed on the visitor even when signed in (``VisitorRateThrottle``):
+    the email form needs no account.
     """
 
     scope = OrderLookupThrottle.scope
     fail_closed = True
-
-    def get_cache_key(self, request, view):
-        return self.cache_format % {
-            "scope": self.scope,
-            "ident": self.get_ident(request),
-        }

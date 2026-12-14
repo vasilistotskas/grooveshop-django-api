@@ -145,6 +145,22 @@ class UserOrIpRateThrottle(ResilientThrottleMixin, SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": ident}
 
 
+class VisitorRateThrottle(ResilientThrottleMixin, SimpleRateThrottle):
+    """A scoped budget keyed on the proven visitor (``get_ident``) whether
+    or not they are signed in.
+
+    For an endpoint that needs no account: keyed on the account once
+    signed in, as ``UserOrIpRateThrottle`` is, each new account would be a
+    fresh budget for it.
+    """
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }
+
+
 class UserBudgetThrottle(UserOrIpRateThrottle):
     """The day-scale ``user`` budget (``DEFAULT_THROTTLE_CLASSES``), the
     sibling of ``AnonIpRateThrottle``'s ``anon``. Fails open: browsing

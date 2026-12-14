@@ -245,11 +245,18 @@ def mark_model_stale(model) -> None:
     (a queryset ``update``, a ``bulk_create``, raw SQL) purges what a save
     would, in every schema for a row every store reads."""
 
-    if getattr(settings, "DISABLE_CACHE", False):
-        return
-    mark = _mark_stale_everywhere if _is_shared(model) else mark_surface_stale
+    mark = (
+        _mark_shared_surface_stale if _is_shared(model) else mark_surface_stale
+    )
     for code in surfaces_invalidated_by(model):
         mark(code)
+
+
+def _mark_shared_surface_stale(code: str) -> None:
+    """:func:`mark_surface_stale` for a row every store reads."""
+    if getattr(settings, "DISABLE_CACHE", False):
+        return
+    _mark_stale_everywhere(code)
 
 
 def _make_receiver(

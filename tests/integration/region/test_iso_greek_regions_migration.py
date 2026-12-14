@@ -8,6 +8,7 @@ reaching into a store's own schema.
 
 from __future__ import annotations
 
+import logging
 from importlib import import_module
 from types import SimpleNamespace
 from unittest import mock
@@ -24,6 +25,8 @@ from region.models import Region
 from shipping.factories import ShippingZoneFactory
 from shipping.models import ShippingZone, ShippingZoneRegion
 from tests.utils.greek_regions import (
+    historical_apps,
+    migration,
     replace_greek_regions,
     seed_old_greek_regions,
 )
@@ -53,6 +56,43 @@ HistoricalZoneRegion = apps.get_model(
 )
 
 
+REFERENCE_TABLE = "zz_region_reference"
+
+
+def _reference_table(column: str, *, postcode: bool = False) -> None:
+    """A table the migration was never told about, with a foreign key to
+    the region table."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"CREATE TABLE {REFERENCE_TABLE} (id serial PRIMARY KEY, "
+            f"{column} varchar(10) REFERENCES region_region (alpha)"
+            + (", zipcode varchar(12) NOT NULL DEFAULT ''" if postcode else "")
+            + ")"
+        )
+
+
+def _reference_rows(column: str, *regions, postcode: str = "") -> None:
+    with connection.cursor() as cursor:
+        for region in regions:
+            if postcode:
+                cursor.execute(
+                    f"INSERT INTO {REFERENCE_TABLE} ({column}, zipcode) "
+                    "VALUES (%s, %s)",
+                    [region, postcode],
+                )
+            else:
+                cursor.execute(
+                    f"INSERT INTO {REFERENCE_TABLE} ({column}) VALUES (%s)",
+                    [region],
+                )
+
+
+def _reference_regions() -> list[str | None]:
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT * FROM {REFERENCE_TABLE} ORDER BY id")
+        return [row[1] for row in cursor.fetchall()]
+
+
 def _codes(queryset) -> list[str]:
     return sorted(queryset.values_list("region_id", flat=True))
 
@@ -66,14 +106,21 @@ def _cyprus() -> list[tuple]:
 
 
 @pytest.fixture
-def old_regions(db):
-    seed_old_greek_regions()
+def state(db):
+    """The historical apps ``0014`` runs against."""
+    return historical_apps()
+
+
+@pytest.fixture
+def old_regions(state):
+    seed_old_greek_regions(state)
     Country.objects.get_or_create(
         alpha_2="CY", defaults={"alpha_3": "CYP", "phone_code": 357}
     )
     import_module(
         "region.migrations.0010_seed_cyprus_regions"
-    ).seed_cyprus_regions(apps, SimpleNamespace(connection=connection))
+    ).seed_cyprus_regions(state, SimpleNamespace(connection=connection))
+    return state
 
 
 def _order(region: str, zipcode: str):
@@ -103,12 +150,11 @@ def _account(region: str, zipcode: str):
     )
 
 
-@pytest.mark.usefixtures("old_regions")
 class TestTheRegionsAreReplaced:
-    def test_the_old_rows_give_way_to_the_iso_ones(self):
+    def test_the_old_rows_give_way_to_the_iso_ones(self, old_regions):
         cyprus = _cyprus()
 
-        replace_greek_regions()
+        replace_greek_regions(old_regions)
 
         greek = Region.objects.filter(country_id="GR").order_by("sort_order")
         assert sorted(region.alpha for region in greek) == sorted(ISO_CODES)
@@ -131,13 +177,13 @@ class TestTheRegionsAreReplaced:
         assert _cyprus() == cyprus
         assert [row[0] for row in cyprus] == CYPRUS_CODES
 
-    def test_every_old_code_is_repointed_to_its_iso_one(self):
+    def test_every_old_code_is_repointed_to_its_iso_one(self, old_regions):
         user = UserAccountFactory()
         addresses = {old: _address(user, old, "10679").pk for old in OLD_TO_ISO}
         order = _order("GR-14", "10679")
         account = _account("GR-17", "54622")
 
-        replace_greek_regions()
+        replace_greek_regions(old_regions)
 
         assert {
             old: UserAddress.objects.get(pk=pk).region_id
@@ -155,19 +201,21 @@ class TestTheRegionsAreReplaced:
         ],
     )
     def test_an_aegean_row_takes_the_region_of_its_postcode(
-        self, zipcode, expected
+        self, old_regions, zipcode, expected
     ):
         order = _order("GR-12", zipcode)
         address = _address(UserAccountFactory(), "GR-12", zipcode)
         account = _account("GR-12", zipcode)
 
-        replace_greek_regions()
+        replace_greek_regions(old_regions)
 
         assert Order.objects.get(pk=order.pk).region_id == expected
         assert UserAddress.objects.get(pk=address.pk).region_id == expected
         assert UserAccount.objects.get(pk=account.pk).region_id == expected
 
-    def test_an_aegean_zone_row_becomes_one_per_aegean_region(self):
+    def test_an_aegean_zone_row_becomes_one_per_aegean_region(
+        self, old_regions
+    ):
         zone = ShippingZoneFactory(
             country=Country.objects.get(alpha_2="GR"),
             regions=list(Region.objects.filter(alpha__in=["GR-12", "GR-13"])),
@@ -175,7 +223,7 @@ class TestTheRegionsAreReplaced:
         rows = HistoricalZoneRegion.objects.filter(zone_id=zone.pk)
         assert _codes(rows) == ["GR-12", "GR-13"]
 
-        replace_greek_regions()
+        replace_greek_regions(old_regions)
 
         assert _codes(ShippingZoneRegion.objects.filter(zone=zone)) == [
             "GR-K",
@@ -186,28 +234,116 @@ class TestTheRegionsAreReplaced:
         # One history record still holds the whole set.
         assert len(set(rows.values_list("history_id", flat=True))) == 1
 
-    def test_unclear_aegean_rows_stop_the_migration_and_are_listed(self):
+    def test_an_unclear_order_stops_the_migration_and_is_listed(
+        self, old_regions
+    ):
         order = _order("GR-12", "39000")
-        address = _address(UserAccountFactory(), "GR-12", "47040")
-        account = _account("GR-12", "")
+        ambiguous = _order("GR-12", "47040")
+        empty = _order("GR-12", "")
 
         with pytest.raises(RuntimeError) as error:
-            replace_greek_regions()
+            replace_greek_regions(old_regions)
 
-        message = str(error.value)
-        assert f"public.order_order id={order.pk}" in message
-        assert f"public.user_useraddress id={address.pk}" in message
-        assert f"public.user_useraccount id={account.pk}" in message
+        assert str(error.value) == (
+            "These rows are in GR-12 and their postcode names no single "
+            "region. Set each one's postcode or region, then migrate "
+            f"again: public.order_order id={order.pk}, "
+            f"public.order_order id={ambiguous.pk}, "
+            f"public.order_order id={empty.pk}"
+        )
         assert Region.objects.filter(alpha="GR-12").exists()
 
-    def test_a_second_run_changes_nothing(self):
+    def test_a_profile_hint_with_no_region_never_stops_the_migration(
+        self, old_regions, caplog
+    ):
+        user = UserAccountFactory()
+        addresses = [
+            _address(user, "GR-12", zipcode).pk
+            for zipcode in ("39000", "47040", "")
+        ]
+        resolved = _address(user, "GR-12", "81100")
+        accounts = [_account("GR-12", "39000").pk, _account("GR-12", "").pk]
+        kept = _account("GR-12", "85100")
+
+        with caplog.at_level(logging.WARNING, logger=migration.__name__):
+            replace_greek_regions(old_regions)
+
+        assert [
+            UserAddress.objects.get(pk=pk).region_id for pk in addresses
+        ] == [None, None, None]
+        assert [
+            UserAccount.objects.get(pk=pk).region_id for pk in accounts
+        ] == [None, None]
+        assert UserAddress.objects.get(pk=resolved.pk).region_id == "GR-K"
+        assert UserAccount.objects.get(pk=kept.pk).region_id == "GR-L"
+        assert not Region.objects.filter(alpha="GR-12").exists()
+        cleared = (
+            "{}: {} rows were in GR-12 and their postcode names no single "
+            "region, so their region is cleared (ids {})"
+        )
+        assert sorted(record.getMessage() for record in caplog.records) == [
+            cleared.format(
+                "public.user_useraccount",
+                2,
+                ", ".join(map(str, sorted(accounts))),
+            ),
+            cleared.format(
+                "public.user_useraddress",
+                3,
+                ", ".join(map(str, sorted(addresses))),
+            ),
+        ]
+
+    def test_an_unclear_order_still_stops_it_beside_a_profile_hint(
+        self, old_regions
+    ):
+        order = _order("GR-12", "39000")
+        _address(UserAccountFactory(), "GR-12", "39000")
+
+        with pytest.raises(RuntimeError) as error:
+            replace_greek_regions(old_regions)
+
+        assert f"public.order_order id={order.pk}" in str(error.value)
+        assert "user_useraddress" not in str(error.value)
+
+    def test_a_table_the_migration_never_named_is_repointed(self, old_regions):
+        _reference_table("home_region")
+        _reference_rows("home_region", "GR-14", "GR-13", None)
+
+        replace_greek_regions(old_regions)
+
+        assert _reference_regions() == ["GR-I", "GR-M", None]
+
+    def test_an_unknown_table_with_a_postcode_follows_it(self, old_regions):
+        _reference_table("region_id", postcode=True)
+        _reference_rows("region_id", "GR-12", postcode="85100")
+
+        replace_greek_regions(old_regions)
+
+        assert _reference_regions() == ["GR-L"]
+
+    def test_an_unknown_table_stops_it_where_no_postcode_decides(
+        self, old_regions
+    ):
+        _reference_table("region_id")
+        _reference_rows("region_id", "GR-12", "GR-12")
+
+        with pytest.raises(RuntimeError) as error:
+            replace_greek_regions(old_regions)
+
+        assert str(error.value).endswith(
+            "then migrate again: public.zz_region_reference "
+            "(2 rows, no postcode)"
+        )
+
+    def test_a_second_run_changes_nothing(self, old_regions):
         zone = ShippingZoneFactory(
             country=Country.objects.get(alpha_2="GR"),
             regions=[Region.objects.get(alpha="GR-12")],
         )
 
-        replace_greek_regions()
-        replace_greek_regions()
+        replace_greek_regions(old_regions)
+        replace_greek_regions(old_regions)
 
         assert Region.objects.filter(country_id="GR").count() == 14
         assert _codes(ShippingZoneRegion.objects.filter(zone=zone)) == [
@@ -215,11 +351,11 @@ class TestTheRegionsAreReplaced:
             "GR-L",
         ]
 
-    def test_the_region_surfaces_are_marked_stale(self, settings):
+    def test_the_region_surfaces_are_marked_stale(self, old_regions, settings):
         settings.DISABLE_CACHE = False
 
         with mock.patch.object(invalidation, "_mark_stale_everywhere") as mark:
-            replace_greek_regions()
+            replace_greek_regions(old_regions)
 
         assert {call.args[0] for call in mark.call_args_list} >= {
             "regions_countries",
@@ -227,11 +363,10 @@ class TestTheRegionsAreReplaced:
         }
 
 
-@pytest.mark.django_db
-def test_nothing_happens_where_greece_was_deleted():
+def test_nothing_happens_where_greece_was_deleted(state):
     ShippingZone.objects.all().delete()
     Country.objects.filter(alpha_2="GR").delete()
 
-    replace_greek_regions()
+    replace_greek_regions(state)
 
     assert not Region.objects.filter(alpha__startswith="GR-").exists()

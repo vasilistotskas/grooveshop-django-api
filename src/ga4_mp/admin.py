@@ -16,6 +16,7 @@ class Ga4MpEventLogAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
     )
     list_filter = ("status", "skip_reason", "created_at")
     search_fields = ("order__id",)
+    list_select_related = ("order",)
     date_hierarchy = "created_at"
     list_per_page = 50
     readonly_fields = (

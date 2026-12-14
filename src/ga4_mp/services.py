@@ -11,7 +11,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any
 
-from core.store_settings import store_setting
+from core import store_settings
 from ga4_mp.models import Ga4MpEventLog
 from order.checkout.ga4_context import Ga4Context
 from order.models.order import Order
@@ -57,7 +57,7 @@ def is_ga4_mp_enabled() -> bool:
     a sale is analytics, which a suspended store is not owed
     (``tenant.celery.run_for_all_tenants``).
     """
-    if not store_setting(ENABLED_SETTING):
+    if not store_settings.store_setting(ENABLED_SETTING):
         return False
     if not (
         tenant_ga_tracking_id().startswith(MEASUREMENT_ID_PREFIX)

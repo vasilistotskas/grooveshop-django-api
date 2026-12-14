@@ -143,7 +143,7 @@ class TestOneSendPerOrder:
     ):
         order = ga4_order()
 
-        with patch("ga4_mp.tasks.dispatch_on_commit") as queue:
+        with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             before = micros_ago(seconds=0)
             order_paid.send(sender=type(order), order=order)
             after = micros_ago(seconds=0)

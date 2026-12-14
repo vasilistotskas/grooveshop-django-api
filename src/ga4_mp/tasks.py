@@ -21,8 +21,8 @@ import logging
 from datetime import timedelta
 
 from celery import shared_task
+from django import db
 from django.conf import settings
-from django.db import connection
 from django.utils import timezone
 
 from core.db.locks import LockWaitRanOut, held_across_calls
@@ -47,7 +47,7 @@ from ga4_mp.services import (
     loggable_payload,
 )
 from order.models.order import Order
-from tenant.celery import dispatch_on_commit
+from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
 
@@ -177,7 +177,7 @@ def dispatch_purchase_event(self, order_id: int, paid_at_micros: int) -> None:
 
     try:
         with held_across_calls(
-            f"ga4_mp.order:{connection.schema_name}:{order_id}"
+            f"ga4_mp.order:{db.connection.schema_name}:{order_id}"
         ):
             _send_once(
                 order,
@@ -201,7 +201,9 @@ def schedule_purchase(order_id: int) -> None:
     remittance).
     """
     paid_at_micros = int(timezone.now().timestamp() * _MICROS_PER_SECOND)
-    dispatch_on_commit(dispatch_purchase_event, [order_id, paid_at_micros])
+    tenant_celery.dispatch_on_commit(
+        dispatch_purchase_event, [order_id, paid_at_micros]
+    )
 
 
 @shared_task(

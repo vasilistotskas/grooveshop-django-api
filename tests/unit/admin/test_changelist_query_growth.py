@@ -321,6 +321,13 @@ BUILDERS: dict[str, Callable[[], object]] = {
     "meta_capi.MetaCapiEventLog": lambda: __import__(
         "meta_capi.models", fromlist=["MetaCapiEventLog"]
     ).MetaCapiEventLog.objects.create(event_name="Purchase", event_id=_uid()),
+    "ga4_mp.Ga4MpEventLog": lambda: __import__(
+        "ga4_mp.models", fromlist=["Ga4MpEventLog"]
+    ).Ga4MpEventLog.objects.create(
+        order=__import__(
+            "order.factories.order", fromlist=["OrderFactory"]
+        ).OrderFactory(num_order_items=0),
+    ),
     "agent.AgentOrderEvent": lambda: __import__(
         "agent.models", fromlist=["AgentOrderEvent"]
     ).AgentOrderEvent.objects.create(

@@ -7,6 +7,7 @@ from typing import Any
 from b2b.services import B2BPricingService
 from core.utils.i18n import active_language_code
 from order.checkout.ga4_context import Ga4Context
+from order.checkout.google_ads_context import GoogleAdsContext
 from order.checkout.legal_acceptance import (
     LegalAcceptance,
     OrderLegalAcceptanceService,
@@ -45,6 +46,7 @@ class SameCheckout:
         gift_card_codes: list[str] | None,
         meta_context: dict[str, Any] | None,
         ga4_context: Ga4Context | None,
+        google_ads_context: GoogleAdsContext | None,
         legal_acceptance: LegalAcceptance,
         expected_total: ExpectedTotal,
         expected_cart_digest: str,
@@ -113,6 +115,10 @@ class SameCheckout:
                 order.metadata["ga4"] = dict(ga4_context)
             else:
                 order.metadata.pop("ga4", None)
+            if google_ads_context:
+                order.metadata["google_ads"] = dict(google_ads_context)
+            else:
+                order.metadata.pop("google_ads", None)
             order.language_code = active_language_code()
             order.save(update_fields=["metadata", "language_code"])
             OrderLegalAcceptanceService.record(order, legal_acceptance)

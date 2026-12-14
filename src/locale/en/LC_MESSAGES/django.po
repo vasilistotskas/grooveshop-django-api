@@ -15271,6 +15271,15 @@ msgstr "The GA session id of the visit, digits only. Leave it out when the tag h
 msgid "The Google Ads account's 10-digit customer ID, without dashes (shown top right in Google Ads as 123-456-7890). Used to send each paid order to Google Ads from the server."
 msgstr "The Google Ads account's 10-digit customer ID, without dashes (shown top right in Google Ads as 123-456-7890). Used to send each paid order to Google Ads from the server."
 
+msgid "The Google Ads click id of an iOS app-to-web visit (``wbraid``)."
+msgstr "The Google Ads click id of an iOS app-to-web visit (``wbraid``)."
+
+msgid "The Google Ads click id of an iOS web-to-app visit (``gbraid``)."
+msgstr "The Google Ads click id of an iOS web-to-app visit (``gbraid``)."
+
+msgid "The Google Ads click id of the visit (``gclid``). Leave it out when the shopper did not arrive from a Google ad."
+msgstr "The Google Ads click id of the visit (``gclid``). Leave it out when the shopper did not arrive from a Google ad."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 
@@ -16019,6 +16028,9 @@ msgstr "The shipment's voucher changed while you were replacing it; reload the p
 
 msgid "The shipping of this order was already refunded."
 msgstr "The shipping of this order was already refunded."
+
+msgid "The shopper's Google Ads click id and advertising consent, sent only when they accepted advertising cookies. Without it the order is not reported to Google Ads from the server."
+msgstr "The shopper's Google Ads click id and advertising consent, sent only when they accepted advertising cookies. Without it the order is not reported to Google Ads from the server."
 
 msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 msgstr "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."

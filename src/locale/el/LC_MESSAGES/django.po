@@ -15273,6 +15273,15 @@ msgstr "Το αναγνωριστικό συνεδρίας GA της επίσκ�
 msgid "The Google Ads account's 10-digit customer ID, without dashes (shown top right in Google Ads as 123-456-7890). Used to send each paid order to Google Ads from the server."
 msgstr "Το 10ψήφιο αναγνωριστικό πελάτη του λογαριασμού Google Ads, χωρίς παύλες (εμφανίζεται πάνω δεξιά στο Google Ads ως 123-456-7890). Χρησιμοποιείται για να αποστέλλεται κάθε πληρωμένη παραγγελία στο Google Ads από τον διακομιστή."
 
+msgid "The Google Ads click id of an iOS app-to-web visit (``wbraid``)."
+msgstr "Το αναγνωριστικό κλικ Google Ads μιας επίσκεψης από εφαρμογή iOS προς τον ιστότοπο (``wbraid``)."
+
+msgid "The Google Ads click id of an iOS web-to-app visit (``gbraid``)."
+msgstr "Το αναγνωριστικό κλικ Google Ads μιας επίσκεψης από τον ιστότοπο προς εφαρμογή iOS (``gbraid``)."
+
+msgid "The Google Ads click id of the visit (``gclid``). Leave it out when the shopper did not arrive from a Google ad."
+msgstr "Το αναγνωριστικό κλικ Google Ads της επίσκεψης (``gclid``). Παραλείψτε το όταν ο αγοραστής δεν ήρθε από διαφήμιση Google."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "Το endpoint εκκαθάρισης του Nuxt δεν έχει ρυθμιστεί (NUXT_INTERNAL_BASE_URL και NUXT_CACHE_PURGE_TOKEN). Τα κλειδιά του Django εκκαθαρίζονται κανονικά."
 
@@ -16021,6 +16030,9 @@ msgstr "Το voucher της αποστολής άλλαξε όσο το αντι
 
 msgid "The shipping of this order was already refunded."
 msgstr "Τα μεταφορικά αυτής της παραγγελίας έχουν ήδη επιστραφεί."
+
+msgid "The shopper's Google Ads click id and advertising consent, sent only when they accepted advertising cookies. Without it the order is not reported to Google Ads from the server."
+msgstr "Το αναγνωριστικό κλικ Google Ads και η συγκατάθεση διαφήμισης του αγοραστή, που στέλνονται μόνο όταν αποδέχτηκε τα cookies διαφήμισης. Χωρίς αυτά, η παραγγελία δεν αναφέρεται στο Google Ads από τον διακομιστή."
 
 msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 msgstr "Η ταυτότητα του αγοραστή στο Google Analytics, που στέλνεται μόνο όταν αποδέχτηκε τα cookies αναλυτικών. Χωρίς αυτήν, η παραγγελία δεν αναφέρεται στο Google Analytics από τον διακομιστή."

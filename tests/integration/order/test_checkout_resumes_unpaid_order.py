@@ -328,6 +328,30 @@ class TestTheOrderTakesTheRepeatsOwnAnswers:
         last.refresh_from_db()
         assert (last.pk, "ga4" in last.metadata) == (earlier.pk, False)
 
+    def test_its_google_ads_click_id(self):
+        checkout = _Checkout()
+        first = {
+            "gclid": "first-click",
+            "ad_user_data": True,
+            "ad_personalization": True,
+        }
+        second = {
+            "wbraid": "second-click",
+            "ad_user_data": False,
+            "ad_personalization": False,
+        }
+        earlier = checkout.order(extra={"google_ads_context": first})
+        assert earlier.metadata["google_ads"] == first
+
+        again = checkout.order(extra={"google_ads_context": second})
+        again.refresh_from_db()
+        assert (again.pk, again.metadata["google_ads"]) == (earlier.pk, second)
+
+        # A repeat that declined advertising cookies takes the click id off.
+        last = checkout.order(extra={"google_ads_context": None})
+        last.refresh_from_db()
+        assert (last.pk, "google_ads" in last.metadata) == (earlier.pk, False)
+
     def test_its_language(self):
         checkout = _Checkout()
         with translation.override("el"):

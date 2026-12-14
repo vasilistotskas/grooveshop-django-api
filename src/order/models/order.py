@@ -201,13 +201,15 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
     #: The paths inside ``metadata`` that hold the buyer's own data: the
     #: browser identity the Conversions API reads (IP address, user agent,
     #: Meta's browser and click ids), the Google Analytics client and session
-    #: ids the Measurement Protocol reads, the reason typed when cancelling,
+    #: ids the Measurement Protocol reads, the Google Ads click id the Data
+    #: Manager API reads, the reason typed when cancelling,
     #: and the checkout's fingerprint, an HMAC of the address among the rest
     #: (``order.checkout.resume``). Exported and erased with
     #: ``PERSONAL_FIELDS``.
     PERSONAL_METADATA: ClassVar[tuple[tuple[str, ...], ...]] = (
         ("meta",),
         ("ga4",),
+        ("google_ads",),
         ("cancellation", "reason"),
         ("checkout_fingerprint",),
     )

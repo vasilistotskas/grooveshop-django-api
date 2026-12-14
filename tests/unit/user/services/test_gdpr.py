@@ -150,6 +150,7 @@ class TestCompileUserDataCompleteness:
             "ad_user_data": True,
             "ad_personalization": False,
         }
+        google_ads = {"gclid": "subject-click", "ad_user_data": True}
         OrderFactory(
             user=user,
             customer_notes="Θυρωρός",
@@ -159,6 +160,7 @@ class TestCompileUserDataCompleteness:
             metadata={
                 "meta": meta,
                 "ga4": ga4,
+                "google_ads": google_ads,
                 "cancellation": {"reason": "Λάθος μέγεθος", "by": 1},
                 "promotions": [{"code": "WELCOME"}],
             },
@@ -174,6 +176,7 @@ class TestCompileUserDataCompleteness:
         assert exported["metadata"] == {
             "meta": meta,
             "ga4": ga4,
+            "google_ads": google_ads,
             "cancellation": {"reason": "Λάθος μέγεθος"},
         }
 

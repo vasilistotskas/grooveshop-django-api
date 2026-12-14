@@ -376,6 +376,11 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
                 "ad_user_data": True,
                 "ad_personalization": True,
             },
+            "google_ads": {
+                "gclid": "subjectgclid-click",
+                "ad_user_data": True,
+                "ad_personalization": True,
+            },
             "promotions": [{"code": "WELCOME"}],
         },
     }
@@ -556,6 +561,7 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
             "subjectfbc",
             "987654321.1700000000",
             "1700000555",
+            "subjectgclid-click",
             reason,
             "998877665",
         ]

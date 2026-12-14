@@ -1281,6 +1281,17 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         )
 
     @property
+    def vat_total(self) -> Money:
+        """The VAT the order charged: the sum of its ``OrderVatLine`` rows,
+        written at checkout from the receipt's own VAT lines, in the order's
+        currency. What GA4's ``purchase`` reports as ``tax``, from the
+        browser and from the server alike."""
+        return Money(
+            sum((line.vat for line in self.vat_lines.all()), Decimal(0)),
+            self.total_price_items.currency,
+        )
+
+    @property
     def grand_total(self) -> Money:
         """What the order totals to: line items and extras, less the
         promotion and loyalty discounts, never below zero.

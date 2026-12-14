@@ -46278,6 +46278,8 @@ components:
               type: number
             remainingAmount:
               type: number
+            vatTotal:
+              type: number
           readOnly: true
           description: Detailed pricing breakdown
         trackingDetails:
@@ -46925,6 +46927,8 @@ components:
             amountDue:
               type: number
             remainingAmount:
+              type: number
+            vatTotal:
               type: number
           readOnly: true
           description: Detailed pricing breakdown

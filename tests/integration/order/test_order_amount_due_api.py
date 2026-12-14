@@ -25,9 +25,11 @@ from djmoney.money import Money
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from order.accounting.taxation import ChargeKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.factories.payment_transaction import PaymentTransactionFactory
+from order.models import OrderVatLine
 from pay_way.factories import PayWayFactory
 from user.factories.account import UserAccountFactory
 
@@ -191,3 +193,27 @@ def test_the_filters_and_ordering_are_amount_due_only(openapi_schema):
     for parameter in parameters:
         assert "paidAmount" not in str(parameter.get("schema", "")), parameter
         assert "paidAmount" not in parameter.get("description", ""), parameter
+
+
+def test_the_breakdown_carries_the_vat_the_order_charged(user):
+    """``vatTotal`` is the sum of the order's VAT lines (goods, shipping and
+    fee alike), the ``tax`` the storefront's GA4 ``purchase`` reports."""
+    order = _order(user, PaymentStatus.COMPLETED)
+    for kind, net, vat in (
+        (ChargeKind.GOODS, "40.32", "9.68"),
+        (ChargeKind.SHIPPING, "2.42", "0.58"),
+    ):
+        OrderVatLine.objects.create(
+            order=order, kind=kind, vat_rate=Decimal(24), net=net, vat=vat
+        )
+
+    breakdown = _detail(order)["pricingBreakdown"]
+
+    assert _number(breakdown["vatTotal"]) == Decimal("10.26")
+    assert order.vat_total == Money("10.26", "EUR")
+
+
+def test_an_order_without_vat_lines_charged_no_vat(user):
+    order = _order(user, PaymentStatus.COMPLETED)
+
+    assert _number(_detail(order)["pricingBreakdown"]["vatTotal"]) == 0

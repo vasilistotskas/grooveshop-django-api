@@ -91,7 +91,7 @@ def build_purchase_payload(
         "transaction_id": str(order.pk),
         "currency": order.amount_due.currency.code.upper(),
         "value": _amount(order.amount_due),
-        "tax": float(sum((line.vat for line in order.vat_lines.all()), 0)),
+        "tax": _amount(order.vat_total),
         "shipping": _amount(order.shipping_price),
         "items": [
             {

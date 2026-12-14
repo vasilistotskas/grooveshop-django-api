@@ -548,6 +548,7 @@ class OrderDetailSerializer(OrderSerializer):
                 "currency": {"type": "string"},
                 "amount_due": {"type": "number"},
                 "remaining_amount": {"type": "number"},
+                "vat_total": {"type": "number"},
             },
         }
     )
@@ -585,6 +586,9 @@ class OrderDetailSerializer(OrderSerializer):
             "currency": obj.total_price_items.currency.code,
             "amount_due": obj.amount_due.amount,
             "remaining_amount": obj.remaining_amount.amount,
+            # The VAT the order charged (``Order.vat_total``), for the
+            # storefront's GA4 ``purchase`` ``tax``.
+            "vat_total": obj.vat_total.amount,
         }
 
     @extend_schema_field(

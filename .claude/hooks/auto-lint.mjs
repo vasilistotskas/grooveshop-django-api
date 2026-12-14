@@ -43,16 +43,19 @@ if (filePath && /\.py$/.test(filePath) && !/\/migrations\//.test(filePath.replac
 
   const uv = (args, timeout) => execFileSync('uv', ['run', '--no-sync', ...args, filePath], { cwd, stdio: 'pipe', timeout })
 
+  // Ruff errors are non-blocking. Each step has its own try: ruff check exits
+  // non-zero on whatever it leaves unfixed, and the file is formatted anyway.
   try {
     // F401 stays unfixed: an import added by one edit is unused until the next
     // edit uses it, and removing it here undoes the edit. CI's ruff check
     // still fails on an import left unused.
     uv(['ruff', 'check', '--fix', '--unfixable', 'F401', '--quiet'], RUFF_TIMEOUT_MS)
+  }
+  catch {}
+  try {
     uv(['ruff', 'format', '--quiet'], RUFF_TIMEOUT_MS)
   }
-  catch {
-    // Ruff errors are non-blocking
-  }
+  catch {}
 
   try {
     uv(['ty', 'check'], TY_TIMEOUT_MS)

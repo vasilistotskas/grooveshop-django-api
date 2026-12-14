@@ -38,6 +38,7 @@ from core.models import (
     TimeStampMixinModel,
     UUIDModel,
 )
+from core.utils.email import is_same_mailbox
 from country import address as address_rules
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import (
@@ -1128,10 +1129,7 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         uuid does (:meth:`opens_for_guest`), compared without regard to
         case, as mailboxes are.
         """
-        if not self.served_as_guest or not isinstance(email, str):
-            return False
-        given = email.strip()
-        if not given or given.casefold() != self.email.casefold():
+        if not (self.served_as_guest and is_same_mailbox(email, self.email)):
             return False
         return self._within_guest_window()
 

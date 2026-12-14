@@ -794,6 +794,9 @@ msgstr "Ο κωδικός GTIN περιέχει μόνο ψηφία."
 msgid "A GTIN has 8, 12, 13 or 14 digits."
 msgstr "Ο κωδικός GTIN έχει 8, 12, 13 ή 14 ψηφία."
 
+msgid "A Google Ads customer ID is 10 digits without dashes (123-456-7890 is written 1234567890)."
+msgstr "Το αναγνωριστικό πελάτη Google Ads αποτελείται από 10 ψηφία χωρίς παύλες (το 123-456-7890 γράφεται 1234567890)."
+
 msgid "A VAT rate with this value already exists."
 msgstr "Υπάρχει ήδη συντελεστής ΦΠΑ με αυτή την τιμή."
 
@@ -825,6 +828,9 @@ msgstr "Επιβεβαιωμένη πληρωμή %(provider)s έφτασε γι
 
 msgid "A content page with this slug already exists."
 msgstr "Υπάρχει ήδη σελίδα περιεχομένου με αυτό το slug."
+
+msgid "A conversion action ID is digits only, not the conversion label."
+msgstr "Το αναγνωριστικό ενέργειας μετατροπής είναι μόνο ψηφία, όχι η ετικέτα μετατροπής."
 
 msgid "A conversion label is letters, digits, '_' and '-' only — the part after the slash in 'AW-…/LABEL', not the whole 'send_to'."
 msgstr "Μια ετικέτα μετατροπής περιέχει μόνο γράμματα, ψηφία, '_' και '-' — είναι το τμήμα μετά την κάθετο στο 'AW-…/LABEL', όχι ολόκληρο το 'send_to'."
@@ -7387,8 +7393,17 @@ msgstr "Ετικέτα έναρξης ολοκλήρωσης αγοράς Google
 msgid "Google Ads Conversion ID"
 msgstr "Αναγνωριστικό Μετατροπών Google Ads"
 
+msgid "Google Ads Customer ID"
+msgstr "Αναγνωριστικό πελάτη Google Ads"
+
+msgid "Google Ads Manager Customer ID"
+msgstr "Αναγνωριστικό πελάτη διαχειριστή Google Ads"
+
 msgid "Google Ads Page-View Label"
 msgstr "Ετικέτα Προβολής Σελίδας Google Ads"
+
+msgid "Google Ads Purchase Conversion Action ID"
+msgstr "Αναγνωριστικό ενέργειας μετατροπής αγοράς Google Ads"
 
 msgid "Google Ads Purchase Label"
 msgstr "Ετικέτα Αγοράς Google Ads"
@@ -10209,6 +10224,9 @@ msgstr "Χρησιμοποιείται μόνο όταν το εύρος στό�
 
 msgid "Only when ACS spells the recipient differently from the voucher request: how you confirmed in the ACS portal that this is the order's parcel. Kept on the order."
 msgstr "Μόνο όταν η ACS γράφει τον παραλήπτη διαφορετικά από το αίτημα voucher: πώς επιβεβαιώσατε στην πύλη της ACS ότι είναι το δέμα της παραγγελίας. Φυλάσσεται στην παραγγελία."
+
+msgid "Only when the account above is reached through a manager account: the manager's 10-digit customer ID, without dashes."
+msgstr "Μόνο όταν ο λογαριασμός παραπάνω προσπελαύνεται μέσω λογαριασμού διαχειριστή: το 10ψήφιο αναγνωριστικό πελάτη του διαχειριστή, χωρίς παύλες."
 
 msgid "Opaque cursor (cursor pagination strategy)"
 msgstr "Αδιαφανής δείκτης (στρατηγική σελιδοποίησης cursor)"
@@ -13861,6 +13879,9 @@ msgstr "Συμπληρώστε μαζί το αναγνωριστικό ζώνη
 msgid "Set the Google Ads conversion ID first; a label cannot be sent without it."
 msgstr "Ορίστε πρώτα το αναγνωριστικό μετατροπών Google Ads· μια ετικέτα δεν μπορεί να αποσταλεί χωρίς αυτό."
 
+msgid "Set the Google Ads customer ID first; a manager account cannot be used without the account it manages."
+msgstr "Ορίστε πρώτα το αναγνωριστικό πελάτη Google Ads· ένας λογαριασμός διαχειριστή δεν μπορεί να χρησιμοποιηθεί χωρίς τον λογαριασμό που διαχειρίζεται."
+
 #, python-format
 msgid "Set the VAT percentage rate (0.0% - 100.0%)"
 msgstr "Ορίστε το ποσοστό ΦΠΑ (0.0% - 100.0%)"
@@ -15249,6 +15270,9 @@ msgstr "Το αναγνωριστικό πελάτη GA όπως το χρησι
 msgid "The GA session id of the visit, digits only. Leave it out when the tag has no session: the server never makes one up."
 msgstr "Το αναγνωριστικό συνεδρίας GA της επίσκεψης, μόνο ψηφία. Παραλείψτε το όταν η ετικέτα δεν έχει συνεδρία: ο διακομιστής δεν επινοεί ποτέ κάποιο."
 
+msgid "The Google Ads account's 10-digit customer ID, without dashes (shown top right in Google Ads as 123-456-7890). Used to send each paid order to Google Ads from the server."
+msgstr "Το 10ψήφιο αναγνωριστικό πελάτη του λογαριασμού Google Ads, χωρίς παύλες (εμφανίζεται πάνω δεξιά στο Google Ads ως 123-456-7890). Χρησιμοποιείται για να αποστέλλεται κάθε πληρωμένη παραγγελία στο Google Ads από τον διακομιστή."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "Το endpoint εκκαθάρισης του Nuxt δεν έχει ρυθμιστεί (NUXT_INTERNAL_BASE_URL και NUXT_CACHE_PURGE_TOKEN). Τα κλειδιά του Django εκκαθαρίζονται κανονικά."
 
@@ -15677,6 +15701,9 @@ msgstr "Ο αριθμός της έκδοσης που επαναφέρει αυ
 
 msgid "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
 msgstr "Ο αριθμός κάτω από το barcode του προϊόντος (EAN, UPC ή ISBN): 8, 12, 13 ή 14 ψηφία. Το Google Merchant Center τον χρησιμοποιεί για να αναγνωρίσει το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει."
+
+msgid "The numeric ID of the purchase conversion action the website tag already feeds (the one whose source is Website in Google Ads: Goals → Conversions). Digits only, not the conversion label."
+msgstr "Το αριθμητικό αναγνωριστικό της ενέργειας μετατροπής αγοράς που τροφοδοτεί ήδη η ετικέτα του ιστότοπου (αυτή με πηγή «Ιστότοπος» στο Google Ads: Στόχοι → Μετατροπές). Μόνο ψηφία, όχι η ετικέτα μετατροπής."
 
 msgid "The object to tag does not exist."
 msgstr "Το αντικείμενο που θα πάρει την ετικέτα δεν υπάρχει."

@@ -789,6 +789,9 @@ msgstr "A GTIN contains digits only."
 msgid "A GTIN has 8, 12, 13 or 14 digits."
 msgstr "A GTIN has 8, 12, 13 or 14 digits."
 
+msgid "A Google Ads customer ID is 10 digits without dashes (123-456-7890 is written 1234567890)."
+msgstr "A Google Ads customer ID is 10 digits without dashes (123-456-7890 is written 1234567890)."
+
 msgid "A VAT rate with this value already exists."
 msgstr "A VAT rate with this value already exists."
 
@@ -820,6 +823,9 @@ msgstr "A confirmed %(provider)s payment arrived for order #%(order_id)s, which 
 
 msgid "A content page with this slug already exists."
 msgstr "A content page with this slug already exists."
+
+msgid "A conversion action ID is digits only, not the conversion label."
+msgstr "A conversion action ID is digits only, not the conversion label."
 
 msgid "A conversion label is letters, digits, '_' and '-' only — the part after the slash in 'AW-…/LABEL', not the whole 'send_to'."
 msgstr "A conversion label is letters, digits, '_' and '-' only — the part after the slash in 'AW-…/LABEL', not the whole 'send_to'."
@@ -7381,8 +7387,17 @@ msgstr "Google Ads Begin-Checkout Label"
 msgid "Google Ads Conversion ID"
 msgstr "Google Ads Conversion ID"
 
+msgid "Google Ads Customer ID"
+msgstr "Google Ads Customer ID"
+
+msgid "Google Ads Manager Customer ID"
+msgstr "Google Ads Manager Customer ID"
+
 msgid "Google Ads Page-View Label"
 msgstr "Google Ads Page-View Label"
+
+msgid "Google Ads Purchase Conversion Action ID"
+msgstr "Google Ads Purchase Conversion Action ID"
 
 msgid "Google Ads Purchase Label"
 msgstr "Google Ads Purchase Label"
@@ -10203,6 +10218,9 @@ msgstr "Only used when target scope is 'Specific products'"
 
 msgid "Only when ACS spells the recipient differently from the voucher request: how you confirmed in the ACS portal that this is the order's parcel. Kept on the order."
 msgstr "Only when ACS spells the recipient differently from the voucher request: how you confirmed in the ACS portal that this is the order's parcel. Kept on the order."
+
+msgid "Only when the account above is reached through a manager account: the manager's 10-digit customer ID, without dashes."
+msgstr "Only when the account above is reached through a manager account: the manager's 10-digit customer ID, without dashes."
 
 msgid "Opaque cursor (cursor pagination strategy)"
 msgstr "Opaque cursor (cursor pagination strategy)"
@@ -13855,6 +13873,9 @@ msgstr "Set the Cloudflare zone ID and API token together."
 msgid "Set the Google Ads conversion ID first; a label cannot be sent without it."
 msgstr "Set the Google Ads conversion ID first; a label cannot be sent without it."
 
+msgid "Set the Google Ads customer ID first; a manager account cannot be used without the account it manages."
+msgstr "Set the Google Ads customer ID first; a manager account cannot be used without the account it manages."
+
 #, python-format
 msgid "Set the VAT percentage rate (0.0% - 100.0%)"
 msgstr "Set the VAT percentage rate (0.0% - 100.0%)"
@@ -15247,6 +15268,9 @@ msgstr "The GA client id as the tag uses it: two numbers joined by a dot, e.g. `
 msgid "The GA session id of the visit, digits only. Leave it out when the tag has no session: the server never makes one up."
 msgstr "The GA session id of the visit, digits only. Leave it out when the tag has no session: the server never makes one up."
 
+msgid "The Google Ads account's 10-digit customer ID, without dashes (shown top right in Google Ads as 123-456-7890). Used to send each paid order to Google Ads from the server."
+msgstr "The Google Ads account's 10-digit customer ID, without dashes (shown top right in Google Ads as 123-456-7890). Used to send each paid order to Google Ads from the server."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 
@@ -15675,6 +15699,9 @@ msgstr "The number of the version this one restores (kind restore)."
 
 msgid "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
 msgstr "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
+
+msgid "The numeric ID of the purchase conversion action the website tag already feeds (the one whose source is Website in Google Ads: Goals → Conversions). Digits only, not the conversion label."
+msgstr "The numeric ID of the purchase conversion action the website tag already feeds (the one whose source is Website in Google Ads: Goals → Conversions). Digits only, not the conversion label."
 
 msgid "The object to tag does not exist."
 msgstr "The object to tag does not exist."

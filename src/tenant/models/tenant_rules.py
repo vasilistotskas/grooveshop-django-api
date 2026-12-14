@@ -294,7 +294,8 @@ GOOGLE_ADS_LABEL_FIELDS: tuple[str, ...] = (
 
 
 def validate_google_ads(tenant: Tenant) -> None:
-    """A conversion ID is ``AW-`` plus digits; labels need the ID.
+    """A conversion ID is ``AW-`` plus digits; labels need the ID, and a
+    manager account needs the customer ID it manages.
 
     A label is the second half of ``send_to`` and means nothing
     without the first, so a label set on a store with no conversion
@@ -313,6 +314,14 @@ def validate_google_ads(tenant: Tenant) -> None:
             }
         )
     errors = {}
+    if (
+        tenant.google_ads_login_customer_id
+        and not tenant.google_ads_customer_id
+    ):
+        errors["google_ads_login_customer_id"] = _(
+            "Set the Google Ads customer ID first; a manager account "
+            "cannot be used without the account it manages."
+        )
     for field in GOOGLE_ADS_LABEL_FIELDS:
         label = getattr(tenant, field)
         if not label:

@@ -333,6 +333,35 @@ def tenant_ga_tracking_id() -> str:
     return _get_tenant_field("ga_tracking_id")
 
 
+def tenant_google_ads_customer_id() -> str:
+    """Return the active tenant's Google Ads customer ID (ten digits, no
+    dashes): the account the server-side purchase is ingested into.
+
+    Tenant-only. Empty means the store has not set it up;
+    ``google_ads_dm.services.is_google_ads_dm_enabled`` treats that as
+    "disabled".
+    """
+    return _get_tenant_field("google_ads_customer_id")
+
+
+def tenant_google_ads_login_customer_id() -> str:
+    """Return the manager account's customer ID the active tenant's Google
+    Ads account is reached through, or ``""`` when it is reached directly.
+
+    Tenant-only.
+    """
+    return _get_tenant_field("google_ads_login_customer_id")
+
+
+def tenant_google_ads_purchase_conversion_action_id() -> str:
+    """Return the active tenant's purchase conversion action ID: the action
+    the website tag feeds, which the server-side purchase is ingested into.
+
+    Tenant-only.
+    """
+    return _get_tenant_field("google_ads_purchase_conversion_action_id")
+
+
 def tenant_meta_pixel_id() -> str:
     """Return the browser-side Meta Pixel ID for the active tenant.
 

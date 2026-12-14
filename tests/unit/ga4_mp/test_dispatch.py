@@ -344,6 +344,6 @@ class TestAnAnswerEndsTheTask:
 
         post.assert_not_called()
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.status == EventStatus.FAILED
         assert row.http_status is None
         assert "discount snapshots" in row.error_message

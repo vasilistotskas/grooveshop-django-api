@@ -11,7 +11,10 @@ so it is written once here:
   which is what makes a second copy of the task send nothing;
 * a failure the client calls transient (``transient_error``: no answer, or a
   status the service says to retry) is the one retried: the row
-  stays ``PENDING`` for the retry, and the last attempt ends it ``FAILED``.
+  stays ``PENDING`` for the retry, and the last attempt ends it ``FAILED``;
+* ``fail_stale_pending`` moves ``PENDING`` rows left behind when a final
+  automatic retry fails on a database error (not updated for longer than the
+  task's worst-case retry window, ``stale_pending_age``) to ``FAILED``.
 
 The log row is duck-typed: it has ``order_id``, ``status``, ``skip_reason``,
 ``http_status``, ``error_message`` and ``payload``, and the caller sets
@@ -22,9 +25,11 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from typing import Protocol
+from datetime import timedelta
+from typing import Any, Protocol
 
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 _HTTP_OK_FROM = 200
@@ -47,6 +52,40 @@ class EventLogRow(Protocol):
     payload: dict
 
     def save(self, *, update_fields: list[str]) -> None: ...
+
+
+def stale_pending_age(task: Any, *, timeout_seconds: float) -> timedelta:
+    """How long a ``PENDING`` row can still have retries left: the worst
+    case of every retry waiting ``retry_backoff_max`` plus each attempt's
+    request timeout."""
+    attempts = task.max_retries + 1
+    return timedelta(
+        seconds=(
+            task.max_retries * task.retry_backoff_max
+            + attempts * timeout_seconds
+        )
+    )
+
+
+def fail_stale_pending(
+    queryset: models.QuerySet,
+    *,
+    task: Any,
+    timeout_seconds: float,
+    error_message: str,
+) -> int:
+    """Move ``PENDING`` rows in *queryset* not updated for longer than
+    *task*'s worst-case retry window to ``FAILED``, returning the count."""
+    now = timezone.now()
+    cutoff = now - stale_pending_age(task, timeout_seconds=timeout_seconds)
+    return queryset.filter(
+        status=EventStatus.PENDING,
+        updated_at__lt=cutoff,
+    ).update(
+        status=EventStatus.FAILED,
+        error_message=error_message,
+        updated_at=now,
+    )
 
 
 def is_pending(

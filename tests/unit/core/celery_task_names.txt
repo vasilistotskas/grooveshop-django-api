@@ -53,6 +53,7 @@ giftcard.tasks.send_gift_card_expiry_reminders
 giftcard.tasks.send_gift_card_purchase_receipt
 giftcard.tasks.sync_gift_card_pause
 google_ads_dm.tasks.dispatch_purchase_event
+google_ads_dm.tasks.fail_stale_pending_google_ads_dm_events
 google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs
 indexnow.tasks.submit_pending_urls
 loyalty.tasks.notify_loyalty_tier_up_live
@@ -171,6 +172,7 @@ tenant.tasks.fanout_erase_late_carrier_data
 tenant.tasks.fanout_expire_agent_proposals
 tenant.tasks.fanout_expire_gift_cards
 tenant.tasks.fanout_fail_stale_pending_ga4_mp_events
+tenant.tasks.fanout_fail_stale_pending_google_ads_dm_events
 tenant.tasks.fanout_finish_pending_shipment_cancels
 tenant.tasks.fanout_issue_daily_acs_pickup_list
 tenant.tasks.fanout_issue_held_acs_vouchers

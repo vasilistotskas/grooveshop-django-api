@@ -502,10 +502,11 @@ expired logs (`src/ga4_mp/tasks.py`). Read `docs/ga4-measurement-protocol.md`.
 ### `google_ads_dm/`
 
 Google Ads through the Data Manager API: `GoogleAdsDmEventLog` (one row per
-order), the receiver on `order_paid` (`src/google_ads_dm/signals.py`) and the
-task that ingests the order's purchase (`src/google_ads_dm/tasks.py`) once,
-retrying only when Google did not answer; the recording rules it shares with
-`ga4_mp` are `src/core/order_event_log.py`. Read
+order), the receivers on `order_paid` (online) and `order_created` (offline)
+(`src/google_ads_dm/signals.py`), and the tasks that ingest the order's
+purchase, fail stale `PENDING` rows and purge expired logs
+(`src/google_ads_dm/tasks.py`); the recording and stale-`PENDING` rules it
+shares with `ga4_mp` are `src/core/order_event_log.py`. Read
 `docs/google-ads-data-manager.md`.
 
 ### `indexnow/`

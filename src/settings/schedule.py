@@ -259,6 +259,16 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_meta_capi_event_logs",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "fail-stale-pending-google-ads-dm-events": {
+            # Fanout: GoogleAdsDmEventLog is per-tenant. A send whose final
+            # automatic retry fails on a database error leaves its row
+            # PENDING with no retry left; this marks rows older than the
+            # retry window FAILED.
+            "task": (
+                "tenant.tasks.fanout_fail_stale_pending_google_ads_dm_events"
+            ),
+            "schedule": SCHEDULE_PRESETS["every_hour"],
+        },
         "purge-expired-google-ads-dm-event-logs": {
             # Fanout: GoogleAdsDmEventLog is per-tenant. Deletes rows older
             # than GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS.

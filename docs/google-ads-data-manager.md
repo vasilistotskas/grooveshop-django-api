@@ -5,9 +5,11 @@ own Google Ads tag, so a purchase is not lost to an ad blocker or a closed
 tab. Source: `src/google_ads_dm/` (`models.py`, `signals.py`, `tasks.py`,
 `services.py`, `client.py`), `src/order/checkout/google_ads_context.py` (the
 click id and consent the order stores), `src/core/order_event_log.py` (how an
-answer is recorded, shared with `ga4_mp`: `docs/ga4-measurement-protocol.md`),
-`src/tenant/credentials.py` (`tenant_google_ads_*`). The code wins over this
-page.
+answer is recorded and how stale `PENDING` rows are swept, shared with
+`ga4_mp`: `docs/ga4-measurement-protocol.md`), `src/pay_way/models.py`
+(`PayWay.is_offline_settlement`), `src/tenant/credentials.py`
+(`tenant_google_ads_*`), `src/tenant/tasks.py` and `src/settings/schedule.py`.
+The code wins over this page.
 
 ## The API, as Google's documentation states it
 
@@ -62,11 +64,14 @@ One purchase per order, at the moment the storefront's tag reports the
 conversion (`google_ads_dm.signals`): on `order.signals.order_paid` for an
 order paid online (the provider's webhook, seconds after checkout, or staff),
 and on `order.signals.order_created` for an order paid offline (cash on
-delivery), which the success page reports when it is placed while the
-courier's remittance can come days later. The log's one row per order makes
-the later `order_paid` send nothing. The moment is fixed there and travels
-with the task, so a retry or a redelivered copy reports the same
-`eventTimestamp`.
+delivery, bank transfer, in-store), which the success page reports when it is
+placed while the courier's remittance can come days later. `_on_order_paid`
+ignores offline orders altogether via `PayWay.is_offline_settlement`
+(`src/pay_way/models.py`, shared with `_on_order_created`, `ga4_mp.signals` and
+`meta_capi.signals`), so switching reporting on between placement and
+remittance cannot send the order with the remittance time. The moment is fixed
+there and travels with the task, so a retry or a redelivered copy reports the
+same `eventTimestamp`.
 
 | Field | Value |
 |---|---|
@@ -118,7 +123,15 @@ whose status is not `PENDING` ends the task.
   retry after a send whose save failed sends again, which Google drops by
   `transactionId`). The row stays
   `PENDING`, with `retry_backoff=10`, at most 600 s, jitter, `max_retries=5`.
-  The last attempt marks the row `FAILED`, with the status in its message.
+  The last attempt marks the row `FAILED`, with the status in its message. If
+  the last automatic retry fails on a database error before `_send_once`
+  writes, the hourly `fail-stale-pending-google-ads-dm-events` sweep
+  (`google_ads_dm.tasks.fail_stale_pending_google_ads_dm_events` via
+  `tenant.tasks.fanout_fail_stale_pending_google_ads_dm_events`, registered in
+  `src/settings/schedule.py`) calls `core.order_event_log.fail_stale_pending`
+  (`src/core/order_event_log.py`) to move any `PENDING` row not updated for
+  longer than the retry window (`stale_pending_age`, derived from `max_retries`,
+  `retry_backoff_max` and `GOOGLE_ADS_DM_TIMEOUT_SECONDS`) to `FAILED`.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never

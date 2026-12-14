@@ -395,6 +395,13 @@ def fanout_purge_expired_ga4_mp_event_logs():
 
 
 @celery_app.task(base=TenantTask)
+def fanout_fail_stale_pending_google_ads_dm_events():
+    return run_for_all_tenants(
+        "google_ads_dm.tasks.fail_stale_pending_google_ads_dm_events"
+    )
+
+
+@celery_app.task(base=TenantTask)
 def fanout_purge_expired_google_ads_dm_event_logs():
     return run_for_all_tenants(
         "google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs",

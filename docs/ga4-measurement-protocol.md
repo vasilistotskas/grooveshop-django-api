@@ -7,6 +7,8 @@ closed tab. Source: `src/ga4_mp/` (`models.py`, `figures.py`, `signals.py`,
 (`analyticsPurchase`), `src/order/checkout/discounts.py`
 (`discounted_line_gross`), `src/order/accounting/taxation.py` (`split_gross`),
 `src/order/checkout/ga4_context.py` (the shopper's identity the order stores),
+`src/core/order_event_log.py` (the shared recording and stale-`PENDING` sweep
+rules), `src/pay_way/models.py` (`PayWay.is_offline_settlement`),
 `src/tenant/credentials.py` (`tenant_ga4_api_secret`, `tenant_ga_tracking_id`),
 `src/tenant/tasks.py` and `src/settings/schedule.py`. The code wins over this
 page.
@@ -49,9 +51,11 @@ One `purchase` per order, at the moment the storefront's own tag reports it
   while the courier's remittance, which sends `order_paid`, can come days
   later. Google documents no window for deduplicating a tag's and a server's
   `purchase` of one `transaction_id`, so the two are sent at the same time,
-  and `_on_order_paid` ignores offline orders altogether (sharing the
-  settlement check with `_on_order_created`) so switching reporting on between
-  placement and remittance cannot send the order with the remittance time.
+  and `_on_order_paid` ignores offline orders altogether via
+  `PayWay.is_offline_settlement` (`src/pay_way/models.py`, shared with
+  `_on_order_created`, `google_ads_dm.signals` and `meta_capi.signals`) so
+  switching reporting on between placement and remittance cannot send the order
+  with the remittance time.
 
 The moment is fixed there and travels with the task (`purchased_at_micros`), so
 a retry or a redelivered copy reports the same `timestamp_micros`.
@@ -106,8 +110,9 @@ publish (`docs/deferred-dispatch.md`) send nothing.
   database error before `_send_once` writes, the hourly
   `fail-stale-pending-ga4-mp-events` sweep (`ga4_mp.tasks.fail_stale_pending_ga4_mp_events`
   via `tenant.tasks.fanout_fail_stale_pending_ga4_mp_events`, registered in
-  `src/settings/schedule.py`) moves any `PENDING` row not updated for longer
-  than the retry window (`_stale_pending_age`, derived from `max_retries`,
+  `src/settings/schedule.py`) calls `core.order_event_log.fail_stale_pending`
+  (`src/core/order_event_log.py`) to move any `PENDING` row not updated for
+  longer than the retry window (`stale_pending_age`, derived from `max_retries`,
   `retry_backoff_max` and `GA4_MP_TIMEOUT_SECONDS`) to `FAILED`.
 - **Any HTTP answer ends the task.** 2xx is `SENT` (received, which is not
   the same as accepted: see the debug endpoint below); any other status is

@@ -369,6 +369,8 @@ class TestOneSendPerOrder:
         self, ads_store
     ):
         order = ads_order()
+        order.pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)
+        order.save(update_fields=["pay_way"])
 
         with patch(
             "google_ads_dm.tasks.tenant_celery.dispatch_on_commit"
@@ -388,6 +390,22 @@ class TestOneSendPerOrder:
         assert args[0] == order.pk
         assert before <= args[1] <= after
         assert ours[0].kwargs == {}
+
+    def test_an_order_paid_offline_ignores_order_paid(self, ads_store):
+        order = ads_order()
+        order.pay_way = PayWayFactory(settlement=PaySettlement.COURIER_CASH)
+        order.save(update_fields=["pay_way"])
+
+        with patch(
+            "google_ads_dm.tasks.tenant_celery.dispatch_on_commit"
+        ) as queue:
+            order_paid.send(sender=type(order), order=order)
+
+        assert not [
+            call
+            for call in queue.call_args_list
+            if call.args[0] is dispatch_purchase_event
+        ]
 
     @pytest.mark.parametrize(
         ("settlement", "queued"),

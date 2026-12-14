@@ -177,6 +177,19 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         )
 
     @property
+    def is_offline_settlement(self) -> bool:
+        """This pay way settles outside an online checkout payment.
+
+        True for every settlement other than ``PaySettlement.ONLINE``
+        (cash on delivery, carrier-collected payment, bank transfer).
+        Answers whether an order's purchase is reported when the order
+        is placed rather than waiting for ``order_paid``, which for
+        offline pay ways arrives days later with the courier's
+        remittance or manual confirmation.
+        """
+        return PaySettlement(self.settlement) != PaySettlement.ONLINE
+
+    @property
     def effective_cost(self) -> float:
         return float(self.cost.amount) if self.cost else 0.0
 

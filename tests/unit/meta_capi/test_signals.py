@@ -3,11 +3,10 @@
 The load-bearing rule: Purchase is scheduled at ORDER CREATION for
 offline pay-ways (COD — the confirmation page is the conversion and no
 payment webhook ever fires at purchase time), while online pay-ways
-wait for ``order_paid`` from the provider webhook. Both hooks may fire
-for the same order (e.g. the ACS COD reconcile emits ``order_paid``
-days later); the event-log's unique event_id + SENT short-circuit in
-the task make the second dispatch a no-op, so the policy here only
-has to guarantee the FIRST dispatch happens at the right moment.
+wait for ``order_paid`` from the provider webhook. ``order_paid`` skips
+offline pay-ways so switching CAPI on between placement and the
+courier's remittance cannot send the purchase days late with the
+remittance time.
 """
 
 from __future__ import annotations
@@ -18,19 +17,7 @@ import pytest
 
 from meta_capi.signals import _on_order_created, _on_order_paid
 from pay_way.enum.settlement import PaySettlement
-
-
-class _FakePayWay:
-    """Carries ``settlement``, which is what the policy actually reads.
-
-    It used to fake ``is_online_payment`` — a deprecated mirror the
-    signal no longer consults. A double that models a field production
-    has stopped reading passes while testing nothing, so the constructor
-    takes the settlement itself rather than a boolean summarising it.
-    """
-
-    def __init__(self, settlement: PaySettlement):
-        self.settlement = settlement.value
+from pay_way.models import PayWay
 
 
 class _FakeOrder:
@@ -53,9 +40,7 @@ class TestOrderCreatedDispatchPolicy:
         self, schedule_mocks
     ):
         purchase, ic = schedule_mocks
-        order = _FakeOrder(
-            1, _FakePayWay(settlement=PaySettlement.COURIER_CASH)
-        )
+        order = _FakeOrder(1, PayWay(settlement=PaySettlement.COURIER_CASH))
 
         _on_order_created(sender=None, order=order)
 
@@ -64,7 +49,7 @@ class TestOrderCreatedDispatchPolicy:
 
     def test_online_payway_does_not_schedule_purchase(self, schedule_mocks):
         purchase, ic = schedule_mocks
-        order = _FakeOrder(2, _FakePayWay(settlement=PaySettlement.ONLINE))
+        order = _FakeOrder(2, PayWay(settlement=PaySettlement.ONLINE))
 
         _on_order_created(sender=None, order=order)
 
@@ -82,10 +67,26 @@ class TestOrderCreatedDispatchPolicy:
 
 
 class TestOrderPaidDispatch:
-    def test_order_paid_schedules_purchase(self, schedule_mocks):
+    def test_online_payway_schedules_purchase(self, schedule_mocks):
         purchase, _ic = schedule_mocks
-        order = _FakeOrder(4, _FakePayWay(settlement=PaySettlement.ONLINE))
+        order = _FakeOrder(4, PayWay(settlement=PaySettlement.ONLINE))
 
         _on_order_paid(sender=None, order=order)
 
         purchase.assert_called_once_with(4)
+
+    def test_offline_payway_does_not_schedule_purchase(self, schedule_mocks):
+        purchase, _ic = schedule_mocks
+        order = _FakeOrder(5, PayWay(settlement=PaySettlement.COURIER_CASH))
+
+        _on_order_paid(sender=None, order=order)
+
+        purchase.assert_not_called()
+
+    def test_missing_payway_schedules_purchase(self, schedule_mocks):
+        purchase, _ic = schedule_mocks
+        order = _FakeOrder(6, None)
+
+        _on_order_paid(sender=None, order=order)
+
+        purchase.assert_called_once_with(6)

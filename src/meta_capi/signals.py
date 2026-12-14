@@ -2,14 +2,15 @@
 
 Hooks (intentionally narrow):
 * ``order.signals.order_paid``      → Purchase (online payments — the
-  provider webhook confirms the charge seconds after checkout)
+  provider webhook confirms the charge seconds after checkout). Offline
+  orders are ignored here so switching CAPI on between placement and
+  the courier's remittance cannot send the purchase days late beside
+  the pixel's.
 * ``order.signals.order_created``   → InitiateCheckout (server-leg),
   plus Purchase for OFFLINE pay-ways (COD): the confirmation page is
   the conversion — no webhook ever fires at purchase time (the ACS
   COD reconcile emits ``order_paid`` days later at cash remittance,
-  and BoxNow COD has no reconcile at all). The event-log's unique
-  ``event_id`` + SENT short-circuit make any later ``order_paid``
-  re-dispatch a no-op, so both hooks can safely coexist.
+  and BoxNow COD has no reconcile at all).
 * ``order.signals.order_refunded``  → Refund (custom)
 * ``allauth.account.signals.user_signed_up`` → CompleteRegistration
 """
@@ -34,7 +35,6 @@ from meta_capi.tasks import (
     schedule_refund,
 )
 from order.signals import order_created, order_paid, order_refunded
-from pay_way.enum.settlement import PaySettlement
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -64,7 +64,9 @@ def _parse_uuid_event_id(raw: Any) -> str | None:
 
 @receiver(order_paid, dispatch_uid="meta_capi.send_purchase")
 def _on_order_paid(sender: Any, order: Any, **kwargs: Any) -> None:
-    schedule_purchase(order.id)
+    pay_way = getattr(order, "pay_way", None)
+    if pay_way is None or not pay_way.is_offline_settlement:
+        schedule_purchase(order.id)
 
 
 @receiver(order_created, dispatch_uid="meta_capi.send_initiate_checkout")
@@ -78,10 +80,7 @@ def _on_order_created(sender: Any, order: Any, **kwargs: Any) -> None:
     # (``should_dispatch_for_order``), so admin-created orders and
     # consent-declined shoppers are excluded there.
     pay_way = getattr(order, "pay_way", None)
-    if (
-        pay_way is not None
-        and PaySettlement(pay_way.settlement) != PaySettlement.ONLINE
-    ):
+    if pay_way is not None and pay_way.is_offline_settlement:
         logger.debug(
             "Scheduling offline-payway Purchase for order %s", order.id
         )

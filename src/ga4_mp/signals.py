@@ -22,25 +22,17 @@ from django.dispatch import receiver
 
 from ga4_mp.tasks import schedule_purchase
 from order.signals import order_created, order_paid
-from pay_way.enum.settlement import PaySettlement
-
-
-def _is_offline_settlement(order: Any) -> bool:
-    """True when *order* carries a pay way that settles offline."""
-    pay_way = getattr(order, "pay_way", None)
-    return (
-        pay_way is not None
-        and PaySettlement(pay_way.settlement) != PaySettlement.ONLINE
-    )
 
 
 @receiver(order_paid, dispatch_uid="ga4_mp.send_purchase")
 def _on_order_paid(sender: Any, order: Any, **kwargs: Any) -> None:
-    if not _is_offline_settlement(order):
+    pay_way = getattr(order, "pay_way", None)
+    if pay_way is None or not pay_way.is_offline_settlement:
         schedule_purchase(order.id)
 
 
 @receiver(order_created, dispatch_uid="ga4_mp.send_offline_purchase")
 def _on_order_created(sender: Any, order: Any, **kwargs: Any) -> None:
-    if _is_offline_settlement(order):
+    pay_way = getattr(order, "pay_way", None)
+    if pay_way is not None and pay_way.is_offline_settlement:
         schedule_purchase(order.id)

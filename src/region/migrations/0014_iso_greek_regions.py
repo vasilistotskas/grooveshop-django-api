@@ -18,7 +18,7 @@ The data is frozen in ``_iso_greek_regions_data``, a copy of
 the same on every database however the app's list changes later. What
 references a region comes from the database (the foreign keys PostgreSQL
 holds on ``public.region_region``, every schema they live in), so a table
-added since ``0009`` is repointed without being named here. Two tables are
+added since ``0009`` is repointed without being named here. One table is
 named because no constraint says so: simple-history's shipping-zone-region
 table keeps a plain ``region_id`` (history never constrains its foreign
 keys).

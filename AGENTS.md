@@ -263,6 +263,14 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request (docs-onl
   (`tests/unit/test_doc_references.py`).
 - Semantic release: `feat` → minor, `fix`/`perf`/`refactor` → patch (a `refactor` moves code that runs in production, so it ships and is verified as its own release)
 
+## What's new entries
+
+A change store staff will notice ships with a `whats-new/<slug>.yaml` entry (Greek and English,
+plain words, terms from `whats-new/glossary.yaml`); it reaches the admin only once its release is
+live. Every `feat`, `fix` and `perf` pull request declares one line in its body, checked by CI:
+`What's new: whats-new/<slug>.yaml`, `What's new: in <repo>#<n>` (the entry lives in the PR of
+another repository) or `What's new: none`. Format, checks and pipeline: `docs/whats-new.md`.
+
 ## MCP servers
 
 No `.mcp.json` is committed. Context7 is configured once per machine at user

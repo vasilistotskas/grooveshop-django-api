@@ -2,10 +2,10 @@
 
     manage.py seed_demo_store --schema demo
 
-Why this is code and not admin clicks: ``scripts/staging-refresh.sh``
-DROPS the staging database and restores production over it, so anything
-entered by hand is gone at the next refresh. This command is step 9 of
-that script.
+Why this is code and not admin clicks:
+``grooveshop-infrastructure/scripts/staging-refresh.sh`` DROPS the staging
+database and restores production over it, so anything entered by hand is gone
+at the next refresh. This command is step 9 of that script.
 
 What it does NOT do, deliberately:
 

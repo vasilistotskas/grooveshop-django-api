@@ -1,0 +1,96 @@
+# What's New entry and PR declaration checks, as a reusable workflow.
+#
+# Runs two checks against the calling repository:
+#   1. scripts/whats_new_check.py validates every whats-new/*.yaml entry
+#      against this repository's whats-new/entry.schema.json (Draft 2020-12)
+#      and whats-new/glossary.yaml, enforces slug filenames, bans
+#      placeholders, and verifies every ``requires`` PR reference against
+#      the GitHub REST API (--check-prs).
+#   2. On pull_request events, scripts/whats_new_declaration.py requires
+#      feat, fix and perf pull requests to declare one ``What's new:`` line
+#      in the PR body (a changed whats-new/<slug>.yaml file, ``in repo#n``,
+#      or ``none``).
+#
+# Callers:
+#   django      .github/workflows/whats-new.yml in this repository
+#               (uses: ./.github/workflows/whats-new-check.yml);
+#   other repos pin to a commit SHA of this repository:
+#
+#     permissions:
+#       contents: read
+#       pull-requests: read
+#     jobs:
+#       whats-new:
+#         uses: vasilistotskas/grooveshop-django-api/.github/workflows/whats-new-check.yml@<commit-sha>
+#
+#   Trigger on pull_request (types: [opened, edited, synchronize, reopened])
+#   so editing the PR body re-runs the declaration check, and on push to
+#   main so committed entries stay validated.
+#
+# Nothing here needs a secret: the read-only GITHUB_TOKEN is used for the
+# PR file list and authenticated rate limits on public GrooveShop repos.
+name: What's New check
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  check:
+    name: What's New
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v7
+
+      # A reusable workflow's checkout is the CALLER's repository; the
+      # scripts, schema and glossary come from the workflow's own ref.
+      - name: Checkout the What's New tooling
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .whats-new-tooling
+          sparse-checkout: |
+            scripts
+            whats-new
+
+      # The scripts need the Python the tooling repository pins; the setup-uv
+      # release in use cannot download it, and a calling repository may pin
+      # none. Sparse checkout keeps root files, so .python-version is there.
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: '.whats-new-tooling/.python-version'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.14'
+
+      - name: Validate What's New entries
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          uv run --script .whats-new-tooling/scripts/whats_new_check.py
+          --repo-root .
+          --schema .whats-new-tooling/whats-new/entry.schema.json
+          --glossary .whats-new-tooling/whats-new/glossary.yaml
+          --check-prs
+
+      - name: Check What's New PR declaration
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/pr-files.txt"
+          uv run --script .whats-new-tooling/scripts/whats_new_declaration.py \
+            --changed-files-file "$RUNNER_TEMP/pr-files.txt"

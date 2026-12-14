@@ -19,3 +19,16 @@ reviews:
     # The draft-first rule saves reviews only while drafts are skipped, so this
     # is stated here rather than left to a default.
     drafts: false
+  path_instructions:
+    - path: 'whats-new/**'
+      instructions: >-
+        For What's New entry YAML files (not whats-new/entry.schema.json or
+        whats-new/glossary.yaml): check that `el` and `en` say the same thing
+        with no missing detail or extra claim in either language; that the Greek
+        (`el`) reads naturally for a Greek shop owner in plain words (not a
+        literal translation or developer jargon); that on-screen labels match the
+        admin or Page Builder editor labels exactly; that canonical terms from
+        `whats-new/glossary.yaml` are used consistently; that `title` is at most
+        80 characters and `body` is at most 280 characters, plain text only (no
+        Markdown, HTML, or placeholders); and that `audience`, `feature`, and
+        `area` fit the change.

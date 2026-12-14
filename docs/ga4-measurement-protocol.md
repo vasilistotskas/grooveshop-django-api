@@ -58,7 +58,7 @@ same `timestamp_micros`: the time the order was paid.
 
 | Case | What is recorded |
 |---|---|
-| The store setting `GA4_MEASUREMENT_PROTOCOL_ENABLED` is off, the store has no `G-` measurement ID (`Tenant.ga_tracking_id`; a `UA-` property is not one), no API secret (`Tenant.ga4_api_secret`), or the store is suspended | Nothing but an INFO log line: a store that has not opted in would otherwise get a row per paid order. |
+| The store setting `GA4_MEASUREMENT_PROTOCOL_ENABLED` is off, the store has no measurement ID (`Tenant.ga_tracking_id`, which accepts only GA4 `G-` ids), no API secret (`Tenant.ga4_api_secret`), or the store is suspended | Nothing but an INFO log line: a store that has not opted in would otherwise get a row per paid order. |
 | The order has no `ga4` context (the shopper did not accept analytics cookies) | A `Ga4MpEventLog` row, `SKIPPED`, reason `no_context`. |
 | The order was paid more than `GA4_MP_MAX_EVENT_AGE_HOURS` (72) before the send | A row, `SKIPPED`, reason `too_old`. |
 

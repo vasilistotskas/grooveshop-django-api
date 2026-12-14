@@ -20,11 +20,6 @@ from tenant.membership import bound_tenant
 
 ENABLED_SETTING = "GA4_MEASUREMENT_PROTOCOL_ENABLED"
 
-#: A Measurement Protocol measurement ID is the web stream's ``G-`` id. The
-#: field also holds a Universal Analytics ``UA-`` property (the tag's), which
-#: Measurement Protocol cannot take.
-MEASUREMENT_ID_PREFIX = "G-"
-
 #: The ``engagement_time_msec`` of the event. Google asks for "a value that
 #: reflects the amount of user engagement time since the preceding event"
 #: and shows 100 in every example of its "Send events" page; a purchase sent
@@ -49,7 +44,8 @@ _PERSONAL_PARAM_KEYS = ("session_id",)
 
 def is_ga4_mp_enabled() -> bool:
     """The store sends its paid orders to GA4: the switch is on and the
-    store has a ``G-`` measurement ID and a Measurement Protocol API secret.
+    store has a measurement ID (only GA4 ``G-`` ids are accepted on save,
+    ``tenant.models.tenant_rules``) and a Measurement Protocol API secret.
 
     Tenant-only credentials with no platform fallback: an unconfigured store
     is "disabled", not an error, and flipping the switch alone writes
@@ -59,10 +55,7 @@ def is_ga4_mp_enabled() -> bool:
     """
     if not store_settings.store_setting(ENABLED_SETTING):
         return False
-    if not (
-        tenant_ga_tracking_id().startswith(MEASUREMENT_ID_PREFIX)
-        and tenant_ga4_api_secret()
-    ):
+    if not (tenant_ga_tracking_id() and tenant_ga4_api_secret()):
         return False
     tenant = bound_tenant()
     return tenant is not None and not tenant.is_suspended

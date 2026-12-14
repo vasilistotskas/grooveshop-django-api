@@ -48,10 +48,9 @@ class TestNothingIsSent:
         "credentials",
         [
             {"ga_tracking_id": ""},
-            {"ga_tracking_id": "UA-12345678-1"},
             {"ga4_api_secret": ""},
         ],
-        ids=["no id", "a Universal Analytics id", "no secret"],
+        ids=["no id", "no secret"],
     )
     def test_a_store_without_its_id_or_secret(
         self, bind_tenant, post, credentials

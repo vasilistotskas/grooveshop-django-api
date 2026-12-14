@@ -3,6 +3,48 @@
 
 
 
+## v3.302.0 (2026-12-14)
+
+### Bug fixes
+
+* fix(whats-new): requires names only the public services, and a malformed declaration says so ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+### Continuous integration
+
+* ci(whats-new): entry checks and the PR declaration check, reusable by every repository (#1044) ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+* ci(whats-new): add entry and PR declaration checks ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+* ci(whats-new): the check scripts ask for the repository's Python ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+* ci(whats-new): the check installs its pinned Python, and its scripts are executable ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+### Documentation
+
+* docs(releases): document What's New pipeline, sync endpoint and visibility rules ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+* docs(whats-new): document entry checks, workflow and PR declaration ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+* docs(agents): what's new entries and the PR declaration ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+### Features
+
+* feat(releases): add releases app, entry schema, visibility and sync endpoint ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+* feat(releases): the glossary holds the owner's Greek terms ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+### Performance improvements
+
+* perf(releases): a sync writes only the entries, translations and withdrawals that changed ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+### Refactoring
+
+* refactor(releases): import tenant utils as a module, read each internal route's secret directly ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
+### Testing
+
+* test(whats-new): the repository's own entries pass the check, however many there are ([`57070ad`](https://github.com/vasilistotskas/grooveshop-django-api/commit/57070ad45b9b01b0e59e1c03cf486f003e0870ee))
+
 ## v3.301.0 (2026-12-13)
 
 ### Bug fixes

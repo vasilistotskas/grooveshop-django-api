@@ -68,6 +68,7 @@ dependencies = [
   "openpyxl>=3.1.5",
   "babel>=2.19.0",
   "standardwebhooks==1.4.2",
+  "google-auth>=2.63.5",
 ]
 
 [project.urls]

@@ -39,7 +39,7 @@ The log row is duck-typed: it has ``order_id``, ``status``, ``skip_reason``,
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from celery import shared_task
@@ -107,6 +107,7 @@ def send_and_record(
     log: EventLogRow,
     send: Callable[[], int],
     *,
+    set_sender_fields: Callable[[], Sequence[str]],
     transient_error: type[Exception],
     request_error: type[Exception],
     service: str,
@@ -115,11 +116,28 @@ def send_and_record(
     final_attempt: bool,
 ) -> None:
     """Call *send* (it returns the HTTP status that came back) and record
-    the outcome on *log*.
+    the outcome on *log* in one save.
+
+    *set_sender_fields* is called once the outcome is on the row and before
+    that save: it sets what only this sender keeps of its service's answer
+    and returns those fields' names, so they are stored with the status or
+    not at all.
 
     Raises *transient_error* again after recording it, for the task's retry.
     """
-    fields = ["payload", "error_message", "status", "updated_at"]
+
+    def record(*fields: str) -> None:
+        log.save(
+            update_fields=[
+                "payload",
+                "error_message",
+                "status",
+                "updated_at",
+                *fields,
+                *set_sender_fields(),
+            ]
+        )
+
     try:
         http_status = send()
     except transient_error as exc:
@@ -127,12 +145,12 @@ def send_and_record(
         log.error_message = str(exc)
         if final_attempt:
             log.status = EventStatus.FAILED
-        log.save(update_fields=fields)
+        record()
         raise
     except request_error as exc:
         log.status = EventStatus.FAILED
         log.error_message = str(exc)
-        log.save(update_fields=fields)
+        record()
         logger.error(
             "%s: purchase of order %s could not be sent: %s",
             prefix,
@@ -154,7 +172,7 @@ def send_and_record(
             log.order_id,
             http_status,
         )
-    log.save(update_fields=[*fields, "http_status"])
+    record("http_status")
 
 
 #: Initial backoff (seconds) when marking a failed event log row retries

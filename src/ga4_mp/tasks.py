@@ -110,6 +110,8 @@ def _send_once(
     order_event_log.send_and_record(
         log,
         lambda: client.send(payload),
+        # The Measurement Protocol's answer is its status alone.
+        set_sender_fields=lambda: (),
         transient_error=Ga4MpTransientError,
         request_error=Ga4MpRequestError,
         service="Google Analytics",

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import pickle
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import pytest
@@ -756,6 +757,103 @@ class TestARetryableAnswerIsRetried:
             "The Data Manager API answered HTTP 503, to retry: "
             "Google's message."
         )
+
+
+@contextmanager
+def stored_after_each_save():
+    """What the database holds of the row after each ``save`` of it."""
+    stored = []
+    save = GoogleAdsDmEventLog.save
+
+    def recording_save(row, *args, **kwargs):
+        save(row, *args, **kwargs)
+        stored.append(
+            GoogleAdsDmEventLog.objects.values(
+                "status", "http_status", "request_id", "error_message"
+            ).get(pk=row.pk)
+        )
+
+    with patch.object(GoogleAdsDmEventLog, "save", recording_save):
+        yield stored
+
+
+class TestOneSavePerOutcome:
+    """Google's answer is stored by the save that stores the status, so a
+    database failure cannot leave an ended row without it."""
+
+    @pytest.mark.parametrize(
+        ("response", "stored_row"),
+        [
+            (
+                answer(200, {"requestId": "req-1"}),
+                {
+                    "status": EventStatus.SENT,
+                    "http_status": 200,
+                    "request_id": "req-1",
+                    "error_message": "",
+                },
+            ),
+            (
+                answer(400, google_error(400, "INVALID_ARGUMENT")),
+                {
+                    "status": EventStatus.FAILED,
+                    "http_status": 400,
+                    "request_id": "",
+                    "error_message": (
+                        "Google Ads answered HTTP 400: Google's message."
+                    ),
+                },
+            ),
+        ],
+        ids=["accepted", "refused"],
+    )
+    def test_an_answer_that_ends_the_task(
+        self, ads_store, post, response, stored_row
+    ):
+        order = ads_order()
+        GoogleAdsDmEventLog.objects.create(order=order)
+        post.return_value = response
+
+        with stored_after_each_save() as stored:
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        assert stored == [stored_row]
+
+    def test_a_retryable_answer_on_the_last_attempt(
+        self, db, credentials, post
+    ):
+        store = store_tenant(
+            "google_ads_one_save",
+            google_ads_customer_id=CUSTOMER_ID,
+            google_ads_purchase_conversion_action_id=ACTION_ID,
+        )
+        set_switch(True)
+        order = ads_order()
+        GoogleAdsDmEventLog.objects.create(order=order)
+        post.return_value = answer(503, google_error(503, "UNAVAILABLE"))
+
+        with (
+            stored_after_each_save() as stored,
+            pytest.raises(GoogleAdsDmTransientError),
+        ):
+            dispatch_purchase_event.apply(
+                (order.pk, micros_ago(minutes=1)),
+                retries=dispatch_purchase_event.max_retries,
+                headers={"_schema_name": store.schema_name},
+                throw=True,
+            )
+
+        assert stored == [
+            {
+                "status": EventStatus.FAILED,
+                "http_status": 503,
+                "request_id": "",
+                "error_message": (
+                    "The Data Manager API answered HTTP 503, to retry: "
+                    "Google's message."
+                ),
+            }
+        ]
 
 
 class TestGoogleAnswerIsKept:

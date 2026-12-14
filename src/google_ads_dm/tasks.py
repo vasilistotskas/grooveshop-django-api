@@ -97,36 +97,40 @@ def _send_once(
 
     def post() -> int:
         nonlocal answer
-        answer = client.send(body)
+        try:
+            answer = client.send(body)
+        except GoogleAdsDmTransientError as exc:
+            answer = exc.answer
+            raise
         return answer.status
 
-    try:
-        order_event_log.send_and_record(
-            log,
-            post,
-            transient_error=GoogleAdsDmTransientError,
-            request_error=GoogleAdsDmRequestError,
-            service="Google Ads",
-            logger=logger,
-            prefix=_LOG_PREFIX,
-            final_attempt=final_attempt,
-        )
-    except GoogleAdsDmTransientError as exc:
-        # The last attempt's answer is the row's verdict, like a refusal's.
-        if final_attempt and exc.answer is not None:
-            log.http_status = exc.answer.status
-            log.save(update_fields=["http_status", "updated_at"])
-            _keep_answer(log, exc.answer)
-        raise
-    if answer is not None:
-        _keep_answer(log, answer)
+    def keep_answer() -> list[str]:
+        # An attempt that leaves the row PENDING for its retry has no
+        # verdict to keep.
+        if answer is None or log.status == EventStatus.PENDING:
+            return []
+        return _set_answer_fields(log, answer)
+
+    order_event_log.send_and_record(
+        log,
+        post,
+        set_sender_fields=keep_answer,
+        transient_error=GoogleAdsDmTransientError,
+        request_error=GoogleAdsDmRequestError,
+        service="Google Ads",
+        logger=logger,
+        prefix=_LOG_PREFIX,
+        final_attempt=final_attempt,
+    )
 
 
-def _keep_answer(log: GoogleAdsDmEventLog, answer: client.IngestAnswer) -> None:
-    """Add Google's own words to a row that has ended: the request id of an
-    accepted request, the message and the fields of a refusal or of the last
-    retryable answer, and a WARNING for each optional field Google did not
-    accept."""
+def _set_answer_fields(
+    log: GoogleAdsDmEventLog, answer: client.IngestAnswer
+) -> list[str]:
+    """Put Google's own words on a row that is ending, and return the fields
+    set: the HTTP status, the request id of an accepted request, or the
+    message and the fields of a refusal or of the last retryable answer. Log
+    a WARNING for each optional field Google did not accept."""
     for field, description in answer.field_warnings:
         logger.warning(
             "%s: Google did not accept %s of order %s's purchase: %s",
@@ -135,18 +139,15 @@ def _keep_answer(log: GoogleAdsDmEventLog, answer: client.IngestAnswer) -> None:
             log.order_id,
             description,
         )
+    log.http_status = answer.status
     if log.status == EventStatus.SENT:
         log.request_id = answer.request_id[:_REQUEST_ID_MAX_LENGTH]
-        fields = ["request_id"]
-    else:
-        detail = answer.error_detail
-        if not detail:
-            return
+        return ["http_status", "request_id"]
+    if detail := answer.error_detail:
         log.error_message = f"{log.error_message}: {detail}"[
             :_ERROR_MESSAGE_MAX_LENGTH
         ]
-        fields = ["error_message"]
-    log.save(update_fields=[*fields, "updated_at"])
+    return ["http_status"]
 
 
 @shared_task(

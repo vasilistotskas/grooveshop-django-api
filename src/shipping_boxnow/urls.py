@@ -9,7 +9,6 @@ under ``api/v1/``, so BoxNow reaches it without a language prefix:
 from __future__ import annotations
 
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from shipping_boxnow.views.locker import BoxNowLockerViewSet
 from shipping_boxnow.views.shipment import (
@@ -50,5 +49,3 @@ urlpatterns = [
         name="shipping-boxnow-cancel",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from product.views.alert import (
     ConfirmProductAlertByTokenView,
@@ -258,6 +257,3 @@ urlpatterns = [
         name="product-alert-confirm-by-token",
     ),
 ]
-
-
-urlpatterns = format_suffix_patterns(urlpatterns)

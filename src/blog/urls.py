@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from blog.views.author import BlogAuthorViewSet
 from blog.views.category import BlogCategoryViewSet
@@ -209,5 +208,3 @@ urlpatterns = [
         name="blog-tag-detail",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

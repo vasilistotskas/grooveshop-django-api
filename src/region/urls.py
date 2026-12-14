@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from region.views import RegionViewSet
 
@@ -27,5 +26,3 @@ urlpatterns = [
         name="region-get-regions-by-country-alpha-2",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

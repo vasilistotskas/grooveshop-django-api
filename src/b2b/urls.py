@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from b2b.views import B2BViewSet
 
@@ -17,5 +16,3 @@ urlpatterns = [
         name="b2b-prices",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

@@ -3,6 +3,148 @@
 
 
 
+## v3.305.0 (2026-12-14)
+
+### Bug fixes
+
+* fix(core): a shared model's stale mark keeps the cache switch in one place ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* fix(region): find what references a region from the database, freeze the ISO migration's data and never let a profile hint block it
+
+A saved address or account in GR-12 whose postcode names no single region loses its region and is logged instead of stopping the deploy; orders still stop it. What references region_region comes from pg_constraint in every schema (the zone history table is named, it has no constraint). The migration reads a frozen copy of the Greek regions and runs in tests against the historical models. ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* fix(region): a Central Macedonia zone keeps reaching Mount Athos
+
+The old regions had no Mount Athos: its postcodes were Central
+Macedonia's, so a zone that covered Central Macedonia reached them. The
+migration gives each such zone row (and its history) a Mount Athos row,
+as it splits an Aegean row into North and South. ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* fix(order): withdrawal deadline, guest-only email form, one statement per key
+
+- A period whose last day is a Saturday, a Sunday or a public holiday ends
+  with the next working day (Regulation 1182/71 art. 3(4), applied by
+  recital 41 of Directive 2011/83/EU), on the platform's Greek calendar.
+- The order number and email open an order served as a guest's only; an
+  account holder withdraws signed in.
+- The statement carries a client-made key: sent again it returns the
+  statement first recorded and writes and mails nothing.
+- A statement names at most WITHDRAWAL_LINES_MAX lines.
+- Tests pin today to a plain Wednesday so deadlines do not depend on the
+  day the suite runs. ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* fix(order): withdrawal modules import what tests patch by module; catalogue entry for the key ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* fix(order): the withdrawal form shares the order lookup budget, per visitor
+
+The withdrawal lookup and statement draw on the order lookup's own
+scope and bucket, keyed on the visitor whether or not they are signed
+in, so the three endpoints that open a guest order by number and email
+share one budget. The sign-in and staff password reset limiters count
+an IPv6 caller by its /64, like every DRF throttle.
+
+Refs #1053 ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* fix(order): a returned order is closed to withdrawal, and a key raced across two orders is the 404
+
+A RETURNED order's goods are back with the store; a parcel refused at
+the door never reaches DELIVERED, so no period would ever close it.
+Two statements sending one key for two orders hold different order
+locks; the second insert's unique violation now answers like any key
+used for another order instead of a server error.
+
+Refs #1053 ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* fix(order): count withdrawal units per statement and erase every statement copy
+
+- A line's used units are, per standing statement, the refunds recorded
+  before it plus its units and those of every later statement; a
+  statement's earlier refunds are capped by the line's refunds now, so a
+  declined refund gives its unit back.
+- A statement is judged by the moment it was confirmed, before the order
+  lock, and records it as submitted_at; an erased order has nothing open.
+- Erasure locks the orders first, redacts the statement's email too and
+  sorts all of an order's values longest first.
+- The withdrawal posts use OrderLookupThrottle itself, now keyed on the
+  visitor signed in or not.
+- Tests use named HTTP status constants. ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* fix(order): an erased order's withdrawal statements take no staff note
+
+Checked under the order lock the erasure holds, so a rejection that
+waited for an erasure cannot write the buyer's name back into a note. ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+### Documentation
+
+* docs(region): document the Greek ISO regions and add the What's new entry ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* docs(region): say what the frozen ISO migration reads, and the deploy-minute checkout and split history row ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* docs(region): the ISO migration names one table, the zone history ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* docs(order): document the withdrawal function, translate it and regenerate the schema ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+### Features
+
+* feat(region): ISO 3166-2 regions for Greece with postcode prefixes (#1067) ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* feat(region): add postcode prefixes to regions
+
+Region.postcode_prefixes holds the postcode starts a region covers. The region API exposes it read-only and the admin edits it. ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* feat(region): one data module for the ISO 3166-2 Greek regions
+
+region.data.greece holds the 14 regions, their el/en names, postcode prefixes and the longest-match rule. seed_data and the demo content read it; the invented seed codes are gone. ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* feat(region): replace the Greek regions with ISO 3166-2:GR ones
+
+A public-schema data migration creates the 14 ISO regions, repoints orders, addresses, accounts, shipping zones and zone history in every schema, and deletes the 12 old rows. GR-12 rows take the region of their postcode; a GR-12 zone row becomes North and South Aegean.
+
+mark_model_stale now purges a shared model's surfaces in every schema, as a signal would. ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* feat(order): the EU withdrawal function (#1064) ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* feat(order): add the withdrawal statement models and their personal-data handling ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* feat(order): add WithdrawalService, its eligibility rules and its two emails ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* feat(order): add the withdrawal API: lookup, statement and the owner's list ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* feat(order): add the withdrawal admin: list, order inline and staff actions ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* feat(order): the signed-in owner reads what an order can still withdraw
+
+GET /api/v1/order/{id}/withdrawal-eligibility answers the lookup's shape for
+the owner's own order, outside the public throttle, so the order page can
+show the withdrawal step and decide when to offer it. The API's texts now say
+the email form opens guest orders only. ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+### Refactoring
+
+* refactor(region): type the region seed mapping ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* refactor(core): one rate-limit network rule for throttles and staff sign-in limits
+
+An IPv6 caller counts by its /64, the allocation one holder controls, in
+every API throttle as in the staff sign-in limits; an IPv4-mapped address
+counts as its IPv4 address. core.client_ip.rate_limit_network is the one
+helper both use. ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* refactor(core): the visitor-keyed budget is a base of core.api.throttling
+
+Every throttle base lives in core.api.throttling; the withdrawal
+throttle's visitor-only key becomes VisitorRateThrottle there. ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+### Testing
+
+* test(region): cover the ISO Greek regions, their migration and the API
+
+Fixtures that used the old or invented codes use the ISO ones; the multi-tenant lane checks a store's own schema. ([`c3fa3f9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c3fa3f9e097f5abf075cce75c0f663e58f970ccd))
+
+* test(order): cover the withdrawal eligibility and staff review rules ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
+* test(order): cover the withdrawal acknowledgement and staff alert ([`a251985`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2519858779c0c10d6bce35bc42810b3c11392ab))
+
 ## v3.304.0 (2026-12-14)
 
 ### Features

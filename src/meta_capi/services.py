@@ -431,12 +431,14 @@ def build_complete_registration_event(
     client_ip_address: str | None = None,
     client_user_agent: str | None = None,
     event_source_url: str | None = None,
+    event_id: str | None = None,
 ) -> tuple[Event, str]:
     """Build CompleteRegistration for an account that just signed up.
 
     Unlike order events we don't have a persisted meta context to
     pull from — the allauth signal handler is responsible for
-    reading the request cookies/headers and passing them in.
+    reading the storefront's consent and Meta headers and passing
+    them in.
     """
     user_data = UserData(
         email=(user.email or "").strip().lower() or None,
@@ -446,10 +448,10 @@ def build_complete_registration_event(
         fbp=fbp or None,
         fbc=fbc or None,
     )
-    # An account registers once, so its number is the event's id: every copy
-    # of the task sends the same event. The storefront's browser leg mints
-    # its own id and is not deduplicated against this one.
-    eid = f"complete-registration-{user.pk}"
+    # When the storefront forwarded the browser's event id, reuse it so Meta
+    # deduplicates the browser pixel and server CAPI pair. Otherwise fall back
+    # to the account's number so every copy of the task sends the same event.
+    eid = event_id or f"complete-registration-{user.pk}"
     event = _new_event(
         name=StandardEvent.COMPLETE_REGISTRATION,
         event_id=eid,

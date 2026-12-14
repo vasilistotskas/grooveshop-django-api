@@ -1,0 +1,458 @@
+"""When ``google_ads_dm`` sends, skips and retries.
+
+Covers ``src/google_ads_dm/tasks.py``, ``client.py`` and ``signals.py``: each
+reason a paid order sends nothing, one send per order however often the task
+runs, retry only when no HTTP answer came back, a non-2xx answer logged as
+failed and never retried, and the access token and key never in a log or an
+error. ``requests.post`` and the Google credentials are the only things
+mocked.
+"""
+
+from __future__ import annotations
+
+import logging
+from unittest.mock import Mock, patch
+
+import pytest
+import requests
+from google.auth import exceptions as google_auth_exceptions
+
+from core.order_event_log import EventStatus
+from google_ads_dm import client
+from google_ads_dm.exceptions import GoogleAdsDmTransientError
+from google_ads_dm.models import GoogleAdsDmEventLog, GoogleAdsDmSkipReason
+from google_ads_dm.tasks import dispatch_purchase_event
+from order.signals import order_paid
+from tests.unit.google_ads_dm.conftest import (
+    ACCESS_TOKEN,
+    ACTION_ID,
+    CUSTOMER_ID,
+    EMAIL,
+    GCLID,
+    PRIVATE_KEY,
+    ads_context,
+    ads_order,
+    micros_ago,
+    set_switch,
+    store_stand_in,
+)
+from tests.utils.staff import store_tenant
+
+pytestmark = pytest.mark.django_db
+
+
+class TestNothingIsSent:
+    """A store that has not opted in writes no row: the INFO log says why."""
+
+    def test_the_switch_off(self, bind_tenant, credentials, post):
+        bind_tenant(store_stand_in())
+        set_switch(False)
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        assert not GoogleAdsDmEventLog.objects.exists()
+
+    def test_a_platform_without_its_service_account_key(
+        self, bind_tenant, post, settings
+    ):
+        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = ""
+        bind_tenant(store_stand_in())
+        set_switch(True)
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        assert not GoogleAdsDmEventLog.objects.exists()
+
+    @pytest.mark.parametrize(
+        "ids",
+        [
+            {"google_ads_customer_id": ""},
+            {"google_ads_purchase_conversion_action_id": ""},
+        ],
+        ids=["no customer id", "no conversion action id"],
+    )
+    def test_a_store_without_its_ids(self, bind_tenant, credentials, post, ids):
+        bind_tenant(store_stand_in(**ids))
+        set_switch(True)
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        assert not GoogleAdsDmEventLog.objects.exists()
+
+    def test_a_suspended_store(self, bind_tenant, credentials, post):
+        bind_tenant(store_stand_in(is_suspended=True))
+        set_switch(True)
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        assert not GoogleAdsDmEventLog.objects.exists()
+
+    def test_an_order_that_vanished(self, ads_store, post):
+        dispatch_purchase_event.run(999_999_999, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        assert not GoogleAdsDmEventLog.objects.exists()
+
+
+class TestSkippedOrders:
+    def test_an_order_without_a_context_is_logged_skipped(
+        self, ads_store, post
+    ):
+        order = ads_order(metadata={})
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.SKIPPED
+        assert row.skip_reason == GoogleAdsDmSkipReason.NO_CONTEXT
+
+    def test_no_click_and_no_consent_to_send_the_email_is_skipped(
+        self, ads_store, post
+    ):
+        context = ads_context(ad_user_data=False)
+        del context["gclid"]
+        order = ads_order(metadata={"google_ads": context})
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.SKIPPED
+        assert row.skip_reason == GoogleAdsDmSkipReason.NO_IDENTIFIER
+
+    def test_a_click_id_alone_is_enough_without_ad_user_data(
+        self, ads_store, post
+    ):
+        order = ads_order(
+            metadata={"google_ads": ads_context(ad_user_data=False)}
+        )
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_called_once()
+        body = post.call_args.kwargs["json"]
+        assert body["events"][0]["adIdentifiers"] == {"gclid": GCLID}
+        assert "userData" not in body["events"][0]
+
+    def test_consent_alone_with_the_email_is_enough_without_a_click(
+        self, ads_store, post
+    ):
+        context = ads_context()
+        del context["gclid"]
+        order = ads_order(metadata={"google_ads": context})
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_called_once()
+        assert "userData" in post.call_args.kwargs["json"]["events"][0]
+
+
+class TestTheRequest:
+    def test_one_post_with_the_bearer_token_and_the_body(
+        self, ads_store, post, settings
+    ):
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        (url,), kwargs = post.call_args
+        assert url == "https://datamanager.googleapis.com/v1/events:ingest"
+        assert kwargs["headers"] == {"Authorization": f"Bearer {ACCESS_TOKEN}"}
+        assert kwargs["timeout"] == settings.GOOGLE_ADS_DM_TIMEOUT_SECONDS
+        destination = kwargs["json"]["destinations"][0]
+        assert destination["operatingAccount"]["accountId"] == CUSTOMER_ID
+        assert destination["productDestinationId"] == ACTION_ID
+        assert "validateOnly" not in kwargs["json"]
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.SENT
+        assert row.http_status == 200
+
+    def test_validate_only_is_added_by_the_client(self, ads_store, post):
+        client.send({"events": []}, validate_only=True)
+
+        assert post.call_args.kwargs["json"] == {
+            "events": [],
+            "validateOnly": True,
+        }
+
+    def test_the_logged_payload_has_no_click_id_or_hash(self, ads_store, post):
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert "adIdentifiers" not in row.payload["events"][0]
+        assert "userData" not in row.payload["events"][0]
+        assert GCLID not in str(row.payload)
+
+
+class TestTheToken:
+    def test_it_is_refreshed_once_while_it_stays_valid(
+        self, ads_store, credentials, post
+    ):
+        first, second = ads_order(), ads_order()
+
+        dispatch_purchase_event.run(first.pk, micros_ago(minutes=2))
+        dispatch_purchase_event.run(second.pk, micros_ago(minutes=1))
+
+        assert post.call_count == 2
+        credentials.refresh.assert_called_once()
+        credentials.build.assert_called_once()
+
+    def test_it_is_refreshed_again_once_it_expired(
+        self, ads_store, credentials, post
+    ):
+        first, second = ads_order(), ads_order()
+        dispatch_purchase_event.run(first.pk, micros_ago(minutes=2))
+        credentials.valid = False
+
+        dispatch_purchase_event.run(second.pk, micros_ago(minutes=1))
+
+        assert credentials.refresh.call_count == 2
+
+    def test_the_credentials_ask_for_the_data_manager_scope(
+        self, ads_store, credentials, post
+    ):
+        dispatch_purchase_event.run(ads_order().pk, micros_ago(minutes=1))
+
+        assert credentials.build.call_args.kwargs["scopes"] == [
+            "https://www.googleapis.com/auth/datamanager"
+        ]
+
+    def test_no_answer_from_the_token_endpoint_is_retried(
+        self, ads_store, credentials, post
+    ):
+        order = ads_order()
+        credentials.refresh.side_effect = google_auth_exceptions.TransportError(
+            f"down {ACCESS_TOKEN}"
+        )
+
+        with pytest.raises(GoogleAdsDmTransientError):
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.PENDING
+        assert ACCESS_TOKEN not in row.error_message
+
+    def test_a_refused_token_request_fails_without_a_retry(
+        self, ads_store, credentials, post
+    ):
+        order = ads_order()
+        credentials.refresh.side_effect = google_auth_exceptions.RefreshError(
+            f"invalid_grant {PRIVATE_KEY}"
+        )
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert PRIVATE_KEY not in row.error_message
+
+    @pytest.mark.parametrize("key", ["not json", "[1, 2]", "{}"])
+    def test_a_key_that_is_not_a_service_account_key_fails_without_a_retry(
+        self, bind_tenant, db, post, settings, key
+    ):
+        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = key
+        client._credentials.cache_clear()
+        bind_tenant(store_stand_in())
+        set_switch(True)
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.error_message == (
+            "GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON is not a service "
+            "account key"
+        )
+        client._credentials.cache_clear()
+
+    def test_neither_the_token_nor_the_key_reaches_a_log_or_the_row(
+        self, ads_store, post, caplog
+    ):
+        order = ads_order()
+        post.return_value = Mock(status_code=403)
+
+        with caplog.at_level(logging.DEBUG):
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        everything = caplog.text + row.error_message + str(row.payload)
+        for secret in (ACCESS_TOKEN, PRIVATE_KEY, EMAIL):
+            assert secret not in everything
+        assert "refused with HTTP 403" in caplog.text
+
+
+class TestOneSendPerOrder:
+    def test_a_second_run_for_the_same_order_sends_nothing(
+        self, ads_store, post
+    ):
+        order = ads_order()
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=2))
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_called_once()
+        assert GoogleAdsDmEventLog.objects.filter(order=order).count() == 1
+
+    def test_a_skipped_order_stays_skipped(self, ads_store, post):
+        order = ads_order(metadata={})
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=2))
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        assert GoogleAdsDmEventLog.objects.get(order=order).skip_reason == (
+            GoogleAdsDmSkipReason.NO_CONTEXT
+        )
+
+    def test_order_paid_queues_one_task_with_the_moment_it_was_paid(
+        self, ads_store
+    ):
+        order = ads_order()
+
+        with patch(
+            "google_ads_dm.tasks.tenant_celery.dispatch_on_commit"
+        ) as queue:
+            before = micros_ago(seconds=0)
+            order_paid.send(sender=type(order), order=order)
+            after = micros_ago(seconds=0)
+
+        # ``ga4_mp`` queues its own task on the same signal.
+        ours = [
+            call
+            for call in queue.call_args_list
+            if call.args[0] is dispatch_purchase_event
+        ]
+        assert len(ours) == 1
+        args = ours[0].args[1]
+        assert args[0] == order.pk
+        assert before <= args[1] <= after
+        assert ours[0].kwargs == {}
+
+
+class TestRetry:
+    def test_only_an_unanswered_request_is_retried(self):
+        assert dispatch_purchase_event.autoretry_for == (
+            GoogleAdsDmTransientError,
+        )
+        assert dispatch_purchase_event.max_retries == 5
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            requests.ConnectionError(f"Bearer {ACCESS_TOKEN}"),
+            requests.ConnectTimeout(f"Bearer {ACCESS_TOKEN}"),
+            requests.ReadTimeout(f"Bearer {ACCESS_TOKEN}"),
+        ],
+        ids=["connection error", "connect timeout", "read timeout"],
+    )
+    def test_no_answer_leaves_the_row_pending_for_the_retry(
+        self, ads_store, post, error
+    ):
+        order = ads_order()
+        post.side_effect = error
+
+        with pytest.raises(GoogleAdsDmTransientError) as raised:
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.PENDING
+        assert row.http_status is None
+        for text in (row.error_message, str(raised.value)):
+            assert ACCESS_TOKEN not in text
+        assert raised.value.__cause__ is None
+        assert raised.value.__suppress_context__
+
+    def test_the_retry_sends_and_flips_the_row_to_sent(self, ads_store, post):
+        order = ads_order()
+        paid_at = micros_ago(minutes=1)
+        post.side_effect = requests.ConnectionError("down")
+        with pytest.raises(GoogleAdsDmTransientError):
+            dispatch_purchase_event.run(order.pk, paid_at)
+        post.side_effect = None
+        post.return_value = Mock(status_code=200)
+
+        dispatch_purchase_event.run(order.pk, paid_at)
+
+        assert post.call_count == 2
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.SENT
+        assert row.error_message == ""
+
+    def test_the_last_attempt_ends_the_row_failed(self, db, credentials, post):
+        # Applied as a worker applies it, in a real store: only then does the
+        # task carry the retry count it reads.
+        store = store_tenant(
+            "google_ads_store",
+            google_ads_customer_id=CUSTOMER_ID,
+            google_ads_purchase_conversion_action_id=ACTION_ID,
+        )
+        set_switch(True)
+        order = ads_order()
+        post.side_effect = requests.Timeout("slow")
+
+        with pytest.raises(GoogleAdsDmTransientError):
+            dispatch_purchase_event.apply(
+                (order.pk, micros_ago(minutes=1)),
+                retries=dispatch_purchase_event.max_retries,
+                headers={"_schema_name": store.schema_name},
+                throw=True,
+            )
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.error_message == (
+            "No answer from the Data Manager API (Timeout)"
+        )
+
+
+class TestAnAnswerEndsTheTask:
+    @pytest.mark.parametrize("status", [400, 401, 403, 429, 500, 503])
+    def test_a_non_2xx_is_logged_failed_and_not_retried(
+        self, ads_store, post, status
+    ):
+        order = ads_order()
+        post.return_value = Mock(status_code=status)
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_called_once()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.http_status == status
+        assert row.error_message == f"Google Ads answered HTTP {status}"
+
+    def test_a_failed_order_is_not_sent_again(self, ads_store, post):
+        order = ads_order()
+        post.return_value = Mock(status_code=400)
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=2))
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_called_once()
+
+    def test_a_request_that_cannot_be_made_is_failed_without_a_retry(
+        self, ads_store, post
+    ):
+        order = ads_order()
+        post.side_effect = requests.exceptions.InvalidURL(f"bad {ACCESS_TOKEN}")
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert ACCESS_TOKEN not in row.error_message

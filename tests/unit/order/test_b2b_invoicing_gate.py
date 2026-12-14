@@ -21,7 +21,7 @@ BASE_PAYLOAD = {
     "city": "Athens",
     "zipcode": "10563",
     "country_id": "GR",
-    # GR has seeded regions (region/migrations/0014_iso_greek_regions.py),
+    # GR has seeded regions (src/region/migrations/0014_iso_greek_regions.py),
     # so a region is required: "GR-I" (Attica) is always there.
     "region_id": "GR-I",
     "phone": "+302101234567",

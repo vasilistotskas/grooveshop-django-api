@@ -161,7 +161,8 @@ tenant resolution by `tenant.internal.InternalRoutesMiddleware`), and
 `Country` and `Region`: reference rows shared by every store, seeded from
 `src/country/seed_data.py` and `src/region/seed_data.py`. They have no doc
 of their own; `docs/order/creation-address.md` (section 3.3) has the delivery-address
-rules that read them.
+rules that read them, and Greece's ISO 3166-2 regions and postcode prefixes
+(`src/region/data/greece.py`).
 
 ### `devtools/`
 

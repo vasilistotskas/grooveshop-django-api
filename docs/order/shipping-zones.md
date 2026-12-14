@@ -168,7 +168,7 @@ surfaces both declare, in `invalidated_by`:
 
 A write no signal reports marks what a save would, through
 `core.cache.invalidation.mark_model_stale(model)` (every surface that
-declares the model):
+declares the model, in every schema for a shared row such as `Region`):
 
 - a region set changes through `bulk_create`, so
   `shipping.signals.zone_regions_changed` marks it on `m2m_changed`;

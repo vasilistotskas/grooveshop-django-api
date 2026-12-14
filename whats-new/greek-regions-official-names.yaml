@@ -1,0 +1,10 @@
+kind: improved
+area: shipping
+audience: staff
+feature: null
+el:
+  title: Επίσημες ονομασίες για τις περιφέρειες της Ελλάδας
+  body: Οι περιφέρειες έχουν πλέον τις επίσημες ονομασίες τους, στα ελληνικά και στα αγγλικά. Το Βόρειο και το Νότιο Αιγαίο είναι χωριστές περιφέρειες και προστέθηκε το Άγιον Όρος. Οι ζώνες αποστολής με «Αιγαίο» καλύπτουν πλέον και τις δύο.
+en:
+  title: Official names for the regions of Greece
+  body: Regions now use their official names, in Greek and English. North Aegean and South Aegean are separate regions, and Mount Athos is added. Shipping zones that covered the Aegean now cover both.

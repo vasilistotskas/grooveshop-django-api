@@ -786,6 +786,17 @@ def validate_document(
         )
         return walk.issues, None
 
+    if kind is DocumentKind.GROUP and (
+        key.partition(":")[2] not in catalogue.groups
+    ):
+        walk.add(
+            "",
+            "unknown_group",
+            _("The storefront has no section group called %(name)s.")
+            % {"name": key.partition(":")[2]},
+        )
+        return walk.issues, None
+
     size = len(encode(data, i18n))
     if size > settings.BUILDER_MAX_DOCUMENT_BYTES:
         walk.add(

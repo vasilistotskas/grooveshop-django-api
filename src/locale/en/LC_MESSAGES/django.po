@@ -15996,6 +15996,10 @@ msgstr "The storefront has no language %(language)s."
 msgid "The storefront has no page type called %(name)s."
 msgstr "The storefront has no page type called %(name)s."
 
+#, python-format
+msgid "The storefront has no section group called %(name)s."
+msgstr "The storefront has no section group called %(name)s."
+
 msgid "The storefront has no text in this language."
 msgstr "The storefront has no text in this language."
 

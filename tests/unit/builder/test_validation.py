@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from builder.models import kind_of_key
 from builder.storefront import STATIC_SLOT, parse_catalogue, static_child_id
 from builder.validation import NODE_ID, node_types, validate_document
 from core.storefront import StorefrontUnavailable
@@ -264,6 +265,18 @@ def test_the_theme_takes_only_blocks_that_name_the_theme_group():
 
 def test_a_document_key_must_be_well_formed():
     issues, validated = run(document(), key="Template:Home")
+
+    assert validated is None
+    assert codes(issues) == {"": "invalid_key"}
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["theme\n", "group:header\n", "template:home\n", "page:about\n"],
+)
+def test_a_document_key_with_a_trailing_newline_is_refused(key):
+    assert kind_of_key(key) is None
+    issues, validated = run(document(), key=key)
 
     assert validated is None
     assert codes(issues) == {"": "invalid_key"}
@@ -786,6 +799,23 @@ def test_a_template_must_be_a_page_type_the_storefront_has():
     # A custom page is not a template: any slug goes.
     banner = document(("a", section("banner@1", {"text": "x"})))
     assert run(banner, key="page:nowhere")[0] == []
+
+
+@pytest.mark.parametrize("key", ["group:nowhere", "group:theme"])
+def test_a_group_must_be_one_the_storefront_declares(key):
+    issues, validated = run(document(), key=key)
+
+    assert validated is None
+    assert codes(issues) == {"": "unknown_group"}
+
+
+def test_a_declared_group_validates():
+    announcement = section("announcement@1", {"text": "Sale"})
+
+    issues, validated = run(document(("a", announcement)), key="group:header")
+
+    assert issues == []
+    assert validated is not None
 
 
 class TestLinkReferences:

@@ -1,0 +1,142 @@
+# Google Ads purchases from the server (Data Manager API)
+
+Reports a paid order to Google Ads from the server, beside the storefront's
+own Google Ads tag, so a purchase is not lost to an ad blocker or a closed
+tab. Source: `src/google_ads_dm/` (`models.py`, `signals.py`, `tasks.py`,
+`services.py`, `client.py`), `src/order/checkout/google_ads_context.py` (the
+click id and consent the order stores), `src/core/order_event_log.py` (how an
+answer is recorded, shared with `ga4_mp`: `docs/ga4-measurement-protocol.md`),
+`src/tenant/credentials.py` (`tenant_google_ads_*`). The code wins over this
+page.
+
+## The API, as Google's documentation states it
+
+(<https://developers.google.com/data-manager/api/devguides/events/google-ads/online/send-events>,
+`.../api/devguides/concepts/formatting`, `.../api/limits`,
+`.../api/reference/rest/v1/events/ingest`)
+
+- `POST https://datamanager.googleapis.com/v1/events:ingest`, OAuth scope
+  `https://www.googleapis.com/auth/datamanager`. The call is authorised by a
+  Google Cloud **service account**, which the store adds as a user of its own
+  Google Ads account. There is no developer token. The Google Ads API's
+  offline-click upload no longer takes new adopters (15 June 2026), which is
+  why this uses the Data Manager API.
+- Request: `destinations` (`operatingAccount` with `accountType` `GOOGLE_ADS`
+  and the 10-digit customer ID without dashes; `loginAccount` when a manager
+  account is the one the credentials are a user of; `productDestinationId`,
+  the conversion action ID), `consent` (`adUserData`, `adPersonalization`:
+  `CONSENT_GRANTED` or `CONSENT_DENIED`), `encoding` (`HEX` or `BASE64`, for
+  hashed identifiers), `validateOnly`, and `events` (up to 2,000 per request).
+- An event: `eventTimestamp` (RFC 3339), `transactionId`, `conversionValue`,
+  `currency`, `eventSource` (`WEB` or `APP` when set), `adIdentifiers`
+  (`gclid`, `gbraid` or `wbraid`), `userData.userIdentifiers`
+  (`emailAddress`, `phoneNumber`, hashed).
+- **At least one identifier is required**: an ad identifier, user data, or an
+  IP address. If any event fails validation, the whole request fails and
+  none is processed: the answer is the verdict.
+- **The conversion action must be a `WEBPAGE` one** (Website, in the Google
+  Ads UI): the action the browser tag already feeds.
+- **Deduplication**: Google matches `transactionId` against the tag's within
+  the action. On a match the uploaded `conversionValue` and `currency`
+  replace the tag's, user data is added only if the tag had none, and other
+  fields (the click id) do not overwrite the tag's. Without a match the event
+  is a new conversion.
+- **Formatting before hashing**: an email is trimmed, lowercased, and for
+  `gmail.com` and `googlemail.com` loses the dots and the `+tag` in its local
+  part; a phone number is E.164 with its `+`. Both are SHA-256 hashed and
+  hex-encoded (`google_ads_dm.services.normalise_email`).
+- Quota: 300 requests a minute and 100,000 a day per Google Cloud project.
+  One request per paid order is far below that.
+- **A new data source has a 14-day trial**: its conversions show in reporting
+  but are not used for bidding, and value updates to the tag's conversions
+  are off. After the trial they become biddable.
+
+## What is sent, and when
+
+One purchase per paid order, on `order.signals.order_paid`: the signal an
+online provider's webhook, a courier's cash-on-delivery remittance and staff
+all send (`google_ads_dm.signals`). The moment is fixed there and travels
+with the task, so a retry or a redelivered copy reports the same
+`eventTimestamp`: the time the order was paid.
+
+| Field | Value |
+|---|---|
+| `destinations` | the store's `google_ads_customer_id` (and `google_ads_login_customer_id` when set) and its `google_ads_purchase_conversion_action_id`. |
+| `consent` | `ad_user_data` and `ad_personalization` of the order's `google_ads` context, as `CONSENT_GRANTED` / `CONSENT_DENIED`. |
+| `encoding` | `HEX`. |
+| `eventTimestamp` | when the order was paid. |
+| `transactionId` | the order's id: what the storefront's tag reports on the success page (`useCheckoutSuccess`), so Google deduplicates the two. |
+| `conversionValue`, `currency` | `amount_due` and the order's currency: the figures the tag reports. |
+| `eventSource` | `WEB`. |
+| `adIdentifiers` | the first of `gclid`, `gbraid`, `wbraid` the context holds. |
+| `userData` | the hashed email, and the hashed phone, **only when `ad_user_data` was granted**. |
+
+The click id and the consent are sent by the storefront at order creation, as
+`POST /order`'s `google_ads` object, and only for a shopper who accepted
+advertising cookies. They are stored on `order.metadata['google_ads']`,
+validated and never repaired, and are personal data
+(`Order.PERSONAL_METADATA`, exported and erased with the buyer, scrubbed by
+the staging anonymiser with the rest of the metadata).
+
+## When nothing is sent
+
+| Case | What is recorded |
+|---|---|
+| The store setting `GOOGLE_ADS_SERVER_PURCHASES_ENABLED` is off, the platform has no `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON`, the store has no customer ID or no conversion action ID, or the store is suspended | Nothing but an INFO log line: a store that has not opted in would otherwise get a row per paid order. |
+| The order has no `google_ads` context (the shopper did not accept advertising cookies) | A `GoogleAdsDmEventLog` row, `SKIPPED`, reason `no_context`. |
+| No click id, and no email or phone the shopper allowed to be sent (`ad_user_data` denied) | A row, `SKIPPED`, reason `no_identifier`: Google refuses an event with no identifier. |
+
+No age limit is applied: Google's page states none, and only recommends
+uploading within 24 hours of the tag's event.
+
+## Retry, idempotency, the log
+
+`GoogleAdsDmEventLog` holds one row per order, claimed under an advisory lock
+on the order like `ga4_mp` (`core.order_event_log` holds the rules): a row
+whose status is not `PENDING` ends the task.
+
+- **Retried only when no HTTP answer came back** (a connection error or a
+  timeout, from the token endpoint or from the API): the row stays `PENDING`,
+  with `retry_backoff=10`, at most 600 s, jitter, `max_retries=5`. The last
+  attempt marks the row `FAILED`.
+- **Any HTTP answer ends the task.** 2xx is `SENT`; any other status is
+  `FAILED` with its `http_status`, logged at ERROR, never retried. A key that
+  is not a service account key, or a token request Google refuses, is
+  `FAILED` without a retry.
+- The access token and the key are never logged, stored or put in an error
+  message. One credentials object per process, refreshed only when its token
+  is no longer valid.
+- The row's `payload` is the body without the click id and the hashed email
+  and phone. Rows are purged after `GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS`
+  (90) by the daily `purge-expired-google-ads-dm-event-logs` entry. The log is
+  in the platform admin under Audit & Logs, for superusers.
+
+Settings (`src/settings/integrations.py`):
+`GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON` (the platform's one key, the JSON
+text, empty = off for every store), `GOOGLE_DATA_MANAGER_INGEST_ENDPOINT`,
+`GOOGLE_ADS_DM_TIMEOUT_SECONDS`, `GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS`.
+
+## Turning it on for a store
+
+1. The platform operator creates one Google Cloud service account, enables
+   the Data Manager API on its project, and sets its key as
+   `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON`.
+2. In Google Ads: Admin → Access and security → add the service account's
+   email as a user of the store's account.
+3. In Google Ads: Goals → Conversions → open the store's purchase action (the
+   one with source Website, the one the tag feeds) and copy its ID.
+4. In the store's admin, on the tenant's Marketing tab, paste the account's
+   customer ID (10 digits, no dashes), the manager's customer ID when the
+   account is reached through one, and the conversion action ID, beside the
+   Google Ads conversion ID and labels.
+5. Switch `GOOGLE_ADS_SERVER_PURCHASES_ENABLED` on in the store's settings.
+
+The browser tag is independent of all of it. During the 14-day trial the
+server's conversions are reporting only.
+
+## Checking a request by hand
+
+`google_ads_dm.client.send(body, validate_only=True)` adds `validateOnly` to
+the body: Google validates it and ingests nothing, and answers only errors.
+Build the body with `google_ads_dm.services.build_purchase_body` for a paid
+order whose context you hold (a row's `payload` lacks the identifiers).

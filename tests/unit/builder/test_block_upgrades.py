@@ -1046,3 +1046,126 @@ def test_a_stored_hero_upgrades_into_a_document_its_catalogue_accepts(
             secondary: {"/label": "Offers"},
         }
     }
+
+
+def test_a_stored_faq_upgrades_into_a_document_its_catalogue_accepts():
+    catalogue = real_catalogue("default")
+    items = {
+        f"q{index}": {
+            "type": "faq_item@1",
+            "settings": {
+                "question": f"Ερώτηση {index}",
+                "answer": f"Απάντηση {index}",
+            },
+        }
+        for index in (1, 2, 3)
+    }
+    data = {
+        "sections": {
+            "faq": {
+                "type": "faq@2",
+                "settings": {"heading": "Συχνές ερωτήσεις"},
+                "blocks": items,
+                "blockOrder": ["q1", "q2", "q3"],
+            }
+        },
+        "order": ["faq"],
+    }
+    i18n = {"en": {"faq": {"/heading": "Frequently asked questions"}}}
+
+    upgraded, overlay, moved = upgrade_document(data, i18n, catalogue)
+    issues, _ = validate_document(
+        key="template:home",
+        data=upgraded,
+        i18n=overlay,
+        catalogue=catalogue,
+        feature_on=lambda name: True,
+        kept={},
+    )
+
+    assert issues == []
+    assert moved == {"faq@2": 1}
+    section = upgraded["sections"]["faq"]
+    assert section["type"] == "faq@3"
+    assert section["blockOrder"] == ["q1", "q2", "q3", "faq-contactButton"]
+    assert section["blocks"]["faq-contactButton"] == {
+        "type": "button@1",
+        "settings": {},
+    }
+    assert overlay == i18n
+
+
+def test_a_stored_search_bar_upgrades_into_a_document_its_catalogue_accepts():
+    catalogue = real_catalogue("default")
+    data = {
+        "sections": {
+            "search": {
+                "type": "search_bar@1",
+                "settings": {"title": "Αναζήτηση"},
+            }
+        },
+        "order": ["search"],
+    }
+    i18n = {"en": {"search": {"/title": "Search"}}}
+
+    upgraded, overlay, moved = upgrade_document(data, i18n, catalogue)
+    issues, _ = validate_document(
+        key="template:home",
+        data=upgraded,
+        i18n=overlay,
+        catalogue=catalogue,
+        feature_on=lambda name: True,
+        kept={},
+    )
+
+    assert issues == []
+    assert moved == {"search_bar@1": 1}
+    assert upgraded["sections"]["search"] == {
+        "type": "search_bar@2",
+        "settings": {"title": "Αναζήτηση"},
+        "blocks": {"search-search": {"type": "search@1", "settings": {}}},
+        "blockOrder": ["search-search"],
+    }
+    assert overlay == i18n
+
+
+def test_a_stored_contact_panel_upgrades_into_a_document_its_catalogue_accepts():
+    catalogue = real_catalogue("ekfyseosfyteias")
+    data = {
+        "sections": {
+            "contact": {
+                "type": "contact_panel@2",
+                "settings": {
+                    "heading": "Επικοινωνία",
+                    "hint": "Απαντάμε σε μία εργάσιμη",
+                },
+            }
+        },
+        "order": ["contact"],
+    }
+    i18n = {"en": {"contact": {"/heading": "Contact"}}}
+
+    upgraded, overlay, moved = upgrade_document(data, i18n, catalogue)
+    issues, _ = validate_document(
+        key="template:home",
+        data=upgraded,
+        i18n=overlay,
+        catalogue=catalogue,
+        feature_on=lambda name: True,
+        kept={},
+    )
+
+    assert issues == []
+    assert moved == {"contact_panel@2": 1}
+    assert upgraded["sections"]["contact"] == {
+        "type": "contact_panel@3",
+        "settings": {
+            "heading": "Επικοινωνία",
+            "hint": "Απαντάμε σε μία εργάσιμη",
+        },
+        "blocks": {
+            "contact-primaryButton": {"type": "button@1", "settings": {}}
+        },
+        "blockOrder": ["contact-primaryButton"],
+    }
+    assert overlay == i18n

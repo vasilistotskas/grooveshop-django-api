@@ -205,11 +205,20 @@ migration, `seed_data.py` and the demo accounts read.
 
 **The migration (`region` `0014_iso_greek_regions`)** replaced the twelve
 non-ISO rows of `0009` (`GR-4` to `GR-17`) in one release. It runs in the public
-schema and repoints orders, saved addresses, accounts, shipping-zone regions and
-zone history in every schema, then deletes the old rows. «Αιγαίο» (`GR-12`)
-merged two regions: an order, address or account takes the region of its
-postcode, and the migration raises, listing schema, table and row id, when one
-names no single region; a zone holding it holds North and South Aegean instead.
+schema and repoints, in every schema, each column a foreign key names on
+`region_region` (read from `pg_constraint`, so a table added later is found),
+plus zone history, then deletes the old rows. «Αιγαίο» (`GR-12`)
+merged two regions: an order takes the region of its postcode, and the
+migration raises, listing schema, table and row id, when one names no single
+region. A saved address or an account (a profile hint) whose postcode names none
+loses its region instead, counted and logged at WARNING, so it never blocks a
+deploy. A zone holding it holds North and South Aegean instead; its history row
+keeps the original link-row id on both.
 
-A later change to the list needs a data migration of its own: editing the
-module alone changes no database row.
+The migration reads its own frozen copy of the data
+(`src/region/migrations/_iso_greek_regions_data.py`: codes, names, the
+old-to-new mapping, postcode prefixes and the match rule), never
+`region.data.greece`. Editing `region.data.greece` changes what the app and
+`seed_data.py` use, and the databases that have not run `0014` yet still get
+the frozen copy; no database row changes either way. A later change to the
+list needs a data migration of its own, with its own copy of what it needs.

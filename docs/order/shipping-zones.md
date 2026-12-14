@@ -184,6 +184,20 @@ that declare `ShippingProvider`.
 Django's response cache keys on the full URL, so `?shippable=` and
 `regionId` are in its key.
 
+### The Greek regions migration (`region` `0014`)
+
+`0014_iso_greek_regions` replaced the twelve non-ISO Greek regions with the
+fourteen ISO 3166-2:GR ones ([§3.3](creation-address.md)). A zone's «Αιγαίο»
+(`GR-12`) row becomes two, North Aegean (`GR-K`) and South Aegean (`GR-L`),
+because the zone had no postcode to choose between them. Two consequences:
+
+- A checkout form open during the deploy minute may send an old region code
+  once. It is refused as an unknown region (`region_invalid`), and a reload
+  fixes it.
+- A zone's history keeps one record per change, so the split row's history
+  entries both keep the original link-row `id` (and `history_id`); nothing
+  makes that column unique there.
+
 ### Release history
 
 `ShippingRate.country` moves onto `ShippingRate.zone` in three releases:

@@ -1,48 +1,47 @@
 """One spelling per route: no DRF format-suffix twin (``.json``, ``.api``).
 
 ``format_suffix_patterns`` gave every route a second spelling the ingress,
-the storefront and the gateway never name. Each app's routing is held to
-one spelling here, by one of its list-style routes.
+the storefront and the gateway never name. The whole URL tree of both
+urlconfs, the store hosts' and the platform host's, is walked, so a module
+that wraps its patterns again fails here whichever app it is in.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import pytest
-from django.urls import Resolver404, resolve, reverse
-from rest_framework import status
-from rest_framework.test import APIClient
+from django.conf import settings
+from django.urls import URLPattern, URLResolver, get_resolver
 
-pytestmark = pytest.mark.django_db
+# The platform host's urlconf, read where it is defined: tests/conftest.py
+# removes it from django.conf.settings so the tests route through ROOT_URLCONF.
+from settings.database import PUBLIC_SCHEMA_URLCONF
 
-ROUTE_PER_APP = [
-    pytest.param("b2b:b2b-profile", id="b2b"),
-    pytest.param("blog-post-list", id="blog"),
-    pytest.param("cart-list", id="cart"),
-    pytest.param("country-list", id="country"),
-    pytest.param("giftcard:giftcard-check", id="giftcard"),
-    pytest.param("loyalty:loyalty-summary", id="loyalty"),
-    pytest.param("notifications-by-ids", id="notification"),
-    pytest.param("order-list", id="order"),
-    pytest.param("payway-list", id="pay_way"),
-    pytest.param("product-list", id="product"),
-    pytest.param("recommendation-list", id="recommendation"),
-    pytest.param("region-list", id="region"),
-    pytest.param("search-product", id="search"),
-    pytest.param("shipping-acs-station-list", id="shipping_acs"),
-    pytest.param("shipping-boxnow-locker-list", id="shipping_boxnow"),
-    pytest.param("tag-list", id="tag"),
-    pytest.param("user-account-list", id="user"),
-]
+#: What the wrapper leaves in a pattern: the ``path()`` converter it
+#: registers (``drf_format_suffix``, with the allowed suffixes appended) and
+#: the named group of its ``re_path()`` form.
+SUFFIX_MARKS = ("drf_format_suffix", "(?P<format>")
 
 
-@pytest.mark.parametrize("route_name", ROUTE_PER_APP)
-@pytest.mark.parametrize("suffix", [".json", ".api"])
-def test_the_route_has_no_format_suffix_spelling(route_name, suffix):
-    path = reverse(route_name)
-    resolve(path)
+def _patterns(
+    entries: list[URLPattern | URLResolver], prefix: str = ""
+) -> Iterator[str]:
+    for entry in entries:
+        route = prefix + str(entry.pattern)
+        if isinstance(entry, URLResolver):
+            yield from _patterns(entry.url_patterns, route)
+        else:
+            yield route
 
-    with pytest.raises(Resolver404):
-        resolve(f"{path}{suffix}")
 
-    response = APIClient(HTTP_ACCEPT_LANGUAGE="en").get(f"{path}{suffix}")
-    assert response.status_code == status.HTTP_404_NOT_FOUND
+@pytest.mark.parametrize(
+    "urlconf", [settings.ROOT_URLCONF, PUBLIC_SCHEMA_URLCONF]
+)
+def test_no_route_has_a_format_suffix_spelling(urlconf):
+    routes = list(_patterns(get_resolver(urlconf).url_patterns))
+
+    assert any("api/v1/" in route for route in routes)
+    assert [
+        route for route in routes if any(m in route for m in SUFFIX_MARKS)
+    ] == []

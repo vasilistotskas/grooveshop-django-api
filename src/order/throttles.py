@@ -73,3 +73,13 @@ class OrderLookupThrottle(UserOrIpRateThrottle):
 
     scope = "order_lookup"
     fail_closed = True
+
+
+class OrderWithdrawalThrottle(UserOrIpRateThrottle):
+    """Per-caller budget for ``POST /order/withdrawal/lookup`` and
+    ``POST /order/withdrawal``: an existence oracle like
+    :class:`OrderLookupThrottle` (keyed on the visitor for the same reason),
+    and a statement also sends mail."""
+
+    scope = "order_withdrawal"
+    fail_closed = True

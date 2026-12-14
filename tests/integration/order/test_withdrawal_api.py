@@ -1,0 +1,314 @@
+"""The withdrawal function's API (``order.views.withdrawal``).
+
+The public pair opens an order by its number and the email it was placed
+with, a guest's and an account holder's alike, for as long as the withdrawal
+period runs. Everything that opens nothing is the same 404.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from uuid import uuid4
+
+import pytest
+from django.conf import settings
+from django.core.cache.backends.locmem import LocMemCache
+from django.db import transaction
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APIClient
+
+from order.enum.status import OrderStatus
+from order.models import Order, OrderHistory, OrderWithdrawal
+from order.throttles import OrderWithdrawalThrottle
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_tenant,
+    unbind_store_tenant,
+)
+from tests.utils.withdrawals import delivered, withdrawal_order
+from user.factories.account import UserAccountFactory
+
+pytestmark = pytest.mark.django_db
+
+LOOKUP_URL = reverse("order-withdrawal-lookup")
+CREATE_URL = reverse("order-withdrawal-create")
+
+
+@pytest.fixture(autouse=True)
+def _guest_window(settings):
+    settings.GUEST_ORDER_ACCESS_DAYS = 14
+
+
+def _client(user=None) -> APIClient:
+    client = APIClient()
+    if user is not None:
+        client.force_authenticate(user=user)
+    return client
+
+
+def _lookup(order_id: int, email: str):
+    return _client().post(
+        LOOKUP_URL, {"orderId": order_id, "email": email}, format="json"
+    )
+
+
+def _statement(order: Order, *, user=None, **body):
+    """``POST /order/withdrawal`` for one unit of the order's first line."""
+    item = order.items.order_by("pk").first()
+    body = {
+        "orderId": order.pk,
+        "fullName": "Maria Papadopoulou",
+        "lines": [{"item": item.pk, "quantity": 1}],
+        **body,
+    }
+    return _client(user).post(CREATE_URL, body, format="json")
+
+
+def _list(order: Order, user=None):
+    url = reverse("order-withdrawals", kwargs={"pk": order.pk})
+    return _client(user).get(url)
+
+
+def _guest_order(**fields) -> Order:
+    return withdrawal_order(2, user=None, email="guest@example.com", **fields)
+
+
+def _account_order(**fields) -> Order:
+    user = UserAccountFactory()
+    return withdrawal_order(2, user=user, email=user.email, **fields)
+
+
+class TestLookup:
+    def test_an_account_order_opens_by_email_past_the_guest_window(self):
+        order = _account_order(status=OrderStatus.DELIVERED)
+        Order.objects.filter(pk=order.pk).update(
+            created_at=timezone.now() - timedelta(days=60)
+        )
+        delivered(order, days_ago=3)
+        item = order.items.get()
+
+        response = _lookup(order.pk, order.email.upper())
+
+        assert response.status_code == status.HTTP_200_OK, response.content
+        assert response.json() == {
+            "deadline": (timezone.localdate() + timedelta(days=11)).isoformat(),
+            "lines": [
+                {"item": item.pk, "name": item.product_name, "quantity": 2}
+            ],
+        }
+
+    def test_a_guest_order_not_delivered_yet_has_no_deadline(self):
+        order = _guest_order()
+
+        response = _lookup(order.pk, "guest@example.com")
+
+        assert response.status_code == status.HTTP_200_OK, response.content
+        assert response.json()["deadline"] is None
+
+
+class TestOneAnswerForNothing:
+    def test_wrong_email_unknown_number_and_a_closed_order(self):
+        order = _guest_order()
+        closed = _guest_order(status=OrderStatus.CANCELED)
+        attempts = [
+            (order.pk, "someone@example.com"),
+            (order.pk + 1_000_000, "guest@example.com"),
+            (closed.pk, "guest@example.com"),
+        ]
+
+        looked_up = [_lookup(*attempt) for attempt in attempts]
+        item = order.items.get()
+        stated = [
+            _statement(
+                order,
+                orderId=order_id,
+                email=email,
+                lines=[{"item": item.pk, "quantity": 1}],
+            )
+            for order_id, email in attempts
+        ]
+
+        responses = looked_up + stated
+        assert [r.status_code for r in responses] == [404] * 6
+        assert all(r.json() == responses[0].json() for r in responses)
+        assert responses[0].json()["code"] == "withdrawal_not_available"
+        assert not OrderWithdrawal.objects.exists()
+
+
+class TestStatement:
+    def test_a_guest_states_with_number_and_email(self):
+        order = _guest_order()
+        item = order.items.get()
+
+        response = _statement(order, email="Guest@Example.com")
+
+        assert response.status_code == status.HTTP_201_CREATED, response.content
+        withdrawal = OrderWithdrawal.objects.get()
+        body = response.json()
+        submitted_at = body.pop("submittedAt")
+        assert submitted_at is not None
+        assert body == {
+            "id": withdrawal.pk,
+            "orderId": order.pk,
+            "fullName": "Maria Papadopoulou",
+            "email": "guest@example.com",
+            "reason": "",
+            "status": "submitted",
+            "statusDisplay": withdrawal.get_status_display(),
+            "lines": [
+                {"item": item.pk, "name": item.product_name, "quantity": 1}
+            ],
+        }
+        note = OrderHistory.objects.get(
+            order=order, new_value__withdrawal_id=withdrawal.pk
+        )
+        assert note.user is None
+
+    def test_a_reason_is_kept_but_bounded(self):
+        order = _guest_order()
+
+        too_long = _statement(
+            order, email="guest@example.com", reason="x" * 1001
+        )
+        stated = _statement(
+            order, email="guest@example.com", reason="  Too small  "
+        )
+
+        assert too_long.status_code == status.HTTP_400_BAD_REQUEST
+        assert stated.status_code == status.HTTP_201_CREATED
+        assert OrderWithdrawal.objects.get().reason == "Too small"
+
+    def test_an_anonymous_statement_needs_the_email(self):
+        order = _guest_order()
+
+        response = _statement(order)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "email" in response.json()["fields"]
+        assert not OrderWithdrawal.objects.exists()
+
+    def test_more_units_than_are_left_write_nothing(self):
+        order = _guest_order()
+        item = order.items.get()
+
+        response = _statement(
+            order,
+            email="guest@example.com",
+            lines=[{"item": item.pk, "quantity": 3}],
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["code"] == "withdrawal_quantity_exceeded"
+        assert not OrderWithdrawal.objects.exists()
+
+
+class TestOwner:
+    def test_the_owner_states_by_order_id_alone(self):
+        order = _account_order()
+
+        response = _statement(order, user=order.user)
+
+        assert response.status_code == status.HTTP_201_CREATED, response.content
+        assert response.json()["email"] == order.email
+        note = OrderHistory.objects.get(
+            order=order, new_value__withdrawal_id=response.json()["id"]
+        )
+        assert note.user == order.user
+
+    def test_another_shopper_cannot(self):
+        order = _account_order()
+
+        response = _statement(order, user=UserAccountFactory())
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert not OrderWithdrawal.objects.exists()
+
+    def test_the_owner_lists_their_statements(self):
+        order = _account_order()
+        _statement(order, user=order.user)
+        OrderWithdrawal.objects.update(staff_note="Call them back")
+
+        response = _list(order, order.user)
+
+        assert response.status_code == status.HTTP_200_OK, response.content
+        assert [row["orderId"] for row in response.json()] == [order.pk]
+        assert "staffNote" not in response.json()[0]
+
+    def test_nobody_else_lists_them(self):
+        order = _account_order()
+
+        assert _list(order).status_code == status.HTTP_401_UNAUTHORIZED
+        assert (
+            _list(order, UserAccountFactory()).status_code
+            == status.HTTP_404_NOT_FOUND
+        )
+
+
+class TestEmails:
+    @pytest.fixture
+    def store(self):
+        previous = bind_store_tenant(
+            store_tenant("acme", contact_email="shop@acme.test", owner_email="")
+        )
+        yield
+        unbind_store_tenant(previous)
+
+    def test_a_statement_mails_the_shopper_and_the_store_on_commit(
+        self, store, mailoutbox, monkeypatch
+    ):
+        order = _guest_order()
+        mailoutbox.clear()
+        deferred = []
+        # The suite runs on_commit callbacks at once; hold them back.
+        monkeypatch.setattr(
+            transaction,
+            "on_commit",
+            lambda func, using=None, robust=False: deferred.append(func),
+        )
+
+        response = _statement(order, email="guest@example.com")
+
+        assert response.status_code == status.HTTP_201_CREATED, response.content
+        assert mailoutbox == []
+        for callback in deferred:
+            callback()
+        assert sorted(message.to for message in mailoutbox) == [
+            ["guest@example.com"],
+            ["shop@acme.test"],
+        ]
+
+
+class TestBudget:
+    @pytest.fixture
+    def two_a_minute(self, monkeypatch):
+        """The suite runs with every rate off, and its Redis is shared by
+        all workers: the budget counts in a cache of this test's own."""
+        monkeypatch.setattr(
+            OrderWithdrawalThrottle, "rate", "2/minute", raising=False
+        )
+        monkeypatch.setattr(
+            OrderWithdrawalThrottle,
+            "cache",
+            LocMemCache(f"withdrawal-{uuid4()}", {}),
+            raising=False,
+        )
+
+    def test_the_lookup_and_the_statement_share_one_budget(self, two_a_minute):
+        order = _guest_order()
+
+        codes = [
+            _lookup(order.pk, "guest@example.com").status_code,
+            _statement(order, email="guest@example.com").status_code,
+            _lookup(order.pk, "guest@example.com").status_code,
+        ]
+
+        assert codes == [200, 201, 429]
+
+    def test_the_budget_fails_closed_and_has_a_rate(self):
+        assert OrderWithdrawalThrottle.fail_closed is True
+        assert (
+            "order_withdrawal"
+            in settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+        )

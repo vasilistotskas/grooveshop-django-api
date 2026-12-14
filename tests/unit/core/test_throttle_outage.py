@@ -54,6 +54,7 @@ FAIL_CLOSED = {
     "BoxNowNearestThrottle",
     "OrderSpecimenThrottle",
     "OrderLookupThrottle",
+    "OrderWithdrawalThrottle",
     "StaffLoginThrottle",
     "CartAgentTokenThrottle",
     # An AI app's writes to a store (src/agent/actions/): the budget is

@@ -1826,8 +1826,8 @@ msgstr "Amount collected at delivery. Required when ``charge_type`` = COD; ignor
 msgid "Amount deducted from the order total in exchange for loyalty points. Deducted by calculate_order_total_amount()."
 msgstr "Amount deducted from the order total in exchange for loyalty points. Deducted by calculate_order_total_amount()."
 
-msgid "Amount payable for the cart's items after promotion_discount is taken off, clamped to zero. Excludes shipping, payment fees, loyalty points and gift cards."
-msgstr "Amount payable for the cart's items after promotion_discount is taken off, clamped to zero. Excludes shipping, payment fees, loyalty points and gift cards."
+msgid "Amount payable for the cart's items after promotion_discount is taken off, clamped to zero (the same figure free_threshold_value is judged on). Excludes shipping, payment fees, loyalty points and gift cards."
+msgstr "Amount payable for the cart's items after promotion_discount is taken off, clamped to zero (the same figure free_threshold_value is judged on). Excludes shipping, payment fees, loyalty points and gift cards."
 
 msgid "Amount received"
 msgstr "Amount received"

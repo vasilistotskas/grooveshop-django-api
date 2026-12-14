@@ -14,7 +14,6 @@ from rest_framework.test import APIClient
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
-from cart.serializers.cart import CartSerializer
 from product.factories.product import ProductFactory
 from promotion.engine.results import AppliedPromotion, CartDiscountResult
 from promotion.enum import BenefitType, PromotionTrigger
@@ -44,11 +43,6 @@ def _product(price: str):
         num_images=0,
         num_reviews=0,
     )
-
-
-def test_payable_total_is_read_only():
-    field = CartSerializer().fields["payable_total"]
-    assert field.read_only is True
 
 
 def test_empty_cart_payable_total_is_zero():

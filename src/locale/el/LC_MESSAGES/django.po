@@ -1831,8 +1831,8 @@ msgstr "Ποσό που εισπράττεται κατά την παράδοσ�
 msgid "Amount deducted from the order total in exchange for loyalty points. Deducted by calculate_order_total_amount()."
 msgstr "Ποσό που αφαιρείται από το σύνολο της παραγγελίας σε αντάλλαγμα για πόντους Loyalty. Αφαιρείται από την calculate_order_total_amount()."
 
-msgid "Amount payable for the cart's items after promotion_discount is taken off, clamped to zero. Excludes shipping, payment fees, loyalty points and gift cards."
-msgstr "Πληρωτέο ποσό για τα προϊόντα του καλαθιού μετά την αφαίρεση της promotion_discount, με κατώτατο όριο το μηδέν. Δεν περιλαμβάνει μεταφορικά, τέλη πληρωμής, πόντους ανταμοιβής και δωροκάρτες."
+msgid "Amount payable for the cart's items after promotion_discount is taken off, clamped to zero (the same figure free_threshold_value is judged on). Excludes shipping, payment fees, loyalty points and gift cards."
+msgstr "Πληρωτέο ποσό για τα προϊόντα του καλαθιού μετά την αφαίρεση της promotion_discount, με κατώτατο όριο το μηδέν (το ίδιο ποσό με το οποίο κρίνεται η free_threshold_value). Δεν περιλαμβάνει μεταφορικά, τέλη πληρωμής, πόντους ανταμοιβής και δωροκάρτες."
 
 msgid "Amount received"
 msgstr "Ποσό που εισπράχθηκε"

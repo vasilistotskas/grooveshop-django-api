@@ -145,6 +145,8 @@ class TestOneSendPerOrder:
         self, ga4_store
     ):
         order = ga4_order()
+        order.pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)
+        order.save(update_fields=["pay_way"])
 
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             before = micros_ago(seconds=0)
@@ -157,6 +159,16 @@ class TestOneSendPerOrder:
         assert before <= args[1] <= after
         assert kwargs == {}
         queue.assert_called_once()
+
+    def test_an_order_paid_offline_ignores_order_paid(self, ga4_store):
+        order = ga4_order()
+        order.pay_way = PayWayFactory(settlement=PaySettlement.COURIER_CASH)
+        order.save(update_fields=["pay_way"])
+
+        with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
+            order_paid.send(sender=type(order), order=order)
+
+        queue.assert_not_called()
 
     def test_an_order_paid_offline_is_sent_when_it_is_placed(self, ga4_store):
         order = ga4_order()

@@ -73,24 +73,27 @@ def _amount(value: Any) -> float:
 
 
 def build_purchase_payload(
-    order: Order, context: Ga4Context, *, paid_at_micros: int
+    order: Order, context: Ga4Context, *, purchased_at_micros: int
 ) -> dict[str, Any]:
     """The request body of the order's ``purchase``.
 
-    ``transaction_id``, ``currency``, ``value`` and ``shipping`` are what the
-    storefront's own tag reports on the success page
-    (``useCheckoutSuccess``: the order's id, its currency, ``amountDue`` and
-    ``shippingPrice``), so Google deduplicates the two on ``transaction_id``
-    and the figures agree. Items are the order's lines at the price they
-    were sold at.
+    ``transaction_id``, ``currency``, ``value``, ``tax`` and ``shipping``
+    are what the storefront's own tag reports on the success page
+    (``useCheckoutSuccess``), so Google deduplicates the two on
+    ``transaction_id`` and the figures agree. ``value`` is what Google's
+    ``purchase`` reference asks for: the sum of ``price * quantity`` of the
+    items, without shipping or tax added (``Order.total_price_items``);
+    shipping and the VAT travel in their own parameters. Items are the
+    order's lines at the price they were sold at.
 
     ``session_id`` is sent only when the tag had one: the server never makes
-    one up. ``timestamp_micros`` is the moment the order was paid.
+    one up. ``timestamp_micros`` is the moment of the purchase
+    (``ga4_mp.tasks.schedule_purchase``).
     """
     params: dict[str, Any] = {
         "transaction_id": str(order.pk),
-        "currency": order.amount_due.currency.code.upper(),
-        "value": _amount(order.amount_due),
+        "currency": order.total_price_items.currency.code.upper(),
+        "value": _amount(order.total_price_items),
         "tax": _amount(order.vat_total),
         "shipping": _amount(order.shipping_price),
         "items": [
@@ -112,7 +115,7 @@ def build_purchase_payload(
 
     return {
         "client_id": context["client_id"],
-        "timestamp_micros": paid_at_micros,
+        "timestamp_micros": purchased_at_micros,
         "consent": {
             "ad_user_data": consent(context["ad_user_data"]),
             "ad_personalization": consent(context["ad_personalization"]),

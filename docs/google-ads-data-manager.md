@@ -33,7 +33,12 @@ page.
   (`emailAddress`, `phoneNumber`, hashed).
 - **At least one identifier is required**: an ad identifier, user data, or an
   IP address. If any event fails validation, the whole request fails and
-  none is processed: the answer is the verdict.
+  none is processed. That is the verdict of the synchronous validation only:
+  Google processes each destination after it answers, and "request status and
+  diagnostics" of a request that succeeded without `validateOnly` are read
+  later with the `requestId` the response carries. Optional fields that
+  failed validation come back as `fieldWarnings` (`field`, `description`,
+  `reason`) on an otherwise successful response.
 - **The conversion action must be a `WEBPAGE` one** (Website, in the Google
   Ads UI): the action the browser tag already feeds.
 - **Deduplication**: Google matches `transactionId` against the tag's within
@@ -112,6 +117,13 @@ whose status is not `PENDING` ends the task.
   `http_status`, logged at ERROR, never retried. A key that is not a service
   account key, or a token request Google refuses, is `FAILED` without a
   retry.
+- **Google's answer is kept on the row.** `SENT` is "Google accepted the
+  request": the row's `request_id` is the `requestId` of the response, to
+  look the request's status up with. `error_message` of a `FAILED` row is
+  `Google Ads answered HTTP <status>: ` followed by Google's `error.message`
+  and each `fieldViolations` entry's `field` path and `description` (never a
+  value), cut at 2,000 characters. Each `fieldWarnings` entry is logged at
+  WARNING (`google_ads_dm.tasks`) with its field and description.
 - The access token and the key are never logged, stored or put in an error
   message. One credentials object per process, refreshed only when its token
   is no longer valid.

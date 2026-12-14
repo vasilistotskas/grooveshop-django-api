@@ -6,8 +6,8 @@ object per process, refreshed only when its token is not valid. Each store
 adds the account's email as a user of its Google Ads account, so there is no
 developer token and no per-store credential.
 
-``send`` returns the status of an answer Google gave for good, and raises
-``GoogleAdsDmTransientError`` for what Google's "Understand API errors" page
+``send`` returns the status and the parsed body of an answer Google gave
+for good, and raises ``GoogleAdsDmTransientError`` for what Google's "Understand API errors" page
 says to retry with exponential backoff (UNAVAILABLE, INTERNAL,
 DEADLINE_EXCEEDED, UNKNOWN, ABORTED, and RESOURCE_EXHAUSTED when it is the
 per-minute limit), so the mapping lives here, not in the shared recorder
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import functools
 import json
+from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
 
@@ -125,6 +126,54 @@ def _access_token() -> str:
     return credentials.token
 
 
+@dataclass(frozen=True)
+class IngestAnswer:
+    """What Google answered to ``events:ingest``: the HTTP status and the
+    JSON object of the body (empty when it is not one).
+
+    A 2xx is the verdict of the synchronous validation only: Google goes on
+    processing each destination after answering, and the request's status
+    and diagnostics are read later with the ``requestId``
+    (<https://developers.google.com/data-manager/api/devguides/events/google-ads/online/send-events>).
+    """
+
+    status: int
+    body: dict[str, Any]
+
+    @property
+    def request_id(self) -> str:
+        """The ``requestId`` of a successful request."""
+        return str(self.body.get("requestId") or "")
+
+    @property
+    def field_warnings(self) -> list[tuple[str, str]]:
+        """``(field, description)`` of each optional field Google did not
+        accept: paths and descriptions, never the values."""
+        return [
+            (str(warning.get("field", "")), str(warning.get("description", "")))
+            for warning in self.body.get("fieldWarnings") or []
+            if isinstance(warning, dict)
+        ]
+
+    @property
+    def error_detail(self) -> str:
+        """Google's ``error.message`` and each ``fieldViolations`` entry's
+        ``field`` path and ``description`` (never a value); empty when the
+        answer carries no error."""
+        error = _error_of(self.body)
+        parts = [str(error["message"])] if error.get("message") else []
+        for detail in error.get("details") or []:
+            if not isinstance(detail, dict):
+                continue
+            parts.extend(
+                f"{violation.get('field', '')}: "
+                f"{violation.get('description', '')}"
+                for violation in detail.get("fieldViolations") or []
+                if isinstance(violation, dict)
+            )
+        return "; ".join(parts)
+
+
 def _answer_json(response: requests.Response) -> dict[str, Any]:
     """The answer's JSON object; empty when the body is not one (a proxy's
     HTML page)."""
@@ -161,10 +210,10 @@ def _is_transient(status: int, error: dict[str, Any]) -> bool:
     )
 
 
-def send(body: dict[str, Any], *, validate_only: bool = False) -> int:
-    """POST *body* to ``events:ingest``; return the HTTP status Google
-    answered for good. With *validate_only* Google validates and ingests
-    nothing.
+def send(body: dict[str, Any], *, validate_only: bool = False) -> IngestAnswer:
+    """POST *body* to ``events:ingest``; return the answer Google gave for
+    good. With *validate_only* Google validates the request and does not
+    execute it.
 
     Raises:
         GoogleAdsDmTransientError: no answer came back (connection error,
@@ -189,9 +238,11 @@ def send(body: dict[str, Any], *, validate_only: bool = False) -> int:
             f"The request to the Data Manager API could not be made "
             f"({type(exc).__name__})"
         ) from None
-    status = response.status_code
-    if _is_transient(status, _error_of(_answer_json(response))):
+    answer = IngestAnswer(
+        status=response.status_code, body=_answer_json(response)
+    )
+    if _is_transient(answer.status, _error_of(answer.body)):
         raise GoogleAdsDmTransientError(
-            f"The Data Manager API answered HTTP {status}, to retry"
+            f"The Data Manager API answered HTTP {answer.status}, to retry"
         )
-    return status
+    return answer

@@ -30,6 +30,7 @@ from django.utils import timezone
 from core import order_event_log
 from core.db.locks import LockWaitRanOut, held_across_calls
 from core.monitored_task import MonitoredTask
+from core.order_event_log import EventStatus
 from core.retention import delete_in_batches
 from core.retry import TRANSIENT_DB_ERRORS
 from google_ads_dm import client
@@ -52,6 +53,13 @@ logger = logging.getLogger(__name__)
 
 _MICROS_PER_SECOND = 1_000_000
 _LOG_PREFIX = "google_ads_dm"
+_REQUEST_ID_MAX_LENGTH = GoogleAdsDmEventLog._meta.get_field(
+    "request_id"
+).max_length
+# ``error_message`` is a TextField, so the database sets no bound on Google's
+# text: one request carries one event, which has few violations, and the
+# bound keeps a verbose answer from filling the row.
+_ERROR_MESSAGE_MAX_LENGTH = 2000
 
 
 def _send_once(
@@ -83,9 +91,16 @@ def _send_once(
 
     body = build_purchase_body(order, context, paid_at_micros=paid_at_micros)
     log.payload = loggable_body(body)
+    answer: client.IngestAnswer | None = None
+
+    def post() -> int:
+        nonlocal answer
+        answer = client.send(body)
+        return answer.status
+
     order_event_log.send_and_record(
         log,
-        lambda: client.send(body),
+        post,
         transient_error=GoogleAdsDmTransientError,
         request_error=GoogleAdsDmRequestError,
         service="Google Ads",
@@ -93,6 +108,34 @@ def _send_once(
         prefix=_LOG_PREFIX,
         final_attempt=final_attempt,
     )
+    if answer is not None:
+        _keep_answer(log, answer)
+
+
+def _keep_answer(log: GoogleAdsDmEventLog, answer: client.IngestAnswer) -> None:
+    """Add Google's own words to the row ``send_and_record`` ended: the
+    request id of an accepted request, the message and the fields of a
+    refusal, and a WARNING for each optional field Google did not accept."""
+    for field, description in answer.field_warnings:
+        logger.warning(
+            "%s: Google did not accept %s of order %s's purchase: %s",
+            _LOG_PREFIX,
+            field,
+            log.order_id,
+            description,
+        )
+    if log.status == EventStatus.SENT:
+        log.request_id = answer.request_id[:_REQUEST_ID_MAX_LENGTH]
+        fields = ["request_id"]
+    else:
+        detail = answer.error_detail
+        if not detail:
+            return
+        log.error_message = f"{log.error_message}: {detail}"[
+            :_ERROR_MESSAGE_MAX_LENGTH
+        ]
+        fields = ["error_message"]
+    log.save(update_fields=[*fields, "updated_at"])
 
 
 @shared_task(

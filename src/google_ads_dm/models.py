@@ -26,9 +26,11 @@ class GoogleAdsDmEventLog(TimeStampMixinModel):
     One row per order, which is what makes the send idempotent: the task
     finds the row, and a status other than ``PENDING`` ends it. A transient
     failure leaves the row ``PENDING`` for the retry. ``SENT`` means Google
-    answered 2xx: the Data Manager API fails a whole request when an event
-    fails validation, so the answer is the verdict
-    (``docs/google-ads-data-manager.md``).
+    answered 2xx: the request passed its synchronous validation (the Data
+    Manager API fails a whole request when an event fails it), not that the
+    conversion was processed. Google processes the destinations after
+    answering; ``request_id`` is what its request status and diagnostics are
+    read with (``docs/google-ads-data-manager.md``).
 
     ``payload`` is the request body without the shopper's click id and the
     hashed email and phone, which are personal data.
@@ -60,6 +62,16 @@ class GoogleAdsDmEventLog(TimeStampMixinModel):
         null=True,
         blank=True,
         help_text=_("What Google answered. Empty when no answer came back."),
+    )
+    request_id = models.CharField(
+        _("Request ID"),
+        max_length=64,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "Google's ID of the accepted request, to look its status up with."
+        ),
     )
     error_message = models.TextField(_("Error message"), blank=True, default="")
     payload = models.JSONField(

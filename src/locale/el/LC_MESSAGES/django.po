@@ -7463,6 +7463,9 @@ msgstr "Η Google ενημερώνεται για τους όρους επιστ
 msgid "Google site verification"
 msgstr "Επαλήθευση ιστότοπου Google"
 
+msgid "Google's ID of the accepted request, to look its status up with."
+msgstr "Το αναγνωριστικό που έδωσε η Google στο αίτημα που δέχτηκε, για να δεις την κατάστασή του."
+
 msgid "Grant permissions"
 msgstr "Παραχώρηση δικαιωμάτων"
 
@@ -12860,6 +12863,9 @@ msgstr "Αίτημα εξαγωγής δεδομένων GDPR"
 
 msgid "Request Headers"
 msgstr "Headers αιτήματος"
+
+msgid "Request ID"
+msgstr "Αναγνωριστικό αιτήματος"
 
 msgid "Request Meta"
 msgstr "Request meta"

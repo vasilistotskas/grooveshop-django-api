@@ -7457,6 +7457,9 @@ msgstr "Google is told your return terms from Store Settings, not from this page
 msgid "Google site verification"
 msgstr "Google site verification"
 
+msgid "Google's ID of the accepted request, to look its status up with."
+msgstr "Google's ID of the accepted request, to look its status up with."
+
 msgid "Grant permissions"
 msgstr "Grant permissions"
 
@@ -12853,6 +12856,9 @@ msgstr "Request GDPR data export"
 
 msgid "Request Headers"
 msgstr "Request Headers"
+
+msgid "Request ID"
+msgstr "Request ID"
 
 msgid "Request Meta"
 msgstr "Request Meta"

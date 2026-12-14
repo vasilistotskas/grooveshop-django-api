@@ -542,6 +542,142 @@ class TestARetryableAnswerIsRetried:
         )
 
 
+class TestGoogleAnswerIsKept:
+    """The row keeps Google's own words, never a value of the order."""
+
+    def test_the_request_id_of_an_accepted_request_is_stored(
+        self, ads_store, post
+    ):
+        order = ads_order()
+        post.return_value = answer(200, {"requestId": "req-123"})
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.SENT
+        assert row.request_id == "req-123"
+        assert row.error_message == ""
+
+    def test_an_answer_without_json_is_sent_with_no_request_id(
+        self, ads_store, post
+    ):
+        order = ads_order()
+        post.return_value = answer(200)
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.SENT
+        assert row.request_id == ""
+
+    def test_a_refusal_keeps_the_message_and_each_violated_field(
+        self, ads_store, post
+    ):
+        order = ads_order()
+        post.return_value = answer(
+            400,
+            google_error(
+                400,
+                "INVALID_ARGUMENT",
+                {
+                    "@type": "type.googleapis.com/google.rpc.BadRequest",
+                    "fieldViolations": [
+                        {
+                            "field": "destinations[0].login_account.account_id",
+                            "description": "String is not a valid number.",
+                            "reason": "INVALID_NUMBER_FORMAT",
+                        },
+                        {
+                            "field": "events[0].currency",
+                            "description": "Unknown currency.",
+                        },
+                    ],
+                },
+            ),
+        )
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.http_status == 400
+        assert row.request_id == ""
+        assert row.error_message == (
+            "Google Ads answered HTTP 400: Google's message.; "
+            "destinations[0].login_account.account_id: "
+            "String is not a valid number.; "
+            "events[0].currency: Unknown currency."
+        )
+
+    def test_a_refusal_with_no_body_keeps_the_status_message(
+        self, ads_store, post
+    ):
+        order = ads_order()
+        post.return_value = answer(403)
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        assert GoogleAdsDmEventLog.objects.get(order=order).error_message == (
+            "Google Ads answered HTTP 403"
+        )
+
+    def test_a_long_message_is_cut(self, ads_store, post):
+        order = ads_order()
+        body = google_error(400, "INVALID_ARGUMENT")
+        body["error"]["message"] = "x" * 5000
+        post.return_value = answer(400, body)
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert len(row.error_message) == 2000
+        assert row.error_message.startswith("Google Ads answered HTTP 400: x")
+
+    def test_a_field_warning_is_logged_at_warning_and_the_row_is_sent(
+        self, ads_store, post, caplog
+    ):
+        order = ads_order()
+        post.return_value = answer(
+            200,
+            {
+                "requestId": "req-9",
+                "fieldWarnings": [
+                    {
+                        "field": "events[0].user_data.user_identifiers[0]",
+                        "description": "Email could not be matched.",
+                        "reason": "INVALID_VALUE",
+                    }
+                ],
+            },
+        )
+
+        with caplog.at_level(logging.WARNING, logger="google_ads_dm.tasks"):
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        assert GoogleAdsDmEventLog.objects.get(order=order).status == (
+            EventStatus.SENT
+        )
+        (record,) = [
+            r
+            for r in caplog.records
+            if r.name == "google_ads_dm.tasks" and r.levelno == logging.WARNING
+        ]
+        assert record.getMessage() == (
+            "google_ads_dm: Google did not accept "
+            "events[0].user_data.user_identifiers[0] of order "
+            f"{order.pk}'s purchase: Email could not be matched."
+        )
+
+    def test_send_returns_the_status_and_the_body(self, ads_store, post):
+        post.return_value = answer(200, {"requestId": "r"})
+
+        result = client.send({"events": []}, validate_only=True)
+
+        assert result == client.IngestAnswer(
+            status=200, body={"requestId": "r"}
+        )
+
+
 class TestAnAnswerEndsTheTask:
     @pytest.mark.parametrize("status", [400, 401, 403, 404])
     def test_a_refusal_is_logged_failed_and_not_retried(

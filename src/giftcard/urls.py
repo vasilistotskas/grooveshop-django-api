@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from giftcard.views import GiftCardViewSet
 
@@ -32,5 +31,3 @@ urlpatterns = [
         name="giftcard-purchase-status",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

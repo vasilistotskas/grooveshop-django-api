@@ -8,7 +8,6 @@ The carrier's ``api_urlconf``, mounted at ``api/v1/`` after
 from __future__ import annotations
 
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from shipping_acs.views import (
     AcsAddressValidationView,
@@ -75,5 +74,3 @@ urlpatterns = [
         name="shipping-acs-pickup-list-manifest",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

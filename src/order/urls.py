@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from order.views.item import OrderItemViewSet
 from order.views.order.viewset import OrderViewSet
@@ -114,5 +113,3 @@ urlpatterns = [
         name="order-item-restock",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

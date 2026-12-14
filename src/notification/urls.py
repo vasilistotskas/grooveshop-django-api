@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from notification.views.notification import notifications_by_ids
 from notification.views.user import NotificationUserViewSet
@@ -62,5 +61,3 @@ urlpatterns = [
         name="notification-user-detail",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

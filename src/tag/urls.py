@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from tag.views.tag import TagViewSet
 from tag.views.tagged_item import TaggedItemViewSet
@@ -40,5 +39,3 @@ urlpatterns = [
         name="tagged-item-detail",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

@@ -1,5 +1,4 @@
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from cart.views.cart import CartViewSet
 from cart.views.item import CartItemViewSet
@@ -72,5 +71,3 @@ urlpatterns = [
         name="cart-item-detail",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)

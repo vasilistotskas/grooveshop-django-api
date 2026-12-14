@@ -725,7 +725,6 @@ This project uses **manual path() registration**, NOT DRF routers.
 
 ```python
 from django.urls import path
-from rest_framework.urlpatterns import format_suffix_patterns
 
 from your_app.views import YourModelViewSet
 
@@ -750,9 +749,9 @@ urlpatterns = [
         name="your-model-detail",
     ),
 ]
-
-urlpatterns = format_suffix_patterns(urlpatterns)
 ```
+
+One spelling per route: never wrap `urlpatterns` in `format_suffix_patterns`.
 
 ### Custom Action URLs
 

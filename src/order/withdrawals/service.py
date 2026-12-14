@@ -19,7 +19,7 @@ import logging
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -150,17 +150,20 @@ class WithdrawalService:
         )
 
     @classmethod
-    def eligibility(cls, order: Order) -> Eligibility | None:
-        """What can be withdrawn from *order* now, or ``None``: the order
-        is canceled or fully refunded, its period is over, or no line has a
-        unit left."""
+    def eligibility(
+        cls, order: Order, *, at: datetime | None = None
+    ) -> Eligibility | None:
+        """What can be withdrawn from *order* at *at* (now by default), or
+        ``None``: the order is canceled, fully refunded or erased, its
+        period is over, or no line has a unit left."""
         if (
             order.status in _CLOSED_STATUSES
             or order.payment_status == PaymentStatus.REFUNDED
+            or order.personal_data_erased_at is not None
         ):
             return None
         deadline = cls.deadline(order)
-        if deadline is not None and timezone.localdate() > deadline:
+        if deadline is not None and timezone.localdate(at) > deadline:
             return None
         lines = tuple(line for line in cls._lines(order) if line.quantity > 0)
         if not lines:
@@ -174,10 +177,12 @@ class WithdrawalService:
         A unit is used up by a refund (restocked on its line, or paid back
         by a refund of that line) or by a statement staff did not reject.
         The two describe the same unit once a statement is refunded, so
-        they are not added up: the refunds recorded when the first standing
-        statement was sent came before it, and the units of all standing
-        statements come on top of those. Refunds recorded since are those
-        statements' own, unless they exceed them.
+        they are not added up: the refunds recorded when a standing
+        statement was sent came before it, and its units and those of every
+        standing statement sent after it come on top of those. Refunds
+        recorded since are those statements' own, unless they exceed them.
+        A statement's count of earlier refunds is capped by the line's
+        refunds now: one of them declined since gives its unit back.
         """
         items = list(OrderItem.objects.filter(order=order).order_by("pk"))
         held = held_values(order).goods
@@ -185,17 +190,17 @@ class WithdrawalService:
             discounted_line_gross(order, items) if held else {}
         )
 
-        withdrawn: defaultdict[int, int] = defaultdict(int)
-        baseline: dict[int, int] = {}
+        # Each line's standing statements, newest first: (units of this
+        # statement and every later one, refunds recorded before it).
+        claims: defaultdict[int, list[tuple[int, int]]] = defaultdict(list)
         for item_pk, quantity, refunded_before in (
             OrderWithdrawalItem.objects.filter(withdrawal__order=order)
             .exclude(withdrawal__status=OrderWithdrawalStatus.REJECTED)
+            .order_by("-withdrawal__submitted_at", "-withdrawal_id")
             .values_list("order_item_id", "quantity", "refunded_before")
         ):
-            withdrawn[item_pk] += quantity
-            baseline[item_pk] = min(
-                baseline.get(item_pk, refunded_before), refunded_before
-            )
+            later = claims[item_pk][-1][0] if claims[item_pk] else 0
+            claims[item_pk].append((later + quantity, refunded_before))
 
         lines = []
         for item in items:
@@ -205,9 +210,15 @@ class WithdrawalService:
                     refunded,
                     covered_units(gross[item.pk], item.quantity, held[item.pk]),
                 )
-            used = refunded
-            if item.pk in baseline:
-                used = max(used, baseline[item.pk] + withdrawn[item.pk])
+            used = max(
+                [
+                    refunded,
+                    *(
+                        min(refunded_before, refunded) + units
+                        for units, refunded_before in claims[item.pk]
+                    ),
+                ]
+            )
             lines.append(
                 WithdrawableLine(
                     item=item,
@@ -276,6 +287,9 @@ class WithdrawalService:
         Raises :class:`WithdrawalNotAvailable` or
         :class:`WithdrawalLinesError`, having written nothing.
         """
+        # When the customer confirmed: the period is judged by it, not by
+        # when the lock below is granted.
+        confirmed_at = timezone.now()
         # The lock the refunds and restocks take too: two statements, or a
         # statement and a refund, cannot both claim the same unit.
         locked = Order.objects.select_for_update().filter(pk=order.pk).first()
@@ -287,7 +301,7 @@ class WithdrawalService:
             if recorded.order_id != locked.pk:
                 raise WithdrawalNotAvailable
             return recorded
-        eligibility = cls.eligibility(locked)
+        eligibility = cls.eligibility(locked, at=confirmed_at)
         if eligibility is None:
             raise WithdrawalNotAvailable
         available = {line.item.pk: line for line in eligibility.lines}
@@ -301,6 +315,7 @@ class WithdrawalService:
                     full_name=full_name,
                     email=locked.email,
                     reason=reason,
+                    submitted_at=confirmed_at,
                 )
         except IntegrityError:
             if OrderWithdrawal.objects.filter(uuid=key).exists():

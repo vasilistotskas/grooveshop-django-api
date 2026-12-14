@@ -71,8 +71,13 @@ so they are found by the order.
 3. **Copies in the order's own records.** The buyer's values become
    `[deleted]` in the order's history (`OrderHistory`: "email sent to …", a
    refund's reason), the stock log, the refund attempts, the ledger rows and
-   staff's note on a withdrawal statement (`core.utils.redaction`). A copy cut at its column's length is matched by
-   its start.
+   staff's note on a withdrawal statement (`core.utils.redaction`). The
+   values are the order's and each statement's name, reason and email (the
+   order's when it was sent, which may since have changed), longest first
+   across all of them, so a name inside a reason goes with the reason. A copy
+   cut at its column's length is matched by its start. The orders are locked
+   first, so no statement or staff note is written between the read and the
+   erase.
 4. **The order.**
    - `PERSONAL_FIELDS` are blanked, or set to placeholders for the names,
      email, street and city.

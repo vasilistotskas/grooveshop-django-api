@@ -77,5 +77,7 @@ answer (`OrderTrackingSerializer`) is status, payment, lines, totals and
 tracking only: no name, address, phone or email, and no uuid, which opens
 the guest's pay and cancel routes. The number is no secret and the email
 may be known to others, so the endpoint is an existence oracle with its own
-budget, `order_lookup` (`OrderLookupThrottle`, per visitor, failing closed).
+budget, `order_lookup` (`OrderLookupThrottle`, per visitor whether signed in
+or not, failing closed), which the withdrawal function's two public posts
+share.
 The agent gateway's `track_order` is its caller.

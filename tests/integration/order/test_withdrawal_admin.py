@@ -11,6 +11,7 @@ from django.contrib.admin.models import LogEntry
 from django.contrib.messages import get_messages
 from django.test import Client
 from django.urls import reverse
+from rest_framework import status
 
 from order.enum.status import PaymentStatus
 from order.enum.withdrawal import OrderWithdrawalStatus
@@ -96,7 +97,7 @@ class TestActions:
     def test_reject_needs_a_note(self, client, statement):
         response = _act(client, statement, "reject_withdrawal", note="")
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert "HX-Redirect" not in response
         assert statement.status == OrderWithdrawalStatus.SUBMITTED
 
@@ -119,7 +120,7 @@ class TestActions:
         response = client.get(_url(statement, "accept_withdrawal"))
 
         statement.refresh_from_db()
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert statement.status == OrderWithdrawalStatus.SUBMITTED
 
 
@@ -127,7 +128,7 @@ class TestPages:
     def test_the_statement_page_shows_what_was_sent(self, client, statement):
         response = client.get(_url(statement, "change"))
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         page = response.content.decode()
         assert "Maria Papadopoulou" in page
         assert statement.items.get().order_item.product_name in page
@@ -137,15 +138,15 @@ class TestPages:
             reverse("admin:order_order_change", args=[statement.order_id])
         )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert _url(statement, "change") in response.content.decode()
 
     def test_a_statement_is_neither_added_nor_deleted(self, client, statement):
         added = client.get(reverse("admin:order_orderwithdrawal_add"))
         deleted = client.post(_url(statement, "delete"), {"post": "yes"})
 
-        assert added.status_code == 403
-        assert deleted.status_code == 403
+        assert added.status_code == status.HTTP_403_FORBIDDEN
+        assert deleted.status_code == status.HTTP_403_FORBIDDEN
         assert OrderWithdrawal.objects.filter(pk=statement.pk).exists()
 
     def test_the_list_filters_by_status(self, client, statement):
@@ -163,5 +164,5 @@ class TestPages:
             {"status__exact": OrderWithdrawalStatus.ACCEPTED},
         )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert list(response.context["cl"].result_list) == [other]

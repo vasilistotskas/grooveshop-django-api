@@ -61,30 +61,21 @@ class OrderSpecimenThrottle(UserOrIpRateThrottle):
     fail_closed = True
 
 
-class OrderLookupThrottle(UserOrIpRateThrottle):
-    """Per-caller budget for ``POST /order/lookup``: a number and an email
-    that open an order tell that this person ordered here.
+class OrderLookupThrottle(VisitorRateThrottle):
+    """Per-caller budget for ``POST /order/lookup`` and the withdrawal
+    function's ``POST /order/withdrawal/lookup`` and ``POST
+    /order/withdrawal``: a number and an email that open an order tell
+    that this person ordered here, the same answer on all three, so they
+    draw on one bucket.
 
-    Keyed on the visitor, never on the order a gateway call names: a
-    budget per order would let one caller try a known email against every
-    order number. An AI platform's buyers share its address and so its
-    budget; the chat's shopper is relayed as the proven visitor.
+    Keyed on the visitor (``get_ident``: the proven address, an IPv6
+    caller by its /64), signed in or not: none of the three needs an
+    account, and keyed on the account each new one would be a fresh
+    budget. Never on the order a gateway call names: a budget per order
+    would let one caller try a known email against every order number. An
+    AI platform's buyers share its address and so its budget; the chat's
+    shopper is relayed as the proven visitor.
     """
 
     scope = "order_lookup"
-    fail_closed = True
-
-
-class OrderWithdrawalThrottle(VisitorRateThrottle):
-    """The budget of ``POST /order/withdrawal/lookup`` and
-    ``POST /order/withdrawal``: :class:`OrderLookupThrottle`'s own.
-
-    A number and an email that open a guest order answer the same question
-    on all three endpoints, so they share one scope and one bucket per
-    visitor (``get_ident``: the proven address, an IPv6 caller by its /64).
-    Keyed on the visitor even when signed in (``VisitorRateThrottle``):
-    the email form needs no account.
-    """
-
-    scope = OrderLookupThrottle.scope
     fail_closed = True

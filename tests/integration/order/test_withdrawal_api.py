@@ -27,7 +27,7 @@ from rest_framework.test import (
 
 from order.enum.status import OrderStatus
 from order.models import Order, OrderHistory, OrderWithdrawal
-from order.throttles import OrderLookupThrottle, OrderWithdrawalThrottle
+from order.throttles import OrderLookupThrottle
 from order.views.withdrawal import OrderWithdrawalViewSet
 from tests.utils.staff import (
     bind_store_tenant,
@@ -335,7 +335,7 @@ class TestOwner:
         view.action = "eligibility_for_order"
 
         assert not any(
-            isinstance(throttle, OrderWithdrawalThrottle)
+            isinstance(throttle, OrderLookupThrottle)
             for throttle in view.get_throttles()
         )
 
@@ -389,10 +389,10 @@ class TestBudget:
         """The suite runs with every rate off, and its Redis is shared by
         all workers: the budget counts in a cache of this test's own."""
         monkeypatch.setattr(
-            OrderWithdrawalThrottle, "rate", "2/minute", raising=False
+            OrderLookupThrottle, "rate", "2/minute", raising=False
         )
         monkeypatch.setattr(
-            OrderWithdrawalThrottle,
+            OrderLookupThrottle,
             "cache",
             LocMemCache(f"withdrawal-{uuid4()}", {}),
             raising=False,
@@ -407,7 +407,11 @@ class TestBudget:
             _lookup(order.pk, "guest@example.com").status_code,
         ]
 
-        assert codes == [200, 201, 429]
+        assert codes == [
+            status.HTTP_200_OK,
+            status.HTTP_201_CREATED,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        ]
 
     def test_signing_in_opens_no_budget_of_its_own(self, two_a_minute):
         guest_order = _guest_order()
@@ -419,25 +423,37 @@ class TestBudget:
             _statement(second, user=second.user).status_code,
         ]
 
-        assert codes == [200, 201, 429]
+        assert codes == [
+            status.HTTP_200_OK,
+            status.HTTP_201_CREATED,
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        ]
 
-    def test_it_draws_on_the_order_lookup_bucket(self):
+    def test_it_is_the_order_lookups_budget(self):
+        for action in ("lookup", "create"):
+            view = OrderWithdrawalViewSet()
+            view.action = action
+
+            assert any(
+                isinstance(throttle, OrderLookupThrottle)
+                for throttle in view.get_throttles()
+            )
+
+    def test_signed_in_or_not_one_bucket(self):
         signed_in = APIRequestFactory().post(LOOKUP_URL)
         force_authenticate(signed_in, user=UserAccountFactory())
         anonymous = APIRequestFactory().post(LOOKUP_URL)
 
-        def key(throttle, request):
-            return throttle.get_cache_key(Request(request), view=None)
+        def key(request):
+            return OrderLookupThrottle().get_cache_key(
+                Request(request), view=None
+            )
 
-        assert (
-            key(OrderWithdrawalThrottle(), signed_in)
-            == key(OrderWithdrawalThrottle(), anonymous)
-            == key(OrderLookupThrottle(), anonymous)
-        )
+        assert key(signed_in) == key(anonymous)
 
     def test_the_budget_fails_closed_and_has_a_rate(self):
-        assert OrderWithdrawalThrottle.fail_closed is True
+        assert OrderLookupThrottle.fail_closed is True
         assert (
-            OrderWithdrawalThrottle.scope
+            OrderLookupThrottle.scope
             in settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
         )

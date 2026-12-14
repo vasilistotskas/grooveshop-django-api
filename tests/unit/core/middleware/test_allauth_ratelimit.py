@@ -16,6 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 from django.http import HttpResponse
 from django.test import RequestFactory
+from rest_framework import status
 
 from core.cache_backend import STRICT_NAMESPACE
 from core.middleware import allauth_ratelimit, strict_cache
@@ -103,8 +104,8 @@ class TestRedisUp:
 
         response = middleware(_post(path, address))
 
-        assert allowed == [200] * per_minute
-        assert response.status_code == 429
+        assert allowed == [status.HTTP_200_OK] * per_minute
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
 
     def test_an_ipv6_caller_counts_by_its_64(self):
         middleware = _middleware()
@@ -116,7 +117,9 @@ class TestRedisUp:
             for address in addresses
         ]
 
-        assert statuses == [200] * 10 + [429]
+        assert statuses == [status.HTTP_200_OK] * 10 + [
+            status.HTTP_429_TOO_MANY_REQUESTS
+        ]
 
     def test_the_counters_are_strict_keys(self, monkeypatch):
         counted: list[str] = []
@@ -145,8 +148,8 @@ class TestRedisUp:
 
         response = middleware(_post(TWO_FACTOR, address))
 
-        assert allowed == [200] * 10
-        assert response.status_code == 429
+        assert allowed == [status.HTTP_200_OK] * 10
+        assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert json.loads(response.content)["errors"][0]["code"] == (
             "too_many_requests"
         )

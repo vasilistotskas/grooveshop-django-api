@@ -4,7 +4,7 @@ do with a statement."""
 
 from __future__ import annotations
 
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from uuid import uuid4
 
 import pytest
@@ -74,6 +74,22 @@ class TestPeriod:
         assert WithdrawalService.eligibility(order) is None
         with pytest.raises(WithdrawalNotAvailable):
             _submit(order, (_lines(order)[0].pk, 1))
+
+    def test_a_statement_is_judged_by_when_it_was_confirmed(self, monkeypatch):
+        """Confirmed on the last day, the order's lock granted after
+        midnight: still in time, and recorded at the confirmation."""
+        order = withdrawal_order(1, status=OrderStatus.DELIVERED)
+        delivered(order, days_ago=14, at=time(0, 30))
+        confirmed = timezone.make_aware(datetime(2026, 11, 18, 23, 59, 59))
+        after_midnight = confirmed + timedelta(seconds=2)
+        moments = iter([confirmed])
+        monkeypatch.setattr(
+            timezone, "now", lambda: next(moments, after_midnight)
+        )
+
+        withdrawal = _submit(order, (_lines(order)[0].pk, 1))
+
+        assert withdrawal.submitted_at == confirmed
 
     def test_a_period_ending_on_a_saturday_ends_on_the_monday(self):
         """Regulation 1182/71 art. 3(4): delivered Saturday 7 Nov, the 14th
@@ -152,6 +168,17 @@ class TestClosedOrders:
         )
 
         assert _open(order) == {_lines(order)[0].pk: 2}
+
+
+class TestErasedOrders:
+    def test_an_erased_order_has_nothing(self):
+        order = withdrawal_order(1)
+        Order.objects.filter(pk=order.pk).update(
+            personal_data_erased_at=timezone.now()
+        )
+        order.refresh_from_db()
+
+        assert WithdrawalService.eligibility(order) is None
 
 
 class TestKey:
@@ -260,6 +287,32 @@ class TestUnitsLeft:
         assert _open(order) == {item.pk: 1}
 
         item.refunded_quantity = 2
+        item.save(update_fields=["refunded_quantity"])
+
+        assert _open(order) == {item.pk: 1}
+
+    def test_refunds_between_two_statements_count(self):
+        order = withdrawal_order(3)
+        item = _lines(order)[0]
+        _submit(order, (item.pk, 1))
+        item.refunded_quantity = 2
+        item.save(update_fields=["refunded_quantity"])
+
+        assert _open(order) == {item.pk: 1}
+
+        _submit(order, (item.pk, 1))
+
+        assert WithdrawalService.eligibility(order) is None
+
+    def test_a_refund_declined_since_a_statement_gives_its_unit_back(self):
+        """A refund still in flight when the statement was sent counted
+        before it; declined, its unit is open again."""
+        order = withdrawal_order(2)
+        item = _lines(order)[0]
+        item.refunded_quantity = 1
+        item.save(update_fields=["refunded_quantity"])
+        _submit(order, (item.pk, 1))
+        item.refunded_quantity = 0
         item.save(update_fields=["refunded_quantity"])
 
         assert _open(order) == {item.pk: 1}

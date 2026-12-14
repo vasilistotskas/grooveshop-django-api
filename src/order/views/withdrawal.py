@@ -32,7 +32,7 @@ from order.serializers.withdrawal import (
     OrderWithdrawalLookupSerializer,
     OrderWithdrawalSerializer,
 )
-from order.throttles import OrderWithdrawalThrottle
+from order.throttles import OrderLookupThrottle
 from order.withdrawals.service import (
     WithdrawalLinesError,
     WithdrawalNotAvailable,
@@ -142,8 +142,8 @@ class OrderWithdrawalViewSet(BaseModelViewSet):
     def get_throttles(self):
         if self.action in {"lookup", "create"}:
             # A number and an email that open an order say that this person
-            # ordered here: budgeted like the order lookup.
-            return [OrderWithdrawalThrottle(), *super().get_throttles()]
+            # ordered here: the order lookup's own budget.
+            return [OrderLookupThrottle(), *super().get_throttles()]
         return super().get_throttles()
 
     @action(detail=False, methods=["POST"])

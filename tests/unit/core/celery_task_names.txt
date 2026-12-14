@@ -43,6 +43,7 @@ emails.tasks.process_provider_event
 emails.tasks.purge_expired_email_logs
 export_user_data
 ga4_mp.tasks.dispatch_purchase_event
+ga4_mp.tasks.fail_stale_pending_ga4_mp_events
 ga4_mp.tasks.purge_expired_ga4_mp_event_logs
 giftcard.tasks.credit_refund_to_gift_cards
 giftcard.tasks.deliver_gift_card_email
@@ -169,6 +170,7 @@ tenant.tasks.fanout_deliver_scheduled_gift_cards
 tenant.tasks.fanout_erase_late_carrier_data
 tenant.tasks.fanout_expire_agent_proposals
 tenant.tasks.fanout_expire_gift_cards
+tenant.tasks.fanout_fail_stale_pending_ga4_mp_events
 tenant.tasks.fanout_finish_pending_shipment_cancels
 tenant.tasks.fanout_issue_daily_acs_pickup_list
 tenant.tasks.fanout_issue_held_acs_vouchers

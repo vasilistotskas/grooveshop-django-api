@@ -37963,6 +37963,53 @@ components:
         * `ucp` - ucp
         * `acp` - acp
         * `mcp` - mcp
+    AnalyticsPurchase:
+      type: object
+      description: GA4 ``purchase`` figures shared by the storefront tag and server
+        MP.
+      properties:
+        currency:
+          type: string
+        value:
+          type: number
+          format: double
+        tax:
+          type: number
+          format: double
+        shipping:
+          type: number
+          format: double
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsPurchaseItem'
+      required:
+      - currency
+      - items
+      - shipping
+      - tax
+      - value
+    AnalyticsPurchaseItem:
+      type: object
+      description: One line of ``analyticsPurchase.items`` (GA4 ``purchase`` shape).
+      properties:
+        itemId:
+          type: string
+        itemName:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number
+          format: double
+        discount:
+          type: number
+          format: double
+      required:
+      - itemId
+      - itemName
+      - price
+      - quantity
     AnnouncementBar:
       type: object
       description: |-
@@ -46530,10 +46577,20 @@ components:
           description: 'Η ολοκλήρωση αγοράς του agent gateway που δημιούργησε αυτή
             την παραγγελία. Μια ολοκλήρωση αγοράς δημιουργεί μία παραγγελία: μια επανάληψη
             της δημιουργίας της απαντάται με αυτή την παραγγελία.'
+        analyticsPurchase:
+          allOf:
+          - $ref: '#/components/schemas/AnalyticsPurchase'
+          nullable: true
+          readOnly: true
+          description: GA4 purchase figures (net-of-VAT discounted item prices, unit
+            discounts, value, tax, shipping and currency), shared with the server-side
+            Measurement Protocol so the browser tag and server report the same numbers.
+            Null only when the order's discount snapshots do not add up.
       required:
       - acsShipment
       - agentCheckout
       - amountDue
+      - analyticsPurchase
       - appliedCouponCodes
       - attribution
       - billingActivity

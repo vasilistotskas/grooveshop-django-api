@@ -42,6 +42,11 @@ from order.models.item import OrderItem
 CENT = Decimal("0.01")
 
 
+class DiscountSnapshotMismatch(ValueError):
+    """An order's line discount snapshots do not add up to the discount it
+    carries (``discounted_line_gross``)."""
+
+
 def order_discount_total(order) -> Decimal:
     total = Decimal(0)
     for money in (order.discount_amount, order.loyalty_discount):
@@ -184,7 +189,7 @@ def discounted_line_gross(order, items=None) -> dict[int, Decimal]:
     )
     expected = min(order_discount_total(order), sum(gross.values(), Decimal(0)))
     if allocated != expected:
-        raise ValueError(
+        raise DiscountSnapshotMismatch(
             f"Order {order.pk} carries a discount of {expected} but its "
             f"lines' discount snapshots add up to {allocated}, so no "
             "per-line VAT can be derived. Run "

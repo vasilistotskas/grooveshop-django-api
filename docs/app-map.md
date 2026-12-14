@@ -493,9 +493,11 @@ the cross-service view is
 ### `ga4_mp/`
 
 Google Analytics 4 Measurement Protocol: `Ga4MpEventLog` (one row per
-order), the receiver on `order_paid` (`src/ga4_mp/signals.py`) and the task
-that posts the order's `purchase` (`src/ga4_mp/tasks.py`) once, retrying only
-when Google did not answer. Read `docs/ga4-measurement-protocol.md`.
+order), the shared purchase figures (`src/ga4_mp/figures.py`, also served as
+`analyticsPurchase` on `OrderDetailSerializer`), the receivers on `order_paid`
+(online) and `order_created` (offline) (`src/ga4_mp/signals.py`), and the
+tasks that post the order's `purchase`, fail stale `PENDING` rows and purge
+expired logs (`src/ga4_mp/tasks.py`). Read `docs/ga4-measurement-protocol.md`.
 
 ### `google_ads_dm/`
 

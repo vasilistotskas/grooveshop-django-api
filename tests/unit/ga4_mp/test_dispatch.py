@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 import pytest
 import requests
 from django.conf import settings
+from djmoney.money import Money
 
 from core.order_event_log import EventStatus
 from core.retry import TRANSIENT_DB_ERRORS
@@ -145,6 +146,8 @@ class TestOneSendPerOrder:
         self, ga4_store
     ):
         order = ga4_order()
+        order.pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)
+        order.save(update_fields=["pay_way"])
 
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             before = micros_ago(seconds=0)
@@ -162,6 +165,16 @@ class TestOneSendPerOrder:
         assert args[0] == order.pk
         assert before <= args[1] <= after
         assert ours[0].kwargs == {}
+
+    def test_an_order_paid_offline_ignores_order_paid(self, ga4_store):
+        order = ga4_order()
+        order.pay_way = PayWayFactory(settlement=PaySettlement.COURIER_CASH)
+        order.save(update_fields=["pay_way"])
+
+        with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
+            order_paid.send(sender=type(order), order=order)
+
+        queue.assert_not_called()
 
     def test_an_order_paid_offline_is_sent_when_it_is_placed(self, ga4_store):
         order = ga4_order()
@@ -319,3 +332,18 @@ class TestAnAnswerEndsTheTask:
         assert row.status == EventStatus.FAILED
         assert API_SECRET not in row.error_message
         assert settings.GA4_MP_ENDPOINT
+
+    def test_broken_discount_snapshots_end_failed_without_a_retry(
+        self, ga4_store, post
+    ):
+        order = ga4_order()
+        order.discount_amount = Money("10.00", "EUR")
+        order.save(update_fields=["discount_amount"])
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_not_called()
+        row = Ga4MpEventLog.objects.get(order=order)
+        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.http_status is None
+        assert "discount snapshots" in row.error_message

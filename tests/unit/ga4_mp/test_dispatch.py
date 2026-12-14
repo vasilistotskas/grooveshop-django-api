@@ -15,10 +15,13 @@ import requests
 from django.conf import settings
 
 from core.order_event_log import EventStatus
+from core.retry import TRANSIENT_DB_ERRORS
 from ga4_mp.exceptions import Ga4MpTransientError
 from ga4_mp.models import Ga4MpEventLog, Ga4MpSkipReason
 from ga4_mp.tasks import dispatch_purchase_event
-from order.signals import order_paid
+from order.signals import order_created, order_paid
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
 from tests.unit.ga4_mp.conftest import (
     API_SECRET,
     MEASUREMENT_ID,
@@ -160,10 +163,36 @@ class TestOneSendPerOrder:
         assert before <= args[1] <= after
         assert ours[0].kwargs == {}
 
+    def test_an_order_paid_offline_is_sent_when_it_is_placed(self, ga4_store):
+        order = ga4_order()
+        order.pay_way = PayWayFactory(settlement=PaySettlement.COURIER_CASH)
+        order.save(update_fields=["pay_way"])
+
+        with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
+            order_created.send(sender=type(order), order=order)
+
+        (task, args), _kwargs = queue.call_args
+        assert task is dispatch_purchase_event
+        assert args[0] == order.pk
+        queue.assert_called_once()
+
+    def test_an_order_paid_online_waits_for_its_payment(self, ga4_store):
+        order = ga4_order()
+        order.pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)
+        order.save(update_fields=["pay_way"])
+
+        with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
+            order_created.send(sender=type(order), order=order)
+
+        queue.assert_not_called()
+
 
 class TestRetry:
-    def test_only_an_unanswered_request_is_retried(self):
-        assert dispatch_purchase_event.autoretry_for == (Ga4MpTransientError,)
+    def test_only_an_unanswered_request_or_a_database_blip_is_retried(self):
+        assert dispatch_purchase_event.autoretry_for == (
+            Ga4MpTransientError,
+            *TRANSIENT_DB_ERRORS,
+        )
         assert dispatch_purchase_event.max_retries == 5
 
     @pytest.mark.parametrize(

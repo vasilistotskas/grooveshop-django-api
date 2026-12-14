@@ -10,9 +10,12 @@ copy of a publish (``docs/deferred-dispatch.md``) sends nothing. Google
 drops a ``purchase`` whose ``transaction_id`` it already has, which covers
 the one case a lock cannot: a send whose answer was lost.
 
-Retry: only when no HTTP answer came back (``Ga4MpTransientError``). Google
-says of a non-2xx "Don't retry the same request", so an answer of any status
-ends the task: 2xx is ``SENT`` and any other is ``FAILED``.
+Retry: when no HTTP answer came back (``Ga4MpTransientError``), and on a
+transient database error before the send (``TRANSIENT_DB_ERRORS``); a retry
+after a send whose save failed sends again, which Google drops by
+``transaction_id``. Google says of a non-2xx "Don't retry the same request",
+so an answer of any status ends the task: 2xx is ``SENT`` and any other is
+``FAILED``.
 """
 
 from __future__ import annotations
@@ -56,7 +59,7 @@ _LOG_PREFIX = "ga4_mp"
 
 
 def _send_once(
-    order: Order, *, paid_at_micros: int, final_attempt: bool
+    order: Order, *, purchased_at_micros: int, final_attempt: bool
 ) -> None:
     log = event_log_of(order)
     if not order_event_log.is_pending(
@@ -81,14 +84,14 @@ def _send_once(
         ).timestamp()
         * _MICROS_PER_SECOND
     )
-    if paid_at_micros < oldest_micros:
+    if purchased_at_micros < oldest_micros:
         order_event_log.skip(
             log, Ga4MpSkipReason.TOO_OLD, logger=logger, prefix=_LOG_PREFIX
         )
         return
 
     payload = build_purchase_payload(
-        order, context, paid_at_micros=paid_at_micros
+        order, context, purchased_at_micros=purchased_at_micros
     )
     log.payload = loggable_payload(payload)
     order_event_log.send_and_record(
@@ -106,15 +109,17 @@ def _send_once(
 @shared_task(
     base=MonitoredTask,
     bind=True,
-    autoretry_for=(Ga4MpTransientError,),
+    autoretry_for=(Ga4MpTransientError, *TRANSIENT_DB_ERRORS),
     retry_backoff=10,
     retry_backoff_max=600,
     retry_jitter=True,
     max_retries=5,
     ignore_result=True,
 )
-def dispatch_purchase_event(self, order_id: int, paid_at_micros: int) -> None:
-    """Send the ``purchase`` of ``order_id``, paid at ``paid_at_micros``
+def dispatch_purchase_event(
+    self, order_id: int, purchased_at_micros: int
+) -> None:
+    """Send the ``purchase`` of ``order_id``, paid at ``purchased_at_micros``
     (Unix time in microseconds, fixed when ``order_paid`` was sent so every
     copy and retry reports the same moment).
 
@@ -144,7 +149,7 @@ def dispatch_purchase_event(self, order_id: int, paid_at_micros: int) -> None:
         ):
             _send_once(
                 order,
-                paid_at_micros=paid_at_micros,
+                purchased_at_micros=purchased_at_micros,
                 final_attempt=self.request.retries >= self.max_retries,
             )
     except LockWaitRanOut as exc:
@@ -157,15 +162,17 @@ def dispatch_purchase_event(self, order_id: int, paid_at_micros: int) -> None:
 
 def schedule_purchase(order_id: int) -> None:
     """Queue the order's ``purchase`` for after the commit, with the moment
-    it was paid (now: ``order_paid`` is sent as the payment is recorded).
+    of the purchase: now, as ``order_paid`` is sent when the payment is
+    recorded, or, for an order paid offline, when ``order_created`` is sent
+    (``ga4_mp.signals``).
 
     ``dispatch_on_commit`` pins the schema for the paths that send
     ``order_paid`` outside a request (a webhook replay, a courier's
     remittance).
     """
-    paid_at_micros = int(timezone.now().timestamp() * _MICROS_PER_SECOND)
+    purchased_at_micros = int(timezone.now().timestamp() * _MICROS_PER_SECOND)
     tenant_celery.dispatch_on_commit(
-        dispatch_purchase_event, [order_id, paid_at_micros]
+        dispatch_purchase_event, [order_id, purchased_at_micros]
     )
 
 

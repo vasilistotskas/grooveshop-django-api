@@ -36,20 +36,30 @@ page.
 
 ## What is sent, and when
 
-One `purchase` per paid order, on `order.signals.order_paid`: the signal an
-online provider's webhook, a courier's cash-on-delivery remittance and staff
-all send (`ga4_mp.signals`). The moment it is sent is fixed there and travels
-with the task (`paid_at_micros`), so a retry or a redelivered copy reports the
-same `timestamp_micros`: the time the order was paid.
+One `purchase` per order, at the moment the storefront's own tag reports it
+(`ga4_mp.signals`):
+
+- an order paid online, on `order.signals.order_paid` (the provider's webhook,
+  seconds after checkout, or staff);
+- an order paid offline (cash on delivery), on `order.signals.order_created`:
+  the success page reports it when it is placed, while the courier's
+  remittance, which sends `order_paid`, can come days later. Google documents
+  no window for deduplicating a tag's and a server's `purchase` of one
+  `transaction_id`, so the two are sent at the same time; the log's one row per
+  order makes the later `order_paid` send nothing.
+
+The moment is fixed there and travels with the task (`purchased_at_micros`), so
+a retry or a redelivered copy reports the same `timestamp_micros`.
 
 | Field | Value |
 |---|---|
 | `client_id` | `order.metadata['ga4']['client_id']`, the id the storefront's tag holds, sent at order creation. |
 | `consent` | `ad_user_data` and `ad_personalization` of the same context, as `GRANTED` / `DENIED`. |
-| `timestamp_micros` | when the order was paid. |
+| `timestamp_micros` | the moment above. |
 | `transaction_id` | the order's id: what the storefront's tag reports on the success page (`useCheckoutSuccess`), so Google deduplicates the two. |
-| `currency`, `value`, `shipping` | the order's currency, `amount_due` and `shipping_price`: the same figures the tag reports. |
-| `tax` | the sum of the order's VAT lines (`OrderVatLine`). |
+| `currency`, `value` | the items' currency and the sum of `price * quantity` of the order's lines (`Order.total_price_items`), as Google's `purchase` reference asks: no shipping or tax added. The tag reports the same. |
+| `shipping` | `shipping_price`, as the tag reports it. |
+| `tax` | the sum of the order's VAT lines (`OrderVatLine`; `pricingBreakdown.vatTotal` on the order detail, which the tag reports). |
 | `items` | one per order line: `item_id` (the product's id, as in the tag), `item_name` (the name the line was sold under, cut to 100 characters), `price` (the line's unit price), `quantity`. |
 | `session_id` | the context's, only when the tag had one. **Never invented**: an order whose tag had no session sends none. |
 | `engagement_time_msec` | 100. |
@@ -73,14 +83,19 @@ a second `order_paid`, a redelivered message and the sweep's copy of a lost
 publish (`docs/deferred-dispatch.md`) send nothing.
 
 - **Retried only when no HTTP answer came back** (a connection error or a
-  timeout): the row stays `PENDING`, with the backoff of `meta_capi`
+  timeout), or on a transient database error before the send
+  (`core.retry.TRANSIENT_DB_ERRORS`; a retry after a send whose save failed
+  sends again, which Google drops by `transaction_id`): the row stays
+  `PENDING`, with the backoff of `meta_capi`
   (`retry_backoff=10`, at most 600 s, jitter, `max_retries=5`). The last
   attempt marks the row `FAILED`.
 - **Any HTTP answer ends the task.** 2xx is `SENT` (received, which is not
   the same as accepted: see the debug endpoint below); any other status is
   `FAILED` with its `http_status`, logged at ERROR, never retried.
 - The request's URL holds the store's API secret, so no error, log line or
-  row carries a `requests` message (which quotes the URL).
+  row carries a `requests` message (which quotes the URL), and the `urllib3`
+  logger, which writes each request line at DEBUG, is held at WARNING
+  (`src/settings/logging.py`).
 - The row's `payload` is the body without `client_id` and `session_id`. Rows
   are purged after `GA4_MP_EVENT_LOG_RETENTION_DAYS` (90) by the daily
   `purge-expired-ga4-mp-event-logs` entry. The log is in the platform admin

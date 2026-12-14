@@ -29,7 +29,7 @@ def _expected_body(order, paid_at, *, session_id=SESSION_ID):
     params = {
         "transaction_id": str(order.pk),
         "currency": "EUR",
-        "value": 49.9,
+        "value": 45.4,
         "tax": 9.66,
         "shipping": 4.5,
         "items": [
@@ -67,9 +67,10 @@ def test_posts_the_exact_body_to_the_store_stream(ga4_store, post):
         json=_expected_body(order, paid_at),
         timeout=settings.GA4_MP_TIMEOUT_SECONDS,
     )
-    assert settings.GA4_MP_ENDPOINT.startswith(
-        "https://region1.google-analytics.com/"
-    ) or settings.GA4_MP_ENDPOINT.endswith("/mp/collect")
+    assert (
+        settings.GA4_MP_ENDPOINT
+        == "https://region1.google-analytics.com/mp/collect"
+    )
 
 
 def test_a_context_without_a_session_sends_none(ga4_store, post):

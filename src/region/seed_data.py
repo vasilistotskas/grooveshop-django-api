@@ -2,9 +2,18 @@
 (``RegionFactory.custom_seed``), keyed by the country's alpha-2.
 ``fields`` are further ``Region`` columns of a row."""
 
+from typing import NotRequired, TypedDict
+
 from region.data.greece import GREEK_REGIONS
 
-COUNTRY_REGIONS_MAPPING = {
+
+class RegionSeed(TypedDict):
+    alpha: str
+    names: dict[str, str]
+    fields: NotRequired[dict[str, int | list[str]]]
+
+
+COUNTRY_REGIONS_MAPPING: dict[str, list[RegionSeed]] = {
     "GR": [
         {
             "alpha": region.code,

@@ -81,7 +81,8 @@
           "9fe93702-6924-489e-9be2-de20dcd21994-1",
           "9fe93702-6924-489e-9be2-de20dcd21994-2",
           "9fe93702-6924-489e-9be2-de20dcd21994-3",
-          "9fe93702-6924-489e-9be2-de20dcd21994-4"
+          "9fe93702-6924-489e-9be2-de20dcd21994-4",
+          "9fe93702-6924-489e-9be2-de20dcd21994-contactButton"
         ],
         "blocks": {
           "9fe93702-6924-489e-9be2-de20dcd21994-1": {
@@ -111,13 +112,17 @@
               "question": "Εκδίδετε τιμολόγιο;"
             },
             "type": "faq_item@1"
+          },
+          "9fe93702-6924-489e-9be2-de20dcd21994-contactButton": {
+            "type": "button@1",
+            "settings": {}
           }
         },
         "settings": {
           "heading": "Συχνές ερωτήσεις",
           "multiple": true
         },
-        "type": "faq@2"
+        "type": "faq@3"
       },
       "ea50d7aa-e4ca-4e48-ae5e-3fb27944c009": {
         "blockOrder": [

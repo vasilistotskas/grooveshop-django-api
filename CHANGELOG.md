@@ -3,6 +3,35 @@
 
 
 
+## v3.304.0 (2026-12-14)
+
+### Features
+
+* feat(cart): payable total, editor links, GA4-only ids, loyalty setting validators (#1062)
+
+- cart: payable_total, the products after offers (backend half of #1056)
+- editor: links stay as typed (#1055); emails resolve relative links in rich text against the store (#1066)
+- tenant: only GA4 measurement ids accepted (#1057)
+- loyalty: setting validators module, attached in the next release (first half of #1058)
+docs: checkout consent is the terms notice ([`8dc29ac`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8dc29ac22649c7be546f6b3bbb87584716cb9bf2))
+
+## v3.303.1 (2026-12-14)
+
+### Bug fixes
+
+* fix(meta_capi): send CompleteRegistration on the storefront's consent headers, deduplicated with the browser (#1061) ([`65b044c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65b044c8cda40e6a2207bdc3734ef66638943448))
+
+* fix(meta_capi): send CompleteRegistration on the storefront's consent headers, deduplicated with the browser
+
+Closes #1052 ([`65b044c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65b044c8cda40e6a2207bdc3734ef66638943448))
+
+* fix(meta_capi): the signup's source page is always the store's signup URL
+
+A signup runs in a store's request, so the storefront URL is always there:
+no empty-URL branch.
+
+Part of #1052 ([`65b044c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/65b044c8cda40e6a2207bdc3734ef66638943448))
+
 ## v3.303.0 (2026-12-14)
 
 ### Bug fixes

@@ -308,9 +308,27 @@ def test_ga_tracking_id_ga4_prefix_is_valid():
     t.clean()  # must not raise
 
 
-def test_ga_tracking_id_ua_prefix_is_valid():
+def test_ga_tracking_id_ua_prefix_raises():
     t = _unsaved_tenant(ga_tracking_id="UA-123456-1")
-    t.clean()  # must not raise
+    with pytest.raises(ValidationError) as exc_info:
+        t.clean()
+    assert "ga_tracking_id" in exc_info.value.message_dict
+
+
+@pytest.mark.parametrize(
+    "bad_id",
+    [
+        "G-1234567",
+        "G-abcde12345",
+        "G-ABCDE_12345",
+        "G-",
+    ],
+)
+def test_ga_tracking_id_invalid_ga4_format_raises(bad_id):
+    t = _unsaved_tenant(ga_tracking_id=bad_id)
+    with pytest.raises(ValidationError) as exc_info:
+        t.clean()
+    assert "ga_tracking_id" in exc_info.value.message_dict
 
 
 def test_ga_tracking_id_invalid_prefix_raises():

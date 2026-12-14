@@ -1855,6 +1855,9 @@ msgstr "Ποσό που εισπράττεται κατά την παράδοσ�
 msgid "Amount deducted from the order total in exchange for loyalty points. Deducted by calculate_order_total_amount()."
 msgstr "Ποσό που αφαιρείται από το σύνολο της παραγγελίας σε αντάλλαγμα για πόντους Loyalty. Αφαιρείται από την calculate_order_total_amount()."
 
+msgid "Amount payable for the cart's items after promotion_discount is taken off, clamped to zero (the same figure free_threshold_value is judged on). Excludes shipping, payment fees, loyalty points and gift cards."
+msgstr "Πληρωτέο ποσό για τα προϊόντα του καλαθιού μετά την αφαίρεση της promotion_discount, με κατώτατο όριο το μηδέν (το ίδιο ποσό με το οποίο κρίνεται η free_threshold_value). Δεν περιλαμβάνει μεταφορικά, τέλη πληρωμής, πόντους ανταμοιβής και δωροκάρτες."
+
 msgid "Amount received"
 msgstr "Ποσό που εισπράχθηκε"
 
@@ -7427,14 +7430,14 @@ msgstr "Αναγνωριστικό μετατροπών Google Ads (AW-XXXXXXXXX
 msgid "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 msgstr "Το αναγνωριστικό μετατροπών Google Ads πρέπει να είναι 'AW-' ακολουθούμενο από ψηφία (π.χ. 'AW-1234567890')."
 
-msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Universal Analytics property (UA-XXXXXXXX-X). Empty → GA is disabled for this tenant."
-msgstr "Αναγνωριστικό μέτρησης Google Analytics 4 (G-XXXXXXXXXX) ή ιδιότητα Universal Analytics (UA-XXXXXXXX-X). Κενό → το GA είναι απενεργοποιημένο για αυτό το κατάστημα."
+msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX). Empty → GA is disabled for this tenant."
+msgstr "Αναγνωριστικό μέτρησης Google Analytics 4 (G-XXXXXXXXXX). Κενό → το GA είναι απενεργοποιημένο για αυτό το κατάστημα."
+
+msgid "Google Analytics 4 measurement ID must be 'G-' followed by at least 8 uppercase letters or digits (e.g. 'G-ABCDE12345')."
+msgstr "Το αναγνωριστικό μέτρησης Google Analytics 4 πρέπει να είναι 'G-' ακολουθούμενο από τουλάχιστον 8 κεφαλαία γράμματα ή ψηφία (π.χ. 'G-ABCDE12345')."
 
 msgid "Google Analytics Tracking ID"
 msgstr "Αναγνωριστικό Παρακολούθησης Google Analytics"
-
-msgid "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."
-msgstr "Το αναγνωριστικό παρακολούθησης Google Analytics πρέπει να ξεκινά με 'G-' (GA4) ή 'UA-' (Universal Analytics)."
 
 msgid "Google Gemini"
 msgstr "Google Gemini"
@@ -20031,6 +20034,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Go to Your Account"
 #~ msgstr "Μετάβαση στον Λογαριασμό σας"
+
+#~ msgid "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."
+#~ msgstr "Το αναγνωριστικό παρακολούθησης Google Analytics πρέπει να ξεκινά με 'G-' (GA4) ή 'UA-' (Universal Analytics)."
 
 #~ msgid "Header and mobile links hang off the menu directly."
 #~ msgstr "Οι σύνδεσμοι της κεφαλίδας και του κινητού συνδέονται απευθείας στο μενού."

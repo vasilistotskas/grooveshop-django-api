@@ -17,6 +17,7 @@ Hooks (intentionally narrow):
 from __future__ import annotations
 
 import logging
+import uuid
 from typing import Any
 
 from allauth.account.signals import user_signed_up
@@ -24,6 +25,8 @@ from django.dispatch import receiver
 from djmoney.money import Money
 
 from core.client_ip import edge_client_ip
+from core.utils.i18n import resolve_request_language
+from core.utils.tenant_urls import get_tenant_frontend_url
 from meta_capi.tasks import (
     dispatch_complete_registration_event,
     schedule_initiate_checkout,
@@ -35,6 +38,28 @@ from pay_way.enum.settlement import PaySettlement
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
+
+# Storefront → Django signup consent contract (django #1052):
+# the storefront signup proxy sets these headers only when the visitor's
+# consent cookie enables ``ad_storage``.
+CONSENT_ADS_HEADER = "HTTP_X_CONSENT_ADS"
+META_FBP_HEADER = "HTTP_X_META_FBP"
+META_FBC_HEADER = "HTTP_X_META_FBC"
+META_EVENT_ID_HEADER = "HTTP_X_META_EVENT_ID"
+
+
+def _parse_uuid_event_id(raw: Any) -> str | None:
+    """Return the canonical UUID string when *raw* parses as a UUID, else
+    ``None``."""
+    if not isinstance(raw, str):
+        return None
+    candidate = raw.strip()
+    if not candidate:
+        return None
+    try:
+        return str(uuid.UUID(candidate))
+    except ValueError:
+        return None
 
 
 @receiver(order_paid, dispatch_uid="meta_capi.send_purchase")
@@ -78,30 +103,28 @@ def _on_user_signed_up(
 ) -> None:
     """allauth fires this for every signup path (email, social).
 
-    The request gives us the UA, the IP when our edge vouched for it, and
-    the _fbp / _fbc cookies we need for accurate matching. Without
-    those, EMQ on registration drops enough that the event is barely
-    useful — so we read them here rather than letting the Celery task
-    figure it out cold.
+    The request carries the storefront signup proxy's consent and Meta
+    headers (``CONSENT_ADS_HEADER``, ``META_FBP_HEADER``,
+    ``META_FBC_HEADER``, ``META_EVENT_ID_HEADER`` — django #1052), plus
+    the UA and the edge-vouched IP. Without those, EMQ on registration
+    drops enough that the event is barely useful — so we read them here
+    rather than letting the Celery task figure it out cold.
     """
-    # Gate on ad-storage consent: without an explicit "granted" signal from
-    # the signup request we must NOT send the registrant's PII to Meta
-    # (G0199). Mirrors the order path (``should_dispatch_for_order`` →
-    # ``_consent_granted``) and the browser pixel, which both gate on the
-    # storefront's ``ad_storage`` consent (Google Consent Mode v2). Fail
-    # closed: no request (e.g. programmatic signup) means no consent signal,
-    # so we skip the dispatch entirely.
+    # Gate on ad-storage consent: without ``X-Consent-Ads: granted`` from
+    # the storefront signup proxy we must NOT send the registrant's PII to
+    # Meta (G0199, django #1052). Fail closed: no request (e.g. programmatic
+    # signup) means no consent signal, so we skip the dispatch entirely.
     if request is None:
         return
 
-    cookies = getattr(request, "COOKIES", {}) or {}
-    if (cookies.get("ad_storage") or "").strip().lower() != "granted":
+    meta = getattr(request, "META", {}) or {}
+    if (meta.get(CONSENT_ADS_HEADER) or "").strip().lower() != "granted":
         return
 
-    fbp = cookies.get("_fbp", "") or ""
-    fbc = cookies.get("_fbc", "") or ""
+    fbp = (meta.get(META_FBP_HEADER) or "").strip()
+    fbc = (meta.get(META_FBC_HEADER) or "").strip()
+    event_id = _parse_uuid_event_id(meta.get(META_EVENT_ID_HEADER))
 
-    meta = getattr(request, "META", {}) or {}
     # The visitor our Cloudflare edge vouched for, or no IP at all. Without
     # ``X-Origin-Verify`` the address is the caller's choice (Nuxt relays
     # its ``CF-Connecting-IP`` as ``X-Real-IP``), and the peer
@@ -109,9 +132,12 @@ def _on_user_signed_up(
     # browser's real address and does not require one, so it is omitted.
     ip_addr = edge_client_ip(request)
     ua = meta.get("HTTP_USER_AGENT", "") or ""
-    # ``HTTP_REFERER`` is the storefront page that submitted the signup
-    # form — Meta uses it for content matching.
-    event_source_url = meta.get("HTTP_REFERER", "") or ""
+    # The store's signup page: Meta needs an event_source_url for a
+    # website event, and the signup arrives through the storefront's proxy,
+    # which forwards no Referer.
+    event_source_url = get_tenant_frontend_url(
+        "/account/signup", language=resolve_request_language(request)
+    )
 
     # Wrapped in on_commit so the worker sees the committed user row.
     # The allauth signup flow runs inside an atomic block; dispatching
@@ -125,6 +151,7 @@ def _on_user_signed_up(
             "fbc": fbc or None,
             "client_ip_address": ip_addr,
             "client_user_agent": ua or None,
-            "event_source_url": event_source_url or None,
+            "event_source_url": event_source_url,
+            "event_id": event_id,
         },
     )

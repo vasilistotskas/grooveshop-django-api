@@ -1,0 +1,11 @@
+kind: fixed
+area: content
+audience: staff
+feature: null
+guide: /admin/content/blog/posts
+el:
+  title: Οι σύνδεσμοι στον επεξεργαστή κειμένου μένουν όπως τους γράφετε
+  body: Ένας σύνδεσμος όπως /blog/post/12/arthro σε άρθρο, σελίδα ή περιγραφή προϊόντος δεν μετατρέπεται πλέον σε διεύθυνση του διακομιστή. Οι πελάτες που τον πατούν πηγαίνουν στη σελίδα του καταστήματος, χωρίς να τον διορθώνετε με το χέρι.
+en:
+  title: Links in the text editor now stay as you type them
+  body: A link such as /blog/post/12/article in a post, page or product description is no longer turned into an address on the server. Shoppers who click it reach the store's page, without you fixing it by hand.

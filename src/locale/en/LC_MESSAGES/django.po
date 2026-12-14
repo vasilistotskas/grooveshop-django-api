@@ -1850,6 +1850,9 @@ msgstr "Amount collected at delivery. Required when ``charge_type`` = COD; ignor
 msgid "Amount deducted from the order total in exchange for loyalty points. Deducted by calculate_order_total_amount()."
 msgstr "Amount deducted from the order total in exchange for loyalty points. Deducted by calculate_order_total_amount()."
 
+msgid "Amount payable for the cart's items after promotion_discount is taken off, clamped to zero (the same figure free_threshold_value is judged on). Excludes shipping, payment fees, loyalty points and gift cards."
+msgstr "Amount payable for the cart's items after promotion_discount is taken off, clamped to zero (the same figure free_threshold_value is judged on). Excludes shipping, payment fees, loyalty points and gift cards."
+
 msgid "Amount received"
 msgstr "Amount received"
 
@@ -7420,14 +7423,14 @@ msgstr "Google Ads conversion ID (AW-XXXXXXXXXX). Empty → no conversion events
 msgid "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 msgstr "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 
-msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Universal Analytics property (UA-XXXXXXXX-X). Empty → GA is disabled for this tenant."
-msgstr "Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Universal Analytics property (UA-XXXXXXXX-X). Empty → GA is disabled for this tenant."
+msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX). Empty → GA is disabled for this tenant."
+msgstr "Google Analytics 4 measurement ID (G-XXXXXXXXXX). Empty → GA is disabled for this tenant."
+
+msgid "Google Analytics 4 measurement ID must be 'G-' followed by at least 8 uppercase letters or digits (e.g. 'G-ABCDE12345')."
+msgstr "Google Analytics 4 measurement ID must be 'G-' followed by at least 8 uppercase letters or digits (e.g. 'G-ABCDE12345')."
 
 msgid "Google Analytics Tracking ID"
 msgstr "Google Analytics Tracking ID"
-
-msgid "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."
-msgstr "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."
 
 msgid "Google Gemini"
 msgstr "Google Gemini"
@@ -19720,6 +19723,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Go to Your Account"
 #~ msgstr "Go to Your Account"
+
+#~ msgid "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."
+#~ msgstr "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."
 
 #~ msgid "Header and mobile links hang off the menu directly."
 #~ msgstr "Header and mobile links hang off the menu directly."

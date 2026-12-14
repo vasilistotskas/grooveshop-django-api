@@ -333,16 +333,17 @@ def validate_google_ads(tenant: Tenant) -> None:
 
 
 def validate_ga_tracking_id(tenant: Tenant) -> None:
-    """GA tracking IDs must start with G- (GA4) or UA- (Universal)."""
+    """GA tracking IDs must match the GA4 pattern the storefront accepts."""
     value = tenant.ga_tracking_id
     if not value:
         return
-    if not (value.startswith(("G-", "UA-"))):
+    if not re.fullmatch(r"G-[A-Z0-9]{8,}", value):
         raise ValidationError(
             {
                 "ga_tracking_id": _(
-                    "Google Analytics tracking ID must start with "
-                    "'G-' (GA4) or 'UA-' (Universal Analytics)."
+                    "Google Analytics 4 measurement ID must be 'G-' "
+                    "followed by at least 8 uppercase letters or digits "
+                    "(e.g. 'G-ABCDE12345')."
                 )
             }
         )

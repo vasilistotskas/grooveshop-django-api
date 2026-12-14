@@ -50,7 +50,11 @@ from djmoney.money import Money
 
 from core.store_settings import store_setting
 from core.utils.i18n import get_order_language
-from core.utils.tenant_urls import get_tenant_frontend_url
+from core.utils.sanitize import resolve_relative_urls
+from core.utils.tenant_urls import (
+    get_tenant_base_url,
+    get_tenant_frontend_url,
+)
 from country.models import Country
 from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate, StoreSwitchGate
@@ -221,15 +225,18 @@ def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
         and settlement
         in (PaySettlement.OFFLINE_TRANSFER, PaySettlement.CARRIER_TERMINAL)
     ):
-        payment_instructions = (
-            pay_way.safe_translation_getter("instructions", any_language=True)
-            or ""
-        )
         # ``PayWay.instructions`` is authored in the admin WYSIWYG
-        # editor, so it carries HTML (e.g. ``<div>…</div>``). The
-        # HTML email renders it with ``|safe``; the plain-text email
-        # needs the tags stripped and entities unescaped, otherwise
-        # the customer sees raw ``<div>`` markup.
+        # editor, so it carries HTML (e.g. ``<div>…</div>``) and links
+        # kept as typed, a path among them: the HTML email renders it
+        # with ``|safe`` and its paths resolved against the store,
+        # since an email has no address of its own. The plain-text
+        # email needs the tags stripped and entities unescaped,
+        # otherwise the customer sees raw ``<div>`` markup.
+        payment_instructions = resolve_relative_urls(
+            pay_way.safe_translation_getter("instructions", any_language=True)
+            or "",
+            get_tenant_base_url(),
+        )
         payment_instructions_text = unescape(
             strip_tags(payment_instructions)
         ).strip()

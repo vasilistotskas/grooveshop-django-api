@@ -147,12 +147,17 @@ class TestOneSendPerOrder:
             order_paid.send(sender=type(order), order=order)
             after = micros_ago(seconds=0)
 
-        (task, args), kwargs = queue.call_args
-        assert task is dispatch_purchase_event
+        # ``google_ads_dm`` queues its own task on the same signal.
+        ours = [
+            call
+            for call in queue.call_args_list
+            if call.args[0] is dispatch_purchase_event
+        ]
+        assert len(ours) == 1
+        args = ours[0].args[1]
         assert args[0] == order.pk
         assert before <= args[1] <= after
-        assert kwargs == {}
-        queue.assert_called_once()
+        assert ours[0].kwargs == {}
 
 
 class TestRetry:

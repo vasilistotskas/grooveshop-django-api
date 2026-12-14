@@ -423,6 +423,19 @@ _TWO_BUTTONS = PartsUpgrade(
 #: part a section takes elements into, made from none of the node's settings.
 _EXTRAS_SLOT = PartsUpgrade({"extras": UpgradePart("element_group@1", {})})
 
+#: The search band's field became its ``search`` part (storefront #627).
+_SEARCH_BAR_PART = PartsUpgrade({"search": UpgradePart("search@1", {})})
+
+#: The FAQ's contact link became its ``contactButton`` part (storefront #627).
+_FAQ_CONTACT_BUTTON = PartsUpgrade(
+    {"contactButton": UpgradePart("button@1", {})}
+)
+
+#: The contact panel's button became its ``primaryButton`` part (storefront #627).
+_CONTACT_PANEL_BUTTON = PartsUpgrade(
+    {"primaryButton": UpgradePart("button@1", {})}
+)
+
 #: A hero's two buttons and picture became its ``primaryButton``,
 #: ``secondaryButton`` and ``image`` parts.
 _HERO_PARTS = PartsUpgrade(
@@ -530,7 +543,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
         3: _EXTRAS_SLOT,
     },
     "loyalty_hero": {1: _TWO_BUTTONS},
-    "contact_panel": {1: _title_into_heading},
+    "contact_panel": {1: _title_into_heading, 2: _CONTACT_PANEL_BUTTON},
     "cta_banner": {
         1: _title_into_heading,
         2: _leave_out_defaults(_SURFACE),
@@ -589,7 +602,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     },
     "business_hours": {1: _leave_out_defaults(_SURFACE)},
     "divider": {1: _leave_out_defaults({"/variant": "line"})},
-    "faq": {1: _leave_out_defaults(_SURFACE)},
+    "faq": {1: _leave_out_defaults(_SURFACE), 2: _FAQ_CONTACT_BUTTON},
     "features_grid": {
         1: _leave_out_defaults({**_SURFACE, "/decor": "none"}),
         2: PartsUpgrade(
@@ -612,6 +625,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     },
     "image_gallery": {1: _leave_out_defaults(_SURFACE)},
     "location_map": {1: _leave_out_defaults(_SURFACE)},
+    "search_bar": {1: _SEARCH_BAR_PART},
     "spacer": {1: _leave_out_defaults({"/height": "md"})},
     "stats_strip": {1: _leave_out_defaults({"/surface": "muted"})},
     "store_assurances": {1: _leave_out_defaults(_SURFACE)},

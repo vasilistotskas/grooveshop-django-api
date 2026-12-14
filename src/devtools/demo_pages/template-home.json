@@ -239,7 +239,8 @@
           "a340a1bb-e05d-4a0c-980f-4508534b8d62-1",
           "a340a1bb-e05d-4a0c-980f-4508534b8d62-2",
           "a340a1bb-e05d-4a0c-980f-4508534b8d62-3",
-          "a340a1bb-e05d-4a0c-980f-4508534b8d62-4"
+          "a340a1bb-e05d-4a0c-980f-4508534b8d62-4",
+          "a340a1bb-e05d-4a0c-980f-4508534b8d62-contactButton"
         ],
         "blocks": {
           "a340a1bb-e05d-4a0c-980f-4508534b8d62-1": {
@@ -269,13 +270,17 @@
               "question": "Πώς μπορώ να πληρώσω;"
             },
             "type": "faq_item@1"
+          },
+          "a340a1bb-e05d-4a0c-980f-4508534b8d62-contactButton": {
+            "type": "button@1",
+            "settings": {}
           }
         },
         "settings": {
           "heading": "Συχνές ερωτήσεις",
           "multiple": false
         },
-        "type": "faq@2"
+        "type": "faq@3"
       },
       "a6cd13d8-606e-4319-bc99-6fe6988ebee3": {
         "settings": {

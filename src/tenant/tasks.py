@@ -382,22 +382,10 @@ def fanout_purge_expired_meta_capi_event_logs():
 
 
 @celery_app.task(base=TenantTask)
-def fanout_fail_stale_pending_ga4_mp_events():
-    return run_for_all_tenants("ga4_mp.tasks.fail_stale_pending_ga4_mp_events")
-
-
-@celery_app.task(base=TenantTask)
 def fanout_purge_expired_ga4_mp_event_logs():
     return run_for_all_tenants(
         "ga4_mp.tasks.purge_expired_ga4_mp_event_logs",
         include_suspended=True,
-    )
-
-
-@celery_app.task(base=TenantTask)
-def fanout_fail_stale_pending_google_ads_dm_events():
-    return run_for_all_tenants(
-        "google_ads_dm.tasks.fail_stale_pending_google_ads_dm_events"
     )
 
 

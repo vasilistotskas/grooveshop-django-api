@@ -16,6 +16,7 @@ contact.tasks.rescan_pending_attachments
 contact.tasks.scan_contact_attachment
 contact.tasks.send_contact_notification_email_task
 contact.tasks.send_feedback_notification_email_task
+core.order_event_log.mark_order_event_log_failed
 core.tasks.backup_database_task
 core.tasks.cleanup_abandoned_carts
 core.tasks.cleanup_old_backups
@@ -43,7 +44,6 @@ emails.tasks.process_provider_event
 emails.tasks.purge_expired_email_logs
 export_user_data
 ga4_mp.tasks.dispatch_purchase_event
-ga4_mp.tasks.fail_stale_pending_ga4_mp_events
 ga4_mp.tasks.purge_expired_ga4_mp_event_logs
 giftcard.tasks.credit_refund_to_gift_cards
 giftcard.tasks.deliver_gift_card_email
@@ -53,7 +53,6 @@ giftcard.tasks.send_gift_card_expiry_reminders
 giftcard.tasks.send_gift_card_purchase_receipt
 giftcard.tasks.sync_gift_card_pause
 google_ads_dm.tasks.dispatch_purchase_event
-google_ads_dm.tasks.fail_stale_pending_google_ads_dm_events
 google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs
 indexnow.tasks.submit_pending_urls
 loyalty.tasks.notify_loyalty_tier_up_live
@@ -171,8 +170,6 @@ tenant.tasks.fanout_deliver_scheduled_gift_cards
 tenant.tasks.fanout_erase_late_carrier_data
 tenant.tasks.fanout_expire_agent_proposals
 tenant.tasks.fanout_expire_gift_cards
-tenant.tasks.fanout_fail_stale_pending_ga4_mp_events
-tenant.tasks.fanout_fail_stale_pending_google_ads_dm_events
 tenant.tasks.fanout_finish_pending_shipment_cancels
 tenant.tasks.fanout_issue_daily_acs_pickup_list
 tenant.tasks.fanout_issue_held_acs_vouchers

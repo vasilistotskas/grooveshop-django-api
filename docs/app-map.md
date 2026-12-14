@@ -82,7 +82,9 @@ translation catalogue), `SweepCursor` and `CachePurgeLog`
 - the Celery app (`src/core/celery.py`) and the transport its publishing
   connections use while RabbitMQ blocks publishers (`src/core/broker.py`,
   `docs/deferred-dispatch.md`), `MonitoredTask`
-  (`src/core/monitored_task.py`), the system tasks (`src/core/tasks.py`),
+  (`src/core/monitored_task.py`), `OrderEventSenderTask` and
+  `mark_order_event_log_failed` (`src/core/order_event_log.py`), the system
+  tasks (`src/core/tasks.py`),
   the retry sets (`src/core/retry.py`) and the retention helper
   (`src/core/retention.py`);
 - the cache backend (`src/core/cache_backend.py`) and the cache surface registry
@@ -496,8 +498,8 @@ Google Analytics 4 Measurement Protocol: `Ga4MpEventLog` (one row per
 order), the shared purchase figures (`src/ga4_mp/figures.py`, also served as
 `analyticsPurchase` on `OrderDetailSerializer`), the receivers on `order_paid`
 (online) and `order_created` (offline) (`src/ga4_mp/signals.py`), and the
-tasks that post the order's `purchase`, fail stale `PENDING` rows and purge
-expired logs (`src/ga4_mp/tasks.py`). Read `docs/ga4-measurement-protocol.md`.
+tasks that post the order's `purchase` and purge expired logs
+(`src/ga4_mp/tasks.py`). Read `docs/ga4-measurement-protocol.md`.
 
 ### `google_ads_dm/`
 

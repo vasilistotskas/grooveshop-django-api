@@ -8,13 +8,18 @@ never retried. ``requests.post``, the HTTP call, is the only thing mocked.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import pytest
 import requests
+from celery.app.trace import build_tracer
 from django.conf import settings
+from django.db import OperationalError
+from django.utils import timezone
 from djmoney.money import Money
 
+from core import celery_app
 from core.order_event_log import EventStatus
 from core.retry import TRANSIENT_DB_ERRORS
 from ga4_mp.exceptions import Ga4MpTransientError
@@ -282,6 +287,151 @@ class TestRetry:
         row = Ga4MpEventLog.objects.get(order=order)
         assert row.status == EventStatus.FAILED
         assert row.error_message == "No answer from Google Analytics (Timeout)"
+
+    def test_final_database_failure_queues_mark_failed_in_store_schema(
+        self, db, caplog
+    ):
+        store = store_tenant(
+            "ga4_db_fail_store",
+            ga_tracking_id=MEASUREMENT_ID,
+            ga4_api_secret=API_SECRET,
+        )
+        set_switch(True)
+        order = ga4_order()
+        Ga4MpEventLog.objects.create(order=order, status=EventStatus.PENDING)
+
+        with (
+            caplog.at_level("ERROR", logger="core.monitored_task"),
+            patch(
+                "ga4_mp.tasks._send_once",
+                side_effect=OperationalError("connection refused"),
+            ),
+            patch(
+                "core.order_event_log.mark_order_event_log_failed.apply_async"
+            ) as queue,
+        ):
+            result = dispatch_purchase_event.apply(
+                (order.pk, micros_ago(minutes=1)),
+                retries=dispatch_purchase_event.max_retries,
+                headers={"_schema_name": store.schema_name},
+                throw=False,
+            )
+
+        assert result.failed()
+        assert isinstance(result.result, OperationalError)
+        assert any(
+            f"Task {dispatch_purchase_event.name} failed." in record.message
+            for record in caplog.records
+        )
+        queue.assert_called_once_with(
+            kwargs={
+                "model_label": "ga4_mp.Ga4MpEventLog",
+                "order_id": order.pk,
+                "error_message": "connection refused",
+            },
+            headers={"_schema_name": store.schema_name},
+        )
+
+    def test_final_database_failure_flips_pending_row_to_failed(self, db):
+        store = store_tenant(
+            "ga4_db_fail_e2e",
+            ga_tracking_id=MEASUREMENT_ID,
+            ga4_api_secret=API_SECRET,
+        )
+        set_switch(True)
+        order = ga4_order()
+        row = Ga4MpEventLog.objects.create(
+            order=order, status=EventStatus.PENDING
+        )
+
+        with patch(
+            "ga4_mp.tasks._send_once",
+            side_effect=OperationalError("db gone"),
+        ):
+            result = dispatch_purchase_event.apply(
+                (order.pk, micros_ago(minutes=1)),
+                retries=dispatch_purchase_event.max_retries,
+                headers={"_schema_name": store.schema_name},
+                throw=False,
+            )
+
+        assert result.failed()
+        row.refresh_from_db()
+        assert row.status == EventStatus.FAILED
+        assert row.error_message == "db gone"
+
+    def test_retryable_database_failure_with_retries_left_queues_nothing(
+        self, db
+    ):
+        store = store_tenant(
+            "ga4_db_retry_store",
+            ga_tracking_id=MEASUREMENT_ID,
+            ga4_api_secret=API_SECRET,
+        )
+        set_switch(True)
+        order = ga4_order()
+        row = Ga4MpEventLog.objects.create(
+            order=order, status=EventStatus.PENDING
+        )
+        tracer = build_tracer(
+            dispatch_purchase_event.name,
+            dispatch_purchase_event,
+            eager=False,
+            propagate=False,
+            app=celery_app,
+        )
+
+        with (
+            patch(
+                "ga4_mp.tasks._send_once",
+                side_effect=OperationalError("brief blip"),
+            ),
+            patch.object(dispatch_purchase_event, "apply_async") as reschedule,
+            patch(
+                "core.order_event_log.mark_order_event_log_failed.apply_async"
+            ) as mark_failed,
+        ):
+            ret = tracer(
+                "retry-task-id",
+                (order.pk, micros_ago(minutes=1)),
+                {},
+                {
+                    "id": "retry-task-id",
+                    "retries": 0,
+                    "headers": {"_schema_name": store.schema_name},
+                },
+            )
+
+        assert ret.info.state == "RETRY"
+        reschedule.assert_called_once()
+        mark_failed.assert_not_called()
+        row.refresh_from_db()
+        assert row.status == EventStatus.PENDING
+        assert row.error_message == ""
+
+    def test_delayed_pending_row_is_not_cut_short_by_a_sweep(
+        self, ga4_store, post
+    ):
+        assert "fail-stale-pending-ga4-mp-events" not in (
+            settings.CELERY_BEAT_SCHEDULE
+        )
+        assert (
+            "ga4_mp.tasks.fail_stale_pending_ga4_mp_events"
+            not in celery_app.tasks
+        )
+        order = ga4_order()
+        row = Ga4MpEventLog.objects.create(
+            order=order, status=EventStatus.PENDING
+        )
+        old_time = timezone.now() - timedelta(hours=24)
+        Ga4MpEventLog.objects.filter(pk=row.pk).update(updated_at=old_time)
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        post.assert_called_once()
+        row.refresh_from_db()
+        assert row.status == EventStatus.SENT
+        assert row.http_status == 204
 
 
 class TestAnAnswerEndsTheTask:

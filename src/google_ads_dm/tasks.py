@@ -30,7 +30,7 @@ from django.utils import timezone
 from core import order_event_log
 from core.db.locks import LockWaitRanOut, held_across_calls
 from core.monitored_task import MonitoredTask
-from core.order_event_log import EventStatus
+from core.order_event_log import EventStatus, OrderEventSenderTask
 from core.retention import delete_in_batches
 from core.retry import TRANSIENT_DB_ERRORS
 from google_ads_dm import client
@@ -141,7 +141,8 @@ def _keep_answer(log: GoogleAdsDmEventLog, answer: client.IngestAnswer) -> None:
 
 
 @shared_task(
-    base=MonitoredTask,
+    base=OrderEventSenderTask,
+    event_log_model="google_ads_dm.GoogleAdsDmEventLog",
     bind=True,
     autoretry_for=(GoogleAdsDmTransientError, *TRANSIENT_DB_ERRORS),
     retry_backoff=10,
@@ -208,39 +209,6 @@ def schedule_purchase(order_id: int) -> None:
     tenant_celery.dispatch_on_commit(
         dispatch_purchase_event, [order_id, purchased_at_micros]
     )
-
-
-STALE_PENDING_ERROR_MESSAGE = "Google Ads purchase send retries ran out"
-
-
-@shared_task(
-    base=MonitoredTask,
-    max_retries=3,
-    autoretry_for=TRANSIENT_DB_ERRORS,
-    retry_backoff=True,
-    retry_jitter=True,
-)
-def fail_stale_pending_google_ads_dm_events() -> dict[str, int]:
-    """Move ``PENDING`` rows whose retries can no longer be running to
-    ``FAILED``: a final automatic retry that fails on a database error
-    before ``_send_once`` writes leaves the row ``PENDING`` with no retry
-    left.
-
-    Runs per tenant through
-    ``tenant.tasks.fanout_fail_stale_pending_google_ads_dm_events``.
-    """
-    updated = order_event_log.fail_stale_pending(
-        GoogleAdsDmEventLog.objects.all(),
-        task=dispatch_purchase_event,
-        timeout_seconds=settings.GOOGLE_ADS_DM_TIMEOUT_SECONDS,
-        error_message=STALE_PENDING_ERROR_MESSAGE,
-    )
-    if updated:
-        logger.warning(
-            "google_ads_dm: marked %s stale PENDING event log rows as FAILED",
-            updated,
-        )
-    return {"failed": updated}
 
 
 @shared_task(

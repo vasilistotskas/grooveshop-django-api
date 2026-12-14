@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import pytest
 import requests
+from django.db import OperationalError
 from google.auth import exceptions as google_auth_exceptions
 
 from core.order_event_log import EventStatus
@@ -507,6 +508,78 @@ class TestRetry:
         assert row.error_message == (
             "No answer from the Data Manager API (Timeout)"
         )
+
+
+class TestARunOutSend:
+    """A send that fails for good records itself ``FAILED``
+    (``core.order_event_log.OrderEventSenderTask``)."""
+
+    def test_a_final_database_failure_queues_mark_failed_in_its_store(
+        self, db, credentials
+    ):
+        store = store_tenant(
+            "google_ads_db_fail_store",
+            google_ads_customer_id=CUSTOMER_ID,
+            google_ads_purchase_conversion_action_id=ACTION_ID,
+        )
+        set_switch(True)
+        order = ads_order()
+
+        with (
+            patch(
+                "google_ads_dm.tasks._send_once",
+                side_effect=OperationalError("connection refused"),
+            ),
+            patch(
+                "core.order_event_log.mark_order_event_log_failed.apply_async"
+            ) as queue,
+        ):
+            result = dispatch_purchase_event.apply(
+                (order.pk, micros_ago(minutes=1)),
+                retries=dispatch_purchase_event.max_retries,
+                headers={"_schema_name": store.schema_name},
+                throw=False,
+            )
+
+        assert result.failed()
+        queue.assert_called_once_with(
+            kwargs={
+                "model_label": "google_ads_dm.GoogleAdsDmEventLog",
+                "order_id": order.pk,
+                "error_message": "connection refused",
+            },
+            headers={"_schema_name": store.schema_name},
+        )
+
+    def test_a_final_database_failure_ends_the_pending_row_failed(
+        self, db, credentials
+    ):
+        store = store_tenant(
+            "google_ads_db_fail_e2e",
+            google_ads_customer_id=CUSTOMER_ID,
+            google_ads_purchase_conversion_action_id=ACTION_ID,
+        )
+        set_switch(True)
+        order = ads_order()
+        row = GoogleAdsDmEventLog.objects.create(
+            order=order, status=EventStatus.PENDING
+        )
+
+        with patch(
+            "google_ads_dm.tasks._send_once",
+            side_effect=OperationalError("db gone"),
+        ):
+            result = dispatch_purchase_event.apply(
+                (order.pk, micros_ago(minutes=1)),
+                retries=dispatch_purchase_event.max_retries,
+                headers={"_schema_name": store.schema_name},
+                throw=False,
+            )
+
+        assert result.failed()
+        row.refresh_from_db()
+        assert row.status == EventStatus.FAILED
+        assert row.error_message == "db gone"
 
 
 class TestARetryableAnswerIsRetried:

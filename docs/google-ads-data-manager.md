@@ -123,15 +123,13 @@ whose status is not `PENDING` ends the task.
   retry after a send whose save failed sends again, which Google drops by
   `transactionId`). The row stays
   `PENDING`, with `retry_backoff=10`, at most 600 s, jitter, `max_retries=5`.
-  The last attempt marks the row `FAILED`, with the status in its message. If
-  the last automatic retry fails on a database error before `_send_once`
-  writes, the hourly `fail-stale-pending-google-ads-dm-events` sweep
-  (`google_ads_dm.tasks.fail_stale_pending_google_ads_dm_events` via
-  `tenant.tasks.fanout_fail_stale_pending_google_ads_dm_events`, registered in
-  `src/settings/schedule.py`) calls `core.order_event_log.fail_stale_pending`
-  (`src/core/order_event_log.py`) to move any `PENDING` row not updated for
-  longer than the retry window (`stale_pending_age`, derived from `max_retries`,
-  `retry_backoff_max` and `GOOGLE_ADS_DM_TIMEOUT_SECONDS`) to `FAILED`.
+  The last attempt marks the row `FAILED`, with the status in its message.
+  When the send runs out of retries (or fails on an error it does not retry),
+  `OrderEventSenderTask.on_failure` (`src/core/order_event_log.py`) queues
+  `core.order_event_log.mark_order_event_log_failed` in the store's schema to
+  move a still-`PENDING` row to `FAILED`; that task retries database errors
+  until the database is back. There is no time-window sweep, so a delayed
+  retry is never cut short.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never

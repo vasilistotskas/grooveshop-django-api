@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
@@ -73,6 +75,13 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "Discount granted by live promotions (automatic + applied "
             "coupon), on top of any product markdown already inside "
             "the line prices"
+        ),
+    )
+    payable_total = serializers.SerializerMethodField(
+        help_text=_(
+            "Amount payable for the cart's items after promotion_discount "
+            "is taken off, clamped to zero. Excludes shipping, payment "
+            "fees, loyalty points and gift cards."
         ),
     )
     applied_promotions = serializers.SerializerMethodField(
@@ -202,6 +211,14 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
     @extend_schema_field(OpenApiTypes.DECIMAL)
     def get_promotion_discount(self, obj: Cart):
         return self._promotion_result(obj).discount_total.amount
+
+    @extend_schema_field(OpenApiTypes.DECIMAL)
+    def get_payable_total(self, obj: Cart):
+        return max(
+            obj.total_price.amount
+            - self._promotion_result(obj).discount_total.amount,
+            Decimal(0),
+        )
 
     @extend_schema_field(OpenApiTypes.DECIMAL)
     def get_free_threshold_value(self, obj: Cart):
@@ -534,6 +551,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "total_weight_grams",
             "currency",
             "promotion_discount",
+            "payable_total",
             "free_threshold_value",
             "applied_promotions",
             "promotion_free_shipping",
@@ -557,6 +575,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "total_items_unique",
             "total_weight_grams",
             "promotion_discount",
+            "payable_total",
             "free_threshold_value",
             "applied_promotions",
             "promotion_free_shipping",

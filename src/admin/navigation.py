@@ -229,6 +229,7 @@ def store_sidebar(request: Any) -> list[Item]:
                 "receipt_long",
                 **_count_badge(counts["pending_orders"], "primary"),
             ),
+            page("order.OrderWithdrawal", _("Withdrawals"), "undo"),
             page("order.Invoice", _("Receipts"), "receipt"),
             page(
                 "order.RetailCredit", _("Credit Documents"), "assignment_return"

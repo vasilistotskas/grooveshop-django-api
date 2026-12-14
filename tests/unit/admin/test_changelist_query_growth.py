@@ -35,7 +35,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from order.factories.order import OrderFactory
-from order.models import Invoice, RetailCredit
+from order.models import Invoice, OrderWithdrawal, RetailCredit
 from order.models.retail_credit import CreditReason
 from order.models.stock_log import StockLog
 from page_config.models import (
@@ -108,7 +108,17 @@ def _build_retail_credit():
     )
 
 
+def _withdrawal():
+    order = OrderFactory(num_order_items=1)
+    withdrawal = OrderWithdrawal.objects.create(
+        order=order, full_name="Maria Papadopoulou", email=order.email
+    )
+    withdrawal.items.create(order_item=order.items.get(), quantity=1)
+    return withdrawal
+
+
 BUILDERS: dict[str, Callable[[], object]] = {
+    "order.OrderWithdrawal": _withdrawal,
     "emails.EmailLog": lambda: __import__(
         "emails.models", fromlist=["EmailLog"]
     ).EmailLog.objects.create(

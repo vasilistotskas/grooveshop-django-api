@@ -1,3 +1,4 @@
+from order.enum.withdrawal import OrderWithdrawalStatus
 from order.models.history import OrderHistory, OrderItemHistory
 from order.models.invoice import MyDataStatus
 
@@ -32,4 +33,11 @@ MYDATA_STATUS_VARIANT: dict[str, str] = {
     MyDataStatus.CONFIRMED: "success",
     MyDataStatus.REJECTED: "danger",
     MyDataStatus.CANCELED: "warning",
+}
+
+WITHDRAWAL_STATUS_VARIANT: dict[str, str] = {
+    OrderWithdrawalStatus.SUBMITTED: "warning",
+    OrderWithdrawalStatus.ACCEPTED: "info",
+    OrderWithdrawalStatus.REJECTED: "danger",
+    OrderWithdrawalStatus.REFUNDED: "success",
 }

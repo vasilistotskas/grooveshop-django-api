@@ -25,6 +25,7 @@ from order.models.item import OrderItem
 from order.models.legal_acceptance import OrderLegalAcceptance
 from order.models.payment_transaction import PaymentTransaction
 from order.models.retail_credit import RetailCredit
+from order.models.withdrawal import OrderWithdrawal
 
 
 class OrderItemInline(TabularInline):
@@ -175,6 +176,33 @@ class OrderLegalAcceptanceInline(TabularInline):
     @admin.display(description=_("Language"))
     def language(self, obj):
         return obj.document.language_code if obj and obj.pk else "—"
+
+
+class OrderWithdrawalInline(TabularInline):
+    """The withdrawal statements sent for the order, read-only: staff act
+    on one from its own page."""
+
+    model = OrderWithdrawal
+    extra = 0
+    max_num = 0
+    can_delete = False
+    tab = True
+    collapsible = True
+    show_change_link = True
+    fields = ("submitted_at", "full_name", "items_display", "status")
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def get_queryset(self, request):
+        return (
+            super().get_queryset(request).prefetch_related("items__order_item")
+        )
+
+    @admin.display(description=_("Items"))
+    def items_display(self, obj):
+        return ", ".join(str(line) for line in obj.items.all())
 
 
 class PaymentTransactionInline(TabularInline):

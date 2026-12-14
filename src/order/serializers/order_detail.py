@@ -9,6 +9,7 @@ from rest_framework import serializers
 from ga4_mp.figures import PurchaseFigures, purchase_figures
 from loyalty.services import LoyaltyService
 from order.accounting.invoicing import specimen_available
+from order.checkout.discounts import DiscountSnapshotMismatch
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
 from order.payments.payment_hold import (
@@ -211,7 +212,7 @@ class OrderDetailSerializer(OrderSerializer):
     def get_analytics_purchase(self, obj: Order) -> PurchaseFigures | None:
         try:
             return purchase_figures(obj)
-        except ValueError:
+        except DiscountSnapshotMismatch:
             logger.error(
                 "Order %s has inconsistent discount snapshots; "
                 "returning analytics_purchase=null",

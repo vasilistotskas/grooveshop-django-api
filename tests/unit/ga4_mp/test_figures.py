@@ -15,6 +15,7 @@ from djmoney.money import Money
 
 from ga4_mp.figures import purchase_figures
 from order.accounting.taxation import ChargeKind
+from order.checkout.discounts import DiscountSnapshotMismatch
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
@@ -193,5 +194,5 @@ def test_order_whose_discount_snapshots_do_not_add_up_raises():
         product_name="Broken snapshot",
     )
 
-    with pytest.raises(ValueError, match="discount snapshots"):
+    with pytest.raises(DiscountSnapshotMismatch, match="discount snapshots"):
         purchase_figures(order)

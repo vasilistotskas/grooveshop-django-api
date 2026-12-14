@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from core import store_settings
-from ga4_mp.figures import PARAM_VALUE_MAX_LENGTH, purchase_figures
+from ga4_mp.figures import purchase_figures
 from ga4_mp.models import Ga4MpEventLog
 from order.checkout.ga4_context import Ga4Context
 from order.models.order import Order
@@ -27,19 +27,6 @@ ENABLED_SETTING = "GA4_MEASUREMENT_PROTOCOL_ENABLED"
 #: parameter does not count toward the session's engagement.
 ENGAGEMENT_TIME_MSEC = 100
 
-#: Re-exported from ``ga4_mp.figures`` for callers inspecting the limit.
-__all__ = [
-    "CONSENT_DENIED",
-    "CONSENT_GRANTED",
-    "ENABLED_SETTING",
-    "ENGAGEMENT_TIME_MSEC",
-    "PARAM_VALUE_MAX_LENGTH",
-    "build_purchase_payload",
-    "event_log_of",
-    "ga4_context",
-    "is_ga4_mp_enabled",
-    "loggable_payload",
-]
 
 #: The ``consent`` values Google takes (``ad_user_data`` and
 #: ``ad_personalization``).

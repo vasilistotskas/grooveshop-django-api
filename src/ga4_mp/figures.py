@@ -56,7 +56,7 @@ def purchase_figures(order: Order) -> PurchaseFigures:
     when positive. ``value`` is the sum of ``price * quantity`` across all
     items so the event value always equals its items.
 
-    Raises ``ValueError`` (from ``discounted_line_gross``) when the order's
+    Raises ``DiscountSnapshotMismatch`` (from ``discounted_line_gross``) when the order's
     line discount snapshots do not add up to the order's discount.
     """
     items = list(order.items.all())

@@ -49,6 +49,7 @@ from ga4_mp.services import (
     is_ga4_mp_enabled,
     loggable_payload,
 )
+from order.checkout.discounts import DiscountSnapshotMismatch
 from order.models.order import Order
 from tenant import celery as tenant_celery
 
@@ -98,7 +99,7 @@ def _send_once(
         payload = build_purchase_payload(
             order, context, purchased_at_micros=purchased_at_micros
         )
-    except ValueError as exc:
+    except DiscountSnapshotMismatch as exc:
         log.status = Ga4MpEventStatus.FAILED
         log.error_message = str(exc)
         log.save(update_fields=["status", "error_message", "updated_at"])

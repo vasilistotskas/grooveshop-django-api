@@ -18,6 +18,19 @@ so it is written once here:
   runs on a retry. A row is never failed by its age, so a retry delayed in a
   busy queue is never cut short.
 
+In these rare cases a row stays ``PENDING``:
+
+* Celery cannot publish the retry message: ``Task.retry`` raises ``Reject``,
+  which goes to ``handle_reject``, not ``on_failure``;
+* the hard time limit fires: ``on_failure`` runs in the worker's main process
+  without the task's request headers, so the store's schema is unknown and
+  it logs instead;
+* ``mark_order_event_log_failed`` cannot be published, or the database stays
+  down for longer than its retries.
+
+A send that fails for good before its row exists leaves no row, only the
+ERROR log.
+
 The log row is duck-typed: it has ``order_id``, ``status``, ``skip_reason``,
 ``http_status``, ``error_message`` and ``payload``, and the caller sets
 ``payload`` before ``send_and_record``.
@@ -176,8 +189,8 @@ def mark_order_event_log_failed(
 
     Idempotent: a row already ``SENT``, ``SKIPPED`` or ``FAILED`` is left
     alone, and a missing row is a no-op. Runs in the store's schema via
-    ``MonitoredTask`` (``TenantTask``) and retries ``TRANSIENT_DB_ERRORS``
-    so a database outage does not leave the row stuck ``PENDING``.
+    ``MonitoredTask`` (``TenantTask``) and retries ``TRANSIENT_DB_ERRORS``,
+    so an outage shorter than its retries does not leave the row ``PENDING``.
     """
     model = apps.get_model(model_label)
     updated = model.objects.filter(
@@ -207,7 +220,13 @@ class OrderEventSenderTask(MonitoredTask):
     argument. On final failure (retries exhausted or a non-retried error),
     Celery invokes ``on_failure`` once; this keeps ``MonitoredTask``'s
     logging and queues ``mark_order_event_log_failed`` in the store's
-    schema so the row cannot remain ``PENDING`` after a database error.
+    schema, which ends a row still ``PENDING``, after a database error too.
+
+    It does not cover every path (see the module docstring): when the retry
+    message cannot be published Celery calls ``handle_reject`` instead, and
+    after the hard time limit ``on_failure`` has no request headers, so no
+    schema, and only logs. A send that fails before its row exists leaves no
+    row.
     """
 
     event_log_model: str = ""

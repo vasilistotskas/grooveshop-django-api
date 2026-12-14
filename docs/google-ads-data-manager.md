@@ -131,7 +131,9 @@ whose status is not `PENDING` ends the task.
   `core.order_event_log.mark_order_event_log_failed` in the store's schema to
   move a still-`PENDING` row to `FAILED`; that task retries database errors
   with backoff (10 retries, about an hour at most). There is no time-window
-  sweep, so a delayed retry is never cut short.
+  sweep, so a delayed retry is never cut short. A copy that only waited for
+  another copy's lock (`LockWaitRanOut`, retried like the database error it
+  is) never fails the row, even on its last attempt: the holder ends it.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never

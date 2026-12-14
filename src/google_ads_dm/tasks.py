@@ -28,7 +28,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from core import order_event_log
-from core.db.locks import LockWaitRanOut, held_across_calls
+from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
 from core.order_event_log import EventStatus, OrderEventSenderTask
 from core.retention import delete_in_batches
@@ -169,7 +169,9 @@ def dispatch_purchase_event(
     was sent so every copy and retry reports the same moment).
 
     Scheduled on commit by ``google_ads_dm.signals``, so the order is
-    visible by the time this runs.
+    visible by the time this runs. A copy that waits too long for the one
+    holding the order's send lock raises ``LockWaitRanOut``, a transient
+    database error: it is retried, and the next attempt finds the row done.
     """
     if not is_google_ads_dm_enabled():
         logger.info(
@@ -188,22 +190,14 @@ def dispatch_purchase_event(
         )
         return
 
-    try:
-        with held_across_calls(
-            f"google_ads_dm.order:{db.connection.schema_name}:{order_id}"
-        ):
-            _send_once(
-                order,
-                purchased_at_micros=purchased_at_micros,
-                final_attempt=self.request.retries >= self.max_retries,
-            )
-    except LockWaitRanOut as exc:
-        # The holder is still waiting on Google; the next attempt finds its
-        # row done.
-        raise GoogleAdsDmTransientError(
-            f"The purchase of order {order_id} is being sent by another copy",
-            answer=None,
-        ) from exc
+    with held_across_calls(
+        f"google_ads_dm.order:{db.connection.schema_name}:{order_id}"
+    ):
+        _send_once(
+            order,
+            purchased_at_micros=purchased_at_micros,
+            final_attempt=self.request.retries >= self.max_retries,
+        )
 
 
 def schedule_purchase(order_id: int) -> None:

@@ -16,7 +16,8 @@ so it is written once here:
   retry) records itself: its task's base, ``OrderEventSenderTask``, queues
   ``mark_order_event_log_failed`` from Celery's ``on_failure``, which never
   runs on a retry. A row is never failed by its age, so a retry delayed in a
-  busy queue is never cut short.
+  busy queue is never cut short. A copy that only waited for the order's send
+  lock records nothing: the row is the holder's to end.
 
 In these rare cases a row stays ``PENDING``:
 
@@ -48,6 +49,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from core.db.locks import LockWaitRanOut
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_DB_ERRORS
 
@@ -240,6 +242,14 @@ class OrderEventSenderTask(MonitoredTask):
     logging and queues ``mark_order_event_log_failed`` in the store's
     schema, which ends a row still ``PENDING``, after a database error too.
 
+    Except after ``LockWaitRanOut``: that copy never held the order's send
+    lock, so the row may be one the holder is still sending or retrying, and
+    failing it would stop the holder. The senders let that exception through
+    as it is (an ``OperationalError``, so ``TRANSIENT_DB_ERRORS`` retries it)
+    instead of turning it into their provider's transient error, so its class
+    tells the two apart. It is raised only while taking the lock, never by
+    the send the lock guards.
+
     It does not cover every path (see the module docstring): when the retry
     message cannot be published Celery calls ``handle_reject`` instead, and
     after the hard time limit ``on_failure`` has no request headers, so no
@@ -258,6 +268,9 @@ class OrderEventSenderTask(MonitoredTask):
         einfo: Any,
     ) -> None:
         super().on_failure(exc, task_id, args, kwargs, einfo)
+
+        if isinstance(exc, LockWaitRanOut):
+            return
 
         if not self.event_log_model:
             raise ValueError(

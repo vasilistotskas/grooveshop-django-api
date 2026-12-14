@@ -45,6 +45,8 @@ from tests.unit.google_ads_dm.conftest import (
     set_switch,
     store_stand_in,
 )
+from tests.utils.concurrency import lock_held_elsewhere
+from tests.utils.dispatch import trace_attempt
 from tests.utils.staff import store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -606,6 +608,47 @@ class TestARunOutSend:
         row.refresh_from_db()
         assert row.status == EventStatus.FAILED
         assert row.error_message == "db gone"
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("retries", "state"),
+    [(0, "RETRY"), (dispatch_purchase_event.max_retries, "FAILURE")],
+    ids=["retries left", "retries run out"],
+)
+def test_a_copy_that_never_held_the_lock_leaves_the_row_to_the_holder(
+    credentials, post, retries, state
+):
+    store = store_tenant(
+        "google_ads_locked_store",
+        google_ads_customer_id=CUSTOMER_ID,
+        google_ads_purchase_conversion_action_id=ACTION_ID,
+    )
+    set_switch(True)
+    order = ads_order()
+    row, _ = GoogleAdsDmEventLog.objects.get_or_create(order=order)
+
+    with (
+        patch.object(dispatch_purchase_event, "apply_async"),
+        patch(
+            "core.order_event_log.mark_order_event_log_failed.apply_async"
+        ) as mark_failed,
+        lock_held_elsewhere(
+            f"google_ads_dm.order:{store.schema_name}:{order.pk}"
+        ),
+    ):
+        ret = trace_attempt(
+            store,
+            dispatch_purchase_event,
+            (order.pk, micros_ago(minutes=1)),
+            retries=retries,
+        )
+
+    assert ret.info.state == state
+    mark_failed.assert_not_called()
+    post.assert_not_called()
+    row.refresh_from_db()
+    assert row.status == EventStatus.PENDING
 
 
 class TestARetryableAnswerIsRetried:

@@ -118,7 +118,10 @@ publish (`docs/deferred-dispatch.md`) send nothing.
   move a still-`PENDING` row to `FAILED` with the exception's text; that task
   retries `TRANSIENT_DB_ERRORS` with backoff so it outlasts a database outage
   and leaves `SENT`, `SKIPPED` and already-`FAILED` rows untouched. There is no
-  time-window sweep, so a delayed retry is never cut short.
+  time-window sweep, so a delayed retry is never cut short. A copy that only
+  waited for another copy's lock (`LockWaitRanOut`, retried like the database
+  error it is) never fails the row, even on its last attempt: the holder ends
+  it.
 - **Any HTTP answer ends the task.** 2xx is `SENT` (received, which is not
   the same as accepted: see the debug endpoint below); any other status is
   `FAILED` with its `http_status`, logged at ERROR, never retried.

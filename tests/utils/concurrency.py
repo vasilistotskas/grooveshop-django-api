@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 
 import pytest
 from django.db import connection
+
+from core.db.locks import held_across_calls
 
 # The test database lifts ``statement_timeout`` (tests/conftest.py), so a
 # worker waiting on a lock would wait for ever. Each worker's connection
@@ -184,3 +187,32 @@ def wait_for_a_blocked_backend(timeout: float) -> None:
             return
         time.sleep(POLL_SECONDS)
     pytest.fail("no connection waited for a row lock")
+
+
+@contextmanager
+def lock_held_elsewhere(key: str) -> Generator[None]:
+    """Another session holds the advisory lock *key* for the block, and this
+    session gives up waiting for it after 200 ms, so a ``held_across_calls``
+    on it here raises ``LockWaitRanOut``. For
+    ``django_db(transaction=True)`` tests."""
+    holding = threading.Event()
+    release = threading.Event()
+    failures: list[BaseException] = []
+
+    def hold() -> None:
+        with held_across_calls(key):
+            holding.set()
+            assert release.wait(START_TIMEOUT_SECONDS)
+
+    holder = in_thread(hold, failures)
+    assert holding.wait(START_TIMEOUT_SECONDS), failures
+    with connection.cursor() as cursor:
+        cursor.execute("SET lock_timeout = '200ms'")
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("RESET lock_timeout")
+        release.set()
+        holder.finish(START_TIMEOUT_SECONDS)
+    assert not failures, failures

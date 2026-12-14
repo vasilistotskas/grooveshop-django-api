@@ -15,9 +15,7 @@ from collections.abc import Callable
 
 import pytest
 from celery.exceptions import Retry
-from django.db import connection
 
-from core.db.locks import held_across_calls
 from meta_capi.models import MetaCapiEventLog, MetaCapiEventStatus
 from meta_capi.tasks import (
     dispatch_complete_registration_event,
@@ -27,7 +25,11 @@ from meta_capi.tasks import (
 )
 from order.factories.payment_transaction import RefundTransactionFactory
 from tests.unit.meta_capi.conftest import capi_order
-from tests.utils.concurrency import in_thread, wait_for_a_blocked_backend
+from tests.utils.concurrency import (
+    in_thread,
+    lock_held_elsewhere,
+    wait_for_a_blocked_backend,
+)
 from tests.utils.dispatch import apply_in
 from user.factories.account import UserAccountFactory
 
@@ -155,32 +157,16 @@ def test_a_copy_whose_wait_runs_out_retries_and_sends_nothing(
     ``lock_timeout``: the copy asks for a retry, as for a 5xx, and its
     next attempt finds the row SENT. Nothing is sent meanwhile."""
     task, *call = _purchase()
-    holding = threading.Event()
-    release = threading.Event()
-    failures: list[BaseException] = []
     [order_id] = call[0]
     event_id = f"purchase-{order_id}"
 
-    def holder() -> None:
-        with held_across_calls(
+    with (
+        lock_held_elsewhere(
             f"meta_capi.event:{capi_store.schema_name}:{event_id}"
-        ):
-            holding.set()
-            assert release.wait(WAIT)
+        ),
+        pytest.raises(Retry),
+    ):
+        apply_in(capi_store, task, *call, task_id="one-dispatch")
 
-    held = in_thread(holder, failures)
-    assert holding.wait(WAIT)
-    with connection.cursor() as cursor:
-        cursor.execute("SET lock_timeout = '200ms'")
-    try:
-        with pytest.raises(Retry):
-            apply_in(capi_store, task, *call, task_id="one-dispatch")
-    finally:
-        with connection.cursor() as cursor:
-            cursor.execute("RESET lock_timeout")
-        release.set()
-        held.finish(WAIT)
-
-    assert not failures, failures
     meta_send.assert_not_called()
     assert not MetaCapiEventLog.objects.exists()

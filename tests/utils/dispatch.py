@@ -11,6 +11,8 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from unittest import mock
 
+from celery.app.trace import build_tracer
+
 
 def assert_published_once(
     published: mock.Mock,
@@ -44,4 +46,25 @@ def apply_in(
         task_id=task_id,
         headers={"_schema_name": store.schema_name},
         throw=True,
+    )
+
+
+def trace_attempt(
+    store: Any, task: Any, args: Sequence[Any], *, retries: int
+) -> Any:
+    """Run attempt number *retries* of *task* in *store* as a worker traces
+    it: not eagerly, so a retry is published rather than run in place. Patch
+    ``task.apply_async`` to catch that publish."""
+    tracer = build_tracer(
+        task.name, task, eager=False, propagate=False, app=task.app
+    )
+    return tracer(
+        "attempt-id",
+        args,
+        {},
+        {
+            "id": "attempt-id",
+            "retries": retries,
+            "headers": {"_schema_name": store.schema_name},
+        },
     )

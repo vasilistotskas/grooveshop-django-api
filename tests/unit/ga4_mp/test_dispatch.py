@@ -13,7 +13,6 @@ from unittest.mock import Mock, patch
 
 import pytest
 import requests
-from celery.app.trace import build_tracer
 from django.conf import settings
 from django.db import OperationalError
 from django.utils import timezone
@@ -36,6 +35,8 @@ from tests.unit.ga4_mp.conftest import (
     set_switch,
     store_stand_in,
 )
+from tests.utils.concurrency import lock_held_elsewhere
+from tests.utils.dispatch import trace_attempt
 from tests.utils.staff import store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -373,13 +374,6 @@ class TestRetry:
         row = Ga4MpEventLog.objects.create(
             order=order, status=EventStatus.PENDING
         )
-        tracer = build_tracer(
-            dispatch_purchase_event.name,
-            dispatch_purchase_event,
-            eager=False,
-            propagate=False,
-            app=celery_app,
-        )
 
         with (
             patch(
@@ -391,15 +385,11 @@ class TestRetry:
                 "core.order_event_log.mark_order_event_log_failed.apply_async"
             ) as mark_failed,
         ):
-            ret = tracer(
-                "retry-task-id",
+            ret = trace_attempt(
+                store,
+                dispatch_purchase_event,
                 (order.pk, micros_ago(minutes=1)),
-                {},
-                {
-                    "id": "retry-task-id",
-                    "retries": 0,
-                    "headers": {"_schema_name": store.schema_name},
-                },
+                retries=0,
             )
 
         assert ret.info.state == "RETRY"
@@ -432,6 +422,45 @@ class TestRetry:
         row.refresh_from_db()
         assert row.status == EventStatus.SENT
         assert row.http_status == 204
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("retries", "state"),
+    [(0, "RETRY"), (dispatch_purchase_event.max_retries, "FAILURE")],
+    ids=["retries left", "retries run out"],
+)
+def test_a_copy_that_never_held_the_lock_leaves_the_row_to_the_holder(
+    post, retries, state
+):
+    store = store_tenant(
+        "ga4_locked_store",
+        ga_tracking_id=MEASUREMENT_ID,
+        ga4_api_secret=API_SECRET,
+    )
+    set_switch(True)
+    order = ga4_order()
+    row, _ = Ga4MpEventLog.objects.get_or_create(order=order)
+
+    with (
+        patch.object(dispatch_purchase_event, "apply_async"),
+        patch(
+            "core.order_event_log.mark_order_event_log_failed.apply_async"
+        ) as mark_failed,
+        lock_held_elsewhere(f"ga4_mp.order:{store.schema_name}:{order.pk}"),
+    ):
+        ret = trace_attempt(
+            store,
+            dispatch_purchase_event,
+            (order.pk, micros_ago(minutes=1)),
+            retries=retries,
+        )
+
+    assert ret.info.state == state
+    mark_failed.assert_not_called()
+    post.assert_not_called()
+    row.refresh_from_db()
+    assert row.status == EventStatus.PENDING
 
 
 class TestAnAnswerEndsTheTask:

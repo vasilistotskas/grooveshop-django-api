@@ -6873,6 +6873,15 @@ msgstr "Πλήρες σώμα webhook αιτήματος"
 msgid "Full-text search query (empty for no search filter)"
 msgstr "Ερώτημα αναζήτησης πλήρους κειμένου (κενό για χωρίς φίλτρο αναζήτησης)"
 
+msgid "GA4 Event"
+msgstr "Συμβάν GA4"
+
+msgid "GA4 Event Log"
+msgstr "Καταχωρήσεις GA4"
+
+msgid "GA4 Events"
+msgstr "Συμβάντα GA4"
+
 msgctxt "legal details alert"
 msgid "GEMI number"
 msgstr "Αριθμός ΓΕΜΗ"
@@ -7389,6 +7398,9 @@ msgstr "Αναγνωριστικό μετατροπών Google Ads (AW-XXXXXXXXX
 
 msgid "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 msgstr "Το αναγνωριστικό μετατροπών Google Ads πρέπει να είναι 'AW-' ακολουθούμενο από ψηφία (π.χ. 'AW-1234567890')."
+
+msgid "Google Analytics 4 Measurement Protocol"
+msgstr "Google Analytics 4 Measurement Protocol"
 
 msgid "Google Analytics 4 Measurement Protocol API secret, used to send each paid order to Google Analytics from the server. Create it in Google Analytics: Admin → Data streams → your web stream → Measurement Protocol API secrets. Secret — never expose to the browser. No platform fallback — empty disables the server-side purchase."
 msgstr "Μυστικό API του Measurement Protocol του Google Analytics 4, που χρησιμοποιείται για να στέλνεται κάθε πληρωμένη παραγγελία στο Google Analytics από τον διακομιστή. Δημιουργήστε το στο Google Analytics: Διαχείριση → Ροές δεδομένων → η ροή web σας → Μυστικά API του Measurement Protocol. Μυστικό — δεν πρέπει ποτέ να εκτίθεται στον browser. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί την αποστολή της αγοράς από τον διακομιστή."
@@ -10865,6 +10877,9 @@ msgstr "Πληρωμή online κατά την ολοκλήρωση αγοράς"
 msgid "Paid to the carrier before pickup"
 msgstr "Πληρωμή στον μεταφορέα πριν από την παραλαβή"
 
+msgid "Paid too long before the send"
+msgstr "Πληρώθηκε πολύ πριν την αποστολή"
+
 msgid "Paid too much"
 msgstr "Επιπλέον ποσό που πληρώθηκε"
 
@@ -14141,6 +14156,9 @@ msgstr "Μέγεθος (bytes)"
 msgid "Skip products that already carry a product-level markdown (discount percent > 0)"
 msgstr "Παράλειψη προϊόντων που έχουν ήδη έκπτωση σε επίπεδο προϊόντος (ποσοστό έκπτωσης > 0)"
 
+msgid "Skip reason"
+msgstr "Λόγος παράλειψης"
+
 msgid "Skipped"
 msgstr "Παραλείφθηκε"
 
@@ -15663,6 +15681,9 @@ msgstr "Ο αριθμός κάτω από το barcode του προϊόντος
 msgid "The object to tag does not exist."
 msgstr "Το αντικείμενο που θα πάρει την ετικέτα δεν υπάρχει."
 
+msgid "The order carries no GA4 client context"
+msgstr "Η παραγγελία δεν έχει στοιχεία πελάτη GA4"
+
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστε ακριβώς αυτό το ποσό."
@@ -15907,6 +15928,9 @@ msgstr "Οι σελίδες του Page Builder που εμφανίζουν έν
 #, python-brace-format
 msgid "The repayment reference can be at most {max_length} characters."
 msgstr "Η αναφορά επιστροφής μπορεί να έχει το πολύ {max_length} χαρακτήρες."
+
+msgid "The request body without the shopper's client and session ids, for replay during incident debugging."
+msgstr "Το σώμα του αιτήματος χωρίς το αναγνωριστικό πελάτη και συνεδρίας του αγοραστή, για επανάληψη (replay) κατά τον εντοπισμό σφαλμάτων σε περιστατικά."
 
 msgid "The request could not be processed."
 msgstr "Το αίτημα δεν μπόρεσε να επεξεργαστεί."
@@ -17822,6 +17846,9 @@ msgstr "Καλώς ήρθατε ξανά στο"
 
 msgid "Well Reviewed (>7.0)"
 msgstr "Καλά Αξιολογημένα (>7.0)"
+
+msgid "What Google answered. Empty when no answer came back."
+msgstr "Η απάντηση της Google. Κενό όταν δεν ήρθε απάντηση."
 
 msgid "What This Means"
 msgstr "Τι Σημαίνει Αυτό"

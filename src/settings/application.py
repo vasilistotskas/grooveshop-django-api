@@ -171,6 +171,8 @@ TENANT_APPS = [
     "shipping_boxnow",
     "shipping_acs",
     "meta_capi",
+    # Server-side GA4 purchase (``docs/ga4-measurement-protocol.md``)
+    "ga4_mp",
     # Tells search engines through IndexNow which product and blog pages
     # changed (``docs/indexnow.md``)
     "indexnow",

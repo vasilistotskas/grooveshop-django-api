@@ -6867,6 +6867,15 @@ msgstr "Full webhook request body"
 msgid "Full-text search query (empty for no search filter)"
 msgstr "Full-text search query (empty for no search filter)"
 
+msgid "GA4 Event"
+msgstr "GA4 Event"
+
+msgid "GA4 Event Log"
+msgstr "GA4 Event Log"
+
+msgid "GA4 Events"
+msgstr "GA4 Events"
+
 msgctxt "legal details alert"
 msgid "GEMI number"
 msgstr "GEMI number"
@@ -7383,6 +7392,9 @@ msgstr "Google Ads conversion ID (AW-XXXXXXXXXX). Empty → no conversion events
 
 msgid "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 msgstr "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
+
+msgid "Google Analytics 4 Measurement Protocol"
+msgstr "Google Analytics 4 Measurement Protocol"
 
 msgid "Google Analytics 4 Measurement Protocol API secret, used to send each paid order to Google Analytics from the server. Create it in Google Analytics: Admin → Data streams → your web stream → Measurement Protocol API secrets. Secret — never expose to the browser. No platform fallback — empty disables the server-side purchase."
 msgstr "Google Analytics 4 Measurement Protocol API secret, used to send each paid order to Google Analytics from the server. Create it in Google Analytics: Admin → Data streams → your web stream → Measurement Protocol API secrets. Secret — never expose to the browser. No platform fallback — empty disables the server-side purchase."
@@ -10858,6 +10870,9 @@ msgstr "Paid online at checkout"
 msgid "Paid to the carrier before pickup"
 msgstr "Paid to the carrier before pickup"
 
+msgid "Paid too long before the send"
+msgstr "Paid too long before the send"
+
 msgid "Paid too much"
 msgstr "Paid too much"
 
@@ -14135,6 +14150,9 @@ msgstr "Size (bytes)"
 msgid "Skip products that already carry a product-level markdown (discount percent > 0)"
 msgstr "Skip products that already carry a product-level markdown (discount percent > 0)"
 
+msgid "Skip reason"
+msgstr "Skip reason"
+
 msgid "Skipped"
 msgstr "Skipped"
 
@@ -15661,6 +15679,9 @@ msgstr "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12
 msgid "The object to tag does not exist."
 msgstr "The object to tag does not exist."
 
+msgid "The order carries no GA4 client context"
+msgstr "The order carries no GA4 client context"
+
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
@@ -15905,6 +15926,9 @@ msgstr "The rendered pages of the page builder that show a product, category, bl
 #, python-brace-format
 msgid "The repayment reference can be at most {max_length} characters."
 msgstr "The repayment reference can be at most {max_length} characters."
+
+msgid "The request body without the shopper's client and session ids, for replay during incident debugging."
+msgstr "The request body without the shopper's client and session ids, for replay during incident debugging."
 
 msgid "The request could not be processed."
 msgstr "The request could not be processed."
@@ -17820,6 +17844,9 @@ msgstr "Welcome back to"
 
 msgid "Well Reviewed (>7.0)"
 msgstr "Well Reviewed (>7.0)"
+
+msgid "What Google answered. Empty when no answer came back."
+msgstr "What Google answered. Empty when no answer came back."
 
 msgid "What This Means"
 msgstr "What This Means"

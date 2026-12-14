@@ -438,6 +438,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "sessions.Session": Delete(tenant_only=True),
     "user.UserDataExport": Delete(),
     "meta_capi.MetaCapiEventLog": Delete(),
+    "ga4_mp.Ga4MpEventLog": Delete(),
     # Order events owed to production's agent gateway: staging must not
     # send them from a restored copy.
     "agent.AgentOrderEvent": Delete(),

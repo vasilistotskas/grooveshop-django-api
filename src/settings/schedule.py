@@ -259,6 +259,12 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_meta_capi_event_logs",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "purge-expired-ga4-mp-event-logs": {
+            # Fanout: Ga4MpEventLog is per-tenant. Deletes rows older than
+            # GA4_MP_EVENT_LOG_RETENTION_DAYS.
+            "task": "tenant.tasks.fanout_purge_expired_ga4_mp_event_logs",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
         # Runs in PUBLIC: the platform staff's own audit trail, under the
         # ADMIN_LOG_RETENTION_DAYS stored in the public schema.
         "purge-expired-admin-log-entries": {

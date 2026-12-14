@@ -359,6 +359,28 @@ META_CAPI_PARTNER_AGENT = getenv(
 # request must end well before that.
 META_CAPI_TIMEOUT_SECONDS = float(getenv("META_CAPI_TIMEOUT_SECONDS", "10"))
 
+# ---------- Google Analytics 4 Measurement Protocol ----------
+# Days a ``Ga4MpEventLog`` row (one per order: sent, failed or skipped) is
+# kept.
+GA4_MP_EVENT_LOG_RETENTION_DAYS = int(
+    getenv("GA4_MP_EVENT_LOG_RETENTION_DAYS", "90")
+)
+# The collection endpoint of Google's EU region (``region1``, the one for
+# stores whose shoppers are in the EU). The validation endpoint
+# (``/debug/mp/collect``, which answers what is wrong with a payload and
+# records nothing) is on the same host: ``docs/ga4-measurement-protocol.md``.
+GA4_MP_ENDPOINT = getenv(
+    "GA4_MP_ENDPOINT", "https://region1.google-analytics.com/mp/collect"
+)
+# Seconds the connect and each read of a collection request may take. The
+# order's lock is held across the request (``ga4_mp.tasks``), and a copy
+# waiting on it gives up at the session's ``statement_timeout`` (30 s).
+GA4_MP_TIMEOUT_SECONDS = float(getenv("GA4_MP_TIMEOUT_SECONDS", "10"))
+# Google drops an event whose ``timestamp_micros`` is older than 72 hours
+# (``docs/ga4-measurement-protocol.md``): an order paid longer ago than this
+# is not sent.
+GA4_MP_MAX_EVENT_AGE_HOURS = int(getenv("GA4_MP_MAX_EVENT_AGE_HOURS", "72"))
+
 # ---------- Agent gateway (grooveshop-agent-gateway) ----------
 # Cluster-internal base URL of the agent gateway service. Empty (the
 # default) means the agent surface is off: no agent order event is

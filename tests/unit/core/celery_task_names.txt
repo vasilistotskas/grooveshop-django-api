@@ -42,6 +42,8 @@ devtools.tasks.reset_demo_store_task
 emails.tasks.process_provider_event
 emails.tasks.purge_expired_email_logs
 export_user_data
+ga4_mp.tasks.dispatch_purchase_event
+ga4_mp.tasks.purge_expired_ga4_mp_event_logs
 giftcard.tasks.credit_refund_to_gift_cards
 giftcard.tasks.deliver_gift_card_email
 giftcard.tasks.deliver_scheduled_gift_cards
@@ -182,6 +184,7 @@ tenant.tasks.fanout_purge_expired_boxnow_parcel_events
 tenant.tasks.fanout_purge_expired_builder_preview_links
 tenant.tasks.fanout_purge_expired_contact_records
 tenant.tasks.fanout_purge_expired_email_logs
+tenant.tasks.fanout_purge_expired_ga4_mp_event_logs
 tenant.tasks.fanout_purge_expired_meta_capi_event_logs
 tenant.tasks.fanout_purge_expired_pending_payment_fees
 tenant.tasks.fanout_purge_expired_recommendation_events

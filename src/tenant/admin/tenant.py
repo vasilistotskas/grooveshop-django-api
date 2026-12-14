@@ -572,6 +572,7 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
                     "tiktok_pixel_id",
                     "clarity_project_id",
                     "ga_tracking_id",
+                    "ga4_api_secret",
                     "google_ads_conversion_id",
                     "google_ads_purchase_label",
                     "google_ads_add_to_cart_label",

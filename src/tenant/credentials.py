@@ -311,6 +311,28 @@ def tenant_meta_capi_access_token() -> str:
     return _get_tenant_field("meta_capi_access_token")
 
 
+def tenant_ga4_api_secret() -> str:
+    """Return the GA4 Measurement Protocol API secret for the active tenant.
+
+    Tenant-only — no platform fallback. Empty means the server-side GA4
+    purchase is not configured for this tenant;
+    ``ga4_mp.services.is_ga4_mp_enabled`` treats that as "disabled", not an
+    error. The store owner creates it in Google Analytics (Admin → Data
+    streams → Measurement Protocol API secrets).
+    """
+    return _get_tenant_field("ga4_api_secret")
+
+
+def tenant_ga_tracking_id() -> str:
+    """Return the Google Analytics measurement ID (``G-…``) of the active
+    tenant: the web stream the server-side purchase is sent to.
+
+    Tenant-only. The browser tag reads the same field through
+    ``TenantConfigSerializer``.
+    """
+    return _get_tenant_field("ga_tracking_id")
+
+
 def tenant_meta_pixel_id() -> str:
     """Return the browser-side Meta Pixel ID for the active tenant.
 

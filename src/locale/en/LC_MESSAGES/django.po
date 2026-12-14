@@ -7384,11 +7384,17 @@ msgstr "Google Ads conversion ID (AW-XXXXXXXXXX). Empty → no conversion events
 msgid "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 msgstr "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 
+msgid "Google Analytics 4 Measurement Protocol API secret, used to send each paid order to Google Analytics from the server. Create it in Google Analytics: Admin → Data streams → your web stream → Measurement Protocol API secrets. Secret — never expose to the browser. No platform fallback — empty disables the server-side purchase."
+msgstr "Google Analytics 4 Measurement Protocol API secret, used to send each paid order to Google Analytics from the server. Create it in Google Analytics: Admin → Data streams → your web stream → Measurement Protocol API secrets. Secret — never expose to the browser. No platform fallback — empty disables the server-side purchase."
+
 msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX). Empty → GA is disabled for this tenant."
 msgstr "Google Analytics 4 measurement ID (G-XXXXXXXXXX). Empty → GA is disabled for this tenant."
 
 msgid "Google Analytics 4 measurement ID must be 'G-' followed by at least 8 uppercase letters or digits (e.g. 'G-ABCDE12345')."
 msgstr "Google Analytics 4 measurement ID must be 'G-' followed by at least 8 uppercase letters or digits (e.g. 'G-ABCDE12345')."
+
+msgid "Google Analytics API secret"
+msgstr "Google Analytics API secret"
 
 msgid "Google Analytics Tracking ID"
 msgstr "Google Analytics Tracking ID"
@@ -19518,6 +19524,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Go to Your Account"
 #~ msgstr "Go to Your Account"
+
+#~ msgid "Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Universal Analytics property (UA-XXXXXXXX-X). Empty → GA is disabled for this tenant."
+#~ msgstr "Google Analytics 4 measurement ID (G-XXXXXXXXXX) or Universal Analytics property (UA-XXXXXXXX-X). Empty → GA is disabled for this tenant."
 
 #~ msgid "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."
 #~ msgstr "Google Analytics tracking ID must start with 'G-' (GA4) or 'UA-' (Universal Analytics)."

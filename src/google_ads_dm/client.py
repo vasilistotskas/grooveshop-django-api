@@ -1,8 +1,8 @@
 """The Data Manager API HTTP call, and the access token it needs.
 
 Auth is the platform's one Google Cloud service account
-(``settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON``): one credentials
-object per process, refreshed only when its token is not valid. Each store
+(``settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON``): one authorised
+session per process, which refreshes its token when it is not valid. Each store
 adds the account's email as a user of its Google Ads account, so there is no
 developer token and no per-store credential.
 
@@ -27,7 +27,7 @@ from typing import Any
 import requests
 from django.conf import settings
 from google.auth import exceptions as google_auth_exceptions
-from google.auth.transport.requests import Request
+from google.auth.transport.requests import AuthorizedSession
 from google.oauth2 import service_account
 
 from google_ads_dm.exceptions import (
@@ -57,43 +57,26 @@ _TRANSIENT_GRPC_STATUSES = frozenset(
 _DAILY_QUOTA_LIMIT = "IngestionMutateRequestsPerDayPerProject"
 
 
-class _BoundedRequest(Request):
-    """``google.auth``'s transport with the platform's timeout unless a call
-    names one: its own default is 120 s, and the order's lock is held across
-    the refresh, which asks for none."""
-
-    def __call__(
-        self,
-        url,
-        method="GET",
-        body=None,
-        headers=None,
-        timeout=None,
-        **kwargs,
-    ):
-        return super().__call__(
-            url,
-            method,
-            body,
-            headers,
-            timeout=(
-                settings.GOOGLE_ADS_DM_TIMEOUT_SECONDS
-                if timeout is None
-                else timeout
-            ),
-            **kwargs,
-        )
-
-
 @functools.cache
-def _credentials(key_json: str) -> service_account.Credentials:
-    """The credentials of the key *key_json*, built once per process (the
-    argument is the cache key, so a changed setting is a new object)."""
+def _session(key_json: str) -> AuthorizedSession:
+    """The authorised session of the key *key_json*, built once per process
+    (the argument is the cache key, so a changed setting is a new session).
+
+    ``google.auth.transport.requests.AuthorizedSession`` (google-auth 2.63,
+    ``transport/requests.py``) asks the credentials for a token before each
+    request (``credentials.before_request`` refreshes one that is not valid
+    and sets the ``Authorization`` header), and on a 401 refreshes and sends
+    the request again, at most ``max_refresh_attempts`` (2) times. Its
+    ``refresh_timeout`` argument is stored and never read; the refresh uses
+    the ``timeout`` of the request it belongs to (``request`` passes it to
+    the refresh with ``functools.partial``), so ``send`` names the
+    platform's timeout and bounds the token call as well as the POST.
+    """
     try:
         info = json.loads(key_json)
         if not isinstance(info, dict):
             raise TypeError("not an object")
-        return service_account.Credentials.from_service_account_info(
+        credentials = service_account.Credentials.from_service_account_info(
             info, scopes=[settings.GOOGLE_DATA_MANAGER_SCOPE]
         )
     except ValueError, TypeError:
@@ -101,29 +84,7 @@ def _credentials(key_json: str) -> service_account.Credentials:
             "GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON is not a service "
             "account key"
         ) from None
-
-
-def _access_token() -> str:
-    credentials = _credentials(
-        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON
-    )
-    if not credentials.valid:
-        try:
-            credentials.refresh(_BoundedRequest())
-        except google_auth_exceptions.TransportError:
-            raise GoogleAdsDmTransientError(
-                "No answer from Google's token endpoint"
-            ) from None
-        except google_auth_exceptions.RefreshError:
-            raise GoogleAdsDmRequestError(
-                "Google refused the service account's token request"
-            ) from None
-    if not credentials.token:
-        raise GoogleAdsDmRequestError(
-            "Google answered the service account's token request without "
-            "a token"
-        )
-    return credentials.token
+    return AuthorizedSession(credentials)
 
 
 @dataclass(frozen=True)
@@ -221,14 +182,21 @@ def send(body: dict[str, Any], *, validate_only: bool = False) -> IngestAnswer:
             (see the module docstring)
         GoogleAdsDmRequestError: the request could not be made at all
     """
-    token = _access_token()
+    session = _session(settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON)
     try:
-        response = requests.post(
+        response = session.post(
             settings.GOOGLE_DATA_MANAGER_INGEST_ENDPOINT,
             json={**body, "validateOnly": True} if validate_only else body,
-            headers={"Authorization": f"Bearer {token}"},
             timeout=settings.GOOGLE_ADS_DM_TIMEOUT_SECONDS,
         )
+    except google_auth_exceptions.TransportError:
+        raise GoogleAdsDmTransientError(
+            "No answer from Google's token endpoint"
+        ) from None
+    except google_auth_exceptions.RefreshError:
+        raise GoogleAdsDmRequestError(
+            "Google refused the service account's token request"
+        ) from None
     except (requests.ConnectionError, requests.Timeout) as exc:
         raise GoogleAdsDmTransientError(
             f"No answer from the Data Manager API ({type(exc).__name__})"

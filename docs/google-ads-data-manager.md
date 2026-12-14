@@ -113,10 +113,10 @@ whose status is not `PENDING` ends the task.
   `PENDING`, with `retry_backoff=10`, at most 600 s, jitter, `max_retries=5`.
   The last attempt marks the row `FAILED`, with the status in its message.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
-  (400, 401, 403, 404, the daily quota...) is `FAILED` with its
-  `http_status`, logged at ERROR, never retried. A key that is not a service
-  account key, or a token request Google refuses, is `FAILED` without a
-  retry.
+  (400, 403, 404, a 401 that two refreshes did not mend, the daily
+  quota...) is `FAILED` with its `http_status`, logged at ERROR, never
+  retried. A key that is not a service account key, or a token request Google
+  refuses, is `FAILED` without a retry.
 - **Google's answer is kept on the row.** `SENT` is "Google accepted the
   request": the row's `request_id` is the `requestId` of the response, to
   look the request's status up with. `error_message` of a `FAILED` row is
@@ -125,8 +125,11 @@ whose status is not `PENDING` ends the task.
   value), cut at 2,000 characters. Each `fieldWarnings` entry is logged at
   WARNING (`google_ads_dm.tasks`) with its field and description.
 - The access token and the key are never logged, stored or put in an error
-  message. One credentials object per process, refreshed only when its token
-  is no longer valid.
+  message. One `google.auth` `AuthorizedSession` per process: it refreshes the
+  token when it is no longer valid, and on a 401 refreshes it and sends the
+  request again (at most twice). The platform's timeout
+  (`GOOGLE_ADS_DM_TIMEOUT_SECONDS`) is the request's `timeout`, which the
+  session also gives the token refresh.
 - The row's `payload` is the body without the click id and the hashed email
   and phone. Rows are purged after `GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS`
   (90) by the daily `purge-expired-google-ads-dm-event-logs` entry. The log is

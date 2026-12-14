@@ -167,9 +167,10 @@ class TestTheRequest:
 
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
-        (url,), kwargs = post.call_args
+        (method, url), kwargs = post.call_args
+        assert method == "POST"
         assert url == "https://datamanager.googleapis.com/v1/events:ingest"
-        assert kwargs["headers"] == {"Authorization": f"Bearer {ACCESS_TOKEN}"}
+        assert kwargs["headers"]["authorization"] == f"Bearer {ACCESS_TOKEN}"
         assert kwargs["timeout"] == settings.GOOGLE_ADS_DM_TIMEOUT_SECONDS
         destination = kwargs["json"]["destinations"][0]
         assert destination["operatingAccount"]["accountId"] == CUSTOMER_ID
@@ -208,7 +209,7 @@ class TestTheToken:
         dispatch_purchase_event.run(second.pk, micros_ago(minutes=1))
 
         assert post.call_count == 2
-        credentials.refresh.assert_called_once()
+        credentials.refresh_attempts.assert_called_once()
         credentials.build.assert_called_once()
 
     def test_it_is_refreshed_again_once_it_expired(
@@ -216,11 +217,50 @@ class TestTheToken:
     ):
         first, second = ads_order(), ads_order()
         dispatch_purchase_event.run(first.pk, micros_ago(minutes=2))
-        credentials.valid = False
+        credentials.expire()
 
         dispatch_purchase_event.run(second.pk, micros_ago(minutes=1))
 
-        assert credentials.refresh.call_count == 2
+        assert credentials.refresh_attempts.call_count == 2
+
+    def test_the_token_request_is_bounded_by_the_platform_timeout(
+        self, ads_store, credentials, post, settings
+    ):
+        dispatch_purchase_event.run(ads_order().pk, micros_ago(minutes=1))
+
+        # ``AuthorizedSession`` gives the refresh the request's own timeout.
+        (auth_request,) = credentials.refresh_attempts.call_args.args
+        assert auth_request.keywords == {
+            "timeout": settings.GOOGLE_ADS_DM_TIMEOUT_SECONDS
+        }
+
+    def test_a_401_refreshes_the_token_and_sends_the_request_again(
+        self, ads_store, credentials, post
+    ):
+        order = ads_order()
+        post.side_effect = [answer(401), answer(200, {"requestId": "req-1"})]
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        assert post.call_count == 2
+        assert credentials.refresh_attempts.call_count == 2
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.SENT
+        assert row.request_id == "req-1"
+
+    def test_a_401_that_stays_a_401_ends_failed(
+        self, ads_store, credentials, post
+    ):
+        order = ads_order()
+        post.return_value = answer(401)
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        # The first send and ``max_refresh_attempts`` (2) resends.
+        assert post.call_count == 3
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.http_status == 401
 
     def test_the_credentials_ask_for_the_data_manager_scope(
         self, ads_store, credentials, post
@@ -235,8 +275,8 @@ class TestTheToken:
         self, ads_store, credentials, post
     ):
         order = ads_order()
-        credentials.refresh.side_effect = google_auth_exceptions.TransportError(
-            f"down {ACCESS_TOKEN}"
+        credentials.refresh_attempts.side_effect = (
+            google_auth_exceptions.TransportError(f"down {ACCESS_TOKEN}")
         )
 
         with pytest.raises(GoogleAdsDmTransientError):
@@ -251,8 +291,8 @@ class TestTheToken:
         self, ads_store, credentials, post
     ):
         order = ads_order()
-        credentials.refresh.side_effect = google_auth_exceptions.RefreshError(
-            f"invalid_grant {PRIVATE_KEY}"
+        credentials.refresh_attempts.side_effect = (
+            google_auth_exceptions.RefreshError(f"invalid_grant {PRIVATE_KEY}")
         )
 
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
@@ -267,7 +307,7 @@ class TestTheToken:
         self, bind_tenant, db, post, settings, key
     ):
         settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = key
-        client._credentials.cache_clear()
+        client._session.cache_clear()
         bind_tenant(store_stand_in())
         set_switch(True)
         order = ads_order()
@@ -281,7 +321,7 @@ class TestTheToken:
             "GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON is not a service "
             "account key"
         )
-        client._credentials.cache_clear()
+        client._session.cache_clear()
 
     def test_neither_the_token_nor_the_key_reaches_a_log_or_the_row(
         self, ads_store, post, caplog
@@ -679,7 +719,7 @@ class TestGoogleAnswerIsKept:
 
 
 class TestAnAnswerEndsTheTask:
-    @pytest.mark.parametrize("status", [400, 401, 403, 404])
+    @pytest.mark.parametrize("status", [400, 403, 404])
     def test_a_refusal_is_logged_failed_and_not_retried(
         self, ads_store, post, status
     ):

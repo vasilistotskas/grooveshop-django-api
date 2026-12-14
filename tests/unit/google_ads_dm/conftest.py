@@ -5,9 +5,12 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
+import requests
 from django.utils import timezone
 from djmoney.money import Money
 from extra_settings.models import Setting
+from google.auth import credentials as google_credentials
+from google.auth._helpers import utcnow
 
 from google_ads_dm import client
 from order.enum.status import OrderStatus, PaymentStatus
@@ -79,18 +82,26 @@ def ads_order(*, metadata=None, **fields):
     )
 
 
-class FakeCredentials:
-    """``service_account.Credentials`` without Google: invalid until its
-    first refresh, which sets the token."""
+class FakeCredentials(google_credentials.Credentials):
+    """``service_account.Credentials`` without Google: no token until its
+    first refresh. ``google.auth``'s own ``before_request`` and
+    ``AuthorizedSession`` run for real on top of it, so what reaches
+    ``requests`` is what production sends."""
 
     def __init__(self) -> None:
-        self.token: str | None = None
-        self.valid = False
-        self.refresh = Mock(side_effect=self._refresh)
+        super().__init__()
+        self.refresh_attempts = Mock(side_effect=self._issue_token)
 
-    def _refresh(self, request) -> None:
+    def refresh(self, request) -> None:
+        self.refresh_attempts(request)
+
+    def _issue_token(self, request) -> None:
         self.token = ACCESS_TOKEN
-        self.valid = True
+        self.expiry = None
+
+    def expire(self) -> None:
+        """The token's lifetime is over: it still exists, but is not valid."""
+        self.expiry = utcnow() - timedelta(hours=1)
 
 
 @pytest.fixture
@@ -98,7 +109,7 @@ def credentials(settings):
     """The platform's key is set and ``google.auth`` is a fake."""
     settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = KEY_JSON
     fake = FakeCredentials()
-    client._credentials.cache_clear()
+    client._session.cache_clear()
     with patch(
         "google_ads_dm.client.service_account.Credentials"
         ".from_service_account_info",
@@ -106,7 +117,7 @@ def credentials(settings):
     ) as build:
         fake.build = build
         yield fake
-    client._credentials.cache_clear()
+    client._session.cache_clear()
 
 
 @pytest.fixture
@@ -151,7 +162,9 @@ def quota_info(quota_limit: str) -> dict:
 
 @pytest.fixture
 def post():
-    """``requests.post`` as the client calls it, answering 200."""
-    with patch("google_ads_dm.client.requests.post") as mock:
+    """The HTTP call under ``AuthorizedSession`` (``requests.Session``'s
+    ``request``, called as ``(method, url, data=, headers=, timeout=,
+    json=)``), answering 200."""
+    with patch.object(requests.Session, "request") as mock:
         mock.return_value = answer(200, {})
         yield mock

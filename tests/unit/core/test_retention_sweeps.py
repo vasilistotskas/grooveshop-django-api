@@ -24,6 +24,8 @@ from django.utils.module_loading import autodiscover_modules
 from djmoney.money import Money
 
 from core import celery_app
+from ga4_mp.models import Ga4MpEventLog
+from ga4_mp.tasks import purge_expired_ga4_mp_event_logs
 from meta_capi.models import MetaCapiEventLog
 from meta_capi.tasks import purge_expired_meta_capi_event_logs
 from order.enum.payment_transaction import PaymentFeeSource
@@ -135,6 +137,18 @@ class TestMetaCapiEventLogRetention:
         assert MetaCapiEventLog.objects.filter(pk=row.pk).exists() is kept
 
 
+class TestGa4MpEventLogRetention:
+    @pytest.mark.parametrize(("age_days", "kept"), [(91, False), (89, True)])
+    def test_boundary(self, age_days, kept):
+        row = Ga4MpEventLog.objects.create()
+        _backdate(Ga4MpEventLog, row.pk, age_days)
+
+        with override_settings(GA4_MP_EVENT_LOG_RETENTION_DAYS=90):
+            purge_expired_ga4_mp_event_logs()
+
+        assert Ga4MpEventLog.objects.filter(pk=row.pk).exists() is kept
+
+
 class TestCarrierCheckpointRetention:
     two_years_and_a_day = 731
     a_day_short = 729
@@ -228,6 +242,11 @@ _FANOUTS = [
         "fanout_purge_expired_meta_capi_event_logs",
         "meta_capi.tasks.purge_expired_meta_capi_event_logs",
         "purge-expired-meta-capi-event-logs",
+    ),
+    (
+        "fanout_purge_expired_ga4_mp_event_logs",
+        "ga4_mp.tasks.purge_expired_ga4_mp_event_logs",
+        "purge-expired-ga4-mp-event-logs",
     ),
     (
         "fanout_purge_expired_admin_log_entries",

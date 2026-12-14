@@ -2,10 +2,13 @@
 
 Reports a paid order to Google Analytics 4 from the server, beside the
 storefront's own browser tag, so a purchase is not lost to an ad blocker or a
-closed tab. Source: `src/ga4_mp/` (`models.py`, `signals.py`, `tasks.py`,
-`services.py`, `client.py`), `src/order/checkout/ga4_context.py` (the
-shopper's identity the order stores), `src/tenant/credentials.py`
-(`tenant_ga4_api_secret`, `tenant_ga_tracking_id`). The code wins over this
+closed tab. Source: `src/ga4_mp/` (`models.py`, `figures.py`, `signals.py`,
+`tasks.py`, `services.py`, `client.py`), `src/order/serializers/order_detail.py`
+(`analyticsPurchase`), `src/order/checkout/discounts.py`
+(`discounted_line_gross`), `src/order/accounting/taxation.py` (`split_gross`),
+`src/order/checkout/ga4_context.py` (the shopper's identity the order stores),
+`src/tenant/credentials.py` (`tenant_ga4_api_secret`, `tenant_ga_tracking_id`),
+`src/tenant/tasks.py` and `src/settings/schedule.py`. The code wins over this
 page.
 
 ## The protocol, as Google's documentation states it
@@ -41,15 +44,26 @@ One `purchase` per order, at the moment the storefront's own tag reports it
 
 - an order paid online, on `order.signals.order_paid` (the provider's webhook,
   seconds after checkout, or staff);
-- an order paid offline (cash on delivery), on `order.signals.order_created`:
-  the success page reports it when it is placed, while the courier's
-  remittance, which sends `order_paid`, can come days later. Google documents
-  no window for deduplicating a tag's and a server's `purchase` of one
-  `transaction_id`, so the two are sent at the same time; the log's one row per
-  order makes the later `order_paid` send nothing.
+- an order paid offline (cash on delivery, bank transfer, in-store), on
+  `order.signals.order_created`: the success page reports it when it is placed,
+  while the courier's remittance, which sends `order_paid`, can come days
+  later. Google documents no window for deduplicating a tag's and a server's
+  `purchase` of one `transaction_id`, so the two are sent at the same time,
+  and `_on_order_paid` ignores offline orders altogether (sharing the
+  settlement check with `_on_order_created`) so switching reporting on between
+  placement and remittance cannot send the order with the remittance time.
 
 The moment is fixed there and travels with the task (`purchased_at_micros`), so
 a retry or a redelivered copy reports the same `timestamp_micros`.
+
+One function (`ga4_mp.figures.purchase_figures`) computes the purchase figures
+for both the Measurement Protocol payload and the order detail API's read-only
+`analyticsPurchase` field (`GET /api/v1/order/uuid/<uuid>`,
+`OrderDetailSerializer` in `src/order/serializers/order_detail.py`), so the
+browser tag and the server always report the same numbers. When an order's line
+discount snapshots do not add up (`discounted_line_gross` raises `ValueError`),
+`analyticsPurchase` is `null` (logged at ERROR with the order id) and the
+server task marks the `Ga4MpEventLog` row `FAILED` without retrying.
 
 | Field | Value |
 |---|---|
@@ -57,10 +71,10 @@ a retry or a redelivered copy reports the same `timestamp_micros`.
 | `consent` | `ad_user_data` and `ad_personalization` of the same context, as `GRANTED` / `DENIED`. |
 | `timestamp_micros` | the moment above. |
 | `transaction_id` | the order's id: what the storefront's tag reports on the success page (`useCheckoutSuccess`), so Google deduplicates the two. |
-| `currency`, `value` | the items' currency and the sum of `price * quantity` of the order's lines (`Order.total_price_items`), as Google's `purchase` reference asks: no shipping or tax added. The tag reports the same. |
-| `shipping` | `shipping_price`, as the tag reports it. |
-| `tax` | the sum of the order's VAT lines (`OrderVatLine`; `pricingBreakdown.vatTotal` on the order detail, which the tag reports). |
-| `items` | one per order line: `item_id` (the product's id, as in the tag), `item_name` (the name the line was sold under, cut to 100 characters), `price` (the line's unit price), `quantity`. |
+| `currency`, `value` | the items' currency and the sum of `price * quantity` across `items` (to the cent), as Google's `purchase` reference asks: no `shipping` or `tax` included. Both the server payload and `analyticsPurchase` report the same figure. |
+| `shipping` | `shipping_price`, as `analyticsPurchase` reports it. |
+| `tax` | the sum of the order's VAT lines (`Order.vat_total`; `pricingBreakdown.vatTotal` and `analyticsPurchase.tax` on the order detail). |
+| `items` | one per order line: `item_id` (the product's id as a string), `item_name` (the name the line was sold under, cut to 100 characters), `quantity`, `price` (net of VAT and after the line's snapshotted `discount_allocation`, via `discounted_line_gross` and `split_gross` at `item.vat_rate`, divided by `quantity` and rounded half-up to the cent), and `discount` (the undiscounted unit net minus `price`, omitted when zero). |
 | `session_id` | the context's, only when the tag had one. **Never invented**: an order whose tag had no session sends none. |
 | `engagement_time_msec` | 100. |
 
@@ -88,7 +102,13 @@ publish (`docs/deferred-dispatch.md`) send nothing.
   sends again, which Google drops by `transaction_id`): the row stays
   `PENDING`, with the backoff of `meta_capi`
   (`retry_backoff=10`, at most 600 s, jitter, `max_retries=5`). The last
-  attempt marks the row `FAILED`.
+  attempt marks the row `FAILED`. If the last automatic retry fails on a
+  database error before `_send_once` writes, the hourly
+  `fail-stale-pending-ga4-mp-events` sweep (`ga4_mp.tasks.fail_stale_pending_ga4_mp_events`
+  via `tenant.tasks.fanout_fail_stale_pending_ga4_mp_events`, registered in
+  `src/settings/schedule.py`) moves any `PENDING` row not updated for longer
+  than the retry window (`_stale_pending_age`, derived from `max_retries`,
+  `retry_backoff_max` and `GA4_MP_TIMEOUT_SECONDS`) to `FAILED`.
 - **Any HTTP answer ends the task.** 2xx is `SENT` (received, which is not
   the same as accepted: see the debug endpoint below); any other status is
   `FAILED` with its `http_status`, logged at ERROR, never retried.

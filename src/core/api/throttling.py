@@ -53,7 +53,7 @@ from rest_framework.throttling import (
 )
 
 from core.cache_backend import REDIS_UNAVAILABLE, STRICT_NAMESPACE, BurstLogger
-from core.client_ip import client_ip_or_peer
+from core.client_ip import client_ip_or_peer, rate_limit_network
 
 logger = logging.getLogger(__name__)
 
@@ -87,14 +87,15 @@ class ResilientThrottleMixin:
     everyone's budget: at ``order_create_anon`` 10/minute, lock all guests
     out of checkout. ``client_ip_or_peer`` falls back to that peer only for
     a request whose provenance cannot be proven, because it is coarse but
-    cannot be forged.
+    cannot be forged. An IPv6 visitor counts by its /64
+    (``rate_limit_network``), the allocation one holder controls.
     """
 
     fail_closed: ClassVar[bool] = False
     cache_format = STRICT_NAMESPACE + "throttle_%(scope)s_%(ident)s"
 
     def get_ident(self, request) -> str:
-        return client_ip_or_peer(request)
+        return rate_limit_network(client_ip_or_peer(request))
 
     def allow_request(self, request, view) -> bool:
         try:

@@ -133,9 +133,9 @@ class TestAnOrderKeepsHowItWasPlaced:
     ):
         purchase, _ic = schedule_mocks
         order = place(PaySettlement.ONLINE)
-        switch_pay_way(order, PaySettlement.OFFLINE_TRANSFER)
 
         _on_order_created(sender=None, order=order)
+        switch_pay_way(order, PaySettlement.OFFLINE_TRANSFER)
         _on_order_paid(sender=None, order=order)
 
         purchase.assert_called_once_with(order.id)
@@ -145,9 +145,9 @@ class TestAnOrderKeepsHowItWasPlaced:
     ):
         purchase, _ic = schedule_mocks
         order = place(PaySettlement.COURIER_CASH)
-        switch_pay_way(order, PaySettlement.ONLINE)
 
         _on_order_created(sender=None, order=order)
+        switch_pay_way(order, PaySettlement.ONLINE)
         _on_order_paid(sender=None, order=order)
 
         purchase.assert_called_once_with(order.id)

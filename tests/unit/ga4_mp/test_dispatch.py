@@ -193,30 +193,31 @@ class TestOneSendPerOrder:
     def test_an_order_switched_to_an_offline_pay_way_is_sent_when_paid(
         self, ga4_store
     ):
-        """Placed online, moved by staff to bank transfer, then confirmed
-        paid: neither event reported it before the order kept how it was
-        placed."""
+        """Placed online (nothing sent when placed), moved by staff to bank
+        transfer, then confirmed paid: neither event reported it before the
+        order kept how it was placed."""
         order = ga4_order(pay_way=pay_way_for(PaySettlement.ONLINE))
-        switch_pay_way(order, PaySettlement.OFFLINE_TRANSFER)
 
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             order_created.send(sender=type(order), order=order)
+            switch_pay_way(order, PaySettlement.OFFLINE_TRANSFER)
             order_paid.send(sender=type(order), order=order)
 
         assert [call.args[1][0] for call in _our_tasks(queue)] == [order.pk]
 
-    def test_an_order_switched_to_an_online_pay_way_is_not_sent_when_paid(
+    def test_an_order_switched_to_an_online_pay_way_is_sent_once(
         self, ga4_store
     ):
-        """Placed offline, it was reported when placed; moving it to an
-        online pay way does not report it a second time."""
+        """Placed offline (sent when placed), then moved to an online pay
+        way and paid: the payment does not report it a second time."""
         order = ga4_order(pay_way=pay_way_for(PaySettlement.COURIER_CASH))
-        switch_pay_way(order, PaySettlement.ONLINE)
 
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
+            order_created.send(sender=type(order), order=order)
+            switch_pay_way(order, PaySettlement.ONLINE)
             order_paid.send(sender=type(order), order=order)
 
-        assert _our_tasks(queue) == []
+        assert [call.args[1][0] for call in _our_tasks(queue)] == [order.pk]
 
 
 def _our_tasks(queue):

@@ -177,9 +177,16 @@ locked first and the statement second:
   `refund.failed`, `book_refund_reversal`) and the settled refunds no longer
   pay for all of it, so staff can refund it again for the statement. The
   webhook reads `paid_statements(order)` before booking the reversal (the
-  REFUNDED statements the settled refunds pay for, a refund made for no
-  statement on a line refunded in full included) and rechecks each after it;
-  a statement staff marked for money paid back elsewhere is not among them.
+  statements settled refunds made REFUNDED and still pay for, a refund made
+  for no statement on a line refunded in full included) and rechecks each
+  after it.
+- **`refunded_by`** records what made a statement REFUNDED:
+  `OrderWithdrawalRefundedBy.REFUNDS` when `settle_if_refunded` moved it,
+  `STAFF` when `mark_refunded` did, empty before either (and again once
+  reopened). Only a statement its refunds settled is reopened; staff's word
+  stands even when a refund made later covers the statement too and then
+  fails. Statements refunded before the field existed were filled as staff's
+  word (`0129_withdrawal_refunded_by_backfill`).
 - **`mark_refunded`** is staff recording that the customer was paid back, with
   no check of the refunds: for money that went back outside a refund made for
   the statement, such as a refund made in the provider's dashboard after the

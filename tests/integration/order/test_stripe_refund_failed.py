@@ -19,7 +19,10 @@ from djstripe.models import Event
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
-from order.enum.withdrawal import OrderWithdrawalStatus
+from order.enum.withdrawal import (
+    OrderWithdrawalRefundedBy,
+    OrderWithdrawalStatus,
+)
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models.history import OrderHistory
 from order.payments.payment_ledger import PaymentLedger
@@ -356,12 +359,14 @@ class TestAWithdrawalStatementPaidByIt:
             )
         statement.refresh_from_db()
         assert statement.status == OrderWithdrawalStatus.REFUNDED
+        assert statement.refunded_by == OrderWithdrawalRefundedBy.REFUNDS
         [refund] = stripe_api.created
 
         _deliver(_event(refund.id, 2000, payment_intent=order.payment_id))
 
         statement.refresh_from_db()
         assert statement.status == OrderWithdrawalStatus.ACCEPTED
+        assert statement.refunded_by == ""
 
     def test_paid_by_a_refund_for_no_statement_is_open_again(self, alerts):
         # A refund of the whole line, made for no statement, paid for it.
@@ -394,6 +399,26 @@ class TestAWithdrawalStatementPaidByIt:
 
         statement.refresh_from_db()
         assert statement.status == OrderWithdrawalStatus.REFUNDED
+
+    def test_marked_by_staff_stays_so_when_a_failed_refund_covered_it(
+        self, alerts
+    ):
+        # A refund of the whole line, for no statement, settled after staff
+        # marked the statement refunded, so it covered the statement too.
+        # Its failure takes nothing from what staff confirmed.
+        order = stripe_withdrawal_order(3)
+        item = order.items.get()
+        statement = self._accepted(order, item, 1)
+        WithdrawalService.mark_refunded(statement)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, lines=[(item, 3)])
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 3000, payment_intent=order.payment_id))
+
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+        assert statement.refunded_by == OrderWithdrawalRefundedBy.STAFF
 
     @staticmethod
     def _accepted(order, item, units):

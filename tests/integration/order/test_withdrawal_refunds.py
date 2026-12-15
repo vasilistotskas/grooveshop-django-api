@@ -17,7 +17,10 @@ from django.core.exceptions import ValidationError
 from djmoney.money import Money
 
 from order.enum.status import OrderStatus
-from order.enum.withdrawal import OrderWithdrawalStatus
+from order.enum.withdrawal import (
+    OrderWithdrawalRefundedBy,
+    OrderWithdrawalStatus,
+)
 from order.exceptions import PaymentError
 from order.models import OrderWithdrawal
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
@@ -492,6 +495,7 @@ class TestSettlingAStatement:
 
         withdrawal.refresh_from_db()
         assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
+        assert withdrawal.refunded_by == OrderWithdrawalRefundedBy.STAFF
 
 
 class TestReopeningAStatement:

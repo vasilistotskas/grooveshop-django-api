@@ -12796,6 +12796,9 @@ msgstr "Επιστραφέν ποσό"
 msgid "Refunded Quantity"
 msgstr "Επιστραφείσα ποσότητα"
 
+msgid "Refunded by"
+msgstr "Επιστροφή χρημάτων από"
+
 msgid "Refunded charge"
 msgstr "Επιστραφείσα χρέωση"
 
@@ -14121,6 +14124,9 @@ msgstr "Ολοκληρώθηκε"
 
 msgid "Settled off-platform (e.g. bank transfer)"
 msgstr "Διακανονισμός εκτός πλατφόρμας (π.χ. τραπεζική μεταφορά)"
+
+msgid "Settled refunds"
+msgstr "Ολοκληρωμένες επιστροφές χρημάτων"
 
 msgid "Settlement"
 msgstr "Διακανονισμός"
@@ -18195,6 +18201,9 @@ msgstr "Ό,τι αφαιρούν οι ενεργές προσφορές και �
 
 msgid "What made the delivery free: ``threshold`` (the carrier's free-shipping threshold) or ``promotion`` (a free-shipping promotion). Null when it is charged, or simply costs nothing."
 msgstr "Τι έκανε την παράδοση δωρεάν: ``threshold`` (το όριο δωρεάν αποστολής του μεταφορέα) ή ``promotion`` (προσφορά δωρεάν αποστολής). Null όταν χρεώνεται ή όταν απλώς δεν κοστίζει τίποτα."
+
+msgid "What made the statement refunded: its settled refunds, or staff confirming money paid back elsewhere. Empty until then."
+msgstr "Τι έκανε τη δήλωση «Επιστράφηκαν τα χρήματα»: οι ολοκληρωμένες επιστροφές χρημάτων της ή το προσωπικό, που επιβεβαίωσε ότι τα χρήματα επιστράφηκαν αλλού. Κενό μέχρι τότε."
 
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "Όσο κοστίζει ένα τεμάχιο στο κατάστημα, χωρίς ΦΠΑ. Αντιγράφεται σε κάθε γραμμή παραγγελίας όταν πουλιέται, οπότε μια μεταγενέστερη αλλαγή δεν αλλάζει ποτέ μια περασμένη πώληση. Κενό σημαίνει άγνωστο: η αναφορά κέρδους καταγράφει τέτοιες πωλήσεις ως πωλήσεις χωρίς κόστος, δεν τις μετράει ποτέ ως δωρεάν."

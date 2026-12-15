@@ -135,6 +135,7 @@ class OrderWithdrawalAdmin(BaseModelAdmin):
         "reason",
         "submitted_at",
         "status",
+        "refunded_by",
         "staff_note",
     )
     readonly_fields = fields

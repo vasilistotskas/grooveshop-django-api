@@ -20,7 +20,10 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
 from core.models import TimeStampMixinModel, UUIDModel
-from order.enum.withdrawal import OrderWithdrawalStatus
+from order.enum.withdrawal import (
+    OrderWithdrawalRefundedBy,
+    OrderWithdrawalStatus,
+)
 
 #: The period art. 9 of Directive 2011/83/EU gives, which a store can
 #: lengthen with ``RETURN_WINDOW_DAYS`` and never shorten. Lives with the
@@ -65,6 +68,19 @@ class OrderWithdrawal(TimeStampMixinModel, UUIDModel):
         max_length=20,
         choices=OrderWithdrawalStatus.choices,
         default=OrderWithdrawalStatus.SUBMITTED,
+    )
+    refunded_by = models.CharField(
+        _("Refunded by"),
+        max_length=10,
+        choices=OrderWithdrawalRefundedBy.choices,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+        help_text=_(
+            "What made the statement refunded: its settled refunds, or "
+            "staff confirming money paid back elsewhere. Empty until then."
+        ),
     )
     staff_note = models.TextField(
         _("Staff note"),

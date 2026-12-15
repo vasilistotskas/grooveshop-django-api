@@ -31,7 +31,10 @@ from django_stubs_ext import StrOrPromise
 from core.utils.email import is_same_mailbox
 from order.checkout.discounts import discounted_line_gross
 from order.enum.status import OrderStatus, PaymentStatus
-from order.enum.withdrawal import OrderWithdrawalStatus
+from order.enum.withdrawal import (
+    OrderWithdrawalRefundedBy,
+    OrderWithdrawalStatus,
+)
 from order.models import (
     Order,
     OrderHistory,
@@ -399,8 +402,13 @@ class WithdrawalService:
         money. For money that went back outside a refund made for the
         statement (a refund in the payment provider's dashboard, which no
         code can tie to a statement): a refund made for it marks it by
-        itself once it settles (:meth:`settle_if_refunded`)."""
-        cls._move(withdrawal, OrderWithdrawalStatus.REFUNDED)
+        itself once it settles (:meth:`settle_if_refunded`). Recorded as
+        staff's word, so a failed refund never reopens it."""
+        cls._move(
+            withdrawal,
+            OrderWithdrawalStatus.REFUNDED,
+            refunded_by=OrderWithdrawalRefundedBy.STAFF,
+        )
 
     @classmethod
     @transaction.atomic
@@ -414,20 +422,28 @@ class WithdrawalService:
             locked
         ):
             return False
-        cls._write(locked, OrderWithdrawalStatus.REFUNDED)
+        cls._write(
+            locked,
+            OrderWithdrawalStatus.REFUNDED,
+            refunded_by=OrderWithdrawalRefundedBy.REFUNDS,
+        )
         withdrawal.status = locked.status
+        withdrawal.refunded_by = locked.refunded_by
         return True
 
     @classmethod
     def paid_statements(cls, order: Order) -> list[OrderWithdrawal]:
-        """The REFUNDED statements of *order* the settled refunds pay for
-        now (:meth:`_covered`). Read before a refund is reversed, they are
-        the statements the reversal can leave unpaid; one staff marked for
-        money paid back elsewhere is not among them, and stays as it is."""
+        """The statements of *order* that settled refunds made REFUNDED and
+        still pay for (:meth:`_covered`). Read before a refund is reversed,
+        they are the statements the reversal can leave unpaid. One staff
+        marked refunded is never among them, even when a refund now covers
+        it too: staff confirmed that money went back elsewhere."""
         return [
             statement
             for statement in OrderWithdrawal.objects.filter(
-                order=order, status=OrderWithdrawalStatus.REFUNDED
+                order=order,
+                status=OrderWithdrawalStatus.REFUNDED,
+                refunded_by=OrderWithdrawalRefundedBy.REFUNDS,
             ).order_by("pk")
             if cls._covered(statement)
         ]
@@ -439,14 +455,18 @@ class WithdrawalService:
         for it (made for it, or for no statement on a line it refunded in
         full) was reported failed after it settled and the settled refunds
         no longer pay for all of it, so staff can make the refund again for
-        it. Returns whether it moved."""
+        it. Only a statement settled refunds made REFUNDED moves; one staff
+        marked stays. Returns whether it moved."""
         _order, locked = cls._lock(withdrawal)
-        if locked.status != OrderWithdrawalStatus.REFUNDED or cls._covered(
-            locked
+        if (
+            locked.status != OrderWithdrawalStatus.REFUNDED
+            or locked.refunded_by != OrderWithdrawalRefundedBy.REFUNDS
+            or cls._covered(locked)
         ):
             return False
-        cls._write(locked, OrderWithdrawalStatus.ACCEPTED)
+        cls._write(locked, OrderWithdrawalStatus.ACCEPTED, refunded_by="")
         withdrawal.status = locked.status
+        withdrawal.refunded_by = locked.refunded_by
         return True
 
     @classmethod
@@ -546,10 +566,17 @@ class WithdrawalService:
 
     @staticmethod
     def _write(
-        statement: OrderWithdrawal, status: str, *, note: str | None = None
+        statement: OrderWithdrawal,
+        status: str,
+        *,
+        note: str | None = None,
+        refunded_by: str | None = None,
     ) -> None:
         statement.status = status
         update_fields = ["status", "updated_at"]
+        if refunded_by is not None:
+            statement.refunded_by = refunded_by
+            update_fields.append("refunded_by")
         if note is not None:
             statement.staff_note = note
             update_fields.append("staff_note")
@@ -568,6 +595,7 @@ class WithdrawalService:
         status: str,
         *,
         note: str | None = None,
+        refunded_by: str | None = None,
     ) -> None:
         # The order first, as a submit and an erasure do: rejecting gives
         # units back.
@@ -600,9 +628,10 @@ class WithdrawalService:
                     "statement, so it cannot be rejected."
                 )
             )
-        cls._write(locked, status, note=note)
+        cls._write(locked, status, note=note, refunded_by=refunded_by)
         withdrawal.status = locked.status
         withdrawal.staff_note = locked.staff_note
+        withdrawal.refunded_by = locked.refunded_by
 
     @staticmethod
     def _has_refund(statement: OrderWithdrawal) -> bool:

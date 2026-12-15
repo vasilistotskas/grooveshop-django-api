@@ -12788,6 +12788,9 @@ msgstr "Refunded Amount"
 msgid "Refunded Quantity"
 msgstr "Refunded Quantity"
 
+msgid "Refunded by"
+msgstr "Refunded by"
+
 msgid "Refunded charge"
 msgstr "Refunded charge"
 
@@ -14114,6 +14117,9 @@ msgstr "Settled"
 
 msgid "Settled off-platform (e.g. bank transfer)"
 msgstr "Settled off-platform (e.g. bank transfer)"
+
+msgid "Settled refunds"
+msgstr "Settled refunds"
 
 msgid "Settlement"
 msgstr "Settlement"
@@ -18192,6 +18198,9 @@ msgstr "What live promotions and the applied coupon take off."
 
 msgid "What made the delivery free: ``threshold`` (the carrier's free-shipping threshold) or ``promotion`` (a free-shipping promotion). Null when it is charged, or simply costs nothing."
 msgstr "What made the delivery free: ``threshold`` (the carrier's free-shipping threshold) or ``promotion`` (a free-shipping promotion). Null when it is charged, or simply costs nothing."
+
+msgid "What made the statement refunded: its settled refunds, or staff confirming money paid back elsewhere. Empty until then."
+msgstr "What made the statement refunded: its settled refunds, or staff confirming money paid back elsewhere. Empty until then."
 
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."

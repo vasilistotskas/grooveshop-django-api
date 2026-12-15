@@ -137,10 +137,10 @@ class TestGetSettingByKeyPublicAccess:
             assert response.json()["name"] == key
 
     def test_non_whitelisted_key_returns_404_anonymous(self):
-        """DEEPL_AUTH_KEY (or any unlisted key) must be blocked."""
+        """SECRET_KEY (or any unlisted key) must be blocked."""
         client = _anon_client()
         url = reverse("api-settings-get")
-        response = client.get(url, {"key": "DEEPL_AUTH_KEY"})
+        response = client.get(url, {"key": "SECRET_KEY"})
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
     def test_missing_key_param_returns_400(self):

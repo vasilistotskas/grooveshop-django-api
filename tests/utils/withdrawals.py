@@ -13,7 +13,8 @@ from djmoney.money import Money
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.factories.item import OrderItemFactory
-from order.models import Order, OrderHistory
+from order.models import Order, OrderHistory, OrderWithdrawal
+from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.orders import courier_cash_order
@@ -96,3 +97,24 @@ def a_plain_wednesday(monkeypatch):
     holiday, so a deadline counted from it moves only for a weekend."""
     moment = timezone.make_aware(datetime(2026, 11, 18, 12, 0))
     monkeypatch.setattr(timezone, "now", lambda: moment)
+
+
+def accepted_statement(order: Order, *lines: tuple) -> OrderWithdrawal:
+    """An accepted withdrawal statement of *order* for each
+    ``(order line, units)`` of *lines*."""
+    withdrawal = WithdrawalService.submit(
+        order,
+        key=uuid4(),
+        full_name="Maria Papadopoulou",
+        lines=[(item.pk, units) for item, units in lines],
+    )
+    WithdrawalService.accept(withdrawal)
+    return withdrawal
+
+
+def delivered_to_the_customer(order: Order) -> Order:
+    """*order* as it is once its goods are delivered, the status in which
+    staff handle a return (``RETURN_HANDLING_STATUSES``)."""
+    Order.objects.filter(pk=order.pk).update(status=OrderStatus.DELIVERED)
+    order.refresh_from_db()
+    return order

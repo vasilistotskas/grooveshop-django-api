@@ -65,8 +65,10 @@ class RefundWithdrawalForm(ReturnOrderForm):
         # The dialog is opened on the statement; the form is the order's.
         self._statement = OrderWithdrawal.objects.get(pk=object_id)
         super().__init__(request, self._statement.order_id, *args, **kwargs)
+        # A statement is refunded by its lines, once: no goodwill amount, and
+        # the retry of an earlier refund is the order's own dialog.
         del self.fields["amount"]
-        del self.fields["retry_pending"]
+        self.fields.pop("retry_pending", None)
         self.pending = None
         for item in self.items:
             line = self.fields[self.field_name(item)]

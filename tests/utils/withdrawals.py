@@ -76,8 +76,7 @@ def stripe_withdrawal_order(*quantities: int, charges: int = 1) -> Order:
             amount=total / charges,
             provider_reference=f"{reference}_{index}",
         )
-    order.refresh_from_db()
-    return order
+    return Order.objects.get(pk=order.pk)
 
 
 def delivered(order: Order, days_ago: int, at: time = time(12, 0)) -> None:

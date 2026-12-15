@@ -56,6 +56,15 @@ DB_TCP_KEEPALIVES_IDLE = int(getenv("DB_TCP_KEEPALIVES_IDLE", "30"))
 DB_TCP_KEEPALIVES_INTERVAL = int(getenv("DB_TCP_KEEPALIVES_INTERVAL", "10"))
 DB_TCP_KEEPALIVES_COUNT = int(getenv("DB_TCP_KEEPALIVES_COUNT", "3"))
 
+# How long one statement of ``migrate`` waits for a lock before it fails
+# (``core.db.migrate_command``). While an ``ALTER TABLE`` waits for the pods
+# still serving to end a transaction on its table, every later query on that
+# table queues behind it, so this bounds how long a deploy can hold a store's
+# requests. ``statement_timeout`` below is the only bound without it.
+DB_MIGRATION_LOCK_TIMEOUT_MS = int(
+    getenv("DB_MIGRATION_LOCK_TIMEOUT_MS", "3000")
+)
+
 _db_options: dict = {
     "connect_timeout": 5,
     "options": (

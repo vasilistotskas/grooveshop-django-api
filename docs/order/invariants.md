@@ -66,6 +66,12 @@ These invariants need more than a table row. Each ends with its anchor.
   The pool bounds the connections of a process, and Django refuses a pool
   beside a non-zero `CONN_MAX_AGE`
   - Anchor: commit `8041546ce` (2026-04-06)
+- After a database restart the pool finds the server again within about two
+  seconds, with or without traffic. `DB_POOL_RECONNECT_TIMEOUT` caps its
+  doubling wait between attempts, and `reconnect_failed` starts the next
+  series when one ends. With the pool's defaults the attempts drift minutes
+  apart during an outage, and requests fail after the server is back
+  - Anchor: `tests/integration/core/db/test_pool_reconnect.py`
 - `ShippingService.dispatch_create_shipment_task` wraps the carrier dispatch
   in `transaction.on_commit`. Queued inside the order-creation transaction,
   the task would look the order up on another connection before the commit,

@@ -3,6 +3,7 @@
 from os import getenv
 
 from django.core.exceptions import ImproperlyConfigured
+from psycopg_pool import ConnectionPool
 
 from settings.env import PRODUCTION_PROFILE, SYSTEM_ENV
 
@@ -16,6 +17,14 @@ DB_POOL_ENABLED = getenv("DB_POOL_ENABLED", "True") == "True"
 DB_POOL_MIN_SIZE = int(getenv("DB_POOL_MIN_SIZE", "2"))
 DB_POOL_MAX_SIZE = int(getenv("DB_POOL_MAX_SIZE", "8"))
 DB_POOL_TIMEOUT = float(getenv("DB_POOL_TIMEOUT", "10"))
+# How long one series of reconnection attempts lasts after the database went
+# away. The pool doubles the wait between two attempts (1 s, 2 s, 4 s, ...)
+# until the series ends, so this caps the wait: 5 s means 2 s at most. With
+# the pool's own 300 s a database that was away for 35 s went unnoticed for
+# another 25 s, while requests failed. When a series ends the pool stops
+# trying until a new request asks, which leaves the requests already waiting
+# with no attempt, so ``reconnect_failed`` below starts the next one.
+DB_POOL_RECONNECT_TIMEOUT = float(getenv("DB_POOL_RECONNECT_TIMEOUT", "5"))
 
 # How fast the SERVER finds out that a client is gone without having closed
 # its socket (a worker's node lost, a network partition): TCP keepalives on
@@ -54,6 +63,8 @@ if DB_POOL_ENABLED:
         "min_size": DB_POOL_MIN_SIZE,
         "max_size": DB_POOL_MAX_SIZE,
         "timeout": DB_POOL_TIMEOUT,
+        "reconnect_timeout": DB_POOL_RECONNECT_TIMEOUT,
+        "reconnect_failed": ConnectionPool.check,
     }
 
 DB_PASSWORD = getenv("DB_PASSWORD", "postgres")

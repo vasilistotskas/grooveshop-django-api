@@ -7794,6 +7794,9 @@ msgstr "Πώς εισπράχθηκαν τα χρήματα (αριθμός τρ
 msgid "How the money changes hands. This is the authoritative discriminator for the shipping layer: a carrier declares which settlements it can physically perform, and the voucher's payment mode derives from it. Do not re-derive it from the deprecated booleans below."
 msgstr "Ο τρόπος καταβολής των χρημάτων. Αυτό είναι το καθοριστικό κριτήριο διάκρισης για το επίπεδο αποστολών: ένας μεταφορέας δηλώνει ποιους διακανονισμούς μπορεί να εκτελέσει φυσικά, και ο τρόπος πληρωμής του voucher προκύπτει από αυτό. Μην τον εξάγετε ξανά από τα παρωχημένα booleans παρακάτω."
 
+msgid "How the money was to change hands when the order was placed, fixed then. Switching the order to another payment method later does not move it."
+msgstr "Πώς επρόκειτο να εισπραχθούν τα χρήματα όταν καταχωρίστηκε η παραγγελία, όπως ορίστηκε τότε. Η αλλαγή της παραγγελίας σε άλλο τρόπο πληρωμής αργότερα δεν την αλλάζει."
+
 msgid "How the payout was accounted for (the off-system sale, the invoice, the ACS report line), as written by the operator."
 msgstr "Πώς λογιστικοποιήθηκε η απόδοση (η πώληση εκτός συστήματος, το τιμολόγιο, η γραμμή της αναφοράς ACS), όπως τη διατύπωσε ο χειριστής."
 
@@ -14084,6 +14087,9 @@ msgstr "Διακανονισμός εκτός πλατφόρμας (π.χ. τρ�
 
 msgid "Settlement"
 msgstr "Διακανονισμός"
+
+msgid "Settlement when placed"
+msgstr "Διακανονισμός κατά την καταχώριση"
 
 msgid "Seven"
 msgstr "Επτά"

@@ -10,72 +10,23 @@ moves none of them.
 from __future__ import annotations
 
 from datetime import datetime
-from decimal import Decimal
 
 import pytest
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from djmoney.money import Money
 
-from cart.factories import CartFactory, CartItemFactory
-from country.factories import CountryFactory
 from devtools.demo_orders import FixtureLine, FixtureOrder, create_orders
-from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
 from order.models import Order
 from order.models.order import WITHDRAWAL_PERIOD_CHECK_CONSTRAINT
 from pay_way.enum.settlement import PaySettlement
-from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
-from tests.utils.checkout import priced
-from tests.utils.legal import checkout_acceptance
-from tests.utils.shipping import enable_rate
+from tests.utils.orders import checkout_order
 from tests.utils.store_settings import set_store_setting_int
 
 pytestmark = pytest.mark.django_db
-
-
-def _checkout_order() -> Order:
-    country = CountryFactory()
-    enable_rate(country)
-    cart = CartFactory(is_guest=True)
-    cart.items.all().delete()
-    CartItemFactory(
-        cart=cart,
-        product=ProductFactory(
-            stock=10,
-            price=Money(Decimal("10.00"), "EUR"),
-            discount_percent=Decimal(0),
-            active=True,
-        ),
-        quantity=1,
-    )
-    return CheckoutService.create_order_from_cart(
-        **priced(
-            legal_acceptance=checkout_acceptance(),
-            cart=cart,
-            shipping_address={
-                "first_name": "Maria",
-                "last_name": "Papadopoulou",
-                "email": "maria@example.com",
-                "street": "Ermou",
-                "street_number": "1",
-                "city": "Athens",
-                "zipcode": "10563",
-                "country_id": country.alpha_2,
-                "phone": "+306900000000",
-                "shipping_kind": "home_delivery",
-            },
-            pay_way=PayWayFactory(
-                settlement=PaySettlement.COURIER_CASH,
-                active=True,
-                cost=Money(Decimal(0), "EUR"),
-                free_threshold=Money(Decimal(0), "EUR"),
-            ),
-            user=None,
-        )
-    )
 
 
 def _stored(order: Order) -> int:
@@ -93,13 +44,13 @@ class TestEveryWriterSnapshotsThePeriod:
     ):
         set_store_setting_int("RETURN_WINDOW_DAYS", window)
 
-        order = _checkout_order()
+        order = checkout_order(PaySettlement.COURIER_CASH)
 
         assert _stored(order) == period
 
     def test_a_window_changed_after_checkout_moves_nothing(self):
         set_store_setting_int("RETURN_WINDOW_DAYS", 30)
-        order = _checkout_order()
+        order = checkout_order(PaySettlement.COURIER_CASH)
 
         set_store_setting_int("RETURN_WINDOW_DAYS", 0)
         order.refresh_from_db()

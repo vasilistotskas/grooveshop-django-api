@@ -13,9 +13,9 @@ Why every CAPI dispatch is async:
 Idempotency: each task is keyed by ``event_id``. If a row in
 ``MetaCapiEventLog`` with that id is already ``SENT`` we short-circuit:
 the repeat is logged and returns without touching the row or calling
-Meta. This makes payment-webhook redeliveries safe. An offline pay-way
-Purchase is sent at ``order_created`` only: the ``order_paid`` receiver
-ignores those orders (``PayWay.is_offline_settlement``). The check and the
+Meta. This makes payment-webhook redeliveries safe. The Purchase of an
+order placed offline is sent at ``order_created`` only: the ``order_paid``
+receiver ignores those orders (``Order.placed_offline``). The check and the
 send run under an advisory lock on the event, so two copies at the same
 moment send once.
 

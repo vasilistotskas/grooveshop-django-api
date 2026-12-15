@@ -1,8 +1,8 @@
 """Purchase-at-creation policy for EVERY ``PaySettlement`` value.
 
 Covers ``src/meta_capi/signals.py``: ``_on_order_created`` schedules Purchase
-immediately for any settlement other than ``ONLINE`` (the provider webhook
-covers online payments), and ``_on_order_refunded`` forwards the amount.
+immediately for an order placed under any settlement other than ``ONLINE``
+(the provider webhook covers online payments), and ``_on_order_refunded`` forwards the amount.
 The existing ``test_signals.py`` pins COURIER_CASH, ONLINE and a missing
 pay-way; this module pins the remaining members and guards the enum.
 """
@@ -21,8 +21,9 @@ from meta_capi.signals import (
     _on_order_paid,
     _on_order_refunded,
 )
+from order.factories.order import OrderFactory
 from pay_way.enum.settlement import PaySettlement
-from pay_way.models import PayWay
+from tests.utils.orders import pay_way_for
 
 _EXPECT_PURCHASE_AT_CREATION = {
     PaySettlement.ONLINE: False,
@@ -30,6 +31,9 @@ _EXPECT_PURCHASE_AT_CREATION = {
     PaySettlement.CARRIER_TERMINAL: True,
     PaySettlement.OFFLINE_TRANSFER: True,
 }
+
+
+pytestmark = pytest.mark.django_db
 
 
 def test_policy_table_covers_every_settlement():
@@ -45,7 +49,7 @@ def test_policy_table_covers_every_settlement():
 def test_order_created_schedules_purchase_per_settlement(
     settlement, expect_purchase
 ):
-    order = SimpleNamespace(id=41, pay_way=PayWay(settlement=settlement))
+    order = OrderFactory(num_order_items=0, pay_way=pay_way_for(settlement))
 
     with (
         mock.patch("meta_capi.signals.schedule_purchase") as purchase,
@@ -53,9 +57,9 @@ def test_order_created_schedules_purchase_per_settlement(
     ):
         _on_order_created(sender=None, order=order)
 
-    ic.assert_called_once_with(41)
+    ic.assert_called_once_with(order.id)
     if expect_purchase:
-        purchase.assert_called_once_with(41)
+        purchase.assert_called_once_with(order.id)
     else:
         purchase.assert_not_called()
 
@@ -68,7 +72,7 @@ def test_order_created_schedules_purchase_per_settlement(
 def test_order_paid_schedules_purchase_only_for_online_settlement(
     settlement, expect_purchase_at_creation
 ):
-    order = SimpleNamespace(id=42, pay_way=PayWay(settlement=settlement))
+    order = OrderFactory(num_order_items=0, pay_way=pay_way_for(settlement))
 
     with mock.patch("meta_capi.signals.schedule_purchase") as purchase:
         _on_order_paid(sender=None, order=order)
@@ -76,7 +80,7 @@ def test_order_paid_schedules_purchase_only_for_online_settlement(
     if expect_purchase_at_creation:
         purchase.assert_not_called()
     else:
-        purchase.assert_called_once_with(42)
+        purchase.assert_called_once_with(order.id)
 
 
 def test_order_refunded_schedules_refund_with_its_ledger_row_and_amount():

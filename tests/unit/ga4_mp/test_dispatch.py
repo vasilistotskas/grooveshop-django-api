@@ -26,7 +26,6 @@ from ga4_mp.models import Ga4MpEventLog, Ga4MpSkipReason
 from ga4_mp.tasks import dispatch_purchase_event
 from order.signals import order_created, order_paid
 from pay_way.enum.settlement import PaySettlement
-from pay_way.factories import PayWayFactory
 from tests.unit.ga4_mp.conftest import (
     API_SECRET,
     MEASUREMENT_ID,
@@ -37,6 +36,7 @@ from tests.unit.ga4_mp.conftest import (
 )
 from tests.utils.concurrency import lock_held_elsewhere
 from tests.utils.dispatch import trace_attempt
+from tests.utils.orders import pay_way_for, switch_pay_way
 from tests.utils.staff import store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -151,9 +151,7 @@ class TestOneSendPerOrder:
     def test_order_paid_queues_one_task_with_the_moment_it_was_paid(
         self, ga4_store
     ):
-        order = ga4_order()
-        order.pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)
-        order.save(update_fields=["pay_way"])
+        order = ga4_order(pay_way=pay_way_for(PaySettlement.ONLINE))
 
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             before = micros_ago(seconds=0)
@@ -161,56 +159,74 @@ class TestOneSendPerOrder:
             after = micros_ago(seconds=0)
 
         # ``google_ads_dm`` queues its own task on the same signal.
-        ours = [
-            call
-            for call in queue.call_args_list
-            if call.args[0] is dispatch_purchase_event
-        ]
+        ours = _our_tasks(queue)
         assert len(ours) == 1
         args = ours[0].args[1]
         assert args[0] == order.pk
         assert before <= args[1] <= after
         assert ours[0].kwargs == {}
 
-    def test_an_order_paid_offline_ignores_order_paid(self, ga4_store):
-        order = ga4_order()
-        order.pay_way = PayWayFactory(settlement=PaySettlement.COURIER_CASH)
-        order.save(update_fields=["pay_way"])
+    def test_an_order_placed_offline_ignores_order_paid(self, ga4_store):
+        order = ga4_order(pay_way=pay_way_for(PaySettlement.COURIER_CASH))
 
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             order_paid.send(sender=type(order), order=order)
 
-        queue.assert_not_called()
+        assert _our_tasks(queue) == []
 
-    def test_an_order_paid_offline_is_sent_when_it_is_placed(self, ga4_store):
-        order = ga4_order()
-        order.pay_way = PayWayFactory(settlement=PaySettlement.COURIER_CASH)
-        order.save(update_fields=["pay_way"])
+    def test_an_order_placed_offline_is_sent_when_it_is_placed(self, ga4_store):
+        order = ga4_order(pay_way=pay_way_for(PaySettlement.COURIER_CASH))
 
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             order_created.send(sender=type(order), order=order)
 
-        # ``google_ads_dm`` queues its own task on the same signal.
-        ours = [
-            call
-            for call in queue.call_args_list
-            if call.args[0] is dispatch_purchase_event
-        ]
-        assert [call.args[1][0] for call in ours] == [order.pk]
+        assert [call.args[1][0] for call in _our_tasks(queue)] == [order.pk]
 
-    def test_an_order_paid_online_waits_for_its_payment(self, ga4_store):
-        order = ga4_order()
-        order.pay_way = PayWayFactory(settlement=PaySettlement.ONLINE)
-        order.save(update_fields=["pay_way"])
+    def test_an_order_placed_online_waits_for_its_payment(self, ga4_store):
+        order = ga4_order(pay_way=pay_way_for(PaySettlement.ONLINE))
 
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             order_created.send(sender=type(order), order=order)
 
-        assert not [
-            call
-            for call in queue.call_args_list
-            if call.args[0] is dispatch_purchase_event
-        ]
+        assert _our_tasks(queue) == []
+
+    def test_an_order_switched_to_an_offline_pay_way_is_sent_when_paid(
+        self, ga4_store
+    ):
+        """Placed online, moved by staff to bank transfer, then confirmed
+        paid: neither event reported it before the order kept how it was
+        placed."""
+        order = ga4_order(pay_way=pay_way_for(PaySettlement.ONLINE))
+        switch_pay_way(order, PaySettlement.OFFLINE_TRANSFER)
+
+        with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
+            order_created.send(sender=type(order), order=order)
+            order_paid.send(sender=type(order), order=order)
+
+        assert [call.args[1][0] for call in _our_tasks(queue)] == [order.pk]
+
+    def test_an_order_switched_to_an_online_pay_way_is_not_sent_when_paid(
+        self, ga4_store
+    ):
+        """Placed offline, it was reported when placed; moving it to an
+        online pay way does not report it a second time."""
+        order = ga4_order(pay_way=pay_way_for(PaySettlement.COURIER_CASH))
+        switch_pay_way(order, PaySettlement.ONLINE)
+
+        with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
+            order_paid.send(sender=type(order), order=order)
+
+        assert _our_tasks(queue) == []
+
+
+def _our_tasks(queue):
+    """The calls that queue this app's task: ``google_ads_dm`` queues its own
+    on the same signals."""
+    return [
+        call
+        for call in queue.call_args_list
+        if call.args[0] is dispatch_purchase_event
+    ]
 
 
 class TestRetry:

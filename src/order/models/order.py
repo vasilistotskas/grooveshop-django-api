@@ -638,12 +638,34 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         ),
     )
 
+    # How the order was to be paid when it was placed (the pay way's
+    # ``settlement`` then), frozen with the other placement terms. Staff can
+    # re-point ``pay_way`` later (an unpaid online order switched to bank
+    # transfer); the ad platforms were promised the purchase at the moment
+    # that fits how the order was placed, so they read this, not the pay way
+    # of the day (``placed_offline``). ``ONLINE`` is also what an order with
+    # no pay way gets, and what the release still serving writes.
+    placed_settlement = models.CharField(
+        _("Settlement when placed"),
+        max_length=32,
+        choices=PaySettlement.choices,
+        default=PaySettlement.ONLINE,
+        db_default=PaySettlement.ONLINE,
+        editable=False,
+        help_text=_(
+            "How the money was to change hands when the order was placed, "
+            "fixed then. Switching the order to another payment method "
+            "later does not move it."
+        ),
+    )
+
     objects: OrderManager = OrderManager()
 
     def snapshot_placement_terms(self) -> None:
         """Freeze the terms this order is placed under: the withdrawal
         period, ``max(LEGAL_WITHDRAWAL_DAYS, RETURN_WINDOW_DAYS)`` as the
-        store's legal pages state it now.
+        store's legal pages state it now, and the settlement of its pay way
+        (an order with no pay way keeps the field's ``ONLINE``).
 
         ``save`` calls it for a row being inserted; a writer that skips
         ``save`` (``bulk_create``) calls it itself.
@@ -652,6 +674,23 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
             LEGAL_WITHDRAWAL_DAYS,
             int(store_settings.store_setting("RETURN_WINDOW_DAYS")),
         )
+        if self.pay_way_id is not None:
+            self.placed_settlement = self.pay_way.settlement
+
+    @property
+    def placed_offline(self) -> bool:
+        """The order was placed to be settled outside an online checkout
+        payment: cash on delivery, a carrier-collected payment or a bank
+        transfer (every ``PaySettlement`` but ``ONLINE``).
+
+        Decides when the ad platforms hear of its purchase: at
+        ``order_created`` when it is true (the success page reports it then,
+        and ``order_paid`` arrives days later with the courier's remittance
+        or staff's confirmation), at ``order_paid`` when it is not. Read
+        from what the order was placed under, never from its current
+        ``pay_way``.
+        """
+        return PaySettlement(self.placed_settlement) != PaySettlement.ONLINE
 
     @property
     def is_first_order(self) -> bool:

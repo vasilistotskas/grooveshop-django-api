@@ -25,8 +25,9 @@ removes the old shape after no code reads it. The full rule, with the
 automated gate for the mechanical cases — it runs in CI and as PreSync
 step 0. This review covers what it cannot see: `RunPython` data
 changes, column type changes, unique constraints on dirty data, lock
-duration, and whether the code in the same change really stopped using
-what an expand migration takes out of state.
+duration, whether the code in the same change really stopped using
+what an expand migration takes out of state, and whether the release a
+constraint's `contract_of` names really writes only rows that obey it.
 
 ## Review Process
 
@@ -53,7 +54,7 @@ For every entry in `operations = [...]`, assign one of:
 - `AddField` with `null=True` or `db_default=...` — old code ignores the
   column. A plain `default=...` is NOT enough: Django drops it right
   after `ADD COLUMN`, so old INSERTs hit the NOT NULL constraint
-- `AddIndex` / `AddConstraint` on small tables — quick lock, no semantic change
+- `AddIndex` on small tables — quick lock, no semantic change
 - `AlterField` widening a type (e.g. `CharField(50)` → `CharField(100)`)
 - `AlterField` `null=False` → `null=True` (more permissive)
 - `AlterModelOptions`, `AlterModelManagers` — Python-only, no DB change
@@ -70,8 +71,12 @@ For every entry in `operations = [...]`, assign one of:
 - `AddField` NOT NULL without `db_default` on an existing table — old
   INSERTs do not name the column → IntegrityError
 - `RunSQL` that drops, renames or sets NOT NULL without `contract_of`
+- `AddConstraint` / `AddConstraintNotValid` / `AddUniqueConstraintAdaptively`
+  (or `unique=True`, `unique_together`, their `RunSQL` forms) on an existing
+  table without `contract_of` — old code may write a row it forbids, and
+  `NOT VALID` still checks new rows → IntegrityError. With `contract_of`,
+  read the code of the release it names: every write must obey the constraint
 - `AlterField` changing the column type incompatibly (e.g. text → integer)
-- `AlterUniqueTogether` adding a constraint that existing duplicate rows violate
 
 #### Conditional operations
 - `AddIndex` / `AddConstraint` on a hot table (Order, Product, OrderItem,

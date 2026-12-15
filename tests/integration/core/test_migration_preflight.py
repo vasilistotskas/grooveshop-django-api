@@ -10,7 +10,8 @@ correct two-step precedent (``page_config`` 0025/0026).
 
 Synthetic migrations cover the shapes the history does not: a contract
 ``RunSQL`` with and without ``contract_of``, NOT NULL columns with and
-without ``db_default``, ``accepted_downtime``, router scoping.
+without ``db_default``, constraints on tables in use,
+``accepted_downtime``, router scoping.
 
 The command itself runs against the test database twice: fully
 migrated (safe), and with ``blog`` rolled back one migration inside the
@@ -23,6 +24,7 @@ from __future__ import annotations
 from io import StringIO
 
 import pytest
+from django.contrib.postgres.operations import AddConstraintNotValid
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection, migrations, models
@@ -31,6 +33,7 @@ from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.state import ProjectState
 from django.test import TestCase
 
+from core.db.migration_operations import AddUniqueConstraintAdaptively
 from core.db.migration_safety import Finding, classify
 
 MAX_LENGTH = 63
@@ -439,6 +442,214 @@ class TestAddingAndTighteningColumns:
                 "without db_default; the serving release may still write NULL"
             )
         ]
+
+
+CHECK = models.CheckConstraint(
+    condition=models.Q(phone_code__gte=1), name="country_phone_code_gte_1"
+)
+UNIQUE = models.UniqueConstraint(
+    fields=["phone_code"],
+    condition=models.Q(phone_code__gte=1),
+    name="country_phone_code_once",
+)
+SERVED = ("country", "0015_image_flag_servable")
+
+
+def _undeclared(constraint: str) -> str:
+    return (
+        f"adds constraint {constraint} to country_country, which the "
+        "serving release's writes may break; declare contract_of naming a "
+        "migration of the release that already obeys it"
+    )
+
+
+CONSTRAINING = [
+    pytest.param(
+        migrations.AddConstraint("country", CHECK),
+        _undeclared("country_phone_code_gte_1"),
+        id="check",
+    ),
+    pytest.param(
+        AddConstraintNotValid("country", CHECK),
+        _undeclared("country_phone_code_gte_1"),
+        id="check not valid",
+    ),
+    pytest.param(
+        migrations.AddConstraint("country", UNIQUE),
+        _undeclared("country_phone_code_once"),
+        id="unique",
+    ),
+    pytest.param(
+        AddUniqueConstraintAdaptively("Country", UNIQUE),
+        _undeclared("country_phone_code_once"),
+        id="unique built concurrently",
+    ),
+    pytest.param(
+        migrations.AlterUniqueTogether(
+            "country", {("phone_code", "sort_order")}
+        ),
+        _undeclared("unique (phone_code, sort_order)"),
+        id="unique together",
+    ),
+    pytest.param(
+        migrations.AlterField(
+            "country",
+            "phone_code",
+            models.PositiveIntegerField(blank=True, null=True, unique=True),
+        ),
+        _undeclared("unique (phone_code)"),
+        id="unique field",
+    ),
+    pytest.param(
+        migrations.SeparateDatabaseAndState(
+            database_operations=[migrations.AddConstraint("country", CHECK)]
+        ),
+        _undeclared("country_phone_code_gte_1"),
+        id="check, database only",
+    ),
+    *(
+        pytest.param(
+            migrations.RunSQL(sql),
+            (
+                "RunSQL adds a constraint to country_country, which the "
+                "serving release's writes may break; declare contract_of "
+                "naming a migration of the release that already obeys it"
+            ),
+            id=sql,
+        )
+        for sql in (
+            (
+                "ALTER TABLE country_country ADD CONSTRAINT foo "
+                "CHECK (phone_code > 0) NOT VALID"
+            ),
+            'ALTER TABLE ONLY public."country_country" ADD UNIQUE (phone_code)',
+            (
+                "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS foo "
+                "ON country_country (phone_code)"
+            ),
+        )
+    ),
+]
+
+
+class TestAddingConstraints:
+    """A constraint the serving release's writes break is an outage of them
+    for the length of the rollout, ``NOT VALID`` or not (#1109)."""
+
+    @pytest.mark.parametrize(("operation", "reason"), CONSTRAINING)
+    def test_on_a_table_in_use_it_is_blocked(self, operation, reason):
+        migration = _migration("country", "0999_constrain", [operation])
+
+        findings = _classify(*_serving_now(), [migration])
+
+        assert [f.reason for f in findings] == [reason]
+        assert findings[0].blocking
+
+    @pytest.mark.parametrize(("operation", "_reason"), CONSTRAINING)
+    def test_after_the_release_that_obeys_it_it_is_safe(
+        self, operation, _reason
+    ):
+        migration = _migration(
+            "country", "0999_constrain", [operation], contract_of=[SERVED]
+        )
+
+        assert _classify(*_serving_now(), [migration]) == []
+
+    @pytest.mark.parametrize(("operation", "_reason"), CONSTRAINING)
+    def test_in_the_same_deploy_as_that_release_it_is_blocked(
+        self, operation, _reason
+    ):
+        obeying = _migration("country", "0998_obeys", [])
+        migration = _migration(
+            "country",
+            "0999_constrain",
+            [operation],
+            contract_of=[("country", "0998_obeys")],
+        )
+
+        findings = _classify(*_serving_now(), [obeying, migration])
+
+        assert [f.reason for f in findings] == [
+            (
+                "contract_of country.0998_obeys is pending in this same "
+                "deploy; deploy the release that contains it first"
+            )
+        ]
+
+    def test_on_a_table_the_same_deploy_creates_it_is_safe(self):
+        created = _migration(
+            "country",
+            "0999_create",
+            [
+                migrations.CreateModel(
+                    "Brand",
+                    [
+                        ("id", models.BigAutoField(primary_key=True)),
+                        ("code", models.IntegerField()),
+                    ],
+                ),
+                migrations.AddConstraint(
+                    "brand",
+                    models.UniqueConstraint(
+                        fields=["code"], name="brand_code_once"
+                    ),
+                ),
+                migrations.AlterUniqueTogether("brand", {("id", "code")}),
+                migrations.RunSQL(
+                    "CREATE UNIQUE INDEX foo ON country_brand (code)"
+                ),
+            ],
+        )
+
+        assert _classify(*_serving_now(), [created]) == []
+
+    def test_in_a_schema_the_router_keeps_the_app_out_of_it_is_ignored(self):
+        migration = _migration(
+            "country",
+            "0999_constrain",
+            [migrations.AddConstraint("country", CHECK)],
+        )
+
+        findings = _classify(
+            *_serving_now(),
+            [migration],
+            allow=lambda app_label, **hints: app_label != "country",
+        )
+
+        assert findings == []
+
+    def test_what_forbids_nothing_new_needs_no_declaration(self):
+        state, applied = _serving_now()
+        for operation in (
+            migrations.AddConstraint("country", CHECK),
+            migrations.AlterUniqueTogether(
+                "country", {("phone_code", "sort_order")}
+            ),
+            migrations.AlterField(
+                "country", "sort_order", models.IntegerField(unique=True)
+            ),
+        ):
+            operation.state_forwards("country", state)
+        relax = _migration(
+            "country",
+            "0999_relax",
+            [
+                migrations.RemoveConstraint(
+                    "country", "country_phone_code_gte_1"
+                ),
+                migrations.AlterUniqueTogether("country", set()),
+                migrations.AlterField(
+                    "country",
+                    "sort_order",
+                    models.BigIntegerField(unique=True),
+                ),
+                migrations.RunSQL(
+                    "CREATE INDEX foo ON country_country (phone_code)"
+                ),
+            ],
+        )
+
+        assert _classify(state, applied, [relax]) == []
 
 
 class TestRenamesAndDeletes:

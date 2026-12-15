@@ -95,6 +95,34 @@ that index. For a live table:
   `GROUP BY ... HAVING count(*) > 1` query in the migration's docstring
   (`order` `0069_order_payment_id_unique` is the worked example).
 
+## A migration waits 3 seconds for a lock
+
+Almost every schema change (`ADD COLUMN`, `ADD CONSTRAINT`, `SET DEFAULT`)
+asks for an `ACCESS EXCLUSIVE` lock on its table. While it waits for a
+transaction a serving pod has open there, every later query on the table
+queues behind it, reads included, so the wait is an outage of the table. The
+migrate command every `migrate_schemas` run uses
+(`core.db.migrate_command.Command`) therefore sets `lock_timeout` for its
+whole run: `DB_MIGRATION_LOCK_TIMEOUT_MS` (`src/settings/database.py`,
+default 3000). Without it the only bound was the session's 30 s
+`statement_timeout`.
+
+- A statement that cannot get its lock in time fails with `canceling
+  statement due to lock timeout`, and the migration rolls back. The PreSync
+  Job runs the hook again after a pause (its `backoffLimit`), and the next
+  attempt resumes after the last migration that committed. When every
+  attempt fails the sync stops, the old pods keep serving, and Argo CD does
+  not retry the same commit: find what holds the lock (`pg_blocking_pids`,
+  a long report or a dump) and sync again.
+- It bounds row locks too, so a data migration that meets a row a pod holds
+  fails the same way. Write it so that a second run is safe.
+- `CREATE INDEX CONCURRENTLY` and `DROP INDEX CONCURRENTLY` wait for every
+  write open on the table, and PostgreSQL applies the timeout to those waits.
+  They block nobody meanwhile, and a build cut short leaves an INVALID index,
+  so `AddIndexAdaptively` and `AddUniqueConstraintAdaptively` lift it around
+  the concurrent statement. A migration that writes its own `CONCURRENTLY`
+  statement must do the same.
+
 ## The release still serving reads the new schema
 
 The Argo CD PreSync hook (`prepare-helm/templates/job.yaml` in the
@@ -112,7 +140,11 @@ Django ORM names every column in its SELECT and INSERT, so:
   Django sets the default for the backfill and drops it straight after
   `ADD COLUMN`. Only `db_default` stays in the database;
 - **an existing column made NOT NULL without `db_default`** breaks old
-  writes that still send NULL.
+  writes that still send NULL;
+- **a constraint added to an existing table** (a CHECK, a unique or an
+  exclusion constraint, `unique=True`, `unique_together`) breaks any old
+  write it forbids. `NOT VALID` does not help: PostgreSQL skips only the
+  rows already there and checks every new one.
 
 An added nullable column, or one with `db_default`, is safe: the old code
 never names it.
@@ -150,6 +182,15 @@ ships in two releases:
 `page_config` 0025/0026 is the worked precedent (0026 predates
 `contract_of`).
 
+**A constraint is a contract too.** Release N writes only rows that obey it;
+release N+1 repairs the rows the pods before N wrote during N's rollout, in a
+data migration of its own, and then adds the constraint in a migration that
+declares `contract_of` a migration of N. Where N shipped no migration of its
+own for it, or the serving code obeys the constraint already (a CHECK
+replaced by a wider one), name the newest migration that release applied: the
+declaration says "the release that applied this one never writes a row the
+constraint forbids", which no tool can check, so check it in review.
+
 ### Enforcement: `migration_preflight`
 
 `manage.py migration_preflight` (`src/core/db/migration_safety.py`) checks
@@ -158,7 +199,8 @@ row — against the migrations already applied to it. `makemigrations
 --check` keeps each release's models equal to its migration state, so
 that applied state IS the serving release's model state. A pending
 operation blocks when its database effect removes, renames or tightens a
-(table, column) that exists there. It runs:
+(table, column) that exists there, or adds a constraint to such a table. It
+runs:
 
 - **in CI** (the `Migration Check` job): the database is migrated at the
   base commit, then the head's preflight judges the pending migrations,
@@ -178,9 +220,13 @@ What it decides:
 - `SeparateDatabaseAndState` is judged by its `database_operations`;
 - operations the router keeps out of a schema are ignored there (a
   TENANT_APPS drop never blocks `public`);
-- `RunSQL` that drops, renames or sets NOT NULL needs `contract_of`, and
-  every migration it names must have been applied by an EARLIER deploy. A
-  table or column it drops or renames must also be out of the applied state:
+- a constraint on a table that exists needs `contract_of`: `AddConstraint`,
+  `AddConstraintNotValid`, `AddUniqueConstraintAdaptively`, a new
+  `unique_together` set, an `AlterField` to `unique=True`, and `RunSQL`
+  with `ADD CONSTRAINT` (or an unnamed one) or `CREATE UNIQUE INDEX`;
+- `RunSQL` that drops, renames or sets NOT NULL needs `contract_of` as well.
+  Every migration a `contract_of` names must have been applied by an EARLIER
+  deploy. A table or column it drops or renames must also be out of the applied state:
   an expand that dual-writes the old column keeps it in the state, so its
   contract is one release further away (`shipping` 0025, 0027);
 - `RunPython` and column type changes are not classified: review them.

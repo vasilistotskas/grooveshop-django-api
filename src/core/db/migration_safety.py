@@ -15,16 +15,22 @@ or tightens a (table, column) that exists in that applied state:
   code may still write NULL;
 * a NOT NULL column without ``db_default`` is added to a table that
   exists — Django drops the migration's default right after ``ADD
-  COLUMN``, and the old INSERTs do not name the column.
+  COLUMN``, and the old INSERTs do not name the column;
+* a constraint (CHECK, unique, exclusion) is added to a table that exists —
+  the old code may write rows that break it, and ``NOT VALID`` spares only
+  the rows already there. No state says what the old code writes, so the
+  migration does: ``contract_of`` names a migration of the release that
+  already obeys the constraint, and an earlier deploy must have applied it.
 
 Operations on tables the applied state does not have are always safe, so
 a fresh schema (``tenant_create``, CI, the test database) passes by
 construction. ``SeparateDatabaseAndState`` is judged by its
 ``database_operations`` only. ``RunSQL`` is opaque: SQL that drops,
-renames or sets NOT NULL is allowed only in a migration that declares
-``contract_of``, and only once every migration it names was applied by an
-earlier deploy; a table or column it drops or renames must also be out of
-the applied state, whatever it declares. ``RunPython`` is not classified.
+renames, sets NOT NULL or constrains a table that exists is allowed only in
+a migration that declares ``contract_of``, and only once every migration it
+names was applied by an earlier deploy; a table or column it drops or
+renames must also be out of the applied state, whatever it declares.
+``RunPython`` is not classified.
 
 ``accepted_downtime = "<reason>"`` on a migration reports its findings
 without blocking. See ``docs/migrations.md``.
@@ -44,6 +50,9 @@ from django.db.migrations.operations.base import Operation
 from django.db.migrations.operations.fields import FieldOperation
 from django.db.migrations.state import ModelState, ProjectState
 from django.db.models.fields import NOT_PROVIDED
+from django.db.models.options import normalize_together
+
+from core.db.migration_operations import AddUniqueConstraintAdaptively
 
 type Allow = Callable[..., bool]
 """``allow(app_label, model_name=None, **hints)`` — the router's verdict
@@ -63,6 +72,12 @@ _SCHEMA_OPERATIONS = (
     operations.DeleteModel,
     operations.RenameModel,
     operations.AlterModelTable,
+)
+
+# PostgreSQL's ``AddConstraintNotValid`` is an ``AddConstraint``.
+_CONSTRAINT_OPERATIONS = (
+    operations.AddConstraint,
+    AddUniqueConstraintAdaptively,
 )
 
 _DESTRUCTIVE_SQL = re.compile(
@@ -94,6 +109,16 @@ _DROP_COLUMN = re.compile(
 _RENAME = re.compile(
     r"\bRENAME\s+(?!CONSTRAINT\b)(?:(?P<table>TO\b)"
     rf"|(?:COLUMN\s+)?(?P<column>{_IDENTIFIER})\s+TO\b)",
+    re.IGNORECASE,
+)
+_ADD_CONSTRAINT = re.compile(
+    r"\bADD\s+(?:CONSTRAINT|CHECK|UNIQUE|EXCLUDE|PRIMARY\s+KEY"
+    r"|FOREIGN\s+KEY)\b",
+    re.IGNORECASE,
+)
+_CREATE_UNIQUE_INDEX = re.compile(
+    r"\bCREATE\s+UNIQUE\s+INDEX\b[^;]*?\bON\s+(?:ONLY\s+)?"
+    rf"{_TABLE_REF}",
     re.IGNORECASE,
 )
 
@@ -284,6 +309,89 @@ def _schema_operation(
     return reasons
 
 
+def _contract_reasons(
+    migration: Migration, walk: _Walk, *, undeclared: list[str]
+) -> list[str]:
+    """Why ``migration`` may not finish what an earlier release started:
+    ``undeclared`` when it names no migration of that release, else each
+    migration it names that no earlier deploy applied."""
+    contract_of: Sequence[MigrationKey] = getattr(migration, "contract_of", ())
+    if not contract_of:
+        return undeclared
+    reasons = []
+    for app, name in contract_of:
+        target = (app, name)
+        if target in walk.pending:
+            reasons.append(
+                f"contract_of {app}.{name} is pending in this "
+                "same deploy; deploy the release that contains it first"
+            )
+        elif target not in walk.applied:
+            reasons.append(
+                f"contract_of {app}.{name} is not an applied "
+                "migration of this schema"
+            )
+    return reasons
+
+
+def _new_constraints(
+    operation: Operation, app_label: str, state: ProjectState, walk: _Walk
+) -> list[str]:
+    """The constraints ``operation`` adds to a table the serving release
+    writes. ``state`` is the state before the operation."""
+    if isinstance(operation, _CONSTRAINT_OPERATIONS):
+        model_name = operation.model_name.lower()
+        added = [operation.constraint.name]
+    elif isinstance(operation, operations.AlterUniqueTogether):
+        model_name = operation.name_lower
+        held = state.models[app_label, model_name].options.get(
+            "unique_together", ()
+        )
+        added = [
+            f"unique ({', '.join(fields)})"
+            for fields in sorted(
+                (operation.option_value or set())
+                - set(normalize_together(held))
+            )
+        ]
+    elif isinstance(operation, operations.AlterField):
+        model_name = operation.model_name_lower
+        held = state.models[app_label, model_name].fields[operation.name]
+        added = (
+            [f"unique ({operation.name})"]
+            if operation.field.unique and not held.unique
+            else []
+        )
+    else:
+        return []
+    if not walk.allow(app_label, model_name=model_name):
+        return []
+    table = _table(
+        app_label, state.models[app_label, model_name], walk.max_length
+    )
+    if (table, None) not in walk.serving:
+        return []
+    return [f"constraint {constraint} to {table}" for constraint in added]
+
+
+def _constraint_reasons(
+    operation: Operation, migration: Migration, state: ProjectState, walk: _Walk
+) -> list[str]:
+    added = _new_constraints(operation, migration.app_label, state, walk)
+    if not added:
+        return []
+    return _contract_reasons(
+        migration,
+        walk,
+        undeclared=[
+            f"adds {constraint}, which the serving release's writes may "
+            "break; declare contract_of naming a migration of the release "
+            "that already obeys it"
+            for constraint in added
+        ],
+    )
+
+
 def _sql_text(sql: str | Iterable) -> str:
     """``RunSQL.sql``: a string, or a list of strings / (sql, params)."""
     if isinstance(sql, str):
@@ -311,39 +419,45 @@ def _removed_keys(sql: str) -> set[Key]:
     return removed
 
 
+def _constrained_tables(sql: str) -> set[str]:
+    """The tables ``sql`` adds a constraint or a unique index to."""
+    tables = {
+        _unquoted(statement["table"])
+        for statement in _ALTER_TABLE.finditer(sql)
+        if _ADD_CONSTRAINT.search(statement["actions"])
+    }
+    return tables | {
+        _unquoted(statement["table"])
+        for statement in _CREATE_UNIQUE_INDEX.finditer(sql)
+    }
+
+
 def _run_sql(
     operation: operations.RunSQL, migration: Migration, walk: _Walk
 ) -> list[str]:
     if not walk.allow(migration.app_label, **operation.hints):
         return []
     sql = _statements(_sql_text(operation.sql))
-    if not _DESTRUCTIVE_SQL.search(sql):
+    undeclared = []
+    # Without an applied migration of the app the schema is fresh: nothing
+    # serves it yet.
+    if _DESTRUCTIVE_SQL.search(sql) and any(
+        app == migration.app_label for app, _ in walk.applied
+    ):
+        undeclared.append(
+            "RunSQL drops, renames or sets NOT NULL; declare contract_of "
+            "naming the migration that took the columns out of state"
+        )
+    undeclared += [
+        f"RunSQL adds a constraint to {table}, which the serving release's "
+        "writes may break; declare contract_of naming a migration of the "
+        "release that already obeys it"
+        for table in sorted(_constrained_tables(sql))
+        if (table, None) in walk.serving
+    ]
+    if not undeclared:
         return []
-    applied, pending = walk.applied, walk.pending
-    if not any(app == migration.app_label for app, _ in applied):
-        return []  # a fresh schema: nothing serves it yet
-    contract_of: Sequence[MigrationKey] = getattr(migration, "contract_of", ())
-    if not contract_of:
-        return [
-            (
-                "RunSQL drops, renames or sets NOT NULL; declare contract_of "
-                "naming the migration that took the columns out of state"
-            )
-        ]
-    reasons = []
-    for app, name in contract_of:
-        target = (app, name)
-        if target in pending:
-            reasons.append(
-                f"contract_of {target[0]}.{target[1]} is pending in this "
-                "same deploy; deploy the release that contains it first"
-            )
-        elif target not in applied:
-            reasons.append(
-                f"contract_of {target[0]}.{target[1]} is not an applied "
-                "migration of this schema"
-            )
-    if reasons:
+    if reasons := _contract_reasons(migration, walk, undeclared=undeclared):
         return reasons
     # ``contract_of`` says which migration took a column out of state; this
     # says whether it did. ``shipping`` 0025 kept ``country`` in the state
@@ -382,8 +496,9 @@ def _operation_reasons(
             )
         operation.state_forwards(app_label, state)
         return reasons
+    reasons = _constraint_reasons(operation, migration, state, walk)
     if isinstance(operation, _SCHEMA_OPERATIONS):
-        return _schema_operation(
+        return reasons + _schema_operation(
             operation,
             app_label,
             state,
@@ -391,7 +506,6 @@ def _operation_reasons(
             walk.allow,
             walk.max_length,
         )
-    reasons = []
     if isinstance(operation, operations.RunSQL):
         reasons = _run_sql(operation, migration, walk)
     operation.state_forwards(app_label, state)

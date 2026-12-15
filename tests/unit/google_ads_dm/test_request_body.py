@@ -121,9 +121,10 @@ class TestTheShoppersData:
         event = _body(ads_order(), context)["events"][0]
 
         assert "adIdentifiers" not in event
-        assert event["userData"]["userIdentifiers"][0] == {
-            "emailAddress": EMAIL_HASH
-        }
+        assert event["userData"]["userIdentifiers"] == [
+            {"emailAddress": EMAIL_HASH},
+            {"phoneNumber": PHONE_HASH},
+        ]
 
     @pytest.mark.parametrize("kind", ["gbraid", "wbraid"])
     def test_the_other_click_ids_go_as_they_are(self, bind_tenant, kind):

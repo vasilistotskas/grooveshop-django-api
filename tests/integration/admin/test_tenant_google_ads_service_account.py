@@ -8,6 +8,7 @@ import json
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from rest_framework import status
 
 from tests.utils.staff import store_tenant
 from user.models import UserAccount
@@ -36,7 +37,7 @@ class TestTheTenantPageShowsTheServiceAccount(TestCase):
         response = client.get(
             reverse("platform_admin:tenant_tenant_change", args=[self.store.pk])
         )
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         return response.content.decode()
 
     def test_the_email_is_on_the_page_and_the_key_is_not(self):

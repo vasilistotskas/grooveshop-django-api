@@ -170,7 +170,12 @@ text, empty = off for every store), `GOOGLE_DATA_MANAGER_INGEST_ENDPOINT`,
 ## Turning it on for a store
 
 1. The platform operator creates one Google Cloud service account, enables
-   the Data Manager API on its project, and sets its key as
+   the Data Manager API on its project, grants the account the Service Usage
+   Consumer role there so it may send requests for that project (Google's
+   [set-up guide](https://developers.google.com/data-manager/api/get-started/set-up-access):
+   `gcloud projects add-iam-policy-binding PROJECT_ID
+   --member="serviceAccount:SERVICE_ACCOUNT_EMAIL"
+   --role="roles/serviceusage.serviceUsageConsumer"`), and sets its key as
    `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON`.
 2. The store, in Google Ads: Admin → Access and security → add the service
    account's email as a user of its account. The store finds the email in its

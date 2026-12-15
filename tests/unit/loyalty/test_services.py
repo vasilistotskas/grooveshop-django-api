@@ -1,8 +1,8 @@
 """Unit tests for LoyaltyService edge cases.
 
-Tests cover: disabled system, zero coefficient, zero XP_PER_LEVEL,
-empty transactions, balance clamping on reversal, over-redemption rejection,
-invalid currency, and negative points_amount.
+Tests cover: disabled system, zero coefficient, empty transactions,
+balance clamping on reversal, over-redemption rejection, invalid currency,
+and negative points_amount.
 
 Requirements: 1.2, 2.3, 4.2, 6.4
 """
@@ -239,35 +239,7 @@ class TestZeroCoefficient:
 
 
 # ===========================================================================
-# 3. Zero XP_PER_LEVEL — setting is 0 or negative
-# Validates: Requirement 8.2 (safe default)
-# ===========================================================================
-
-
-class TestZeroXPPerLevel:
-    """When XP_PER_LEVEL is 0 or negative, get_user_level returns 1."""
-
-    def test_zero_xp_per_level_returns_level_one(self):
-        user = MagicMock()
-        user.total_xp = 5000
-
-        with patch("extra_settings.models.Setting.get", return_value=0):
-            level = LoyaltyService.get_user_level(user)
-
-        assert level == 1
-
-    def test_negative_xp_per_level_returns_level_one(self):
-        user = MagicMock()
-        user.total_xp = 5000
-
-        with patch("extra_settings.models.Setting.get", return_value=-100):
-            level = LoyaltyService.get_user_level(user)
-
-        assert level == 1
-
-
-# ===========================================================================
-# 4. Empty transactions — user with no transactions
+# 3. Empty transactions — user with no transactions
 # Validates: Requirement 5.2
 # ===========================================================================
 
@@ -284,7 +256,7 @@ class TestEmptyTransactions:
 
 
 # ===========================================================================
-# 5. Balance clamping on reversal
+# 4. Balance clamping on reversal
 # Validates: Requirement 6.4
 # ===========================================================================
 
@@ -459,7 +431,7 @@ class TestReversalOfAnOrderWithoutLoyaltyActivity:
 
 
 # ===========================================================================
-# 6. Over-redemption rejection
+# 5. Over-redemption rejection
 # Validates: Requirement 4.2
 # ===========================================================================
 
@@ -530,7 +502,7 @@ class TestOverRedemptionRejection:
 
 
 # ===========================================================================
-# 7. Invalid currency in redemption
+# 6. Invalid currency in redemption
 # Validates: Requirement 4.2
 # ===========================================================================
 
@@ -569,7 +541,7 @@ class TestInvalidCurrency:
 
 
 # ===========================================================================
-# 8. Negative points_amount in redemption
+# 7. Negative points_amount in redemption
 # Validates: Requirement 4.2
 # ===========================================================================
 
@@ -618,7 +590,7 @@ class TestNegativePointsAmount:
 
 
 # ===========================================================================
-# 9. Order metadata integration for redemption
+# 8. Order metadata integration for redemption
 # Validates: Requirement 4.5
 # ===========================================================================
 

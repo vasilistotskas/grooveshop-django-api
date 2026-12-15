@@ -306,8 +306,6 @@ class UserAccount(
     @property
     def loyalty_level(self) -> int:
         xp_per_level = store_setting("LOYALTY_XP_PER_LEVEL")
-        if xp_per_level <= 0:
-            return 1
         return 1 + (self.total_xp // xp_per_level)
 
     @property

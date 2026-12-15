@@ -337,7 +337,7 @@ class TestARefundKeepsItsUnits:
         _settle(kept, also_kept)
 
         assert paid_units(order)[item.pk].by_statement == {statement.pk: 2}
-        assert paid_units(order)[item.pk].unassigned == 1
+        assert paid_units(order)[item.pk].unassigned == {statement.pk: 1}
         assert statement_refund_room(order, statement) == {item.pk: 3}
         assert sum(_refund(order, item, 3, statement)) == 3000
         assert statement_refund_room(order, statement) == {item.pk: 0}
@@ -378,7 +378,7 @@ class TestARefundKeepsItsUnits:
 
         paid = paid_units(order)[item.pk]
         assert paid.by_statement == {first.pk: 1, second.pk: 1}
-        assert (paid.unassigned, paid.total) == (1, 3)
+        assert (paid.unassigned, paid.total) == ({first.pk: 1}, 3)
         assert statement_refund_room(order, first) == {item.pk: 0}
         assert statement_refund_room(order, second) == {item.pk: 1}
         assert sum(_refund(order, item, 1, second)) == 1000
@@ -388,18 +388,85 @@ class TestARefundKeepsItsUnits:
 
     def test_a_unit_paid_by_left_overs_is_not_open_to_withdraw(self):
         """Two refunds for no statement that each lost half a unit paid one of
-        the four, and a statement still short of a unit holds that one back:
-        it is then counted once, as the statement's."""
+        the four: it is no unit of a statement made later, however the
+        customer splits the rest."""
         order, item = _line_worth(4, "5.00", "10.00", "25.00")
         shares = [_claim(order, item, 1) for _ in range(2)]
         _settle(*(kept for kept, _lost in shares))
         _decline(*(lost for _kept, lost in shares))
 
-        assert paid_units(order)[item.pk].unassigned == 1
+        assert paid_units(order)[item.pk].unassigned == {None: 1}
         assert open_units(order) == {item.pk: 3}
 
-        accepted_statement(order, (item, 1))
-        assert open_units(order) == {item.pk: 3}
+        statement = accepted_statement(order, (item, 1))
+        assert open_units(order) == {item.pk: 2}
+        assert statement_refund_room(order, statement) == {item.pk: 1}
+
+    @pytest.mark.parametrize("ends", ["rejected", "refunded by hand"])
+    def test_left_overs_stay_with_the_statement_they_were_paid_for(self, ends):
+        """The second statement has had 10.00 of its 20.00 as two left-over
+        halves. An older statement that has had nothing changes nothing about
+        it, whatever becomes of that one."""
+        order, item = _line_worth(4, "5.00", "10.00", "25.00")
+        older = accepted_statement(order, (item, 1))
+        if ends == "refunded by hand":
+            WithdrawalService.mark_refunded(older)
+        statement = accepted_statement(order, (item, 2))
+        shares = [_claim(order, item, 1, statement) for _ in range(2)]
+        _settle(*(kept for kept, _lost in shares))
+        _decline(*(lost for _kept, lost in shares))
+
+        assert statement_refund_room(order, statement) == {item.pk: 1}
+        assert statement_refund_room(order, older) == {item.pk: 1}
+        assert sum(_refund(order, item, 1, statement)) == 1000
+        if ends == "rejected":
+            WithdrawalService.reject(older, "Not returned")
+
+        assert statement_refund_room(order, statement) == {item.pk: 0}
+        assert paid_units(order)[item.pk].held == Decimal("20.00")
+        assert open_units(order) == {item.pk: 2 if ends == "rejected" else 1}
+
+    def test_a_refund_leans_on_its_own_statements_left_over_first(self):
+        """Left over: 5.00 of the older statement's refund, 6.00 of the
+        other's, so the unit they pay together is the other's. The older one's
+        next refund leans on its own 1.00 and leaves that as it was."""
+        order, item = _line_worth(4, "5.00", "9.00", "26.00")
+        older = accepted_statement(order, (item, 2))
+        other = accepted_statement(order, (item, 1))
+        kept, lost = _claim(order, item, 1, older)
+        also_lost, also_kept = _claim(order, item, 1, other)
+        _settle(kept, also_kept)
+        _decline(lost, also_lost)
+        assert paid_units(order)[item.pk].unassigned == {other.pk: 1}
+
+        assert sum(_refund(order, item, 1, older)) == 900
+
+        assert paid_units(order)[item.pk].unassigned == {other.pk: 1}
+        assert statement_refund_room(order, older) == {item.pk: 1}
+        assert statement_refund_room(order, other) == {item.pk: 0}
+
+    def test_a_unit_beyond_the_statements_own_is_not_open(self):
+        """A refund for no statement leaned on the 6.00 a statement had left
+        over, and was declined after the statement got its unit paid in full.
+        With the 4.00 another has left over, that is one more unit paid."""
+        order, item = _line_worth(4, "4.00", "16.00", "4.00", "16.00")
+        first = accepted_statement(order, (item, 1))
+        lost, kept = _claim(order, item, 1, first)
+        _settle(kept)
+        _decline(lost)
+        [leaning] = _claim(order, item, 1)
+        assert leaning.amount == Money("4.00", "EUR")
+        _settle(*_claim(order, item, 1, first))
+        second = accepted_statement(order, (item, 1))
+        also_kept, also_lost = _claim(order, item, 1, second)
+        _settle(also_kept)
+        _decline(leaning, also_lost)
+
+        paid = paid_units(order)[item.pk]
+        assert paid.by_statement == {first.pk: 1}
+        assert (paid.unassigned, paid.total) == ({first.pk: 1}, 2)
+        assert statement_refund_room(order, second) == {item.pk: 1}
+        assert open_units(order) == {item.pk: 1}
 
     def test_a_statement_paid_nothing_is_still_refunded(self):
         """The left-over halves of another statement's two refunds are held
@@ -421,8 +488,8 @@ class TestARefundKeepsItsUnits:
 
     def test_left_overs_never_pay_a_statement_a_unit_it_already_has(self):
         """The first statement lost half its unit and was refunded the rest.
-        Two more halves are one unit paid, and the line gives back no more
-        than its three units."""
+        Two more halves, one of them for no statement, are one unit paid: not
+        the second statement's, which is refunded in full."""
         order, item = _line_worth(5, "5.00", "10.00", "10.00", "25.00")
         first = accepted_statement(order, (item, 1))
         kept, lost = _claim(order, item, 1, first)
@@ -438,8 +505,10 @@ class TestARefundKeepsItsUnits:
         _decline(other_lost, lost)
 
         assert paid_units(order)[item.pk].by_statement == {first.pk: 1}
-        assert statement_refund_room(order, second) == {item.pk: 0}
-        assert sum(_refund(order, item, 1)) == 1000
+        assert paid_units(order)[item.pk].unassigned == {None: 1}
+        assert statement_refund_room(order, second) == {item.pk: 1}
+        assert sum(_refund(order, item, 1, second)) == 1000
+        assert _refunded(second)
         assert paid_units(order)[item.pk].held == Decimal("30.00")
 
     @pytest.mark.parametrize("older_first", [True, False])
@@ -725,13 +794,16 @@ class TestRefundsInAnyOrder:
         assert paid.settled == paid.by_statement
 
         for statement in statements:
-            room = statement_refund_room(order, statement)[item.pk]
-            if room:
+            # A refund can lean on the left-over that kept a unit of its own
+            # statement from being offered: that unit is offered after it.
+            while room := statement_refund_room(order, statement)[item.pk]:
                 assert not _refunded(statement)
                 _refund(order, item, room, statement)
-            assert statement_refund_room(order, statement)[item.pk] == 0
-            # Open with nothing to refund only while left-overs pay a unit.
-            assert _refunded(statement) or paid_units(order)[item.pk].unassigned
+            # Open with nothing to refund only while its own left-overs pay
+            # a unit.
+            assert _refunded(statement) or paid_units(order)[
+                item.pk
+            ].unassigned.get(statement.pk)
         # Each statement is paid its own units, so the line has had back no
         # more than they and the refunds made for none asked for.
         asked = sum(

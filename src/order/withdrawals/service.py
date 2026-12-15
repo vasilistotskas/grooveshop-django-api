@@ -23,10 +23,11 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, models, transaction
+from django.db import IntegrityError, connection, models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
+from django_tenants.utils import schema_context
 
 from core.utils.email import is_same_mailbox
 from order.checkout.discounts import discounted_line_gross
@@ -182,13 +183,11 @@ class WithdrawalService:
         * The rest are units no statement owns: the restocked units of the
           line (``OrderItem.refunded_quantity``) beyond those recorded on a
           statement, and the units refunds made for no standing statement
-          paid for (``refund_lines.paid_units``; a declined refund gives
-          its unit back), with those paid by what several refunds have left
-          over (``PaidUnits.unassigned``) that no statement still short of a
-          unit holds back (``refund_lines.statement_refund_room``). A refund and a restock made for no statement can
-          describe the same units (the goods came back and the money went,
-          "Return and refund"), so the most of the two counts, never their
-          sum.
+          paid for (``PaidUnits.given``; a declined refund gives its unit
+          back), with any a standing statement's refunds paid beyond its
+          own. A refund and a restock made for no statement can describe the
+          same units (the goods came back and the money went, "Return and
+          refund"), so the most of the two counts, never their sum.
 
         ``used = min(n, S + max(restocked elsewhere, paid elsewhere))``.
         """
@@ -215,16 +214,11 @@ class WithdrawalService:
             restocked_elsewhere = item.refunded_quantity - sum(
                 restocked for _pk, _quantity, restocked in statements
             )
-            owners = {withdrawal_pk for withdrawal_pk, _q, _r in statements}
-            short = sum(
-                max(quantity - units.by_statement.get(withdrawal_pk, 0), 0)
-                for withdrawal_pk, quantity, _restocked in statements
-            )
+            own = {pk: quantity for pk, quantity, _restocked in statements}
             paid_elsewhere = sum(
-                count
-                for withdrawal_pk, count in units.by_statement.items()
-                if withdrawal_pk not in owners
-            ) + max(units.unassigned - short, 0)
+                max(units.given(refunded_for) - own.get(refunded_for, 0), 0)
+                for refunded_for in {*units.by_statement, *units.unassigned}
+            )
             used = min(
                 item.quantity,
                 claimed + max(restocked_elsewhere, paid_elsewhere),
@@ -445,10 +439,15 @@ class WithdrawalService:
         """:meth:`recheck_statements` once the caller's transaction has
         committed, in one of its own: what the refund's booking writes is
         then in place, and a failure here never undoes the booking (staff
-        can still mark a statement)."""
-        transaction.on_commit(
-            lambda: cls.recheck_statements(order_id), robust=True
-        )
+        can still mark a statement). It runs in the store's schema: a webhook
+        commits after it has left its ``schema_context``."""
+        schema_name = connection.schema_name
+
+        def recheck() -> None:
+            with schema_context(schema_name):
+                cls.recheck_statements(order_id)
+
+        transaction.on_commit(recheck, robust=True)
 
     @classmethod
     def recheck_statements(cls, order_id: int) -> None:

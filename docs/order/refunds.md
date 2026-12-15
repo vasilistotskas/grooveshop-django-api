@@ -198,13 +198,13 @@ earlier requests had left over towards them (`line_carried`).
   while that money is there.
 - **A left-over is never worked out to be somebody's unit.** What several
   requests have left over together can be a whole unit. It counts in the line's
-  total and as `PaidUnits.unassigned`, and it belongs to no statement: whose it
-  is would change with the next share declined, after a statement was closed on
-  it. That money is not offered again (`statement_refund_room`): it is held back
-  once per line, from the oldest statement still short of a unit, so one that has
-  had nothing is still refunded. The statement it is held back from stays
-  accepted with nothing to refund, and staff close it with "Mark as refunded".
-  It takes two refunds of one line that each lost a share of several.
+  total and as `PaidUnits.unassigned`, under the statement whose refunds left
+  most of it (or under none), and it closes no statement: whose it is can change
+  with the next share declined. It only keeps that statement from being offered
+  the same money again (`statement_refund_room`); any other statement is offered
+  all its units. The statement stays accepted with nothing to refund, and staff
+  close it with "Mark as refunded". It takes two refunds of one line that each
+  lost a share of several.
 - A line that has not had back its whole value has a unit left to refund, so
   its last cents can always be paid with one.
 - `PaidUnits.settled` holds the units that no refund still `PENDING` can

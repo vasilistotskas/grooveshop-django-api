@@ -47,14 +47,12 @@ from django.utils.translation import gettext_lazy as _
 from order.accounting.credit_allocation import Piece
 from order.accounting.taxation import ChargeKind, order_vat_lines
 from order.checkout.discounts import CENT, discounted_line_gross
-from order.enum.withdrawal import OrderWithdrawalStatus
 from order.exceptions import PaymentError
 from order.models import (
     CreditAllocation,
     Order,
     OrderItem,
     OrderWithdrawal,
-    OrderWithdrawalItem,
 )
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 
@@ -86,15 +84,24 @@ class PaidUnits:
     take back, whatever becomes of the refunds still PENDING."""
     in_full: bool = False
     """Whether settled refunds alone have paid back the whole line."""
-    unassigned: int = 0
+    unassigned: Mapping[int | None, int] = field(default_factory=dict)
     """Units of ``total`` paid by what several requests have left over
-    together. No request paid them, so they are no statement's, and no
-    statement is offered that money a second time."""
+    together, by the statement whose refunds left most of each. No request
+    paid for them, so they never close a statement; they only keep its money
+    from being offered again (:meth:`given`)."""
     held: Decimal = Decimal(0)
     """The value the line has had back, loyalty points included."""
     spare: Decimal = Decimal(0)
     """The part of ``held`` that pays for no whole unit: what requests that
     lost some of their value have left over."""
+
+    def given(self, statement: int | None) -> int:
+        """The units the customer has had the money of through refunds made
+        for *statement* (``None``: for none), those its left-overs cover
+        included."""
+        return self.by_statement.get(statement, 0) + self.unassigned.get(
+            statement, 0
+        )
 
 
 NO_UNITS = PaidUnits()
@@ -167,11 +174,26 @@ def _line_refunds(order: Order) -> dict[int, list[_LineRefund]]:
     return {pk: list(by.values()) for pk, by in refunds.items()}
 
 
+def _take(
+    spare: dict[int | None, Decimal], statement: int | None, value: Decimal
+) -> None:
+    """Take *value* out of the left-overs: out of *statement*'s own first,
+    then out of the largest."""
+    for source in (
+        statement,
+        *sorted(spare, key=spare.__getitem__, reverse=True),
+    ):
+        part = min(spare.get(source, Decimal(0)), value)
+        if part > 0:
+            spare[source] -= part
+            value -= part
+
+
 def _units_by_statement(
     refunds: Sequence[_LineRefund],
-) -> tuple[Counter[int | None], Decimal]:
-    """The units *refunds* (oldest first) of one line have paid for, by the
-    statement they were made for, and the value that is left over.
+) -> tuple[Counter[int | None], dict[int | None, Decimal]]:
+    """The units *refunds* (oldest first) of one line have paid for, and the
+    value that is left over, both by the statement they were made for.
 
     A request that holds everything it claimed has paid for the units it
     asked for, whatever became of the others. One that lost part of it (a
@@ -181,11 +203,18 @@ def _units_by_statement(
     (:func:`plan_pieces`), so it pays for that unit while the other half is
     there."""
     paid: Counter[int | None] = Counter()
-    spare = Decimal(0)
+    spare: dict[int | None, Decimal] = {None: Decimal(0)}
     for refund in refunds:
-        units = refund.units(refund.held + min(refund.carried, spare))
+        lent = min(refund.carried, sum(spare.values(), Decimal(0)))
+        units = refund.units(refund.held + lent)
         paid[refund.statement] += units
-        spare += refund.held - refund.cost(units)
+        left = refund.held - refund.cost(units)
+        if left < 0:
+            _take(spare, refund.statement, -left)
+        else:
+            spare[refund.statement] = (
+                spare.get(refund.statement, Decimal(0)) + left
+            )
     return +paid, spare
 
 
@@ -211,12 +240,12 @@ def paid_units(order: Order) -> dict[int, PaidUnits]:
 
     The units are those the refund requests asked for, so one declined or
     reversed gives back its own and no other's
-    (:func:`_units_by_statement`). A further unit the line's value covers is
-    counted in the total only: one that several requests have left over
-    together (``unassigned``), one worth less than a cent, or what a line
-    refunded to the last cent has left. Deciding here whose it is would be a
-    guess that the next share declined could turn round, after a statement
-    was closed on it. A line that has a cent to come always has a unit left
+    (:func:`_units_by_statement`). A further unit the line's value covers
+    (one that several requests have left over together, or what a line
+    refunded to the last cent has left) is counted in the total and in
+    ``unassigned``, never as a unit a request paid for: the next share
+    declined could turn that round, after a statement was closed on it. One
+    worth less than a cent is counted in the total only. A line that has a cent to come always has a unit left
     to refund it with.
 
     Everything is read in one query: a share can be declined at any moment,
@@ -239,9 +268,15 @@ def paid_units(order: Order) -> dict[int, PaidUnits]:
             and _units_value(gross[pk], quantity, total + 1) <= held
         ):
             total += 1
-        further = _units_value(gross[pk], quantity, total) - _units_value(
-            gross[pk], quantity, counted
-        )
+        unassigned: Counter[int | None] = Counter()
+        for unit in range(counted, total):
+            value = _units_value(gross[pk], quantity, unit + 1) - _units_value(
+                gross[pk], quantity, unit
+            )
+            if value > 0:
+                most_left = max(spare, key=lambda by: (spare[by], by is None))
+                unassigned[most_left] += 1
+                _take(spare, most_left, value)
         units[pk] = PaidUnits(
             total=total,
             by_statement=paid,
@@ -251,9 +286,9 @@ def paid_units(order: Order) -> dict[int, PaidUnits]:
                 (refund.held for refund in refunds if refund.settled),
                 Decimal(0),
             ),
-            unassigned=total - counted if further > 0 else 0,
+            unassigned=unassigned,
             held=held,
-            spare=max(spare - further, Decimal(0)),
+            spare=sum(spare.values(), Decimal(0)),
         )
     return units
 
@@ -273,31 +308,19 @@ def statement_refund_room(
     no refund can pay back more, and a line refunded in full has paid for
     every statement on it, linked or not.
 
-    Units paid by what several requests have left over
-    (``PaidUnits.unassigned``) are not offered again either: the money is the
-    customer's already. They are held back once per line, from the statements
-    still short of a unit, the oldest first, so one that has had nothing is
-    still refunded. Staff settle the one they are held back from by hand, and
-    it keeps holding them once it is marked refunded."""
+    A unit its own refunds paid with what they have left over together is
+    not offered again either: the customer has that money
+    (``PaidUnits.unassigned``). The statement stays accepted for it, and staff
+    close it by hand. What the refunds of another statement left over is held
+    back from that one only."""
     paid = paid_units(order)
-    held_back = {pk: units.unassigned for pk, units in paid.items()}
     room = {}
-    for line in (
-        OrderWithdrawalItem.objects.filter(withdrawal__order=order)
-        .exclude(withdrawal__status=OrderWithdrawalStatus.REJECTED)
-        .select_related("order_item")
-        .order_by("withdrawal_id", "pk")
-    ):
-        pk = line.order_item_id
-        units = paid.get(pk, NO_UNITS)
-        short = max(
-            line.quantity - units.by_statement.get(line.withdrawal_id, 0), 0
+    for line in withdrawal.items.select_related("order_item"):
+        units = paid.get(line.order_item_id, NO_UNITS)
+        room[line.order_item_id] = min(
+            max(line.quantity - units.given(withdrawal.pk), 0),
+            line.order_item.quantity - units.total,
         )
-        held = min(short, held_back.get(pk, 0))
-        if held:
-            held_back[pk] -= held
-        if line.withdrawal_id == withdrawal.pk:
-            room[pk] = min(short - held, line.order_item.quantity - units.total)
     return room
 
 

@@ -26,7 +26,7 @@ from django.test import RequestFactory
 from djmoney.money import Money
 
 from order.admin import return_refund
-from order.admin.forms import RestockReturnedForm
+from order.admin.forms import NO_STATEMENT, RestockReturnedForm
 from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
@@ -488,8 +488,38 @@ class TestRestockForAStatement:
 
         form = self._form(staff_user, order)
 
-        assert list(form.fields["withdrawal"].queryset) == [statement]
+        assert [
+            value for value, _label in form.fields["withdrawal"].choices
+        ] == [
+            "",
+            NO_STATEMENT,
+            str(statement.pk),
+        ]
         assert form.fields["withdrawal"].initial is None
+
+    def test_the_only_statement_rejected_since_the_dialog_opened_is_refused(
+        self, staff_user, order, first
+    ):
+        # The only statement is rejected while the dialog is open: the
+        # select is gone on the next render, and the choice it posted is
+        # refused rather than dropped, which would restock unlinked.
+        statement = WithdrawalService.submit(
+            order,
+            key=uuid4(),
+            full_name="Maria Papadopoulou",
+            lines=[(first.pk, 1)],
+        )
+        WithdrawalService.reject(statement, "Not returnable")
+
+        form = self._form(
+            staff_user,
+            order,
+            **{f"quantity_{first.pk}": "1", "withdrawal": str(statement.pk)},
+        )
+
+        assert "withdrawal" not in form.fields
+        assert not form.is_valid()
+        assert "no longer" in str(form.non_field_errors())
 
     def test_a_submitted_statement_is_offered_too(
         self, staff_user, order, first
@@ -503,7 +533,13 @@ class TestRestockForAStatement:
 
         form = self._form(staff_user, order)
 
-        assert list(form.fields["withdrawal"].queryset) == [statement]
+        assert [
+            value for value, _label in form.fields["withdrawal"].choices
+        ] == [
+            "",
+            NO_STATEMENT,
+            str(statement.pk),
+        ]
 
     def test_there_is_no_select_without_a_statement(self, staff_user, order):
         assert "withdrawal" not in self._form(staff_user, order).fields

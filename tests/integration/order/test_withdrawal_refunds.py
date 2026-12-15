@@ -317,6 +317,29 @@ class TestSettlingAStatement:
         withdrawal.refresh_from_db()
         assert withdrawal.status == OrderWithdrawalStatus.SUBMITTED
 
+    def test_a_line_refunded_in_full_without_the_link_settles_it(self):
+        # A refund made for no statement still pays back every unit of the
+        # line, so no unit of the statement is left unpaid: the statement
+        # must not stay ACCEPTED for good.
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        withdrawal = _accepted(order, (item, 2))
+        with FakeStripeRefunds():
+            RefundService.refund_order(order, lines=[(item, 2)])
+
+        assert statement_refund_room(order, withdrawal) == {item.pk: 0}
+        assert WithdrawalService.settle_if_refunded(withdrawal) is True
+
+    def test_a_statement_room_is_never_more_than_its_line_has_left(self):
+        order = stripe_withdrawal_order(3)
+        item = order.items.get()
+        withdrawal = _accepted(order, (item, 2))
+        with FakeStripeRefunds():
+            RefundService.refund_order(order, lines=[(item, 2)])
+
+        # Two of three units paid back for no statement: one is left to pay.
+        assert statement_refund_room(order, withdrawal) == {item.pk: 1}
+
     def test_a_restock_alone_does_not_settle_it(self):
         # Goods back on the shelf are not money back to the customer.
         order = stripe_withdrawal_order(2)

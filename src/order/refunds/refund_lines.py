@@ -150,16 +150,26 @@ def statement_refund_room(
     the goods first, then the refund. With ``settled_only`` a refund still
     PENDING is not counted, which is what marking the statement refunded
     waits for. (A restock has its own room, ``quantity - restocked`` on the
-    statement's line.)"""
+    statement's line.)
+
+    It is never more than the units its order line still has unrefunded:
+    no refund can pay back more, and a line refunded in full has paid for
+    every statement on it, linked or not, so such a statement can still be
+    marked refunded."""
     paid = linked_units(order, settled_only=settled_only)
-    return {
-        line.order_item_id: line.quantity
-        - min(
-            line.quantity,
-            paid.get(line.order_item_id, {}).get(withdrawal.pk, 0),
+    room = {}
+    for line in OrderWithdrawalItem.objects.filter(
+        withdrawal=withdrawal
+    ).select_related("order_item"):
+        by_link = paid.get(line.order_item_id, {})
+        line_left = line.order_item.quantity - min(
+            line.order_item.quantity, sum(by_link.values())
         )
-        for line in OrderWithdrawalItem.objects.filter(withdrawal=withdrawal)
-    }
+        statement_left = line.quantity - min(
+            line.quantity, by_link.get(withdrawal.pk, 0)
+        )
+        room[line.order_item_id] = min(statement_left, line_left)
+    return room
 
 
 def _units_value(gross: Decimal, quantity: int, units: int) -> Decimal:

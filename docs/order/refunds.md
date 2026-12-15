@@ -271,10 +271,15 @@ it is made.
 
 The dialog's body is `src/order/admin/return_refund.py` (`return_and_refund`,
 `restock`, shared with the withdrawal admin), its form `ReturnOrderForm` in
-`src/order/admin/forms.py`. **"For withdrawal statement"** is an optional
-select, listing the order's ACCEPTED statements that still have units to refund
-(`statement_refund_room`); it is removed when there are none and is never
-pre-selected, because a wrong link would offer too many units. Choosing one
+`src/order/admin/forms.py`. **"For withdrawal statement"** (`StatementChoice`)
+lists the order's ACCEPTED statements that still have units to refund
+(`statement_refund_room`, never more than the line has left unrefunded). While
+there is one, the choice is required and explicit: a statement, or "Not for a
+withdrawal statement" (`NO_STATEMENT`). A refund made for a statement but left
+unlinked would count beside it, so the dialog assumes neither answer and never
+pre-selects one (a wrong link would offer too many units). The select is removed
+when there are none, and a statement posted from a dialog opened before then is
+a form error, never dropped. Choosing one
 passes it to `refund_order(withdrawal=)`, and `clean()` says first what the
 service would refuse: no lines (a goodwill amount, the shipping alone), a retry,
 a line not on the statement, more units than it has left to refund, and a

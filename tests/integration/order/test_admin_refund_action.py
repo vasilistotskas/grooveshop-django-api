@@ -29,7 +29,7 @@ from djmoney.money import Money
 
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
-from order.admin.forms import ReturnOrderForm
+from order.admin.forms import NO_STATEMENT, ReturnOrderForm
 from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -538,10 +538,17 @@ class TestRefundForAStatement:
 
         form = self._form(staff_user, order)
 
-        assert list(form.fields["withdrawal"].queryset) == [statement]
+        assert [
+            value for value, _label in form.fields["withdrawal"].choices
+        ] == [
+            "",
+            NO_STATEMENT,
+            str(statement.pk),
+        ]
         # Never pre-selected: a wrong link would offer too many units.
         assert form.fields["withdrawal"].initial is None
-        assert form.fields["withdrawal"].required is False
+        # Explicit while a statement is open: a statement or "not for one".
+        assert form.fields["withdrawal"].required is True
 
     def test_there_is_no_select_without_a_statement(self, staff_user, order):
         assert "withdrawal" not in self._form(staff_user, order).fields
@@ -617,13 +624,17 @@ class TestRefundForAStatement:
             f"(withdrawal statement {statement.pk})"
         )
 
-    def test_without_it_the_statement_is_left_alone(
+    def test_not_for_a_statement_leaves_it_alone(
         self, order_admin, staff_user, order, first
     ):
         statement = accepted_statement(order, (first, 2))
         request = _post(
             staff_user,
-            {f"quantity_{first.pk}": "2", "reason": "RETURNED"},
+            {
+                f"quantity_{first.pk}": "2",
+                "reason": "RETURNED",
+                "withdrawal": NO_STATEMENT,
+            },
         )
 
         with FakeStripeRefunds():
@@ -633,6 +644,21 @@ class TestRefundForAStatement:
         assert attempt.withdrawal_id is None
         statement.refresh_from_db()
         assert statement.status == OrderWithdrawalStatus.ACCEPTED
+
+    def test_with_an_open_statement_the_choice_is_required(
+        self, staff_user, order, first
+    ):
+        # Left unlinked by mistake, a refund made for the statement would
+        # count beside it and the statement could never be settled.
+        accepted_statement(order, (first, 2))
+        form = self._form(
+            staff_user,
+            order,
+            **{f"quantity_{first.pk}": "2", "reason": "RETURNED"},
+        )
+
+        assert not form.is_valid()
+        assert "withdrawal" in form.errors
 
     def test_the_restock_option_is_recorded_on_the_statement(
         self, order_admin, staff_user, order, first

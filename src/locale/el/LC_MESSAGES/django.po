@@ -3509,9 +3509,6 @@ msgstr "Επιλέξτε τουλάχιστον ένα προϊόν."
 msgid "Choose at least one thing the app may view."
 msgstr "Επιλέξτε τουλάχιστον ένα πράγμα που μπορεί να βλέπει η εφαρμογή."
 
-msgid "Choose it when these units are the ones a withdrawal statement asked for, so they are not counted twice. Leave it empty for any other return."
-msgstr "Επιλέξτε δήλωση όταν αυτά τα τεμάχια είναι αυτά που ζητήθηκαν με δήλωση υπαναχώρησης, ώστε να μη μετρηθούν δύο φορές. Αφήστε το κενό για κάθε άλλη επιστροφή."
-
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Επιλέξτε γραμμές προς επιστροφή ή εισάγετε ποσό καλής θελήσεως, όχι και τα δύο."
 
@@ -10014,6 +10011,9 @@ msgstr "Δεν υπάρχει αρκετό απόθεμα. Απομένουν μ
 msgid "Not enough stock for '{product_name}'. Available: {product_stock}, Requested: {quantity}"
 msgstr "Ανεπαρκές απόθεμα για '{product_name}'. Διαθέσιμο: {product_stock}, Ζητήθηκε: {quantity}"
 
+msgid "Not for a withdrawal statement"
+msgstr "Δεν αφορά δήλωση υπαναχώρησης"
+
 msgid "Not found."
 msgstr "Δεν βρέθηκε."
 
@@ -15936,6 +15936,9 @@ msgstr "Η παραγγελία δεν έχει στοιχεία Google Ads"
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστε ακριβώς αυτό το ποσό."
 
+msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
+msgstr "Η παραγγελία έχει δήλωση υπαναχώρησης που μπορεί να αφορά αυτό. Επιλέξτε τη όταν αυτά τα τεμάχια είναι εκείνα που ζήτησε, ώστε να μη μετρηθούν δύο φορές· αλλιώς επιλέξτε ότι δεν αφορά δήλωση."
+
 msgid "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 msgstr "Η γραμμή παραγγελίας της οποίας τα επιστρεφόμενα τεμάχια επανέφερε αυτή η επαναφορά αποθέματος (κενό σε κάθε άλλη κίνηση αποθέματος). Η αναφορά κέρδους επιστρέφει το κόστος μιας γραμμής με βάση αυτό."
 
@@ -16404,6 +16407,9 @@ msgstr "Ολόκληρη η λίστα χωρών σε έναν πίνακα, φ
 
 msgid "The wholesale pricing tier this business gets"
 msgstr "Η βαθμίδα τιμών χονδρικής που λαμβάνει αυτή η επιχείρηση"
+
+msgid "The withdrawal statement chosen can no longer take this. Open the dialog again."
+msgstr "Η δήλωση υπαναχώρησης που επιλέξατε δεν δέχεται πλέον αυτή την ενέργεια. Ανοίξτε ξανά το παράθυρο."
 
 #, python-format
 msgid "The withdrawal statement has only %(left)s unit(s) of a line left to refund, and %(units)s were asked."

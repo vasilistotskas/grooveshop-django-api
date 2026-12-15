@@ -44,36 +44,70 @@ from order.refunds.refund_lines import (
 )
 from order.refunds.service import RefundService
 
+#: The choice of the statement select that says the units are for no
+#: statement.
+NO_STATEMENT = "none"
+
 
 class StatementChoice(forms.Form):
-    """The optional "For withdrawal statement" select of the refund and the
-    restock dialogs: what staff pick to say which statement the units are
-    for, so the statement's units are counted once (``order.withdrawals``).
-    A form lists the statements it offers with :meth:`_offer_statements`,
-    which drops the select when there are none."""
+    """The "For withdrawal statement" select of the refund and the restock
+    dialogs: what staff pick to say which statement the units are for, so
+    the statement's units are counted once (``order.withdrawals``).
 
-    withdrawal = forms.ModelChoiceField(
+    While the order has a statement the dialog can serve, the choice is
+    required and explicit: a statement, or "Not for a withdrawal statement".
+    A refund made for a statement but left unlinked would count beside it,
+    and its statement could never be settled, so the dialog never assumes
+    either answer. A form lists the statements with
+    :meth:`_offer_statements`, which drops the select when there are none;
+    a choice posted from a dialog opened before then is refused, never
+    dropped."""
+
+    withdrawal = forms.ChoiceField(
         label=_("For withdrawal statement"),
-        queryset=OrderWithdrawal.objects.none(),
-        required=False,
-        empty_label=BLANK_CHOICE_LABEL,
         widget=UnfoldAdminSelectWidget,
         help_text=_(
-            "Choose it when these units are the ones a withdrawal statement "
-            "asked for, so they are not counted twice. Leave it empty for "
-            "any other return."
+            "The order has a withdrawal statement this can be for. Choose "
+            "it when these units are the ones it asked for, so they are not "
+            "counted twice; otherwise choose that it is not for one."
         ),
     )
 
+    #: The statements offered, by the select's value; none until offered.
+    _statements: dict[str, OrderWithdrawal] = {}
+    #: A statement was posted that the dialog no longer offers.
+    _stale_statement = False
+
     def _offer_statements(self, statements: QuerySet[OrderWithdrawal]) -> None:
-        if statements.exists():
-            self.fields["withdrawal"].queryset = statements
+        self._statements = {str(s.pk): s for s in statements}
+        self._stale_statement = False
+        if self._statements:
+            self.fields["withdrawal"].choices = [
+                ("", BLANK_CHOICE_LABEL),
+                (NO_STATEMENT, _("Not for a withdrawal statement")),
+                *((pk, str(s)) for pk, s in self._statements.items()),
+            ]
         else:
             del self.fields["withdrawal"]
+            posted = self.data.get("withdrawal") if self.is_bound else None
+            self._stale_statement = posted not in (None, "", NO_STATEMENT)
+
+    def clean(self):
+        cleaned = super().clean()
+        if self._stale_statement:
+            raise forms.ValidationError(
+                _(
+                    "The withdrawal statement chosen can no longer take this. "
+                    "Open the dialog again."
+                ),
+                code="withdrawal_no_longer_offered",
+            )
+        return cleaned
 
     def statement(self) -> OrderWithdrawal | None:
-        """The statement chosen, if any."""
-        return self.cleaned_data.get("withdrawal")
+        """The statement chosen, or ``None`` for "not for a statement"."""
+        choice = self.cleaned_data.get("withdrawal")
+        return self._statements.get(choice) if choice else None
 
 
 class ReturnOrderForm(StatementChoice, BaseDialogForm):

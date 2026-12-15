@@ -888,6 +888,9 @@ msgstr "Μια νομική σελίδα πρέπει να μένει δημοσ
 msgid "A legal page needs a body in every language the store serves: the storefront shows nothing in that language, and checkout refuses every order there."
 msgstr "Μια νομική σελίδα χρειάζεται κείμενο σε κάθε γλώσσα του καταστήματος: αλλιώς το κατάστημα δεν δείχνει τίποτα σε αυτή τη γλώσσα, και το ταμείο αρνείται κάθε παραγγελία σε αυτήν."
 
+msgid "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
+msgstr "Μια γραμμή που επιλέξατε δεν προσφέρεται πλέον όπως όταν άνοιξε το παράθυρο. Ανοίξτε ξανά το παράθυρο."
+
 msgid "A line chosen is not on the withdrawal statement."
 msgstr "Μια γραμμή που επιλέχθηκε δεν υπάρχει στη δήλωση υπαναχώρησης."
 
@@ -10323,8 +10326,8 @@ msgstr "Μόνο άρθρα σε αυτή την κατάσταση."
 msgid "Only posts whose title or address contains this text."
 msgstr "Μόνο άρθρα με τίτλο ή διεύθυνση που περιέχει αυτό το κείμενο."
 
-msgid "Only records it, once the refunds made for this statement have settled and cover all of it. Refund the money first, with \"Refund this statement\"."
-msgstr "Μόνο το καταγράφει, αφού οι επιστροφές που έγιναν για αυτή τη δήλωση έχουν ολοκληρωθεί και την καλύπτουν ολόκληρη. Επιστρέψτε πρώτα τα χρήματα, με την «Επιστροφή χρημάτων για αυτή τη δήλωση»."
+msgid "Only records it, for money paid back outside \"Refund this statement\", for example a refund made in the payment provider's dashboard: check that it went back first. A refund made with \"Refund this statement\" marks the statement by itself once it settles, also when its result arrives later."
+msgstr "Μόνο την καταγράφει, για χρήματα που επιστράφηκαν εκτός της «Επιστροφή χρημάτων για αυτή τη δήλωση», για παράδειγμα με επιστροφή από τον πίνακα ελέγχου του παρόχου πληρωμών: ελέγξτε πρώτα ότι επιστράφηκαν. Μια επιστροφή που έγινε με την «Επιστροφή χρημάτων για αυτή τη δήλωση» σημειώνει τη δήλωση από μόνη της μόλις ολοκληρωθεί, και όταν το αποτέλεσμά της φτάσει αργότερα."
 
 msgid "Only staff can add tracking information"
 msgstr "Μόνο το προσωπικό μπορεί να προσθέσει πληροφορίες παρακολούθησης"
@@ -16169,9 +16172,6 @@ msgstr "Η επιστροφή δεν έγινε"
 
 msgid "The refund whose confirmation email this claims."
 msgstr "Η επιστροφή της οποίας το email επιβεβαίωσης δεσμεύεται εδώ."
-
-msgid "The refunds made for this statement do not cover it yet."
-msgstr "Οι επιστροφές χρημάτων που έγιναν για αυτή τη δήλωση δεν την καλύπτουν ακόμη."
 
 msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here."
 msgstr "Οι περιοχές της χώρας στις οποίες ισχύει αυτή η γραμμή· κενό όταν ισχύει για ολόκληρη τη χώρα. Ένα κατάστημα που παραδίδει μόνο σε ορισμένες περιοχές μιας χώρας τις αναφέρει εδώ."

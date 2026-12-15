@@ -85,15 +85,15 @@ link is recorded, never inferred:
   `WithdrawalService.record_restock`). A restock made for no statement is
   `OrderItem.refunded_quantity` alone.
 
-For a line of `n` units, `R` is the most of `refunded_quantity` and the units
-its holding refunds paid for (a refund made for a statement is in it too); a
-standing statement of `q` units still has `out = q - min(q, max(restocked,
-paid))` of them unrefunded (`refund_lines.line_room`); `S` is the units of the
-standing statements together. The line's used units are
-`min(n, max(S, R + sum(out)))`: a refund made for a statement never counts
-beside it, one made for none always does, and a rejected statement's links
-count as plain refunds. `S` is a floor, so a statement closed by a restock
-beside one closed by a refund stay two units. A goodwill refund (a bare
+For a line of `n` units, `S` is the units of its standing statements together;
+what was refunded or restocked for one of them is that statement's own units,
+already inside `S`. The rest are units no statement owns: the restocked units
+beyond those recorded on a statement, and the units refunds made for no
+standing statement paid for (a rejected statement's links count here). A
+refund and a restock made for no statement can describe the same units
+("Return and refund" puts the goods back and pays the money), so the most of
+the two counts. The line's used units are
+`min(n, S + max(restocked elsewhere, paid elsewhere))`. A goodwill refund (a bare
 amount) names no units and uses none up. For one statement, money and goods
 have rooms of their own: a refund made for it is checked against the units no
 refund made for it has paid for (`statement_refund_room`), a restock against
@@ -101,7 +101,7 @@ refund made for it has paid for (`statement_refund_room`), a restock against
 back first, and their restock must not use up the refund's room.
 
 Source files: `src/order/withdrawals/service.py` (`_lines`),
-`src/order/refunds/refund_lines.py` (`linked_units`, `line_room`,
+`src/order/refunds/refund_lines.py` (`linked_units`,
 `statement_refund_room`), `src/order/models/refund_attempt.py`,
 `src/order/models/withdrawal.py`.
 
@@ -160,16 +160,26 @@ platform's user table.
 The moves are guarded by what was refunded for the statement, the order
 locked first and the statement second:
 
-- **`mark_refunded`** needs every unit of the statement paid for by a SETTLED
-  refund made for it (`statement_refund_room(settled_only=True)` is 0 on every
-  line; a line worth nothing is left out). A restock alone does not count:
-  refunded means the money went back. It answers
-  `WithdrawalStatusError` ("the refunds made for this statement do not cover it
-  yet") otherwise, so the move is for a refund whose result arrived later (a
-  webhook, the reconciliation).
-- **`settle_if_refunded`** makes the same move for an ACCEPTED statement when
-  that holds, and returns whether it moved; a pending refund leaves it
-  ACCEPTED.
+- **`settle_if_refunded`** moves an ACCEPTED statement to REFUNDED once every
+  unit of it is paid for by a SETTLED refund made for it
+  (`statement_refund_room(settled_only=True)` is 0 on every line, valued
+  against the whole order; a line worth nothing is left out), and returns
+  whether it moved. A restock alone does not count: refunded means the money
+  went back. It runs whenever a refund attempt settles, whichever path settled
+  it (the dialog, a provider's webhook, the reconciliation), for every
+  accepted statement of the order (a line refunded in full without the link
+  pays for its statements too): the `refund_attempt_settled` signal's receiver
+  (`order.signals.handlers.settle_withdrawal_statements`) calls it after the
+  commit. The refund dialogs call it too, for a statement of lines worth
+  nothing.
+- **`reopen_if_unpaid`** moves a REFUNDED statement back to ACCEPTED when a
+  refund made for it is reported failed after it settled (Stripe's
+  `refund.failed`, `book_refund_reversal`) and the settled refunds no longer
+  pay for all of it, so staff can refund it again for the statement.
+- **`mark_refunded`** is staff recording that the customer was paid back, with
+  no check of the refunds: for money that went back outside a refund made for
+  the statement, such as a refund made in the provider's dashboard after the
+  provider refused the app's attempt, which no code can tie to a statement.
 - **`reject`** is refused once a refund that holds its money (pending or
   settled) was made for the statement or a restock was recorded on it.
 - **`record_restock(order, withdrawal_id, quantities)`** (the caller holds the
@@ -193,9 +203,10 @@ to pay for, on an order where money can still be refunded
 `return_refund.return_and_refund`, so the refund is recorded with the
 statement (`RefundAttempt.withdrawal`), the order's `LogEntry` names the
 statement, a restock the staff member ticks is recorded on it, and the
-statement becomes REFUNDED when the settled refunds cover it. The Accept and
-Mark-as-refunded dialogs point to it; "Mark as refunded" stays for a refund
-whose result arrived later.
+statement becomes REFUNDED when the settled refunds cover it, also when a
+refund's result arrives later (`refund_attempt_settled`). The Accept and
+Mark-as-refunded dialogs point to it; "Mark as refunded" stays for money paid
+back outside it, such as a refund made in the provider's dashboard.
 
 Statements are personal data: see
 [`docs/gdpr-erasure.md`](../gdpr-erasure.md).

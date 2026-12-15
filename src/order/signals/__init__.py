@@ -79,3 +79,8 @@ order_shipment_dispatched = Signal()
 # order is recorded (``OrderLifecycleService._record_shipment_cancel``), after the
 # write commits: what the order's receipt becomes depends on it.
 order_shipment_cancel_answered = Signal()
+# Dispatched when a refund attempt settles: its money moved
+# (``LedgerEntries.settle_attempt``, the stored-value return in
+# ``RefundService``), however the result arrived (the dialog, a provider's
+# webhook, the reconciliation). Keyword argument: ``attempt``.
+refund_attempt_settled = Signal()

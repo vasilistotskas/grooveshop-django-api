@@ -262,9 +262,12 @@ class OrderWithdrawalAdmin(BaseModelAdmin):
         dialog=ActionDialog(
             title=_("Mark the withdrawal as refunded"),
             description=_(
-                "Only records it, once the refunds made for this statement "
-                "have settled and cover all of it. Refund the money first, "
-                'with "Refund this statement".'
+                'Only records it, for money paid back outside "Refund this '
+                'statement", for example a refund made in the payment '
+                "provider's dashboard: check that it went back first. A "
+                'refund made with "Refund this statement" marks the '
+                "statement by itself once it settles, also when its result "
+                "arrives later."
             ),
         ),
     )

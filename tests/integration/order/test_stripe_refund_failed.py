@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from unittest.mock import Mock, patch
+from uuid import uuid4
 
 import pytest
 from djmoney.money import Money
@@ -18,6 +19,7 @@ from djstripe.models import Event
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.withdrawal import OrderWithdrawalStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models.history import OrderHistory
 from order.payments.payment_ledger import PaymentLedger
@@ -26,12 +28,14 @@ from order.webhooks.stripe.refunds import (
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
 )
+from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import (
     CURRENT_REFUND_STATUS,
     FakeStripeRefunds,
     refund_event,
 )
+from tests.utils.withdrawals import stripe_withdrawal_order
 
 pytestmark = [
     pytest.mark.django_db,
@@ -332,3 +336,29 @@ class TestRefundEventsAroundAFailure:
         _refund_made("re_later", 4000)
 
         assert PaymentLedger.refunded(order) == Decimal("70.00")
+
+
+class TestAWithdrawalStatementPaidByIt:
+    def test_is_open_to_its_refund_again(self, alerts):
+        # Its refund settled the statement; the card refused it later.
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        statement = WithdrawalService.submit(
+            order,
+            key=uuid4(),
+            full_name="Maria Papadopoulou",
+            lines=[(item.pk, 2)],
+        )
+        WithdrawalService.accept(statement)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(
+                order, lines=[(item, 2)], withdrawal=statement
+            )
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 2000, payment_intent=order.payment_id))
+
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED

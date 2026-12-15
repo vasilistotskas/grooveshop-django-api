@@ -28,6 +28,7 @@ from order.enum.status import (
     OrderStatus,
     PaymentStatus,
 )
+from order.enum.withdrawal import OrderWithdrawalStatus
 from order.lifecycle.confirmation import paid_online
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
@@ -35,6 +36,8 @@ from order.models.invoice import Invoice, MyDataStatus
 from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
+from order.models.refund_attempt import RefundAttempt
+from order.models.withdrawal import OrderWithdrawal
 from order.payments.payment_review import amount_to_task_argument
 from order.signals import (
     order_canceled,
@@ -51,6 +54,7 @@ from order.signals import (
     order_stored_value_returned,
     payment_after_cancel_recorded,
     payment_mismatch_flagged,
+    refund_attempt_settled,
 )
 from order.tasks.email import (
     alert_payment_after_cancel_task,
@@ -68,6 +72,7 @@ from order.tasks.fiscal import (
     send_invoice_to_mydata,
     settle_canceled_receipt,
 )
+from order.withdrawals.service import WithdrawalService
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -705,3 +710,28 @@ def handle_payment_mismatch_flagged(
             "expected": amount_to_task_argument(expected),
         },
     )
+
+
+@receiver(
+    refund_attempt_settled, dispatch_uid="order.settle_withdrawal_statements"
+)
+def settle_withdrawal_statements(
+    sender: type[RefundAttempt], attempt: RefundAttempt, **kwargs: Any
+) -> None:
+    """A refund of the order settled: each accepted withdrawal statement of
+    the order is marked refunded once the settled refunds pay for all of it
+    (``WithdrawalService.settle_if_refunded``), whichever path settled the
+    refund and whether or not it was made for the statement (a line refunded
+    in full pays for every statement on it). After the commit, in a
+    transaction of its own: the allocation the refund's booking writes is
+    then in place, and a failure here never undoes the booking (staff can
+    still mark the statement)."""
+    order_id = attempt.order_id
+
+    def settle() -> None:
+        for statement in OrderWithdrawal.objects.filter(
+            order_id=order_id, status=OrderWithdrawalStatus.ACCEPTED
+        ).order_by("pk"):
+            WithdrawalService.settle_if_refunded(statement)
+
+    transaction.on_commit(settle, robust=True)

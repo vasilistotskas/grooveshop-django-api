@@ -96,7 +96,12 @@ charge, same amount, whatever its age) in `RefundService.book_refund`, and step 
 books nothing and signals nothing: the refund is counted once and announced
 once. A Stripe attempt Stripe ANSWERED with an error keeps that answer for its
 key for up to 24 hours: refund it in the dashboard instead, and the webhook
-records it.
+records it. A dashboard refund names no withdrawal statement, so when the
+declined attempt was made for one, staff close the statement with "Mark as
+refunded" once the money went back (`WithdrawalService.mark_refunded`,
+`docs/order/withdrawal.md`). Every attempt that settles fires
+`refund_attempt_settled`, whose receiver marks each accepted statement of the
+order refunded once the settled refunds pay for all of it.
 
 **Resolving an attempt whose outcome stays unknown**
 (`src/order/refunds/refund_reconciliation.py`). A provider attempt still `PENDING`

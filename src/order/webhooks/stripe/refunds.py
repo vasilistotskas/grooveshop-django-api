@@ -16,6 +16,7 @@ from order.enum.status import (
 from order.models.history import OrderHistory
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
+from order.models.withdrawal import OrderWithdrawal
 from order.payments.provider import money_from_minor_units
 from order.payments.stripe_provider import StripePaymentProvider
 from order.refunds.service import RefundService
@@ -28,6 +29,7 @@ from order.webhooks.unbooked_payment import (
     note_event_for_unbooked_payment,
     payment_left_unbooked,
 )
+from order.withdrawals.service import WithdrawalService
 
 logger = logging.getLogger(__name__)
 
@@ -298,6 +300,15 @@ def handle_stripe_refund_failed(sender, **kwargs):
                 return
             if not created:
                 return
+            # A statement the failed refund was made for is no longer paid
+            # back: it takes the refund again.
+            statement = OrderWithdrawal.objects.filter(
+                order=order,
+                refund_attempts__refund__provider_reference=refund_id,
+                refund_attempts__refund__kind=PaymentTransactionKind.REFUND,
+            ).first()
+            if statement is not None:
+                WithdrawalService.reopen_if_unpaid(statement)
 
         OrderHistory.log_payment_update(
             order=order,

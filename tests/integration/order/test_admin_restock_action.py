@@ -23,6 +23,7 @@ from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import RequestFactory
+from django.urls import reverse
 from djmoney.money import Money
 
 from order.admin import return_refund
@@ -481,6 +482,18 @@ class TestRestockForAStatement:
             request=_post(staff_user, data), object_id=order.pk, data=data
         )
 
+    def test_units_for_a_line_put_back_since_the_dialog_opened_are_refused(
+        self, staff_user, order, first
+    ):
+        first.refund(first.quantity, reason="Back")
+
+        form = self._form(staff_user, order, **{f"quantity_{first.pk}": "1"})
+
+        assert not form.is_valid()
+        assert [e.code for e in form.non_field_errors().as_data()] == [
+            "line_no_longer_offered"
+        ]
+
     def test_the_select_is_offered_for_a_statement_with_units_left(
         self, staff_user, order, first
     ):
@@ -585,8 +598,8 @@ class TestRestockForAStatement:
             },
         )
 
-        assert response.headers["HX-Redirect"].endswith(
-            f"/order/order/{order.pk}/change/"
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:order_order_change", args=[order.pk]
         )
         assert _stock(first.product) == stock + 2
         assert statement.items.get().restocked == 2
@@ -596,18 +609,24 @@ class TestRestockForAStatement:
             f"(withdrawal statement {statement.pk})"
         )
 
-    def test_without_it_the_statement_records_nothing(
+    def test_not_for_a_statement_records_nothing_on_it(
         self, order_admin, staff_user, order, first
     ):
         statement = accepted_statement(order, (first, 2))
+        stock = _stock(first.product)
 
         _restock(
             order_admin,
             staff_user,
             order,
-            {f"quantity_{first.pk}": "2", "reason": "Back"},
+            {
+                f"quantity_{first.pk}": "2",
+                "reason": "Back",
+                "withdrawal": NO_STATEMENT,
+            },
         )
 
+        assert _stock(first.product) == stock + 2
         assert statement.items.get().restocked == 0
 
     def test_a_line_that_is_not_on_the_statement_is_a_form_error(

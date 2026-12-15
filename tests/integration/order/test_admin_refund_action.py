@@ -608,8 +608,8 @@ class TestRefundForAStatement:
         with FakeStripeRefunds() as stripe_api:
             response = order_admin.refund_payment(request, object_id=order.pk)
 
-        assert response.headers["HX-Redirect"].endswith(
-            f"/order/order/{order.pk}/change/"
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:order_order_change", args=[order.pk]
         )
         assert stripe_api.amounts == [2000]
         [attempt] = RefundAttempt.objects.filter(order=order)

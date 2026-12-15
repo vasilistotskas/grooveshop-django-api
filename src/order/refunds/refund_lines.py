@@ -101,18 +101,19 @@ def linked_units(
     to rounding. The units of a line add up to ``covered_units`` of the
     value it holds in all (:func:`held_values`).
 
-    With ``settled_only`` only the rows of a settled attempt count: what has
-    actually been paid, never a refund still PENDING."""
-    rows = (
+    With ``settled_only`` only the units of a refund request whose every
+    share has settled count: what has actually been paid, never a refund
+    still PENDING, in whole or in part. The walk still runs over every
+    holding row, so each row keeps the units the whole order of refunds gave
+    it: leaving a pending row out of the walk would hand its units to a
+    later row, another request's or another statement's."""
+    rows = list(
         CreditAllocation.objects.holding()
         .filter(order=order, item__isnull=False)
         .exclude(kind=ChargeKind.SHIPPING)
         .select_related("refund_attempt")
         .order_by("refund_attempt__created_at", "refund_attempt_id", "id")
     )
-    if settled_only:
-        rows = rows.filter(refund_attempt__status=RefundAttemptStatus.SETTLED)
-    rows = list(rows)
     if not rows:
         return {}
     items = list(OrderItem.objects.filter(order=order))
@@ -120,25 +121,32 @@ def linked_units(
     gross = discounted_line_gross(order, items)
 
     held: dict[int, Decimal] = defaultdict(Decimal)
-    units: dict[int, dict[int | None, int]] = defaultdict(
-        lambda: defaultdict(int)
-    )
+    walked: list[tuple[int, int | None, UUID | None, int]] = []
+    unsettled: set[UUID] = set()
     for row in rows:
         pk = row.item_id
         before = covered_units(gross[pk], quantity[pk], held[pk])
         held[pk] += Decimal(row.amount.amount) + row.points
         after = covered_units(gross[pk], quantity[pk], held[pk])
+        # A row no attempt claims is a refund the provider reported (its
+        # money moved), so it is settled.
         attempt = row.refund_attempt
-        units[pk][attempt.withdrawal_id if attempt else None] += after - before
+        if attempt is None:
+            walked.append((pk, None, None, after - before))
+            continue
+        if attempt.status != RefundAttemptStatus.SETTLED:
+            unsettled.add(attempt.request_id)
+        walked.append(
+            (pk, attempt.withdrawal_id, attempt.request_id, after - before)
+        )
+    units: dict[int, dict[int | None, int]] = defaultdict(
+        lambda: defaultdict(int)
+    )
+    for pk, link, request, count in walked:
+        if settled_only and request in unsettled:
+            continue
+        units[pk][link] += count
     return {pk: dict(by_link) for pk, by_link in units.items()}
-
-
-def line_room(quantity: int, restocked: int, paid: int) -> int:
-    """The units of a statement's line (*quantity*) no refund and no restock
-    made for the statement has covered yet. The two describe the same units
-    (the goods came back and the money went), so the most of them is what
-    is done, never their sum."""
-    return quantity - min(quantity, max(restocked, paid))
 
 
 def statement_refund_room(

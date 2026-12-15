@@ -553,8 +553,8 @@ class TestStaffReview:
         WithdrawalService.accept(withdrawal)
         assert withdrawal.status == OrderWithdrawalStatus.ACCEPTED
         _refund(order, item, 1, withdrawal=withdrawal)
-        WithdrawalService.mark_refunded(withdrawal)
 
+        # The settled refund moved it (``refund_attempt_settled``).
         withdrawal.refresh_from_db()
         assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
 

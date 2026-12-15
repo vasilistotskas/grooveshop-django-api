@@ -16,6 +16,7 @@ import stripe
 from django.core.exceptions import ValidationError
 from djmoney.money import Money
 
+from order.enum.status import OrderStatus
 from order.enum.withdrawal import OrderWithdrawalStatus
 from order.exceptions import PaymentError
 from order.models import OrderWithdrawal
@@ -24,7 +25,7 @@ from order.refunds.refund_lines import statement_refund_room
 from order.refunds.service import RefundService
 from order.withdrawals.service import WithdrawalService, WithdrawalStatusError
 from tests.utils.stripe_refunds import FakeStripeRefunds
-from tests.utils.withdrawals import stripe_withdrawal_order
+from tests.utils.withdrawals import delivered, stripe_withdrawal_order
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -81,6 +82,53 @@ class TestTheIssueSequence:
             RefundService.refund_order(
                 order, lines=[(item, 1)], withdrawal=withdrawal
             )
+
+        assert _open(order) == {item.pk: 1}
+
+
+class TestUnitsOwnedByAStatement:
+    """A statement's own refund or restock and one made for no statement on
+    the same line are different units: neither stands in for the other."""
+
+    @staticmethod
+    def _delivered(quantity):
+        order = stripe_withdrawal_order(quantity)
+        delivered(order, days_ago=1)
+        type(order).objects.filter(pk=order.pk).update(
+            status=OrderStatus.DELIVERED
+        )
+        order.refresh_from_db()
+        return order, order.items.get()
+
+    def test_its_restock_and_a_refund_for_no_statement(self):
+        order, item = self._delivered(3)
+        withdrawal = _accepted(order, (item, 1))
+        item.refund(1, reason="Parcel back")
+        WithdrawalService.record_restock(order, withdrawal.pk, {item.pk: 1})
+        with FakeStripeRefunds():
+            RefundService.refund_order(order, lines=[(item, 1)])
+
+        assert _open(order) == {item.pk: 1}
+
+    def test_its_refund_and_a_restock_for_no_statement(self):
+        order, item = self._delivered(3)
+        withdrawal = _accepted(order, (item, 1))
+        with FakeStripeRefunds():
+            RefundService.refund_order(
+                order, lines=[(item, 1)], withdrawal=withdrawal
+            )
+        item.refresh_from_db()
+        item.refund(1, reason="Another unit back")
+
+        assert _open(order) == {item.pk: 1}
+
+    def test_a_return_and_refund_for_no_statement_is_one_unit(self):
+        # The goods came back and the money went for the same unit.
+        order, item = self._delivered(3)
+        _accepted(order, (item, 1))
+        item.refund(1, reason="Parcel back")
+        with FakeStripeRefunds():
+            RefundService.refund_order(order, lines=[(item, 1)])
 
         assert _open(order) == {item.pk: 1}
 
@@ -272,7 +320,24 @@ class TestSettlingAStatement:
                 order, lines=[(item, 2)], withdrawal=withdrawal
             )
 
-        assert WithdrawalService.settle_if_refunded(withdrawal) is True
+        # The settled refund moved it (``refund_attempt_settled``).
+        withdrawal.refresh_from_db()
+        assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
+
+    def test_a_refund_whose_result_arrived_later_settles_it(self):
+        # The provider call was lost; the provider's webhook books it later.
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        withdrawal = _accepted(order, (item, 2))
+        pending = _pending_refund(order, item, 2, withdrawal=withdrawal)
+
+        RefundService.book_refund(
+            order,
+            charge=pending.charge,
+            amount=pending.amount,
+            reference="re_reported_later",
+        )
+
         withdrawal.refresh_from_db()
         assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
 
@@ -328,7 +393,8 @@ class TestSettlingAStatement:
             RefundService.refund_order(order, lines=[(item, 2)])
 
         assert statement_refund_room(order, withdrawal) == {item.pk: 0}
-        assert WithdrawalService.settle_if_refunded(withdrawal) is True
+        withdrawal.refresh_from_db()
+        assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
 
     def test_a_statement_room_is_never_more_than_its_line_has_left(self):
         order = stripe_withdrawal_order(3)
@@ -349,8 +415,8 @@ class TestSettlingAStatement:
         WithdrawalService.record_restock(order, withdrawal.pk, {item.pk: 2})
 
         assert WithdrawalService.settle_if_refunded(withdrawal) is False
-        with pytest.raises(WithdrawalStatusError, match="do not cover it yet"):
-            WithdrawalService.mark_refunded(withdrawal)
+        withdrawal.refresh_from_db()
+        assert withdrawal.status == OrderWithdrawalStatus.ACCEPTED
 
     def test_the_goods_restocked_first_then_refunded_settle_it(self):
         # The usual order: the parcel comes back and is restocked for the
@@ -367,34 +433,102 @@ class TestSettlingAStatement:
 
         assert result.complete
         assert statement_refund_room(order, withdrawal) == {item.pk: 0}
-        assert WithdrawalService.settle_if_refunded(withdrawal) is True
-
-    def test_mark_refunded_waits_for_a_settled_refund(self):
-        order = stripe_withdrawal_order(2)
-        item = order.items.get()
-        withdrawal = _accepted(order, (item, 2))
-
-        with pytest.raises(WithdrawalStatusError, match="do not cover it yet"):
-            WithdrawalService.mark_refunded(withdrawal)
-
-        _pending_refund(order, item, 2, withdrawal=withdrawal)
-
-        with pytest.raises(WithdrawalStatusError, match="do not cover it yet"):
-            WithdrawalService.mark_refunded(withdrawal)
         withdrawal.refresh_from_db()
-        assert withdrawal.status == OrderWithdrawalStatus.ACCEPTED
+        assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
 
-    def test_mark_refunded_follows_the_settled_refund(self):
-        order = stripe_withdrawal_order(2)
+    def test_a_part_of_its_refund_still_pending_does_not_settle_it(self):
+        # The statement's refund of two units takes 15.00 of the first
+        # charge and 5.00 of the second. While the first share is pending,
+        # no unit of it is paid, though the second share settled and its
+        # value completes the second unit.
+        order = stripe_withdrawal_order(3, charges=2)
         item = order.items.get()
         withdrawal = _accepted(order, (item, 2))
-        pending = _pending_refund(order, item, 2, withdrawal=withdrawal)
-
-        RefundAttempt.objects.filter(pk=pending.pk).update(
+        _pending_refund(order, item, 2, withdrawal=withdrawal)
+        first, second = RefundAttempt.objects.filter(
+            withdrawal=withdrawal
+        ).order_by("pk")
+        RefundAttempt.objects.filter(pk=second.pk).update(
             status=RefundAttemptStatus.SETTLED
         )
+
+        assert statement_refund_room(order, withdrawal, settled_only=True) == {
+            item.pk: 2
+        }
+        assert statement_refund_room(order, withdrawal) == {item.pk: 0}
+        assert first.status == RefundAttemptStatus.PENDING
+
+    def test_valued_against_the_whole_order(self):
+        # A statement of one line of two: the line values come from every
+        # line of the order, whose snapshots add up to its discount only
+        # together.
+        order = stripe_withdrawal_order(1, 1)
+        order.items.update(discount_allocation=Money("1.00", "EUR"))
+        type(order).objects.filter(pk=order.pk).update(
+            discount_amount=Money("2.00", "EUR"),
+            amount_due=Money("18.00", "EUR"),
+        )
+        order.payment_transactions.update(amount=Money("18.00", "EUR"))
+        order.refresh_from_db()
+        first, _second = order.items.order_by("pk")
+        withdrawal = _accepted(order, (first, 1))
+
+        with FakeStripeRefunds():
+            RefundService.refund_order(
+                order, lines=[(first, 1)], withdrawal=withdrawal
+            )
+
+        withdrawal.refresh_from_db()
+        assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
+
+    def test_mark_refunded_is_the_staff_word(self):
+        # Money paid back outside a refund made for the statement (a refund
+        # in the provider's dashboard) cannot be tied to it: staff record it.
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        withdrawal = _accepted(order, (item, 2))
+
         WithdrawalService.mark_refunded(withdrawal)
 
+        withdrawal.refresh_from_db()
+        assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
+
+
+class TestReopeningAStatement:
+    def test_a_refund_reported_failed_reopens_it(self):
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        withdrawal = _accepted(order, (item, 2))
+        with FakeStripeRefunds():
+            RefundService.refund_order(
+                order, lines=[(item, 2)], withdrawal=withdrawal
+            )
+        withdrawal.refresh_from_db()
+        assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
+        attempt = RefundAttempt.objects.get(withdrawal=withdrawal)
+
+        RefundService.book_refund_reversal(
+            order,
+            charge=attempt.charge,
+            amount=attempt.amount,
+            reference=attempt.refund.provider_reference,
+        )
+        assert WithdrawalService.reopen_if_unpaid(withdrawal) is True
+
+        withdrawal.refresh_from_db()
+        assert withdrawal.status == OrderWithdrawalStatus.ACCEPTED
+        assert statement_refund_room(order, withdrawal) == {item.pk: 2}
+
+    def test_a_statement_still_paid_for_stays_refunded(self):
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        withdrawal = _accepted(order, (item, 2))
+        with FakeStripeRefunds():
+            RefundService.refund_order(
+                order, lines=[(item, 2)], withdrawal=withdrawal
+            )
+
+        assert WithdrawalService.reopen_if_unpaid(withdrawal) is False
         withdrawal.refresh_from_db()
         assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
 
@@ -403,7 +537,7 @@ class TestRejectingAStatement:
     def test_a_refund_made_for_it_forbids_it(self):
         order = stripe_withdrawal_order(2)
         item = order.items.get()
-        withdrawal = _accepted(order, (item, 1))
+        withdrawal = _accepted(order, (item, 2))
         with FakeStripeRefunds():
             RefundService.refund_order(
                 order, lines=[(item, 1)], withdrawal=withdrawal

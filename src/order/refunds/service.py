@@ -62,6 +62,7 @@ from order.refunds.refund_lines import plan_pieces, statement_refund_room
 from order.signals import (
     order_refunded,
     order_stored_value_returned,
+    refund_attempt_settled,
 )
 
 logger = logging.getLogger(__name__)
@@ -1348,6 +1349,7 @@ class RefundService:
             )
             settled.status = RefundAttemptStatus.SETTLED
             settled.save(update_fields=["status"])
+            refund_attempt_settled.send(sender=RefundAttempt, attempt=settled)
 
             previous_status = order.payment_status
             order.payment_status = PaymentLedger.refund_status(order)

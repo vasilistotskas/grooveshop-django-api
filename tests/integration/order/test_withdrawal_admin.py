@@ -134,20 +134,21 @@ class TestActions:
             withdrawal=statement,
         )
 
-        _act(client, statement, "mark_withdrawal_refunded")
-
+        # The refund settled, so the statement moved by itself.
+        statement.refresh_from_db()
         assert statement.status == OrderWithdrawalStatus.REFUNDED
 
-    def test_refunded_waits_for_a_refund_made_for_the_statement(
+    def test_staff_mark_it_refunded_for_money_paid_back_elsewhere(
         self, client, statement
     ):
+        # A refund made in the provider's dashboard names no statement.
         _act(client, statement, "accept_withdrawal")
 
         response = _act(client, statement, "mark_withdrawal_refunded")
 
-        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
         assert [str(m) for m in get_messages(response.wsgi_request)][-1] == (
-            "The refunds made for this statement do not cover it yet."
+            "Withdrawal marked as refunded."
         )
 
     def test_a_move_that_does_not_exist_says_so(self, client, statement):
@@ -484,7 +485,7 @@ class TestRefundThisStatement:
                 **{f"quantity_{first.pk}": "1", f"quantity_{second.pk}": "1"},
             )
 
-        # The unknown field is ignored: only the statement's line is paid.
-        assert stripe_api.amounts == [1000]
-        [attempt] = RefundAttempt.objects.filter(order=order)
-        assert attempt.withdrawal_id == statement.pk
+        # Units for a line the dialog does not offer refuse the whole
+        # dialog: nothing is paid.
+        assert stripe_api.calls == []
+        assert not RefundAttempt.objects.filter(order=order).exists()

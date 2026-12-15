@@ -40,11 +40,7 @@ from order.models import (
     OrderWithdrawalItem,
 )
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
-from order.refunds.refund_lines import (
-    line_room,
-    linked_units,
-    statement_refund_room,
-)
+from order.refunds.refund_lines import linked_units, statement_refund_room
 from order.tasks.withdrawal import (
     send_withdrawal_alert_email,
     send_withdrawal_received_email,
@@ -169,28 +165,24 @@ class WithdrawalService:
     def _lines(order: Order) -> list[WithdrawableLine]:
         """Every line of *order* with the units still open.
 
-        A unit is used up by a refund (restocked on its line, or paid back
-        by a refund by lines) or by a statement staff did not reject. A
-        refund made for a statement (``RefundAttempt.withdrawal``, or a
-        restock recorded on it) is that statement's own units and counts
-        once; any other refund counts beside the statements. For a line of
-        ``n`` units:
+        A unit is used up by a statement staff did not reject, or by a
+        refund or restock made for none. For a line of ``n`` units:
 
-        * ``R`` is the units refunded in all: the most of its restocked
-          units (``OrderItem.refunded_quantity``) and the units its
-          holding refunds paid for (``refund_lines.linked_units``, a
-          declined one gives its unit back);
-        * a standing statement of ``q`` units still has ``out`` of them
-          unrefunded (``refund_lines.line_room``: ``q`` less the most of
-          its restocked units and the units refunds made for it paid for);
-        * ``S`` is the units of the standing statements together.
+        * ``S`` is the units of its standing statements together. What was
+          refunded or restocked for one of them (``RefundAttempt.withdrawal``,
+          ``OrderWithdrawalItem.restocked``) is that statement's own units,
+          already inside ``S``; standing statements never overlap
+          (``submit`` checks the open units).
+        * The rest are units no statement owns: the restocked units of the
+          line (``OrderItem.refunded_quantity``) beyond those recorded on a
+          statement, and the units refunds made for no standing statement
+          paid for (``refund_lines.linked_units``; a declined refund gives
+          its unit back). A refund and a restock made for no statement can
+          describe the same units (the goods came back and the money went,
+          "Return and refund"), so the most of the two counts, never their
+          sum.
 
-        ``used = min(n, max(S, R + sum(out)))``. ``R`` already holds the
-        units refunded for a statement, so adding only what is still
-        ``out`` counts them once. ``S`` is a floor: standing statements
-        never overlap (``submit`` checks the open units), and it keeps a
-        statement closed by a restock beside one closed by a refund from
-        merging into the single unit ``R`` counts them as.
+        ``used = min(n, S + max(restocked elsewhere, paid elsewhere))``.
         """
         items = list(OrderItem.objects.filter(order=order).order_by("pk"))
         paid = linked_units(order)
@@ -210,14 +202,21 @@ class WithdrawalService:
         lines = []
         for item in items:
             by_link = paid.get(item.pk, {})
-            refunded = max(item.refunded_quantity, sum(by_link.values()))
             statements = standing[item.pk]
             claimed = sum(quantity for _pk, quantity, _restocked in statements)
-            out = sum(
-                line_room(quantity, restocked, by_link.get(withdrawal_pk, 0))
-                for withdrawal_pk, quantity, restocked in statements
+            restocked_elsewhere = item.refunded_quantity - sum(
+                restocked for _pk, _quantity, restocked in statements
             )
-            used = min(item.quantity, max(claimed, refunded + out))
+            owners = {withdrawal_pk for withdrawal_pk, _q, _r in statements}
+            paid_elsewhere = sum(
+                units
+                for withdrawal_pk, units in by_link.items()
+                if withdrawal_pk not in owners
+            )
+            used = min(
+                item.quantity,
+                claimed + max(restocked_elsewhere, paid_elsewhere),
+            )
             lines.append(
                 WithdrawableLine(item=item, quantity=item.quantity - used)
             )
@@ -396,10 +395,11 @@ class WithdrawalService:
 
     @classmethod
     def mark_refunded(cls, withdrawal: OrderWithdrawal) -> None:
-        """Record that the customer has been paid back. Moves no money:
-        that is the order's Refund action. Refused until the refunds made
-        for the statement (``RefundAttempt.withdrawal``) have settled for
-        every unit of it; a restock alone does not count."""
+        """Staff record that the customer has been paid back. Moves no
+        money. For money that went back outside a refund made for the
+        statement (a refund in the payment provider's dashboard, which no
+        code can tie to a statement): a refund made for it marks it by
+        itself once it settles (:meth:`settle_if_refunded`)."""
         cls._move(withdrawal, OrderWithdrawalStatus.REFUNDED)
 
     @classmethod
@@ -415,6 +415,22 @@ class WithdrawalService:
         ):
             return False
         cls._write(locked, OrderWithdrawalStatus.REFUNDED)
+        withdrawal.status = locked.status
+        return True
+
+    @classmethod
+    @transaction.atomic
+    def reopen_if_unpaid(cls, withdrawal: OrderWithdrawal) -> bool:
+        """Move a REFUNDED statement back to ACCEPTED when a refund made for
+        it was reported failed after it settled and the settled refunds no
+        longer pay for all of it, so staff can make the refund again for
+        it. Returns whether it moved."""
+        _order, locked = cls._lock(withdrawal)
+        if locked.status != OrderWithdrawalStatus.REFUNDED or cls._covered(
+            locked
+        ):
+            return False
+        cls._write(locked, OrderWithdrawalStatus.ACCEPTED)
         withdrawal.status = locked.status
         return True
 
@@ -501,9 +517,9 @@ class WithdrawalService:
         back. A line worth nothing (a free gift) refunds no money and is
         left out."""
         items = list(statement.items.select_related("order_item"))
-        gross = discounted_line_gross(
-            statement.order, [line.order_item for line in items]
-        )
+        # Valued against the whole order: the line snapshots add up to the
+        # order's discount only all together.
+        gross = discounted_line_gross(statement.order)
         room = statement_refund_room(
             statement.order, statement, settled_only=True
         )
@@ -561,12 +577,6 @@ class WithdrawalService:
                     "from": OrderWithdrawalStatus(locked.status).label,
                     "to": OrderWithdrawalStatus(status).label,
                 }
-            )
-        if status == OrderWithdrawalStatus.REFUNDED and not cls._covered(
-            locked
-        ):
-            raise WithdrawalStatusError(
-                _("The refunds made for this statement do not cover it yet.")
             )
         if status == OrderWithdrawalStatus.REJECTED and cls._has_refund(locked):
             raise WithdrawalStatusError(

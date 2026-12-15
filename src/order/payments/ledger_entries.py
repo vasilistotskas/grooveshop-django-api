@@ -43,7 +43,7 @@ from order.payments.payment_ledger import (
     PaymentLedger,
 )
 from order.payments.provider import provider_amount
-from order.signals import order_charged_back
+from order.signals import order_charged_back, refund_attempt_settled
 
 logger = logging.getLogger(__name__)
 
@@ -298,6 +298,7 @@ class LedgerEntries:
             attempt.refund = refund
             fields.append("refund")
         attempt.save(update_fields=fields)
+        refund_attempt_settled.send(sender=RefundAttempt, attempt=attempt)
         return linked
 
     @classmethod

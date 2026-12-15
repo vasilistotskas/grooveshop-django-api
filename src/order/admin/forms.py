@@ -47,6 +47,38 @@ from order.refunds.service import RefundService
 #: The choice of the statement select that says the units are for no
 #: statement.
 NO_STATEMENT = "none"
+#: The prefix of a dialog's per-line units field (``quantity_<line pk>``).
+LINE_FIELD_PREFIX = "quantity_"
+
+
+class OfferedLines(forms.Form):
+    """Refuses units posted for a line the dialog no longer offers (it was
+    refunded or put back since the dialog opened): dropping them would
+    carry out the rest of what staff asked for without it."""
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.is_bound and any(
+            key.startswith(LINE_FIELD_PREFIX)
+            and key not in self.fields
+            and _positive(value)
+            for key, value in self.data.items()
+        ):
+            raise forms.ValidationError(
+                _(
+                    "A line chosen is no longer offered as it was when the "
+                    "dialog opened. Open the dialog again."
+                ),
+                code="line_no_longer_offered",
+            )
+        return cleaned
+
+
+def _positive(value: object) -> bool:
+    try:
+        return int(str(value)) > 0
+    except ValueError:
+        return False
 
 
 class StatementChoice(forms.Form):
@@ -110,7 +142,7 @@ class StatementChoice(forms.Form):
         return self._statements.get(choice) if choice else None
 
 
-class ReturnOrderForm(StatementChoice, BaseDialogForm):
+class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
     """The "Return and refund" dialog of an order.
 
     Staff pick the lines that came back (and their units), whether the
@@ -366,7 +398,7 @@ class ReturnOrderForm(StatementChoice, BaseDialogForm):
 
     @staticmethod
     def field_name(item: OrderItem) -> str:
-        return f"quantity_{item.pk}"
+        return f"{LINE_FIELD_PREFIX}{item.pk}"
 
     def retrying(self) -> bool:
         return bool(
@@ -689,7 +721,7 @@ class ConfirmPaymentForm(BaseDialogForm):
             self.fields["amount"].initial = order.amount_due.amount
 
 
-class RestockReturnedForm(StatementChoice, BaseDialogForm):
+class RestockReturnedForm(OfferedLines, StatementChoice, BaseDialogForm):
     """The "Restock returned items" dialog of an order.
 
     One quantity per line that still has units not put back, capped at
@@ -742,7 +774,7 @@ class RestockReturnedForm(StatementChoice, BaseDialogForm):
 
     @staticmethod
     def field_name(item: OrderItem) -> str:
-        return f"quantity_{item.pk}"
+        return f"{LINE_FIELD_PREFIX}{item.pk}"
 
     def quantities(self) -> dict[int, int]:
         """Item pk to the units staff ask to put back (zero rows left out)."""

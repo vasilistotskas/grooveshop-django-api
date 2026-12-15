@@ -883,6 +883,9 @@ msgstr "A legal page must stay published: the storefront hides it, and checkout 
 msgid "A legal page needs a body in every language the store serves: the storefront shows nothing in that language, and checkout refuses every order there."
 msgstr "A legal page needs a body in every language the store serves: the storefront shows nothing in that language, and checkout refuses every order there."
 
+msgid "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
+msgstr "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
+
 msgid "A line chosen is not on the withdrawal statement."
 msgstr "A line chosen is not on the withdrawal statement."
 
@@ -10316,8 +10319,8 @@ msgstr "Only posts in this state."
 msgid "Only posts whose title or address contains this text."
 msgstr "Only posts whose title or address contains this text."
 
-msgid "Only records it, once the refunds made for this statement have settled and cover all of it. Refund the money first, with \"Refund this statement\"."
-msgstr "Only records it, once the refunds made for this statement have settled and cover all of it. Refund the money first, with \"Refund this statement\"."
+msgid "Only records it, for money paid back outside \"Refund this statement\", for example a refund made in the payment provider's dashboard: check that it went back first. A refund made with \"Refund this statement\" marks the statement by itself once it settles, also when its result arrives later."
+msgstr "Only records it, for money paid back outside \"Refund this statement\", for example a refund made in the payment provider's dashboard: check that it went back first. A refund made with \"Refund this statement\" marks the statement by itself once it settles, also when its result arrives later."
 
 msgid "Only staff can add tracking information"
 msgstr "Only staff can add tracking information"
@@ -16166,9 +16169,6 @@ msgstr "The refund was not made"
 
 msgid "The refund whose confirmation email this claims."
 msgstr "The refund whose confirmation email this claims."
-
-msgid "The refunds made for this statement do not cover it yet."
-msgstr "The refunds made for this statement do not cover it yet."
 
 msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here."
 msgstr "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here."

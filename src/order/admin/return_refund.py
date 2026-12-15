@@ -26,6 +26,7 @@ from djmoney.money import Money
 
 from admin.displays import money
 from order.enum.status import RETURN_HANDLING_STATUSES
+from order.enum.withdrawal import OrderWithdrawalStatus
 from order.exceptions import PaymentError
 from order.models.item import RESTOCK_REASON_MAX_LENGTH, OrderItem
 from order.models.order import Order
@@ -262,10 +263,14 @@ def _settle(
     statement: OrderWithdrawal | None,
 ) -> None:
     """Move the statement to refunded when what is settled now pays for all
-    of it (a refund still pending leaves it accepted), and say so."""
-    if statement is not None and WithdrawalService.settle_if_refunded(
-        statement
-    ):
+    of it (a refund still pending leaves it accepted), and say so. A refund
+    that settled has usually moved it already (the ``refund_attempt_settled``
+    receiver); a statement of lines worth nothing is moved here."""
+    if statement is None:
+        return
+    WithdrawalService.settle_if_refunded(statement)
+    statement.refresh_from_db(fields=["status"])
+    if statement.status == OrderWithdrawalStatus.REFUNDED:
         model_admin.message_user(
             request,
             _("The withdrawal statement is marked as refunded."),

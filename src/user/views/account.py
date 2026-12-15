@@ -9,7 +9,6 @@ from allauth.headless.internal.sessionkit import (
 )
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.openapi import OpenApiTypes
 from drf_spectacular.utils import (
@@ -558,7 +557,7 @@ class UserAccountViewSet(BaseModelViewSet):
         self.search_fields = []
 
         user = self.get_object()
-        gdpr.fail_stuck_exports(user=user)
+        gdpr.fail_stuck_exports(gdpr.stuck_before(), user=user)
         queryset = UserDataExport.objects.filter(user=user).order_by(
             "-created_at"
         )
@@ -577,13 +576,12 @@ class UserAccountViewSet(BaseModelViewSet):
         never blocks a new request.
         """
         user = self.get_object()
-        # Read before the dead ones are failed, so that no export is too young
-        # to be dead and too old to be in flight.
-        since = timezone.now() - gdpr.EXPORT_STUCK_AFTER
-        gdpr.fail_stuck_exports(user=user)
+        # One limit for both: every unfinished export is dead or in flight.
+        limit = gdpr.stuck_before()
+        gdpr.fail_stuck_exports(limit, user=user)
 
         existing = (
-            UserDataExport.objects.in_flight(since)
+            UserDataExport.objects.in_flight(limit)
             .filter(user=user)
             .order_by("-created_at")
             .first()

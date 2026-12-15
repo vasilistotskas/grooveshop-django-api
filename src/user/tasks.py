@@ -439,7 +439,7 @@ def cleanup_expired_data_exports(self) -> dict:
         )
         expired += 1
 
-    failed, stuck_stranded = gdpr.fail_stuck_exports()
+    failed, stuck_stranded = gdpr.fail_stuck_exports(gdpr.stuck_before())
     stranded += stuck_stranded
 
     logger.info(

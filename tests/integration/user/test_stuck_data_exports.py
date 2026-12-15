@@ -244,7 +244,7 @@ def test_an_export_given_up_on_in_the_queue_does_no_work(
     )
 
     with override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)):
-        assert gdpr.fail_stuck_exports(user=user) == (1, 0)
+        assert gdpr.fail_stuck_exports(gdpr.stuck_before(), user=user) == (1, 0)
         result = export_user_data_task.apply(args=[late.pk]).get()
 
         assert result == {"status": "skipped", "reason": "export_not_wanted"}
@@ -267,6 +267,26 @@ def test_a_retry_takes_up_the_export_its_last_attempt_failed(
 
         assert result["status"] == "success"
         assert _files(tmp_path) == [f"{export.uuid}.json"]
+
+
+def test_a_retry_gives_way_to_the_export_asked_for_since(
+    client_and_user, tmp_path, mailoutbox
+):
+    """Between two attempts the row says FAILED, so the user can ask again."""
+    _, user = client_and_user
+    failed = UserDataExport.objects.create(
+        user=user, status=UserDataExport.Status.FAILED
+    )
+    UserDataExport.objects.create(user=user)
+
+    with override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)):
+        result = export_user_data_task.apply(args=[failed.pk], retries=1).get()
+
+        assert result == {"status": "skipped", "reason": "export_not_wanted"}
+        assert _files(tmp_path) == []
+    failed.refresh_from_db()
+    assert failed.status == UserDataExport.Status.FAILED
+    assert mailoutbox == []
 
 
 def test_an_account_erased_while_its_export_is_compiled_leaves_no_bundle(
@@ -331,6 +351,6 @@ def test_a_bundle_that_cannot_be_reached_is_not_taken_for_absent(
         override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)),
         patch("os.remove", side_effect=PermissionError(13, "denied")),
     ):
-        assert gdpr.fail_stuck_exports() == (0, 1)
+        assert gdpr.fail_stuck_exports(gdpr.stuck_before()) == (0, 1)
     stuck.refresh_from_db()
     assert stuck.status == UserDataExport.Status.PENDING

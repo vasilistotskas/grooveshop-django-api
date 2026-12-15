@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 import os
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from allauth.account.models import EmailAddress
@@ -504,10 +504,28 @@ def remove_bundle(rel_path: str) -> bool:
 
 def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
     """Mark an export as being compiled and return it, or ``None`` when there
-    is nothing to do: the account is gone, or the export was given up on
-    (:func:`fail_stuck_exports`) while its task still waited in the queue and
-    the user may have asked for another since. A *retrying* task takes up the
-    row its own last attempt marked FAILED."""
+    is nothing to do:
+
+    * the account is gone;
+    * the user has asked for another since, which an export that failed or
+      was given up on lets them do: that one is theirs, and this one would be
+      a second file and a second email;
+    * it was given up on (:func:`fail_stuck_exports`) while its task waited in
+      the queue. A *retrying* task takes up the row its own last attempt
+      marked FAILED.
+    """
+    export = (
+        UserDataExport.objects.select_related("user")
+        .filter(pk=export_id)
+        .first()
+    )
+    if (
+        export is None
+        or UserDataExport.objects.filter(
+            user=export.user, pk__gt=export_id
+        ).exists()
+    ):
+        return None
     claimable = UserDataExport.objects.filter(pk=export_id)
     if not retrying:
         claimable = claimable.exclude(
@@ -516,15 +534,10 @@ def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
                 UserDataExport.Status.EXPIRED,
             )
         )
-    if not claimable.update(
+    claimed = claimable.update(
         status=UserDataExport.Status.PROCESSING, updated_at=timezone.now()
-    ):
-        return None
-    return (
-        UserDataExport.objects.select_related("user")
-        .filter(pk=export_id)
-        .first()
     )
+    return export if claimed else None
 
 
 @transaction.atomic
@@ -610,15 +623,21 @@ def fail_export(export_id: int, message: str) -> None:
         _fail(export, message)
 
 
+def stuck_before() -> datetime:
+    """An unfinished export not touched since this moment is dead."""
+    return timezone.now() - EXPORT_STUCK_AFTER
+
+
 @transaction.atomic
-def fail_stuck_exports(*, user=None) -> tuple[int, int]:
-    """Mark unfinished exports older than ``EXPORT_STUCK_AFTER`` as FAILED.
+def fail_stuck_exports(before: datetime, *, user=None) -> tuple[int, int]:
+    """Mark unfinished exports not touched since *before*
+    (:func:`stuck_before`) as FAILED.
 
     Returns ``(failed, stranded)``: how many rows were marked ``FAILED`` and
     how many were left untouched because their bundle on disk could not be
     removed.
     """
-    stuck = UserDataExport.objects.stuck(timezone.now() - EXPORT_STUCK_AFTER)
+    stuck = UserDataExport.objects.stuck(before)
     if user is not None:
         stuck = stuck.filter(user=user)
     # A worker killed after writing the file and before saving the row leaves

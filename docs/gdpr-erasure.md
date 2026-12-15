@@ -163,8 +163,8 @@ A bundle is only ever on disk while a row names it. `gdpr.store_export` writes
 it and marks the row `READY` under the row's lock, which erasure and
 `fail_stuck_exports` take too: a task whose account was erased meanwhile, or
 whose export was given up on, finds no `PROCESSING` row and writes nothing. A
-task that starts late finds its row `FAILED` (`gdpr.claim_export`) and does no
-work. A task that raises removes its file, whole or half written
+task that starts late finds its row `FAILED`, or a newer export of the same
+user (`gdpr.claim_export`), and does no work. A task that raises removes its file, whole or half written
 (`gdpr.fail_export`).
 
 ## Tests

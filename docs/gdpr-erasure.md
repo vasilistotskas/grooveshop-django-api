@@ -152,8 +152,8 @@ new one (`UserAccountViewSet.data_exports`, `request_data_export`; the
 storefront offers a new request only once the newest export is not in
 progress), and periodically inside `cleanup_expired_data_exports` for the whole
 store. Because
-`request_data_export` only reuses rows that are still `in_flight`, a dead
-export (even one whose file could not be removed) never blocks a new request.
+a request (`gdpr.request_export`) only reuses rows that are still `in_flight`,
+a dead export (even one whose file could not be removed) never blocks a new one.
 Both `fail_stuck_exports` and account erasure (`_delete_export_files`)
 resolve the bundle path through `gdpr.export_file_path`, so any JSON file a
 killed worker wrote before saving `file_path` is removed from private media
@@ -164,7 +164,11 @@ it and marks the row `READY` under the row's lock, which erasure and
 `fail_stuck_exports` take too: a task whose account was erased meanwhile, or
 whose export was given up on, finds no `PROCESSING` row and writes nothing. A
 task that starts late finds its row `FAILED`, or a newer export of the same
-user (`gdpr.claim_export`), and does no work. A task whose compilation raises removes what it wrote
+user (`gdpr.claim_export`), and does no work. The request and the claim each
+decide under the account's lock, so a request made while a retry takes its
+export up again answers with that export instead of making a second one. The
+erasure takes the same lock, before it locks the exports. A task whose
+compilation raises removes what it wrote
 (`gdpr.fail_export`). Once `READY` a bundle stays until it expires: an email
 that fails is sent again without a second file.
 

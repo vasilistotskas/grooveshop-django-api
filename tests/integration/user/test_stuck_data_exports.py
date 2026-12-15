@@ -10,6 +10,7 @@ any bundle written before the worker saved ``file_path``.
 from __future__ import annotations
 
 import os
+import threading
 from datetime import timedelta
 from smtplib import SMTPServerDisconnected
 from unittest.mock import patch
@@ -18,6 +19,7 @@ import pytest
 from celery.exceptions import Retry
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import connections, transaction
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -260,7 +262,9 @@ def test_a_retry_takes_up_the_export_its_last_attempt_failed(
 ):
     _, user = client_and_user
     export = UserDataExport.objects.create(
-        user=user, status=UserDataExport.Status.FAILED
+        user=user,
+        status=UserDataExport.Status.FAILED,
+        error_message="The database was restarted.",
     )
 
     with override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)):
@@ -268,6 +272,53 @@ def test_a_retry_takes_up_the_export_its_last_attempt_failed(
 
         assert result["status"] == "success"
         assert _files(tmp_path) == [f"{export.uuid}.json"]
+    export.refresh_from_db()
+    assert export.status == UserDataExport.Status.READY
+    assert export.error_message == ""
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("retry_first", [True, False])
+def test_a_request_made_as_a_retry_starts_leaves_one_export(
+    client_and_user, retry_first
+):
+    """Each decides on what the other is about to change, so the second waits
+    for the first: the retry's export answers the request, or the request's
+    makes the retry give way."""
+    _, user = client_and_user
+    failed = UserDataExport.objects.create(
+        user=user, status=UserDataExport.Status.FAILED
+    )
+
+    def retry():
+        return gdpr.claim_export(failed.pk, retrying=True)
+
+    def request():
+        return gdpr.request_export(user)
+
+    first, second = (retry, request) if retry_first else (request, retry)
+    results = []
+
+    def run_second():
+        try:
+            results.append(second())
+        finally:
+            connections.close_all()
+
+    thread = threading.Thread(target=run_second)
+    with transaction.atomic():
+        first()
+        thread.start()
+        thread.join(timeout=1)
+        waited = thread.is_alive()
+    thread.join(timeout=30)
+
+    assert waited
+    if retry_first:
+        assert results == [(failed, False)]
+    else:
+        assert results == [None]
+    assert UserDataExport.objects.unfinished().filter(user=user).count() == 1
 
 
 def test_a_retry_gives_way_to_the_export_asked_for_since(

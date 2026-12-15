@@ -502,6 +502,24 @@ def remove_bundle(rel_path: str) -> bool:
     return True
 
 
+def _lock_account(user_id: int) -> bool:
+    """Lock the account until the transaction ends; whether it is still there.
+
+    Which of a user's exports is wanted is decided in two places, the request
+    (:func:`request_export`) and the task (:func:`claim_export`), and one that
+    acted on what the other was about to change would make a second file.
+    Erasure takes it as well, so that all three lock the account first and its
+    exports after it."""
+    return (
+        User.objects.select_for_update(no_key=True)
+        .filter(pk=user_id)
+        .values_list("pk", flat=True)
+        .first()
+        is not None
+    )
+
+
+@transaction.atomic
 def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
     """The export its task has to work on: marked as being compiled, or READY
     when only its email is left to send. ``None`` when there is nothing to do:
@@ -514,13 +532,14 @@ def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
       the queue. A *retrying* task takes up the row its own last attempt
       marked FAILED.
     """
-    export = (
-        UserDataExport.objects.select_related("user")
-        .filter(pk=export_id)
+    user_id = (
+        UserDataExport.objects.filter(pk=export_id)
+        .values_list("user_id", flat=True)
         .first()
     )
-    if export is None:
+    if user_id is None or not _lock_account(user_id):
         return None
+    export = UserDataExport.objects.select_related("user").get(pk=export_id)
     if UserDataExport.objects.filter(
         user=export.user, pk__gt=export_id
     ).exists():
@@ -536,7 +555,11 @@ def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
         claimable.append(UserDataExport.Status.FAILED)
     claimed = UserDataExport.objects.filter(
         pk=export_id, status__in=claimable
-    ).update(status=UserDataExport.Status.PROCESSING, updated_at=timezone.now())
+    ).update(
+        status=UserDataExport.Status.PROCESSING,
+        error_message="",
+        updated_at=timezone.now(),
+    )
     return export if claimed else None
 
 
@@ -653,12 +676,24 @@ def fail_stuck_exports(before: datetime, *, user=None) -> tuple[int, int]:
     return results.count(True), results.count(False)
 
 
-def create_export_request(user) -> Any:
-    """Create a ``UserDataExport`` row in ``PENDING``."""
-    return UserDataExport.objects.create(
-        user=user,
-        status=UserDataExport.Status.PENDING,
+@transaction.atomic
+def request_export(user) -> tuple[UserDataExport, bool]:
+    """The export *user* gets for asking now, and whether it is a new one
+    whose task is still to be queued: the one in progress answers a second
+    request. A dead one is marked ``FAILED`` first and never blocks."""
+    _lock_account(user.pk)
+    # One limit for both: every unfinished export is dead or in flight.
+    limit = stuck_before()
+    fail_stuck_exports(limit, user=user)
+    existing = (
+        UserDataExport.objects.in_flight(limit)
+        .filter(user=user)
+        .order_by("-created_at")
+        .first()
     )
+    if existing is not None:
+        return existing, False
+    return UserDataExport.objects.create(user=user), True
 
 
 def _delete_export_files(user) -> int:
@@ -669,6 +704,7 @@ def _delete_export_files(user) -> int:
     unreferenced personal data behind.
     """
     removed = 0
+    _lock_account(user.pk)
     # Locked until the erasure commits: a task compiling an export right now
     # then finds the row gone and writes nothing (``store_export``).
     for export in UserDataExport.objects.select_for_update().filter(user=user):

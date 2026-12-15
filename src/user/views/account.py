@@ -573,27 +573,11 @@ class UserAccountViewSet(BaseModelViewSet):
         Returns an in-flight ``PENDING``/``PROCESSING`` export untouched so a
         double-click does not spawn duplicate jobs. Any unfinished export
         older than ``gdpr.EXPORT_STUCK_AFTER`` is marked ``FAILED`` first and
-        never blocks a new request.
+        never blocks a new request (``gdpr.request_export``).
         """
-        user = self.get_object()
-        # One limit for both: every unfinished export is dead or in flight.
-        limit = gdpr.stuck_before()
-        gdpr.fail_stuck_exports(limit, user=user)
-
-        existing = (
-            UserDataExport.objects.in_flight(limit)
-            .filter(user=user)
-            .order_by("-created_at")
-            .first()
-        )
-        if existing is not None:
-            serializer = UserDataExportSerializer(
-                existing, context={"request": request}
-            )
-            return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
-
-        export = gdpr.create_export_request(user)
-        dispatch_on_commit(tasks.export_user_data_task, [export.id])
+        export, created = gdpr.request_export(self.get_object())
+        if created:
+            dispatch_on_commit(tasks.export_user_data_task, [export.id])
 
         serializer = UserDataExportSerializer(
             export, context={"request": request}

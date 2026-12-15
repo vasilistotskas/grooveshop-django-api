@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django import forms
+from django.db.models import F
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 from unfold.forms import BaseDialogForm
@@ -11,6 +12,8 @@ from unfold.widgets import (
     UnfoldAdminTextInputWidget,
     UnfoldBooleanSwitchWidget,
 )
+lazy from django.db.models import QuerySet
+lazy from django_stubs_ext import StrOrPromise
 
 from admin.displays import (
     money,
@@ -20,10 +23,12 @@ from order.checkout.discounts import discounted_line_gross
 from order.enum.status import (
     RETURN_HANDLING_STATUSES,
 )
+from order.enum.withdrawal import OrderWithdrawalStatus
 from order.exceptions import PaymentError
 from order.models.item import RESTOCK_REASON_MAX_LENGTH, OrderItem
 from order.models.order import Order
 from order.models.refund_attempt import RefundAttempt, RefundReason
+from order.models.withdrawal import OrderWithdrawal, OrderWithdrawalItem
 from order.payments.payment_ledger import (
     REPAYMENT_REFERENCE_MAX_LENGTH,
     PaymentLedger,
@@ -35,11 +40,43 @@ from order.refunds.refund_lines import (
     held_values,
     pending_request,
     plan_pieces,
+    statement_refund_room,
 )
 from order.refunds.service import RefundService
 
 
-class ReturnOrderForm(BaseDialogForm):
+class StatementChoice(forms.Form):
+    """The optional "For withdrawal statement" select of the refund and the
+    restock dialogs: what staff pick to say which statement the units are
+    for, so the statement's units are counted once (``order.withdrawals``).
+    A form lists the statements it offers with :meth:`_offer_statements`,
+    which drops the select when there are none."""
+
+    withdrawal = forms.ModelChoiceField(
+        label=_("For withdrawal statement"),
+        queryset=OrderWithdrawal.objects.none(),
+        required=False,
+        empty_label=BLANK_CHOICE_LABEL,
+        widget=UnfoldAdminSelectWidget,
+        help_text=_(
+            "Choose it when these units are the ones a withdrawal statement "
+            "asked for, so they are not counted twice. Leave it empty for "
+            "any other return."
+        ),
+    )
+
+    def _offer_statements(self, statements: QuerySet[OrderWithdrawal]) -> None:
+        if statements.exists():
+            self.fields["withdrawal"].queryset = statements
+        else:
+            del self.fields["withdrawal"]
+
+    def statement(self) -> OrderWithdrawal | None:
+        """The statement chosen, if any."""
+        return self.cleaned_data.get("withdrawal")
+
+
+class ReturnOrderForm(StatementChoice, BaseDialogForm):
     """The "Return and refund" dialog of an order.
 
     Staff pick the lines that came back (and their units), whether the
@@ -55,6 +92,10 @@ class ReturnOrderForm(BaseDialogForm):
     itself, under the order lock: the dialog only offers them. The
     provider's money is paid back first, and what is beyond it goes back
     onto the gift cards and loyalty points the order paid with.
+
+    A refund can be made for one of the order's accepted withdrawal
+    statements (``withdrawal``): its lines only, within the units the refunds
+    made for it have left to pay, which ``refund_order`` checks again.
     """
 
     amount = forms.DecimalField(
@@ -122,11 +163,32 @@ class ReturnOrderForm(BaseDialogForm):
         self._offer_amount(provider, stored)
         self._offer_stalled()
         self._offer_retry()
+        self._offer_statement()
         self._offer_lines(request)
         # Asked only where cash a courier collected can be paid back: there
         # is no provider to refund it, so staff say how they did.
         if not self._has_refundable_cash():
             del self.fields["repayment_reference"]
+
+    def _offer_statement(self) -> None:
+        """The order's accepted statements with units left to refund, and
+        what each has left (``refund_lines.statement_refund_room``)."""
+        self._rooms: dict[int, dict[int, int]] = {}
+        if self.order is not None:
+            for statement in OrderWithdrawal.objects.filter(
+                order=self.order, status=OrderWithdrawalStatus.ACCEPTED
+            ).order_by("pk"):
+                room = statement_refund_room(self.order, statement)
+                if any(room.values()):
+                    self._rooms[statement.pk] = room
+        self._offer_statements(
+            OrderWithdrawal.objects.filter(pk__in=self._rooms).order_by("pk")
+        )
+
+    def _offered_units(self, item: OrderItem, left: int) -> int:
+        """The most units of *item* the dialog offers, of the *left* the
+        order has to refund; a line offered none is not shown."""
+        return left
 
     def _offer_amount(self, provider: Decimal, stored: Decimal) -> None:
         amount = self.fields["amount"]
@@ -230,13 +292,14 @@ class ReturnOrderForm(BaseDialogForm):
             left = item.quantity - covered_units(
                 gross[item.pk], item.quantity, paid
             )
-            if left <= 0:
+            offered = self._offered_units(item, left)
+            if offered <= 0:
                 continue
             self.items.append(item)
             self.fields[self.field_name(item)] = forms.IntegerField(
                 label=item.product_name or _("Unnamed Product"),
                 min_value=0,
-                max_value=left,
+                max_value=offered,
                 initial=0,
                 required=False,
                 widget=UnfoldAdminIntegerFieldWidget,
@@ -324,6 +387,64 @@ class ReturnOrderForm(BaseDialogForm):
             )
         return self.cleaned_data.get("amount")
 
+    def _check_statement(self, statement: OrderWithdrawal) -> None:
+        """What ``RefundService.refund_order`` refuses for a refund made for
+        *statement*, said here first: a retry or no lines (a goodwill amount,
+        the shipping alone), a line that is not on the statement, units past
+        what the statement has left to refund, and a restock past what it
+        has left to restock."""
+        if self.retrying():
+            raise forms.ValidationError(
+                _(
+                    "A retry repeats the refund it names, statement "
+                    "included: give no withdrawal statement with it."
+                )
+            )
+        units = self.units()
+        if not units:
+            raise forms.ValidationError(
+                _(
+                    "A refund for a withdrawal statement is made by its "
+                    "lines: choose the units to refund."
+                )
+            )
+        room = self._rooms[statement.pk]
+        errors: dict[str, list[StrOrPromise]] = {}
+        for item in self.items:
+            asked = units.get(item.pk, 0)
+            name = self.field_name(item)
+            if asked and item.pk not in room:
+                errors[name] = [
+                    _("A line to refund is not on the withdrawal statement.")
+                ]
+            elif asked > room.get(item.pk, 0):
+                errors[name] = [
+                    _(
+                        "The withdrawal statement has only %(left)s unit(s) "
+                        "of a line left to refund, and %(units)s were asked."
+                    )
+                    % {"left": room[item.pk], "units": asked}
+                ]
+        if self.cleaned_data.get("restock"):
+            on_statement = {
+                line.order_item_id: line
+                for line in OrderWithdrawalItem.objects.filter(
+                    withdrawal=statement
+                )
+            }
+            for item_pk, asked in units.items():
+                line = on_statement.get(item_pk)
+                if line is not None and asked > line.quantity - line.restocked:
+                    errors["restock"] = [
+                        _(
+                            "The statement has only %(left)s unit(s) of this "
+                            "line left to restock."
+                        )
+                        % {"left": line.quantity - line.restocked}
+                    ]
+        if errors:
+            raise forms.ValidationError(errors)
+
     def _has_refundable_cash(self) -> bool:
         return self.order is not None and any(
             is_cash_collection(balance.charge)
@@ -365,6 +486,9 @@ class ReturnOrderForm(BaseDialogForm):
                     "or a goodwill amount."
                 )
             )
+        statement = self.statement()
+        if statement is not None:
+            self._check_statement(statement)
         if by_lines:
             try:
                 amount = self.requested_amount()
@@ -531,13 +655,17 @@ class ConfirmPaymentForm(BaseDialogForm):
             self.fields["amount"].initial = order.amount_due.amount
 
 
-class RestockReturnedForm(BaseDialogForm):
+class RestockReturnedForm(StatementChoice, BaseDialogForm):
     """The "Restock returned items" dialog of an order.
 
     One quantity per line that still has units not put back, capped at
     what is left (``OrderItem.refunded_quantity`` counts what was). The
     caps only guide the staff member: ``OrderItem.refund`` checks them
     again under the line's lock, so a stale dialog cannot restock twice.
+
+    A restock can be made for one of the order's withdrawal statements that
+    is not rejected (``withdrawal``): the goods usually come back before the
+    refund, and a return with no refund yet is the statement's own.
     """
 
     reason = forms.CharField(
@@ -556,6 +684,16 @@ class RestockReturnedForm(BaseDialogForm):
             )
             if item.net_quantity > 0
         ]
+        self._offer_statements(
+            OrderWithdrawal.objects.filter(
+                order_id=object_id,
+                pk__in=OrderWithdrawalItem.objects.filter(
+                    restocked__lt=F("quantity")
+                ).values("withdrawal"),
+            )
+            .exclude(status=OrderWithdrawalStatus.REJECTED)
+            .order_by("pk")
+        )
         for item in self.items:
             self.fields[self.field_name(item)] = forms.IntegerField(
                 label=item.product_name or _("Unnamed Product"),
@@ -586,7 +724,39 @@ class RestockReturnedForm(BaseDialogForm):
             raise forms.ValidationError(
                 _("Enter how many units of at least one line came back.")
             )
+        statement = self.statement()
+        if statement is not None:
+            self._check_statement(statement)
         return cleaned
+
+    def _check_statement(self, statement: OrderWithdrawal) -> None:
+        """What ``WithdrawalService.record_restock`` refuses, said here
+        first: a line that is not on the statement, and units past what the
+        statement has left to restock."""
+        on_statement = {
+            line.order_item_id: line
+            for line in OrderWithdrawalItem.objects.filter(withdrawal=statement)
+        }
+        errors: dict[str, list[StrOrPromise]] = {}
+        for item in self.items:
+            asked = self.quantities().get(item.pk, 0)
+            line = on_statement.get(item.pk)
+            if not asked:
+                continue
+            if line is None:
+                errors[self.field_name(item)] = [
+                    _("A line chosen is not on the withdrawal statement.")
+                ]
+            elif asked > line.quantity - line.restocked:
+                errors[self.field_name(item)] = [
+                    _(
+                        "The statement has only %(left)s unit(s) of this "
+                        "line left to restock."
+                    )
+                    % {"left": line.quantity - line.restocked}
+                ]
+        if errors:
+            raise forms.ValidationError(errors)
 
 
 class ChargebackDecisionForm(BaseDialogForm):

@@ -3,6 +3,68 @@
 
 
 
+## v3.307.3 (2026-12-15)
+
+### Bug fixes
+
+* fix(order): a refund records the withdrawal statement it pays (#1107) ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* fix(order): a refund records the withdrawal statement it pays ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* fix(order): a restock made for a withdrawal statement neither blocks its refund nor marks it refunded ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* fix(order): staff refund a withdrawal statement from its page
+
+The return and refund body and the restock move to order.admin.return_refund, shared by the order and the statement page. The return and restock dialogs gain an optional statement select; the statement page gains Refund this statement. ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* fix(order): translations, what's new and docs for refunding a withdrawal statement from its page ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* fix(order): staff choose explicitly whether a refund or restock is for an open withdrawal statement ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* fix(order): a withdrawal statement's units, settlement and reopening follow the money
+
+- The units a shopper can still withdraw count a statement's own refunds
+  and restocks inside the statement, and the refunds and restocks made for
+  no statement beside it, so one no longer stands in for the other.
+- Counting settled refunds walks every refund row and counts a request
+  only once all its shares settled, so a pending share neither hands its
+  units to another request nor lets part of a refund settle a statement.
+- A statement's lines are valued against the whole order, whose discount
+  snapshots add up only all together.
+- Every settled refund attempt (dialog, webhook, reconciliation) settles
+  the order's accepted statements it pays for (refund_attempt_settled),
+  and a refund Stripe reports failed later reopens the statement it paid.
+- "Mark as refunded" records the staff member's word again, for money paid
+  back outside the statement's refund, such as a dashboard refund.
+- The refund and restock dialogs refuse units posted for a line they no
+  longer offer instead of dropping them. ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* fix(order): a failed refund reopens every withdrawal statement it leaves unpaid
+
+Stripe's refund.failed rechecks the statements the settled refunds paid for before the reversal, a refund made for no statement on a line refunded in full included, and reopens those it leaves unpaid. A statement staff marked for money paid back elsewhere stays as it is. ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* fix(order): a failed refund leaves a statement staff marked refunded as it is
+
+A statement now records what made it refunded (refunded_by): its settled
+refunds or staff confirming money paid back elsewhere. Only the first kind is
+reopened when a refund that paid for it is reported failed, even when a later
+refund of the whole line covered a staff-marked statement too. 0128 adds the
+column with db_default for the release still serving; 0129 records every
+statement already refunded as staff's word, the only way one could be
+refunded until now. ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+### Documentation
+
+* docs(order): the withdrawal statement a refund pays; translations of its messages ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+### Testing
+
+* test(order): a refund records the withdrawal statement it pays ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* test(order): type the Stripe withdrawal order helper's return ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
+* test(order): staff refund a withdrawal statement from its page ([`ca6a4be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ca6a4be6756518f4edd00ed67b61f51e963a7f9c))
+
 ## v3.307.2 (2026-12-15)
 
 ### Bug fixes

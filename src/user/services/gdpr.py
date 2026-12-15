@@ -490,6 +490,116 @@ def export_file_path(export: UserDataExport) -> str:
     return export.file_path or f"{export.user_id}/{export.uuid}.json"
 
 
+def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
+    """Mark an export as being compiled and return it, or ``None`` when there
+    is nothing to do: the account is gone, or the export was given up on
+    (:func:`fail_stuck_exports`) while its task still waited in the queue and
+    the user may have asked for another since. A *retrying* task takes up the
+    row its own last attempt marked FAILED."""
+    claimable = UserDataExport.objects.filter(pk=export_id)
+    if not retrying:
+        claimable = claimable.exclude(
+            status__in=(
+                UserDataExport.Status.FAILED,
+                UserDataExport.Status.EXPIRED,
+            )
+        )
+    if not claimable.update(
+        status=UserDataExport.Status.PROCESSING, updated_at=timezone.now()
+    ):
+        return None
+    return (
+        UserDataExport.objects.select_related("user")
+        .filter(pk=export_id)
+        .first()
+    )
+
+
+@transaction.atomic
+def store_export(export_id: int, bundle: bytes) -> UserDataExport | None:
+    """Write *bundle* to private media and mark its export READY, or return
+    ``None`` and write nothing when the row is gone or was given up on.
+
+    Both under the row's lock, which erasure (``_delete_export_files``) and
+    :func:`fail_stuck_exports` take too: a bundle holds all the personal data
+    of its subject, so none may be written after its row stopped naming it."""
+    export = (
+        UserDataExport.objects.select_for_update(of=("self",))
+        .select_related("user")
+        .filter(pk=export_id, status=UserDataExport.Status.PROCESSING)
+        .first()
+    )
+    if export is None:
+        return None
+    rel_path = export_file_path(export)
+    abs_path = os.path.join(get_export_location(), rel_path)
+    os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+    with open(abs_path, "wb") as fh:
+        fh.write(bundle)
+    export.file_path = rel_path
+    export.file_size = len(bundle)
+    export.status = UserDataExport.Status.READY
+    export.expires_at = timezone.now() + EXPORT_TTL
+    export.save(
+        update_fields=[
+            "file_path",
+            "file_size",
+            "status",
+            "expires_at",
+            "updated_at",
+        ]
+    )
+    return export
+
+
+def _fail(export: UserDataExport, message: str) -> bool:
+    """Remove what *export* (its row locked by the caller) has on disk and
+    mark it FAILED. Returns ``False``, the row left as it is, when the file
+    cannot be removed: the row is the only reference to it, and the next
+    sweep tries again."""
+    abs_path = os.path.join(get_export_location(), export_file_path(export))
+    try:
+        if os.path.exists(abs_path):
+            os.remove(abs_path)
+    except OSError:
+        logger.exception(
+            "Could not remove %s of export %s — leaving the row as it is for "
+            "the next run",
+            abs_path,
+            export.pk,
+        )
+        return False
+
+    export.status = UserDataExport.Status.FAILED
+    export.error_message = message
+    export.file_path = ""
+    export.file_size = None
+    export.expires_at = None
+    export.save(
+        update_fields=[
+            "status",
+            "error_message",
+            "file_path",
+            "file_size",
+            "expires_at",
+            "updated_at",
+        ]
+    )
+    return True
+
+
+@transaction.atomic
+def fail_export(export_id: int, message: str) -> None:
+    """Mark an export whose task raised as FAILED, its bundle removed, whole
+    or half written. Nothing to do when the row is gone with its account."""
+    export = (
+        UserDataExport.objects.select_for_update().filter(pk=export_id).first()
+    )
+    if export is not None:
+        _fail(export, message)
+
+
+@transaction.atomic
 def fail_stuck_exports(*, user=None) -> tuple[int, int]:
     """Mark unfinished exports older than ``EXPORT_STUCK_AFTER`` as FAILED.
 
@@ -497,48 +607,16 @@ def fail_stuck_exports(*, user=None) -> tuple[int, int]:
     how many were left untouched because their bundle on disk could not be
     removed.
     """
-    cutoff = timezone.now() - EXPORT_STUCK_AFTER
-    queryset = UserDataExport.objects.stuck(cutoff)
+    stuck = UserDataExport.objects.stuck(timezone.now() - EXPORT_STUCK_AFTER)
     if user is not None:
-        queryset = queryset.filter(user=user)
-
-    location = get_export_location()
-    failed = 0
-    stranded = 0
-    with transaction.atomic():
-        for export in queryset.select_for_update(skip_locked=True):
-            # A worker killed after writing the file and before saving the row
-            # leaves personal data on disk that no row names.
-            abs_path = os.path.join(location, export_file_path(export))
-            try:
-                if os.path.exists(abs_path):
-                    os.remove(abs_path)
-            except OSError:
-                logger.exception(
-                    "fail_stuck_exports: could not remove %s for export %s — "
-                    "leaving the row as it is for the next run",
-                    abs_path,
-                    export.pk,
-                )
-                stranded += 1
-                continue
-
-            export.status = UserDataExport.Status.FAILED
-            export.error_message = "Export did not finish in time."
-            export.file_path = ""
-            export.file_size = None
-            export.save(
-                update_fields=[
-                    "status",
-                    "error_message",
-                    "file_path",
-                    "file_size",
-                    "updated_at",
-                ]
-            )
-            failed += 1
-
-    return failed, stranded
+        stuck = stuck.filter(user=user)
+    # A worker killed after writing the file and before saving the row leaves
+    # personal data on disk that no row names: ``_fail`` removes it.
+    results = [
+        _fail(export, "Export did not finish in time.")
+        for export in stuck.select_for_update(skip_locked=True)
+    ]
+    return results.count(True), results.count(False)
 
 
 def create_export_request(user) -> Any:
@@ -558,7 +636,9 @@ def _delete_export_files(user) -> int:
     """
     location = get_export_location()
     removed = 0
-    for export in UserDataExport.objects.filter(user=user):
+    # Locked until the erasure commits: a task compiling an export right now
+    # then finds the row gone and writes nothing (``store_export``).
+    for export in UserDataExport.objects.select_for_update().filter(user=user):
         abs_path = os.path.join(location, export_file_path(export))
         if not os.path.exists(abs_path):
             continue

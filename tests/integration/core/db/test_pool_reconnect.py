@@ -10,6 +10,7 @@ the deployed settings give it.
 from __future__ import annotations
 
 import time
+from contextlib import ExitStack
 
 import psycopg
 import pytest
@@ -20,33 +21,54 @@ from settings import database
 
 pytestmark = pytest.mark.django_db
 
-# With the pool's defaults the attempts come at about 1 s, 3 s, 7 s and 15 s
-# (each wait up to 10% off), so a database back at 8 s is found at 13.5 s at
-# the earliest.
-DATABASE_AWAY_SECONDS = 8
 FOUND_WITHIN_SECONDS = 3
 
 
-def test_a_lone_request_waiting_through_an_outage_is_served():
-    back_at = time.monotonic() + DATABASE_AWAY_SECONDS
+@pytest.mark.parametrize(
+    ("held", "away"),
+    [
+        # Nobody holds a connection. With the pool's defaults the attempts
+        # come at about 1 s, 3 s, 7 s and 15 s (each wait up to 10% off), so a
+        # database back at 8 s is found at 13.5 s at the earliest.
+        (0, 8),
+        # Slow requests hold as many as the pool keeps open at least, so it
+        # never counts itself below its minimum. The first series of attempts
+        # is over when the database comes back.
+        (database.DB_POOL_MIN_SIZE, 6),
+    ],
+)
+def test_a_request_waiting_through_an_outage_is_served(held, away):
+    away_from = away_until = 0.0
 
     class RestartingServer(psycopg.Connection):
         @classmethod
         def connect(cls, *args, **kwargs):
-            if time.monotonic() < back_at:
+            if away_from <= time.monotonic() < away_until:
                 raise psycopg.OperationalError("the database is restarting")
             return super().connect(*args, **kwargs)
 
+    if not held:
+        away_from = time.monotonic()
+        away_until = away_from + away
     with (
         ConnectionPool(
             kwargs=connection.get_connection_params(),
             connection_class=RestartingServer,
             **database._db_options["pool"],
         ) as pool,
-        pool.connection(timeout=DATABASE_AWAY_SECONDS * 2) as session,
+        ExitStack() as others,
     ):
-        served_at = time.monotonic()
-        answer = session.execute("SELECT 1").fetchone()
+        if held:
+            # Full before any is taken, or the pool grows to serve the others.
+            pool.wait()
+        for _ in range(held):
+            others.enter_context(pool.connection())
+        if held:
+            away_from = time.monotonic()
+            away_until = away_from + away
+        with pool.connection(timeout=away * 2) as session:
+            served_at = time.monotonic()
+            answer = session.execute("SELECT 1").fetchone()
 
     assert answer == (1,)
-    assert 0 <= served_at - back_at < FOUND_WITHIN_SECONDS
+    assert 0 <= served_at - away_until < FOUND_WITHIN_SECONDS

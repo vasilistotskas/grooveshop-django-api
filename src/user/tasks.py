@@ -9,7 +9,6 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import F
 from django.utils import timezone
@@ -272,54 +271,32 @@ def export_user_data_task(self, export_id: int) -> dict:
     """Compile the user's data, write JSON to private media, email them.
 
     Idempotent: on retry it re-writes the file under the same path and
-    emails them again.
+    emails them again. The row decides whether there is work, when the task
+    starts (``gdpr.claim_export``) and again before the file is written
+    (``gdpr.store_export``).
+
+    The bundle goes under ``PRIVATE_MEDIA_ROOT/_gdpr_exports/``: the
+    ``mediafiles_private`` volume is the only writable path mounted into both
+    the backend and the celery_worker pods. Nothing serves these files but
+    their owner's download, ``UserAccountViewSet.download_data_export``.
     """
-    try:
-        export = UserDataExport.objects.select_related("user").get(id=export_id)
-    except UserDataExport.DoesNotExist:
-        logger.error("export_user_data_task: export %s not found", export_id)
-        return {"status": "skipped", "reason": "export_not_found"}
-
-    user = export.user
-    export.status = UserDataExport.Status.PROCESSING
-    export.save(update_fields=["status", "updated_at"])
+    export = gdpr.claim_export(export_id, retrying=self.request.retries > 0)
+    if export is None:
+        logger.info("export_user_data_task: export %s has no work", export_id)
+        return {"status": "skipped", "reason": "export_not_wanted"}
 
     try:
-        payload = gdpr.compile_user_data(user)
-        data_bytes = json.dumps(payload, ensure_ascii=False, indent=2).encode(
-            "utf-8"
+        payload = gdpr.compile_user_data(export.user)
+        export = gdpr.store_export(
+            export_id,
+            json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"),
         )
-
-        # Write under ``PRIVATE_MEDIA_ROOT/_gdpr_exports/`` — the
-        # ``mediafiles_private`` shared PVC is the only writable path
-        # mounted into both backend + celery_worker pods. Public
-        # ``MEDIA_ROOT`` is a read-only container-local dir on the
-        # worker, so writing there raises PermissionError. These files
-        # are never served by the Django media view directly: the only
-        # way to reach them is the owner's download,
-        # ``UserAccountViewSet.download_data_export``.
-        location = gdpr.get_export_location()
-        storage = FileSystemStorage(location=location)
-
-        rel_path = gdpr.export_file_path(export)
-        abs_path = os.path.join(location, rel_path)
-        os.makedirs(os.path.dirname(abs_path), exist_ok=True)
-        with open(abs_path, "wb") as fh:
-            fh.write(data_bytes)
-
-        export.file_path = rel_path
-        export.file_size = len(data_bytes)
-        export.status = UserDataExport.Status.READY
-        export.expires_at = timezone.now() + gdpr.EXPORT_TTL
-        export.save(
-            update_fields=[
-                "file_path",
-                "file_size",
-                "status",
-                "expires_at",
-                "updated_at",
-            ]
-        )
+        if export is None:
+            logger.info(
+                "export_user_data_task: export %s ended while it was compiled",
+                export_id,
+            )
+            return {"status": "skipped", "reason": "export_not_wanted"}
 
         if not was_sent(send_email("user.data_export_ready", export)):
             logger.warning(
@@ -332,21 +309,15 @@ def export_user_data_task(self, export_id: int) -> dict:
             "export_user_data_task: export %s ready (%s bytes) for user %s",
             export_id,
             export.file_size,
-            user.id,
+            export.user_id,
         )
-        # Note: ``storage`` is imported for parity with invoice pattern
-        # and to make future AWS switch one-line; we write via raw open()
-        # here because JSON is small and we want atomic semantics.
-        del storage
         return {
             "status": "success",
             "export_id": export_id,
             "size_bytes": export.file_size,
         }
     except Exception as exc:
-        export.status = UserDataExport.Status.FAILED
-        export.error_message = str(exc)[:2000]
-        export.save(update_fields=["status", "error_message", "updated_at"])
+        gdpr.fail_export(export_id, str(exc)[:2000])
         logger.exception(
             "export_user_data_task: failed for export %s", export_id
         )

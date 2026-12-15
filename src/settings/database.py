@@ -1,9 +1,10 @@
 """PostgreSQL and the django-tenants routing."""
 
+from contextlib import suppress
 from os import getenv
 
 from django.core.exceptions import ImproperlyConfigured
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolTimeout
 
 from settings.env import PRODUCTION_PROFILE, SYSTEM_ENV
 
@@ -23,8 +24,21 @@ DB_POOL_TIMEOUT = float(getenv("DB_POOL_TIMEOUT", "10"))
 # the pool's own 300 s a database that was away for 35 s went unnoticed for
 # another 25 s, while requests failed. When a series ends the pool stops
 # trying until a new request asks, which leaves the requests already waiting
-# with no attempt, so ``reconnect_failed`` below starts the next one.
+# with no attempt, so ``_start_next_attempts`` starts the next one.
 DB_POOL_RECONNECT_TIMEOUT = float(getenv("DB_POOL_RECONNECT_TIMEOUT", "5"))
+
+
+def _start_next_attempts(pool: ConnectionPool) -> None:
+    """Called by the pool when a series of attempts ended without a
+    connection. ``check`` starts another only while the pool is below its
+    minimum size, and the connections requests hold count as its size, broken
+    or not: two slow requests would leave everyone behind them waiting for
+    nothing. Asking for a connection is what makes the pool grow."""
+    pool.check()
+    if pool.get_stats()["requests_waiting"]:
+        with suppress(PoolTimeout), pool.connection(timeout=0.01):
+            pass
+
 
 # How fast the SERVER finds out that a client is gone without having closed
 # its socket (a worker's node lost, a network partition): TCP keepalives on
@@ -64,7 +78,7 @@ if DB_POOL_ENABLED:
         "max_size": DB_POOL_MAX_SIZE,
         "timeout": DB_POOL_TIMEOUT,
         "reconnect_timeout": DB_POOL_RECONNECT_TIMEOUT,
-        "reconnect_failed": ConnectionPool.check,
+        "reconnect_failed": _start_next_attempts,
     }
 
 DB_PASSWORD = getenv("DB_PASSWORD", "postgres")

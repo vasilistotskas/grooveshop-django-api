@@ -14,6 +14,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from celery.exceptions import Retry
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import override_settings
@@ -200,3 +201,116 @@ def test_erasure_removes_bundle_when_file_path_is_empty(
 
     assert counts["export_files_deleted"] == 1
     assert not os.path.exists(abs_path)
+
+
+def test_the_list_never_shows_a_dead_export_as_in_progress(
+    client_and_user, tmp_path
+):
+    """The storefront offers a new request only while the newest export is not
+    in progress, so it has to learn that one died from the list."""
+    client, user = client_and_user
+    stuck = UserDataExport.objects.create(
+        user=user, status=UserDataExport.Status.PROCESSING
+    )
+    UserDataExport.objects.filter(pk=stuck.pk).update(
+        updated_at=timezone.now() - _STUCK_AGE
+    )
+
+    with override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)):
+        response = client.get(
+            reverse("user-account-data-exports", args=[user.pk])
+        )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert [
+        (export["id"], export["status"])
+        for export in response.json()["results"]
+    ] == [(stuck.id, "failed")]
+
+
+def _files(root) -> list[str]:
+    return [name for _dir, _dirs, names in os.walk(root) for name in names]
+
+
+def test_an_export_given_up_on_in_the_queue_does_no_work(
+    client_and_user, tmp_path, mailoutbox
+):
+    """Its task runs after all, once the worker is back: the user has asked
+    for another since, and gets one file and one email."""
+    _, user = client_and_user
+    late = UserDataExport.objects.create(user=user)
+    UserDataExport.objects.filter(pk=late.pk).update(
+        updated_at=timezone.now() - _STUCK_AGE
+    )
+
+    with override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)):
+        assert gdpr.fail_stuck_exports(user=user) == (1, 0)
+        result = export_user_data_task.apply(args=[late.pk]).get()
+
+        assert result == {"status": "skipped", "reason": "export_not_wanted"}
+        assert _files(tmp_path) == []
+    late.refresh_from_db()
+    assert late.status == UserDataExport.Status.FAILED
+    assert mailoutbox == []
+
+
+def test_a_retry_takes_up_the_export_its_last_attempt_failed(
+    client_and_user, tmp_path
+):
+    _, user = client_and_user
+    export = UserDataExport.objects.create(
+        user=user, status=UserDataExport.Status.FAILED
+    )
+
+    with override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)):
+        result = export_user_data_task.apply(args=[export.pk], retries=1).get()
+
+        assert result["status"] == "success"
+        assert _files(tmp_path) == [f"{export.uuid}.json"]
+
+
+def test_an_account_erased_while_its_export_is_compiled_leaves_no_bundle(
+    client_and_user, tmp_path, mailoutbox
+):
+    _, user = client_and_user
+    export = UserDataExport.objects.create(user=user)
+    compile_user_data = gdpr.compile_user_data
+
+    def erase_meanwhile(subject):
+        payload = compile_user_data(subject)
+        gdpr.anonymise_and_delete_user(User.objects.get(pk=subject.pk))
+        return payload
+
+    with (
+        override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)),
+        patch.object(gdpr, "compile_user_data", erase_meanwhile),
+    ):
+        result = export_user_data_task.apply(args=[export.pk]).get()
+
+        assert result == {"status": "skipped", "reason": "export_not_wanted"}
+        assert _files(tmp_path) == []
+    assert mailoutbox == []
+
+
+def test_a_bundle_the_disk_had_no_room_for_is_removed(
+    client_and_user, tmp_path
+):
+    _, user = client_and_user
+    export = UserDataExport.objects.create(user=user)
+
+    def full_disk(path, mode):
+        with open(path, mode) as handle:
+            handle.write(b"half of it")
+        raise OSError(28, "No space left on device")
+
+    with (
+        override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)),
+        patch("user.services.gdpr.open", full_disk, create=True),
+    ):
+        with pytest.raises(Retry):
+            export_user_data_task.apply(args=[export.pk])
+
+        assert _files(tmp_path) == []
+    export.refresh_from_db()
+    assert export.status == UserDataExport.Status.FAILED
+    assert "No space left" in export.error_message

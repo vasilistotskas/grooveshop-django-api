@@ -550,10 +550,15 @@ class UserAccountViewSet(BaseModelViewSet):
 
     @action(detail=True, methods=["GET"])
     def data_exports(self, request, pk=None):
-        """List this user's recent GDPR export jobs (paginated)."""
+        """List this user's recent GDPR export jobs (paginated).
+
+        A dead export is marked ``FAILED`` first: the storefront offers a new
+        request only while the newest one is not in progress.
+        """
         self.search_fields = []
 
         user = self.get_object()
+        gdpr.fail_stuck_exports(user=user)
         queryset = UserDataExport.objects.filter(user=user).order_by(
             "-created_at"
         )

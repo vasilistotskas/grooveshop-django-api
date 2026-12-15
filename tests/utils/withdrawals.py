@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, time, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from django.utils import timezone
@@ -45,12 +46,13 @@ def stripe_withdrawal_order(*quantities: int, charges: int = 1) -> Order:
     """A shipped order paid online through Stripe, with one line of 10.00
     per unit for each of *quantities*. The payment is *charges* equal
     charges, so a refund can be split over several shares."""
+    reference = f"pi_withdrawal_{uuid4().hex}"
     order = OrderFactory(
         num_order_items=0,
         status=OrderStatus.SHIPPED,
         payment_status=PaymentStatus.COMPLETED,
         pay_way=PayWayFactory.create_online_payment("stripe"),
-        payment_id="pi_withdrawal_0",
+        payment_id=f"{reference}_0",
         payment_method="stripe",
     )
     for quantity in quantities:
@@ -72,7 +74,7 @@ def stripe_withdrawal_order(*quantities: int, charges: int = 1) -> Order:
             order=order,
             provider="stripe",
             amount=total / charges,
-            provider_reference=f"pi_withdrawal_{index}",
+            provider_reference=f"{reference}_{index}",
         )
     order.refresh_from_db()
     return order

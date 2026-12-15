@@ -18,6 +18,7 @@ staff accept or reject it, and refund through "Return and refund"
 |---|---|
 | The rules: who, until when, which units, status moves | `src/order/withdrawals/service.py` (`WithdrawalService`, the only writer) |
 | `OrderWithdrawal`, `OrderWithdrawalItem` | `src/order/models/withdrawal.py` |
+| The refunds made for a statement | `RefundAttempt.withdrawal` (`src/order/models/refund_attempt.py`), `src/order/refunds/refund_lines.py` |
 | API | `src/order/views/withdrawal.py`, `src/order/serializers/withdrawal.py` |
 | Emails | `order.withdrawal_received`, `team.withdrawal_received` (`src/order/emails.py`), sent by `src/order/tasks/withdrawal.py` |
 | Admin | `src/order/admin/withdrawal.py`, and a read-only tab on the order |
@@ -67,14 +68,38 @@ A line is open for the units ordered, less those used up by:
   by a refund by lines (`CreditAllocation`, `order.refunds.refund_lines`),
 - a statement staff did not reject.
 
-The two describe the same unit once a statement is refunded, so they are not
-added together: `OrderWithdrawalItem.refunded_before` records what had been
-refunded when the statement was sent. A line's used units are the most of its
-refunds now and, for each standing statement, its `refunded_before` plus the
-units of that statement and of every standing statement sent after it.
-`refunded_before` counts no more than the line's refunds now: a refund still in
-flight when the statement was sent and declined since gives its unit back. A
-goodwill refund (a bare amount) names no units and uses none up.
+A refund made *for a statement* and that statement describe the same units, so
+they are counted once; any other refund counts beside the statements. The
+link is recorded, never inferred:
+
+- **Money**: every share of a refund made for a statement carries it
+  (`RefundAttempt.withdrawal`, set by
+  `RefundService.refund_order(..., withdrawal=)`). `refund_lines.linked_units`
+  splits what each line has had back by that link: it walks the line's holding
+  goods rows in the order their attempts were made, the value adding up, and
+  gives each row the units its value newly covers, so the split is exact to the
+  cent. A refund still PENDING counts, a declined one does not.
+- **Restock**: the units put back for a statement are counted on its line
+  (`OrderWithdrawalItem.restocked`, written only by
+  `WithdrawalService.record_restock`). A restock made for no statement is
+  `OrderItem.refunded_quantity` alone.
+
+For a line of `n` units, `R` is the most of `refunded_quantity` and the units
+its holding refunds paid for (a refund made for a statement is in it too); a
+standing statement of `q` units still has `out = q - min(q, max(restocked,
+paid))` of them unrefunded (`refund_lines.line_room`); `S` is the units of the
+standing statements together. The line's used units are
+`min(n, max(S, R + sum(out)))`: a refund made for a statement never counts
+beside it, one made for none always does, and a rejected statement's links
+count as plain refunds. `S` is a floor, so a statement closed by a restock
+beside one closed by a refund stay two units. A goodwill refund (a bare
+amount) names no units and uses none up. `statement_room` is the same rule for
+one statement, and is what a refund made for it is checked against.
+
+Source files: `src/order/withdrawals/service.py` (`_lines`),
+`src/order/refunds/refund_lines.py` (`linked_units`, `line_room`,
+`statement_room`), `src/order/models/refund_attempt.py`,
+`src/order/models/withdrawal.py`.
 
 ### Who
 
@@ -127,6 +152,26 @@ note (`WithdrawalStatusError`, checked under the order lock the erasure holds),
 so a rejection cannot write the buyer's name back. No move emails the customer. Who moved it is in the admin's log
 (`LogEntry`), not the order history: a staff identity's id belongs to the
 platform's user table.
+
+The moves are guarded by what was refunded for the statement, the order
+locked first and the statement second:
+
+- **`mark_refunded`** needs every unit of the statement refunded by a SETTLED
+  refund made for it, or restocked for it (`statement_room(settled_only=True)`
+  is 0 on every line; a line worth nothing is left out). It answers
+  `WithdrawalStatusError` ("the refunds made for this statement do not cover it
+  yet") otherwise, so the move is for a refund whose result arrived later (a
+  webhook, the reconciliation).
+- **`settle_if_refunded`** makes the same move for an ACCEPTED statement when
+  that holds, and returns whether it moved; a pending refund leaves it
+  ACCEPTED.
+- **`reject`** is refused once a refund that holds its money (pending or
+  settled) was made for the statement or a restock was recorded on it.
+- **`record_restock(order, withdrawal_id, quantities)`** (the caller holds the
+  order's lock) refuses, with a `ValidationError`, a rejected statement, a line
+  not on it and more units than the line has left to restock. The staff API's
+  restock (`POST /api/v1/order-items/<id>/restock`) is made for no statement
+  and records none.
 
 Statements are personal data: see
 [`docs/gdpr-erasure.md`](../gdpr-erasure.md).

@@ -34,7 +34,8 @@ refunded, payment by payment) and:
   `RefundAttempt` per share (`src/order/models/refund_attempt.py`: order,
   `kind` `PROVIDER` or `STORED_VALUE`, the charge it refunds (none for stored
   value), amount, reason, a UUID `idempotency_key`, `PENDING` / `SETTLED` /
-  `DECLINED`), then commit. While an attempt is `PENDING`, whatever its age,
+  `DECLINED`, and `withdrawal`: the withdrawal statement the refund was made
+  for, on every share of it, empty for any other refund), then commit. While an attempt is `PENDING`, whatever its age,
   its amount is held back from its charge in `PaymentLedger.balances` and its
   VAT-rate allocation keeps its room: nothing frees it on a timer, only a
   settled or declined attempt lets go (`RefundAttempt.objects.live()`). **(2)

@@ -212,7 +212,7 @@ current charges (`plan_refund`), and two requests for the same units never
 share attempts. The only resume is **`retry_request_id`**: the `request_id` of
 a refund by lines with live PENDING shares (a provider call whose outcome is
 unknown) calls those shares again under their own idempotency keys, and claims
-nothing else (no lines, shipping or amount may come with it). It never resumes
+nothing else (no lines, shipping, amount or withdrawal statement may come with it). It never resumes
 an overdue attempt (past `REFUND_RECONCILE_AFTER_MINUTES`: the provider may
 have forgotten the key, so the reconciliation looks it up or staff record its
 outcome) or a cash share; a bare retry (an amount) never resumes a lines refund (`request_id`
@@ -236,6 +236,19 @@ Gift-card and points reversal follow the refunded VALUE (provider money first, t
 onto the cards and points, §7.2 above), and the loyalty reversal of earned
 points still waits for the order to be fully returned, so refunding lines moves
 them exactly as a bare amount of the same value would.
+
+**A refund made for a withdrawal statement** (`refund_order(..., withdrawal=)`,
+[§7.5](withdrawal.md)): every share records the statement
+(`RefundAttempt.withdrawal`, kept on a retry because a retry resumes the
+shares that already carry it), so the statement's units are counted once and
+never beside the refund. It must be by lines, all of them on the statement and
+within the units it has left (`refund_lines.statement_room`), for an ACCEPTED
+statement of this order. `RefundService._check_statement` refuses before
+anything is claimed (the statement is locked after the order): another
+order's statement, one that is not ACCEPTED, a goodwill amount or the shipping
+alone, a line not on the statement, more units than it has left, and a
+`retry_request_id`. A restock made for a statement is recorded separately
+(`WithdrawalService.record_restock`); the staff API's restock is made for none.
 
 **The "Return and refund" dialog** shows one units field per line with units not yet refunded
 (its help text gives the units still to refund, the value left to refund on the

@@ -10,6 +10,7 @@ a whole number of days and the two known fee terms are accepted.
 from __future__ import annotations
 
 from tenant.validators import (
+    RETURN_WINDOW_DAYS_MAX,
     validate_return_fees_setting,
     validate_return_window_days_setting,
 )
@@ -27,6 +28,14 @@ def test_a_window_is_never_negative_fractional_or_a_flag():
     assert not validate_return_window_days_setting("14")
     assert not validate_return_window_days_setting(True)
     assert not validate_return_window_days_setting(None)
+
+
+def test_a_window_is_at_most_a_year():
+    # A longer finite window would also overflow the order's own copy of it
+    # (Order.withdrawal_period_days, a smallint) and fail checkout.
+    assert validate_return_window_days_setting(RETURN_WINDOW_DAYS_MAX)
+    assert not validate_return_window_days_setting(RETURN_WINDOW_DAYS_MAX + 1)
+    assert not validate_return_window_days_setting(32768)
 
 
 def test_fees_are_free_customer_or_not_stated():

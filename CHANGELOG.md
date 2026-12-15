@@ -3,6 +3,57 @@
 
 
 
+## v3.307.4 (2026-12-15)
+
+### Bug fixes
+
+* fix(core): refuse a new constraint the serving release may break, and bound migration lock waits (#1110) ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
+* fix(core): refuse a new constraint the serving release may break, and bound migration lock waits
+
+migration_preflight let AddConstraint through, so a CHECK or a unique
+constraint could land while the previous release still wrote rows that
+break it. A constraint on a table in use (AddConstraint, its NOT VALID and
+concurrent forms, unique_together, unique=True, RunSQL) now needs
+contract_of naming a migration of the release that already obeys it.
+
+The migrate command sets lock_timeout (DB_MIGRATION_LOCK_TIMEOUT_MS, 3 s)
+for its run. An ALTER TABLE that waits for a pod's transaction makes every
+later query on the table queue behind it, for up to the 30 s
+statement_timeout until now. The concurrent index builds lift it, since
+PostgreSQL applies it to their waits too and they block nobody. ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
+* fix(core): the preflight sees a constraint written inside ADD COLUMN
+
+A RunSQL column with its own CHECK or UNIQUE constrains a table in use as much
+as a named constraint does: the check may read another column, and every row
+the serving release inserts takes the same default. ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
+* fix(migrations): the preflight sees the constraints a field brings
+
+An AlterField to a field with a CHECK (PositiveIntegerField) or with a database
+foreign key, and an AddField that is unique with one default for every row,
+constrained a table the serving release writes and passed. In RunSQL, NOT NULL
+as a table constraint and on an added column with nothing to fill it did too.
+
+A unique constraint over a new nullable column without a default needs no
+declaration any more: the serving release leaves the column NULL. It is the
+pattern docs/migrations.md asks for, and three past releases used it.
+
+The documentation says what the preflight does on a retry after a lock
+timeout. The cleanup of a failed concurrent build has a test of its own. ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
+* fix(migrations): a column tightened later in the deploy is judged as it ends
+
+A new column the serving release leaves NULL may be unique. The same deploy
+could then make it NOT NULL or give it a default, Django's own recipe for a
+unique field, and nothing looked again, so every INSERT of the serving release
+failed. The preflight now refuses both.
+
+A generated column counts as filled, a default repeats unless it is known to
+give each row its own value, and in RunSQL a default dropped right after the
+column was added and one that references another table are seen. ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
 ## v3.307.3 (2026-12-15)
 
 ### Bug fixes

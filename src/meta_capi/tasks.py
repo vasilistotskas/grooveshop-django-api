@@ -211,8 +211,9 @@ def dispatch_purchase_event(self, order_id: int) -> None:
     """Send Purchase to Meta for ``order_id``.
 
     Scheduled on commit by ``meta_capi.signals`` — on ``order_paid``,
-    and on ``order_created`` for offline (COD) pay-ways — so the order
-    is guaranteed visible by the time this runs.
+    and on ``order_created`` for an order placed offline
+    (``Order.placed_offline``) — so the order is guaranteed visible by
+    the time this runs.
     """
     if not is_capi_enabled():
         logger.debug(

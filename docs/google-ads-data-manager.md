@@ -6,8 +6,8 @@ tab. Source: `src/google_ads_dm/` (`models.py`, `signals.py`, `tasks.py`,
 `services.py`, `client.py`), `src/order/checkout/google_ads_context.py` (the
 click id and consent the order stores), `src/core/order_event_log.py` (how an
 answer and a final failure are recorded, shared with `ga4_mp`:
-`docs/ga4-measurement-protocol.md`), `src/pay_way/models.py`
-(`Order.placed_settlement`, `Order.placed_offline`: `src/order/models/order.py`), `src/tenant/credentials.py`
+`docs/ga4-measurement-protocol.md`), `src/order/models/order.py`
+(`Order.placed_settlement`, `Order.placed_offline`), `src/tenant/credentials.py`
 (`tenant_google_ads_*`), `src/tenant/tasks.py` and `src/settings/schedule.py`.
 The code wins over this page.
 

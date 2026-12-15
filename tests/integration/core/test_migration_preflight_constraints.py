@@ -4,10 +4,13 @@ code that obeys it (``contract_of``, #1109). No database."""
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 import pytest
 from django.contrib.postgres.functions import RandomUUID
 from django.contrib.postgres.operations import AddConstraintNotValid
 from django.db import migrations, models
+from django.db.models.functions import Lower, Now
 
 from core.db.migration_operations import AddUniqueConstraintAdaptively
 from tests.utils.migration_plans import (
@@ -113,6 +116,15 @@ CONSTRAINING = [
             (
                 "ALTER TABLE country_country ADD marker integer UNIQUE "
                 "NULLS NOT DISTINCT"
+            ),
+            (
+                'ALTER TABLE "country_country" ADD COLUMN "marker" integer '
+                'DEFAULT 0 NOT NULL; ALTER TABLE "country_country" '
+                'ALTER COLUMN "marker" DROP DEFAULT'
+            ),
+            (
+                "ALTER TABLE country_country ADD marker bigint DEFAULT 5 "
+                "REFERENCES region_region (id)"
             ),
             (
                 "ALTER TABLE country_country ADD COLUMN marker integer "
@@ -363,14 +375,33 @@ class TestAFieldThatBringsItsConstraint:
             ],
             [
                 migrations.AddField(
+                    "thing",
+                    "code",
+                    models.DateTimeField(unique=True, db_default=Now()),
+                )
+            ],
+            [
+                migrations.AddField(
+                    "thing",
+                    "code",
+                    models.GeneratedField(
+                        expression=Lower("name"),
+                        output_field=models.TextField(),
+                        db_persist=True,
+                        unique=True,
+                    ),
+                )
+            ],
+            [
+                migrations.AddField(
                     "thing", "code", models.IntegerField(db_default=0)
                 ),
                 _change("code", models.IntegerField(unique=True, db_default=0)),
             ],
         ],
-        ids=["added unique", "made unique after"],
+        ids=["added unique", "the time", "generated", "made unique after"],
     )
-    def test_a_unique_column_with_one_default_for_all_is_blocked(
+    def test_a_unique_column_two_rows_can_fill_alike_is_blocked(
         self, operations
     ):
         migration = migration_of("country", "0999_code", operations)
@@ -449,6 +480,73 @@ class TestAUniqueConstraintOverANewColumn:
     def test_is_blocked_when_rows_can_share_a_value(self, code, constraint):
         plan = self._deploy_with(
             code, migrations.AddConstraint("thing", constraint)
+        )
+
+        findings = classify_deploy(*_serving_a_thing(), plan)
+
+        assert [f.reason for f in findings] == [_on_thing("code_once")]
+
+    @pytest.mark.parametrize(
+        ("tightened", "reason"),
+        [
+            (
+                models.IntegerField(),
+                (
+                    "leaves NOT NULL column country_thing.code without "
+                    "db_default; the serving release's INSERTs do not name it"
+                ),
+            ),
+            (
+                models.IntegerField(null=True, db_default=0),
+                _on_thing("code_once"),
+            ),
+        ],
+        ids=["not null", "a default"],
+    )
+    def test_is_blocked_when_the_column_is_filled_later(
+        self, tightened, reason
+    ):
+        plan = self._deploy_with(
+            models.IntegerField(null=True),
+            migrations.AddConstraint(
+                "thing",
+                models.UniqueConstraint(fields=["code"], name="code_once"),
+            ),
+            migrations.RunPython(migrations.RunPython.noop),
+            _change("code", tightened),
+        )
+
+        findings = classify_deploy(*_serving_a_thing(), plan)
+
+        assert [f.reason for f in findings] == [reason]
+
+    def test_djangos_recipe_for_a_unique_field_is_blocked(self):
+        """Add it nullable, fill it, make it unique and NOT NULL: in one
+        deploy, every INSERT of the serving release then fails."""
+        plan = self._deploy_with(
+            models.UUIDField(null=True, default=uuid4),
+            migrations.RunPython(migrations.RunPython.noop),
+            _change("code", models.UUIDField(default=uuid4, unique=True)),
+        )
+
+        findings = classify_deploy(*_serving_a_thing(), plan)
+
+        assert [f.reason for f in findings] == [
+            (
+                "leaves NOT NULL column country_thing.code without "
+                "db_default; the serving release's INSERTs do not name it"
+            )
+        ]
+
+    def test_is_blocked_over_a_generated_column(self):
+        plan = self._deploy_with(
+            models.GeneratedField(
+                expression=Lower("name"),
+                output_field=models.TextField(null=True),
+                db_persist=True,
+                null=True,
+            ),
+            migrations.AddConstraint("thing", self.ONCE),
         )
 
         findings = classify_deploy(*_serving_a_thing(), plan)

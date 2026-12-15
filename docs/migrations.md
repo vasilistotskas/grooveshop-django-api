@@ -157,7 +157,10 @@ An added nullable column, or one with `db_default`, is safe: the old code
 never names it. The exception is a unique column whose default is the same for
 every row: the second row the old code writes collides with the first. Leave
 it nullable without a default, and its unique constraint can ship in the same
-deploy: the old code's rows hold NULL, and NULLs do not collide.
+deploy: the old code's rows hold NULL, and NULLs do not collide. It has to
+stay so: making the column NOT NULL, or giving it a default, is for the next
+release, so Django's recipe for a unique field (add it nullable, fill it, make
+it NOT NULL) takes two.
 
 ### The rule
 
@@ -237,8 +240,10 @@ What it decides:
   every row, and `RunSQL` with `ADD CONSTRAINT` (or an unnamed one),
   `CREATE UNIQUE INDEX` or a new column that carries a `CHECK`, a `NOT NULL`
   with nothing to fill it, or a `UNIQUE` over one default;
-- a unique constraint needs none when one of its columns is new in this
-  deploy, nullable and without a default (`order` 0107 and 0108);
+- a unique constraint Django's own operations add needs none when one of its
+  columns is new in this deploy, nullable and without a default (`order` 0107
+  and 0108), for as long as the same deploy leaves the column so; `RunSQL`
+  gets no such reading;
 - `RunSQL` that drops, renames or sets NOT NULL needs `contract_of` as well.
   Every migration a `contract_of` names must have been applied by an EARLIER
   deploy. A table or column it drops or renames must also be out of the applied state:

@@ -290,6 +290,52 @@ def test_a_last_attempt_that_failed_before_the_lock_leaves_the_row(
     assert row.status == EventStatus.PENDING
 
 
+def test_an_earlier_attempt_that_held_the_lock_does_not_make_the_next_one_its_holder(
+    credentials, post
+):
+    """Each attempt starts as no holder: one that held the lock and left the
+    row for its retry does not let the next attempt, which fails before the
+    lock, end the row."""
+    store = store_tenant(
+        "google_ads_next_attempt_store",
+        google_ads_customer_id=CUSTOMER_ID,
+        google_ads_purchase_conversion_action_id=ACTION_ID,
+    )
+    set_switch(True)
+    order = ads_order()
+    paid_at = micros_ago(minutes=1)
+    post.return_value = answer(503)
+
+    with (
+        patch.object(dispatch_purchase_event, "apply_async"),
+        patch(
+            "core.order_event_log.mark_order_event_log_failed.apply_async"
+        ) as mark_failed,
+    ):
+        held = trace_attempt(
+            store, dispatch_purchase_event, (order.pk, paid_at), retries=0
+        )
+        with patch(
+            "google_ads_dm.tasks.is_google_ads_dm_enabled",
+            side_effect=OperationalError("db gone"),
+        ):
+            last = trace_attempt(
+                store,
+                dispatch_purchase_event,
+                (order.pk, paid_at),
+                retries=dispatch_purchase_event.max_retries,
+            )
+
+    assert held.info.state == "RETRY"
+    assert last.info.state == "FAILURE"
+    post.assert_called_once()
+    mark_failed.assert_not_called()
+    assert (
+        GoogleAdsDmEventLog.objects.get(order=order).status
+        == EventStatus.PENDING
+    )
+
+
 class TestARetryableAnswerIsRetried:
     """Google's "Understand API errors" page lists what to retry."""
 

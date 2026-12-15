@@ -25,13 +25,13 @@ In these rare cases a row stays ``PENDING``:
 
 * Celery cannot publish the retry message: ``Task.retry`` raises ``Reject``,
   which goes to ``handle_reject``, not ``on_failure``;
-* the hard time limit fires: ``on_failure`` runs in the worker's main process
-  without the task's request headers, so the store's schema is unknown and
-  it logs instead;
+* the hard time limit fires: ``on_failure`` runs in the worker's main
+  process, which never ran the attempt, so it is not the lock's holder;
 * ``mark_order_event_log_failed`` cannot be published, or the database stays
   down for longer than its retries;
 * the last attempt fails before it takes the order's send lock, and no other
-  copy ends the row.
+  copy ends the row (with one copy, a row an earlier attempt left for its
+  retry).
 
 A send that fails for good before its row exists leaves no row, only the
 ERROR log.
@@ -288,9 +288,9 @@ class OrderEventSenderTask(MonitoredTask):
 
     It does not cover every path (see the module docstring): when the retry
     message cannot be published Celery calls ``handle_reject`` instead, and
-    after the hard time limit ``on_failure`` has no request headers, so no
-    schema, and only logs. A send that fails before its row exists leaves no
-    row.
+    after the hard time limit ``on_failure`` runs in the worker's main
+    process, which never held the lock. A send that fails before its row
+    exists leaves no row.
     """
 
     event_log_model: str = ""
@@ -318,7 +318,9 @@ class OrderEventSenderTask(MonitoredTask):
     ) -> None:
         super().on_failure(exc, task_id, args, kwargs, einfo)
 
-        if not _attempt_held_send_lock.get():
+        held_send_lock = _attempt_held_send_lock.get()
+        _attempt_held_send_lock.set(False)
+        if not held_send_lock:
             return
 
         if not self.event_log_model:

@@ -135,7 +135,8 @@ whose status is not `PENDING` ends the task.
   the order's send lock (`holding_send_lock`) fails the row: one that failed
   before taking it (its wait for another copy ran out, as `LockWaitRanOut`,
   or the database failed first) never does, even on its last attempt, since
-  the holder may still be retrying.
+  the holder may still be retrying. So when the database fails before the
+  lock on the very last attempt, the row stays `PENDING`.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never
@@ -162,7 +163,7 @@ whose status is not `PENDING` ends the task.
   cannot be shorter than `DEFERRED_DISPATCH_RETENTION_DAYS` (a system check
   error, `google_ads_dm.E001`): a purged `SENT` row would let a replayed copy
   send the purchase again. Each store keeps its own log: open that store's
-  admin, Audit & Logs, Google Ads Event Log (superusers only).
+  admin, System, Audit & Logs, Google Ads Event Log (superusers only).
 
 Settings (`src/settings/integrations.py`):
 `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON` (the platform's one key, the JSON

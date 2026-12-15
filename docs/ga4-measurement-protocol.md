@@ -122,7 +122,8 @@ publish (`docs/deferred-dispatch.md`) send nothing.
   that held the order's send lock (`holding_send_lock`) fails the row: one
   that failed before taking it (its wait for another copy ran out, as
   `LockWaitRanOut`, or the database failed first) never does, even on its
-  last attempt, since the holder may still be retrying.
+  last attempt, since the holder may still be retrying. So when the database
+  fails before the lock on the very last attempt, the row stays `PENDING`.
 - **Any HTTP answer ends the task.** 2xx is `SENT` (received, which is not
   the same as accepted: see the debug endpoint below); any other status is
   `FAILED` with its `http_status`, logged at ERROR, never retried.
@@ -135,8 +136,8 @@ publish (`docs/deferred-dispatch.md`) send nothing.
   `purge-expired-ga4-mp-event-logs` entry. The setting cannot be shorter than
   `DEFERRED_DISPATCH_RETENTION_DAYS` (a system check error, `ga4_mp.E001`): a
   purged `SENT` row would let a replayed copy send the purchase again. Each
-  store keeps its own log: open that store's admin, Audit & Logs, GA4 Event
-  Log (superusers only).
+  store keeps its own log: open that store's admin, System, Audit & Logs, GA4
+  Event Log (superusers only).
 
 Settings (`src/settings/integrations.py`): `GA4_MP_ENDPOINT`,
 `GA4_MP_TIMEOUT_SECONDS`, `GA4_MP_MAX_EVENT_AGE_HOURS`,

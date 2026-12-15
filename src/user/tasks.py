@@ -301,10 +301,7 @@ def export_user_data_task(self, export_id: int) -> dict:
         location = gdpr.get_export_location()
         storage = FileSystemStorage(location=location)
 
-        # A rerun keeps the file it already named (a bundle written before
-        # v3.231.3 is named by its old token): writing a second one would
-        # leave the first where neither the expiry sweep nor an erasure finds it.
-        rel_path = export.file_path or f"{user.id}/{export.uuid}.json"
+        rel_path = gdpr.export_file_path(export)
         abs_path = os.path.join(location, rel_path)
         os.makedirs(os.path.dirname(abs_path), exist_ok=True)
         with open(abs_path, "wb") as fh:
@@ -421,13 +418,14 @@ def delete_user_account_task(self, user_id: int) -> dict:
     base=MonitoredTask, bind=True, max_retries=3, default_retry_delay=300
 )
 def cleanup_expired_data_exports(self) -> dict:
-    """Delete the PII bundle files of expired GDPR exports and mark them
-    EXPIRED.
+    """Delete the PII bundle files of expired GDPR exports, mark them EXPIRED,
+    and fail stuck unfinished exports.
 
     Right-of-access exports are written to the private media PVC and are only
     valid for ``EXPORT_TTL``. Without this cleanup the exported personal data
-    lingered on disk indefinitely past its expiry (G0435). Registered as a
-    periodic beat task.
+    lingered on disk indefinitely past its expiry (G0435), and an unfinished
+    export whose worker died stayed ``PENDING``/``PROCESSING`` with no
+    ``expires_at`` for ever. Registered as a periodic beat task.
     """
     now = timezone.now()
     location = gdpr.get_export_location()
@@ -474,12 +472,22 @@ def cleanup_expired_data_exports(self) -> dict:
         )
         expired += 1
 
+    failed, stuck_stranded = gdpr.fail_stuck_exports()
+    stranded += stuck_stranded
+
     logger.info(
-        "cleanup_expired_data_exports: expired %s export(s), %s stranded",
+        "cleanup_expired_data_exports: expired %s export(s), failed %s "
+        "stuck export(s), %s stranded",
         expired,
+        failed,
         stranded,
     )
-    return {"status": "success", "expired": expired, "stranded": stranded}
+    return {
+        "status": "success",
+        "expired": expired,
+        "failed": failed,
+        "stranded": stranded,
+    }
 
 
 #: A guest newsletter signup that was never confirmed within this window

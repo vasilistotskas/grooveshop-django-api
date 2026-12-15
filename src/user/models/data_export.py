@@ -1,11 +1,33 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from core.models import TimeStampMixinModel, UUIDModel
+
+
+class UserDataExportQuerySet(models.QuerySet):
+    """Queries over the lifecycle of ``UserDataExport`` rows."""
+
+    def _unfinished(self):
+        return self.filter(
+            status__in=(
+                UserDataExport.Status.PENDING,
+                UserDataExport.Status.PROCESSING,
+            )
+        )
+
+    def stuck(self, before: datetime):
+        """Unfinished exports not touched since *before*."""
+        return self._unfinished().filter(updated_at__lt=before)
+
+    def in_flight(self, since: datetime):
+        """Unfinished exports touched at or after *since*."""
+        return self._unfinished().filter(updated_at__gte=since)
 
 
 class UserDataExport(UUIDModel, TimeStampMixinModel):
@@ -58,6 +80,8 @@ class UserDataExport(UUIDModel, TimeStampMixinModel):
         blank=True,
         default="",
     )
+
+    objects = UserDataExportQuerySet.as_manager()
 
     class Meta:
         verbose_name = _("User Data Export")

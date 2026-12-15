@@ -9,6 +9,7 @@ from allauth.headless.internal.sessionkit import (
 )
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.openapi import OpenApiTypes
 from drf_spectacular.utils import (
@@ -71,7 +72,7 @@ from user.serializers.account import (
     UserWriteSerializer,
 )
 from user.serializers.address import UserAddressSerializer
-from user.services.gdpr import create_export_request
+from user.services import gdpr
 from user.signals import _broadcast_force_logout, _revoke_knox_tokens
 from user.views.data_export import export_file_response
 
@@ -565,21 +566,18 @@ class UserAccountViewSet(BaseModelViewSet):
     def request_data_export(self, request, pk=None):
         """Queue a data-export job for this user.
 
-        Rate-limited to one PENDING/PROCESSING export at a time per
-        user so a double-click doesn't spawn duplicate jobs. The
-        Celery task is idempotent per ``UserDataExport`` row anyway,
-        but the UX point is to show the in-flight one not a stack.
+        Returns an in-flight ``PENDING``/``PROCESSING`` export untouched so a
+        double-click does not spawn duplicate jobs. Any unfinished export
+        older than ``gdpr.EXPORT_STUCK_AFTER`` is marked ``FAILED`` first and
+        never blocks a new request.
         """
         user = self.get_object()
+        gdpr.fail_stuck_exports(user=user)
 
+        since = timezone.now() - gdpr.EXPORT_STUCK_AFTER
         existing = (
-            UserDataExport.objects.filter(
-                user=user,
-                status__in=[
-                    UserDataExport.Status.PENDING,
-                    UserDataExport.Status.PROCESSING,
-                ],
-            )
+            UserDataExport.objects.in_flight(since)
+            .filter(user=user)
             .order_by("-created_at")
             .first()
         )
@@ -589,7 +587,7 @@ class UserAccountViewSet(BaseModelViewSet):
             )
             return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
 
-        export = create_export_request(user)
+        export = gdpr.create_export_request(user)
         dispatch_on_commit(tasks.export_user_data_task, [export.id])
 
         serializer = UserDataExportSerializer(

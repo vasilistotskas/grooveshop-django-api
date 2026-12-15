@@ -70,6 +70,10 @@ User = get_user_model()
 
 EXPORT_TTL = timedelta(days=7)
 
+# A worker past the hard time limit was killed by Celery, so an unfinished
+# export not touched for twice that is dead.
+EXPORT_STUCK_AFTER = timedelta(seconds=2 * settings.CELERY_TASK_TIME_LIMIT)
+
 
 def get_export_location() -> str:
     """Return the filesystem directory where GDPR export JSONs live.
@@ -476,6 +480,67 @@ def compile_user_data(user) -> dict[str, Any]:
     }
 
 
+def export_file_path(export: UserDataExport) -> str:
+    """Return the relative path of ``export``'s JSON bundle.
+
+    A rerun keeps the file it already named (a bundle written before
+    v3.231.3 is named by its old token): writing a second one would
+    leave the first where neither the expiry sweep nor an erasure finds it.
+    """
+    return export.file_path or f"{export.user_id}/{export.uuid}.json"
+
+
+def fail_stuck_exports(*, user=None) -> tuple[int, int]:
+    """Mark unfinished exports older than ``EXPORT_STUCK_AFTER`` as FAILED.
+
+    Returns ``(failed, stranded)``: how many rows were marked ``FAILED`` and
+    how many were left untouched because their bundle on disk could not be
+    removed.
+    """
+    cutoff = timezone.now() - EXPORT_STUCK_AFTER
+    queryset = UserDataExport.objects.stuck(cutoff)
+    if user is not None:
+        queryset = queryset.filter(user=user)
+
+    location = get_export_location()
+    failed = 0
+    stranded = 0
+    with transaction.atomic():
+        for export in queryset.select_for_update(skip_locked=True):
+            # A worker killed after writing the file and before saving the row
+            # leaves personal data on disk that no row names.
+            abs_path = os.path.join(location, export_file_path(export))
+            try:
+                if os.path.exists(abs_path):
+                    os.remove(abs_path)
+            except OSError:
+                logger.exception(
+                    "fail_stuck_exports: could not remove %s for export %s — "
+                    "leaving the row as it is for the next run",
+                    abs_path,
+                    export.pk,
+                )
+                stranded += 1
+                continue
+
+            export.status = UserDataExport.Status.FAILED
+            export.error_message = "Export did not finish in time."
+            export.file_path = ""
+            export.file_size = None
+            export.save(
+                update_fields=[
+                    "status",
+                    "error_message",
+                    "file_path",
+                    "file_size",
+                    "updated_at",
+                ]
+            )
+            failed += 1
+
+    return failed, stranded
+
+
 def create_export_request(user) -> Any:
     """Create a ``UserDataExport`` row in ``PENDING``."""
     return UserDataExport.objects.create(
@@ -493,12 +558,8 @@ def _delete_export_files(user) -> int:
     """
     location = get_export_location()
     removed = 0
-    for file_path in UserDataExport.objects.filter(user=user).values_list(
-        "file_path", flat=True
-    ):
-        if not file_path:
-            continue
-        abs_path = os.path.join(location, file_path)
+    for export in UserDataExport.objects.filter(user=user):
+        abs_path = os.path.join(location, export_file_path(export))
         if not os.path.exists(abs_path):
             continue
         os.remove(abs_path)

@@ -142,6 +142,21 @@ can also be run by hand from the platform admin's schedule page
 A soft-deleted order that erasure skipped was unlinked from its account with
 its data. It cannot be told apart from a guest's, so it cannot be found.
 
+## Stuck data exports
+
+An unfinished `UserDataExport` (`PENDING` or `PROCESSING`) that has not been
+updated for `EXPORT_STUCK_AFTER` (twice `CELERY_TASK_TIME_LIMIT`) counts as
+dead: a worker past the hard limit was killed. `gdpr.fail_stuck_exports`
+marks it `FAILED` — both on demand when the user calls
+`UserAccountViewSet.request_data_export` and periodically inside
+`cleanup_expired_data_exports` for the whole store. Because
+`request_data_export` only reuses rows that are still `in_flight`, a dead
+export (even one whose file could not be removed) never blocks a new request.
+Both `fail_stuck_exports` and account erasure (`_delete_export_files`)
+resolve the bundle path through `gdpr.export_file_path`, so any JSON file a
+killed worker wrote before saving `file_path` is removed from private media
+too.
+
 ## Tests
 
 `tests/integration/user/test_gdpr_erasure_completeness.py::test_no_value_of_the_subject_survives_on_what_erasure_keeps`

@@ -1,6 +1,5 @@
 import json
 import logging
-import os
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -399,7 +398,6 @@ def cleanup_expired_data_exports(self) -> dict:
     ``expires_at`` for ever. Registered as a periodic beat task.
     """
     now = timezone.now()
-    location = gdpr.get_export_location()
 
     stale = UserDataExport.objects.filter(expires_at__lt=now).exclude(
         status=UserDataExport.Status.EXPIRED
@@ -409,10 +407,8 @@ def cleanup_expired_data_exports(self) -> dict:
     stranded = 0
     for export in stale:
         if export.file_path:
-            abs_path = os.path.join(location, export.file_path)
             try:
-                if os.path.exists(abs_path):
-                    os.remove(abs_path)
+                gdpr.remove_bundle(export.file_path)
             except OSError:
                 # Clearing file_path here would be the last reference to
                 # a bundle holding the subject's complete personal data,
@@ -424,7 +420,7 @@ def cleanup_expired_data_exports(self) -> dict:
                     "cleanup_expired_data_exports: could not remove %s for "
                     "export %s — the bundle is still on disk past its "
                     "expiry; leaving the row pending for the next run",
-                    abs_path,
+                    export.file_path,
                     export.pk,
                 )
                 stranded += 1

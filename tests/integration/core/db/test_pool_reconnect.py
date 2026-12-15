@@ -19,7 +19,12 @@ from psycopg_pool import ConnectionPool
 
 from settings import database
 
-pytestmark = pytest.mark.django_db
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.skipif(
+        not database.DB_POOL_ENABLED, reason="the pool is switched off"
+    ),
+]
 
 FOUND_WITHIN_SECONDS = 3
 

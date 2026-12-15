@@ -314,3 +314,23 @@ def test_a_bundle_the_disk_had_no_room_for_is_removed(
     export.refresh_from_db()
     assert export.status == UserDataExport.Status.FAILED
     assert "No space left" in export.error_message
+
+
+def test_a_bundle_that_cannot_be_reached_is_not_taken_for_absent(
+    client_and_user, tmp_path
+):
+    """A folder that may not be read hides its files from
+    ``os.path.exists``: the row keeps naming the bundle."""
+    _, user = client_and_user
+    stuck = UserDataExport.objects.create(user=user)
+    UserDataExport.objects.filter(pk=stuck.pk).update(
+        updated_at=timezone.now() - _STUCK_AGE
+    )
+
+    with (
+        override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)),
+        patch("os.remove", side_effect=PermissionError(13, "denied")),
+    ):
+        assert gdpr.fail_stuck_exports() == (0, 1)
+    stuck.refresh_from_db()
+    assert stuck.status == UserDataExport.Status.PENDING

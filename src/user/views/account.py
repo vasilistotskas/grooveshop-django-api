@@ -577,9 +577,11 @@ class UserAccountViewSet(BaseModelViewSet):
         never blocks a new request.
         """
         user = self.get_object()
+        # Read before the dead ones are failed, so that no export is too young
+        # to be dead and too old to be in flight.
+        since = timezone.now() - gdpr.EXPORT_STUCK_AFTER
         gdpr.fail_stuck_exports(user=user)
 
-        since = timezone.now() - gdpr.EXPORT_STUCK_AFTER
         existing = (
             UserDataExport.objects.in_flight(since)
             .filter(user=user)

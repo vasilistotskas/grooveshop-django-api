@@ -490,6 +490,18 @@ def export_file_path(export: UserDataExport) -> str:
     return export.file_path or f"{export.user_id}/{export.uuid}.json"
 
 
+def remove_bundle(rel_path: str) -> bool:
+    """Remove a bundle from private media; whether there was one. Raises
+    ``OSError`` when it cannot tell or cannot remove it: ``os.path.exists``
+    answers ``False`` for a file it may not reach, and a bundle taken for
+    absent is never looked for again."""
+    try:
+        os.remove(os.path.join(get_export_location(), rel_path))
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
     """Mark an export as being compiled and return it, or ``None`` when there
     is nothing to do: the account is gone, or the export was given up on
@@ -557,15 +569,14 @@ def _fail(export: UserDataExport, message: str) -> bool:
     mark it FAILED. Returns ``False``, the row left as it is, when the file
     cannot be removed: the row is the only reference to it, and the next
     sweep tries again."""
-    abs_path = os.path.join(get_export_location(), export_file_path(export))
+    rel_path = export_file_path(export)
     try:
-        if os.path.exists(abs_path):
-            os.remove(abs_path)
+        remove_bundle(rel_path)
     except OSError:
         logger.exception(
             "Could not remove %s of export %s — leaving the row as it is for "
             "the next run",
-            abs_path,
+            rel_path,
             export.pk,
         )
         return False
@@ -634,16 +645,11 @@ def _delete_export_files(user) -> int:
     and the task retries, rather than committing a deletion that leaves
     unreferenced personal data behind.
     """
-    location = get_export_location()
     removed = 0
     # Locked until the erasure commits: a task compiling an export right now
     # then finds the row gone and writes nothing (``store_export``).
     for export in UserDataExport.objects.select_for_update().filter(user=user):
-        abs_path = os.path.join(location, export_file_path(export))
-        if not os.path.exists(abs_path):
-            continue
-        os.remove(abs_path)
-        removed += 1
+        removed += remove_bundle(export_file_path(export))
 
     logger.info(
         "GDPR erasure: removed %s export bundle(s) for user %s",

@@ -17,8 +17,9 @@ columns as given.
 
 ``bulk_create`` also skips what ``Order.save()`` and checkout derive, and
 all of it is written here: ``pay_way_key`` through the model's own
-snapshot, ``amount_due`` — what the shopper owed, as on a real order — the
-``shipped_at`` of an order that left the store (its last status change: a
+snapshot, the terms the order is placed under
+(``Order.snapshot_placement_terms``), ``amount_due`` — what the shopper
+owed, as on a real order — the ``shipped_at`` of an order that left the store (its last status change: a
 seeded order has no history to read it from) and the VAT lines the
 turnover report reads (``order.vat_snapshot``).
 """
@@ -105,6 +106,7 @@ def create_orders(fixtures: Sequence[FixtureOrder]) -> list[Any]:
     for fixture in fixtures:
         order = Order(**fixture.fields, metadata=fixture.metadata)
         order._snapshot_pay_way_key()
+        order.snapshot_placement_terms()
         orders.append(order)
     created = Order.objects.bulk_create(orders)
 

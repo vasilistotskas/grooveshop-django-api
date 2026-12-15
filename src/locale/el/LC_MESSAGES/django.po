@@ -4338,6 +4338,9 @@ msgstr "Ημερομηνίες"
 msgid "Day"
 msgstr "Ημέρα"
 
+msgid "Days after delivery the customer may withdraw from the order, fixed when it was placed from the store's return window. A later change of the return window does not move it."
+msgstr "Ημέρες μετά την παράδοση μέσα στις οποίες ο πελάτης μπορεί να υπαναχωρήσει από την παραγγελία, καθορισμένες όταν η παραγγελία καταχωρήθηκε από την προθεσμία επιστροφής του καταστήματος. Μεταγενέστερη αλλαγή της προθεσμίας επιστροφής δεν τις αλλάζει."
+
 msgid "Days ago"
 msgstr "Πριν από ημέρες"
 
@@ -18486,6 +18489,9 @@ msgstr "Η υπαναχώρηση έγινε δεκτή. Δεν επιστράφ
 
 msgid "Withdrawal marked as refunded."
 msgstr "Η υπαναχώρηση σημειώθηκε ως «Επιστράφηκαν τα χρήματα»."
+
+msgid "Withdrawal period (days)"
+msgstr "Προθεσμία υπαναχώρησης (ημέρες)"
 
 msgid "Withdrawal received"
 msgstr "Λήψη υπαναχώρησης"

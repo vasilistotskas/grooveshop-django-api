@@ -806,7 +806,9 @@ EXTRA_SETTINGS_DEFAULTS = [
             "Google as the store's return policy for every country it "
             "ships to. 0 = not stated: only the link to the return-policy "
             "page is given. A value above 14 also extends the period to "
-            "withdraw from an order online, which the law sets at 14 days."
+            "withdraw from an order online, which the law sets at 14 days. "
+            "An order keeps the period it was placed under: a change "
+            "applies to the orders placed after it."
         ),
     },
     {

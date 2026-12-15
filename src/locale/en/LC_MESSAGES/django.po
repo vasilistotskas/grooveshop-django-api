@@ -4333,6 +4333,9 @@ msgstr "Dates"
 msgid "Day"
 msgstr "Day"
 
+msgid "Days after delivery the customer may withdraw from the order, fixed when it was placed from the store's return window. A later change of the return window does not move it."
+msgstr "Days after delivery the customer may withdraw from the order, fixed when it was placed from the store's return window. A later change of the return window does not move it."
+
 msgid "Days ago"
 msgstr "Days ago"
 
@@ -18483,6 +18486,9 @@ msgstr "Withdrawal accepted. No money was refunded: use \"Return and refund\" on
 
 msgid "Withdrawal marked as refunded."
 msgstr "Withdrawal marked as refunded."
+
+msgid "Withdrawal period (days)"
+msgstr "Withdrawal period (days)"
 
 msgid "Withdrawal received"
 msgstr "Withdrawal received"

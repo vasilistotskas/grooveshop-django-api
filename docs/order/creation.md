@@ -248,6 +248,13 @@ caller:
   UCP/ACP checkout. The body carries no payment; the cart comes from
   `X-Cart-Id`.
 - Sets `status=PENDING`, `payment_status=PENDING`.
+- **The terms the order is placed under are frozen on its row.** `Order.save`
+  calls `snapshot_placement_terms` for a row being inserted, so checkout and
+  every other writer that saves a new order take them without naming them:
+  `withdrawal_period_days` is `max(14, RETURN_WINDOW_DAYS)` as the store's
+  window stands at that moment ([§7.5](withdrawal.md)), and a later change of
+  the setting moves no order. A writer that skips `save` (`bulk_create`, the
+  demo seeder's `create_orders`) calls it itself.
 - **Every online pay way is order-first.** An order for Stripe or
   Viva is created PENDING with nothing charged and no `payment_id`, the cart
   kept (`Order.awaits_online_payment`; it clears inside payment settlement via

@@ -3,8 +3,8 @@ from which lines, and what staff do with the statement.
 
 The law: art. 9 and 11a of Directive 2011/83/EU (art. 3ζα ν. 2251/1994).
 The consumer has 14 days from receiving the goods, or longer where the
-store's return window (``RETURN_WINDOW_DAYS``) says so; before delivery
-they may always withdraw. The last day counts whole, in the store's
+store's return window (``RETURN_WINDOW_DAYS``) said so when the order was
+placed; before delivery they may always withdraw. The last day counts whole, in the store's
 timezone.
 
 :class:`WithdrawalService` is the one place these rules live: the API views
@@ -28,7 +28,6 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
-from core import store_settings
 from core.utils.email import is_same_mailbox
 from order.checkout.discounts import discounted_line_gross
 from order.enum.status import OrderStatus, PaymentStatus
@@ -50,10 +49,6 @@ from tenant import celery as tenant_celery
 from tenant.membership import is_store_staff
 
 logger = logging.getLogger(__name__)
-
-#: The period art. 9 of Directive 2011/83/EU gives, which a store can
-#: lengthen with ``RETURN_WINDOW_DAYS`` and never shorten.
-LEGAL_WITHDRAWAL_DAYS = 14
 
 #: Order statuses with nothing left to withdraw from: never sent, refunded,
 #: or RETURNED, whose goods are back with the store (a parcel refused at
@@ -119,17 +114,14 @@ class Eligibility:
 
 
 class WithdrawalService:
-    @staticmethod
-    def period_days() -> int:
-        return max(
-            LEGAL_WITHDRAWAL_DAYS,
-            int(store_settings.store_setting("RETURN_WINDOW_DAYS")),
-        )
-
     @classmethod
     def deadline(cls, order: Order) -> date | None:
         """The last day of the period, counted from the first time the
         order was delivered; ``None`` before that.
+
+        The period is the order's own (``Order.withdrawal_period_days``),
+        fixed when it was placed: the store's return window of today
+        decides new orders only.
 
         A period whose last day is a Saturday, a Sunday or a public holiday
         ends with the next working day (Regulation 1182/71 art. 3(4), which
@@ -146,7 +138,8 @@ class WithdrawalService:
         if delivered_at is None:
             return None
         return next_business_day(
-            timezone.localdate(delivered_at) + timedelta(days=cls.period_days())
+            timezone.localdate(delivered_at)
+            + timedelta(days=order.withdrawal_period_days)
         )
 
     @classmethod

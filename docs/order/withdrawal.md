@@ -24,8 +24,18 @@ staff accept or reject it, and refund through "Return and refund"
 
 ### Until when
 
-`max(14, RETURN_WINDOW_DAYS)` days, counted from the first time the order
-reached DELIVERED; the last day counts whole, in the store's timezone. A
+The order's own `withdrawal_period_days`, counted from the first time the
+order reached DELIVERED; the last day counts whole, in the store's timezone.
+The period is fixed when the order is placed, as `max(14, RETURN_WINDOW_DAYS)`
+read then (`Order.snapshot_placement_terms`, called by `Order.save` for a new
+row and by the demo seeder's `bulk_create`), because it is a term of the
+contract the shopper accepted and the store's legal pages state the same
+setting: a store that lowers its return window later shortens no order already
+placed, and one that raises it lengthens none. The column is not editable (no
+form, no serializer) and a database CHECK (`order_withdrawal_days_min`)
+refuses a value below 14. Orders that existed when the column was added got
+the store's window of that day (`order` 0122). An order the previous release
+placed while this one rolled out holds 14, the column's default. A
 period whose last day is a Saturday, a Sunday or a public holiday ends with
 the next working day (Regulation 1182/71 art. 3(4), applied by recital 41 of
 Directive 2011/83/EU): `shipping.delivery.next_business_day`, on the Greek

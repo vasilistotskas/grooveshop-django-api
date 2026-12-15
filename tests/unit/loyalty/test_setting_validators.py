@@ -6,11 +6,41 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ValidationError
+from extra_settings.models import Setting
 
+from core.store_settings import store_setting
 from loyalty.setting_validators import (
     validate_redemption_ratio_setting,
     validate_xp_per_level_setting,
 )
+
+
+@pytest.mark.parametrize(
+    ("name", "refused", "accepted"),
+    [
+        ("LOYALTY_XP_PER_LEVEL", 0, 500),
+        ("LOYALTY_XP_PER_LEVEL", -1, 500),
+        ("LOYALTY_REDEMPTION_RATIO_EUR", Decimal(0), Decimal(50)),
+        ("LOYALTY_REDEMPTION_RATIO_USD", Decimal(0), Decimal(50)),
+    ],
+)
+def test_a_store_saves_only_a_usable_value(name, refused, accepted):
+    """``full_clean`` is what the admin's form runs before saving, against
+    the validator path on the store's own row."""
+    row = Setting.objects.get(name=name)
+    row.value = refused
+
+    with pytest.raises(ValidationError) as error:
+        row.full_clean()
+
+    assert f"Invalid value for setting {name!r}" in error.value.messages[0]
+
+    row.value = accepted
+    row.full_clean()
+    row.save()
+
+    assert store_setting(name) == accepted
 
 
 @pytest.mark.parametrize("value", [1, 100, 1000])

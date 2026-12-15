@@ -75,28 +75,6 @@ class PostOnlyActionsModelAdmin(UnfoldModelAdmin):
         return unfold_action
 
 
-class ActionLocationModelAdmin(UnfoldModelAdmin):
-    """Keeps Django's ``action_location`` through Unfold's action choices.
-
-    Replaces ``unfold.admin.ModelAdmin.get_action_choices``, which has
-    Django 5.x's signature: it drops ``action_location`` and so triggers
-    ``RemovedInDjango2028Warning`` on every changelist. This calls the
-    method Unfold overrides, with Unfold's blank "Select action" choice.
-    Delete it once Unfold accepts ``action_location``. It must precede
-    Unfold's ``ModelAdmin`` in the bases.
-    """
-
-    def get_action_choices(
-        self,
-        request,
-        default_choices=None,
-        action_location=ActionLocation.CHANGE_LIST,
-    ):
-        return super(UnfoldModelAdmin, self).get_action_choices(
-            request, [("", _("Select action"))], action_location
-        )
-
-
 class AdminFooterMixin:
     """The footer every admin site renders (``admin/footer.html``).
 

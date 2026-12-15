@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 from datetime import timedelta
+from smtplib import SMTPServerDisconnected
 from unittest.mock import patch
 
 import pytest
@@ -354,3 +355,86 @@ def test_a_bundle_that_cannot_be_reached_is_not_taken_for_absent(
         assert gdpr.fail_stuck_exports(gdpr.stuck_before()) == (0, 1)
     stuck.refresh_from_db()
     assert stuck.status == UserDataExport.Status.PENDING
+
+
+def test_an_export_that_gives_way_does_not_stay_in_progress(
+    client_and_user, django_capture_on_commit_callbacks, tmp_path
+):
+    """Two requests at the same moment make two exports. The older gives way,
+    and must not answer the next request as the one in progress."""
+    client, user = client_and_user
+    older, newer = [UserDataExport.objects.create(user=user) for _ in range(2)]
+
+    with override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)):
+        for export in (older, newer):
+            export_user_data_task.apply(args=[export.pk]).get()
+        older.refresh_from_db()
+        newer.refresh_from_db()
+        assert (older.status, newer.status) == ("failed", "ready")
+
+        with (
+            patch.object(export_user_data_task, "apply_async") as apply_async,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            response = client.post(
+                reverse("user-account-request-data-export", args=[user.pk])
+            )
+
+    assert response.json()["id"] not in {older.pk, newer.pk}
+    apply_async.assert_called_once()
+
+
+def test_a_copy_of_the_task_that_fails_keeps_the_finished_bundle(
+    client_and_user, tmp_path
+):
+    _, user = client_and_user
+    export = UserDataExport.objects.create(user=user)
+
+    def finished_by_the_other_copy(subject):
+        gdpr.store_export(export.pk, b"{}")
+        raise ValueError("this copy failed")
+
+    with override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)):
+        with (
+            patch.object(gdpr, "compile_user_data", finished_by_the_other_copy),
+            pytest.raises(ValueError, match="this copy failed"),
+        ):
+            export_user_data_task.apply(args=[export.pk])
+
+        assert _files(tmp_path) == [f"{export.uuid}.json"]
+    export.refresh_from_db()
+    assert export.is_ready
+
+
+def test_an_email_that_fails_leaves_the_export_to_download(
+    client_and_user, tmp_path, mailoutbox
+):
+    _, user = client_and_user
+    export = UserDataExport.objects.create(user=user)
+    compile_user_data = gdpr.compile_user_data
+    compiled = []
+
+    def count(subject):
+        compiled.append(subject.pk)
+        return compile_user_data(subject)
+
+    with (
+        override_settings(PRIVATE_MEDIA_ROOT=str(tmp_path)),
+        patch.object(gdpr, "compile_user_data", count),
+    ):
+        with (
+            patch(
+                "user.tasks.send_email",
+                side_effect=SMTPServerDisconnected("gone"),
+            ),
+            pytest.raises(Retry),
+        ):
+            export_user_data_task.apply(args=[export.pk])
+        export.refresh_from_db()
+        assert export.is_ready
+        assert _files(tmp_path) == [f"{export.uuid}.json"]
+
+        export_user_data_task.apply(args=[export.pk], retries=1).get()
+
+    assert compiled == [user.pk]
+    assert [mail.to for mail in mailoutbox] == [[user.email]]

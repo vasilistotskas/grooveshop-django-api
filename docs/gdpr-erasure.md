@@ -164,8 +164,9 @@ it and marks the row `READY` under the row's lock, which erasure and
 `fail_stuck_exports` take too: a task whose account was erased meanwhile, or
 whose export was given up on, finds no `PROCESSING` row and writes nothing. A
 task that starts late finds its row `FAILED`, or a newer export of the same
-user (`gdpr.claim_export`), and does no work. A task that raises removes its file, whole or half written
-(`gdpr.fail_export`).
+user (`gdpr.claim_export`), and does no work. A task whose compilation raises removes what it wrote
+(`gdpr.fail_export`). Once `READY` a bundle stays until it expires: an email
+that fails is sent again without a second file.
 
 ## Tests
 

@@ -503,13 +503,13 @@ def remove_bundle(rel_path: str) -> bool:
 
 
 def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
-    """Mark an export as being compiled and return it, or ``None`` when there
-    is nothing to do:
+    """The export its task has to work on: marked as being compiled, or READY
+    when only its email is left to send. ``None`` when there is nothing to do:
 
     * the account is gone;
     * the user has asked for another since, which an export that failed or
       was given up on lets them do: that one is theirs, and this one would be
-      a second file and a second email;
+      a second file and a second email, so it ends here;
     * it was given up on (:func:`fail_stuck_exports`) while its task waited in
       the queue. A *retrying* task takes up the row its own last attempt
       marked FAILED.
@@ -519,24 +519,24 @@ def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
         .filter(pk=export_id)
         .first()
     )
-    if (
-        export is None
-        or UserDataExport.objects.filter(
-            user=export.user, pk__gt=export_id
-        ).exists()
-    ):
+    if export is None:
         return None
-    claimable = UserDataExport.objects.filter(pk=export_id)
-    if not retrying:
-        claimable = claimable.exclude(
-            status__in=(
-                UserDataExport.Status.FAILED,
-                UserDataExport.Status.EXPIRED,
-            )
-        )
-    claimed = claimable.update(
-        status=UserDataExport.Status.PROCESSING, updated_at=timezone.now()
-    )
+    if UserDataExport.objects.filter(
+        user=export.user, pk__gt=export_id
+    ).exists():
+        fail_export(export_id, "Another export was requested since.")
+        return None
+    if export.is_ready:
+        return export
+    claimable = [
+        UserDataExport.Status.PENDING,
+        UserDataExport.Status.PROCESSING,
+    ]
+    if retrying:
+        claimable.append(UserDataExport.Status.FAILED)
+    claimed = UserDataExport.objects.filter(
+        pk=export_id, status__in=claimable
+    ).update(status=UserDataExport.Status.PROCESSING, updated_at=timezone.now())
     return export if claimed else None
 
 
@@ -614,10 +614,14 @@ def _fail(export: UserDataExport, message: str) -> bool:
 
 @transaction.atomic
 def fail_export(export_id: int, message: str) -> None:
-    """Mark an export whose task raised as FAILED, its bundle removed, whole
-    or half written. Nothing to do when the row is gone with its account."""
+    """Mark an unfinished export as FAILED and remove what it has on disk, if
+    only half a bundle. Nothing to do when the row is gone with its account,
+    or READY: another copy of the task finished it."""
     export = (
-        UserDataExport.objects.select_for_update().filter(pk=export_id).first()
+        UserDataExport.objects.unfinished()
+        .select_for_update()
+        .filter(pk=export_id)
+        .first()
     )
     if export is not None:
         _fail(export, message)

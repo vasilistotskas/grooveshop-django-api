@@ -269,8 +269,8 @@ def send_newsletter_already_subscribed_email_task(
 def export_user_data_task(self, export_id: int) -> dict:
     """Compile the user's data, write JSON to private media, email them.
 
-    Idempotent: on retry it re-writes the file under the same path and
-    emails them again. The row decides whether there is work, when the task
+    Idempotent: a bundle is written once, and a run that finds it READY (the
+    email's own retry, a redelivery) only emails them. The row decides whether there is work, when the task
     starts (``gdpr.claim_export``) and again before the file is written
     (``gdpr.store_export``).
 
@@ -280,47 +280,44 @@ def export_user_data_task(self, export_id: int) -> dict:
     their owner's download, ``UserAccountViewSet.download_data_export``.
     """
     export = gdpr.claim_export(export_id, retrying=self.request.retries > 0)
+    if export is not None and not export.is_ready:
+        try:
+            payload = gdpr.compile_user_data(export.user)
+            export = gdpr.store_export(
+                export_id,
+                json.dumps(payload, ensure_ascii=False, indent=2).encode(
+                    "utf-8"
+                ),
+            )
+        except Exception as exc:
+            gdpr.fail_export(export_id, str(exc)[:2000])
+            logger.exception(
+                "export_user_data_task: failed for export %s", export_id
+            )
+            raise
     if export is None:
         logger.info("export_user_data_task: export %s has no work", export_id)
         return {"status": "skipped", "reason": "export_not_wanted"}
 
-    try:
-        payload = gdpr.compile_user_data(export.user)
-        export = gdpr.store_export(
+    # The bundle stays READY whatever becomes of the email: the customer finds
+    # it in their account, and a retry only sends the email again.
+    if not was_sent(send_email("user.data_export_ready", export)):
+        logger.warning(
+            "export_user_data_task: export %s ready but the email was not sent",
             export_id,
-            json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"),
         )
-        if export is None:
-            logger.info(
-                "export_user_data_task: export %s ended while it was compiled",
-                export_id,
-            )
-            return {"status": "skipped", "reason": "export_not_wanted"}
 
-        if not was_sent(send_email("user.data_export_ready", export)):
-            logger.warning(
-                "export_user_data_task: export %s ready but the email was "
-                "not sent",
-                export_id,
-            )
-
-        logger.info(
-            "export_user_data_task: export %s ready (%s bytes) for user %s",
-            export_id,
-            export.file_size,
-            export.user_id,
-        )
-        return {
-            "status": "success",
-            "export_id": export_id,
-            "size_bytes": export.file_size,
-        }
-    except Exception as exc:
-        gdpr.fail_export(export_id, str(exc)[:2000])
-        logger.exception(
-            "export_user_data_task: failed for export %s", export_id
-        )
-        raise
+    logger.info(
+        "export_user_data_task: export %s ready (%s bytes) for user %s",
+        export_id,
+        export.file_size,
+        export.user_id,
+    )
+    return {
+        "status": "success",
+        "export_id": export_id,
+        "size_bytes": export.file_size,
+    }
 
 
 @celery_app.task(

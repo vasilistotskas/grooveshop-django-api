@@ -13,7 +13,8 @@ from core.models import TimeStampMixinModel, UUIDModel
 class UserDataExportQuerySet(models.QuerySet):
     """Queries over the lifecycle of ``UserDataExport`` rows."""
 
-    def _unfinished(self):
+    def unfinished(self):
+        """Exports whose bundle is still to be written."""
         return self.filter(
             status__in=(
                 UserDataExport.Status.PENDING,
@@ -23,11 +24,11 @@ class UserDataExportQuerySet(models.QuerySet):
 
     def stuck(self, before: datetime):
         """Unfinished exports not touched since *before*."""
-        return self._unfinished().filter(updated_at__lt=before)
+        return self.unfinished().filter(updated_at__lt=before)
 
     def in_flight(self, since: datetime):
         """Unfinished exports touched at or after *since*."""
-        return self._unfinished().filter(updated_at__gte=since)
+        return self.unfinished().filter(updated_at__gte=since)
 
 
 class UserDataExport(UUIDModel, TimeStampMixinModel):

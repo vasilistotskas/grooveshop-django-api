@@ -20,9 +20,10 @@ carry against its discounted gross is what is left. Shipping is measured the
 same way, per VAT rate.
 
 **Which units that value paid for is each request's own count**
-(:func:`paid_units`): the units it asked for, while it holds their value. It
-is never worked out from the line's value alone: units of one line can differ
-by a cent, so a request declined would move the units of those after it.
+(:func:`paid_units`): all the units it asked for, for as long as it holds
+everything it claimed. It is never worked out by comparing the line's value
+with the price of units: units of one line can differ by a cent, so a
+request declined would move the units of the requests after it.
 
 Shipping is split over the rates the way the receipt splits it
 (``order.accounting.taxation.order_vat_lines``: value apportionment, largest
@@ -38,7 +39,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 from uuid import UUID
 
 from django.utils.translation import gettext_lazy as _
@@ -57,45 +58,33 @@ from order.models import (
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 
 
-@dataclass(frozen=True)
-class HeldValues:
-    """What the holding shares of an order's line refunds carry."""
-
-    goods: Mapping[int, Decimal]
-    """Order line pk to the gross held."""
-    shipping: Mapping[Decimal, Decimal]
-    """VAT rate to the shipping gross held."""
-
-    def shipping_total(self) -> Decimal:
-        return sum(self.shipping.values(), Decimal(0))
-
-
-def held_values(order: Order) -> HeldValues:
-    """The value each line, and the shipping, has had back from the sources
-    that hold their lines (``CreditAllocation.holding``): settled or still
-    PENDING, never declined. The value counts whole: the part of a share
-    that went back as loyalty points is no room on the receipt but is value
-    the line has had back (``CreditAllocation.points``). A goodwill refund
-    (no line) is in neither."""
-    goods: dict[int, Decimal] = defaultdict(Decimal)
+def held_shipping(order: Order) -> dict[Decimal, Decimal]:
+    """VAT rate to the shipping gross the customer has had back, from the
+    sources that hold it (``CreditAllocation.holding``): settled or still
+    PENDING, never declined. The part that went back as loyalty points
+    counts too: it is no room on the receipt, but it is value returned
+    (``CreditAllocation.points``)."""
     shipping: dict[Decimal, Decimal] = defaultdict(Decimal)
-    for row in CreditAllocation.objects.holding().filter(order=order):
-        value = Decimal(row.amount.amount) + row.points
-        if row.kind == ChargeKind.SHIPPING:
-            shipping[row.rate] += value
-        elif row.item_id is not None:
-            goods[row.item_id] += value
-    return HeldValues(goods=dict(goods), shipping=dict(shipping))
+    for row in CreditAllocation.objects.holding().filter(
+        order=order, kind=ChargeKind.SHIPPING
+    ):
+        shipping[row.rate] += Decimal(row.amount.amount) + row.points
+    return dict(shipping)
 
 
 @dataclass(frozen=True)
 class PaidUnits:
-    """The units of one order line its refunds have paid for."""
+    """What one order line has had back through refunds by lines."""
 
     total: int = 0
     by_statement: Mapping[int | None, int] = field(default_factory=dict)
-    """The same units by the withdrawal statement each refund was made for
+    """The units by the withdrawal statement each refund was made for
     (``RefundAttempt.withdrawal``; ``None`` for a refund made for none)."""
+    held: Decimal = Decimal(0)
+    """The value the line has had back, loyalty points included."""
+    spare: Decimal = Decimal(0)
+    """The part of ``held`` that pays for no whole unit: what requests that
+    lost some of their value have left over."""
 
 
 NO_UNITS = PaidUnits()
@@ -103,12 +92,24 @@ NO_UNITS = PaidUnits()
 
 @dataclass
 class _LineRefund:
-    """What one refund request holds of one order line, over all its
-    shares."""
+    """What one refund request claimed of one order line, and what it holds
+    of it now over all its shares."""
 
     statement: int | None
     asked: int
+    claimed: Decimal
+    """What it claimed for the line when it was made."""
+    carried: Decimal
+    """What its units leaned on besides: money left over from earlier
+    requests (:attr:`PaidUnits.spare`)."""
     held: Decimal = Decimal(0)
+
+    def cost(self, units: int) -> Decimal:
+        """The least that pays for *units* of those it asked for."""
+        worth = self.claimed + self.carried
+        if units >= self.asked:
+            return worth
+        return (worth * units / self.asked).quantize(CENT, rounding=ROUND_DOWN)
 
 
 def _line_refunds(
@@ -117,8 +118,9 @@ def _line_refunds(
     """Order line pk to the refund requests that hold some of its value,
     oldest first. Only a claim by lines writes a row with a line
     (``RefundService._allocate_lines_claim``), so every such row has a
-    request, and each of its rows repeats the units asked
-    (``CreditAllocation.quantity``): they are read once per request."""
+    request, and each of its rows repeats what the request asked and claimed
+    (``CreditAllocation.quantity``, ``line_claimed``, ``line_carried``):
+    they are read once per request."""
     rows = list(
         CreditAllocation.objects.holding()
         .filter(order=order, item__isnull=False)
@@ -138,47 +140,64 @@ def _line_refunds(
             continue
         refund = refunds[row.item_id].setdefault(
             attempt.request_id,
-            _LineRefund(statement=attempt.withdrawal_id, asked=row.quantity),
+            _LineRefund(
+                statement=attempt.withdrawal_id,
+                asked=row.quantity,
+                claimed=row.line_claimed,
+                carried=row.line_carried,
+            ),
         )
         refund.held += Decimal(row.amount.amount) + row.points
     return {pk: list(by.values()) for pk, by in refunds.items()}
 
 
-def _units_of_each(
-    gross: Decimal, quantity: int, refunds: Sequence[_LineRefund]
-) -> list[int]:
-    """The units each of *refunds* (oldest first) has paid for, of a line of
-    ``quantity`` units worth ``gross`` together.
+def _lend(
+    spare: dict[int | None, Decimal], wanted: Decimal, price: Decimal
+) -> None:
+    """Take *wanted* out of what the statements have left over: first what
+    pays for no whole unit (of *price*) of its own statement."""
+    for whole_units_too in (False, True):
+        for statement, left in spare.items():
+            taken = min(wanted, left if whole_units_too else left % price)
+            spare[statement] -= taken
+            wanted -= taken
 
-    A request holds the units it asked for while it holds their value,
-    whatever became of the requests before it. Which units of the line they
-    are moves that value by a cent at most (three units worth 10.01 are 3.34,
-    3.33 and 3.34), so it is held against the least they can be worth. A
-    request that lost part of its value (a declined share, a reversal) keeps
-    the whole units the rest pays. A later request then paid only the
-    difference for the unit left half paid (:func:`plan_pieces`), so what is
-    left over of every request counts together towards the units the newest
-    ones are short of."""
 
-    def least(units: int) -> Decimal:
-        return (gross * units / quantity).quantize(CENT, rounding=ROUND_DOWN)
+def _units_by_statement(
+    refunds: Sequence[_LineRefund], price: Decimal
+) -> tuple[dict[int | None, int], Decimal]:
+    """The units *refunds* (oldest first) of one line have paid for, by the
+    statement they were made for, and the value that is left over. *price* is
+    the most a unit of the line is worth.
 
-    paid = []
-    spare = Decimal(0)
+    A request that holds everything it claimed has paid for the units it
+    asked for, whatever became of the others. One that lost part of it (a
+    declined share, a reversal) keeps the whole units the rest pays, and
+    what it has left over is there for the next one to lean on: that one
+    claimed only the difference for the unit left half paid
+    (:func:`plan_pieces`), so it pays for that unit while the other half is
+    there. What several requests for one statement have left over together
+    pays for units of that statement."""
+    paid: dict[int | None, int] = defaultdict(int)
+    spare: dict[int | None, Decimal] = defaultdict(Decimal)
     for refund in refunds:
+        has = refund.held + min(refund.carried, sum(spare.values(), Decimal(0)))
         units = refund.asked
-        while least(units) > refund.held:
+        while units > 0 and refund.cost(units) > has:
             units -= 1
-        paid.append(units)
-        spare += refund.held - least(units)
-    for i in reversed(range(len(refunds))):
-        while paid[i] < refunds[i].asked:
-            short = least(paid[i] + 1) - least(paid[i])
-            if short > spare:
-                break
-            paid[i] += 1
-            spare -= short
-    return paid
+        paid[refund.statement] += units
+        over = refund.held - refund.cost(units)
+        if over < 0:
+            _lend(spare, -over, price)
+        else:
+            spare[refund.statement] += over
+    for statement, left in spare.items():
+        paid[statement] += int(left // price)
+        spare[statement] = left % price
+    return (
+        {statement: units for statement, units in paid.items() if units},
+        sum(spare.values(), Decimal(0)),
+    )
 
 
 def paid_units(
@@ -188,10 +207,15 @@ def paid_units(
     refund by lines holds some value of (:data:`NO_UNITS` for any other).
 
     The units are those the refund requests asked for, so one declined or
-    reversed gives back its own and no other's (:func:`_units_of_each`). The
-    total also has every further unit the line's value already covers: one
-    worth less than a cent, or what a line refunded to the last cent has
-    left.
+    reversed gives back its own and no other's
+    (:func:`_units_by_statement`). The total also has every further unit the
+    line's value already covers, which is no statement's: one worth less than
+    a cent, one paid by what requests for different statements have left over
+    together, or what a line refunded to the last cent has left.
+
+    Everything is read in one query: a share can be declined at any moment,
+    the order's lock held or not, and units counted before it beside a value
+    read after it would price the next refund wrong.
 
     With ``settled_only`` only a request whose every share has settled
     counts: what has actually been paid, never a refund still PENDING, in
@@ -204,20 +228,24 @@ def paid_units(
     units = {}
     for pk, refunds in lines.items():
         quantity = items[pk].quantity
-        by_statement: dict[int | None, int] = defaultdict(int)
-        for refund, count in zip(
-            refunds, _units_of_each(gross[pk], quantity, refunds), strict=True
-        ):
-            if count:
-                by_statement[refund.statement] += count
+        price = (gross[pk] / quantity).quantize(CENT, rounding=ROUND_UP)
+        by_statement, spare = _units_by_statement(refunds, max(price, CENT))
         held = sum((refund.held for refund in refunds), Decimal(0))
-        total = sum(by_statement.values())
+        counted = total = sum(by_statement.values())
         while (
             total < quantity
             and _units_value(gross[pk], quantity, total + 1) <= held
         ):
             total += 1
-        units[pk] = PaidUnits(total=total, by_statement=dict(by_statement))
+        further = _units_value(gross[pk], quantity, total) - _units_value(
+            gross[pk], quantity, counted
+        )
+        units[pk] = PaidUnits(
+            total=total,
+            by_statement=by_statement,
+            held=held,
+            spare=max(spare - further, Decimal(0)),
+        )
     return units
 
 
@@ -258,6 +286,14 @@ def _units_value(gross: Decimal, quantity: int, units: int) -> Decimal:
     return (gross * units / quantity).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
+def _carried(paid: PaidUnits, worth: Decimal) -> Decimal:
+    """How much of the next unit the line's refunds have paid already: what
+    they hold beyond the *worth* of the units they have paid for. Never more
+    than they really have left over, so that a cent of rounding between
+    units is not taken for money the next refund leans on."""
+    return min(max(paid.held - worth, Decimal(0)), paid.spare)
+
+
 def plan_pieces(
     order: Order,
     requested: Mapping[int, int],
@@ -272,8 +308,9 @@ def plan_pieces(
     With ``lock`` (a refund being claimed; the caller holds the order lock)
     the lines are locked in pk order; without it the plan is a quote, for a
     dialog to show. A line's piece is the value of the units asked for
-    beyond those its refunds have paid for (:func:`paid_units`), less the
-    part of the next unit the value it holds already pays.
+    beyond those its refunds have paid for (:func:`paid_units`), less what
+    earlier refunds left over towards the next unit, which the piece records
+    (``line_carried``): its units are paid for only while that is there.
 
     Raises :class:`~order.exceptions.PaymentError` for a line that is not
     the order's, more units than the line has left, a shipping with
@@ -285,7 +322,6 @@ def plan_pieces(
         lines = lines.select_for_update(of=("self",))
     rows = list(lines)
     by_pk = {item.pk: item for item in rows}
-    held = held_values(order)
     try:
         gross = discounted_line_gross(order, rows)
         paid_for = paid_units(order)
@@ -300,8 +336,8 @@ def plan_pieces(
             raise PaymentError(_("A line to refund is not on this order."))
         if units < 1:
             raise PaymentError(_("Refund at least one unit of a line."))
-        paid = held.goods.get(pk, Decimal(0))
-        done = paid_for.get(pk, NO_UNITS).total
+        paid = paid_for.get(pk, NO_UNITS)
+        done = paid.total
         if done + units > item.quantity:
             raise PaymentError(
                 _(
@@ -315,7 +351,7 @@ def plan_pieces(
                     "paid": done,
                 }
             )
-        value = _units_value(gross[pk], item.quantity, done + units) - paid
+        value = _units_value(gross[pk], item.quantity, done + units) - paid.held
         if value > 0:
             pieces.append(
                 Piece(
@@ -324,6 +360,10 @@ def plan_pieces(
                     amount=value,
                     item_pk=pk,
                     quantity=units,
+                    line_claimed=value,
+                    line_carried=_carried(
+                        paid, _units_value(gross[pk], item.quantity, done)
+                    ),
                 )
             )
 
@@ -335,8 +375,9 @@ def plan_pieces(
         ]
         if not shipping:
             raise PaymentError(_("This order has no shipping to refund."))
+        returned = held_shipping(order)
         left = [
-            (line.rate, line.gross - held.shipping.get(line.rate, Decimal(0)))
+            (line.rate, line.gross - returned.get(line.rate, Decimal(0)))
             for line in shipping
         ]
         left = [(rate, amount) for rate, amount in left if amount > 0]

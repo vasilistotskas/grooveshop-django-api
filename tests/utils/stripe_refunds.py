@@ -40,12 +40,14 @@ class FakeStripeRefunds:
         fail_with: Exception | None = None,
         lose_answer: bool = False,
         list_fails_with: Exception | None = None,
+        id_prefix: str = "re",
     ):
         self.status = status
         self.fail_with = fail_with
         #: Make the refund, then drop the connection before answering.
         self.lose_answer = lose_answer
         self.list_fails_with = list_fails_with
+        self.id_prefix = id_prefix
         #: Every call, as the keyword arguments Stripe received.
         self.calls: list[dict[str, Any]] = []
         #: The refunds Stripe actually made (a replayed key makes none).
@@ -103,7 +105,7 @@ class FakeStripeRefunds:
                 )
             return refund
         refund = SimpleNamespace(
-            id=f"re_{len(self.created) + 1}",
+            id=f"{self.id_prefix}_{len(self.created) + 1}",
             status=self.status,
             amount=params["amount"],
             currency="eur",

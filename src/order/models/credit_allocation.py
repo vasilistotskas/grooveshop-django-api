@@ -61,14 +61,16 @@ class CreditAllocation(models.Model):
     """One VAT rate's share of one credit source, gross.
 
     Exactly one of ``refund_attempt``, ``refund`` and ``decision`` is set
-    (a database constraint). ``item`` and ``quantity`` are set on the pieces
-    of a refund by lines; ``quantity`` is the request's own count of the
-    line's units, repeated on every share, and what decides which units the
-    refund paid for (``order.refunds.refund_lines.paid_units``). ``moved_at`` is when the money moved (the refund
-    was booked, the value returned, the decision made); empty while the
-    claim is in flight, when it counts as moving now. A receipt already
-    nets what moved before it was created, so only rows that move at or
-    after it hold room on it.
+    (a database constraint). ``item``, ``quantity``, ``line_claimed`` and
+    ``line_carried`` are set on the pieces of a refund by lines. The last
+    three are what the whole request asked and claimed of the line, the same
+    on every row of it and never changed afterwards, whatever becomes of its
+    shares: they decide which units the refund has paid for
+    (``order.refunds.refund_lines.paid_units``). ``moved_at`` is when the
+    money moved (the refund was booked, the value returned, the decision
+    made); empty while the claim is in flight, when it counts as moving now.
+    A receipt already nets what moved before it was created, so only rows
+    that move at or after it hold room on it.
 
     The contract, exactly: a source with NO row is not decided yet, and
     owes no credit until it is (a source booked while a claim still PENDING
@@ -158,6 +160,29 @@ class CreditAllocation(models.Model):
             "Of a refund by lines, the part of the line's value that went "
             "back as loyalty points: a discount, so no room on the receipt "
             "and no credit, but value the line has had back."
+        ),
+    )
+    line_claimed = models.DecimalField(
+        _("Claimed for the line"),
+        max_digits=11,
+        decimal_places=2,
+        default=0,
+        db_default=0,
+        help_text=_(
+            "Of a refund by lines, what the whole refund claimed for the "
+            "line, the same on each of its rows: a refund that holds less "
+            "has not paid for all its units."
+        ),
+    )
+    line_carried = models.DecimalField(
+        _("Carried to the line"),
+        max_digits=11,
+        decimal_places=2,
+        default=0,
+        db_default=0,
+        help_text=_(
+            "Of a refund by lines, what earlier refunds of the line had "
+            "already paid towards its units, the same on each of its rows."
         ),
     )
     moved_at = models.DateTimeField(

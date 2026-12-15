@@ -7,8 +7,6 @@ obeys the check (``contract_of``). The release before it did not, and wrote
 its statements while that one rolled out. No store held a statement when this
 migration was written, so there is no such row to repair; one would fail the
 migration and leave the database as it was.
-
-The help text of ``CreditAllocation.quantity`` changes no column.
 """
 
 from django.db import migrations, models
@@ -22,19 +20,6 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AlterField(
-            model_name="creditallocation",
-            name="quantity",
-            field=models.PositiveIntegerField(
-                db_default=0,
-                default=0,
-                help_text=(
-                    "Units of the line the refund asked for, the same on "
-                    "each of its rows: count them once per refund."
-                ),
-                verbose_name="Quantity",
-            ),
-        ),
         migrations.AddConstraint(
             model_name="orderwithdrawal",
             constraint=models.CheckConstraint(

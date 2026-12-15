@@ -133,7 +133,7 @@ from order.payments.stored_value import StoredValues
 from order.refunds import refund_reconciliation
 from order.refunds.refund_lines import (
     NO_UNITS,
-    held_values,
+    held_shipping,
     paid_units,
     pending_request,
 )
@@ -952,7 +952,6 @@ class State:
                 )
                 self.log.append(f"retry_lines {pending.request_id}")
                 return
-            held = held_values(order)
             units = paid_units(order)
             options = []
             for item in OrderItem.objects.filter(order=order).order_by("pk"):
@@ -960,7 +959,8 @@ class State:
                 if left > 0:
                     options.append((item, left))
             shipping = (
-                self.shipping > 0 and self.shipping - held.shipping_total() > 0
+                self.shipping > 0
+                and self.shipping - sum(held_shipping(order).values()) > 0
             )
             if not options and not shipping:
                 self.log.append(f"{ev} skipped (nothing left)")
@@ -1157,17 +1157,16 @@ class State:
                 own = self.line_rates[att.pk]
                 said = f"{where}: credit for lines at {own} carries {rates}"
                 self.viol.append(("inv6", said))
-        held = held_values(order)
+        units = paid_units(order)
         items = {i.pk: i for i in OrderItem.objects.filter(order=order)}
-        for pk, value in held.goods.items():
+        for pk, paid in units.items():
             worth = self.line_gross(items[pk])
-            if value > worth:
-                said = f"{where}: line {pk} held {value} > {worth}"
+            if paid.held > worth:
+                said = f"{where}: line {pk} held {paid.held} > {worth}"
                 self.viol.append(("inv6", said))
         # Requests that hold in full have paid for exactly the units they
         # asked for, however many were declined before them (points
         # included), so a line is offered for the rest and no more.
-        units = paid_units(order)
         for pk, item in items.items():
             asked = self.done(pk)
             if asked is None or self.line_gross(item) <= 0:

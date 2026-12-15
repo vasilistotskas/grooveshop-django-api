@@ -76,8 +76,8 @@ link is recorded, never inferred:
 - **Money**: every share of a refund made for a statement carries it
   (`RefundAttempt.withdrawal`, set by
   `RefundService.refund_order(..., withdrawal=)`). `refund_lines.paid_units`
-  counts the units each refund request asked for and still holds the value of,
-  and splits them by that link ([§7.2](refunds.md)). A refund still PENDING
+  counts the units each refund request asked for and still pays for, and
+  splits them by that link ([§7.2](refunds.md)). A refund still PENDING
   counts, a declined one does not, and it gives back its own units only.
 - **Restock**: the units put back for a statement are counted on its line
   (`OrderWithdrawalItem.restocked`, written only by

@@ -35,7 +35,7 @@ Everything here runs under the order's row lock (the callers hold it).
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 
@@ -86,6 +86,12 @@ class Piece:
     #: loyalty points: no room and no credit, but value the line has had
     #: back. ``amount`` is the part that is room.
     points: Decimal = _ZERO
+    #: Of a refund by lines, what the whole request claimed for the line and
+    #: what its units lean on besides (``CreditAllocation.line_claimed``,
+    #: ``line_carried``). Facts of the request, like ``quantity``: the same on
+    #: every part a piece is cut into.
+    line_claimed: Decimal = _ZERO
+    line_carried: Decimal = _ZERO
 
 
 def _base(order: Order) -> tuple[dict[Decimal, Decimal], Invoice | None]:
@@ -192,7 +198,7 @@ def split_over_shares(
 ) -> list[list[Piece]]:
     """Lay *pieces* over *shares* in order (they total the same); a piece
     cut at the end of a share becomes two parts of the same rate and line,
-    each carrying the piece's ``quantity`` and its own value."""
+    each with its own value and everything else the piece says."""
     remaining = list(pieces)
     out: list[list[Piece]] = []
     for share in shares:
@@ -205,22 +211,8 @@ def split_over_shares(
                 left -= piece.amount
                 remaining.pop(0)
                 continue
-            take.append(
-                Piece(
-                    kind=piece.kind,
-                    rate=piece.rate,
-                    amount=left,
-                    item_pk=piece.item_pk,
-                    quantity=piece.quantity,
-                )
-            )
-            remaining[0] = Piece(
-                kind=piece.kind,
-                rate=piece.rate,
-                amount=piece.amount - left,
-                item_pk=piece.item_pk,
-                quantity=piece.quantity,
-            )
+            take.append(replace(piece, amount=left))
+            remaining[0] = replace(piece, amount=piece.amount - left)
             left = _ZERO
         out.append(take)
     return out
@@ -244,12 +236,9 @@ def scale_pieces(pieces: Sequence[Piece], total: Decimal) -> list[Piece]:
         else {i: _ZERO for i in range(len(pieces))}
     )
     return [
-        Piece(
-            kind=piece.kind,
-            rate=piece.rate,
+        replace(
+            piece,
             amount=shares[i],
-            item_pk=piece.item_pk,
-            quantity=piece.quantity,
             points=piece.points + piece.amount - shares[i],
         )
         for i, piece in enumerate(pieces)
@@ -326,6 +315,8 @@ def store(
             quantity=piece.quantity,
             amount=Money(piece.amount, currency),
             points=piece.points,
+            line_claimed=piece.line_claimed,
+            line_carried=piece.line_carried,
             moved_at=moved_at,
             uncovered=uncovered if i == 0 else _ZERO,
             goods_claimed=goods if i == 0 else _ZERO,

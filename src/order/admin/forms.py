@@ -37,7 +37,7 @@ from order.payments.payment_ledger import (
 from order.payments.stored_value import StoredValues
 from order.refunds.refund_lines import (
     NO_UNITS,
-    held_values,
+    held_shipping,
     paid_units,
     pending_request,
     plan_pieces,
@@ -340,7 +340,6 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
             del self.fields["include_shipping"]
             del self.fields["restock"]
             return
-        held = held_values(order)
         try:
             gross = discounted_line_gross(order, None)
             units = paid_units(order)
@@ -355,8 +354,8 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
         for item in OrderItem.objects.filter(order=order).order_by(
             "sort_order", "pk"
         ):
-            paid = held.goods.get(item.pk, Decimal(0))
-            left = item.quantity - units.get(item.pk, NO_UNITS).total
+            paid = units.get(item.pk, NO_UNITS)
+            left = item.quantity - paid.total
             offered = self._offered_units(item, left)
             if offered <= 0:
                 continue
@@ -375,12 +374,12 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
                 % {
                     "left": left,
                     "sold": item.quantity,
-                    "value": money(gross[item.pk] - paid),
+                    "value": money(gross[item.pk] - paid.held),
                     "rate": item.vat_rate,
                 },
             )
         shipping_left = Decimal(order.shipping_price.amount) - sum(
-            held.shipping.values(), Decimal(0)
+            held_shipping(order).values(), Decimal(0)
         )
         if shipping_left <= 0:
             del self.fields["include_shipping"]

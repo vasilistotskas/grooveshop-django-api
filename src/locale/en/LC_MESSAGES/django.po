@@ -3094,6 +3094,9 @@ msgstr "Card value in EUR — bounded by GIFT_CARD_MIN_AMOUNT / GIFT_CARD_MAX_AM
 msgid "Carried from add to cart"
 msgstr "Carried from add to cart"
 
+msgid "Carried to the line"
+msgstr "Carried to the line"
+
 msgid "Carrier"
 msgstr "Carrier"
 
@@ -3529,6 +3532,9 @@ msgstr "Claim"
 
 msgid "Claim deadline"
 msgstr "Claim deadline"
+
+msgid "Claimed for the line"
+msgstr "Claimed for the line"
 
 msgid "Classification"
 msgstr "Classification"
@@ -10217,6 +10223,12 @@ msgstr "Occurred at"
 
 msgid "Of a refund by lines, the part of the line's value that went back as loyalty points: a discount, so no room on the receipt and no credit, but value the line has had back."
 msgstr "Of a refund by lines, the part of the line's value that went back as loyalty points: a discount, so no room on the receipt and no credit, but value the line has had back."
+
+msgid "Of a refund by lines, what earlier refunds of the line had already paid towards its units, the same on each of its rows."
+msgstr "Of a refund by lines, what earlier refunds of the line had already paid towards its units, the same on each of its rows."
+
+msgid "Of a refund by lines, what the whole refund claimed for the line, the same on each of its rows: a refund that holds less has not paid for all its units."
+msgstr "Of a refund by lines, what the whole refund claimed for the line, the same on each of its rows: a refund that holds less has not paid for all its units."
 
 msgid "Off"
 msgstr "Off"

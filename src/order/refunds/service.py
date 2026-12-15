@@ -598,7 +598,7 @@ class RefundService:
             cls._check_statement(order, withdrawal, requested)
 
         # A refund by lines is always planned fresh from what its lines
-        # have had back (``held_values``): a share that was declined holds
+        # have had back (``plan_pieces``): a share that was declined holds
         # nothing, so a new request covers what is left at the current
         # charges. Only the retry of a named pending request resumes
         # attempts, and only a bare amount is matched against live ones.

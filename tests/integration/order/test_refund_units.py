@@ -566,7 +566,8 @@ class TestRefundsInAnyOrder:
         order, item = _line_worth(quantity, *charges)
         statements: list[OrderWithdrawal] = []
         # Each refund: its statement, the units asked, its shares, and
-        # whether one before it had lost a part when it was made.
+        # whether one before it could have left something over when it was
+        # made: it had lost a part, or leaned itself on one that has since.
         refunds: list[tuple[OrderWithdrawal | None, int, list, bool]] = []
 
         def live(shares):
@@ -639,7 +640,11 @@ class TestRefundsInAnyOrder:
                     options.append((statement, room))
             statement, room = rng.choice(options)
             units = rng.randint(1, room)
-            leaned = any(lost_a_part(shares) for _s, _u, shares, _l in refunds)
+            leaned = any(
+                before or lost_a_part(shares)
+                for _s, _u, shares, before in refunds
+                if live(shares)
+            )
             shares = _claim(order, item, units, statement)
             refunds.append((statement, units, shares, leaned))
 

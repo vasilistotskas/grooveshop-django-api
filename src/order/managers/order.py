@@ -35,6 +35,7 @@ from order.models.history import OrderHistory
 from pay_way.enum.settlement import PaySettlement
 from product.models.product import Product
 from shipping.interfaces import order_detail_prefetches, shipment_relations
+lazy from order.accounting.taxation import ChargeKind
 lazy from order.lifecycle.follow_up import follow_up_q
 lazy from order.models.item import OrderItem
 lazy from order.models.vat_line import OrderVatLine
@@ -249,21 +250,37 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
 
     def with_vat_total(self) -> Self:
         """Annotate ``vat_total_amount``, the sum of the order's VAT lines,
-        which ``Order.vat_total`` reads instead of fetching the lines: one
+        which ``Order.vat_total`` reads instead of fetching the lines."""
+        return self._with_vat_line_sum("vat_total_amount", "vat")
+
+    def with_shipping_net(self) -> Self:
+        """Annotate ``shipping_net_amount``, the net of the order's shipping
+        VAT lines, which ``Order.shipping_net`` reads instead of fetching
+        the lines."""
+        return self._with_vat_line_sum(
+            "shipping_net_amount", "net", kind=ChargeKind.SHIPPING
+        )
+
+    def _with_vat_line_sum(
+        self, annotation: str, column: str, **line_filters: str
+    ) -> Self:
+        """Annotate the sum of ``column`` over the order's VAT lines: one
         subquery, not a join that would multiply the item sums above."""
         per_order = (
-            OrderVatLine.objects.filter(order=OuterRef("pk"))
+            OrderVatLine.objects.filter(order=OuterRef("pk"), **line_filters)
             .order_by()
             .values("order")
-            .annotate(total=Sum("vat"))
+            .annotate(total=Sum(column))
             .values("total")
         )
         return self.annotate(
-            vat_total_amount=Coalesce(
-                Subquery(per_order),
-                Value(0),
-                output_field=DecimalField(max_digits=11, decimal_places=2),
-            )
+            **{
+                annotation: Coalesce(
+                    Subquery(per_order),
+                    Value(0),
+                    output_field=DecimalField(max_digits=11, decimal_places=2),
+                )
+            }
         )
 
     def for_list(self) -> Self:
@@ -311,6 +328,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
             .with_counts()
             .with_total_amounts()
             .with_vat_total()
+            .with_shipping_net()
             .select_related("shipping_provider")
             .prefetch_related(
                 Prefetch(

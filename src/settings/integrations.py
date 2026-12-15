@@ -361,7 +361,7 @@ META_CAPI_TIMEOUT_SECONDS = float(getenv("META_CAPI_TIMEOUT_SECONDS", "10"))
 
 # ---------- Google Analytics 4 Measurement Protocol ----------
 # Days a ``Ga4MpEventLog`` row (one per order: sent, failed or skipped) is
-# kept.
+# kept. Never below ``DEFERRED_DISPATCH_RETENTION_DAYS`` (``ga4_mp.checks``).
 GA4_MP_EVENT_LOG_RETENTION_DAYS = int(
     getenv("GA4_MP_EVENT_LOG_RETENTION_DAYS", "90")
 )
@@ -380,6 +380,35 @@ GA4_MP_TIMEOUT_SECONDS = float(getenv("GA4_MP_TIMEOUT_SECONDS", "10"))
 # (``docs/ga4-measurement-protocol.md``): an order paid longer ago than this
 # is not sent.
 GA4_MP_MAX_EVENT_AGE_HOURS = int(getenv("GA4_MP_MAX_EVENT_AGE_HOURS", "72"))
+
+# ---------- Google Ads Data Manager API (server-side purchases) ----------
+# The platform's one Google Cloud service account, as the JSON key file's
+# text. Each store adds the account's email as a user of its own Google Ads
+# account (``docs/google-ads-data-manager.md``). Empty (the default) turns
+# the feature off for every store. A platform credential, not a store's: the
+# stores' own ids are on ``Tenant``. Never logged.
+GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = getenv(
+    "GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON", ""
+)
+# The OAuth scope the key is authorised for. Fixed by Google
+# (https://developers.google.com/data-manager/api/devguides/events/google-ads/online/send-events).
+GOOGLE_DATA_MANAGER_SCOPE = "https://www.googleapis.com/auth/datamanager"
+GOOGLE_DATA_MANAGER_INGEST_ENDPOINT = getenv(
+    "GOOGLE_DATA_MANAGER_INGEST_ENDPOINT",
+    "https://datamanager.googleapis.com/v1/events:ingest",
+)
+# Seconds the connect and each read of an ingest request or of the token
+# refresh may take. The order's lock is held across the request
+# (``google_ads_dm.tasks``), and a copy waiting on it gives up at the
+# session's ``statement_timeout`` (30 s).
+GOOGLE_ADS_DM_TIMEOUT_SECONDS = float(
+    getenv("GOOGLE_ADS_DM_TIMEOUT_SECONDS", "10")
+)
+# Days a ``GoogleAdsDmEventLog`` row (one per order) is kept. Never below
+# ``DEFERRED_DISPATCH_RETENTION_DAYS`` (``google_ads_dm.checks``).
+GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS = int(
+    getenv("GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS", "90")
+)
 
 # ---------- Agent gateway (grooveshop-agent-gateway) ----------
 # Cluster-internal base URL of the agent gateway service. Empty (the

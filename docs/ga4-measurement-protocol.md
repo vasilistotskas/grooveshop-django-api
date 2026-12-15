@@ -8,6 +8,7 @@ closed tab. Source: `src/ga4_mp/` (`models.py`, `figures.py`, `signals.py`,
 (`discounted_line_gross`), `src/order/accounting/taxation.py` (`split_gross`),
 `src/order/checkout/ga4_context.py` (the shopper's identity the order stores),
 `src/core/order_event_log.py` (final-failure recording),
+`src/pay_way/models.py` (`PayWay.is_offline_settlement`),
 `src/tenant/credentials.py` (`tenant_ga4_api_secret`, `tenant_ga_tracking_id`),
 `src/tenant/tasks.py` and `src/settings/schedule.py`. The code wins over this
 page.
@@ -50,9 +51,11 @@ One `purchase` per order, at the moment the storefront's own tag reports it
   while the courier's remittance, which sends `order_paid`, can come days
   later. Google documents no window for deduplicating a tag's and a server's
   `purchase` of one `transaction_id`, so the two are sent at the same time,
-  and `_on_order_paid` ignores offline orders altogether (sharing the
-  settlement check with `_on_order_created`) so switching reporting on between
-  placement and remittance cannot send the order with the remittance time.
+  and `_on_order_paid` ignores offline orders altogether via
+  `PayWay.is_offline_settlement` (`src/pay_way/models.py`, shared with
+  `_on_order_created`, `google_ads_dm.signals` and `meta_capi.signals`) so
+  switching reporting on between placement and remittance cannot send the order
+  with the remittance time.
 
 The moment is fixed there and travels with the task (`purchased_at_micros`), so
 a retry or a redelivered copy reports the same `timestamp_micros`.
@@ -62,7 +65,8 @@ for both the Measurement Protocol payload and the order detail API's read-only
 `analyticsPurchase` field (`GET /api/v1/order/uuid/<uuid>`,
 `OrderDetailSerializer` in `src/order/serializers/order_detail.py`), so the
 browser tag and the server always report the same numbers. When an order's line
-discount snapshots do not add up (`discounted_line_gross` raises `ValueError`),
+discount snapshots do not add up (`discounted_line_gross` raises
+`DiscountSnapshotMismatch`),
 `analyticsPurchase` is `null` (logged at ERROR with the order id) and the
 server task marks the `Ga4MpEventLog` row `FAILED` without retrying.
 
@@ -73,11 +77,15 @@ server task marks the `Ga4MpEventLog` row `FAILED` without retrying.
 | `timestamp_micros` | the moment above. |
 | `transaction_id` | the order's id: what the storefront's tag reports on the success page (`useCheckoutSuccess`), so Google deduplicates the two. |
 | `currency`, `value` | the items' currency and the sum of `price * quantity` across `items` (to the cent), as Google's `purchase` reference asks: no `shipping` or `tax` included. Both the server payload and `analyticsPurchase` report the same figure. |
-| `shipping` | `shipping_price`, as `analyticsPurchase` reports it. |
-| `tax` | the sum of the order's VAT lines (`Order.vat_total`; `pricingBreakdown.vatTotal` and `analyticsPurchase.tax` on the order detail). |
+| `shipping` | the net of the order's `SHIPPING` VAT lines (`Order.shipping_net`), 0 when it has none; `analyticsPurchase.shipping` on the order detail. |
+| `tax` | the sum of the order's VAT lines, goods, shipping and payment fee (`Order.vat_total`; `pricingBreakdown.vatTotal` and `analyticsPurchase.tax` on the order detail). |
 | `items` | one per order line: `item_id` (the product's id as a string), `item_name` (the name the line was sold under, cut to 100 characters), `quantity`, `price` (net of VAT and after the line's snapshotted `discount_allocation`, via `discounted_line_gross` and `split_gross` at `item.vat_rate`, divided by `quantity` and rounded half-up to the cent), and `discount` (the undiscounted unit net minus `price`, omitted when zero). |
 | `session_id` | the context's, only when the tag had one. **Never invented**: an order whose tag had no session sends none. |
 | `engagement_time_msec` | 100. |
+
+Every figure is net of VAT and all VAT is in `tax`. The payment-method fee is
+neither goods nor shipping and GA4 has no parameter for it: its net is not
+reported, its VAT is inside `tax`.
 
 ## When nothing is sent
 
@@ -110,7 +118,12 @@ publish (`docs/deferred-dispatch.md`) send nothing.
   move a still-`PENDING` row to `FAILED` with the exception's text; that task
   retries `TRANSIENT_DB_ERRORS` with backoff so it outlasts a database outage
   and leaves `SENT`, `SKIPPED` and already-`FAILED` rows untouched. There is no
-  time-window sweep, so a delayed retry is never cut short.
+  time-window sweep, so a delayed retry is never cut short. Only an attempt
+  that held the order's send lock (`holding_send_lock`) fails the row: one
+  that failed before taking it (its wait for another copy ran out, as
+  `LockWaitRanOut`, or the database failed first) never does, even on its
+  last attempt, since the holder may still be retrying. So when the database
+  fails before the lock on the very last attempt, the row stays `PENDING`.
 - **Any HTTP answer ends the task.** 2xx is `SENT` (received, which is not
   the same as accepted: see the debug endpoint below); any other status is
   `FAILED` with its `http_status`, logged at ERROR, never retried.
@@ -120,8 +133,11 @@ publish (`docs/deferred-dispatch.md`) send nothing.
   (`src/settings/logging.py`).
 - The row's `payload` is the body without `client_id` and `session_id`. Rows
   are purged after `GA4_MP_EVENT_LOG_RETENTION_DAYS` (90) by the daily
-  `purge-expired-ga4-mp-event-logs` entry. The log is in the platform admin
-  under Audit & Logs, for superusers.
+  `purge-expired-ga4-mp-event-logs` entry. The setting cannot be shorter than
+  `DEFERRED_DISPATCH_RETENTION_DAYS` (a system check error, `ga4_mp.E001`): a
+  purged `SENT` row would let a replayed copy send the purchase again. Each
+  store keeps its own log: open that store's admin, System, Audit & Logs, GA4
+  Event Log (superusers only).
 
 Settings (`src/settings/integrations.py`): `GA4_MP_ENDPOINT`,
 `GA4_MP_TIMEOUT_SECONDS`, `GA4_MP_MAX_EVENT_AGE_HOURS`,

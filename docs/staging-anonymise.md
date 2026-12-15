@@ -50,6 +50,10 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
   IP addresses, user agents, free text a customer typed, and the personal keys
   inside carrier and audit JSON. Passwords become unusable. Avatars and birth
   dates are cleared.
+- **Removed from order metadata**, not faked: the Google Ads click context,
+  the GA4 client context, and Meta's `fbp` and `fbc`
+  (`rules._VISITOR_IDS`). Nothing about such an id says whose it is, so
+  neither the rewrite by key nor the residual scan could catch one.
 - **Phone numbers in free text and JSON** are found by libphonenumber
   (`core.utils.redaction.phone_spans`), written with or without a country
   code, in any region listed in `PHONENUMBER_SERVED_REGIONS` (env, comma

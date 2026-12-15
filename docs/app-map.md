@@ -504,6 +504,15 @@ order), the shared purchase figures (`src/ga4_mp/figures.py`, also served as
 tasks that post the order's `purchase` and purge expired logs
 (`src/ga4_mp/tasks.py`). Read `docs/ga4-measurement-protocol.md`.
 
+### `google_ads_dm/`
+
+Google Ads through the Data Manager API: `GoogleAdsDmEventLog` (one row per
+order), the receivers on `order_paid` (online) and `order_created` (offline)
+(`src/google_ads_dm/signals.py`), and the tasks that ingest the order's
+purchase and purge expired logs (`src/google_ads_dm/tasks.py`); how an answer
+and a final failure are recorded on a row, shared with `ga4_mp`, is
+`src/core/order_event_log.py`. Read `docs/google-ads-data-manager.md`.
+
 ### `indexnow/`
 
 IndexNow notifications to search engines: the receivers

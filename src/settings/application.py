@@ -173,6 +173,9 @@ TENANT_APPS = [
     "meta_capi",
     # Server-side GA4 purchase (``docs/ga4-measurement-protocol.md``)
     "ga4_mp",
+    # Server-side Google Ads purchase through the Data Manager API
+    # (``docs/google-ads-data-manager.md``)
+    "google_ads_dm",
     # Tells search engines through IndexNow which product and blog pages
     # changed (``docs/indexnow.md``)
     "indexnow",

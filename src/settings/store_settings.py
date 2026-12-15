@@ -327,6 +327,25 @@ EXTRA_SETTINGS_DEFAULTS = [
             "browser tag is independent."
         ),
     },
+    # Google Ads server-side purchases (Data Manager API)
+    {
+        "name": "GOOGLE_ADS_SERVER_PURCHASES_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "Master kill switch for the server-side Google Ads purchase. "
+            "Defaults False so a fresh deploy sends nothing while the "
+            "Tenant's ``google_ads_customer_id`` and "
+            "``google_ads_purchase_conversion_action_id`` are still unset. "
+            "Flip to True once the store has added the platform's service "
+            "account as a user of its Google Ads account and the platform "
+            "team has set the store's ids. Each paid order "
+            "is then also reported to Google Ads from the server, so an "
+            "ad blocker or a closed tab does not lose it; only for a "
+            "shopper who accepted advertising cookies. The browser tag is "
+            "independent: Google counts one purchase per order id."
+        ),
+    },
     # IndexNow
     {
         "name": "INDEXNOW_ENABLED",

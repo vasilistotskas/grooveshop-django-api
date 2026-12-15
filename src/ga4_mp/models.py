@@ -4,13 +4,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models import TimeStampMixinModel
-
-
-class Ga4MpEventStatus(models.TextChoices):
-    PENDING = "pending", _("Pending")
-    SENT = "sent", _("Sent")
-    FAILED = "failed", _("Failed")
-    SKIPPED = "skipped", _("Skipped")
+from core.order_event_log import EventStatus
 
 
 class Ga4MpSkipReason(models.TextChoices):
@@ -48,8 +42,8 @@ class Ga4MpEventLog(TimeStampMixinModel):
     status = models.CharField(
         _("Status"),
         max_length=16,
-        choices=Ga4MpEventStatus.choices,
-        default=Ga4MpEventStatus.PENDING,
+        choices=EventStatus.choices,
+        default=EventStatus.PENDING,
     )
     skip_reason = models.CharField(
         _("Skip reason"),

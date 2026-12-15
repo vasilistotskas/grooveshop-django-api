@@ -1,9 +1,9 @@
 """GA4 ``purchase`` figures (``src/ga4_mp/figures.py``).
 
 Verifies net-of-VAT discounted unit prices, unit discounts (omitted when
-zero), ``value`` equal to the sum of ``price * quantity``, zero-VAT lines,
-multi-unit rounding, and the ``ValueError`` when discount snapshots do not
-add up.
+zero), ``value`` equal to the sum of ``price * quantity``, net ``shipping``
+with its VAT in ``tax``, zero-VAT lines, multi-unit rounding, and the
+``DiscountSnapshotMismatch`` when discount snapshots do not add up.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.vat_line import OrderVatLine
+from order.vat_snapshot import write_vat_lines
 from product.factories.product import ProductFactory
 
 pytestmark = pytest.mark.django_db
@@ -37,7 +38,7 @@ def _order(*, shipping="0.00", discount="0.00", loyalty="0.00"):
 
 
 def test_24_percent_vat_line_with_no_discount():
-    order = _order(shipping="5.00")
+    order = _order()
     item = OrderItemFactory(
         order=order,
         product=ProductFactory(),
@@ -61,7 +62,7 @@ def test_24_percent_vat_line_with_no_discount():
         "currency": "EUR",
         "value": 100.0,
         "tax": 24.0,
-        "shipping": 5.0,
+        "shipping": 0.0,
         "items": [
             {
                 "item_id": str(item.product_id),
@@ -72,6 +73,55 @@ def test_24_percent_vat_line_with_no_discount():
         ],
     }
     assert "discount" not in figures["items"][0]
+
+
+def _shipped_order(*, fee="0.00"):
+    """One 24% item of 124.00 and 3.72 of shipping, with the VAT lines
+    checkout would write."""
+    order = _order(shipping="3.72")
+    order.payment_method_fee = Money(fee, "EUR")
+    order.save(update_fields=["payment_method_fee"])
+    OrderItemFactory(
+        order=order,
+        product=ProductFactory(),
+        price=Money("124.00", "EUR"),
+        quantity=1,
+        vat_rate=Decimal("24.0"),
+    )
+    write_vat_lines(order)
+    return order
+
+
+def test_shipping_is_net_and_its_vat_is_in_tax():
+    order = _shipped_order()
+
+    figures = purchase_figures(order)
+
+    assert figures["value"] == 100.0
+    assert figures["tax"] == 24.72
+    assert figures["shipping"] == 3.0
+    assert sum(
+        Decimal(str(figures[key])) for key in ("value", "tax", "shipping")
+    ) == Decimal("127.72")
+    assert order.grand_total.amount == Decimal("127.72")
+
+
+def test_the_payment_fee_is_not_shipping_and_its_vat_is_in_tax():
+    order = _shipped_order(fee="2.48")
+
+    figures = purchase_figures(order)
+
+    assert figures["value"] == 100.0
+    assert figures["tax"] == 25.2
+    assert figures["shipping"] == 3.0
+    # The fee's net 2.00 is the one part of the total GA4 is not told.
+    assert order.grand_total.amount == Decimal("130.20")
+
+
+def test_an_order_without_a_shipping_vat_line_reports_no_shipping():
+    order = _order(shipping="5.00")
+
+    assert purchase_figures(order)["shipping"] == 0.0
 
 
 def test_line_with_allocated_discount_reports_net_price_and_unit_discount():

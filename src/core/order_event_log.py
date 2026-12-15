@@ -1,42 +1,219 @@
-"""Shared failure recording for per-order outbound event senders.
+"""What becomes of an order's server-side event, one log row per order.
 
-A sender task (GA4 Measurement Protocol today; Google Ads next) owns a
-one-row-per-order event log whose initial status is ``PENDING``. While the
-task retries transient errors the row stays ``PENDING`` so the next attempt
-can send. When the last attempt fails on a database error before the task
-can write the row, the row would stay ``PENDING`` with no retry left.
+Shared by the senders that report a paid order to an advertising platform
+from the server (``ga4_mp``, ``google_ads_dm``). Each has its own log table
+and its own request; what is the same is the rule for recording an answer,
+so it is written once here:
 
-Why a task base class (``OrderEventSenderTask``) instead of a per-task
-helper or a time-window sweep:
+* a row's status ends at ``SENT`` (an HTTP 2xx came back), ``FAILED`` (any
+  other answer, or a request that could not be made) or ``SKIPPED`` (the
+  order was not eligible); ``PENDING`` is the only status a task acts on,
+  which is what makes a second copy of the task send nothing;
+* a failure the client calls transient (``transient_error``: no answer, or a
+  status the service says to retry) is the one retried: the row
+  stays ``PENDING`` for the retry, and the last attempt ends it ``FAILED``;
+* a send that fails for good (retries run out, or an error it does not
+  retry) records itself: its task's base, ``OrderEventSenderTask``, queues
+  ``mark_order_event_log_failed`` from Celery's ``on_failure``, which never
+  runs on a retry. A row is never failed by its age, so a retry delayed in a
+  busy queue is never cut short. Only an attempt that held the order's send
+  lock (``OrderEventSenderTask.holding_send_lock``) ends the row: one that
+  failed before taking it (its wait ran out, or the database failed first)
+  records nothing, as another copy may hold the row and still be retrying.
 
-* A time-window sweep guesses "retries ran out" from age, so a retry
-  delayed in a busy queue past that window gets marked ``FAILED`` and then
-  skipped without ever sending.
-* Celery calls ``Task.on_failure`` only when a task fails for good (retries
-  exhausted or a non-retried error), never on a retry. Putting the hook on
-  a ``MonitoredTask`` subclass lets every order-event sender opt in by
-  setting ``base=OrderEventSenderTask`` and
-  ``event_log_model="<app>.<Model>"`` on ``@shared_task``, keeping
-  ``MonitoredTask.on_failure``'s logging and queuing
-  ``mark_order_event_log_failed`` in the store's schema.
+In these rare cases a row stays ``PENDING``:
+
+* Celery cannot publish the retry message: ``Task.retry`` raises ``Reject``,
+  which goes to ``handle_reject``, not ``on_failure``;
+* the hard time limit fires: ``on_failure`` runs in the worker's main
+  process, which never ran the attempt, so it is not the lock's holder;
+* ``mark_order_event_log_failed`` cannot be published, or the database stays
+  down for longer than its retries;
+* the last attempt fails before it takes the order's send lock, and no other
+  copy ends the row (with one copy, a row an earlier attempt left for its
+  retry).
+
+A send that fails for good before its row exists leaves no row, only the
+ERROR log.
+
+The log row is duck-typed: it has ``order_id``, ``status``, ``skip_reason``,
+``http_status``, ``error_message`` and ``payload``, and the caller sets
+``payload`` before ``send_and_record``.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import Any
+from collections.abc import Callable, Generator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Protocol
 
 from celery import shared_task
 from django.apps import apps
+from django.conf import settings
+from django.core.checks import Error
+from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
+from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_DB_ERRORS
 
 logger = logging.getLogger(__name__)
 
-PENDING_STATUS = "pending"
-FAILED_STATUS = "failed"
+# Whether the running attempt of an ``OrderEventSenderTask`` took the
+# order's send lock. A context variable, not an attribute of
+# ``Task.request``: outside a worker (``Task.apply``, the tests) Celery runs
+# the task under a request of its own that is gone by ``on_failure``.
+_attempt_held_send_lock: ContextVar[bool] = ContextVar(
+    "order_event_attempt_held_send_lock", default=False
+)
+
+_HTTP_OK_FROM = 200
+_HTTP_OK_BELOW = 300
+
+
+class EventStatus(models.TextChoices):
+    PENDING = "pending", _("Pending")
+    SENT = "sent", _("Sent")
+    FAILED = "failed", _("Failed")
+    SKIPPED = "skipped", _("Skipped")
+
+
+def retention_errors(*, name: str, days: int, error_id: str) -> list[Error]:
+    """A sender's system check of its log retention setting *name*, set to
+    *days*.
+
+    A ``SENT`` row is what stops a second send, and a publish the broker
+    refused is replayed for up to ``DEFERRED_DISPATCH_RETENTION_DAYS``
+    (``docs/deferred-dispatch.md``): a row purged sooner than that lets the
+    replayed copy send the event again.
+    """
+    window = settings.DEFERRED_DISPATCH_RETENTION_DAYS
+    if days >= window:
+        return []
+    return [
+        Error(
+            f"{name} is {days}, shorter than the deferred-dispatch replay "
+            f"window (DEFERRED_DISPATCH_RETENTION_DAYS, {window}).",
+            hint=f"Set {name} to {window} or more.",
+            id=error_id,
+        )
+    ]
+
+
+class EventLogRow(Protocol):
+    order_id: int | None
+    status: str
+    skip_reason: str
+    http_status: int | None
+    error_message: str
+    payload: dict
+
+    def save(self, *, update_fields: list[str]) -> None: ...
+
+
+def is_pending(
+    log: EventLogRow, *, logger: logging.Logger, prefix: str, order_pk: int
+) -> bool:
+    """Whether the task still has work on *log*; a row already ended is
+    logged and left alone."""
+    if log.status == EventStatus.PENDING:
+        return True
+    logger.info(
+        "%s: purchase of order %s already %s, skipping",
+        prefix,
+        order_pk,
+        log.status,
+    )
+    return False
+
+
+def skip(
+    log: EventLogRow, reason: str, *, logger: logging.Logger, prefix: str
+) -> None:
+    """End *log* as ``SKIPPED`` for *reason*."""
+    log.status = EventStatus.SKIPPED
+    log.skip_reason = reason
+    log.save(update_fields=["status", "skip_reason", "updated_at"])
+    logger.info(
+        "%s: purchase of order %s not sent (%s)", prefix, log.order_id, reason
+    )
+
+
+def send_and_record(
+    log: EventLogRow,
+    send: Callable[[], int],
+    *,
+    set_sender_fields: Callable[[], Sequence[str]],
+    transient_error: type[Exception],
+    request_error: type[Exception],
+    service: str,
+    logger: logging.Logger,
+    prefix: str,
+    final_attempt: bool,
+) -> None:
+    """Call *send* (it returns the HTTP status that came back) and record
+    the outcome on *log* in one save.
+
+    *set_sender_fields* is called once the outcome is on the row and before
+    that save: it sets what only this sender keeps of its service's answer
+    and returns those fields' names, so they are stored with the status or
+    not at all.
+
+    Raises *transient_error* again after recording it, for the task's retry.
+    """
+
+    def record(*fields: str) -> None:
+        log.save(
+            update_fields=[
+                "payload",
+                "error_message",
+                "status",
+                "updated_at",
+                *fields,
+                *set_sender_fields(),
+            ]
+        )
+
+    try:
+        http_status = send()
+    except transient_error as exc:
+        # The retry finds the row PENDING; the last attempt ends it.
+        log.error_message = str(exc)
+        if final_attempt:
+            log.status = EventStatus.FAILED
+        record()
+        raise
+    except request_error as exc:
+        log.status = EventStatus.FAILED
+        log.error_message = str(exc)
+        record()
+        logger.error(
+            "%s: purchase of order %s could not be sent: %s",
+            prefix,
+            log.order_id,
+            exc,
+        )
+        return
+
+    log.http_status = http_status
+    if _HTTP_OK_FROM <= http_status < _HTTP_OK_BELOW:
+        log.status = EventStatus.SENT
+        log.error_message = ""
+    else:
+        log.status = EventStatus.FAILED
+        log.error_message = f"{service} answered HTTP {http_status}"
+        logger.error(
+            "%s: purchase of order %s refused with HTTP %s",
+            prefix,
+            log.order_id,
+            http_status,
+        )
+    record("http_status")
+
 
 #: Initial backoff (seconds) when marking a failed event log row retries
 #: after a database outage: long enough to clear a brief failover blip
@@ -70,15 +247,15 @@ def mark_order_event_log_failed(
 
     Idempotent: a row already ``SENT``, ``SKIPPED`` or ``FAILED`` is left
     alone, and a missing row is a no-op. Runs in the store's schema via
-    ``MonitoredTask`` (``TenantTask``) and retries ``TRANSIENT_DB_ERRORS``
-    so a database outage does not leave the row stuck ``PENDING``.
+    ``MonitoredTask`` (``TenantTask``) and retries ``TRANSIENT_DB_ERRORS``,
+    so an outage shorter than its retries does not leave the row ``PENDING``.
     """
     model = apps.get_model(model_label)
     updated = model.objects.filter(
         order_id=order_id,
-        status=PENDING_STATUS,
+        status=EventStatus.PENDING,
     ).update(
-        status=FAILED_STATUS,
+        status=EventStatus.FAILED,
         error_message=error_message,
         updated_at=timezone.now(),
     )
@@ -101,10 +278,35 @@ class OrderEventSenderTask(MonitoredTask):
     argument. On final failure (retries exhausted or a non-retried error),
     Celery invokes ``on_failure`` once; this keeps ``MonitoredTask``'s
     logging and queues ``mark_order_event_log_failed`` in the store's
-    schema so the row cannot remain ``PENDING`` after a database error.
+    schema, which ends a row still ``PENDING``, after a database error too.
+
+    Only for an attempt that held the order's send lock: the sender sends
+    under ``holding_send_lock``. An attempt that failed before taking it (the
+    wait for another copy ran out, or the database failed first) never owned
+    the row, which may be one the holder is still sending or retrying, and
+    failing it would stop the holder.
+
+    It does not cover every path (see the module docstring): when the retry
+    message cannot be published Celery calls ``handle_reject`` instead, and
+    after the hard time limit ``on_failure`` runs in the worker's main
+    process, which never held the lock. A send that fails before its row
+    exists leaves no row.
     """
 
     event_log_model: str = ""
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        _attempt_held_send_lock.set(False)
+        return super().__call__(*args, **kwargs)
+
+    @contextmanager
+    def holding_send_lock(self, key: str) -> Generator[None]:
+        """Hold the order's send lock (``held_across_calls`` on *key*) for
+        the block, and mark this attempt as its holder, the one that ends the
+        row if it fails for good."""
+        with held_across_calls(key):
+            _attempt_held_send_lock.set(True)
+            yield
 
     def on_failure(
         self,
@@ -115,6 +317,11 @@ class OrderEventSenderTask(MonitoredTask):
         einfo: Any,
     ) -> None:
         super().on_failure(exc, task_id, args, kwargs, einfo)
+
+        held_send_lock = _attempt_held_send_lock.get()
+        _attempt_held_send_lock.set(False)
+        if not held_send_lock:
+            return
 
         if not self.event_log_model:
             raise ValueError(

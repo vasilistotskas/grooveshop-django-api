@@ -68,6 +68,7 @@ dependencies = [
   "openpyxl>=3.1.5",
   "babel>=2.19.0",
   "standardwebhooks==1.4.2",
+  "google-auth>=2.63.5",
 ]
 
 [project.urls]
@@ -623,6 +624,7 @@ root_packages = [
     "emails",
     "ga4_mp",
     "giftcard",
+    "google_ads_dm",
     "indexnow",
     "loyalty",
     "meili",
@@ -666,6 +668,7 @@ forbidden_modules = [
     "emails",
     "ga4_mp",
     "giftcard",
+    "google_ads_dm",
     "indexnow",
     "loyalty",
     "meili",
@@ -723,6 +726,7 @@ source_modules = [
     "emails",
     "ga4_mp",
     "giftcard",
+    "google_ads_dm",
     "indexnow",
     "loyalty",
     "meili",

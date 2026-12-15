@@ -267,6 +267,7 @@ class OrderCreateMixin:
             gift_card_codes=validated_data.get("gift_card_codes"),
             meta_context=meta_context,
             ga4_context=validated_data.get("ga_4"),
+            google_ads_context=validated_data.get("google_ads"),
             attribution=OrderAttributionService.input_from_request(
                 request, validated_data.get("attribution")
             ),

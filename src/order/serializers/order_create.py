@@ -15,6 +15,10 @@ from order.checkout.ga4_context import (
     SESSION_ID_MAX_LENGTH,
     SESSION_ID_PATTERN,
 )
+from order.checkout.google_ads_context import (
+    CLICK_ID_MAX_LENGTH,
+    CLICK_ID_PATTERN,
+)
 from order.checkout.quote_types import ShippingChoice
 from order.enum.create_error import OrderCreateErrorType
 from order.enum.document_type import OrderCreateDocumentTypeEnum
@@ -65,6 +69,60 @@ class Ga4ContextSerializer(serializers.Serializer):
         help_text=_(
             "The GA session id of the visit, digits only. Leave it out when "
             "the tag has no session: the server never makes one up."
+        ),
+    )
+    ad_user_data = serializers.BooleanField(
+        help_text=_(
+            "Whether the shopper consented to sending their data to Google "
+            "for advertising (Consent Mode ``ad_user_data``)."
+        )
+    )
+    ad_personalization = serializers.BooleanField(
+        help_text=_(
+            "Whether the shopper consented to personalised advertising "
+            "(Consent Mode ``ad_personalization``)."
+        )
+    )
+
+
+class GoogleAdsContextSerializer(serializers.Serializer):
+    """The shopper's Google Ads click identifier and ad consent: the click id
+    the storefront read from the landing URL and kept with ad consent, as
+    Google's "capture and store the GCLID" guide describes.
+
+    Refused when malformed, never trimmed or repaired: a wrong click id would
+    credit a click that never happened. The storefront sends the object only
+    for a shopper who accepted advertising cookies. Where more than one click
+    id arrives, the server sends the first of ``gclid``, ``gbraid``,
+    ``wbraid`` (``google_ads_dm.services``): a click carries one.
+    """
+
+    gclid = serializers.RegexField(
+        CLICK_ID_PATTERN,
+        max_length=CLICK_ID_MAX_LENGTH,
+        trim_whitespace=False,
+        required=False,
+        help_text=_(
+            "The Google Ads click id of the visit (``gclid``). Leave it "
+            "out when the shopper did not arrive from a Google ad."
+        ),
+    )
+    gbraid = serializers.RegexField(
+        CLICK_ID_PATTERN,
+        max_length=CLICK_ID_MAX_LENGTH,
+        trim_whitespace=False,
+        required=False,
+        help_text=_(
+            "The Google Ads click id of an iOS web-to-app visit (``gbraid``)."
+        ),
+    )
+    wbraid = serializers.RegexField(
+        CLICK_ID_PATTERN,
+        max_length=CLICK_ID_MAX_LENGTH,
+        trim_whitespace=False,
+        required=False,
+        help_text=_(
+            "The Google Ads click id of an iOS app-to-web visit (``wbraid``)."
         ),
     )
     ad_user_data = serializers.BooleanField(
@@ -442,6 +500,21 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
             "The shopper's Google Analytics identity, sent only when they "
             "accepted analytics cookies. Without it the order is not "
             "reported to Google Analytics from the server."
+        ),
+    )
+
+    # ---------- Google Ads Data Manager context ----------
+    # The server-side leg of the storefront's Google Ads purchase
+    # (``google_ads_dm``) needs the click id the browser's tag holds.
+    # Persisted on ``order.metadata['google_ads']`` as sent (validated,
+    # never repaired), and never serialised on Order detail responses.
+    google_ads = GoogleAdsContextSerializer(
+        required=False,
+        write_only=True,
+        help_text=_(
+            "The shopper's Google Ads click id and advertising consent, "
+            "sent only when they accepted advertising cookies. Without it "
+            "the order is not reported to Google Ads from the server."
         ),
     )
 

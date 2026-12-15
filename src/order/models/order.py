@@ -55,6 +55,7 @@ from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
 from tenant.customer_accounts import customer_accounts_on
+lazy from order.accounting.taxation import ChargeKind
 lazy from shipping.services import ShippingService
 
 # Stamped on ``Order.metadata`` when a provider confirms a charge whose
@@ -202,13 +203,15 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
     #: The paths inside ``metadata`` that hold the buyer's own data: the
     #: browser identity the Conversions API reads (IP address, user agent,
     #: Meta's browser and click ids), the Google Analytics client and session
-    #: ids the Measurement Protocol reads, the reason typed when cancelling,
+    #: ids the Measurement Protocol reads, the Google Ads click id the Data
+    #: Manager API reads, the reason typed when cancelling,
     #: and the checkout's fingerprint, an HMAC of the address among the rest
     #: (``order.checkout.resume``). Exported and erased with
     #: ``PERSONAL_FIELDS``.
     PERSONAL_METADATA: ClassVar[tuple[tuple[str, ...], ...]] = (
         ("meta",),
         ("ga4",),
+        ("google_ads",),
         ("cancellation", "reason"),
         ("checkout_fingerprint",),
     )
@@ -1291,6 +1294,26 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         else:
             amount = sum(
                 (line.vat for line in self.vat_lines.all()), Decimal(0)
+            )
+        return Money(amount, self.total_price_items.currency)
+
+    @property
+    def shipping_net(self) -> Money:
+        """The shipping price without its VAT: the net of the order's
+        ``SHIPPING`` VAT lines (zero when it has none), in the order's
+        currency. What GA4's ``purchase`` reports as ``shipping``. Read from
+        the ``shipping_net_amount`` annotation
+        (``OrderQuerySet.with_shipping_net``) when the order carries it."""
+        if "shipping_net_amount" in self.__dict__:
+            amount = self.__dict__["shipping_net_amount"]
+        else:
+            amount = sum(
+                (
+                    line.net
+                    for line in self.vat_lines.all()
+                    if line.kind == ChargeKind.SHIPPING
+                ),
+                Decimal(0),
             )
         return Money(amount, self.total_price_items.currency)
 

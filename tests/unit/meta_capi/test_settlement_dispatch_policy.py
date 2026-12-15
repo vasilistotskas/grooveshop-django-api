@@ -16,8 +16,13 @@ from unittest import mock
 import pytest
 from djmoney.money import Money
 
-from meta_capi.signals import _on_order_created, _on_order_refunded
+from meta_capi.signals import (
+    _on_order_created,
+    _on_order_paid,
+    _on_order_refunded,
+)
 from pay_way.enum.settlement import PaySettlement
+from pay_way.models import PayWay
 
 _EXPECT_PURCHASE_AT_CREATION = {
     PaySettlement.ONLINE: False,
@@ -40,9 +45,7 @@ def test_policy_table_covers_every_settlement():
 def test_order_created_schedules_purchase_per_settlement(
     settlement, expect_purchase
 ):
-    order = SimpleNamespace(
-        id=41, pay_way=SimpleNamespace(settlement=settlement.value)
-    )
+    order = SimpleNamespace(id=41, pay_way=PayWay(settlement=settlement))
 
     with (
         mock.patch("meta_capi.signals.schedule_purchase") as purchase,
@@ -55,6 +58,25 @@ def test_order_created_schedules_purchase_per_settlement(
         purchase.assert_called_once_with(41)
     else:
         purchase.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("settlement", "expect_purchase_at_creation"),
+    list(_EXPECT_PURCHASE_AT_CREATION.items()),
+    ids=[s.value for s in _EXPECT_PURCHASE_AT_CREATION],
+)
+def test_order_paid_schedules_purchase_only_for_online_settlement(
+    settlement, expect_purchase_at_creation
+):
+    order = SimpleNamespace(id=42, pay_way=PayWay(settlement=settlement))
+
+    with mock.patch("meta_capi.signals.schedule_purchase") as purchase:
+        _on_order_paid(sender=None, order=order)
+
+    if expect_purchase_at_creation:
+        purchase.assert_not_called()
+    else:
+        purchase.assert_called_once_with(42)
 
 
 def test_order_refunded_schedules_refund_with_its_ledger_row_and_amount():

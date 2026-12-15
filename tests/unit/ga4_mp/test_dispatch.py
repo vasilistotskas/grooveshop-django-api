@@ -13,16 +13,16 @@ from unittest.mock import Mock, patch
 
 import pytest
 import requests
-from celery.app.trace import build_tracer
 from django.conf import settings
 from django.db import OperationalError
 from django.utils import timezone
 from djmoney.money import Money
 
 from core import celery_app
+from core.order_event_log import EventStatus
 from core.retry import TRANSIENT_DB_ERRORS
 from ga4_mp.exceptions import Ga4MpTransientError
-from ga4_mp.models import Ga4MpEventLog, Ga4MpEventStatus, Ga4MpSkipReason
+from ga4_mp.models import Ga4MpEventLog, Ga4MpSkipReason
 from ga4_mp.tasks import dispatch_purchase_event
 from order.signals import order_created, order_paid
 from pay_way.enum.settlement import PaySettlement
@@ -35,6 +35,8 @@ from tests.unit.ga4_mp.conftest import (
     set_switch,
     store_stand_in,
 )
+from tests.utils.concurrency import lock_held_elsewhere
+from tests.utils.dispatch import trace_attempt
 from tests.utils.staff import store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -92,7 +94,7 @@ class TestNothingIsSent:
 
         post.assert_not_called()
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.SKIPPED
+        assert row.status == EventStatus.SKIPPED
         assert row.skip_reason == Ga4MpSkipReason.NO_CONTEXT
         assert row.http_status is None
 
@@ -109,10 +111,10 @@ class TestNothingIsSent:
         row = Ga4MpEventLog.objects.get(order=order)
         if sent:
             post.assert_called_once()
-            assert row.status == Ga4MpEventStatus.SENT
+            assert row.status == EventStatus.SENT
         else:
             post.assert_not_called()
-            assert row.status == Ga4MpEventStatus.SKIPPED
+            assert row.status == EventStatus.SKIPPED
             assert row.skip_reason == Ga4MpSkipReason.TOO_OLD
 
     def test_an_order_that_vanished(self, ga4_store, post):
@@ -158,12 +160,17 @@ class TestOneSendPerOrder:
             order_paid.send(sender=type(order), order=order)
             after = micros_ago(seconds=0)
 
-        (task, args), kwargs = queue.call_args
-        assert task is dispatch_purchase_event
+        # ``google_ads_dm`` queues its own task on the same signal.
+        ours = [
+            call
+            for call in queue.call_args_list
+            if call.args[0] is dispatch_purchase_event
+        ]
+        assert len(ours) == 1
+        args = ours[0].args[1]
         assert args[0] == order.pk
         assert before <= args[1] <= after
-        assert kwargs == {}
-        queue.assert_called_once()
+        assert ours[0].kwargs == {}
 
     def test_an_order_paid_offline_ignores_order_paid(self, ga4_store):
         order = ga4_order()
@@ -183,10 +190,13 @@ class TestOneSendPerOrder:
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             order_created.send(sender=type(order), order=order)
 
-        (task, args), _kwargs = queue.call_args
-        assert task is dispatch_purchase_event
-        assert args[0] == order.pk
-        queue.assert_called_once()
+        # ``google_ads_dm`` queues its own task on the same signal.
+        ours = [
+            call
+            for call in queue.call_args_list
+            if call.args[0] is dispatch_purchase_event
+        ]
+        assert [call.args[1][0] for call in ours] == [order.pk]
 
     def test_an_order_paid_online_waits_for_its_payment(self, ga4_store):
         order = ga4_order()
@@ -196,7 +206,11 @@ class TestOneSendPerOrder:
         with patch("ga4_mp.tasks.tenant_celery.dispatch_on_commit") as queue:
             order_created.send(sender=type(order), order=order)
 
-        queue.assert_not_called()
+        assert not [
+            call
+            for call in queue.call_args_list
+            if call.args[0] is dispatch_purchase_event
+        ]
 
 
 class TestRetry:
@@ -226,7 +240,7 @@ class TestRetry:
             dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.PENDING
+        assert row.status == EventStatus.PENDING
         assert row.http_status is None
         # The ``requests`` message quotes the URL, which holds the secret.
         for text in (row.error_message, str(raised.value)):
@@ -247,7 +261,7 @@ class TestRetry:
 
         assert post.call_count == 2
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.SENT
+        assert row.status == EventStatus.SENT
         assert row.http_status == 204
         assert row.error_message == ""
 
@@ -272,7 +286,7 @@ class TestRetry:
             )
 
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.status == EventStatus.FAILED
         assert row.error_message == "No answer from Google Analytics (Timeout)"
 
     def test_final_database_failure_queues_mark_failed_in_store_schema(
@@ -285,9 +299,7 @@ class TestRetry:
         )
         set_switch(True)
         order = ga4_order()
-        Ga4MpEventLog.objects.create(
-            order=order, status=Ga4MpEventStatus.PENDING
-        )
+        Ga4MpEventLog.objects.create(order=order, status=EventStatus.PENDING)
 
         with (
             caplog.at_level("ERROR", logger="core.monitored_task"),
@@ -330,7 +342,7 @@ class TestRetry:
         set_switch(True)
         order = ga4_order()
         row = Ga4MpEventLog.objects.create(
-            order=order, status=Ga4MpEventStatus.PENDING
+            order=order, status=EventStatus.PENDING
         )
 
         with patch(
@@ -346,7 +358,7 @@ class TestRetry:
 
         assert result.failed()
         row.refresh_from_db()
-        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.status == EventStatus.FAILED
         assert row.error_message == "db gone"
 
     def test_retryable_database_failure_with_retries_left_queues_nothing(
@@ -360,14 +372,7 @@ class TestRetry:
         set_switch(True)
         order = ga4_order()
         row = Ga4MpEventLog.objects.create(
-            order=order, status=Ga4MpEventStatus.PENDING
-        )
-        tracer = build_tracer(
-            dispatch_purchase_event.name,
-            dispatch_purchase_event,
-            eager=False,
-            propagate=False,
-            app=celery_app,
+            order=order, status=EventStatus.PENDING
         )
 
         with (
@@ -380,22 +385,18 @@ class TestRetry:
                 "core.order_event_log.mark_order_event_log_failed.apply_async"
             ) as mark_failed,
         ):
-            ret = tracer(
-                "retry-task-id",
+            ret = trace_attempt(
+                store,
+                dispatch_purchase_event,
                 (order.pk, micros_ago(minutes=1)),
-                {},
-                {
-                    "id": "retry-task-id",
-                    "retries": 0,
-                    "headers": {"_schema_name": store.schema_name},
-                },
+                retries=0,
             )
 
         assert ret.info.state == "RETRY"
         reschedule.assert_called_once()
         mark_failed.assert_not_called()
         row.refresh_from_db()
-        assert row.status == Ga4MpEventStatus.PENDING
+        assert row.status == EventStatus.PENDING
         assert row.error_message == ""
 
     def test_delayed_pending_row_is_not_cut_short_by_a_sweep(
@@ -410,7 +411,7 @@ class TestRetry:
         )
         order = ga4_order()
         row = Ga4MpEventLog.objects.create(
-            order=order, status=Ga4MpEventStatus.PENDING
+            order=order, status=EventStatus.PENDING
         )
         old_time = timezone.now() - timedelta(hours=24)
         Ga4MpEventLog.objects.filter(pk=row.pk).update(updated_at=old_time)
@@ -419,8 +420,85 @@ class TestRetry:
 
         post.assert_called_once()
         row.refresh_from_db()
-        assert row.status == Ga4MpEventStatus.SENT
+        assert row.status == EventStatus.SENT
         assert row.http_status == 204
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("retries", "state"),
+    [(0, "RETRY"), (dispatch_purchase_event.max_retries, "FAILURE")],
+    ids=["retries left", "retries run out"],
+)
+def test_a_copy_that_never_held_the_lock_leaves_the_row_to_the_holder(
+    post, retries, state
+):
+    store = store_tenant(
+        "ga4_locked_store",
+        ga_tracking_id=MEASUREMENT_ID,
+        ga4_api_secret=API_SECRET,
+    )
+    set_switch(True)
+    order = ga4_order()
+    row, _ = Ga4MpEventLog.objects.get_or_create(order=order)
+
+    with (
+        patch.object(dispatch_purchase_event, "apply_async"),
+        patch(
+            "core.order_event_log.mark_order_event_log_failed.apply_async"
+        ) as mark_failed,
+        lock_held_elsewhere(f"ga4_mp.order:{store.schema_name}:{order.pk}"),
+    ):
+        ret = trace_attempt(
+            store,
+            dispatch_purchase_event,
+            (order.pk, micros_ago(minutes=1)),
+            retries=retries,
+        )
+
+    assert ret.info.state == state
+    mark_failed.assert_not_called()
+    post.assert_not_called()
+    row.refresh_from_db()
+    assert row.status == EventStatus.PENDING
+
+
+def test_a_last_attempt_that_failed_before_the_lock_leaves_the_row(post):
+    """The database fails before the attempt takes the order's send lock:
+    another copy may hold the row and still be retrying, so this one does
+    not end it."""
+    store = store_tenant(
+        "ga4_prelock_store",
+        ga_tracking_id=MEASUREMENT_ID,
+        ga4_api_secret=API_SECRET,
+    )
+    set_switch(True)
+    order = ga4_order()
+    row, _ = Ga4MpEventLog.objects.get_or_create(order=order)
+
+    with (
+        patch.object(dispatch_purchase_event, "apply_async") as reschedule,
+        patch(
+            "core.order_event_log.mark_order_event_log_failed.apply_async"
+        ) as mark_failed,
+        patch(
+            "ga4_mp.tasks.is_ga4_mp_enabled",
+            side_effect=OperationalError("db gone"),
+        ),
+    ):
+        ret = trace_attempt(
+            store,
+            dispatch_purchase_event,
+            (order.pk, micros_ago(minutes=1)),
+            retries=dispatch_purchase_event.max_retries,
+        )
+
+    assert ret.info.state == "FAILURE"
+    reschedule.assert_not_called()
+    mark_failed.assert_not_called()
+    post.assert_not_called()
+    row.refresh_from_db()
+    assert row.status == EventStatus.PENDING
 
 
 class TestAnAnswerEndsTheTask:
@@ -435,7 +513,7 @@ class TestAnAnswerEndsTheTask:
 
         post.assert_called_once()
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.status == EventStatus.FAILED
         assert row.http_status == status
         assert row.error_message == (f"Google Analytics answered HTTP {status}")
 
@@ -456,7 +534,7 @@ class TestAnAnswerEndsTheTask:
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.SENT
+        assert row.status == EventStatus.SENT
         assert row.http_status == status
 
     def test_a_request_that_cannot_be_made_is_failed_without_a_retry(
@@ -468,7 +546,7 @@ class TestAnAnswerEndsTheTask:
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.status == EventStatus.FAILED
         assert API_SECRET not in row.error_message
         assert settings.GA4_MP_ENDPOINT
 
@@ -483,6 +561,6 @@ class TestAnAnswerEndsTheTask:
 
         post.assert_not_called()
         row = Ga4MpEventLog.objects.get(order=order)
-        assert row.status == Ga4MpEventStatus.FAILED
+        assert row.status == EventStatus.FAILED
         assert row.http_status is None
         assert "discount snapshots" in row.error_message

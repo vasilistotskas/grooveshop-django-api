@@ -102,6 +102,8 @@ def test_retrieve_by_uuid_returns_analytics_purchase_matching_payload():
         ],
     }
     assert response.json()["analyticsPurchase"] == expected
+    assert expected["shipping"] == 3.63
+    assert expected["tax"] == 20.07
 
 
 def test_retrieve_by_uuid_returns_null_and_logs_error_for_broken_snapshots(

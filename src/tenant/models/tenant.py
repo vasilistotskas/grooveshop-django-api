@@ -59,9 +59,13 @@ from tenant.models.tenant_rules import (
     validate_tiktok_pixel_id,
 )
 from tenant.validators import (
+    GOOGLE_ADS_CONVERSION_ACTION_ID_MAX_LENGTH,
+    GOOGLE_ADS_CUSTOMER_ID_LENGTH,
     INDEXNOW_KEY_PATTERN,
     SocialProfileUrlValidator,
     generate_indexnow_key,
+    validate_google_ads_conversion_action_id,
+    validate_google_ads_customer_id,
     validate_reserved_schema_name,
 )
 lazy from tenant.lifecycle import is_protected_tenant
@@ -660,6 +664,52 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         help_text=_(
             "Conversion label for a page view. Sent on every navigation, "
             "so leave it empty unless a campaign is built on it."
+        ),
+    )
+
+    # Google Ads server-side purchases (``google_ads_dm``,
+    # ``docs/google-ads-data-manager.md``): where the Data Manager API
+    # ingests the order. Not secrets: the account and conversion action ids
+    # are in the Google Ads UI and in its URLs. The one credential, the
+    # platform's service account, is ``GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON``.
+    # Set by platform staff only (``tenant.role_scopes``).
+    google_ads_customer_id = models.CharField(
+        _("Google Ads Customer ID"),
+        max_length=GOOGLE_ADS_CUSTOMER_ID_LENGTH,
+        validators=[validate_google_ads_customer_id],
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The Google Ads account's 10-digit customer ID, without "
+            "dashes (shown top right in Google Ads as 123-456-7890). "
+            "Used to send each paid order to Google Ads from the server."
+        ),
+    )
+    google_ads_login_customer_id = models.CharField(
+        _("Google Ads Manager Customer ID"),
+        max_length=GOOGLE_ADS_CUSTOMER_ID_LENGTH,
+        validators=[validate_google_ads_customer_id],
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "Only when the account above is reached through a manager "
+            "account: the manager's 10-digit customer ID, without dashes."
+        ),
+    )
+    google_ads_purchase_conversion_action_id = models.CharField(
+        _("Google Ads Purchase Conversion Action ID"),
+        max_length=GOOGLE_ADS_CONVERSION_ACTION_ID_MAX_LENGTH,
+        validators=[validate_google_ads_conversion_action_id],
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The numeric ID of the purchase conversion action the website "
+            "tag already feeds (the one whose source is Website in "
+            "Google Ads: Goals → Conversions). Digits only, not the "
+            "conversion label."
         ),
     )
 

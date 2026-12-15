@@ -213,7 +213,11 @@ def operational_app_labels() -> frozenset[str]:
 # paid_until, is_active, suspended_at, allowed_csp_sources,
 # blog_enabled, loyalty_enabled, owner_email — these are commercial terms,
 # security policy, or identity, none of which a merchant may set for
-# themselves.
+# themselves. Also absent: google_ads_customer_id,
+# google_ads_login_customer_id and google_ads_purchase_conversion_action_id.
+# They choose which Google Ads account receives the store's purchases
+# through the platform's one service account, so platform staff set them,
+# after checking the account belongs to the store.
 TENANT_SELF_EDITABLE_FIELDS: frozenset[str] = frozenset(
     {
         # Identity / presentation

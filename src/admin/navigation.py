@@ -533,6 +533,10 @@ def store_sidebar(request: Any) -> list[Item]:
                             _("Meta CAPI Event Log"),
                         ),
                         page("ga4_mp.Ga4MpEventLog", _("GA4 Event Log")),
+                        page(
+                            "google_ads_dm.GoogleAdsDmEventLog",
+                            _("Google Ads Event Log"),
+                        ),
                         page("agent.AgentOrderEvent", _("Agent Order Events")),
                         page("user.UserDataExport", _("User Data Exports")),
                     ],

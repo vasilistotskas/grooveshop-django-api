@@ -14,10 +14,11 @@ from core.order_event_log import (
     MARK_FAILED_MAX_RETRIES,
     MARK_FAILED_RETRY_BACKOFF_MAX_SECONDS,
     MARK_FAILED_RETRY_BACKOFF_SECONDS,
+    EventStatus,
     mark_order_event_log_failed,
 )
 from core.retry import TRANSIENT_DB_ERRORS
-from ga4_mp.models import Ga4MpEventLog, Ga4MpEventStatus, Ga4MpSkipReason
+from ga4_mp.models import Ga4MpEventLog, Ga4MpSkipReason
 from tests.unit.ga4_mp.conftest import ga4_order
 from tests.utils.staff import (
     bind_store_tenant,
@@ -44,9 +45,7 @@ def test_mark_failed_retry_policy_retries_transient_db_errors():
 
 def test_pending_row_becomes_failed_with_message():
     order = ga4_order()
-    row = Ga4MpEventLog.objects.create(
-        order=order, status=Ga4MpEventStatus.PENDING
-    )
+    row = Ga4MpEventLog.objects.create(order=order, status=EventStatus.PENDING)
 
     updated = mark_order_event_log_failed.run(
         "ga4_mp.Ga4MpEventLog", order.pk, "db connection lost"
@@ -54,19 +53,19 @@ def test_pending_row_becomes_failed_with_message():
 
     assert updated == 1
     row.refresh_from_db()
-    assert row.status == Ga4MpEventStatus.FAILED
+    assert row.status == EventStatus.FAILED
     assert row.error_message == "db connection lost"
 
 
 @pytest.mark.parametrize(
     ("status", "extra"),
     [
-        (Ga4MpEventStatus.SENT, {"http_status": 204}),
+        (EventStatus.SENT, {"http_status": 204}),
         (
-            Ga4MpEventStatus.SKIPPED,
+            EventStatus.SKIPPED,
             {"skip_reason": Ga4MpSkipReason.NO_CONTEXT},
         ),
-        (Ga4MpEventStatus.FAILED, {"error_message": "original error"}),
+        (EventStatus.FAILED, {"error_message": "original error"}),
     ],
     ids=["sent", "skipped", "already failed"],
 )
@@ -88,9 +87,7 @@ def test_non_pending_rows_are_left_unchanged(status, extra):
 def test_runs_in_the_schema_it_was_queued_from():
     store = store_tenant("order_event_log_store")
     order = ga4_order()
-    row = Ga4MpEventLog.objects.create(
-        order=order, status=Ga4MpEventStatus.PENDING
-    )
+    row = Ga4MpEventLog.objects.create(order=order, status=EventStatus.PENDING)
     observed: list[tuple[str, int | None]] = []
     real_get_model = apps.get_model
 
@@ -118,5 +115,5 @@ def test_runs_in_the_schema_it_was_queued_from():
     assert updated == 1
     assert observed == [(store.schema_name, store.pk)]
     row.refresh_from_db()
-    assert row.status == Ga4MpEventStatus.FAILED
+    assert row.status == EventStatus.FAILED
     assert row.error_message == "db outage"

@@ -52,6 +52,8 @@ giftcard.tasks.expire_gift_cards
 giftcard.tasks.send_gift_card_expiry_reminders
 giftcard.tasks.send_gift_card_purchase_receipt
 giftcard.tasks.sync_gift_card_pause
+google_ads_dm.tasks.dispatch_purchase_event
+google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs
 indexnow.tasks.submit_pending_urls
 loyalty.tasks.notify_loyalty_tier_up_live
 loyalty.tasks.process_order_points
@@ -188,6 +190,7 @@ tenant.tasks.fanout_purge_expired_builder_preview_links
 tenant.tasks.fanout_purge_expired_contact_records
 tenant.tasks.fanout_purge_expired_email_logs
 tenant.tasks.fanout_purge_expired_ga4_mp_event_logs
+tenant.tasks.fanout_purge_expired_google_ads_dm_event_logs
 tenant.tasks.fanout_purge_expired_meta_capi_event_logs
 tenant.tasks.fanout_purge_expired_pending_payment_fees
 tenant.tasks.fanout_purge_expired_recommendation_events

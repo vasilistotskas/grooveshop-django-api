@@ -28,9 +28,9 @@ from django import db
 from django.conf import settings
 from django.utils import timezone
 
-from core.db.locks import LockWaitRanOut, held_across_calls
+from core import order_event_log
 from core.monitored_task import MonitoredTask
-from core.order_event_log import OrderEventSenderTask
+from core.order_event_log import EventStatus, OrderEventSenderTask
 from core.retention import delete_in_batches
 from core.retry import TRANSIENT_DB_ERRORS
 from ga4_mp import client
@@ -40,7 +40,6 @@ from ga4_mp.exceptions import (
 )
 from ga4_mp.models import (
     Ga4MpEventLog,
-    Ga4MpEventStatus,
     Ga4MpSkipReason,
 )
 from ga4_mp.services import (
@@ -57,32 +56,26 @@ from tenant import celery as tenant_celery
 logger = logging.getLogger(__name__)
 
 _MICROS_PER_SECOND = 1_000_000
-
-
-def _skip(log: Ga4MpEventLog, reason: Ga4MpSkipReason) -> None:
-    log.status = Ga4MpEventStatus.SKIPPED
-    log.skip_reason = reason
-    log.save(update_fields=["status", "skip_reason", "updated_at"])
-    logger.info(
-        "ga4_mp: purchase of order %s not sent (%s)", log.order_id, reason
-    )
+_LOG_PREFIX = "ga4_mp"
 
 
 def _send_once(
     order: Order, *, purchased_at_micros: int, final_attempt: bool
 ) -> None:
     log = event_log_of(order)
-    if log.status != Ga4MpEventStatus.PENDING:
-        logger.info(
-            "ga4_mp: purchase of order %s already %s, skipping",
-            order.pk,
-            log.status,
-        )
+    if not order_event_log.is_pending(
+        log, logger=logger, prefix=_LOG_PREFIX, order_pk=order.pk
+    ):
         return
 
     context = ga4_context(order)
     if context is None:
-        _skip(log, Ga4MpSkipReason.NO_CONTEXT)
+        order_event_log.skip(
+            log,
+            Ga4MpSkipReason.NO_CONTEXT,
+            logger=logger,
+            prefix=_LOG_PREFIX,
+        )
         return
 
     oldest_micros = int(
@@ -93,7 +86,9 @@ def _send_once(
         * _MICROS_PER_SECOND
     )
     if purchased_at_micros < oldest_micros:
-        _skip(log, Ga4MpSkipReason.TOO_OLD)
+        order_event_log.skip(
+            log, Ga4MpSkipReason.TOO_OLD, logger=logger, prefix=_LOG_PREFIX
+        )
         return
 
     try:
@@ -101,7 +96,7 @@ def _send_once(
             order, context, purchased_at_micros=purchased_at_micros
         )
     except DiscountSnapshotMismatch as exc:
-        log.status = Ga4MpEventStatus.FAILED
+        log.status = EventStatus.FAILED
         log.error_message = str(exc)
         log.save(update_fields=["status", "error_message", "updated_at"])
         logger.error(
@@ -111,48 +106,17 @@ def _send_once(
         )
         return
     log.payload = loggable_payload(payload)
-    try:
-        http_status = client.send(payload)
-    except Ga4MpTransientError as exc:
-        # The retry finds the row PENDING; the last attempt ends it.
-        log.error_message = str(exc)
-        if final_attempt:
-            log.status = Ga4MpEventStatus.FAILED
-        log.save(
-            update_fields=["payload", "error_message", "status", "updated_at"]
-        )
-        raise
-    except Ga4MpRequestError as exc:
-        log.status = Ga4MpEventStatus.FAILED
-        log.error_message = str(exc)
-        log.save(
-            update_fields=["payload", "error_message", "status", "updated_at"]
-        )
-        logger.error(
-            "ga4_mp: purchase of order %s could not be sent: %s", order.pk, exc
-        )
-        return
-
-    log.http_status = http_status
-    if 200 <= http_status < 300:
-        log.status = Ga4MpEventStatus.SENT
-        log.error_message = ""
-    else:
-        log.status = Ga4MpEventStatus.FAILED
-        log.error_message = f"Google Analytics answered HTTP {http_status}"
-        logger.error(
-            "ga4_mp: purchase of order %s refused with HTTP %s",
-            order.pk,
-            http_status,
-        )
-    log.save(
-        update_fields=[
-            "payload",
-            "http_status",
-            "status",
-            "error_message",
-            "updated_at",
-        ]
+    order_event_log.send_and_record(
+        log,
+        lambda: client.send(payload),
+        # The Measurement Protocol's answer is its status alone.
+        set_sender_fields=lambda: (),
+        transient_error=Ga4MpTransientError,
+        request_error=Ga4MpRequestError,
+        service="Google Analytics",
+        logger=logger,
+        prefix=_LOG_PREFIX,
+        final_attempt=final_attempt,
     )
 
 
@@ -175,7 +139,9 @@ def dispatch_purchase_event(
     copy and retry reports the same moment).
 
     Scheduled on commit by ``ga4_mp.signals``, so the order is visible by
-    the time this runs.
+    the time this runs. A copy that waits too long for the one holding the
+    order's send lock raises ``LockWaitRanOut``, a transient database error:
+    it is retried, and the next attempt finds the row done.
     """
     if not is_ga4_mp_enabled():
         logger.info(
@@ -194,21 +160,14 @@ def dispatch_purchase_event(
         )
         return
 
-    try:
-        with held_across_calls(
-            f"ga4_mp.order:{db.connection.schema_name}:{order_id}"
-        ):
-            _send_once(
-                order,
-                purchased_at_micros=purchased_at_micros,
-                final_attempt=self.request.retries >= self.max_retries,
-            )
-    except LockWaitRanOut as exc:
-        # The holder is still waiting on Google; the next attempt finds its
-        # row done.
-        raise Ga4MpTransientError(
-            f"The purchase of order {order_id} is being sent by another copy"
-        ) from exc
+    with self.holding_send_lock(
+        f"ga4_mp.order:{db.connection.schema_name}:{order_id}"
+    ):
+        _send_once(
+            order,
+            purchased_at_micros=purchased_at_micros,
+            final_attempt=self.request.retries >= self.max_retries,
+        )
 
 
 def schedule_purchase(order_id: int) -> None:

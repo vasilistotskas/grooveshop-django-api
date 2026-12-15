@@ -18,6 +18,7 @@ from order.checkout.attribution import (
 )
 from order.checkout.attribution_service import OrderAttributionService
 from order.checkout.ga4_context import Ga4Context
+from order.checkout.google_ads_context import GoogleAdsContext
 from order.checkout.legal_acceptance import (
     LegalAcceptance,
     OrderLegalAcceptanceService,
@@ -207,6 +208,7 @@ class CheckoutService:
         gift_card_codes: list[str] | None = None,
         meta_context: dict[str, Any] | None = None,
         ga4_context: Ga4Context | None = None,
+        google_ads_context: GoogleAdsContext | None = None,
         attribution: AttributionInput | None = None,
         legal_acceptance: LegalAcceptance,
         expected_total: ExpectedTotal,
@@ -287,6 +289,7 @@ class CheckoutService:
                 gift_card_codes=gift_card_codes,
                 meta_context=meta_context,
                 ga4_context=ga4_context,
+                google_ads_context=google_ads_context,
                 attribution=attribution,
                 legal_acceptance=legal_acceptance,
                 expected_total=expected_total,
@@ -316,6 +319,7 @@ class CheckoutService:
         gift_card_codes: list[str] | None,
         meta_context: dict[str, Any] | None,
         ga4_context: Ga4Context | None,
+        google_ads_context: GoogleAdsContext | None,
         attribution: AttributionInput | None,
         legal_acceptance: LegalAcceptance,
         expected_total: ExpectedTotal,
@@ -366,6 +370,7 @@ class CheckoutService:
                 gift_card_codes=gift_card_codes,
                 meta_context=meta_context,
                 ga4_context=ga4_context,
+                google_ads_context=google_ads_context,
                 legal_acceptance=legal_acceptance,
                 expected_total=expected_total,
                 expected_cart_digest=expected_cart_digest,
@@ -608,6 +613,8 @@ class CheckoutService:
                 order.metadata["meta"] = sanitised_meta
             if ga4_context:
                 order.metadata["ga4"] = dict(ga4_context)
+            if google_ads_context:
+                order.metadata["google_ads"] = dict(google_ads_context)
 
             # Step 5: Create OrderItems from CartItems
             # Cart item pk -> the line written for it: the promotion

@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.utils.deconstruct import deconstructible
 from django.utils.translation import gettext_lazy as _
 from django_tenants.utils import get_public_schema_name
@@ -30,6 +31,38 @@ INDEXNOW_KEY_PATTERN = r"^[A-Za-z0-9-]{8,128}$"
 def generate_indexnow_key() -> str:
     """A new IndexNow key: a UUID's 32 hexadecimal characters."""
     return uuid.uuid4().hex
+
+
+# ---------------------------------------------------------------------------
+# Google Ads ids (the Data Manager API's ``accountId`` and
+# ``productDestinationId``)
+# ---------------------------------------------------------------------------
+
+#: A Google Ads customer ID is ten digits; the Google Ads UI shows it as
+#: ``123-456-7890`` and the API takes it without the dashes
+#: (https://developers.google.com/data-manager/api/devguides/events/google-ads/online/send-events).
+GOOGLE_ADS_CUSTOMER_ID_LENGTH = 10
+GOOGLE_ADS_CUSTOMER_ID_PATTERN = r"^[0-9]{10}\Z"
+
+#: A conversion action ID (``productDestinationId``) is the action's numeric
+#: ID: digits, never the conversion label. 20 digits is room for a 64-bit
+#: integer.
+GOOGLE_ADS_CONVERSION_ACTION_ID_MAX_LENGTH = 20
+GOOGLE_ADS_CONVERSION_ACTION_ID_PATTERN = r"^[0-9]{1,20}\Z"
+
+validate_google_ads_customer_id = RegexValidator(
+    GOOGLE_ADS_CUSTOMER_ID_PATTERN,
+    message=_(
+        "A Google Ads customer ID is 10 digits without dashes "
+        "(123-456-7890 is written 1234567890)."
+    ),
+)
+validate_google_ads_conversion_action_id = RegexValidator(
+    GOOGLE_ADS_CONVERSION_ACTION_ID_PATTERN,
+    message=_(
+        "A conversion action ID is digits only, not the conversion label."
+    ),
+)
 
 
 # ---------------------------------------------------------------------------

@@ -26,6 +26,8 @@ from djmoney.money import Money
 from core import celery_app
 from ga4_mp.models import Ga4MpEventLog
 from ga4_mp.tasks import purge_expired_ga4_mp_event_logs
+from google_ads_dm.models import GoogleAdsDmEventLog
+from google_ads_dm.tasks import purge_expired_google_ads_dm_event_logs
 from meta_capi.models import MetaCapiEventLog
 from meta_capi.tasks import purge_expired_meta_capi_event_logs
 from order.enum.payment_transaction import PaymentFeeSource
@@ -149,6 +151,18 @@ class TestGa4MpEventLogRetention:
         assert Ga4MpEventLog.objects.filter(pk=row.pk).exists() is kept
 
 
+class TestGoogleAdsDmEventLogRetention:
+    @pytest.mark.parametrize(("age_days", "kept"), [(91, False), (89, True)])
+    def test_boundary(self, age_days, kept):
+        row = GoogleAdsDmEventLog.objects.create()
+        _backdate(GoogleAdsDmEventLog, row.pk, age_days)
+
+        with override_settings(GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS=90):
+            purge_expired_google_ads_dm_event_logs()
+
+        assert GoogleAdsDmEventLog.objects.filter(pk=row.pk).exists() is kept
+
+
 class TestCarrierCheckpointRetention:
     two_years_and_a_day = 731
     a_day_short = 729
@@ -247,6 +261,11 @@ _FANOUTS = [
         "fanout_purge_expired_ga4_mp_event_logs",
         "ga4_mp.tasks.purge_expired_ga4_mp_event_logs",
         "purge-expired-ga4-mp-event-logs",
+    ),
+    (
+        "fanout_purge_expired_google_ads_dm_event_logs",
+        "google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs",
+        "purge-expired-google-ads-dm-event-logs",
     ),
     (
         "fanout_purge_expired_admin_log_entries",

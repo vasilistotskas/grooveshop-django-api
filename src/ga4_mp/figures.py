@@ -9,7 +9,12 @@ Follows Google's GA4 ``purchase`` reference:
 * ``discount`` is the unit net reduction, present only when above zero;
 * ``value`` is the sum of ``price * quantity`` across the items (to the
   cent), excluding ``shipping`` and ``tax``;
-* ``tax`` is ``order.vat_total`` and ``shipping`` is ``order.shipping_price``.
+* every figure is net of VAT and all VAT is in ``tax``
+  (``order.vat_total``: goods, shipping and payment fee), so ``shipping``
+  is ``order.shipping_net``.
+
+The payment-method fee is neither goods nor shipping, and GA4 has no
+parameter for it: its net is not reported, its VAT is inside ``tax``.
 """
 
 from __future__ import annotations
@@ -93,6 +98,6 @@ def purchase_figures(order: Order) -> PurchaseFigures:
         "currency": order.total_price_items.currency.code.upper(),
         "value": float(value.quantize(CENT, rounding=ROUND_HALF_UP)),
         "tax": _amount(order.vat_total),
-        "shipping": _amount(order.shipping_price),
+        "shipping": _amount(order.shipping_net),
         "items": line_items,
     }

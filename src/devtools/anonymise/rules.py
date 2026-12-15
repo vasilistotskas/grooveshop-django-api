@@ -28,6 +28,7 @@ from django.apps import apps
 from django.db import models
 from django.db.models import Q
 
+from core.utils.json_paths import JsonPath
 from devtools.anonymise import credentials
 
 
@@ -85,10 +86,15 @@ class F:
     A gift card's recipient is the account it is issued to, but its
     ``sender_name`` is someone else: ``F(Kind.FULL_NAME, own=True)``
     gives it a person of its own.
+
+    ``drop`` names paths removed from a ``JSON`` document before the rest
+    of it is rewritten: a value no fake can stand for, because neither its
+    key nor its shape says whose it is (``core.utils.json_paths``).
     """
 
     kind: Kind
     own: bool = False
+    drop: tuple[JsonPath, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -128,6 +134,18 @@ class Delete:
     """
 
     tenant_only: bool = False
+
+
+#: The ids an advertising or analytics platform knows a visitor by, in
+#: ``Order.metadata``: the Google Ads click context, the GA4 client context,
+#: and Meta's browser and click ids (the rest of ``meta`` is rewritten by
+#: key, or names no one). ``scan.py`` cannot find one that survives.
+_VISITOR_IDS: tuple[JsonPath, ...] = (
+    ("google_ads",),
+    ("ga4",),
+    ("meta", "fbp"),
+    ("meta", "fbc"),
+)
 
 
 def _credentials(label: str) -> Mapping[str, object]:
@@ -237,7 +255,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
             "billing_street_number": Kind.STREET_NUMBER,
             "billing_city": Kind.CITY,
             "billing_zipcode": Kind.ZIPCODE,
-            "metadata": Kind.JSON,
+            "metadata": F(Kind.JSON, drop=_VISITOR_IDS),
             "private_metadata": Kind.JSON,
             "uuid": Kind.UUID,
             **_ADDRESS,
@@ -448,6 +466,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "user.UserDataExport": Delete(),
     "meta_capi.MetaCapiEventLog": Delete(),
     "ga4_mp.Ga4MpEventLog": Delete(),
+    "google_ads_dm.GoogleAdsDmEventLog": Delete(),
     # Order events owed to production's agent gateway: staging must not
     # send them from a restored copy.
     "agent.AgentOrderEvent": Delete(),

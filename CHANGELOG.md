@@ -3,6 +3,49 @@
 
 
 
+## v3.307.2 (2026-12-15)
+
+### Bug fixes
+
+* fix(order): an order keeps the withdrawal period and settlement it was placed under (#1074) ([`f15c914`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f15c914d9a171a12db24acf46c0643c6c56ee59f))
+
+* fix(order): an order keeps the withdrawal period it was placed under
+
+The period was read from the store's RETURN_WINDOW_DAYS when a statement
+arrived, so a store that lowered its return window shortened the period of
+orders placed under the longer promise. Order.withdrawal_period_days now
+holds max(14, window) as read when the order is inserted (Order.save, and
+the demo seeder's bulk_create), with a CHECK that it is at least 14.
+WithdrawalService reads the order's own column; the setting decides new
+orders only. Existing orders get their store's current window in a data
+migration. ([`f15c914`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f15c914d9a171a12db24acf46c0643c6c56ee59f))
+
+* fix(order): report an ad-platform purchase by how the order was placed
+
+The GA4, Google Ads and Meta senders reported an order at order_created or
+order_paid by its CURRENT pay way, so an unpaid online order that staff
+switched to bank transfer and then confirmed paid was reported by neither.
+Order.placed_settlement now holds the settlement of the pay way the order
+was placed under (Order.snapshot_placement_terms, on insert), and
+Order.placed_offline is the one rule all three receivers read.
+PayWay.is_offline_settlement is removed. ([`f15c914`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f15c914d9a171a12db24acf46c0643c6c56ee59f))
+
+* fix(order): add the withdrawal period column without a table scan; note the rollout window of placed_settlement ([`f15c914`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f15c914d9a171a12db24acf46c0643c6c56ee59f))
+
+* fix(settings): a store's return window is at most 365 days ([`f15c914`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f15c914d9a171a12db24acf46c0643c6c56ee59f))
+
+### Documentation
+
+* docs(order): state when each ad-platform purchase is sent by how the order was placed ([`f15c914`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f15c914d9a171a12db24acf46c0643c6c56ee59f))
+
+* docs(order): the withdrawal period counts in the platform's time zone; reflow docstrings ([`f15c914`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f15c914d9a171a12db24acf46c0643c6c56ee59f))
+
+* docs(order): cite where placed_settlement lives; the Meta purchase task's docstring follows how the order was placed ([`f15c914`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f15c914d9a171a12db24acf46c0643c6c56ee59f))
+
+### Testing
+
+* test(order): place each switch test's events in the order they happen ([`f15c914`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f15c914d9a171a12db24acf46c0643c6c56ee59f))
+
 ## v3.307.1 (2026-12-15)
 
 ### Bug fixes

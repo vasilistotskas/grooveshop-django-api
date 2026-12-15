@@ -131,8 +131,10 @@ publish (`docs/deferred-dispatch.md`) send nothing.
   (`src/settings/logging.py`).
 - The row's `payload` is the body without `client_id` and `session_id`. Rows
   are purged after `GA4_MP_EVENT_LOG_RETENTION_DAYS` (90) by the daily
-  `purge-expired-ga4-mp-event-logs` entry. The log is in the platform admin
-  under Audit & Logs, for superusers.
+  `purge-expired-ga4-mp-event-logs` entry. The setting cannot be shorter than
+  `DEFERRED_DISPATCH_RETENTION_DAYS` (a system check error, `ga4_mp.E001`): a
+  purged `SENT` row would let a replayed copy send the purchase again. The log
+  is in the platform admin under Audit & Logs, for superusers.
 
 Settings (`src/settings/integrations.py`): `GA4_MP_ENDPOINT`,
 `GA4_MP_TIMEOUT_SECONDS`, `GA4_MP_MAX_EVENT_AGE_HOURS`,

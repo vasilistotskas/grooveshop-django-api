@@ -156,7 +156,10 @@ whose status is not `PENDING` ends the task.
   session also gives the token refresh.
 - The row's `payload` is the body without the click id and the hashed email
   and phone. Rows are purged after `GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS`
-  (90) by the daily `purge-expired-google-ads-dm-event-logs` entry. The log is
+  (90) by the daily `purge-expired-google-ads-dm-event-logs` entry. The setting
+  cannot be shorter than `DEFERRED_DISPATCH_RETENTION_DAYS` (a system check
+  error, `google_ads_dm.E001`): a purged `SENT` row would let a replayed copy
+  send the purchase again. The log is
   in the platform admin under Audit & Logs, for superusers.
 
 Settings (`src/settings/integrations.py`):

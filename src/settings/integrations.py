@@ -361,7 +361,7 @@ META_CAPI_TIMEOUT_SECONDS = float(getenv("META_CAPI_TIMEOUT_SECONDS", "10"))
 
 # ---------- Google Analytics 4 Measurement Protocol ----------
 # Days a ``Ga4MpEventLog`` row (one per order: sent, failed or skipped) is
-# kept.
+# kept. Never below ``DEFERRED_DISPATCH_RETENTION_DAYS`` (``ga4_mp.checks``).
 GA4_MP_EVENT_LOG_RETENTION_DAYS = int(
     getenv("GA4_MP_EVENT_LOG_RETENTION_DAYS", "90")
 )
@@ -404,7 +404,8 @@ GOOGLE_DATA_MANAGER_INGEST_ENDPOINT = getenv(
 GOOGLE_ADS_DM_TIMEOUT_SECONDS = float(
     getenv("GOOGLE_ADS_DM_TIMEOUT_SECONDS", "10")
 )
-# Days a ``GoogleAdsDmEventLog`` row (one per order) is kept.
+# Days a ``GoogleAdsDmEventLog`` row (one per order) is kept. Never below
+# ``DEFERRED_DISPATCH_RETENTION_DAYS`` (``google_ads_dm.checks``).
 GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS = int(
     getenv("GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS", "90")
 )

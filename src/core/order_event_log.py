@@ -45,6 +45,8 @@ from typing import Any, Protocol
 
 from celery import shared_task
 from django.apps import apps
+from django.conf import settings
+from django.core.checks import Error
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -64,6 +66,28 @@ class EventStatus(models.TextChoices):
     SENT = "sent", _("Sent")
     FAILED = "failed", _("Failed")
     SKIPPED = "skipped", _("Skipped")
+
+
+def retention_errors(*, name: str, days: int, error_id: str) -> list[Error]:
+    """A sender's system check of its log retention setting *name*, set to
+    *days*.
+
+    A ``SENT`` row is what stops a second send, and a publish the broker
+    refused is replayed for up to ``DEFERRED_DISPATCH_RETENTION_DAYS``
+    (``docs/deferred-dispatch.md``): a row purged sooner than that lets the
+    replayed copy send the event again.
+    """
+    window = settings.DEFERRED_DISPATCH_RETENTION_DAYS
+    if days >= window:
+        return []
+    return [
+        Error(
+            f"{name} is {days}, shorter than the deferred-dispatch replay "
+            f"window (DEFERRED_DISPATCH_RETENTION_DAYS, {window}).",
+            hint=f"Set {name} to {window} or more.",
+            id=error_id,
+        )
+    ]
 
 
 class EventLogRow(Protocol):

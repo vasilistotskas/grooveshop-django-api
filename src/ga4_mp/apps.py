@@ -14,4 +14,4 @@ class Ga4MpConfig(AppConfig):
     verbose_name = _("Google Analytics 4 Measurement Protocol")
 
     def ready(self) -> None:
-        from . import signals  # noqa: F401  — register receivers
+        from . import checks, signals  # noqa: F401  — register both

@@ -134,6 +134,25 @@ def _write_until_waited_for(
         pod.rollback()
 
 
+@contextmanager
+def _a_pod_writing() -> Generator[None]:
+    """Run the block under a lock timeout of 50 ms, beside a pod whose write
+    outlasts it."""
+    connection.ensure_connection()
+    holds = threading.Event()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pod = pool.submit(
+            _write_until_waited_for,
+            connection.get_connection_params(),
+            connection.connection.info.backend_pid,
+            holds,
+        )
+        assert holds.wait(20)
+        with bounded_lock_waits(connection, 50):
+            yield
+        pod.result()
+
+
 def _index_is_valid(name: str) -> bool | None:
     with connection.cursor() as cursor:
         cursor.execute(
@@ -174,25 +193,14 @@ def test_a_concurrent_build_outwaits_a_pods_write(operation, name):
     and a wait cut short leaves an INVALID index. It blocks no one meanwhile,
     so the bound is not for it, nor for ``DROP INDEX CONCURRENTLY``."""
     state = ProjectState.from_apps(global_apps)
-    connection.ensure_connection()
 
     def run(step) -> None:
-        holds = threading.Event()
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            pod = pool.submit(
-                _write_until_waited_for,
-                connection.get_connection_params(),
-                connection.connection.info.backend_pid,
-                holds,
-            )
-            assert holds.wait(20)
-            with (
-                bounded_lock_waits(connection, 50),
-                connection.schema_editor(atomic=False) as editor,
-            ):
-                step("order", editor, state, state)
-                assert _lock_timeout() == "50ms"
-            pod.result()
+        with (
+            _a_pod_writing(),
+            connection.schema_editor(atomic=False) as editor,
+        ):
+            step("order", editor, state, state)
+            assert _lock_timeout() == "50ms"
 
     try:
         run(operation.database_forwards)
@@ -202,6 +210,29 @@ def test_a_concurrent_build_outwaits_a_pods_write(operation, name):
         assert _index_is_valid(name) is None
     finally:
         with connection.cursor() as cursor:
+            cursor.execute(f"DROP INDEX IF EXISTS {name}")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_cleanup_of_a_failed_build_outwaits_a_pods_write():
+    """The INVALID index a failed build leaves is dropped concurrently too."""
+    name = "probe_cleanup_uq"
+    operation = AddUniqueConstraintAdaptively(
+        "order",
+        models.UniqueConstraint(
+            fields=["uuid"],
+            condition=models.Q(uuid__isnull=False),
+            name=name,
+        ),
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(f"CREATE UNIQUE INDEX {name} ON order_order (uuid)")
+        try:
+            with _a_pod_writing():
+                operation._drop_failed_build(connection, cursor)
+
+            assert _index_is_valid(name) is None
+        finally:
             cursor.execute(f"DROP INDEX IF EXISTS {name}")
 
 

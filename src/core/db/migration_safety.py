@@ -16,11 +16,14 @@ or tightens a (table, column) that exists in that applied state:
 * a NOT NULL column without ``db_default`` is added to a table that
   exists — Django drops the migration's default right after ``ADD
   COLUMN``, and the old INSERTs do not name the column;
-* a constraint (CHECK, unique, exclusion) is added to a table that exists —
+* a constraint (CHECK, unique, exclusion, foreign key) is added to a table
+  that exists, by an operation of its own or with a field that carries one —
   the old code may write rows that break it, and ``NOT VALID`` spares only
   the rows already there. No state says what the old code writes, so the
   migration does: ``contract_of`` names a migration of the release that
   already obeys the constraint, and an earlier deploy must have applied it.
+  A unique constraint over a new nullable column without a default needs
+  none: the old code leaves the column NULL, and NULLs never collide.
 
 Operations on tables the applied state does not have are always safe, so
 a fresh schema (``tenant_create``, CI, the test database) passes by
@@ -43,6 +46,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from django.db import models
+from django.db.backends.postgresql.base import DatabaseWrapper
 from django.db.backends.utils import truncate_name
 from django.db.migrations import operations
 from django.db.migrations.migration import Migration
@@ -111,19 +115,27 @@ _RENAME = re.compile(
     rf"|(?:COLUMN\s+)?(?P<column>{_IDENTIFIER})\s+TO\b)",
     re.IGNORECASE,
 )
-_ADD_CONSTRAINT = re.compile(
-    r"\bADD\s+(?:CONSTRAINT|CHECK|UNIQUE|EXCLUDE|PRIMARY\s+KEY"
-    r"|FOREIGN\s+KEY)\b",
+# ``ADD NOT NULL column`` is a table constraint since PostgreSQL 18.
+_TABLE_CONSTRAINT = (
+    r"(?:CONSTRAINT|CHECK|UNIQUE|EXCLUDE|PRIMARY\s+KEY|FOREIGN\s+KEY"
+    r"|NOT\s+NULL)\b"
+)
+_ADD_CONSTRAINT = re.compile(rf"\bADD\s+{_TABLE_CONSTRAINT}", re.IGNORECASE)
+# One added column and its definition, up to the statement's next action.
+_ADD_COLUMN = re.compile(
+    rf"\bADD\s+(?!{_TABLE_CONSTRAINT})(?:COLUMN\s+)?"
+    rf"(?:IF\s+NOT\s+EXISTS\s+)?{_IDENTIFIER}\s+"
+    r"(?P<definition>(?:(?!,\s*(?:ADD|ALTER|DROP|VALIDATE)\b)[^;])*)",
     re.IGNORECASE,
 )
-# A column added with its own CHECK or UNIQUE. The serving release does not
-# name the column, yet the check may read another one, and its rows all take
-# the same default.
-_ADD_CONSTRAINED_COLUMN = re.compile(
-    r"\bADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"
-    rf"{_IDENTIFIER}\s[^;]*?\b(?:CHECK\s*\(|UNIQUE\b)",
-    re.IGNORECASE,
+_QUOTED_IDENTIFIER = re.compile(r'"(?:[^"]|"")*"')
+_FILLS_ITSELF = re.compile(
+    r"\b(?:DEFAULT|GENERATED|(?:SMALL|BIG)?SERIAL)\b", re.IGNORECASE
 )
+_NOT_NULL = re.compile(r"\bNOT\s+NULL\b", re.IGNORECASE)
+_HAS_CHECK = re.compile(r"\bCHECK\s*\(", re.IGNORECASE)
+_HAS_UNIQUE = re.compile(r"\bUNIQUE\b", re.IGNORECASE)
+_NULLS_COLLIDE = re.compile(r"\bNULLS\s+NOT\s+DISTINCT\b", re.IGNORECASE)
 _CREATE_UNIQUE_INDEX = re.compile(
     r"\bCREATE\s+UNIQUE\s+INDEX\b[^;]*?\bON\s+(?:ONLY\s+)?"
     rf"{_TABLE_REF}",
@@ -342,44 +354,140 @@ def _contract_reasons(
     return reasons
 
 
+def _check_of(field: models.Field) -> str | None:
+    """The CHECK PostgreSQL gets with the field's column. ``db_check`` needs
+    a bound field to name the column; the one it would fill in is enough to
+    tell a field that has one from a field that has none."""
+    return DatabaseWrapper.data_type_check_constraints.get(
+        field.get_internal_type()
+    )
+
+
+def _references(field: models.Field) -> str | None:
+    """The model the database holds the field's values to."""
+    if isinstance(field, models.ForeignKey) and field.db_constraint:
+        return str(field.remote_field.model).lower()
+    return None
+
+
+def _fills_itself(field: models.Field) -> bool:
+    """Whether PostgreSQL gives a row that does not name the field's column
+    a value, so that it is not NULL."""
+    default = field.db_default
+    if isinstance(default, models.Value):
+        default = default.value
+    return default is not NOT_PROVIDED and default is not None
+
+
+def _same_for_every_row(field: models.Field) -> bool:
+    default = field.db_default
+    return _fills_itself(field) and (
+        isinstance(default, models.Value)
+        or not hasattr(default, "resolve_expression")
+    )
+
+
+def _left_null(
+    names: Iterable[str],
+    table: str,
+    fields: dict[str, models.Field],
+    walk: _Walk,
+) -> bool:
+    """Whether the serving release leaves one of the columns NULL in every
+    row it writes: it is new, nullable and has no default."""
+    for name in names:
+        field = fields.get(name)
+        if (
+            field is not None
+            and field.null
+            and not _fills_itself(field)
+            and (table, _column(name, field)) not in walk.serving
+        ):
+            return True
+    return False
+
+
+def _constraints_of(
+    operation: Operation, held: ModelState, table: str, walk: _Walk
+) -> list[str]:
+    """The constraints ``operation`` adds that a row of the serving release
+    can break. ``held`` is the model before the operation."""
+    if isinstance(operation, _CONSTRAINT_OPERATIONS):
+        constraint = operation.constraint
+        if (
+            isinstance(constraint, models.UniqueConstraint)
+            and constraint.nulls_distinct is not False
+            and _left_null(constraint.fields, table, held.fields, walk)
+        ):
+            return []
+        return [constraint.name]
+    if isinstance(operation, operations.AlterUniqueTogether):
+        return [
+            f"unique ({', '.join(fields)})"
+            for fields in sorted(
+                (operation.option_value or set())
+                - set(
+                    normalize_together(held.options.get("unique_together", ()))
+                )
+            )
+            if not _left_null(fields, table, held.fields, walk)
+        ]
+    if isinstance(operation, operations.AddField):
+        # The serving release does not name the column, so its rows all take
+        # the default: one value for all of them is a duplicate.
+        field = operation.field
+        if (
+            not field.many_to_many
+            and field.unique
+            and _same_for_every_row(field)
+        ):
+            return [f"unique ({operation.name})"]
+        return []
+    if isinstance(operation, operations.AlterField):
+        old, new = held.fields[operation.name], operation.field
+        # A column new in this deploy takes the default in the serving
+        # release's rows, or stays NULL.
+        named = (table, _column(operation.name, old)) in walk.serving
+        added = []
+        if (
+            new.unique
+            and not old.unique
+            and (named or _same_for_every_row(new))
+        ):
+            added.append(f"unique ({operation.name})")
+        check, target = _check_of(new), _references(new)
+        if named and check and check != _check_of(old):
+            added.append(f"check ({operation.name})")
+        if named and target and target != _references(old):
+            added.append(f"foreign key ({operation.name})")
+        return added
+    return []
+
+
 def _new_constraints(
     operation: Operation, app_label: str, state: ProjectState, walk: _Walk
 ) -> list[str]:
     """The constraints ``operation`` adds to a table the serving release
-    writes. ``state`` is the state before the operation."""
+    writes, and that a row of it can break. ``state`` is the state before the
+    operation."""
     if isinstance(operation, _CONSTRAINT_OPERATIONS):
         model_name = operation.model_name.lower()
-        added = [operation.constraint.name]
     elif isinstance(operation, operations.AlterUniqueTogether):
         model_name = operation.name_lower
-        held = state.models[app_label, model_name].options.get(
-            "unique_together", ()
-        )
-        added = [
-            f"unique ({', '.join(fields)})"
-            for fields in sorted(
-                (operation.option_value or set())
-                - set(normalize_together(held))
-            )
-        ]
-    elif isinstance(operation, operations.AlterField):
+    elif isinstance(operation, operations.AddField | operations.AlterField):
         model_name = operation.model_name_lower
-        held = state.models[app_label, model_name].fields[operation.name]
-        added = (
-            [f"unique ({operation.name})"]
-            if operation.field.unique and not held.unique
-            else []
-        )
     else:
         return []
     if not walk.allow(app_label, model_name=model_name):
         return []
-    table = _table(
-        app_label, state.models[app_label, model_name], walk.max_length
-    )
+    held = state.models[app_label, model_name]
+    table = _table(app_label, held, walk.max_length)
     if (table, None) not in walk.serving:
         return []
-    return [f"constraint {constraint} to {table}" for constraint in added]
+    return [
+        f"constraint {constraint} to {table}"
+        for constraint in _constraints_of(operation, held, table, walk)
+    ]
 
 
 def _constraint_reasons(
@@ -427,13 +535,31 @@ def _removed_keys(sql: str) -> set[Key]:
     return removed
 
 
+def _is_constrained_column(definition: str) -> bool:
+    """Whether a row that does not name an added column can break what its
+    *definition* asks: a CHECK (it may read another column), NOT NULL with
+    nothing to fill it, or UNIQUE with one default for every row."""
+    words = _QUOTED_IDENTIFIER.sub("x", definition)
+    if _HAS_CHECK.search(words):
+        return True
+    fills_itself = _FILLS_ITSELF.search(words) is not None
+    if _NOT_NULL.search(words) and not fills_itself:
+        return True
+    return _HAS_UNIQUE.search(words) is not None and (
+        fills_itself or _NULLS_COLLIDE.search(words) is not None
+    )
+
+
 def _constrained_tables(sql: str) -> set[str]:
     """The tables ``sql`` adds a constraint or a unique index to."""
     tables = {
         _unquoted(statement["table"])
         for statement in _ALTER_TABLE.finditer(sql)
         if _ADD_CONSTRAINT.search(statement["actions"])
-        or _ADD_CONSTRAINED_COLUMN.search(statement["actions"])
+        or any(
+            _is_constrained_column(column["definition"])
+            for column in _ADD_COLUMN.finditer(statement["actions"])
+        )
     }
     return tables | {
         _unquoted(statement["table"])

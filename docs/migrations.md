@@ -110,7 +110,12 @@ default 3000). Without it the only bound was the session's 30 s
 - A statement that cannot get its lock in time fails with `canceling
   statement due to lock timeout`, and the migration rolls back. The PreSync
   Job runs the hook again after a pause (its `backoffLimit`), and the next
-  attempt resumes after the last migration that committed. When every
+  attempt resumes after the last migration that committed. The preflight runs
+  again too, and takes what the failed attempt committed for the release that
+  serves: a later migration that constrains a table or a column of the same
+  deploy is then refused, although nothing that serves writes to it. Nothing
+  breaks meanwhile; ship the commit again with `accepted_downtime` on that
+  migration, saying so. When every
   attempt fails the sync stops, the old pods keep serving, and Argo CD does
   not retry the same commit: find what holds the lock (`pg_blocking_pids`,
   a long report or a dump) and sync again.
@@ -142,12 +147,17 @@ Django ORM names every column in its SELECT and INSERT, so:
 - **an existing column made NOT NULL without `db_default`** breaks old
   writes that still send NULL;
 - **a constraint added to an existing table** (a CHECK, a unique or an
-  exclusion constraint, `unique=True`, `unique_together`) breaks any old
-  write it forbids. `NOT VALID` does not help: PostgreSQL skips only the
-  rows already there and checks every new one.
+  exclusion constraint, a foreign key, `unique=True`, `unique_together`)
+  breaks any old write it forbids. `NOT VALID` does not help: PostgreSQL skips
+  only the rows already there and checks every new one. A field brings its own
+  when it changes: `IntegerField` to `PositiveIntegerField` is a CHECK, a
+  `db_constraint=False` that goes is a foreign key.
 
 An added nullable column, or one with `db_default`, is safe: the old code
-never names it.
+never names it. The exception is a unique column whose default is the same for
+every row: the second row the old code writes collides with the first. Leave
+it nullable without a default, and its unique constraint can ship in the same
+deploy: the old code's rows hold NULL, and NULLs do not collide.
 
 ### The rule
 
@@ -222,15 +232,20 @@ What it decides:
   TENANT_APPS drop never blocks `public`);
 - a constraint on a table that exists needs `contract_of`: `AddConstraint`,
   `AddConstraintNotValid`, `AddUniqueConstraintAdaptively`, a new
-  `unique_together` set, an `AlterField` to `unique=True`, and `RunSQL`
-  with `ADD CONSTRAINT` (or an unnamed one), `CREATE UNIQUE INDEX` or a
-  new column that carries its own `CHECK` or `UNIQUE`;
+  `unique_together` set, an `AlterField` that brings `unique=True`, a CHECK
+  or a foreign key, an `AddField` with `unique=True` and one default for
+  every row, and `RunSQL` with `ADD CONSTRAINT` (or an unnamed one),
+  `CREATE UNIQUE INDEX` or a new column that carries a `CHECK`, a `NOT NULL`
+  with nothing to fill it, or a `UNIQUE` over one default;
+- a unique constraint needs none when one of its columns is new in this
+  deploy, nullable and without a default (`order` 0107 and 0108);
 - `RunSQL` that drops, renames or sets NOT NULL needs `contract_of` as well.
   Every migration a `contract_of` names must have been applied by an EARLIER
   deploy. A table or column it drops or renames must also be out of the applied state:
   an expand that dual-writes the old column keeps it in the state, so its
   contract is one release further away (`shipping` 0025, 0027);
-- `RunPython` and column type changes are not classified: review them.
+- `RunPython`, column type changes and SQL a `DO` block builds as a string
+  (`EXECUTE '...'`) are not classified: review them.
 
 **Escape hatch.** `accepted_downtime = "<reason>"` on a migration prints
 its findings as `ACCEPTED` and does not block. Use it only for an

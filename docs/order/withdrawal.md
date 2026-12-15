@@ -176,9 +176,9 @@ locked first and the statement second:
   runs whenever a refund attempt settles or is declined, whichever path answered
   it (the dialog, a provider's webhook, the reconciliation, staff): the receiver
   of `refund_attempt_settled` and `refund_attempt_declined`
-  (`order.signals.handlers.settle_withdrawal_statements`) calls it after the
-  commit. The webhook of a refund that failed calls it after booking the
-  reversal.
+  (`order.signals.handlers.settle_withdrawal_statements`) and the webhook of a
+  refund that failed both call `recheck_after_commit`, so a statement that
+  cannot be valued never undoes the booking.
 - **`refunded_by`** records what made a statement REFUNDED:
   `OrderWithdrawalRefundedBy.REFUNDS` when `settle_if_refunded` moved it,
   `STAFF` when `mark_refunded` did, empty before either (and again once

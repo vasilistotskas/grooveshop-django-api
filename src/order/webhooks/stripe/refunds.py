@@ -300,7 +300,7 @@ def handle_stripe_refund_failed(sender, **kwargs):
             if not created:
                 return
             # A statement it leaves unpaid takes a refund again.
-            WithdrawalService.recheck_statements(order.pk)
+            WithdrawalService.recheck_after_commit(order.pk)
 
         OrderHistory.log_payment_update(
             order=order,

@@ -47,6 +47,7 @@ from django.utils.translation import gettext_lazy as _
 from order.accounting.credit_allocation import Piece
 from order.accounting.taxation import ChargeKind, order_vat_lines
 from order.checkout.discounts import CENT, discounted_line_gross
+from order.enum.withdrawal import OrderWithdrawalStatus
 from order.exceptions import PaymentError
 from order.models import (
     CreditAllocation,
@@ -270,23 +271,33 @@ def statement_refund_room(
 
     It is never more than the units its order line still has unrefunded:
     no refund can pay back more, and a line refunded in full has paid for
-    every statement on it, linked or not. Units paid by what several requests
-    have left over (``PaidUnits.unassigned``) are not offered either: the
-    money is the customer's already, so staff settle such a statement by
-    hand."""
+    every statement on it, linked or not.
+
+    Units paid by what several requests have left over
+    (``PaidUnits.unassigned``) are not offered again either: the money is the
+    customer's already. They are held back once per line, from the statements
+    still short of a unit, the oldest first, so one that has had nothing is
+    still refunded. Staff settle the one they are held back from by hand, and
+    it keeps holding them once it is marked refunded."""
     paid = paid_units(order)
+    held_back = {pk: units.unassigned for pk, units in paid.items()}
     room = {}
-    for line in OrderWithdrawalItem.objects.filter(
-        withdrawal=withdrawal
-    ).select_related("order_item"):
-        units = paid.get(line.order_item_id, NO_UNITS)
-        line_left = line.order_item.quantity - units.total
-        statement_left = line.quantity - min(
-            line.quantity, units.by_statement.get(withdrawal.pk, 0)
+    for line in (
+        OrderWithdrawalItem.objects.filter(withdrawal__order=order)
+        .exclude(withdrawal__status=OrderWithdrawalStatus.REJECTED)
+        .select_related("order_item")
+        .order_by("withdrawal_id", "pk")
+    ):
+        pk = line.order_item_id
+        units = paid.get(pk, NO_UNITS)
+        short = max(
+            line.quantity - units.by_statement.get(line.withdrawal_id, 0), 0
         )
-        room[line.order_item_id] = max(
-            min(statement_left - units.unassigned, line_left), 0
-        )
+        held = min(short, held_back.get(pk, 0))
+        if held:
+            held_back[pk] -= held
+        if line.withdrawal_id == withdrawal.pk:
+            room[pk] = min(short - held, line.order_item.quantity - units.total)
     return room
 
 

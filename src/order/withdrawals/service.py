@@ -435,6 +435,16 @@ class WithdrawalService:
         return True
 
     @classmethod
+    def recheck_after_commit(cls, order_id: int) -> None:
+        """:meth:`recheck_statements` once the caller's transaction has
+        committed, in one of its own: what the refund's booking writes is
+        then in place, and a failure here never undoes the booking (staff
+        can still mark a statement)."""
+        transaction.on_commit(
+            lambda: cls.recheck_statements(order_id), robust=True
+        )
+
+    @classmethod
     def recheck_statements(cls, order_id: int) -> None:
         """Compare every statement of the order that its refunds decide with
         what they paid for, after one of them was answered or reported

@@ -358,8 +358,8 @@ class TestARefundKeepsItsUnits:
 
     def test_two_halves_of_a_unit_are_not_both_paid_again(self):
         """A refund for each of two statements loses the last 5.00. The two
-        left-over halves are one unit paid, and neither statement is offered
-        it again."""
+        left-over halves are one unit paid: it is not offered again for the
+        older statement, and the other one still has its unit to come."""
         order, item = _line_worth(5, "15.00", "10.00", "15.00", "10.00")
         first = accepted_statement(order, (item, 2))
         second = accepted_statement(order, (item, 2))
@@ -375,9 +375,29 @@ class TestARefundKeepsItsUnits:
         assert paid.by_statement == {first.pk: 1, second.pk: 1}
         assert (paid.unassigned, paid.total) == (1, 3)
         assert statement_refund_room(order, first) == {item.pk: 0}
-        assert statement_refund_room(order, second) == {item.pk: 0}
+        assert statement_refund_room(order, second) == {item.pk: 1}
+        assert sum(_refund(order, item, 1, second)) == 1000
+        assert _refunded(second)
         assert not _refunded(first)
-        assert not _refunded(second)
+        assert paid_units(order)[item.pk].held == Decimal("40.00")
+
+    def test_a_statement_paid_nothing_is_still_refunded(self):
+        """The left-over halves of another statement's two refunds are held
+        back from that one, not from this one too."""
+        order, item = _line_worth(4, "5.00", "10.00", "25.00")
+        first = accepted_statement(order, (item, 2))
+        shares = [_claim(order, item, 1, first) for _ in range(2)]
+        _settle(*(kept for kept, _lost in shares))
+        _decline(*(lost for _kept, lost in shares))
+        second = accepted_statement(order, (item, 1))
+        assert sum(_refund(order, item, 1, first)) == 1000
+        assert statement_refund_room(order, first) == {item.pk: 0}
+
+        WithdrawalService.mark_refunded(first)
+
+        assert statement_refund_room(order, second) == {item.pk: 1}
+        assert sum(_refund(order, item, 1, second)) == 1000
+        assert paid_units(order)[item.pk].held == Decimal("30.00")
 
     def test_left_overs_never_pay_a_statement_a_unit_it_already_has(self):
         """The first statement lost half its unit and was refunded the rest.

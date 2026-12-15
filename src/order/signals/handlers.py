@@ -724,11 +724,5 @@ def settle_withdrawal_statements(
     refund and whether or not it was made for a statement (a line refunded in
     full pays for every statement on it). One declined can be the last thing
     a statement waited for: while a refund of its line is in flight, money
-    others have left over closes nothing. After the commit, in a transaction
-    of its own: the allocation the refund's booking writes is then in place,
-    and a failure here never undoes the booking (staff can still mark the
-    statement)."""
-    order_id = attempt.order_id
-    transaction.on_commit(
-        lambda: WithdrawalService.recheck_statements(order_id), robust=True
-    )
+    others have left over closes nothing."""
+    WithdrawalService.recheck_after_commit(attempt.order_id)

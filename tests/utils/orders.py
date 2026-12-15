@@ -13,11 +13,81 @@ random line costs a full product graph.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
+from djmoney.money import Money
+
+from cart.factories import CartFactory, CartItemFactory
+from country.factories import CountryFactory
+from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
+from order.models import Order
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from pay_way.models import PayWay
+from product.factories import ProductFactory
+from tests.utils.checkout import priced
+from tests.utils.legal import checkout_acceptance
+from tests.utils.shipping import enable_rate
+
+
+def checkout_order(settlement: PaySettlement) -> Order:
+    """An order a guest places through ``CheckoutService`` with a free pay way
+    that settles as ``settlement``: the writer every shopper's order goes
+    through."""
+    country = CountryFactory()
+    enable_rate(country)
+    cart = CartFactory(is_guest=True)
+    cart.items.all().delete()
+    CartItemFactory(
+        cart=cart,
+        product=ProductFactory(
+            stock=10,
+            price=Money(Decimal("10.00"), "EUR"),
+            discount_percent=Decimal(0),
+            active=True,
+        ),
+        quantity=1,
+    )
+    return CheckoutService.create_order_from_cart(
+        **priced(
+            legal_acceptance=checkout_acceptance(),
+            cart=cart,
+            shipping_address={
+                "first_name": "Maria",
+                "last_name": "Papadopoulou",
+                "email": "maria@example.com",
+                "street": "Ermou",
+                "street_number": "1",
+                "city": "Athens",
+                "zipcode": "10563",
+                "country_id": country.alpha_2,
+                "phone": "+306900000000",
+                "shipping_kind": "home_delivery",
+            },
+            pay_way=PayWayFactory(
+                settlement=settlement,
+                active=True,
+                cost=Money(Decimal(0), "EUR"),
+                free_threshold=Money(Decimal(0), "EUR"),
+            ),
+            user=None,
+        )
+    )
+
+
+def pay_way_for(settlement: PaySettlement) -> PayWay:
+    """A new active pay way that settles as ``settlement``."""
+    return PayWayFactory.create(settlement=settlement)
+
+
+def switch_pay_way(order, settlement: PaySettlement) -> None:
+    """Staff re-point an order to another pay way after it was placed (an
+    unpaid online order moved to bank transfer): the column the admin's
+    change form saves. What the order was placed under does not move."""
+    order.pay_way = pay_way_for(settlement)
+    order.save(update_fields=["pay_way"])
 
 
 def courier_cash_pay_way() -> PayWay:

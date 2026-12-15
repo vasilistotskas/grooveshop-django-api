@@ -120,13 +120,25 @@ def validate_dispatch_cutoff_setting(value: object) -> bool:
 # ---------------------------------------------------------------------------
 
 
+#: The longest return window a store can state. A finite window longer than
+#: a year is in practice the unlimited policy, which this setting does not
+#: express (schema.org ``MerchantReturnUnlimitedWindow``); the bound also
+#: keeps the window inside ``Order.withdrawal_period_days``, which copies it.
+RETURN_WINDOW_DAYS_MAX = 365
+
+
 def validate_return_window_days_setting(value: object) -> bool:
     """django-extra-settings validator for ``RETURN_WINDOW_DAYS``.
 
-    A whole number of days, 0 for "not stated" (the storefront then
-    states only the link to the return-policy page).
+    A whole number of days from 0 to ``RETURN_WINDOW_DAYS_MAX``, 0 for "not
+    stated" (the storefront then states only the link to the return-policy
+    page).
     """
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 0 <= value <= RETURN_WINDOW_DAYS_MAX
+    )
 
 
 def validate_return_fees_setting(value: object) -> bool:

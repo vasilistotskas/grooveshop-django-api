@@ -2,12 +2,13 @@
 
 Hooks (intentionally narrow):
 * ``order.signals.order_paid``      → Purchase (online payments — the
-  provider webhook confirms the charge seconds after checkout). Offline
-  orders are ignored here so switching CAPI on between placement and
-  the courier's remittance cannot send the purchase days late beside
-  the pixel's.
+  provider webhook confirms the charge seconds after checkout). An order
+  placed offline is ignored here so switching CAPI on between placement
+  and the courier's remittance cannot send the purchase days late beside
+  the pixel's; what decides is how the order was placed
+  (``Order.placed_offline``), not its pay way now.
 * ``order.signals.order_created``   → InitiateCheckout (server-leg),
-  plus Purchase for OFFLINE pay-ways (COD): the confirmation page is
+  plus Purchase for an order placed offline (COD): the confirmation page is
   the conversion — no webhook ever fires at purchase time (the ACS
   COD reconcile emits ``order_paid`` days later at cash remittance,
   and BoxNow COD has no reconcile at all).
@@ -64,8 +65,7 @@ def _parse_uuid_event_id(raw: Any) -> str | None:
 
 @receiver(order_paid, dispatch_uid="meta_capi.send_purchase")
 def _on_order_paid(sender: Any, order: Any, **kwargs: Any) -> None:
-    pay_way = getattr(order, "pay_way", None)
-    if pay_way is None or not pay_way.is_offline_settlement:
+    if not order.placed_offline:
         schedule_purchase(order.id)
 
 
@@ -73,16 +73,15 @@ def _on_order_paid(sender: Any, order: Any, **kwargs: Any) -> None:
 def _on_order_created(sender: Any, order: Any, **kwargs: Any) -> None:
     schedule_initiate_checkout(order.id)
 
-    # Offline pay-ways (COD): dispatch Purchase at confirmation time —
+    # Orders placed offline (COD): dispatch Purchase at confirmation time —
     # matching the browser pixel leg on the success page so Meta
     # dedups the pair via the shared event_id within its window.
     # Consent + kill-switch gating happens inside the task
     # (``should_dispatch_for_order``), so admin-created orders and
     # consent-declined shoppers are excluded there.
-    pay_way = getattr(order, "pay_way", None)
-    if pay_way is not None and pay_way.is_offline_settlement:
+    if order.placed_offline:
         logger.debug(
-            "Scheduling offline-payway Purchase for order %s", order.id
+            "Scheduling Purchase of an order placed offline: %s", order.id
         )
         schedule_purchase(order.id)
 

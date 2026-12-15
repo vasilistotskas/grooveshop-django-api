@@ -8,7 +8,7 @@ closed tab. Source: `src/ga4_mp/` (`models.py`, `figures.py`, `signals.py`,
 (`discounted_line_gross`), `src/order/accounting/taxation.py` (`split_gross`),
 `src/order/checkout/ga4_context.py` (the shopper's identity the order stores),
 `src/core/order_event_log.py` (final-failure recording),
-`src/pay_way/models.py` (`PayWay.is_offline_settlement`),
+`src/order/models/order.py` (`Order.placed_settlement`, `Order.placed_offline`),
 `src/tenant/credentials.py` (`tenant_ga4_api_secret`, `tenant_ga_tracking_id`),
 `src/tenant/tasks.py` and `src/settings/schedule.py`. The code wins over this
 page.
@@ -44,18 +44,33 @@ page.
 One `purchase` per order, at the moment the storefront's own tag reports it
 (`ga4_mp.signals`):
 
-- an order paid online, on `order.signals.order_paid` (the provider's webhook,
-  seconds after checkout, or staff);
-- an order paid offline (cash on delivery, bank transfer, in-store), on
+- an order placed to be paid online, on `order.signals.order_paid` (the
+  provider's webhook, seconds after checkout, or staff);
+- an order placed to be paid offline (cash on delivery, bank transfer,
+  in-store), on
   `order.signals.order_created`: the success page reports it when it is placed,
   while the courier's remittance, which sends `order_paid`, can come days
   later. Google documents no window for deduplicating a tag's and a server's
   `purchase` of one `transaction_id`, so the two are sent at the same time,
-  and `_on_order_paid` ignores offline orders altogether via
-  `PayWay.is_offline_settlement` (`src/pay_way/models.py`, shared with
-  `_on_order_created`, `google_ads_dm.signals` and `meta_capi.signals`) so
-  switching reporting on between placement and remittance cannot send the order
-  with the remittance time.
+  and `_on_order_paid` ignores an order placed offline altogether via
+  `Order.placed_offline` (shared with `_on_order_created`,
+  `google_ads_dm.signals` and `meta_capi.signals`) so switching reporting on
+  between placement and remittance cannot send the order with the remittance
+  time.
+
+"Placed" is what the order's pay way settled as when the order was inserted
+(`Order.placed_settlement`, never edited), not its pay way when the event
+fires: an unpaid online order that staff switch to bank transfer is still
+reported on `order_paid` once its payment is confirmed, and an order placed
+offline and later switched to an online pay way is not reported a second time.
+Orders that existed when the column was added got their pay way's settlement of
+that day (`order` 0125); one the previous release placed while this release
+rolled out holds `online`, the column's default, which is harmless: that release
+sent a cash-on-delivery order's purchase itself when it was placed, and the
+event log turns a second send into a no-op (only a store that switched
+reporting on between that placement and the remittance, so that no row was
+written, would send it with the remittance time: the case the rule above
+exists for, within one rollout).
 
 The moment is fixed there and travels with the task (`purchased_at_micros`), so
 a retry or a redelivered copy reports the same `timestamp_micros`.

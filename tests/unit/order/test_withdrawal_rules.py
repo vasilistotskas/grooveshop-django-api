@@ -138,11 +138,35 @@ class TestPeriod:
         order = withdrawal_order(1, status=OrderStatus.DELIVERED)
         delivered(order, days_ago=20)
 
-        assert WithdrawalService.period_days() == period
+        assert order.withdrawal_period_days == period
         assert WithdrawalService.deadline(order) == next_business_day(
             timezone.localdate() + timedelta(days=period - 20)
         )
         assert bool(_open(order)) is (period > 20)
+
+    def test_a_window_lowered_after_the_order_does_not_shorten_it(self):
+        """The period is a term of the contract the shopper accepted: an
+        order placed under a 30-day window keeps it."""
+        set_store_setting_int("RETURN_WINDOW_DAYS", 30)
+        order = withdrawal_order(1, status=OrderStatus.DELIVERED)
+        delivered(order, days_ago=20)
+
+        set_store_setting_int("RETURN_WINDOW_DAYS", 0)
+
+        assert order.withdrawal_period_days == 30
+        assert WithdrawalService.deadline(order) == next_business_day(
+            timezone.localdate() + timedelta(days=10)
+        )
+        assert _open(order) != {}
+
+    def test_a_window_raised_after_the_order_does_not_lengthen_it(self):
+        order = withdrawal_order(1, status=OrderStatus.DELIVERED)
+        delivered(order, days_ago=20)
+
+        set_store_setting_int("RETURN_WINDOW_DAYS", 60)
+
+        assert order.withdrawal_period_days == 14
+        assert WithdrawalService.eligibility(order) is None
 
 
 class TestClosedOrders:

@@ -57,9 +57,10 @@ def ga4_context(**overrides):
     }
 
 
-def ga4_order(*, metadata=None):
+def ga4_order(*, metadata=None, **fields):
     """A paid order with known figures: one line of two units at 22.70 (VAT
-    24%), 4.50 shipping, 49.90 due."""
+    24%), 4.50 shipping, 49.90 due. ``fields`` go to the factory (the
+    ``pay_way`` it is placed under, for one)."""
     order = OrderFactory(
         num_order_items=0,
         status=OrderStatus.PENDING,
@@ -67,6 +68,7 @@ def ga4_order(*, metadata=None):
         amount_due=Money("49.90", "EUR"),
         shipping_price=Money("4.50", "EUR"),
         metadata={"ga4": ga4_context()} if metadata is None else metadata,
+        **fields,
     )
     item = OrderItemFactory(
         order=order,

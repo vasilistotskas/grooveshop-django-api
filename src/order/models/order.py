@@ -30,6 +30,7 @@ from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 from phonenumber_field.modelfields import PhoneNumberField
 
+from core import store_settings
 from core.canonical_uuid import canonical_uuid
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from core.models import (
@@ -51,6 +52,7 @@ from order.enum.status import (
     PaymentStatus,
 )
 from order.managers.order import OrderManager
+from order.models.withdrawal import LEGAL_WITHDRAWAL_DAYS
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
@@ -110,6 +112,9 @@ PAYMENT_ID_UNIQUE_CONSTRAINT = "order_payment_id_unique"
 # The partial unique index on ``Order.agent_checkout``, read back the same
 # way: "this agent checkout already has an order".
 AGENT_CHECKOUT_UNIQUE_CONSTRAINT = "order_agent_checkout_unique"
+
+# The CHECK that no order's withdrawal period is below the law's.
+WITHDRAWAL_PERIOD_CHECK_CONSTRAINT = "order_withdrawal_days_min"
 
 
 class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
@@ -616,8 +621,79 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
             "Language captured at order creation, used when rendering order emails."
         ),
     )
+    # The terms the shopper accepted when the order was placed, frozen then
+    # (``snapshot_placement_terms``) and never edited: not in a form, not in
+    # a serializer. ``db_default`` as well as ``default``: migrations run
+    # BEFORE the new image rolls, so the release still serving INSERTs
+    # orders without this column.
+    # A plain SmallIntegerField: the CHECK below (>= 14) is its only bound, so
+    # migration 0121 adds the column without the scan an inline >= 0 CHECK
+    # would run under the ADD COLUMN's lock.
+    withdrawal_period_days = models.SmallIntegerField(
+        _("Withdrawal period (days)"),
+        default=LEGAL_WITHDRAWAL_DAYS,
+        db_default=LEGAL_WITHDRAWAL_DAYS,
+        editable=False,
+        help_text=_(
+            "Days after delivery the customer may withdraw from the order, "
+            "fixed when it was placed from the store's return window. A "
+            "later change of the return window does not move it."
+        ),
+    )
+
+    # How the order was to be paid when it was placed (the pay way's
+    # ``settlement`` then), frozen with the other placement terms. Staff can
+    # re-point ``pay_way`` later (an unpaid online order switched to bank
+    # transfer); the ad platforms were promised the purchase at the moment
+    # that fits how the order was placed, so they read this, not the pay way
+    # of the day (``placed_offline``). ``ONLINE`` is also what an order with
+    # no pay way gets, and what the release still serving writes.
+    placed_settlement = models.CharField(
+        _("Settlement when placed"),
+        max_length=32,
+        choices=PaySettlement.choices,
+        default=PaySettlement.ONLINE,
+        db_default=PaySettlement.ONLINE,
+        editable=False,
+        help_text=_(
+            "How the money was to change hands when the order was placed, "
+            "fixed then. Switching the order to another payment method "
+            "later does not move it."
+        ),
+    )
 
     objects: OrderManager = OrderManager()
+
+    def snapshot_placement_terms(self) -> None:
+        """Freeze the terms this order is placed under: the withdrawal
+        period, ``max(LEGAL_WITHDRAWAL_DAYS, RETURN_WINDOW_DAYS)`` as the
+        store's legal pages state it now, and the settlement of its pay way
+        (an order with no pay way keeps the field's ``ONLINE``).
+
+        ``save`` calls it for a row being inserted; a writer that skips
+        ``save`` (``bulk_create``) calls it itself.
+        """
+        self.withdrawal_period_days = max(
+            LEGAL_WITHDRAWAL_DAYS,
+            int(store_settings.store_setting("RETURN_WINDOW_DAYS")),
+        )
+        if self.pay_way_id is not None:
+            self.placed_settlement = self.pay_way.settlement
+
+    @property
+    def placed_offline(self) -> bool:
+        """The order was placed to be settled outside an online checkout
+        payment: cash on delivery, a carrier-collected payment or a bank
+        transfer (every ``PaySettlement`` but ``ONLINE``).
+
+        Decides when the ad platforms hear of its purchase: at
+        ``order_created`` when it is true (the success page reports it then,
+        and ``order_paid`` arrives days later with the courier's remittance
+        or staff's confirmation), at ``order_paid`` when it is not. Read
+        from what the order was placed under, never from its current
+        ``pay_way``.
+        """
+        return PaySettlement(self.placed_settlement) != PaySettlement.ONLINE
 
     @property
     def is_first_order(self) -> bool:
@@ -751,6 +827,14 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
                 condition=models.Q(agent_checkout__isnull=False),
                 name=AGENT_CHECKOUT_UNIQUE_CONSTRAINT,
             ),
+            # A store may lengthen the withdrawal period, never shorten it
+            # below the law's.
+            models.CheckConstraint(
+                condition=models.Q(
+                    withdrawal_period_days__gte=LEGAL_WITHDRAWAL_DAYS
+                ),
+                name=WITHDRAWAL_PERIOD_CHECK_CONSTRAINT,
+            ),
         ]
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -826,6 +910,8 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
             self.email = self.user.email
 
         pay_way_key_changed = self._snapshot_pay_way_key()
+        if self._state.adding:
+            self.snapshot_placement_terms()
 
         # Django writes an ``auto_now`` column only when it appears in
         # ``update_fields``, so every partial save left ``updated_at``

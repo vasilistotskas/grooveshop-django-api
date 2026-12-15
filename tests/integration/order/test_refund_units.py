@@ -232,7 +232,12 @@ def _decline(*shares: RefundAttempt) -> None:
 
 
 def _refunded(statement: OrderWithdrawal) -> bool:
+    """Whether it is refunded; the only other status here is accepted."""
     statement.refresh_from_db()
+    assert statement.status in {
+        OrderWithdrawalStatus.ACCEPTED,
+        OrderWithdrawalStatus.REFUNDED,
+    }
     return statement.status == OrderWithdrawalStatus.REFUNDED
 
 
@@ -380,6 +385,21 @@ class TestARefundKeepsItsUnits:
         assert _refunded(second)
         assert not _refunded(first)
         assert paid_units(order)[item.pk].held == Decimal("40.00")
+
+    def test_a_unit_paid_by_left_overs_is_not_open_to_withdraw(self):
+        """Two refunds for no statement that each lost half a unit paid one of
+        the four, and a statement still short of a unit holds that one back:
+        it is then counted once, as the statement's."""
+        order, item = _line_worth(4, "5.00", "10.00", "25.00")
+        shares = [_claim(order, item, 1) for _ in range(2)]
+        _settle(*(kept for kept, _lost in shares))
+        _decline(*(lost for _kept, lost in shares))
+
+        assert paid_units(order)[item.pk].unassigned == 1
+        assert open_units(order) == {item.pk: 3}
+
+        accepted_statement(order, (item, 1))
+        assert open_units(order) == {item.pk: 3}
 
     def test_a_statement_paid_nothing_is_still_refunded(self):
         """The left-over halves of another statement's two refunds are held

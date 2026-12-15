@@ -88,8 +88,9 @@ For a line of `n` units, `S` is the units of its standing statements together;
 what was refunded or restocked for one of them is that statement's own units,
 already inside `S`. The rest are units no statement owns: the restocked units
 beyond those recorded on a statement, and the units refunds made for no
-standing statement paid for (a rejected statement's links count here). A
-refund and a restock made for no statement can describe the same units
+standing statement paid for (a rejected statement's links count here), with
+those paid by what several refunds have left over that no statement still short
+of a unit holds back ([§7.2](refunds.md)). A refund and a restock made for no statement can describe the same units
 ("Return and refund" puts the goods back and pays the money), so the most of
 the two counts. The line's used units are
 `min(n, S + max(restocked elsewhere, paid elsewhere))`. A goodwill refund (a bare

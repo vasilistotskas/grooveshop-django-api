@@ -183,7 +183,9 @@ class WithdrawalService:
           line (``OrderItem.refunded_quantity``) beyond those recorded on a
           statement, and the units refunds made for no standing statement
           paid for (``refund_lines.paid_units``; a declined refund gives
-          its unit back). A refund and a restock made for no statement can
+          its unit back), with those paid by what several refunds have left
+          over (``PaidUnits.unassigned``) that no statement still short of a
+          unit holds back (``refund_lines.statement_refund_room``). A refund and a restock made for no statement can
           describe the same units (the goods came back and the money went,
           "Return and refund"), so the most of the two counts, never their
           sum.
@@ -207,18 +209,22 @@ class WithdrawalService:
 
         lines = []
         for item in items:
-            by_statement = paid.get(item.pk, NO_UNITS).by_statement
+            units = paid.get(item.pk, NO_UNITS)
             statements = standing[item.pk]
             claimed = sum(quantity for _pk, quantity, _restocked in statements)
             restocked_elsewhere = item.refunded_quantity - sum(
                 restocked for _pk, _quantity, restocked in statements
             )
             owners = {withdrawal_pk for withdrawal_pk, _q, _r in statements}
-            paid_elsewhere = sum(
-                units
-                for withdrawal_pk, units in by_statement.items()
-                if withdrawal_pk not in owners
+            short = sum(
+                max(quantity - units.by_statement.get(withdrawal_pk, 0), 0)
+                for withdrawal_pk, quantity, _restocked in statements
             )
+            paid_elsewhere = sum(
+                count
+                for withdrawal_pk, count in units.by_statement.items()
+                if withdrawal_pk not in owners
+            ) + max(units.unassigned - short, 0)
             used = min(
                 item.quantity,
                 claimed + max(restocked_elsewhere, paid_elsewhere),

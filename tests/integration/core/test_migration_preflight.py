@@ -335,6 +335,7 @@ class TestContractMigrations:
             "ALTER TABLE page_config_navigationmenu ALTER slot DROP DEFAULT",
             "ALTER TABLE page_config_navigationmenu DROP CONSTRAINT foo",
             "ALTER TABLE page_config_navigationmenu RENAME CONSTRAINT a TO b",
+            "ALTER TABLE page_config_navigationmenu ADD COLUMN n int DEFAULT 0",
             (
                 "ALTER TABLE page_config_navigationmenu ALTER note SET "
                 "DEFAULT 'it''s a DROP COLUMN slot' /* DROP COLUMN slot */"
@@ -523,6 +524,14 @@ CONSTRAINING = [
                 "CHECK (phone_code > 0) NOT VALID"
             ),
             'ALTER TABLE ONLY public."country_country" ADD UNIQUE (phone_code)',
+            (
+                "ALTER TABLE country_country ADD COLUMN marker integer "
+                "CHECK (phone_code < 100)"
+            ),
+            (
+                "ALTER TABLE country_country ADD IF NOT EXISTS marker integer "
+                "DEFAULT 0 UNIQUE"
+            ),
             (
                 "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS foo "
                 "ON country_country (phone_code)"

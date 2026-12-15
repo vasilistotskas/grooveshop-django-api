@@ -223,7 +223,8 @@ What it decides:
 - a constraint on a table that exists needs `contract_of`: `AddConstraint`,
   `AddConstraintNotValid`, `AddUniqueConstraintAdaptively`, a new
   `unique_together` set, an `AlterField` to `unique=True`, and `RunSQL`
-  with `ADD CONSTRAINT` (or an unnamed one) or `CREATE UNIQUE INDEX`;
+  with `ADD CONSTRAINT` (or an unnamed one), `CREATE UNIQUE INDEX` or a
+  new column that carries its own `CHECK` or `UNIQUE`;
 - `RunSQL` that drops, renames or sets NOT NULL needs `contract_of` as well.
   Every migration a `contract_of` names must have been applied by an EARLIER
   deploy. A table or column it drops or renames must also be out of the applied state:

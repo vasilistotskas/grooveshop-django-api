@@ -116,6 +116,14 @@ _ADD_CONSTRAINT = re.compile(
     r"|FOREIGN\s+KEY)\b",
     re.IGNORECASE,
 )
+# A column added with its own CHECK or UNIQUE. The serving release does not
+# name the column, yet the check may read another one, and its rows all take
+# the same default.
+_ADD_CONSTRAINED_COLUMN = re.compile(
+    r"\bADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"
+    rf"{_IDENTIFIER}\s[^;]*?\b(?:CHECK\s*\(|UNIQUE\b)",
+    re.IGNORECASE,
+)
 _CREATE_UNIQUE_INDEX = re.compile(
     r"\bCREATE\s+UNIQUE\s+INDEX\b[^;]*?\bON\s+(?:ONLY\s+)?"
     rf"{_TABLE_REF}",
@@ -425,6 +433,7 @@ def _constrained_tables(sql: str) -> set[str]:
         _unquoted(statement["table"])
         for statement in _ALTER_TABLE.finditer(sql)
         if _ADD_CONSTRAINT.search(statement["actions"])
+        or _ADD_CONSTRAINED_COLUMN.search(statement["actions"])
     }
     return tables | {
         _unquoted(statement["table"])

@@ -27,8 +27,9 @@ staff accept or reject it, and refund through "Return and refund"
 The order's own `withdrawal_period_days`, counted from the first time the
 order reached DELIVERED; the last day counts whole, in the store's timezone.
 The period is fixed when the order is placed, as `max(14, RETURN_WINDOW_DAYS)`
-read then (`Order.snapshot_placement_terms`, called by `Order.save` for a new
-row and by the demo seeder's `bulk_create`), because it is a term of the
+read then (`Order.snapshot_placement_terms`, which also freezes how the order
+is to be paid, `placed_settlement`, and is called by `Order.save` for a new row
+and by the demo seeder's `bulk_create`), because it is a term of the
 contract the shopper accepted and the store's legal pages state the same
 setting: a store that lowers its return window later shortens no order already
 placed, and one that raises it lengthens none. The column is not editable (no

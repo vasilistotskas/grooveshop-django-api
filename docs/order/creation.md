@@ -253,8 +253,17 @@ caller:
   every other writer that saves a new order take them without naming them:
   `withdrawal_period_days` is `max(14, RETURN_WINDOW_DAYS)` as the store's
   window stands at that moment ([§7.5](withdrawal.md)), and a later change of
-  the setting moves no order. A writer that skips `save` (`bulk_create`, the
-  demo seeder's `create_orders`) calls it itself.
+  the setting moves no order; `placed_settlement` is the `settlement` of the
+  order's pay way at that moment (`ONLINE` for an order with no pay way), and
+  staff re-pointing the order to another pay way later moves it no more than
+  the setting moves the period. `Order.placed_offline` (every settlement but
+  `ONLINE`) is the one rule the ad-platform senders read to choose between
+  `order_created` and `order_paid` for the purchase
+  ([GA4](../ga4-measurement-protocol.md),
+  [Google Ads](../google-ads-data-manager.md), Meta CAPI in
+  `src/meta_capi/signals.py`). Neither column is editable, in a form or a
+  serializer. A writer that skips `save` (`bulk_create`, the demo seeder's
+  `create_orders`) calls `snapshot_placement_terms` itself.
 - **Every online pay way is order-first.** An order for Stripe or
   Viva is created PENDING with nothing charged and no `payment_id`, the cart
   kept (`Order.awaits_online_payment`; it clears inside payment settlement via

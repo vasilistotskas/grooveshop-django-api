@@ -7,7 +7,7 @@ tab. Source: `src/google_ads_dm/` (`models.py`, `signals.py`, `tasks.py`,
 click id and consent the order stores), `src/core/order_event_log.py` (how an
 answer and a final failure are recorded, shared with `ga4_mp`:
 `docs/ga4-measurement-protocol.md`), `src/pay_way/models.py`
-(`PayWay.is_offline_settlement`), `src/tenant/credentials.py`
+(`Order.placed_settlement`, `Order.placed_offline`: `src/order/models/order.py`), `src/tenant/credentials.py`
 (`tenant_google_ads_*`), `src/tenant/tasks.py` and `src/settings/schedule.py`.
 The code wins over this page.
 
@@ -62,14 +62,20 @@ The code wins over this page.
 
 One purchase per order, at the moment the storefront's tag reports the
 conversion (`google_ads_dm.signals`): on `order.signals.order_paid` for an
-order paid online (the provider's webhook, seconds after checkout, or staff),
-and on `order.signals.order_created` for an order paid offline (cash on
-delivery, bank transfer, in-store), which the success page reports when it is
-placed while the courier's remittance can come days later. `_on_order_paid`
-ignores offline orders altogether via `PayWay.is_offline_settlement`
-(`src/pay_way/models.py`, shared with `_on_order_created`, `ga4_mp.signals` and
+order placed to be paid online (the provider's webhook, seconds after
+checkout, or staff), and on `order.signals.order_created` for an order placed
+to be paid offline (cash on delivery, bank transfer, in-store), which the
+success page reports when it is placed while the courier's remittance can come
+days later. `_on_order_paid` ignores an order placed offline altogether via
+`Order.placed_offline` (shared with `_on_order_created`, `ga4_mp.signals` and
 `meta_capi.signals`), so switching reporting on between placement and
-remittance cannot send the order with the remittance time. The moment is fixed
+remittance cannot send the order with the remittance time. "Placed" is the
+settlement the order's pay way had when the order was inserted
+(`Order.placed_settlement`, never edited), so an unpaid online order that staff
+switch to bank transfer is still sent when its payment is confirmed, and an
+order placed offline is not sent again if it is later moved to an online pay
+way. The column's rollout and backfill are in
+`docs/ga4-measurement-protocol.md`. The moment is fixed
 there and travels with the task, so a retry or a redelivered copy reports the
 same `eventTimestamp`.
 

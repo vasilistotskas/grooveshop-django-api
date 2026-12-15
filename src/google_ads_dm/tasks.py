@@ -202,7 +202,7 @@ def dispatch_purchase_event(
 def schedule_purchase(order_id: int) -> None:
     """Queue the order's purchase for after the commit, with the moment of
     the purchase: now, as ``order_paid`` is sent when the payment is
-    recorded, or, for an order paid offline, when ``order_created`` is sent
+    recorded, or, for an order placed offline, when ``order_created`` is sent
     (``google_ads_dm.signals``).
 
     ``dispatch_on_commit`` pins the schema for the paths that send

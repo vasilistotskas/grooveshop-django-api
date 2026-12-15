@@ -160,14 +160,17 @@ The moves are guarded by what was refunded for the statement, the order
 locked first and the statement second:
 
 - **`settle_if_refunded`** moves an ACCEPTED statement to REFUNDED once every
-  unit of it is paid for by a SETTLED refund made for it
-  (`statement_refund_room(settled_only=True)` is 0 on every line, valued
-  against the whole order; a line worth nothing is left out), and returns
-  whether it moved. A restock alone does not count: refunded means the money
-  went back. It runs whenever a refund attempt settles, whichever path settled
-  it (the dialog, a provider's webhook, the reconciliation), for every
-  accepted statement of the order (a line refunded in full without the link
-  pays for its statements too): the `refund_attempt_settled` signal's receiver
+  unit of it is paid for by a SETTLED refund made for it, or the SETTLED
+  refunds have paid back the whole line (`_covered`; valued against the whole
+  order, a line worth nothing is left out), and returns whether it moved. Its
+  units must be paid with the refunds still PENDING counted too: one of them
+  may lean on money an earlier refund had left over (`docs/order/refunds.md`),
+  which then pays for its units and not for the statement's. A restock alone does not count: refunded means the money
+  went back. It runs whenever a refund attempt settles or is declined,
+  whichever path answered it (the dialog, a provider's webhook, the
+  reconciliation, staff), for every accepted statement of the order (a line
+  refunded in full without the link pays for its statements too): the receiver
+  of the `refund_attempt_settled` and `refund_attempt_declined` signals
   (`order.signals.handlers.settle_withdrawal_statements`) calls it after the
   commit. The refund dialogs call it too, for a statement of lines worth
   nothing.
@@ -215,7 +218,8 @@ to pay for, on an order where money can still be refunded
 statement (`RefundAttempt.withdrawal`), the order's `LogEntry` names the
 statement, a restock the staff member ticks is recorded on it, and the
 statement becomes REFUNDED when the settled refunds cover it, also when a
-refund's result arrives later (`refund_attempt_settled`). The Accept and
+refund's result arrives later (`refund_attempt_settled`,
+`refund_attempt_declined`). The Accept and
 Mark-as-refunded dialogs point to it; "Mark as refunded" stays for money paid
 back outside it, such as a refund made in the provider's dashboard.
 

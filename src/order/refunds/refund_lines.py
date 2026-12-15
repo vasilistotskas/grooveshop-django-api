@@ -165,7 +165,7 @@ def _lend(
 
 def _units_by_statement(
     refunds: Sequence[_LineRefund], price: Decimal
-) -> tuple[dict[int | None, int], Decimal]:
+) -> tuple[dict[int | None, int], Decimal, list[int | None]]:
     """The units *refunds* (oldest first) of one line have paid for, by the
     statement they were made for, and the value that is left over. *price* is
     the most a unit of the line is worth.
@@ -177,7 +177,12 @@ def _units_by_statement(
     claimed only the difference for the unit left half paid
     (:func:`plan_pieces`), so it pays for that unit while the other half is
     there. What several requests for one statement have left over together
-    pays for units of that statement."""
+    pays for units of that statement.
+
+    The third part is the statement of every unit asked for and not paid, in
+    the order the units were asked for, so a refund made later never takes
+    the place of an earlier one."""
+    short: list[int | None] = []
     paid: dict[int | None, int] = defaultdict(int)
     spare: dict[int | None, Decimal] = defaultdict(Decimal)
     for refund in refunds:
@@ -186,18 +191,19 @@ def _units_by_statement(
         while units > 0 and refund.cost(units) > has:
             units -= 1
         paid[refund.statement] += units
+        short.extend([refund.statement] * (refund.asked - units))
         over = refund.held - refund.cost(units)
         if over < 0:
             _lend(spare, -over, price)
         else:
             spare[refund.statement] += over
     for statement, left in spare.items():
-        paid[statement] += int(left // price)
+        for _unit in range(int(left // price)):
+            paid[statement] += 1
+            if statement in short:
+                short.remove(statement)
         spare[statement] = left % price
-    return (
-        {statement: units for statement, units in paid.items() if units},
-        sum(spare.values(), Decimal(0)),
-    )
+    return paid, sum(spare.values(), Decimal(0)), short
 
 
 def paid_units(
@@ -208,10 +214,12 @@ def paid_units(
 
     The units are those the refund requests asked for, so one declined or
     reversed gives back its own and no other's
-    (:func:`_units_by_statement`). The total also has every further unit the
-    line's value already covers, which is no statement's: one worth less than
-    a cent, one paid by what requests for different statements have left over
-    together, or what a line refunded to the last cent has left.
+    (:func:`_units_by_statement`). A further unit the line's value covers is
+    paid for too: what requests for different statements have left over
+    together buys it for the one that is short of it, or both would be paid
+    the whole unit again. When none is, it is no statement's: a unit worth
+    less than a cent, or what a line refunded to the last cent has left. A
+    line that has a cent to come always has a unit left to refund it with.
 
     Everything is read in one query: a share can be declined at any moment,
     the order's lock held or not, and units counted before it beside a value
@@ -229,20 +237,25 @@ def paid_units(
     for pk, refunds in lines.items():
         quantity = items[pk].quantity
         price = (gross[pk] / quantity).quantize(CENT, rounding=ROUND_UP)
-        by_statement, spare = _units_by_statement(refunds, max(price, CENT))
+        paid, spare, short = _units_by_statement(refunds, max(price, CENT))
         held = sum((refund.held for refund in refunds), Decimal(0))
-        counted = total = sum(by_statement.values())
+        most = quantity if held >= gross[pk] else quantity - 1
+        counted = total = min(sum(paid.values()), most)
         while (
             total < quantity
             and _units_value(gross[pk], quantity, total + 1) <= held
         ):
             total += 1
+            if short:
+                paid[short.pop(0)] += 1
         further = _units_value(gross[pk], quantity, total) - _units_value(
             gross[pk], quantity, counted
         )
         units[pk] = PaidUnits(
             total=total,
-            by_statement=by_statement,
+            by_statement={
+                statement: count for statement, count in paid.items() if count
+            },
             held=held,
             spare=max(spare - further, Decimal(0)),
         )
@@ -250,21 +263,20 @@ def paid_units(
 
 
 def statement_refund_room(
-    order: Order, withdrawal: OrderWithdrawal, *, settled_only: bool = False
+    order: Order, withdrawal: OrderWithdrawal
 ) -> dict[int, int]:
     """Per order line of *withdrawal*, the units of the statement no refund
     made for it has paid for yet. A restock does not count: goods back on
     the shelf are not money back to the customer, and the usual order is
-    the goods first, then the refund. With ``settled_only`` a refund still
-    PENDING is not counted, which is what marking the statement refunded
-    waits for. (A restock has its own room, ``quantity - restocked`` on the
-    statement's line.)
+    the goods first, then the refund. A refund still PENDING counts: its
+    units are not offered again. (A restock has its own room,
+    ``quantity - restocked`` on the statement's line. What marks a statement
+    refunded is ``WithdrawalService._covered``.)
 
     It is never more than the units its order line still has unrefunded:
     no refund can pay back more, and a line refunded in full has paid for
-    every statement on it, linked or not, so such a statement can still be
-    marked refunded."""
-    paid = paid_units(order, settled_only=settled_only)
+    every statement on it, linked or not."""
+    paid = paid_units(order)
     room = {}
     for line in OrderWithdrawalItem.objects.filter(
         withdrawal=withdrawal

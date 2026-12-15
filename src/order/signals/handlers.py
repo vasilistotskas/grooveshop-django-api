@@ -54,6 +54,7 @@ from order.signals import (
     order_stored_value_returned,
     payment_after_cancel_recorded,
     payment_mismatch_flagged,
+    refund_attempt_declined,
     refund_attempt_settled,
 )
 from order.tasks.email import (
@@ -713,17 +714,20 @@ def handle_payment_mismatch_flagged(
 
 
 @receiver(
-    refund_attempt_settled, dispatch_uid="order.settle_withdrawal_statements"
+    [refund_attempt_settled, refund_attempt_declined],
+    dispatch_uid="order.settle_withdrawal_statements",
 )
 def settle_withdrawal_statements(
     sender: type[RefundAttempt], attempt: RefundAttempt, **kwargs: Any
 ) -> None:
-    """A refund of the order settled: each accepted withdrawal statement of
-    the order is marked refunded once the settled refunds pay for all of it
-    (``WithdrawalService.settle_if_refunded``), whichever path settled the
+    """A refund of the order was answered: each accepted withdrawal statement
+    of the order is marked refunded once the settled refunds pay for all of it
+    (``WithdrawalService.settle_if_refunded``), whichever path answered the
     refund and whether or not it was made for the statement (a line refunded
-    in full pays for every statement on it). After the commit, in a
-    transaction of its own: the allocation the refund's booking writes is
+    in full pays for every statement on it). One declined can be the last
+    thing a statement waited for: a share of a refund whose other shares pay
+    for its units, or a refund leaning on the money that does. After the
+    commit, in a transaction of its own: the allocation the refund's booking writes is
     then in place, and a failure here never undoes the booking (staff can
     still mark the statement)."""
     order_id = attempt.order_id

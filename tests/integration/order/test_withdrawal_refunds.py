@@ -163,9 +163,7 @@ class TestARefundForAStatement:
         assert pending.status == RefundAttemptStatus.PENDING
         assert pending.withdrawal_id == withdrawal.pk
         assert statement_refund_room(order, withdrawal) == {item.pk: 0}
-        assert statement_refund_room(order, withdrawal, settled_only=True) == {
-            item.pk: 2
-        }
+        assert not WithdrawalService.settle_if_refunded(withdrawal)
 
 
 class TestARefundForAStatementIsRefused:
@@ -448,9 +446,7 @@ class TestSettlingAStatement:
             status=RefundAttemptStatus.SETTLED
         )
 
-        assert statement_refund_room(order, withdrawal, settled_only=True) == {
-            item.pk: 2
-        }
+        assert not WithdrawalService.settle_if_refunded(withdrawal)
         assert statement_refund_room(order, withdrawal) == {item.pk: 0}
         assert first.status == RefundAttemptStatus.PENDING
 

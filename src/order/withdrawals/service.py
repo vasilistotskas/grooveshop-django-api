@@ -46,7 +46,6 @@ from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.refunds.refund_lines import (
     NO_UNITS,
     paid_units,
-    statement_refund_room,
 )
 from order.tasks.withdrawal import (
     send_withdrawal_alert_email,
@@ -554,19 +553,32 @@ class WithdrawalService:
         """Whether settled refunds made for *statement* have paid for every
         unit of it. Restocks do not count: refunded means the money went
         back. A line worth nothing (a free gift) refunds no money and is
-        left out."""
-        items = list(statement.items.select_related("order_item"))
+        left out.
+
+        Either the settled refunds have paid back the whole line, whoever
+        they were made for, or the statement's units are paid whether the
+        refunds still PENDING are counted or not: one of them may lean on the
+        very money (``CreditAllocation.line_carried``), and would take it from
+        the statement when it settles. A line only they complete is no reason:
+        they can still be declined."""
         # Valued against the whole order: the line snapshots add up to the
         # order's discount only all together.
         gross = discounted_line_gross(statement.order)
-        room = statement_refund_room(
-            statement.order, statement, settled_only=True
-        )
-        return all(
-            room[line.order_item_id] == 0
-            for line in items
-            if gross[line.order_item_id] > 0
-        )
+        settled = paid_units(statement.order, settled_only=True)
+        live = paid_units(statement.order)
+        for line in statement.items.select_related("order_item"):
+            pk = line.order_item_id
+            if gross[pk] <= 0:
+                continue
+            if settled.get(pk, NO_UNITS).total == line.order_item.quantity:
+                continue
+            if any(
+                units.get(pk, NO_UNITS).by_statement.get(statement.pk, 0)
+                < line.quantity
+                for units in (settled, live)
+            ):
+                return False
+        return True
 
     @staticmethod
     def _write(

@@ -15,6 +15,7 @@ from decimal import ROUND_UP, Decimal
 from uuid import uuid4
 
 import pytest
+import stripe
 from django.db import connection
 from djmoney.money import Money
 
@@ -85,9 +86,7 @@ class TestUnitsOfACentMoreOrLess:
 
         self._decline(earlier)
 
-        assert statement_refund_room(order, withdrawal, settled_only=True) == {
-            item.pk: 0
-        }
+        assert statement_refund_room(order, withdrawal) == {item.pk: 0}
         assert paid_units(order)[item.pk].by_statement == {withdrawal.pk: 1}
         assert paid_units(order)[item.pk].total == 1
         # Two units are open: the declined refund's and the third.
@@ -232,6 +231,11 @@ def _decline(*shares: RefundAttempt) -> None:
         refund_reconciliation._decline(share, "declined")
 
 
+def _refunded(statement: OrderWithdrawal) -> bool:
+    statement.refresh_from_db()
+    return statement.status == OrderWithdrawalStatus.REFUNDED
+
+
 def _refund(order, item, units, withdrawal=None) -> list[int]:
     """A refund the provider makes at once: the cents of its shares."""
     # Each call is a Stripe of its own here, so it names its refunds its way:
@@ -286,9 +290,7 @@ class TestARefundKeepsItsUnits:
         statement.refresh_from_db()
         assert statement.status == OrderWithdrawalStatus.REFUNDED
         _decline(*one)
-        assert statement_refund_room(order, statement, settled_only=True) == {
-            item.pk: 0
-        }
+        assert statement_refund_room(order, statement) == {item.pk: 0}
 
     def test_refunds_declined_on_both_sides_leave_it_paid(self):
         order, item = _line_worth(4, "40.02")
@@ -350,6 +352,136 @@ class TestARefundKeepsItsUnits:
         }
         assert statement_refund_room(order, lender) == {item.pk: 1}
         assert statement_refund_room(order, borrower) == {item.pk: 0}
+
+    def test_two_halves_of_a_unit_are_not_both_paid_again(self):
+        """A refund for each of two statements loses the last 5.00: the two
+        left-over halves are one unit, so one statement has both of its units
+        and the other is owed one, not each of them one."""
+        order, item = _line_worth(5, "15.00", "10.00", "15.00", "10.00")
+        first = accepted_statement(order, (item, 2))
+        second = accepted_statement(order, (item, 2))
+        lost = []
+        for statement in (first, second):
+            shares = _claim(order, item, 2, statement)
+            [small] = [s for s in shares if s.amount == Money("5.00", "EUR")]
+            lost.append(small)
+            _settle(*(share for share in shares if share != small))
+        _decline(*lost)
+
+        assert paid_units(order)[item.pk].by_statement == {
+            first.pk: 2,
+            second.pk: 1,
+        }
+        assert statement_refund_room(order, first) == {item.pk: 0}
+        assert statement_refund_room(order, second) == {item.pk: 1}
+        assert sum(_refund(order, item, 1, second)) == 1000
+        assert paid_units(order)[item.pk].held == Decimal("40.00")
+
+    def test_a_statement_waits_for_a_refund_leaning_on_its_money(self):
+        """Two refunds that each lost a share have left a whole unit paid.
+        One in flight for another statement leans on that money, so the
+        statement is not closed on it, and is once that refund is declined."""
+        order, item = _line_worth(3, "5.00", "5.00", "5.00", "15.00")
+        first = accepted_statement(order, (item, 1))
+        second = accepted_statement(order, (item, 2))
+        kept, lost = _claim(order, item, 1, first)
+        _settle(kept)
+        other_kept, other_lost = _claim(order, item, 1)
+        _decline(lost)
+        _settle(other_kept)
+        leaning = _claim(order, item, 1, second)
+        _decline(other_lost)
+
+        assert not _refunded(first)
+
+        _decline(*leaning)
+
+        assert _refunded(first)
+
+    def test_a_line_only_a_pending_refund_completes_closes_no_statement(self):
+        """Two refunds that each lost a share have left the statement's unit
+        paid, another statement's refund leans on that money, and one in
+        flight pays the last of the line: were it declined, the statement
+        would be short again."""
+        order, item = _line_worth(3, "5.00", "5.00", "5.00", "15.00")
+        first = accepted_statement(order, (item, 1))
+        second = accepted_statement(order, (item, 2))
+        kept, lost = _claim(order, item, 1, first)
+        _settle(kept)
+        other_kept, other_lost = _claim(order, item, 1)
+        _settle(other_kept)
+        _decline(other_lost)
+        leaning = _claim(order, item, 2, second)
+        _decline(lost)
+        last = _claim(order, item, 1)
+        assert paid_units(order)[item.pk].total == 3
+        _settle(*leaning[:1])
+
+        assert not _refunded(first)
+
+        _decline(*last)
+
+        assert not _refunded(first)
+        assert statement_refund_room(order, first) == {item.pk: 1}
+
+    def test_a_statement_is_closed_once_the_refund_leaning_on_it_is_refused(
+        self,
+    ):
+        """As above, with the last share answered while Stripe is being asked
+        for the refund that leans on the money, which Stripe then refuses."""
+        order, item = _line_worth(3, "5.00", "5.00", "5.00", "15.00")
+        first = accepted_statement(order, (item, 1))
+        second = accepted_statement(order, (item, 2))
+        kept, lost = _claim(order, item, 1, first)
+        _settle(kept)
+        other_kept, other_lost = _claim(order, item, 1)
+        _decline(lost)
+        _settle(other_kept)
+
+        class RefusesAfterAnotherAnswer(FakeStripeRefunds):
+            def _create(self, **kwargs):
+                _decline(other_lost)
+                assert not _refunded(first)
+                raise stripe.InvalidRequestError("refused", "charge")
+
+        with RefusesAfterAnotherAnswer():
+            result = RefundService.refund_order(
+                order, lines=[(item, 1)], withdrawal=second
+            )
+
+        assert result.declined is not None
+        assert _refunded(first)
+
+    def test_a_line_with_cents_to_come_has_a_unit_to_refund_them_with(self):
+        """Three refunds that each lost a share round their units down by a
+        part of a cent, and the units counted add up to the whole line while
+        0.02 of it is still owed."""
+        order, item = _line_worth(
+            7, "0.01", "0.75", "2.23", "2.37", "8.22", "0.02"
+        )
+        other = accepted_statement(order, (item, 1))
+        statement = accepted_statement(order, (item, 3))
+
+        def without(shares, amount):
+            [lost] = [s for s in shares if s.amount == Money(amount, "EUR")]
+            _decline(lost)
+
+        first = _claim(order, item, 3)
+        _claim(order, item, 1, other)
+        last = _claim(order, item, 3, statement)
+        without(first, "0.75")
+        _claim(order, item, 1)
+        without(first, "0.47")
+        _claim(order, item, 1)
+        without(last, "0.02")
+        _settle(*RefundAttempt.objects.filter(order=order, status="PENDING"))
+
+        paid = paid_units(order)[item.pk]
+        assert paid.held == Decimal("13.58")
+        assert paid.total == 6
+        assert statement_refund_room(order, statement) == {item.pk: 1}
+        assert _refund(order, item, 1, statement) == [2]
+        assert paid_units(order)[item.pk].total == 7
 
     def test_a_refund_reported_failed_in_part_keeps_the_units_left(self):
         order, item = _line_worth(3, "30.00")
@@ -478,6 +610,12 @@ class TestRefundsInAnyOrder:
                     statement.pk if statement else None, 0
                 )
                 assert whole <= counted <= possible
+                if statement and _refunded(statement):
+                    # Closed for good: nothing is left to pay for it, and
+                    # no refund in flight takes back what it was closed on.
+                    assert statement_refund_room(order, statement) == {
+                        item.pk: 0
+                    }
                 if not any(
                     leaned or lost_a_part(shares)
                     for _s, _u, shares, leaned in refunds
@@ -526,9 +664,19 @@ class TestRefundsInAnyOrder:
 
         for statement in statements:
             room = statement_refund_room(order, statement)[item.pk]
+            assert _refunded(statement) == (room == 0)
             if room:
                 _refund(order, item, room, statement)
+            assert _refunded(statement)
             assert statement_refund_room(order, statement)[item.pk] == 0
+        # Each statement is paid its own units, so the line has had back no
+        # more than they and the refunds made for none asked for.
+        asked = sum(
+            units
+            for made_for, units, shares, _leaned in refunds
+            if made_for is None and live(shares)
+        ) + sum(line.quantity for s in statements for line in s.items.all())
+        assert paid_units(order).get(item.pk, NO_UNITS).total <= asked
         left = quantity - paid_units(order).get(item.pk, NO_UNITS).total
         if left:
             _refund(order, item, left)

@@ -197,9 +197,14 @@ earlier requests had left over towards them (`line_carried`).
   the difference and records the rest as `line_carried`. Its unit is paid for
   while that money is there.
 - What several requests for one statement have left over together pays for
-  units of that statement. Whole units paid by the left-overs of different
-  statements, or worth less than a cent, count in the line's total and belong
-  to no statement.
+  units of that statement. A whole unit paid by the left-overs of different
+  statements goes to the one that is short of units it asked for, the first
+  to ask when several are: counted for none, each of them would be
+  paid the whole unit again. When none is short (the last unit of a line
+  refunded to the last cent, a unit worth less than a cent) it counts in the
+  line's total and belongs to no statement.
+- A line that has not had back its whole value has a unit left to refund, so
+  its last cents can always be paid with one.
 
 Units and value are read together, in one query: `RefundService._decline`
 updates a share without the order's lock, so two reads could straddle it and

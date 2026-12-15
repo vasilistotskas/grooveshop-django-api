@@ -7,9 +7,13 @@ already there.
 
 The release before this one does not write the columns, so a refund by lines
 it makes while this one rolls out has 0 in ``line_claimed``. Only staff make
-one, in the order's refund dialog. After the rollout, look for rows with
-``kind = 'goods'`` and ``line_claimed = 0``: ``record_claims`` of ``0133``
-run again fills them.
+one, in the order's refund dialog. Until it is filled, its units count for it
+whatever it still holds, and its value as left over too, so the next refund of
+the line pays too little. As soon as the last pod of the release before has
+gone, look for rows with ``kind = 'goods'``, ``quantity > 0`` and
+``line_claimed = 0``: ``record_claims`` of ``0133`` run again fills them.
+Then run ``WithdrawalService.reopen_if_unpaid`` on the refunded statements
+of those orders: one may have been closed on the wrong count.
 
 The help text of ``quantity`` changes no column.
 """

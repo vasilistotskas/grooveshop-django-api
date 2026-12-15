@@ -1,5 +1,5 @@
 # consumer.yml with a property of a component made nullable, reached through
-# an allOf as well as a $ref (v3.166.2): reported once, by the nullability pass.
+# an allOf as well as a $ref (v3.166.2): reported once for each operation.
 openapi: 3.0.3
 info: {title: fixture, version: "1"}
 paths:

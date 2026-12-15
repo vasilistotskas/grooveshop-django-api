@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 import os
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from allauth.account.models import EmailAddress
@@ -69,6 +69,10 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 
 EXPORT_TTL = timedelta(days=7)
+
+# A worker past the hard time limit was killed by Celery, so an unfinished
+# export not touched for twice that is dead.
+EXPORT_STUCK_AFTER = timedelta(seconds=2 * settings.CELERY_TASK_TIME_LIMIT)
 
 
 def get_export_location() -> str:
@@ -476,12 +480,220 @@ def compile_user_data(user) -> dict[str, Any]:
     }
 
 
-def create_export_request(user) -> Any:
-    """Create a ``UserDataExport`` row in ``PENDING``."""
-    return UserDataExport.objects.create(
-        user=user,
-        status=UserDataExport.Status.PENDING,
+def export_file_path(export: UserDataExport) -> str:
+    """Return the relative path of ``export``'s JSON bundle.
+
+    A rerun keeps the file it already named (a bundle written before
+    v3.231.3 is named by its old token): writing a second one would
+    leave the first where neither the expiry sweep nor an erasure finds it.
+    """
+    return export.file_path or f"{export.user_id}/{export.uuid}.json"
+
+
+def remove_bundle(rel_path: str) -> bool:
+    """Remove a bundle from private media; whether there was one. Raises
+    ``OSError`` when it cannot tell or cannot remove it: ``os.path.exists``
+    answers ``False`` for a file it may not reach, and a bundle taken for
+    absent is never looked for again."""
+    try:
+        os.remove(os.path.join(get_export_location(), rel_path))
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _lock_account(user_id: int) -> bool:
+    """Lock the account until the transaction ends; whether it is still there.
+
+    Which of a user's exports is wanted is decided in two places, the request
+    (:func:`request_export`) and the task (:func:`claim_export`), and one that
+    acted on what the other was about to change would make a second file.
+    Erasure takes it as well, so that all three lock the account first and its
+    exports after it."""
+    return (
+        User.objects.select_for_update(no_key=True)
+        .filter(pk=user_id)
+        .values_list("pk", flat=True)
+        .first()
+        is not None
     )
+
+
+@transaction.atomic
+def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
+    """The export its task has to work on: marked as being compiled, or READY
+    when only its email is left to send. ``None`` when there is nothing to do:
+
+    * the account is gone;
+    * the user has asked for another since, which an export that failed or
+      was given up on lets them do: that one is theirs, and this one would be
+      a second file and a second email, so it ends here;
+    * it was given up on (:func:`fail_stuck_exports`) while its task waited in
+      the queue. A *retrying* task takes up the row its own last attempt
+      marked FAILED.
+    """
+    user_id = (
+        UserDataExport.objects.filter(pk=export_id)
+        .values_list("user_id", flat=True)
+        .first()
+    )
+    if user_id is None or not _lock_account(user_id):
+        return None
+    export = UserDataExport.objects.select_related("user").get(pk=export_id)
+    if UserDataExport.objects.filter(
+        user=export.user, pk__gt=export_id
+    ).exists():
+        fail_export(export_id, "Another export was requested since.")
+        return None
+    if export.is_ready:
+        return export
+    claimable = [
+        UserDataExport.Status.PENDING,
+        UserDataExport.Status.PROCESSING,
+    ]
+    if retrying:
+        claimable.append(UserDataExport.Status.FAILED)
+    claimed = UserDataExport.objects.filter(
+        pk=export_id, status__in=claimable
+    ).update(
+        status=UserDataExport.Status.PROCESSING,
+        error_message="",
+        updated_at=timezone.now(),
+    )
+    return export if claimed else None
+
+
+@transaction.atomic
+def store_export(export_id: int, bundle: bytes) -> UserDataExport | None:
+    """Write *bundle* to private media and mark its export READY, or return
+    ``None`` and write nothing when the row is gone or was given up on.
+
+    Both under the row's lock, which erasure (``_delete_export_files``) and
+    :func:`fail_stuck_exports` take too: a bundle holds all the personal data
+    of its subject, so none may be written after its row stopped naming it."""
+    export = (
+        UserDataExport.objects.select_for_update(of=("self",))
+        .select_related("user")
+        .filter(pk=export_id, status=UserDataExport.Status.PROCESSING)
+        .first()
+    )
+    if export is None:
+        return None
+    rel_path = export_file_path(export)
+    abs_path = os.path.join(get_export_location(), rel_path)
+    os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+    with open(abs_path, "wb") as fh:
+        fh.write(bundle)
+    export.file_path = rel_path
+    export.file_size = len(bundle)
+    export.status = UserDataExport.Status.READY
+    export.expires_at = timezone.now() + EXPORT_TTL
+    export.save(
+        update_fields=[
+            "file_path",
+            "file_size",
+            "status",
+            "expires_at",
+            "updated_at",
+        ]
+    )
+    return export
+
+
+def _fail(export: UserDataExport, message: str) -> bool:
+    """Remove what *export* (its row locked by the caller) has on disk and
+    mark it FAILED. Returns ``False``, the row left as it is, when the file
+    cannot be removed: the row is the only reference to it, and the next
+    sweep tries again."""
+    rel_path = export_file_path(export)
+    try:
+        remove_bundle(rel_path)
+    except OSError:
+        logger.exception(
+            "Could not remove %s of export %s — leaving the row as it is for "
+            "the next run",
+            rel_path,
+            export.pk,
+        )
+        return False
+
+    export.status = UserDataExport.Status.FAILED
+    export.error_message = message
+    export.file_path = ""
+    export.file_size = None
+    export.expires_at = None
+    export.save(
+        update_fields=[
+            "status",
+            "error_message",
+            "file_path",
+            "file_size",
+            "expires_at",
+            "updated_at",
+        ]
+    )
+    return True
+
+
+@transaction.atomic
+def fail_export(export_id: int, message: str) -> None:
+    """Mark an unfinished export as FAILED and remove what it has on disk, if
+    only half a bundle. Nothing to do when the row is gone with its account,
+    or READY: another copy of the task finished it."""
+    export = (
+        UserDataExport.objects.unfinished()
+        .select_for_update()
+        .filter(pk=export_id)
+        .first()
+    )
+    if export is not None:
+        _fail(export, message)
+
+
+def stuck_before() -> datetime:
+    """An unfinished export not touched since this moment is dead."""
+    return timezone.now() - EXPORT_STUCK_AFTER
+
+
+@transaction.atomic
+def fail_stuck_exports(before: datetime, *, user=None) -> tuple[int, int]:
+    """Mark unfinished exports not touched since *before*
+    (:func:`stuck_before`) as FAILED.
+
+    Returns ``(failed, stranded)``: how many rows were marked ``FAILED`` and
+    how many were left untouched because their bundle on disk could not be
+    removed.
+    """
+    stuck = UserDataExport.objects.stuck(before)
+    if user is not None:
+        stuck = stuck.filter(user=user)
+    # A worker killed after writing the file and before saving the row leaves
+    # personal data on disk that no row names: ``_fail`` removes it.
+    results = [
+        _fail(export, "Export did not finish in time.")
+        for export in stuck.select_for_update(skip_locked=True)
+    ]
+    return results.count(True), results.count(False)
+
+
+@transaction.atomic
+def request_export(user) -> tuple[UserDataExport, bool]:
+    """The export *user* gets for asking now, and whether it is a new one
+    whose task is still to be queued: the one in progress answers a second
+    request. A dead one is marked ``FAILED`` first and never blocks."""
+    _lock_account(user.pk)
+    # One limit for both: every unfinished export is dead or in flight.
+    limit = stuck_before()
+    fail_stuck_exports(limit, user=user)
+    existing = (
+        UserDataExport.objects.in_flight(limit)
+        .filter(user=user)
+        .order_by("-created_at")
+        .first()
+    )
+    if existing is not None:
+        return existing, False
+    return UserDataExport.objects.create(user=user), True
 
 
 def _delete_export_files(user) -> int:
@@ -491,18 +703,12 @@ def _delete_export_files(user) -> int:
     and the task retries, rather than committing a deletion that leaves
     unreferenced personal data behind.
     """
-    location = get_export_location()
     removed = 0
-    for file_path in UserDataExport.objects.filter(user=user).values_list(
-        "file_path", flat=True
-    ):
-        if not file_path:
-            continue
-        abs_path = os.path.join(location, file_path)
-        if not os.path.exists(abs_path):
-            continue
-        os.remove(abs_path)
-        removed += 1
+    _lock_account(user.pk)
+    # Locked until the erasure commits: a task compiling an export right now
+    # then finds the row gone and writes nothing (``store_export``).
+    for export in UserDataExport.objects.select_for_update().filter(user=user):
+        removed += remove_bundle(export_file_path(export))
 
     logger.info(
         "GDPR erasure: removed %s export bundle(s) for user %s",

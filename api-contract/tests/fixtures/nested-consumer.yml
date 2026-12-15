@@ -1,7 +1,6 @@
 # A consumer whose nested object holds another nested object, both wrapped
 # in allOf as drf-spectacular emits them. nested-nullable.yml makes the
-# inner one nullable beside its allOf: only the unflattened pass sees it,
-# and it names the path with an `allOf[...]` segment.
+# inner one nullable beside its allOf.
 openapi: 3.0.3
 info: {title: fixture, version: "1"}
 paths:

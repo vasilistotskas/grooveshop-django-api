@@ -71,7 +71,7 @@ from user.serializers.account import (
     UserWriteSerializer,
 )
 from user.serializers.address import UserAddressSerializer
-from user.services.gdpr import create_export_request
+from user.services import gdpr
 from user.signals import _broadcast_force_logout, _revoke_knox_tokens
 from user.views.data_export import export_file_response
 
@@ -549,10 +549,15 @@ class UserAccountViewSet(BaseModelViewSet):
 
     @action(detail=True, methods=["GET"])
     def data_exports(self, request, pk=None):
-        """List this user's recent GDPR export jobs (paginated)."""
+        """List this user's recent GDPR export jobs (paginated).
+
+        A dead export is marked ``FAILED`` first: the storefront offers a new
+        request only while the newest one is not in progress.
+        """
         self.search_fields = []
 
         user = self.get_object()
+        gdpr.fail_stuck_exports(gdpr.stuck_before(), user=user)
         queryset = UserDataExport.objects.filter(user=user).order_by(
             "-created_at"
         )
@@ -565,32 +570,14 @@ class UserAccountViewSet(BaseModelViewSet):
     def request_data_export(self, request, pk=None):
         """Queue a data-export job for this user.
 
-        Rate-limited to one PENDING/PROCESSING export at a time per
-        user so a double-click doesn't spawn duplicate jobs. The
-        Celery task is idempotent per ``UserDataExport`` row anyway,
-        but the UX point is to show the in-flight one not a stack.
+        Returns an in-flight ``PENDING``/``PROCESSING`` export untouched so a
+        double-click does not spawn duplicate jobs. Any unfinished export
+        older than ``gdpr.EXPORT_STUCK_AFTER`` is marked ``FAILED`` first and
+        never blocks a new request (``gdpr.request_export``).
         """
-        user = self.get_object()
-
-        existing = (
-            UserDataExport.objects.filter(
-                user=user,
-                status__in=[
-                    UserDataExport.Status.PENDING,
-                    UserDataExport.Status.PROCESSING,
-                ],
-            )
-            .order_by("-created_at")
-            .first()
-        )
-        if existing is not None:
-            serializer = UserDataExportSerializer(
-                existing, context={"request": request}
-            )
-            return Response(serializer.data, status=status.HTTP_202_ACCEPTED)
-
-        export = create_export_request(user)
-        dispatch_on_commit(tasks.export_user_data_task, [export.id])
+        export, created = gdpr.request_export(self.get_object())
+        if created:
+            dispatch_on_commit(tasks.export_user_data_task, [export.id])
 
         serializer = UserDataExportSerializer(
             export, context={"request": request}

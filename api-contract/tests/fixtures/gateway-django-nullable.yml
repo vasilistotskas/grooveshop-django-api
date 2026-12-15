@@ -1,5 +1,5 @@
 # gateway-django.yml with a feature flag made nullable: refused against the
-# gateway contract, whose plain $ref the unflattened pass cannot follow.
+# gateway contract, which has a plain $ref where Django has an allOf.
 openapi: 3.0.3
 info: {title: fixture, version: "1"}
 paths:

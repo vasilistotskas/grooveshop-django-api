@@ -163,14 +163,5 @@ if PRODUCTION_PROFILE and not USE_X_FORWARDED_HOST:
         "sets the X-Forwarded-Host header and DRF pagination links rely on it."
     )
 
-DEEPL_AUTH_KEY = getenv("DEEPL_AUTH_KEY", "changeme")
-if DEEPL_AUTH_KEY == "changeme" and PRODUCTION_PROFILE:
-    from django.core.exceptions import ImproperlyConfigured
-
-    raise ImproperlyConfigured(
-        "DEEPL_AUTH_KEY must be set in production "
-        "(current value is the insecure default 'changeme')."
-    )
-
 APP_BASE_URL = getenv("APP_BASE_URL", "http://localhost:8000")
 API_BASE_URL = getenv("API_BASE_URL", "http://localhost:8000")

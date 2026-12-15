@@ -1,6 +1,5 @@
 import json
 import logging
-import os
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -9,7 +8,6 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.files.storage import FileSystemStorage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import F
 from django.utils import timezone
@@ -271,89 +269,55 @@ def send_newsletter_already_subscribed_email_task(
 def export_user_data_task(self, export_id: int) -> dict:
     """Compile the user's data, write JSON to private media, email them.
 
-    Idempotent: on retry it re-writes the file under the same path and
-    emails them again.
+    Idempotent: a bundle is written once, and a run that finds it READY (the
+    email's own retry, a redelivery) only emails them. The row decides whether there is work, when the task
+    starts (``gdpr.claim_export``) and again before the file is written
+    (``gdpr.store_export``).
+
+    The bundle goes under ``PRIVATE_MEDIA_ROOT/_gdpr_exports/``: the
+    ``mediafiles_private`` volume is the only writable path mounted into both
+    the backend and the celery_worker pods. Nothing serves these files but
+    their owner's download, ``UserAccountViewSet.download_data_export``.
     """
-    try:
-        export = UserDataExport.objects.select_related("user").get(id=export_id)
-    except UserDataExport.DoesNotExist:
-        logger.error("export_user_data_task: export %s not found", export_id)
-        return {"status": "skipped", "reason": "export_not_found"}
-
-    user = export.user
-    export.status = UserDataExport.Status.PROCESSING
-    export.save(update_fields=["status", "updated_at"])
-
-    try:
-        payload = gdpr.compile_user_data(user)
-        data_bytes = json.dumps(payload, ensure_ascii=False, indent=2).encode(
-            "utf-8"
-        )
-
-        # Write under ``PRIVATE_MEDIA_ROOT/_gdpr_exports/`` — the
-        # ``mediafiles_private`` shared PVC is the only writable path
-        # mounted into both backend + celery_worker pods. Public
-        # ``MEDIA_ROOT`` is a read-only container-local dir on the
-        # worker, so writing there raises PermissionError. These files
-        # are never served by the Django media view directly: the only
-        # way to reach them is the owner's download,
-        # ``UserAccountViewSet.download_data_export``.
-        location = gdpr.get_export_location()
-        storage = FileSystemStorage(location=location)
-
-        # A rerun keeps the file it already named (a bundle written before
-        # v3.231.3 is named by its old token): writing a second one would
-        # leave the first where neither the expiry sweep nor an erasure finds it.
-        rel_path = export.file_path or f"{user.id}/{export.uuid}.json"
-        abs_path = os.path.join(location, rel_path)
-        os.makedirs(os.path.dirname(abs_path), exist_ok=True)
-        with open(abs_path, "wb") as fh:
-            fh.write(data_bytes)
-
-        export.file_path = rel_path
-        export.file_size = len(data_bytes)
-        export.status = UserDataExport.Status.READY
-        export.expires_at = timezone.now() + gdpr.EXPORT_TTL
-        export.save(
-            update_fields=[
-                "file_path",
-                "file_size",
-                "status",
-                "expires_at",
-                "updated_at",
-            ]
-        )
-
-        if not was_sent(send_email("user.data_export_ready", export)):
-            logger.warning(
-                "export_user_data_task: export %s ready but the email was "
-                "not sent",
+    export = gdpr.claim_export(export_id, retrying=self.request.retries > 0)
+    if export is not None and not export.is_ready:
+        try:
+            payload = gdpr.compile_user_data(export.user)
+            export = gdpr.store_export(
                 export_id,
+                json.dumps(payload, ensure_ascii=False, indent=2).encode(
+                    "utf-8"
+                ),
             )
+        except Exception as exc:
+            gdpr.fail_export(export_id, str(exc)[:2000])
+            logger.exception(
+                "export_user_data_task: failed for export %s", export_id
+            )
+            raise
+    if export is None:
+        logger.info("export_user_data_task: export %s has no work", export_id)
+        return {"status": "skipped", "reason": "export_not_wanted"}
 
-        logger.info(
-            "export_user_data_task: export %s ready (%s bytes) for user %s",
+    # The bundle stays READY whatever becomes of the email: the customer finds
+    # it in their account, and a retry only sends the email again.
+    if not was_sent(send_email("user.data_export_ready", export)):
+        logger.warning(
+            "export_user_data_task: export %s ready but the email was not sent",
             export_id,
-            export.file_size,
-            user.id,
         )
-        # Note: ``storage`` is imported for parity with invoice pattern
-        # and to make future AWS switch one-line; we write via raw open()
-        # here because JSON is small and we want atomic semantics.
-        del storage
-        return {
-            "status": "success",
-            "export_id": export_id,
-            "size_bytes": export.file_size,
-        }
-    except Exception as exc:
-        export.status = UserDataExport.Status.FAILED
-        export.error_message = str(exc)[:2000]
-        export.save(update_fields=["status", "error_message", "updated_at"])
-        logger.exception(
-            "export_user_data_task: failed for export %s", export_id
-        )
-        raise
+
+    logger.info(
+        "export_user_data_task: export %s ready (%s bytes) for user %s",
+        export_id,
+        export.file_size,
+        export.user_id,
+    )
+    return {
+        "status": "success",
+        "export_id": export_id,
+        "size_bytes": export.file_size,
+    }
 
 
 @celery_app.task(
@@ -421,16 +385,16 @@ def delete_user_account_task(self, user_id: int) -> dict:
     base=MonitoredTask, bind=True, max_retries=3, default_retry_delay=300
 )
 def cleanup_expired_data_exports(self) -> dict:
-    """Delete the PII bundle files of expired GDPR exports and mark them
-    EXPIRED.
+    """Delete the PII bundle files of expired GDPR exports, mark them EXPIRED,
+    and fail stuck unfinished exports.
 
     Right-of-access exports are written to the private media PVC and are only
     valid for ``EXPORT_TTL``. Without this cleanup the exported personal data
-    lingered on disk indefinitely past its expiry (G0435). Registered as a
-    periodic beat task.
+    lingered on disk indefinitely past its expiry (G0435), and an unfinished
+    export whose worker died stayed ``PENDING``/``PROCESSING`` with no
+    ``expires_at`` for ever. Registered as a periodic beat task.
     """
     now = timezone.now()
-    location = gdpr.get_export_location()
 
     stale = UserDataExport.objects.filter(expires_at__lt=now).exclude(
         status=UserDataExport.Status.EXPIRED
@@ -440,10 +404,8 @@ def cleanup_expired_data_exports(self) -> dict:
     stranded = 0
     for export in stale:
         if export.file_path:
-            abs_path = os.path.join(location, export.file_path)
             try:
-                if os.path.exists(abs_path):
-                    os.remove(abs_path)
+                gdpr.remove_bundle(export.file_path)
             except OSError:
                 # Clearing file_path here would be the last reference to
                 # a bundle holding the subject's complete personal data,
@@ -455,7 +417,7 @@ def cleanup_expired_data_exports(self) -> dict:
                     "cleanup_expired_data_exports: could not remove %s for "
                     "export %s — the bundle is still on disk past its "
                     "expiry; leaving the row pending for the next run",
-                    abs_path,
+                    export.file_path,
                     export.pk,
                 )
                 stranded += 1
@@ -474,12 +436,22 @@ def cleanup_expired_data_exports(self) -> dict:
         )
         expired += 1
 
+    failed, stuck_stranded = gdpr.fail_stuck_exports(gdpr.stuck_before())
+    stranded += stuck_stranded
+
     logger.info(
-        "cleanup_expired_data_exports: expired %s export(s), %s stranded",
+        "cleanup_expired_data_exports: expired %s export(s), failed %s "
+        "stuck export(s), %s stranded",
         expired,
+        failed,
         stranded,
     )
-    return {"status": "success", "expired": expired, "stranded": stranded}
+    return {
+        "status": "success",
+        "expired": expired,
+        "failed": failed,
+        "stranded": stranded,
+    }
 
 
 #: A guest newsletter signup that was never confirmed within this window

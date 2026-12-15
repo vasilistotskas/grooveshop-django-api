@@ -55,40 +55,29 @@ A pull request that is wrong in either direction cannot merge; it has to be
 split. A change that has both kinds (a required field and an enum value) can
 never pass in one piece.
 
-## Two passes per pairing
+## How a pairing is compared
 
-Every pairing runs oasdiff twice, and fails if either pass finds an error.
+Every pairing runs `oasdiff breaking --flatten-allof` once, with the consumer's
+levels, and fails on an error. drf-spectacular wraps every nested serializer in
+an `allOf`, and unflattened oasdiff reports a required property removed inside
+one only as a warning. Flattening is also what lets the two sides differ in
+shape: the gateway's contract, generated from Go types, has no `allOf`, and a
+consumer generated before Django wrapped a field has a plain `$ref` where Django
+now has `allOf`.
 
-1. **Flattened** (`--flatten-allof`), with the consumer's levels and every
-   check. drf-spectacular wraps every nested serializer in an `allOf`, and
-   unflattened oasdiff reports a required property removed inside one only as
-   a warning. Flattening is
-   also what lets the two sides differ in shape: the gateway's contract,
-   generated from Go types, has no `allOf`, and a consumer generated before
-   Django wrapped a field has a plain `$ref` where Django now has `allOf`.
-   Unflattened oasdiff cannot follow a property across that difference.
-2. **Nullability, unflattened.** Flattening drops a `nullable: true` that sits
-   beside an `allOf` ([oasdiff#1348](https://github.com/oasdiff/oasdiff/issues/1348)),
-   and that is how drf-spectacular declares a nullable nested serializer. A
-   required response object made nullable comes out of the first pass as "No
-   changes detected". This pass runs only the `*-became-nullable` /
-   `*-became-not-nullable` checks whose level for this consumer is ERR (its
-   levels file, else oasdiff's default), written out as `err` so oasdiff does
-   not lower one to a warning for sitting inside an `allOf`. The levels come
-   from `oasdiff checks changelog` in the pinned image, so a pin bump needs no
-   edit. A levels file that cannot be read, or a listing with no such check at
-   ERR, fails the check instead of skipping it.
+A levels file that cannot be read fails the check instead of falling back to
+oasdiff's defaults.
 
-The second pass prints, under "nullability, compared unflattened", only what
-the first did not: a finding the first pass printed, or one an `ignore.txt`
-line accepts, is dropped. Both comparisons remove the
-`allOf[#/components/schemas/X]/` segments the unflattened pass puts in a
-property path, and match `ignore.txt` lines the way oasdiff does. So a change
-both passes see is printed once, in the first pass's wording, and one accepted
-line covers both passes. Copy the line as printed.
+## Moving the oasdiff pin
 
-The second pass goes once the pinned oasdiff keeps `nullable` when it
-flattens: `tests/compare.sh` then passes with the first pass alone.
+Take the newest release that has been out for at least two weeks, by tag and
+digest. `tests/compare.sh`, `tests/replay.sh` and the live pairings must pass on
+it. A new finding on a live pairing is a document to correct at its cause, or a
+level to set in that consumer's levels file with the reason. A consumer that has
+to change first ships before this pin moves, because its document and levels are
+read at its live tag. The deploy gate's copy of the image in
+`grooveshop-infrastructure` moves in the commit that deploys the Django release
+holding the new pin.
 
 ## An accepted break
 

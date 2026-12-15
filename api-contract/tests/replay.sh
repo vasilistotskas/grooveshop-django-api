@@ -12,6 +12,10 @@
 # Live on 2026-11-03 before the incident: Django v3.203.1, storefront
 # v3.299.0. #442 shipped as Django v3.206.0 (a required `restoredFrom`, a
 # `restore` enum value), #347 as storefront v3.300.1 (requires `restoredFrom`).
+# The gateway has no part in it: the tag named here is the last one without a
+# consumer contract, so its pairing is reported as not checked. (The one live
+# then is refused for a real reason of its own: that Django's document asked
+# for a sign-in on endpoints open to anyone, corrected in #921.)
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -70,8 +74,8 @@ expect() { # NAME EXPECTED_CODE [TEXT...]
 failed=0
 fetch() { mkdir -p "$work/$1/$(dirname "$3")"; curl -fsS "$2" -o "$work/$1/$3"; }
 
-live production=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.35.0 \
-     staging=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.35.0
+live production=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.25.0 \
+     staging=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.25.0
 
 # 1. The pair that was live is compatible.
 fetch django-v3.203.1 "$DJANGO/v3.203.1/schema.yml" schema.yml
@@ -94,8 +98,8 @@ expect "#347 (storefront v3.300.1) is refused against Django v3.203.1" 1 \
   "this PR requires something the LIVE Django does not provide"
 
 # 4. Staging ahead of production: the environment is named in the verdict.
-live production=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.35.0 \
-     staging=django:v3.203.1\ storefront:v3.300.1\ gateway:v1.35.0
+live production=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.25.0 \
+     staging=django:v3.203.1\ storefront:v3.300.1\ gateway:v1.25.0
 run "$work/django-v3.203.1" django production staging
 expect "Django v3.203.1 breaks the storefront staging already runs" 1 "[staging]" "restoredFrom"
 

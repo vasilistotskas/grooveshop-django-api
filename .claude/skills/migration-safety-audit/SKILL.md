@@ -35,7 +35,8 @@ Read it with the `Read` tool. Look at the `operations = [...]` list.
 | `AddField` (with `db_default=` or `null=True`) | SAFE | Old code ignores the new column |
 | `AddField` (NOT NULL with only `default=`) on an existing table | UNSAFE | Django drops the default right after `ADD COLUMN`; old INSERTs omit the column → IntegrityError |
 | `CreateModel` | SAFE | Old code doesn't reference the table |
-| `AddIndex` / a unique `AddConstraint` | USUALLY SAFE | A plain build blocks writes on a large table: use `AddIndexAdaptively` / `AddUniqueConstraintAdaptively` with `atomic = False` (`docs/migrations.md`) |
+| `AddIndex` | USUALLY SAFE | A plain build blocks writes on a large table: use `AddIndexAdaptively` with `atomic = False` (`docs/migrations.md`) |
+| `AddConstraint` (CHECK, unique; `NOT VALID` too), `AlterUniqueTogether`, `unique=True` on an existing table | UNSAFE without `contract_of` | Old pods may write a row it forbids → IntegrityError. It ships in the release after the one whose writes obey it, with `contract_of` a migration of that one; a unique one on a large table is built with `AddUniqueConstraintAdaptively` |
 | `RemoveField` | UNSAFE | Old pods still SELECT/INSERT the column → 500s |
 | `DeleteModel` | UNSAFE | Old pods still query the table → 500s |
 | `RenameField` | UNSAFE | Both old name (old pods) and new name (new pods) need to exist simultaneously |
@@ -44,7 +45,6 @@ Read it with the `Read` tool. Look at the `operations = [...]` list.
 | `AlterField` (type narrowing or incompatible change) | UNSAFE | Truncates/breaks old writes |
 | `AlterField` (`null=True` → `null=False` without `db_default`) | UNSAFE | Old pods may insert NULL → IntegrityError |
 | `AlterField` (`null=False` → `null=True`) | SAFE | More permissive |
-| `AlterUniqueTogether` / `AlterIndexTogether` | SAFE-ISH | Watch for duplicate-data violations |
 | `RunPython` | DEPENDS | Read the callable; classify what it does to data |
 | `RunSQL` | DEPENDS | Read the SQL; same logic. A drop / rename / SET NOT NULL needs `contract_of` |
 | `SeparateDatabaseAndState` | JUDGE `database_operations` | `state_operations` never touch the database |

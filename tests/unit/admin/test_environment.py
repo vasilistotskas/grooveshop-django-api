@@ -100,7 +100,6 @@ _VALID_FERNET_KEY = "ZGV2LW9ubHktaW5zZWN1cmUta2V5LW5vdC1zZWNyZXQ="
 _PRODUCTION_SECRETS = {
     "SECRET_KEY": "not-the-default",
     "DB_PASSWORD": "not-the-default",
-    "DEEPL_AUTH_KEY": "not-the-default",
     "CELERY_BROKER_URL": "amqp://user:pass@broker:5672//",
     "MEILI_MASTER_KEY": "not-the-default",
     "MEILI_SEARCH_KEY": "not-the-default",

@@ -13758,9 +13758,6 @@ msgstr "Select a valid country."
 msgid "Select a valid region."
 msgstr "Select a valid region."
 
-msgid "Select action"
-msgstr "Select action"
-
 msgid "Select all"
 msgstr "Select all"
 
@@ -20411,6 +20408,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Search multiple content types simultaneously using Meilisearch multi_search API with federation mode. Results are weighted and merged with products having weight 1.0 and blog posts having weight 0.7."
 #~ msgstr "Search multiple content types simultaneously using Meilisearch multi_search API with federation mode. Results are weighted and merged with products having weight 1.0 and blog posts having weight 0.7."
+
+#~ msgid "Select action"
+#~ msgstr "Select action"
 
 #~ msgid "Select an email to preview"
 #~ msgstr "Select an email to preview"

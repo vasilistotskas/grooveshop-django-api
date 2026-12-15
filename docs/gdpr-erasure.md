@@ -142,6 +142,36 @@ can also be run by hand from the platform admin's schedule page
 A soft-deleted order that erasure skipped was unlinked from its account with
 its data. It cannot be told apart from a guest's, so it cannot be found.
 
+## Stuck data exports
+
+An unfinished `UserDataExport` (`PENDING` or `PROCESSING`) that has not been
+updated for `EXPORT_STUCK_AFTER` (twice `CELERY_TASK_TIME_LIMIT`) counts as
+dead: a worker past the hard limit was killed. `gdpr.fail_stuck_exports`
+marks it `FAILED`: on demand when the user lists their exports or asks for a
+new one (`UserAccountViewSet.data_exports`, `request_data_export`; the
+storefront offers a new request only once the newest export is not in
+progress), and periodically inside `cleanup_expired_data_exports` for the whole
+store. Because
+a request (`gdpr.request_export`) only reuses rows that are still `in_flight`,
+a dead export (even one whose file could not be removed) never blocks a new one.
+Both `fail_stuck_exports` and account erasure (`_delete_export_files`)
+resolve the bundle path through `gdpr.export_file_path`, so any JSON file a
+killed worker wrote before saving `file_path` is removed from private media
+too.
+
+A bundle is only ever on disk while a row names it. `gdpr.store_export` writes
+it and marks the row `READY` under the row's lock, which erasure and
+`fail_stuck_exports` take too: a task whose account was erased meanwhile, or
+whose export was given up on, finds no `PROCESSING` row and writes nothing. A
+task that starts late finds its row `FAILED`, or a newer export of the same
+user (`gdpr.claim_export`), and does no work. The request and the claim each
+decide under the account's lock, so a request made while a retry takes its
+export up again answers with that export instead of making a second one. The
+erasure takes the same lock, before it locks the exports. A task whose
+compilation raises removes what it wrote
+(`gdpr.fail_export`). Once `READY` a bundle stays until it expires: an email
+that fails is sent again without a second file.
+
 ## Tests
 
 `tests/integration/user/test_gdpr_erasure_completeness.py::test_no_value_of_the_subject_survives_on_what_erasure_keeps`

@@ -1,5 +1,5 @@
-"""Unfold's ``get_action_choices`` drops Django's ``action_location``; the
-project's admins restore it (``admin.mixins.ActionLocationModelAdmin``)."""
+"""Django warns when a ``ModelAdmin`` override lacks ``action_location``;
+these tests keep every admin free of one."""
 
 from __future__ import annotations
 
@@ -10,15 +10,13 @@ import pytest
 from django.apps import apps
 from django.contrib import admin
 from django.contrib.admin.options import ActionLocation
+from django.db.models import fields
 from django.http import QueryDict
 from django.test import RequestFactory
+from django.utils import translation
 from django.utils.inspect import get_func_args
-from django.utils.translation import gettext as _
 
-from admin.mixins import (
-    ActionLocationModelAdmin,
-    _confirm_stripe_custom_action,
-)
+from admin.mixins import _confirm_stripe_custom_action
 from admin.platform_site import platform_admin_site
 from blog.models.post import BlogPost
 from user.factories.account import UserAccountFactory
@@ -32,16 +30,16 @@ def _request():
     return request
 
 
-def _model_admin() -> ActionLocationModelAdmin:
-    model_admin = admin.site._registry[BlogPost]
-    assert isinstance(model_admin, ActionLocationModelAdmin)
-    return model_admin
+def _model_admin():
+    return admin.site._registry[BlogPost]
 
 
-def test_choices_start_with_unfolds_blank_choice():
+@pytest.mark.parametrize("language", ["el", "en"])
+def test_choices_start_with_django_blank_choice(language):
     request = _request()
-    choices = _model_admin().get_action_choices(request)
-    assert choices[0] == ("", _("Select action"))
+    with translation.override(language):
+        choices = _model_admin().get_action_choices(request)
+        assert choices[0] == ("", fields.BLANK_CHOICE_LABEL)
 
 
 def test_action_location_is_honoured(monkeypatch):

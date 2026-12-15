@@ -18,6 +18,8 @@ and verified against real tenant schemas first.
 from __future__ import annotations
 
 import logging
+from collections.abc import Generator
+from contextlib import contextmanager
 
 from django.db import IntegrityError
 from django.db.migrations.operations.base import Operation
@@ -54,6 +56,10 @@ class AddIndexAdaptively(Operation):
     ``-c statement_timeout=30000``, a concurrent build is a single
     statement that also waits out every open snapshot on the table, and
     being cancelled is precisely what leaves an INVALID index behind.
+    ``lock_timeout``, which the migrate command sets for every statement, is
+    lifted for a concurrent build for the same reason: PostgreSQL applies it
+    to those waits too, and nothing queues behind them, because the lock the
+    build holds blocks no read and no write.
 
     Resumable by construction — ``IF NOT EXISTS`` makes a re-run a no-op,
     and because ``IF NOT EXISTS`` happily skips an index that exists but
@@ -102,10 +108,11 @@ class AddIndexAdaptively(Operation):
             previous = _lift_statement_timeout(cursor)
             try:
                 _drop_if_invalid(cursor, name)
-                cursor.execute(
-                    f'CREATE INDEX {concurrently} IF NOT EXISTS "{name}" '
-                    f'ON "{table}" ({columns})'
-                )
+                with _patient_unless_in_transaction(connection, cursor):
+                    cursor.execute(
+                        f'CREATE INDEX {concurrently} IF NOT EXISTS "{name}" '
+                        f'ON "{table}" ({columns})'
+                    )
             finally:
                 _restore_statement_timeout(cursor, previous)
 
@@ -135,9 +142,11 @@ class AddIndexAdaptively(Operation):
         with connection.cursor() as cursor:
             previous = _lift_statement_timeout(cursor)
             try:
-                cursor.execute(
-                    f'DROP INDEX {concurrently} IF EXISTS "{self.index.name}"'
-                )
+                with _patient_unless_in_transaction(connection, cursor):
+                    cursor.execute(
+                        f"DROP INDEX {concurrently} IF EXISTS "
+                        f'"{self.index.name}"'
+                    )
             finally:
                 _restore_statement_timeout(cursor, previous)
 
@@ -162,6 +171,25 @@ def _lift_statement_timeout(cursor) -> str:
 
 def _restore_statement_timeout(cursor, previous: str) -> None:
     cursor.execute("SET statement_timeout = %s", [previous])
+
+
+@contextmanager
+def _patient_unless_in_transaction(connection, cursor) -> Generator[None]:
+    """No ``lock_timeout`` for a ``CONCURRENTLY`` statement.
+
+    Inside a transaction the statement is the plain one, whose lock does make
+    other queries queue, so the timeout stays.
+    """
+    if connection.in_atomic_block:
+        yield
+        return
+    cursor.execute("SHOW lock_timeout")
+    previous = cursor.fetchone()[0]
+    cursor.execute("SET lock_timeout = 0")
+    try:
+        yield
+    finally:
+        cursor.execute("SET lock_timeout = %s", [previous])
 
 
 def _drop_if_invalid(cursor, index_name: str) -> None:
@@ -396,9 +424,10 @@ class AddUniqueConstraintAdaptively(Operation):
     Only outside a transaction: inside one a failed statement leaves
     nothing behind, and the transaction is already aborted.
 
-    ``statement_timeout`` is lifted for the build, as in
-    ``AddIndexAdaptively``. The migration using this MUST set
-    ``atomic = False``, or the non-transactional branch can never be taken.
+    ``statement_timeout`` is lifted for the build, and ``lock_timeout`` for a
+    concurrent one, as in ``AddIndexAdaptively``. The migration using this
+    MUST set ``atomic = False``, or the non-transactional branch can never be
+    taken.
     """
 
     reduces_to_sql = False
@@ -450,21 +479,23 @@ class AddUniqueConstraintAdaptively(Operation):
                 _drop_if_invalid(cursor, name)
                 self._refuse_duplicates(model, connection)
                 try:
-                    cursor.execute(sql)
+                    with _patient_unless_in_transaction(connection, cursor):
+                        cursor.execute(sql)
                 except Exception:
                     if not connection.in_atomic_block:
-                        self._drop_failed_build(cursor)
+                        self._drop_failed_build(connection, cursor)
                     raise
             finally:
                 _restore_statement_timeout(cursor, previous)
 
-    def _drop_failed_build(self, cursor) -> None:
+    def _drop_failed_build(self, connection, cursor) -> None:
         """Remove the INVALID index a failed ``CREATE INDEX CONCURRENTLY``
         leaves behind. Never raises: the build's own error is the one the
         operator needs, and a cleanup that fails is logged for them."""
         name = self.constraint.name
         try:
-            cursor.execute(f'DROP INDEX CONCURRENTLY IF EXISTS "{name}"')
+            with _patient_unless_in_transaction(connection, cursor):
+                cursor.execute(f'DROP INDEX CONCURRENTLY IF EXISTS "{name}"')
         except Exception:
             logger.exception(
                 "The build of %s failed and its INVALID index could not be "
@@ -515,10 +546,11 @@ class AddUniqueConstraintAdaptively(Operation):
         with connection.cursor() as cursor:
             previous = _lift_statement_timeout(cursor)
             try:
-                cursor.execute(
-                    f"DROP INDEX {concurrently} IF EXISTS "
-                    f'"{self.constraint.name}"'
-                )
+                with _patient_unless_in_transaction(connection, cursor):
+                    cursor.execute(
+                        f"DROP INDEX {concurrently} IF EXISTS "
+                        f'"{self.constraint.name}"'
+                    )
             finally:
                 _restore_statement_timeout(cursor, previous)
 

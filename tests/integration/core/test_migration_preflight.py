@@ -10,7 +10,8 @@ correct two-step precedent (``page_config`` 0025/0026).
 
 Synthetic migrations cover the shapes the history does not: a contract
 ``RunSQL`` with and without ``contract_of``, NOT NULL columns with and
-without ``db_default``, ``accepted_downtime``, router scoping.
+without ``db_default``, ``accepted_downtime``, router scoping. Constraints
+have their own module (``test_migration_preflight_constraints``).
 
 The command itself runs against the test database twice: fully
 migrated (safe), and with ``blog`` rolled back one migration inside the
@@ -31,67 +32,24 @@ from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.state import ProjectState
 from django.test import TestCase
 
-from core.db.migration_safety import Finding, classify
-
-MAX_LENGTH = 63
-
-
-def _allow_everything(app_label, **hints):
-    return True
-
-
-def _deploy(*first_pending: tuple[str, str]):
-    """(applied state, applied keys, pending migrations) for a deploy that
-    applies ``first_pending`` and everything depending on them."""
-    loader = MigrationLoader(None, ignore_no_migrations=True)
-    graph = loader.graph
-    pending: set[tuple[str, str]] = set()
-    for key in first_pending:
-        pending.update(graph.backwards_plan(key))
-    order: list[tuple[str, str]] = []
-    for leaf in graph.leaf_nodes():
-        for key in graph.forwards_plan(leaf):
-            if key not in order:
-                order.append(key)
-    applied = [key for key in order if key not in pending]
-    state = graph.make_state(
-        nodes=applied, at_end=True, real_apps=loader.unmigrated_apps
-    )
-    plan = [graph.nodes[key] for key in order if key in pending]
-    return state, frozenset(applied), plan
-
-
-def _classify(
-    state, applied, plan, *, allow=_allow_everything
-) -> list[Finding]:
-    return classify(
-        plan, state, allow=allow, applied=applied, max_length=MAX_LENGTH
-    )
-
-
-def _reasons(findings: list[Finding], migration: tuple[str, str]) -> list[str]:
-    return [f.reason for f in findings if f.migration == migration]
-
-
-def _migration(app_label: str, name: str, operations, **attributes):
-    """A migration as a file declares it: attributes on the class."""
-    cls = type(
-        "Migration",
-        (migrations.Migration,),
-        {"operations": operations, **attributes},
-    )
-    return cls(name, app_label)
+from tests.utils.migration_plans import (
+    classify_deploy,
+    deploy,
+    migration_of,
+    reasons_of,
+    serving_now,
+)
 
 
 @pytest.fixture(scope="module")
 def serving_at_blog_0034():
-    return _deploy(("blog", "0035_seo_translated_fields"))
+    return deploy(("blog", "0035_seo_translated_fields"))
 
 
 class TestTheV3770Incident:
     def test_the_shared_seo_rename_is_blocked(self, serving_at_blog_0034):
-        findings = _classify(*serving_at_blog_0034)
-        reasons = _reasons(findings, ("blog", "0035_seo_translated_fields"))
+        findings = classify_deploy(*serving_at_blog_0034)
+        reasons = reasons_of(findings, ("blog", "0035_seo_translated_fields"))
 
         for column in ("seo_title", "seo_description", "seo_keywords"):
             assert (
@@ -102,8 +60,8 @@ class TestTheV3770Incident:
     def test_translated_columns_without_db_default_are_blocked(
         self, serving_at_blog_0034
     ):
-        findings = _classify(*serving_at_blog_0034)
-        reasons = _reasons(findings, ("blog", "0035_seo_translated_fields"))
+        findings = classify_deploy(*serving_at_blog_0034)
+        reasons = reasons_of(findings, ("blog", "0035_seo_translated_fields"))
 
         assert (
             "adds NOT NULL column blog_blogpost_translation.seo_title "
@@ -114,17 +72,18 @@ class TestTheV3770Incident:
     def test_dropping_columns_created_in_the_same_deploy_is_safe(
         self, serving_at_blog_0034
     ):
-        findings = _classify(*serving_at_blog_0034)
+        findings = classify_deploy(*serving_at_blog_0034)
 
         assert (
-            _reasons(findings, ("blog", "0037_remove_shared_seo_fields")) == []
+            reasons_of(findings, ("blog", "0037_remove_shared_seo_fields"))
+            == []
         )
 
     def test_the_history_table_drop_is_blocked(self):
-        findings = _classify(
-            *_deploy(("product", "0044_seo_translated_fields"))
+        findings = classify_deploy(
+            *deploy(("product", "0044_seo_translated_fields"))
         )
-        reasons = _reasons(
+        reasons = reasons_of(
             findings, ("product", "0046_remove_shared_seo_fields")
         )
 
@@ -136,12 +95,12 @@ class TestTheV3770Incident:
 
 class TestTheTwoStepPrecedent:
     def test_nullable_then_state_only_removal_is_safe(self):
-        findings = _classify(
-            *_deploy(("page_config", "0025_navigation_drop_json_from_state"))
+        findings = classify_deploy(
+            *deploy(("page_config", "0025_navigation_drop_json_from_state"))
         )
 
         assert (
-            _reasons(
+            reasons_of(
                 findings,
                 ("page_config", "0025_navigation_drop_json_from_state"),
             )
@@ -158,27 +117,27 @@ EXPAND = ("page_config", "0025_navigation_drop_json_from_state")
 
 class TestContractMigrations:
     def _serving_after_expand(self):
-        state, applied, _plan = _deploy(
+        state, applied, _plan = deploy(
             ("page_config", "0026_navigation_drop_json_columns")
         )
         return state, applied
 
     def test_a_contract_after_its_expand_was_deployed_is_safe(self):
         state, applied = self._serving_after_expand()
-        contract = _migration(
+        contract = migration_of(
             "page_config", "0999_drop", [DROP], contract_of=[EXPAND]
         )
 
-        assert _classify(state, applied, [contract]) == []
+        assert classify_deploy(state, applied, [contract]) == []
 
     def test_a_contract_in_the_same_deploy_as_its_expand_is_blocked(self):
-        state, applied, plan = _deploy(EXPAND)
-        contract = _migration(
+        state, applied, plan = deploy(EXPAND)
+        contract = migration_of(
             "page_config", "0999_drop", [DROP], contract_of=[EXPAND]
         )
 
-        reasons = _reasons(
-            _classify(state, applied, [*plan, contract]),
+        reasons = reasons_of(
+            classify_deploy(state, applied, [*plan, contract]),
             ("page_config", "0999_drop"),
         )
 
@@ -193,8 +152,8 @@ class TestContractMigrations:
     def test_destructive_sql_without_contract_of_is_blocked(self):
         state, applied = self._serving_after_expand()
 
-        findings = _classify(
-            state, applied, [_migration("page_config", "0999_drop", [DROP])]
+        findings = classify_deploy(
+            state, applied, [migration_of("page_config", "0999_drop", [DROP])]
         )
 
         assert [f.reason for f in findings] == [
@@ -206,14 +165,16 @@ class TestContractMigrations:
 
     def test_an_unknown_contract_target_is_blocked(self):
         state, applied = self._serving_after_expand()
-        contract = _migration(
+        contract = migration_of(
             "page_config",
             "0999_drop",
             [DROP],
             contract_of=[("page_config", "0998_missing")],
         )
 
-        assert [f.reason for f in _classify(state, applied, [contract])] == [
+        assert [
+            f.reason for f in classify_deploy(state, applied, [contract])
+        ] == [
             (
                 "contract_of page_config.0998_missing is not an applied "
                 "migration of this schema"
@@ -267,25 +228,25 @@ class TestContractMigrations:
     ):
         # A declared ``contract_of`` is not enough: the migration it names
         # must have taken the column out of the state.
-        state, applied = _serving_now()
-        contract = _migration(
+        state, applied = serving_now()
+        contract = migration_of(
             "country",
             "0999_drop",
             [migrations.RunSQL(sql)],
             contract_of=[("country", "0015_image_flag_servable")],
         )
 
-        assert [f.reason for f in _classify(state, applied, [contract])] == [
-            f"removes {key}, which the serving release still reads"
-        ]
+        assert [
+            f.reason for f in classify_deploy(state, applied, [contract])
+        ] == [f"removes {key}, which the serving release still reads"]
 
     def test_dropping_the_rates_country_after_the_expand_is_blocked(self):
         # The case this exists for: ``0025`` kept ``country`` in the state,
         # so a contract of it would have dropped a column in use.
-        state, applied, _plan = _deploy(
+        state, applied, _plan = deploy(
             ("shipping", "0026_shipping_rate_zone_rerun")
         )
-        contract = _migration(
+        contract = migration_of(
             "shipping",
             "0999_drop",
             [
@@ -296,7 +257,9 @@ class TestContractMigrations:
             contract_of=[("shipping", "0025_shipping_rate_zone_required")],
         )
 
-        assert [f.reason for f in _classify(state, applied, [contract])] == [
+        assert [
+            f.reason for f in classify_deploy(state, applied, [contract])
+        ] == [
             (
                 "removes column shipping_shippingrate.country_id, which the "
                 "serving release still reads"
@@ -314,16 +277,19 @@ class TestContractMigrations:
         assert contracts
 
         for key in contracts:
-            state, applied, plan = _deploy(key)
+            state, applied, plan = deploy(key)
             migration = next(m for m in plan if (m.app_label, m.name) == key)
-            assert _reasons(_classify(state, applied, [migration]), key) == []
+            assert (
+                reasons_of(classify_deploy(state, applied, [migration]), key)
+                == []
+            )
 
     def test_a_fresh_schema_runs_the_contract(self):
-        contract = _migration(
+        contract = migration_of(
             "page_config", "0999_drop", [DROP], contract_of=[EXPAND]
         )
 
-        assert _classify(ProjectState(), frozenset(), [contract]) == []
+        assert classify_deploy(ProjectState(), frozenset(), [contract]) == []
 
     @pytest.mark.parametrize(
         "sql",
@@ -332,6 +298,7 @@ class TestContractMigrations:
             "ALTER TABLE page_config_navigationmenu ALTER slot DROP DEFAULT",
             "ALTER TABLE page_config_navigationmenu DROP CONSTRAINT foo",
             "ALTER TABLE page_config_navigationmenu RENAME CONSTRAINT a TO b",
+            "ALTER TABLE page_config_navigationmenu ADD COLUMN n int DEFAULT 0",
             (
                 "ALTER TABLE page_config_navigationmenu ALTER note SET "
                 "DEFAULT 'it''s a DROP COLUMN slot' /* DROP COLUMN slot */"
@@ -340,26 +307,15 @@ class TestContractMigrations:
     )
     def test_sql_that_removes_nothing_needs_no_declaration(self, sql):
         state, applied = self._serving_after_expand()
-        migration = _migration(
+        migration = migration_of(
             "page_config", "0999_sql", [migrations.RunSQL(sql)]
         )
 
-        assert _classify(state, applied, [migration]) == []
-
-
-def _serving_now():
-    loader = MigrationLoader(None, ignore_no_migrations=True)
-    nodes = loader.graph.leaf_nodes()
-    return (
-        loader.graph.make_state(
-            nodes=nodes, at_end=True, real_apps=loader.unmigrated_apps
-        ),
-        frozenset(loader.graph.nodes),
-    )
+        assert classify_deploy(state, applied, [migration]) == []
 
 
 def _add(field: models.Field):
-    return _migration(
+    return migration_of(
         "country",
         "0999_add",
         [migrations.AddField("country", "postal_code_note", field)],
@@ -371,18 +327,18 @@ class TestAddingAndTighteningColumns:
         # The shape of country/0011_country_postal_code_format.
         field = models.CharField(max_length=50, default="", db_default="")
 
-        assert _classify(*_serving_now(), [_add(field)]) == []
+        assert classify_deploy(*serving_now(), [_add(field)]) == []
 
     def test_nullable_is_safe(self):
         field = models.CharField(max_length=50, null=True)
 
-        assert _classify(*_serving_now(), [_add(field)]) == []
+        assert classify_deploy(*serving_now(), [_add(field)]) == []
 
     def test_not_null_with_only_a_python_default_is_blocked(self):
         field = models.CharField(max_length=50, default="")
 
         assert [
-            f.reason for f in _classify(*_serving_now(), [_add(field)])
+            f.reason for f in classify_deploy(*serving_now(), [_add(field)])
         ] == [
             (
                 "adds NOT NULL column country_country.postal_code_note "
@@ -392,7 +348,7 @@ class TestAddingAndTighteningColumns:
         ]
 
     def test_a_not_null_column_on_a_new_table_is_safe(self):
-        created = _migration(
+        created = migration_of(
             "country",
             "0999_create",
             [
@@ -409,17 +365,17 @@ class TestAddingAndTighteningColumns:
             ],
         )
 
-        assert _classify(*_serving_now(), [created]) == []
+        assert classify_deploy(*serving_now(), [created]) == []
 
     def test_making_a_nullable_column_not_null_is_blocked(self):
-        state, applied = _serving_now()
+        state, applied = serving_now()
         # The serving release already has the column, nullable.
         migrations.AddField(
             "country",
             "postal_code_note",
             models.CharField(max_length=50, null=True),
         ).state_forwards("country", state)
-        tighten = _migration(
+        tighten = migration_of(
             "country",
             "0999_tighten",
             [
@@ -431,7 +387,7 @@ class TestAddingAndTighteningColumns:
             ],
         )
 
-        findings = _classify(state, applied, [tighten])
+        findings = classify_deploy(state, applied, [tighten])
 
         assert [f.reason for f in findings] == [
             (
@@ -443,7 +399,7 @@ class TestAddingAndTighteningColumns:
 
 class TestRenamesAndDeletes:
     def test_a_state_only_rename_that_keeps_the_column_is_safe(self):
-        rename = _migration(
+        rename = migration_of(
             "country",
             "0999_rename",
             [
@@ -456,13 +412,13 @@ class TestRenamesAndDeletes:
             ],
         )
 
-        assert _classify(*_serving_now(), [rename]) == []
+        assert classify_deploy(*serving_now(), [rename]) == []
 
     def test_a_real_rename_is_blocked(self):
-        findings = _classify(
-            *_serving_now(),
+        findings = classify_deploy(
+            *serving_now(),
             [
-                _migration(
+                migration_of(
                     "country",
                     "0999_rename",
                     [migrations.RenameField("country", "alpha_3", "iso3")],
@@ -478,10 +434,10 @@ class TestRenamesAndDeletes:
         ]
 
     def test_a_dropped_table_is_reported_once_not_per_column(self):
-        findings = _classify(
-            *_serving_now(),
+        findings = classify_deploy(
+            *serving_now(),
             [
-                _migration(
+                migration_of(
                     "page_config",
                     "0999_delete",
                     [migrations.DeleteModel("LegalDocumentVersion")],
@@ -498,10 +454,10 @@ class TestRenamesAndDeletes:
         ]
 
     def test_accepted_downtime_reports_without_blocking(self):
-        findings = _classify(
-            *_serving_now(),
+        findings = classify_deploy(
+            *serving_now(),
             [
-                _migration(
+                migration_of(
                     "country",
                     "0999_rename",
                     [migrations.RenameField("country", "alpha_3", "iso3")],
@@ -515,10 +471,10 @@ class TestRenamesAndDeletes:
         assert findings[0].accepted_downtime == "maintenance window 2026-10-01"
 
     def test_an_app_the_router_keeps_out_of_the_schema_is_ignored(self):
-        findings = _classify(
-            *_serving_now(),
+        findings = classify_deploy(
+            *serving_now(),
             [
-                _migration(
+                migration_of(
                     "country",
                     "0999_rename",
                     [migrations.RenameField("country", "alpha_3", "iso3")],
@@ -539,7 +495,7 @@ def test_a_fresh_schema_passes_the_whole_history():
             if key not in order:
                 order.append(key)
 
-    findings = _classify(
+    findings = classify_deploy(
         ProjectState(real_apps=loader.unmigrated_apps),
         frozenset(),
         [graph.nodes[key] for key in order],

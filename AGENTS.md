@@ -206,7 +206,9 @@ column the new code stops writing a `db_default` or `null=True`);
 release N+1, once N runs in production, drops it with a `RunSQL` whose
 migration declares `contract_of = [("<app>", "<expand migration>")]`.
 Every new NOT NULL column on an existing table needs `db_default` — a
-plain `default=` is dropped right after `ADD COLUMN`.
+plain `default=` is dropped right after `ADD COLUMN`. A constraint on an
+existing table is a contract too: it declares `contract_of` a migration of
+the release whose writes already obey it.
 `manage.py migration_preflight` enforces this in CI and as PreSync step
 0; `accepted_downtime = "<reason>"` on a migration is the reported
 escape hatch. Full rule and the worked SEO example: `docs/migrations.md`.

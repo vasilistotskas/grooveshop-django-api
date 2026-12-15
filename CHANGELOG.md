@@ -3,6 +3,143 @@
 
 
 
+## v3.307.5 (2026-12-15)
+
+### Bug fixes
+
+* fix(core): a database restart, a dead data export and small clean-ups (#1112) ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+* fix(user): a data export that died no longer blocks the next request ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+* fix(core): the connection pool finds the database again within two seconds of a restart (#1093) ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+* fix: what a cold review of the batch found
+
+- The pool's failure callback starts another series of attempts whenever a
+  request waits. ConnectionPool.check does so only below the minimum size, and
+  connections that requests hold count towards it, so two slow requests left
+  those behind them waiting for nothing.
+- The export list marks a dead export FAILED too. The storefront offers a new
+  request only while the newest export is not in progress, so the check at the
+  request alone was never reached from the shop.
+- An export's bundle is written under its row's lock, and only while the row is
+  PROCESSING. An account erased while its export was compiled left the whole
+  bundle on disk with nothing naming it.
+- A task whose export was given up on while it waited in the queue does no
+  work, instead of a second file and a second email.
+- A task that raises removes its bundle, whole or half written. ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+* fix: a bundle that cannot be reached is not taken for absent
+
+os.path.exists answers False for a file in a folder it may not read, so the
+export sweeps and erasure could let go of a bundle still on disk. They remove
+it and take only FileNotFoundError for absent.
+
+An export is never too young to be dead and too old to be in flight: the
+in-flight limit is read before the dead ones are failed. The pool test is
+skipped when the pool is switched off. ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+* fix(user): a retried export gives way to the one asked for since
+
+Between two attempts its row says FAILED, so the user can ask for another, and
+the retry then made a second file and a second email. The list, the request
+and the sweep share one limit for a dead export. ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+* fix(user): a finished data export outlives a failed email
+
+A notification email that failed marked the export FAILED, and removed its
+bundle since the last change. Making the bundle and sending the email are two
+steps now: a retry after a failed email only sends the email.
+
+A copy of the task that fails no longer undoes a bundle another copy finished,
+and an export that gives way to a newer one ends as FAILED instead of
+answering the next request as the one in progress. ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+* fix(user): a data export request and a retry decide one after the other
+
+Between two attempts of a data export its row says FAILED. A request read
+that and made a new export while the retry, which had just looked for a
+newer one, took the old one up again: two files and two emails. Both now
+decide under the account's lock, and the erasure takes it before it locks
+the exports, so all three lock in the same order.
+
+An export taken up again also drops the error of the attempt before. ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+### Chores
+
+* chore(settings): drop DEEPL_AUTH_KEY, which nothing reads ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+* chore(builder): stop purging the builderPage handler the storefront dropped ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+### Continuous integration
+
+* ci(api-contract): move oasdiff to 1.41.0 and compare each pair once (#1094)
+
+oasdiff 1.39 keeps `nullable` when it flattens an `allOf`, so the second,
+unflattened pass and the code that merged its findings into the first are gone.
+The newer release also sees an endpoint start to ask for a sign-in. The replay
+names a gateway without a contract, because the document of that day really did
+ask for one on public endpoints. ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+### Refactoring
+
+* refactor(admin): remove the action_location workaround Unfold no longer needs ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+### Testing
+
+* test(user): the export is still ready after its email was sent again ([`9e5af30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9e5af309e19ea78fbfd60e4a578eca264d7427ee))
+
+## v3.307.4 (2026-12-15)
+
+### Bug fixes
+
+* fix(core): refuse a new constraint the serving release may break, and bound migration lock waits (#1110) ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
+* fix(core): refuse a new constraint the serving release may break, and bound migration lock waits
+
+migration_preflight let AddConstraint through, so a CHECK or a unique
+constraint could land while the previous release still wrote rows that
+break it. A constraint on a table in use (AddConstraint, its NOT VALID and
+concurrent forms, unique_together, unique=True, RunSQL) now needs
+contract_of naming a migration of the release that already obeys it.
+
+The migrate command sets lock_timeout (DB_MIGRATION_LOCK_TIMEOUT_MS, 3 s)
+for its run. An ALTER TABLE that waits for a pod's transaction makes every
+later query on the table queue behind it, for up to the 30 s
+statement_timeout until now. The concurrent index builds lift it, since
+PostgreSQL applies it to their waits too and they block nobody. ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
+* fix(core): the preflight sees a constraint written inside ADD COLUMN
+
+A RunSQL column with its own CHECK or UNIQUE constrains a table in use as much
+as a named constraint does: the check may read another column, and every row
+the serving release inserts takes the same default. ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
+* fix(migrations): the preflight sees the constraints a field brings
+
+An AlterField to a field with a CHECK (PositiveIntegerField) or with a database
+foreign key, and an AddField that is unique with one default for every row,
+constrained a table the serving release writes and passed. In RunSQL, NOT NULL
+as a table constraint and on an added column with nothing to fill it did too.
+
+A unique constraint over a new nullable column without a default needs no
+declaration any more: the serving release leaves the column NULL. It is the
+pattern docs/migrations.md asks for, and three past releases used it.
+
+The documentation says what the preflight does on a retry after a lock
+timeout. The cleanup of a failed concurrent build has a test of its own. ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
+* fix(migrations): a column tightened later in the deploy is judged as it ends
+
+A new column the serving release leaves NULL may be unique. The same deploy
+could then make it NOT NULL or give it a default, Django's own recipe for a
+unique field, and nothing looked again, so every INSERT of the serving release
+failed. The preflight now refuses both.
+
+A generated column counts as filled, a default repeats unless it is known to
+give each row its own value, and in RunSQL a default dropped right after the
+column was added and one that references another table are seen. ([`f0c7ca2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0c7ca2ec58e97cc82dc858d1a43b3cc4c1d60e9))
+
 ## v3.307.3 (2026-12-15)
 
 ### Bug fixes

@@ -1,5 +1,5 @@
 # consumer.yml with a required property removed from an object inside an
-# allOf branch (2026-10-27): the flattened pass must keep refusing it.
+# allOf branch (2026-10-27): only a warning unless the allOf is flattened.
 openapi: 3.0.3
 info: {title: fixture, version: "1"}
 paths:

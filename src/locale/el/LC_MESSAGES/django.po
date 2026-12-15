@@ -13765,9 +13765,6 @@ msgstr "Επιλέξτε έγκυρη χώρα."
 msgid "Select a valid region."
 msgstr "Επιλέξτε έγκυρη περιοχή."
 
-msgid "Select action"
-msgstr "Επιλογή ενέργειας"
-
 msgid "Select all"
 msgstr "Επιλογή όλων"
 
@@ -21022,6 +21019,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Select Order"
 #~ msgstr "Επιλογή παραγγελίας"
+
+#~ msgid "Select action"
+#~ msgstr "Επιλογή ενέργειας"
 
 #~ msgid "Select an email to preview"
 #~ msgstr "Επιλέξτε email για προεπισκόπηση"

@@ -7,10 +7,10 @@
 #   api-contract/tests/compare.sh
 #
 # consumer.yml is what a consumer generated its parsers from; each other
-# fixture is it with one change. The nullability cases are #710: flattening
-# drops a `nullable: true` beside an `allOf` (oasdiff/oasdiff#1348), so
-# without the unflattened nullability pass the first two loosenings below
-# pass as "No changes detected".
+# fixture is it with one change. The nullability cases are #710: oasdiff
+# before 1.39 dropped a `nullable: true` beside an `allOf` when it flattened
+# (oasdiff/oasdiff#1348), and the first two loosenings below passed as "No
+# changes detected".
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -73,21 +73,13 @@ run consumer.yml required-removed.yml
 expect "a required property removed inside allOf is still refused flattened" 1 \
   "removed the required property \`author/name\`" "[response-required-property-removed]"
 
-# A change both passes see is printed once, in the flattened pass's
-# wording; the nullability pass's copy (`author/allOf[...]/name`) is dropped.
 run consumer.yml inner-nullable.yml
 expect "a property made nullable inside an allOf is refused" 1 \
-  "the response property \`author/name\` became nullable" \
-  "the response property \`parent/user/name\` became nullable"
-if grep -qF -- "allOf[#/components/schemas/User]/name" <<<"$output"; then
-  echo "FAIL a nullability change is reported by both passes"; failed=1
-else
-  echo "ok   a nullability change is reported once"
-fi
+  "the response property \`author/name\` became nullable for the status \`200\` (shared schema: \`Comment\`, also at \`parent/user/name\`)" \
+  "the response property \`author/name\` became nullable for the status \`201\` (shared schema: \`Comment\`, also at \`parent/user/name\`)"
 
-# The two sides shaped differently: unflattened oasdiff cannot follow a
-# property from a plain $ref to an allOf, so only the flattened pass sees
-# these, and it must keep the nullability checks.
+# The two sides shaped differently: a plain $ref in one document, the same
+# component wrapped in an allOf in the other.
 run consumer-ref.yml inner-nullable.yml
 expect "a property made nullable where the consumer has \$ref and Django allOf is refused" 1 \
   "the response property \`author/name\` became nullable for the status \`200\`" \
@@ -100,7 +92,7 @@ run gateway-consumer.json gateway-django-nullable.yml gateway-levels.txt
 expect "a feature flag made nullable is refused against the gateway's contract" 1 \
   "the response property \`features/customerAccounts\` became nullable for the status \`200\`"
 
-# The consumer's own levels decide, in the nullability pass as in the first.
+# The consumer's own levels decide.
 printf 'response-property-became-nullable INFO\n' > "$work/fixtures/lenient-levels.txt"
 run consumer.yml response-nullable.yml lenient-levels.txt
 expect "a consumer that tolerates null in responses is not refused" 0 "ok"
@@ -109,8 +101,7 @@ expect "a consumer that tolerates null in responses is not refused" 0 "ok"
 run consumer.yml consumer.yml no-such-levels.txt
 expect "a missing levels file cannot be checked" 2 "cannot read the severity levels"
 
-# An accepted break is accepted in the nullability pass too: a line in the
-# wording only that pass prints (#709's shape) ...
+# An accepted break: the line copied as printed accepts it ...
 cat > "$work/rules/ignore.txt" <<'EOF'
 2026-11-15 until storefront v9.9.9 | fixture | GET /comment the response property `author` became nullable for the status `200`
 2026-11-15 until storefront v9.9.9 | fixture | GET /comment the response property `parent/user` became nullable for the status `200`
@@ -118,28 +109,19 @@ cat > "$work/rules/ignore.txt" <<'EOF'
 2026-11-15 until storefront v9.9.9 | fixture | POST /comment the response property `parent/user` became nullable for the status `201`
 EOF
 run consumer.yml response-nullable.yml
-expect "ignore.txt accepts a nullability break only the unflattened pass sees" 0 "ok"
+expect "ignore.txt accepts a line copied as printed" 0 "ok"
 
-# ... and one line in the printed (flattened) wording covers both passes.
+# ... its note on the component's other uses included, and not a line without it.
 cat > "$work/rules/ignore.txt" <<'EOF'
-2026-11-15 until storefront v9.9.9 | fixture | GET /comment the response property `author/name` became nullable for the status `200`
-2026-11-15 until storefront v9.9.9 | fixture | GET /comment the response property `parent/user/name` became nullable for the status `200`
+2026-11-15 until storefront v9.9.9 | fixture | GET /comment the response property `author/name` became nullable for the status `200` (shared schema: `Comment`, also at `parent/user/name`)
 2026-11-15 until storefront v9.9.9 | fixture | POST /comment the response property `author/name` became nullable for the status `201`
-2026-11-15 until storefront v9.9.9 | fixture | POST /comment the response property `parent/user/name` became nullable for the status `201`
 EOF
 run consumer.yml inner-nullable.yml
-expect "one ignore.txt line accepts a change both passes see" 0 "ok"
+expect "ignore.txt accepts only the line copied whole" 1 "1 changes: 1 error" "POST /comment"
 
-# A finding only the nullability pass sees, inside a nested allOf, is
-# printed with its `allOf[...]` segment: the line copied as printed accepts it.
 : > "$work/rules/ignore.txt"
 run nested-consumer.yml nested-nullable.yml
 expect "a nested object made nullable beside allOf is refused" 1 \
-  "the response property \`parent/allOf[#/components/schemas/Parent]/user\` became nullable for the status \`200\`"
-cat > "$work/rules/ignore.txt" <<'EOF'
-2026-11-15 until storefront v9.9.9 | fixture | GET /comment the response property `parent/allOf[#/components/schemas/Parent]/user` became nullable for the status `200`
-EOF
-run nested-consumer.yml nested-nullable.yml
-expect "ignore.txt accepts a nested allOf finding copied as printed" 0 "ok"
+  "the response property \`parent/user\` became nullable for the status \`200\`"
 
 exit "$failed"

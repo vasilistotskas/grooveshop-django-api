@@ -196,15 +196,19 @@ earlier requests had left over towards them (`line_carried`).
   (`PaidUnits.spare`) goes towards the next unit: the next request claims only
   the difference and records the rest as `line_carried`. Its unit is paid for
   while that money is there.
-- What several requests for one statement have left over together pays for
-  units of that statement. A whole unit paid by the left-overs of different
-  statements goes to the one that is short of units it asked for, the first
-  to ask when several are: counted for none, each of them would be
-  paid the whole unit again. When none is short (the last unit of a line
-  refunded to the last cent, a unit worth less than a cent) it counts in the
-  line's total and belongs to no statement.
+- **A left-over is never worked out to be somebody's unit.** What several
+  requests have left over together can be a whole unit. It counts in the line's
+  total and as `PaidUnits.unassigned`, and it belongs to no statement: whose it
+  is would change with the next share declined, after a statement was closed on
+  it. No statement is offered that money again (`statement_refund_room`), so one
+  short of exactly that unit stays accepted with nothing to refund, and staff
+  close it with "Mark as refunded". It takes two refunds of one line that each
+  lost a share of several.
 - A line that has not had back its whole value has a unit left to refund, so
   its last cents can always be paid with one.
+- `PaidUnits.settled` holds the units that no refund still `PENDING` can
+  change. While one of the line is in flight only what each settled request paid
+  from its own money is in it: the one in flight may lean on the same left-over.
 
 Units and value are read together, in one query: `RefundService._decline`
 updates a share without the order's lock, so two reads could straddle it and

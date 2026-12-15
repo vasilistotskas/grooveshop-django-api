@@ -417,12 +417,12 @@ class WithdrawalService:
     @transaction.atomic
     def settle_if_refunded(cls, withdrawal: OrderWithdrawal) -> bool:
         """Move an ACCEPTED statement to REFUNDED when the settled refunds
-        made for it have paid for every unit of it (:meth:`_covered`). Returns
-        whether it moved; a statement in another status, or one a refund
-        still PENDING has yet to cover, is left as it is."""
+        made for it have paid for every unit of it (:meth:`_covered`), in
+        money no refund still PENDING can take back. Returns whether it moved;
+        a statement in another status is left as it is."""
         _order, locked = cls._lock(withdrawal)
         if locked.status != OrderWithdrawalStatus.ACCEPTED or not cls._covered(
-            locked
+            locked, settled=True
         ):
             return False
         cls._write(
@@ -435,21 +435,22 @@ class WithdrawalService:
         return True
 
     @classmethod
-    def paid_statements(cls, order: Order) -> list[OrderWithdrawal]:
-        """The statements of *order* that settled refunds made REFUNDED and
-        still pay for (:meth:`_covered`). Read before a refund is reversed,
-        they are the statements the reversal can leave unpaid. One staff
-        marked refunded is never among them, even when a refund now covers
-        it too: staff confirmed that money went back elsewhere."""
-        return [
-            statement
-            for statement in OrderWithdrawal.objects.filter(
-                order=order,
-                status=OrderWithdrawalStatus.REFUNDED,
-                refunded_by=OrderWithdrawalRefundedBy.REFUNDS,
-            ).order_by("pk")
-            if cls._covered(statement)
-        ]
+    def recheck_statements(cls, order_id: int) -> None:
+        """Compare every statement of the order that its refunds decide with
+        what they paid for, after one of them was answered or reported
+        failed: one no longer paid is reopened, one now paid is closed. One
+        staff marked refunded is left alone: staff confirmed that money went
+        back elsewhere."""
+        statements = OrderWithdrawal.objects.filter(order_id=order_id)
+        for statement in statements.filter(
+            status=OrderWithdrawalStatus.REFUNDED,
+            refunded_by=OrderWithdrawalRefundedBy.REFUNDS,
+        ).order_by("pk"):
+            cls.reopen_if_unpaid(statement)
+        for statement in statements.filter(
+            status=OrderWithdrawalStatus.ACCEPTED
+        ).order_by("pk"):
+            cls.settle_if_refunded(statement)
 
     @classmethod
     @transaction.atomic
@@ -464,7 +465,7 @@ class WithdrawalService:
         if (
             locked.status != OrderWithdrawalStatus.REFUNDED
             or locked.refunded_by != OrderWithdrawalRefundedBy.REFUNDS
-            or cls._covered(locked)
+            or cls._covered(locked, settled=False)
         ):
             return False
         cls._write(locked, OrderWithdrawalStatus.ACCEPTED, refunded_by="")
@@ -549,33 +550,25 @@ class WithdrawalService:
         return order, locked
 
     @staticmethod
-    def _covered(statement: OrderWithdrawal) -> bool:
-        """Whether settled refunds made for *statement* have paid for every
-        unit of it. Restocks do not count: refunded means the money went
-        back. A line worth nothing (a free gift) refunds no money and is
-        left out.
-
-        Either the settled refunds have paid back the whole line, whoever
-        they were made for, or the statement's units are paid whether the
-        refunds still PENDING are counted or not: one of them may lean on the
-        very money (``CreditAllocation.line_carried``), and would take it from
-        the statement when it settles. A line only they complete is no reason:
-        they can still be declined."""
+    def _covered(statement: OrderWithdrawal, *, settled: bool) -> bool:
+        """Whether refunds made for *statement* have paid for every unit of
+        it, or settled refunds have paid back the whole line, whoever they
+        were made for. With *settled*, only units that no refund still PENDING
+        can change count (``PaidUnits.settled``). Restocks do not count:
+        refunded means the money went back. A line worth nothing (a free
+        gift) refunds no money and is left out."""
         # Valued against the whole order: the line snapshots add up to the
         # order's discount only all together.
         gross = discounted_line_gross(statement.order)
-        settled = paid_units(statement.order, settled_only=True)
-        live = paid_units(statement.order)
-        for line in statement.items.select_related("order_item"):
-            pk = line.order_item_id
-            if gross[pk] <= 0:
+        paid = paid_units(statement.order)
+        for line in statement.items.all():
+            if gross[line.order_item_id] <= 0:
                 continue
-            if settled.get(pk, NO_UNITS).total == line.order_item.quantity:
-                continue
-            if any(
-                units.get(pk, NO_UNITS).by_statement.get(statement.pk, 0)
-                < line.quantity
-                for units in (settled, live)
+            units = paid.get(line.order_item_id, NO_UNITS)
+            counted = units.settled if settled else units.by_statement
+            if (
+                not units.in_full
+                and counted.get(statement.pk, 0) < line.quantity
             ):
                 return False
         return True

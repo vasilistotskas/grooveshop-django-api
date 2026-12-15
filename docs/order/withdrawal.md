@@ -160,28 +160,25 @@ The moves are guarded by what was refunded for the statement, the order
 locked first and the statement second:
 
 - **`settle_if_refunded`** moves an ACCEPTED statement to REFUNDED once every
-  unit of it is paid for by a SETTLED refund made for it, or the SETTLED
-  refunds have paid back the whole line (`_covered`; valued against the whole
-  order, a line worth nothing is left out), and returns whether it moved. Its
-  units must be paid with the refunds still PENDING counted too: one of them
-  may lean on money an earlier refund had left over (`docs/order/refunds.md`),
-  which then pays for its units and not for the statement's. A restock alone does not count: refunded means the money
-  went back. It runs whenever a refund attempt settles or is declined,
-  whichever path answered it (the dialog, a provider's webhook, the
-  reconciliation, staff), for every accepted statement of the order (a line
-  refunded in full without the link pays for its statements too): the receiver
-  of the `refund_attempt_settled` and `refund_attempt_declined` signals
+  unit of it is paid for by refunds made for it, in money no refund still
+  PENDING can take back (`PaidUnits.settled`, `docs/order/refunds.md`), or
+  settled refunds have paid back the whole line (`PaidUnits.in_full`: a line
+  refunded in full without the link pays for its statements too). It is valued
+  against the whole order, a line worth nothing is left out, and it returns
+  whether the statement moved. A restock alone does not count: refunded means
+  the money went back. The refund dialogs call it too, for a statement of lines
+  worth nothing.
+- **`reopen_if_unpaid`** moves a REFUNDED statement back to ACCEPTED when its
+  refunds no longer pay for all of it: one was reported failed after it settled
+  (Stripe's `refund.failed`, `book_refund_reversal`). Staff can then refund it
+  again for the statement.
+- **`recheck_statements(order_id)`** runs both over the order's statements. It
+  runs whenever a refund attempt settles or is declined, whichever path answered
+  it (the dialog, a provider's webhook, the reconciliation, staff): the receiver
+  of `refund_attempt_settled` and `refund_attempt_declined`
   (`order.signals.handlers.settle_withdrawal_statements`) calls it after the
-  commit. The refund dialogs call it too, for a statement of lines worth
-  nothing.
-- **`reopen_if_unpaid`** moves a REFUNDED statement back to ACCEPTED when a
-  refund that paid for it is reported failed after it settled (Stripe's
-  `refund.failed`, `book_refund_reversal`) and the settled refunds no longer
-  pay for all of it, so staff can refund it again for the statement. The
-  webhook reads `paid_statements(order)` before booking the reversal (the
-  statements settled refunds made REFUNDED and still pay for, a refund made
-  for no statement on a line refunded in full included) and rechecks each
-  after it.
+  commit. The webhook of a refund that failed calls it after booking the
+  reversal.
 - **`refunded_by`** records what made a statement REFUNDED:
   `OrderWithdrawalRefundedBy.REFUNDS` when `settle_if_refunded` moved it,
   `STAFF` when `mark_refunded` did, empty before either (and again once

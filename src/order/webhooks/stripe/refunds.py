@@ -281,9 +281,6 @@ def handle_stripe_refund_failed(sender, **kwargs):
                 return
 
             previous_payment_status = order.payment_status
-            # The statements the settled refunds pay for before the reversal:
-            # those it leaves unpaid take a refund again.
-            paid_statements = WithdrawalService.paid_statements(order)
             try:
                 _row, created = RefundService.book_refund_reversal(
                     order,
@@ -302,8 +299,8 @@ def handle_stripe_refund_failed(sender, **kwargs):
                 return
             if not created:
                 return
-            for statement in paid_statements:
-                WithdrawalService.reopen_if_unpaid(statement)
+            # A statement it leaves unpaid takes a refund again.
+            WithdrawalService.recheck_statements(order.pk)
 
         OrderHistory.log_payment_update(
             order=order,

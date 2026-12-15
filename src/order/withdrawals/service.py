@@ -4,8 +4,8 @@ from which lines, and what staff do with the statement.
 The law: art. 9 and 11a of Directive 2011/83/EU (art. 3ζα ν. 2251/1994).
 The consumer has 14 days from receiving the goods, or longer where the
 store's return window (``RETURN_WINDOW_DAYS``) said so when the order was
-placed; before delivery they may always withdraw. The last day counts whole, in the store's
-timezone.
+placed; before delivery they may always withdraw. The last day counts
+whole, in the platform's time zone (``TIME_ZONE``).
 
 :class:`WithdrawalService` is the one place these rules live: the API views
 and the admin only call it. Nothing here moves money or stock; an accepted

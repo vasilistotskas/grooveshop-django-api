@@ -19,8 +19,9 @@ columns as given.
 all of it is written here: ``pay_way_key`` through the model's own
 snapshot, the terms the order is placed under
 (``Order.snapshot_placement_terms``), ``amount_due`` — what the shopper
-owed, as on a real order — the ``shipped_at`` of an order that left the store (its last status change: a
-seeded order has no history to read it from) and the VAT lines the
+owed, as on a real order — the ``shipped_at`` of an order that left the
+store (its last status change: a seeded order has no history to read it
+from) and the VAT lines the
 turnover report reads (``order.vat_snapshot``).
 """
 

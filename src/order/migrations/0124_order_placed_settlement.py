@@ -4,8 +4,8 @@
 order is placed. The ad-platform senders (``ga4_mp``, ``google_ads_dm``,
 ``meta_capi``) read it to decide whether the purchase is reported at
 ``order_created`` (placed offline) or at ``order_paid`` (placed online), so
-staff re-pointing an unpaid online order to bank transfer no longer makes
-neither moment report it.
+staff re-pointing an unpaid online order to bank transfer no longer leaves
+its purchase unreported.
 
 The column is added with ``db_default="online"``, so the release still
 serving, which never names it, keeps inserting orders while this one rolls

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from unittest.mock import Mock, patch
+from uuid import uuid4
 
 import pytest
 from djmoney.money import Money
@@ -18,6 +19,10 @@ from djstripe.models import Event
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.withdrawal import (
+    OrderWithdrawalRefundedBy,
+    OrderWithdrawalStatus,
+)
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models.history import OrderHistory
 from order.payments.payment_ledger import PaymentLedger
@@ -26,12 +31,14 @@ from order.webhooks.stripe.refunds import (
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
 )
+from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import (
     CURRENT_REFUND_STATUS,
     FakeStripeRefunds,
     refund_event,
 )
+from tests.utils.withdrawals import stripe_withdrawal_order
 
 pytestmark = [
     pytest.mark.django_db,
@@ -332,3 +339,94 @@ class TestRefundEventsAroundAFailure:
         _refund_made("re_later", 4000)
 
         assert PaymentLedger.refunded(order) == Decimal("70.00")
+
+
+class TestAWithdrawalStatementPaidByIt:
+    def test_is_open_to_its_refund_again(self, alerts):
+        # Its refund settled the statement; the card refused it later.
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        statement = WithdrawalService.submit(
+            order,
+            key=uuid4(),
+            full_name="Maria Papadopoulou",
+            lines=[(item.pk, 2)],
+        )
+        WithdrawalService.accept(statement)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(
+                order, lines=[(item, 2)], withdrawal=statement
+            )
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+        assert statement.refunded_by == OrderWithdrawalRefundedBy.REFUNDS
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 2000, payment_intent=order.payment_id))
+
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+        assert statement.refunded_by == ""
+
+    def test_paid_by_a_refund_for_no_statement_is_open_again(self, alerts):
+        # A refund of the whole line, made for no statement, paid for it.
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        statement = self._accepted(order, item, 1)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, lines=[(item, 2)])
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 2000, payment_intent=order.payment_id))
+
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+
+    def test_marked_refunded_by_staff_stays_so(self, alerts):
+        # Staff recorded money paid back elsewhere; a failed refund that
+        # never paid for the statement leaves their word alone.
+        order = stripe_withdrawal_order(3)
+        item = order.items.get()
+        statement = self._accepted(order, item, 1)
+        WithdrawalService.mark_refunded(statement)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, lines=[(item, 1)])
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 1000, payment_intent=order.payment_id))
+
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+
+    def test_marked_by_staff_stays_so_when_a_failed_refund_covered_it(
+        self, alerts
+    ):
+        # A refund of the whole line, for no statement, settled after staff
+        # marked the statement refunded, so it covered the statement too.
+        # Its failure takes nothing from what staff confirmed.
+        order = stripe_withdrawal_order(3)
+        item = order.items.get()
+        statement = self._accepted(order, item, 1)
+        WithdrawalService.mark_refunded(statement)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, lines=[(item, 3)])
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 3000, payment_intent=order.payment_id))
+
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+        assert statement.refunded_by == OrderWithdrawalRefundedBy.STAFF
+
+    @staticmethod
+    def _accepted(order, item, units):
+        statement = WithdrawalService.submit(
+            order,
+            key=uuid4(),
+            full_name="Maria Papadopoulou",
+            lines=[(item.pk, units)],
+        )
+        WithdrawalService.accept(statement)
+        return statement

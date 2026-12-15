@@ -14,3 +14,12 @@ class OrderWithdrawalStatus(models.TextChoices):
     ACCEPTED = "accepted", _("Accepted")
     REJECTED = "rejected", _("Rejected")
     REFUNDED = "refunded", _("Refunded")
+
+
+class OrderWithdrawalRefundedBy(models.TextChoices):
+    """What made a statement ``REFUNDED``: the settled refunds made for it,
+    or staff confirming money paid back elsewhere. A failed refund reopens
+    only the first kind (``order.withdrawals.service``)."""
+
+    REFUNDS = "refunds", _("Settled refunds")
+    STAFF = "staff", _("Staff")

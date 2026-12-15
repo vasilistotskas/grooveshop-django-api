@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from django.contrib.admin.models import LogEntry
@@ -22,9 +23,11 @@ from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import RequestFactory
+from django.urls import reverse
 from djmoney.money import Money
 
-from order.admin.forms import RestockReturnedForm
+from order.admin import return_refund
+from order.admin.forms import NO_STATEMENT, RestockReturnedForm
 from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
@@ -33,11 +36,17 @@ from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.stock_log import StockLog
+from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from product.models.variant_group import ProductVariantGroup
 from tests.utils.staff import stamp_platform_identity
 from tests.utils.stripe_refunds import FakeStripeRefunds
+from tests.utils.withdrawals import (
+    accepted_statement,
+    delivered_to_the_customer,
+    stripe_withdrawal_order,
+)
 from user.factories import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -448,3 +457,257 @@ class TestRefundOffersRestock:
         assert not StockLog.objects.filter(
             order_id=order.pk, operation_type=StockLog.OPERATION_INCREMENT
         ).exists()
+
+
+class TestRestockForAStatement:
+    """A restock can be recorded on a withdrawal statement: the goods
+    usually come back before the refund."""
+
+    @pytest.fixture
+    def order(self):
+        return delivered_to_the_customer(stripe_withdrawal_order(3, 2))
+
+    @pytest.fixture
+    def first(self, order):
+        return order.items.order_by("pk")[0]
+
+    @pytest.fixture
+    def second(self, order):
+        return order.items.order_by("pk")[1]
+
+    @staticmethod
+    def _form(staff_user, order, **data):
+        data = {"_form_submitted": "true", "reason": "Back", **data}
+        return RestockReturnedForm(
+            request=_post(staff_user, data), object_id=order.pk, data=data
+        )
+
+    def test_units_for_a_line_put_back_since_the_dialog_opened_are_refused(
+        self, staff_user, order, first
+    ):
+        first.refund(first.quantity, reason="Back")
+
+        form = self._form(staff_user, order, **{f"quantity_{first.pk}": "1"})
+
+        assert not form.is_valid()
+        assert [e.code for e in form.non_field_errors().as_data()] == [
+            "line_no_longer_offered"
+        ]
+
+    def test_the_select_is_offered_for_a_statement_with_units_left(
+        self, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 2))
+
+        form = self._form(staff_user, order)
+
+        assert [
+            value for value, _label in form.fields["withdrawal"].choices
+        ] == [
+            "",
+            NO_STATEMENT,
+            str(statement.pk),
+        ]
+        assert form.fields["withdrawal"].initial is None
+
+    def test_the_only_statement_rejected_since_the_dialog_opened_is_refused(
+        self, staff_user, order, first
+    ):
+        # The only statement is rejected while the dialog is open: the
+        # select is gone on the next render, and the choice it posted is
+        # refused rather than dropped, which would restock unlinked.
+        statement = WithdrawalService.submit(
+            order,
+            key=uuid4(),
+            full_name="Maria Papadopoulou",
+            lines=[(first.pk, 1)],
+        )
+        WithdrawalService.reject(statement, "Not returnable")
+
+        form = self._form(
+            staff_user,
+            order,
+            **{f"quantity_{first.pk}": "1", "withdrawal": str(statement.pk)},
+        )
+
+        assert "withdrawal" not in form.fields
+        assert not form.is_valid()
+        assert "no longer" in str(form.non_field_errors())
+
+    def test_a_submitted_statement_is_offered_too(
+        self, staff_user, order, first
+    ):
+        statement = WithdrawalService.submit(
+            order,
+            key=uuid4(),
+            full_name="Maria Papadopoulou",
+            lines=[(first.pk, 1)],
+        )
+
+        form = self._form(staff_user, order)
+
+        assert [
+            value for value, _label in form.fields["withdrawal"].choices
+        ] == [
+            "",
+            NO_STATEMENT,
+            str(statement.pk),
+        ]
+
+    def test_there_is_no_select_without_a_statement(self, staff_user, order):
+        assert "withdrawal" not in self._form(staff_user, order).fields
+
+    def test_a_rejected_statement_is_not_offered(
+        self, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 1))
+        WithdrawalService.reject(statement, "Sent too late")
+
+        assert "withdrawal" not in self._form(staff_user, order).fields
+
+    def test_a_statement_restocked_in_full_is_not_offered(
+        self, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 1))
+        WithdrawalService.record_restock(order, statement.pk, {first.pk: 1})
+
+        assert "withdrawal" not in self._form(staff_user, order).fields
+
+    def test_the_statement_of_another_order_is_not_offered(
+        self, staff_user, order
+    ):
+        other = stripe_withdrawal_order(1)
+        accepted_statement(other, (other.items.get(), 1))
+
+        assert "withdrawal" not in self._form(staff_user, order).fields
+
+    def test_choosing_it_records_the_units_on_the_statement(
+        self, order_admin, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 2))
+        stock = _stock(first.product)
+
+        _request, response = _restock(
+            order_admin,
+            staff_user,
+            order,
+            {
+                f"quantity_{first.pk}": "2",
+                "reason": "Back",
+                "withdrawal": statement.pk,
+            },
+        )
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:order_order_change", args=[order.pk]
+        )
+        assert _stock(first.product) == stock + 2
+        assert statement.items.get().restocked == 2
+        entry = LogEntry.objects.get(object_id=str(order.pk))
+        assert entry.change_message == (
+            f"Restocked 2 returned unit(s): Back "
+            f"(withdrawal statement {statement.pk})"
+        )
+
+    def test_not_for_a_statement_records_nothing_on_it(
+        self, order_admin, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 2))
+        stock = _stock(first.product)
+
+        _restock(
+            order_admin,
+            staff_user,
+            order,
+            {
+                f"quantity_{first.pk}": "2",
+                "reason": "Back",
+                "withdrawal": NO_STATEMENT,
+            },
+        )
+
+        assert _stock(first.product) == stock + 2
+        assert statement.items.get().restocked == 0
+
+    def test_a_line_that_is_not_on_the_statement_is_a_form_error(
+        self, staff_user, order, first, second
+    ):
+        statement = accepted_statement(order, (first, 1))
+
+        form = self._form(
+            staff_user,
+            order,
+            withdrawal=statement.pk,
+            **{f"quantity_{second.pk}": "1"},
+        )
+
+        assert not form.is_valid()
+        assert form.errors == {
+            f"quantity_{second.pk}": [
+                "A line chosen is not on the withdrawal statement."
+            ]
+        }
+
+    def test_more_units_than_the_statement_has_left_is_a_form_error(
+        self, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 2))
+        WithdrawalService.record_restock(order, statement.pk, {first.pk: 1})
+
+        form = self._form(
+            staff_user,
+            order,
+            withdrawal=statement.pk,
+            **{f"quantity_{first.pk}": "2"},
+        )
+
+        assert not form.is_valid()
+        assert form.errors == {
+            f"quantity_{first.pk}": [
+                "The statement has only 1 unit(s) of this line left to restock."
+            ]
+        }
+
+    def test_a_statement_rejected_since_the_dialog_opened_is_refused(
+        self, staff_user, order, first, second
+    ):
+        rejected = accepted_statement(order, (first, 1))
+        accepted_statement(order, (second, 1))
+        WithdrawalService.reject(rejected, "Sent too late")
+
+        form = self._form(
+            staff_user,
+            order,
+            withdrawal=rejected.pk,
+            **{f"quantity_{first.pk}": "1"},
+        )
+
+        assert not form.is_valid()
+        assert list(form.errors) == ["withdrawal"]
+
+    def test_the_service_refusing_under_the_lock_restocks_nothing(
+        self, order_admin, staff_user, order, first
+    ):
+        """The form was opened while room was left; another restock took
+        it. The service refuses under the lock, so the shelf is left
+        untouched and staff are told."""
+        statement = accepted_statement(order, (first, 1))
+        stock = _stock(first.product)
+        request = _post(staff_user, {})
+        WithdrawalService.record_restock(order, statement.pk, {first.pk: 1})
+
+        return_refund.restock(
+            order_admin,
+            request,
+            order.pk,
+            {first.pk: 1},
+            "Back",
+            withdrawal_id=statement.pk,
+        )
+
+        assert _stock(first.product) == stock
+        first.refresh_from_db()
+        assert first.refunded_quantity == 0
+        assert _messages(request) == [
+            "The statement has only 0 unit(s) of this line left to restock."
+        ]

@@ -883,6 +883,15 @@ msgstr "A legal page must stay published: the storefront hides it, and checkout 
 msgid "A legal page needs a body in every language the store serves: the storefront shows nothing in that language, and checkout refuses every order there."
 msgstr "A legal page needs a body in every language the store serves: the storefront shows nothing in that language, and checkout refuses every order there."
 
+msgid "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
+msgstr "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
+
+msgid "A line chosen is not on the withdrawal statement."
+msgstr "A line chosen is not on the withdrawal statement."
+
+msgid "A line to refund is not on the withdrawal statement."
+msgstr "A line to refund is not on the withdrawal statement."
+
 msgid "A line to refund is not on this order."
 msgstr "A line to refund is not on this order."
 
@@ -961,12 +970,18 @@ msgstr "A refund by lines is worth what its lines are worth: do not give an amou
 msgid "A refund failed"
 msgstr "A refund failed"
 
+msgid "A refund for a withdrawal statement is made by its lines: choose the units to refund."
+msgstr "A refund for a withdrawal statement is made by its lines: choose the units to refund."
+
 #, python-format
 msgid "A refund of %(amount)s was sent to the payment provider and its result is not known yet. Retry it with the same key: the provider hands back the refund it already made instead of making another. Choose this on its own, without lines."
 msgstr "A refund of %(amount)s was sent to the payment provider and its result is not known yet. Retry it with the same key: the provider hands back the refund it already made instead of making another. Choose this on its own, without lines."
 
 msgid "A refund of this amount was sent to the payment provider a while ago and its result is still not known. It is looked up automatically; if it stays unknown, record its outcome with Record refund outcome on the order before trying again."
 msgstr "A refund of this amount was sent to the payment provider a while ago and its result is still not known. It is looked up automatically; if it stays unknown, record its outcome with Record refund outcome on the order before trying again."
+
+msgid "A refund or a restock was already made for this statement, so it cannot be rejected."
+msgstr "A refund or a restock was already made for this statement, so it cannot be rejected."
 
 msgid "A refund the provider accepted failed"
 msgstr "A refund the provider accepted failed"
@@ -989,12 +1004,18 @@ msgstr "A refund, or value returned to a gift card, counts in the period it was 
 msgid "A refunded credit document was reversed"
 msgstr "A refunded credit document was reversed"
 
+msgid "A rejected statement takes no restock."
+msgstr "A rejected statement takes no restock."
+
 #, python-format
 msgid "A retail receipt is issued for a receipt order once it has shipped. Order #%(order_id)s is %(doc)s, status %(status)s."
 msgstr "A retail receipt is issued for a receipt order once it has shipped. Order #%(order_id)s is %(doc)s, status %(status)s."
 
 msgid "A retry repeats exactly what was asked: give no lines, shipping or amount with it."
 msgstr "A retry repeats exactly what was asked: give no lines, shipping or amount with it."
+
+msgid "A retry repeats the refund it names, statement included: give no withdrawal statement with it."
+msgstr "A retry repeats the refund it names, statement included: give no withdrawal statement with it."
 
 #, python-format
 msgid "A return of %(amount)s onto gift cards and loyalty points stopped before it finished. Refunding this amount finishes it; nothing is given back twice."
@@ -6813,6 +6834,9 @@ msgstr "For price_drop alerts: trigger when the product's price falls to or belo
 msgid "For the store's staff only; never shown to the customer."
 msgstr "For the store's staff only; never shown to the customer."
 
+msgid "For withdrawal statement"
+msgstr "For withdrawal statement"
+
 msgid "For your staff only, never shown to shoppers (e.g. 'Greece', 'Greek islands')."
 msgstr "For your staff only, never shown to shoppers (e.g. 'Greece', 'Greek islands')."
 
@@ -9983,6 +10007,9 @@ msgstr "Not enough stock available. Only {product_stock} remaining."
 msgid "Not enough stock for '{product_name}'. Available: {product_stock}, Requested: {quantity}"
 msgstr "Not enough stock for '{product_name}'. Available: {product_stock}, Requested: {quantity}"
 
+msgid "Not for a withdrawal statement"
+msgstr "Not for a withdrawal statement"
+
 msgid "Not found."
 msgstr "Not found."
 
@@ -10267,6 +10294,10 @@ msgstr "Only a page can be deleted."
 msgid "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 msgstr "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 
+#, python-format
+msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
+msgstr "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
+
 msgid "Only for goods that are fit to sell again. Recorded on the stock log with your name."
 msgstr "Only for goods that are fit to sell again. Recorded on the stock log with your name."
 
@@ -10288,8 +10319,8 @@ msgstr "Only posts in this state."
 msgid "Only posts whose title or address contains this text."
 msgstr "Only posts whose title or address contains this text."
 
-msgid "Only records it. Refund the money first, with \"Return and refund\" on the order."
-msgstr "Only records it. Refund the money first, with \"Return and refund\" on the order."
+msgid "Only records it, for money paid back outside \"Refund this statement\", for example a refund made in the payment provider's dashboard: check that it went back first. A refund made with \"Refund this statement\" marks the statement by itself once it settles, also when its result arrives later."
+msgstr "Only records it, for money paid back outside \"Refund this statement\", for example a refund made in the payment provider's dashboard: check that it went back first. A refund made with \"Refund this statement\" marks the statement by itself once it settles, also when its result arrives later."
 
 msgid "Only staff can add tracking information"
 msgstr "Only staff can add tracking information"
@@ -11351,8 +11382,8 @@ msgstr "Payout marked as reconciled."
 msgid "Payroll"
 msgstr "Payroll"
 
-msgid "Pays nothing back. Once the goods are back, refund them with \"Return and refund\" on the order."
-msgstr "Pays nothing back. Once the goods are back, refund them with \"Return and refund\" on the order."
+msgid "Pays nothing back. Once the goods are back, refund them with \"Refund this statement\" on this page."
+msgstr "Pays nothing back. Once the goods are back, refund them with \"Refund this statement\" on this page."
 
 msgid "Pending"
 msgstr "Pending"
@@ -11483,6 +11514,9 @@ msgstr "Pick one of the icons the store offers."
 
 msgid "Pick the lines that came back, with their units, and whether the shipping goes back too: they are refunded for what they were sold for, and their credit document carries their VAT rates. Or give a goodwill amount instead. Pays back through the payment provider, or records the cash on delivery you paid back yourself; a part refund can be followed by more. The order status is not changed."
 msgstr "Pick the lines that came back, with their units, and whether the shipping goes back too: they are refunded for what they were sold for, and their credit document carries their VAT rates. Or give a goodwill amount instead. Pays back through the payment provider, or records the cash on delivery you paid back yourself; a part refund can be followed by more. The order status is not changed."
+
+msgid "Pick the units to pay back: they are refunded for what they were sold for, as in \"Return and refund\" on the order, and the refund is kept with this statement. Once the whole statement is paid back it is marked as refunded."
+msgstr "Pick the units to pay back: they are refunded for what they were sold for, as in \"Return and refund\" on the order, and the refund is kept with this statement. Once the whole statement is paid back it is marked as refunded."
 
 msgid "Pickup Points"
 msgstr "Pickup Points"
@@ -12742,6 +12776,9 @@ msgstr "Refund this order's payment first."
 msgid "Refund this order's payment first: %(amount)s paid for it has not gone back yet, counting refunds still waiting for an answer."
 msgstr "Refund this order's payment first: %(amount)s paid for it has not gone back yet, counting refunds still waiting for an answer."
 
+msgid "Refund this statement"
+msgstr "Refund this statement"
+
 msgid "Refunded"
 msgstr "Refunded"
 
@@ -12751,8 +12788,8 @@ msgstr "Refunded Amount"
 msgid "Refunded Quantity"
 msgstr "Refunded Quantity"
 
-msgid "Refunded before"
-msgstr "Refunded before"
+msgid "Refunded by"
+msgstr "Refunded by"
 
 msgid "Refunded charge"
 msgstr "Refunded charge"
@@ -13098,6 +13135,9 @@ msgstr "Restock returned items"
 
 msgid "Restock returned units of an order item"
 msgstr "Restock returned units of an order item"
+
+msgid "Restocked"
+msgstr "Restocked"
 
 msgid "Restore"
 msgstr "Restore"
@@ -14077,6 +14117,9 @@ msgstr "Settled"
 
 msgid "Settled off-platform (e.g. bank transfer)"
 msgstr "Settled off-platform (e.g. bank transfer)"
+
+msgid "Settled refunds"
+msgstr "Settled refunds"
 
 msgid "Settlement"
 msgstr "Settlement"
@@ -15899,6 +15942,9 @@ msgstr "The order carries no Google Ads context"
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
 
+msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
+msgstr "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
+
 msgid "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 msgstr "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 
@@ -16227,6 +16273,10 @@ msgstr "The showing's id, which a click carries. An impression has none: its res
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 
+#, python-format
+msgid "The statement has only %(left)s unit(s) of this line left to restock."
+msgstr "The statement has only %(left)s unit(s) of this line left to restock."
+
 msgid "The statements the signed-in owner sent for an order."
 msgstr "The statements the signed-in owner sent for an order."
 
@@ -16360,6 +16410,22 @@ msgstr "The whole country list as one array, filtered and ordered as the paginat
 
 msgid "The wholesale pricing tier this business gets"
 msgstr "The wholesale pricing tier this business gets"
+
+msgid "The withdrawal statement chosen can no longer take this. Open the dialog again."
+msgstr "The withdrawal statement chosen can no longer take this. Open the dialog again."
+
+#, python-format
+msgid "The withdrawal statement has only %(left)s unit(s) of a line left to refund, and %(units)s were asked."
+msgstr "The withdrawal statement has only %(left)s unit(s) of a line left to refund, and %(units)s were asked."
+
+msgid "The withdrawal statement is marked as refunded."
+msgstr "The withdrawal statement is marked as refunded."
+
+msgid "The withdrawal statement is not on this order."
+msgstr "The withdrawal statement is not on this order."
+
+msgid "The withdrawal statement this share pays, set on every share of a refund made for one; empty for any other refund."
+msgstr "The withdrawal statement this share pays, set on every share of a refund made for one; empty for any other refund."
 
 msgid "The wording a store replaced in its storefront, and every page rendered with it. Purges itself when a text is saved, reset or restored in the text editor."
 msgstr "The wording a store replaced in its storefront, and every page rendered with it. Purges itself when a text is saved, reset or restored in the text editor."
@@ -17205,8 +17271,12 @@ msgstr "Units a refund by lines asked for; informational."
 msgid "Units can only be restocked on a delivered, completed or returned order."
 msgstr "Units can only be restocked on a delivered, completed or returned order."
 
-msgid "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."
-msgstr "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."
+msgid "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
+msgstr "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
+
+#, python-format
+msgid "Units of the statement still to refund: %(left)s"
+msgstr "Units of the statement still to refund: %(left)s"
 
 msgid "Units paid for"
 msgstr "Units paid for"
@@ -18129,6 +18199,9 @@ msgstr "What live promotions and the applied coupon take off."
 msgid "What made the delivery free: ``threshold`` (the carrier's free-shipping threshold) or ``promotion`` (a free-shipping promotion). Null when it is charged, or simply costs nothing."
 msgstr "What made the delivery free: ``threshold`` (the carrier's free-shipping threshold) or ``promotion`` (a free-shipping promotion). Null when it is charged, or simply costs nothing."
 
+msgid "What made the statement refunded: its settled refunds, or staff confirming money paid back elsewhere. Empty until then."
+msgstr "What made the statement refunded: its settled refunds, or staff confirming money paid back elsewhere. Empty until then."
+
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 
@@ -18487,8 +18560,8 @@ msgstr "Withdrawal"
 msgid "Withdrawal %(id)s of order %(order)s"
 msgstr "Withdrawal %(id)s of order %(order)s"
 
-msgid "Withdrawal accepted. No money was refunded: use \"Return and refund\" on the order."
-msgstr "Withdrawal accepted. No money was refunded: use \"Return and refund\" on the order."
+msgid "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
+msgstr "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
 
 msgid "Withdrawal marked as refunded."
 msgstr "Withdrawal marked as refunded."
@@ -20097,6 +20170,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Old (7+ days)"
 #~ msgstr "Old (7+ days)"
 
+#~ msgid "Only records it. Refund the money first, with \"Return and refund\" on the order."
+#~ msgstr "Only records it. Refund the money first, with \"Return and refund\" on the order."
+
 #~ msgid "Operational alerts"
 #~ msgstr "Operational alerts"
 
@@ -20282,6 +20358,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Refund amount must be greater than 0"
 #~ msgstr "Refund amount must be greater than 0"
+
+#~ msgid "Refunded before"
+#~ msgstr "Refunded before"
 
 #~ msgid "Reminder Count"
 #~ msgstr "Reminder Count"
@@ -20529,6 +20608,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Try again"
 #~ msgstr "Try again"
+
+#~ msgid "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."
+#~ msgstr "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."
 
 #~ msgid "Unsubscribe from a topic via email link (GET)"
 #~ msgstr "Unsubscribe from a topic via email link (GET)"

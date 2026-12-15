@@ -212,7 +212,7 @@ current charges (`plan_refund`), and two requests for the same units never
 share attempts. The only resume is **`retry_request_id`**: the `request_id` of
 a refund by lines with live PENDING shares (a provider call whose outcome is
 unknown) calls those shares again under their own idempotency keys, and claims
-nothing else (no lines, shipping or amount may come with it). It never resumes
+nothing else (no lines, shipping, amount or withdrawal statement may come with it). It never resumes
 an overdue attempt (past `REFUND_RECONCILE_AFTER_MINUTES`: the provider may
 have forgotten the key, so the reconciliation looks it up or staff record its
 outcome) or a cash share; a bare retry (an amount) never resumes a lines refund (`request_id`
@@ -237,6 +237,21 @@ onto the cards and points, §7.2 above), and the loyalty reversal of earned
 points still waits for the order to be fully returned, so refunding lines moves
 them exactly as a bare amount of the same value would.
 
+**A refund made for a withdrawal statement** (`refund_order(..., withdrawal=)`,
+[§7.5](withdrawal.md)): every share records the statement
+(`RefundAttempt.withdrawal`, kept on a retry because a retry resumes the
+shares that already carry it), so the statement's units are counted once and
+never beside the refund. It must be by lines, all of them on the statement and
+within the units its refunds have left to pay for
+(`refund_lines.statement_refund_room`: a restock made first does not use them
+up, the goods come back before the money), for an ACCEPTED
+statement of this order. `RefundService._check_statement` refuses before
+anything is claimed (the statement is locked after the order): another
+order's statement, one that is not ACCEPTED, a goodwill amount or the shipping
+alone, a line not on the statement, more units than it has left, and a
+`retry_request_id`. A restock made for a statement is recorded separately
+(`WithdrawalService.record_restock`); the staff API's restock is made for none.
+
 **The "Return and refund" dialog** shows one units field per line with units not yet refunded
 (its help text gives the units still to refund, the value left to refund on the
 line and its VAT rate), a shipping switch when the order charged shipping that
@@ -248,11 +263,34 @@ outcome), the dialog offers **"Retry the pending refund"** (`pending_request`):
 on its own, without lines, shipping or amount, it resumes that request through
 `refund_order` under the SAME idempotency keys, never as a new goodwill claim
 (which could pay its lines twice). The restock runs after the refund and only
-when every share was made (`OrderAdmin._restock`, the same code as the "Restock
+when every share was made (`return_refund.restock`, the same code as the "Restock
 returned items" action, which stays for returns that move no money, such as an
 uncollected COD parcel). The dialog cannot total the lines live; the amount is
 worked out from the frozen figures when the refund is claimed and reported when
 it is made.
+
+The dialog's body is `src/order/admin/return_refund.py` (`return_and_refund`,
+`restock`, shared with the withdrawal admin), its form `ReturnOrderForm` in
+`src/order/admin/forms.py`. **"For withdrawal statement"** (`StatementChoice`)
+lists the order's ACCEPTED statements that still have units to refund
+(`statement_refund_room`, never more than the line has left unrefunded). While
+there is one, the choice is required and explicit: a statement, or "Not for a
+withdrawal statement" (`NO_STATEMENT`). A refund made for a statement but left
+unlinked would count beside it, so the dialog assumes neither answer and never
+pre-selects one (a wrong link would offer too many units). The select is removed
+when there are none, and a statement posted from a dialog opened before then is
+a form error, never dropped. Choosing one
+passes it to `refund_order(withdrawal=)`, and `clean()` says first what the
+service would refuse: no lines (a goodwill amount, the shipping alone), a retry,
+a line not on the statement, more units than it has left to refund, and a
+restock past what it has left to restock (`quantity - restocked`). After the
+refund and the restock `WithdrawalService.settle_if_refunded` moves the
+statement to REFUNDED when the settled refunds cover it. The "Restock returned
+items" dialog (`RestockReturnedForm`) has the same select over the statements
+that are not rejected, for a return that comes back before its refund; it
+records the units with `WithdrawalService.record_restock` in the same
+transaction as the restock. The statement's own page has a shortcut for the
+whole thing, **"Refund this statement"** ([§7.5](withdrawal.md)).
 
 **`POST /api/v1/order-items/<id>/restock`** (staff) puts
 returned units of one line back in stock and records them on the line

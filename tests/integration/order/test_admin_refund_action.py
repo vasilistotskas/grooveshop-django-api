@@ -14,6 +14,7 @@ and only runs the body once that form validates.
 from __future__ import annotations
 
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 import stripe
@@ -28,15 +29,24 @@ from djmoney.money import Money
 
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
-from order.admin.forms import ReturnOrderForm
+from order.admin.forms import NO_STATEMENT, ReturnOrderForm
 from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.withdrawal import OrderWithdrawalStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
+from order.models import OrderItem
 from order.models.order import Order
+from order.models.refund_attempt import RefundAttempt
 from order.refunds.service import RefundService
+from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import FakeStripeRefunds
+from tests.utils.withdrawals import (
+    accepted_statement,
+    delivered_to_the_customer,
+    stripe_withdrawal_order,
+)
 from user.factories import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -496,3 +506,359 @@ class TestTheDialogOffersTheValueOfWhatCanComeBack:
         assert card.balance == Money(Decimal("30.00"), "EUR")
         assert _messages(request) == [f"Order {order.pk} refunded €70.00."]
         assert _status(order) == PaymentStatus.PARTIALLY_REFUNDED
+
+
+class TestRefundForAStatement:
+    """The dialog's optional "For withdrawal statement": the refund pays the
+    statement's units, which are then counted once."""
+
+    @pytest.fixture
+    def order(self):
+        return delivered_to_the_customer(stripe_withdrawal_order(3, 2))
+
+    @pytest.fixture
+    def first(self, order):
+        return order.items.order_by("pk")[0]
+
+    @pytest.fixture
+    def second(self, order):
+        return order.items.order_by("pk")[1]
+
+    @staticmethod
+    def _form(staff_user, order, **data):
+        data = {"_form_submitted": "true", "reason": "RETURNED", **data}
+        return ReturnOrderForm(
+            request=_post(staff_user, data), object_id=order.pk, data=data
+        )
+
+    def test_the_select_is_offered_for_an_accepted_statement_with_room(
+        self, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 2))
+
+        form = self._form(staff_user, order)
+
+        assert [
+            value for value, _label in form.fields["withdrawal"].choices
+        ] == [
+            "",
+            NO_STATEMENT,
+            str(statement.pk),
+        ]
+        # Never pre-selected: a wrong link would offer too many units.
+        assert form.fields["withdrawal"].initial is None
+        # Explicit while a statement is open: a statement or "not for one".
+        assert form.fields["withdrawal"].required is True
+
+    def test_there_is_no_select_without_a_statement(self, staff_user, order):
+        assert "withdrawal" not in self._form(staff_user, order).fields
+
+    def test_a_submitted_statement_is_not_offered(
+        self, staff_user, order, first
+    ):
+        WithdrawalService.submit(
+            order,
+            key=uuid4(),
+            full_name="Maria Papadopoulou",
+            lines=[(first.pk, 1)],
+        )
+
+        assert "withdrawal" not in self._form(staff_user, order).fields
+
+    def test_a_rejected_statement_is_not_offered(
+        self, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 1))
+        WithdrawalService.reject(statement, "Sent too late")
+
+        assert "withdrawal" not in self._form(staff_user, order).fields
+
+    def test_a_statement_with_no_room_left_is_not_offered(
+        self, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 1))
+        with FakeStripeRefunds():
+            RefundService.refund_order(
+                order, lines=[(first, 1)], withdrawal=statement
+            )
+
+        assert "withdrawal" not in self._form(staff_user, order).fields
+
+    def test_the_statement_of_another_order_is_not_offered(
+        self, staff_user, order
+    ):
+        other = stripe_withdrawal_order(1)
+        accepted_statement(other, (other.items.get(), 1))
+
+        assert "withdrawal" not in self._form(staff_user, order).fields
+
+    def test_choosing_it_links_the_refund_and_settles_the_statement(
+        self, order_admin, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 2))
+        request = _post(
+            staff_user,
+            {
+                f"quantity_{first.pk}": "2",
+                "reason": "RETURNED",
+                "withdrawal": statement.pk,
+            },
+        )
+
+        with FakeStripeRefunds() as stripe_api:
+            response = order_admin.refund_payment(request, object_id=order.pk)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:order_order_change", args=[order.pk]
+        )
+        assert stripe_api.amounts == [2000]
+        [attempt] = RefundAttempt.objects.filter(order=order)
+        assert attempt.withdrawal_id == statement.pk
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+        assert _messages(request)[-1] == (
+            "The withdrawal statement is marked as refunded."
+        )
+        entry = LogEntry.objects.get(object_id=str(order.pk))
+        assert entry.change_message.endswith(
+            f"(withdrawal statement {statement.pk})"
+        )
+
+    def test_not_for_a_statement_leaves_it_alone(
+        self, order_admin, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 2))
+        request = _post(
+            staff_user,
+            {
+                f"quantity_{first.pk}": "2",
+                "reason": "RETURNED",
+                "withdrawal": NO_STATEMENT,
+            },
+        )
+
+        with FakeStripeRefunds():
+            order_admin.refund_payment(request, object_id=order.pk)
+
+        [attempt] = RefundAttempt.objects.filter(order=order)
+        assert attempt.withdrawal_id is None
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+
+    def test_with_an_open_statement_the_choice_is_required(
+        self, staff_user, order, first
+    ):
+        # Left unlinked by mistake, a refund made for the statement would
+        # count beside it and the statement could never be settled.
+        accepted_statement(order, (first, 2))
+        form = self._form(
+            staff_user,
+            order,
+            **{f"quantity_{first.pk}": "2", "reason": "RETURNED"},
+        )
+
+        assert not form.is_valid()
+        assert "withdrawal" in form.errors
+
+    def test_the_restock_option_is_recorded_on_the_statement(
+        self, order_admin, staff_user, order, first
+    ):
+        statement = accepted_statement(order, (first, 2))
+        request = _post(
+            staff_user,
+            {
+                f"quantity_{first.pk}": "2",
+                "reason": "RETURNED",
+                "restock": "on",
+                "withdrawal": statement.pk,
+            },
+        )
+
+        with FakeStripeRefunds():
+            order_admin.refund_payment(request, object_id=order.pk)
+
+        assert statement.items.get().restocked == 2
+
+    def test_a_refund_made_for_free_lines_still_records_the_restock(
+        self, order_admin, staff_user, order, first
+    ):
+        """Lines worth nothing move no money, only the shelf; with a
+        statement the shelf is recorded on it, and the statement, which
+        needs no money, is settled."""
+        statement = accepted_statement(order, (first, 1))
+        OrderItem.objects.filter(pk=first.pk).update(price=Money("0.00", "EUR"))
+        request = _post(
+            staff_user,
+            {
+                f"quantity_{first.pk}": "1",
+                "reason": "RETURNED",
+                "restock": "on",
+                "withdrawal": statement.pk,
+            },
+        )
+
+        with FakeStripeRefunds() as stripe_api:
+            order_admin.refund_payment(request, object_id=order.pk)
+
+        assert stripe_api.calls == []
+        assert statement.items.get().restocked == 1
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+
+
+class TestARefundForAStatementIsRefusedByTheForm:
+    """Each refusal ``refund_order`` makes for a statement is said by the
+    form first, before anything is sent."""
+
+    @pytest.fixture
+    def order(self):
+        return delivered_to_the_customer(stripe_withdrawal_order(3, 2))
+
+    @pytest.fixture
+    def first(self, order):
+        return order.items.order_by("pk")[0]
+
+    @pytest.fixture
+    def second(self, order):
+        return order.items.order_by("pk")[1]
+
+    @pytest.fixture
+    def statement(self, order, first):
+        return accepted_statement(order, (first, 2))
+
+    @staticmethod
+    def _form(staff_user, order, statement, **data):
+        data = {
+            "_form_submitted": "true",
+            "reason": "RETURNED",
+            "withdrawal": statement.pk,
+            **data,
+        }
+        return ReturnOrderForm(
+            request=_post(staff_user, data), object_id=order.pk, data=data
+        )
+
+    def test_a_line_that_is_not_on_the_statement(
+        self, staff_user, order, statement, second
+    ):
+        form = self._form(
+            staff_user, order, statement, **{f"quantity_{second.pk}": "1"}
+        )
+
+        assert not form.is_valid()
+        assert form.errors == {
+            f"quantity_{second.pk}": [
+                "A line to refund is not on the withdrawal statement."
+            ]
+        }
+
+    def test_more_units_than_the_statement_has_left(
+        self, staff_user, order, statement, first
+    ):
+        form = self._form(
+            staff_user, order, statement, **{f"quantity_{first.pk}": "3"}
+        )
+
+        assert not form.is_valid()
+        assert form.errors == {
+            f"quantity_{first.pk}": [
+                (
+                    "The withdrawal statement has only 2 unit(s) of a line "
+                    "left to refund, and 3 were asked."
+                )
+            ]
+        }
+
+    def test_the_units_an_earlier_refund_for_it_took(
+        self, staff_user, order, statement, first
+    ):
+        with FakeStripeRefunds():
+            RefundService.refund_order(
+                order, lines=[(first, 1)], withdrawal=statement
+            )
+
+        form = self._form(
+            staff_user, order, statement, **{f"quantity_{first.pk}": "2"}
+        )
+
+        assert not form.is_valid()
+        assert "only 1 unit(s)" in form.errors[f"quantity_{first.pk}"][0]
+
+    def test_a_goodwill_amount(self, staff_user, order, statement):
+        form = self._form(staff_user, order, statement, amount="5.00")
+
+        assert not form.is_valid()
+        assert form.non_field_errors() == [
+            (
+                "A refund for a withdrawal statement is made by its lines: "
+                "choose the units to refund."
+            )
+        ]
+
+    def test_the_shipping_alone(self, staff_user, order, statement):
+        Order.objects.filter(pk=order.pk).update(
+            shipping_price=Money("5.00", "EUR")
+        )
+
+        form = self._form(staff_user, order, statement, include_shipping="on")
+
+        assert not form.is_valid()
+        assert form.non_field_errors() == [
+            (
+                "A refund for a withdrawal statement is made by its lines: "
+                "choose the units to refund."
+            )
+        ]
+
+    def test_a_retry(self, staff_user, order, statement, first):
+        with FakeStripeRefunds(fail_with=stripe.APIConnectionError("drop")):
+            RefundService.refund_order(order, lines=[(first, 1)])
+
+        form = self._form(staff_user, order, statement, retry_pending="on")
+
+        assert not form.is_valid()
+        assert form.non_field_errors() == [
+            (
+                "A retry repeats the refund it names, statement included: "
+                "give no withdrawal statement with it."
+            )
+        ]
+
+    def test_a_restock_past_what_the_statement_has_left(
+        self, staff_user, order, statement, first
+    ):
+        WithdrawalService.record_restock(order, statement.pk, {first.pk: 1})
+
+        form = self._form(
+            staff_user,
+            order,
+            statement,
+            restock="on",
+            **{f"quantity_{first.pk}": "2"},
+        )
+
+        assert not form.is_valid()
+        assert form.errors == {
+            "restock": [
+                (
+                    "The statement has only 1 unit(s) of this line left to "
+                    "restock."
+                )
+            ]
+        }
+
+    def test_a_statement_that_is_no_longer_offered(
+        self, staff_user, order, first, second
+    ):
+        """A statement rejected since the dialog opened is an invalid
+        choice, not a link to a statement that no longer stands."""
+        rejected = accepted_statement(order, (first, 1))
+        accepted_statement(order, (second, 1))
+        WithdrawalService.reject(rejected, "Sent too late")
+
+        form = self._form(
+            staff_user, order, rejected, **{f"quantity_{first.pk}": "1"}
+        )
+
+        assert not form.is_valid()
+        assert list(form.errors) == ["withdrawal"]

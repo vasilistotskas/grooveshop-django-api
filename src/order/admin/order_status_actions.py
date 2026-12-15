@@ -13,6 +13,7 @@ from unfold.decorators import action
 from unfold.enums import ActionVariant
 
 from admin.displays import money
+from order.admin import return_refund
 from order.admin.forms import RestockReturnedForm
 from order.admin.order_helpers import OrderAdminHelpers
 from order.enum.status import OrderStatus
@@ -336,11 +337,14 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
     ) -> HttpResponse:
         if object_id is None:
             raise Http404
-        self._restock(
+        statement = form.statement()
+        return_refund.restock(
+            self,
             request,
             object_id,
             form.quantities(),
             form.cleaned_data["reason"],
+            withdrawal_id=statement.pk if statement is not None else None,
         )
         return HttpResponse(
             headers={

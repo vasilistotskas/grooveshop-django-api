@@ -41,7 +41,7 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-12-14 (the withdrawal function, [§7.5](withdrawal.md)).
+Last refresh: 2026-12-15 (a refund records the withdrawal statement it pays, [§7.5](withdrawal.md)).
 Before that, 2026-12-02 (a shopper opens an order by its number and the
 email it was placed with, or a signed-in shopper's cart token,
 [§1](overview.md)). Before that, 2026-11-29 (`expectedCartDigest` is required on order

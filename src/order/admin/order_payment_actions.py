@@ -9,13 +9,13 @@ from djmoney.money import Money
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action
 
-from admin.displays import money
 from admin.responses import hx_redirect
 from order.accounting import credit_allocation
 from order.accounting.chargebacks import (
     ChargebackDecisionError,
     decide_chargebacks,
 )
+from order.admin import return_refund
 from order.admin.forms import (
     ChargebackDecisionForm,
     ConfirmPaymentForm,
@@ -32,7 +32,6 @@ from order.models.refund_attempt import RefundAttempt
 from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds import refund_reconciliation
-from order.refunds.service import RefundService
 from pay_way.enum.settlement import PaySettlement
 
 
@@ -126,130 +125,8 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
     def refund_payment(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        order = Order.objects.get(pk=object_id)
-        currency = order.amount_due.currency
-        by_lines = form.by_lines()
-        include_shipping = form.shipping()
-        reason_code = form.cleaned_data["reason"]
-        note = form.cleaned_data["note"]
-        retrying = form.retrying()
-        free_lines = False
-        try:
-            # Quoted once, here: a refund that lands meanwhile changes what
-            # the lines are worth, and the service says so (a PaymentError),
-            # never a server error.
-            value = form.requested_amount()
-            # Lines worth nothing (a free gift) move no money, only the
-            # shelf (the form refuses this without the restock option).
-            free_lines = by_lines and value == 0
-            if not free_lines:
-                requested = Money(value, currency)
-                result = RefundService.refund_order(
-                    order,
-                    amount=None if by_lines else requested,
-                    reason=note,
-                    reason_code=reason_code,
-                    repayment_reference=form.cleaned_data.get(
-                        "repayment_reference", ""
-                    ),
-                    lines=() if retrying else form.lines(),
-                    include_shipping=False if retrying else include_shipping,
-                    retry_request_id=(
-                        form.pending.request_id if retrying else None
-                    ),
-                )
-        except PaymentError as exc:
-            # The service names the exact reason (nothing left to refund,
-            # more than the remainder, a line refunded past what was sold,
-            # not paid through a provider).
-            self.message_user(request, str(exc), messages.ERROR)
-        else:
-            reason = RefundService.reason_text(reason_code, note)
-            if free_lines:
-                self._restock(request, order.pk, form.units(), reason)
-                return HttpResponse(
-                    headers={
-                        "HX-Redirect": urls.reverse(
-                            "admin:order_order_change", args=[object_id]
-                        ),
-                    }
-                )
-            if result.paid_something:
-                # Money moved, so staff are on record for it even when the
-                # rest was declined.
-                self.log_change(
-                    request,
-                    order,
-                    f"Refunded {result.value_returned} of {requested}: "
-                    f"{reason}",
-                )
-            if result.complete and result.paid_something:
-                self.message_user(
-                    request,
-                    _("Order %(order_id)s refunded %(amount)s.")
-                    % {
-                        "order_id": order.id,
-                        "amount": money(result.value_returned.amount),
-                    },
-                    messages.SUCCESS,
-                )
-            elif result.paid_something:
-                self.message_user(
-                    request,
-                    _(
-                        "Order %(order_id)s: %(refunded)s of %(requested)s "
-                        "refunded; the rest was declined: %(reason)s"
-                    )
-                    % {
-                        "order_id": order.id,
-                        "refunded": money(result.value_returned.amount),
-                        "requested": money(requested.amount),
-                        "reason": (result.declined or {}).get("error", ""),
-                    },
-                    messages.ERROR,
-                )
-            else:
-                self.message_user(
-                    request,
-                    _(
-                        "Order %(order_id)s was not refunded; see the order "
-                        "history."
-                    )
-                    % {"order_id": order.id},
-                    messages.ERROR,
-                )
-            if form.cleaned_data.get("restock"):
-                if result.complete and result.paid_something:
-                    self._restock(request, order.pk, form.units(), reason)
-                else:
-                    self.message_user(
-                        request,
-                        _(
-                            "The units were not put back in stock because "
-                            "the refund was not made in full."
-                        ),
-                        messages.WARNING,
-                    )
-            elif result.paid_something and self.has_restock_permission(
-                request, object_id
-            ):
-                # A refund of goods usually has the goods coming back: offer
-                # the shelf next, never do it unasked (they may be damaged).
-                self.message_user(
-                    request,
-                    _(
-                        "Did the goods come back? Use "
-                        '"Restock returned items" to put them back in stock.'
-                    ),
-                    messages.INFO,
-                )
-        return HttpResponse(
-            headers={
-                "HX-Redirect": urls.reverse(
-                    "admin:order_order_change", args=[object_id]
-                ),
-            }
-        )
+        return_refund.return_and_refund(self, request, form)
+        return hx_redirect(self._order_change_url(object_id))
 
     def has_decide_chargeback_permission(self, request, object_id=None):
         """Offered where a lost dispute exists, whatever has been decided

@@ -191,6 +191,19 @@ class RefundAttempt(models.Model):
             "retry of that refund finds them together."
         ),
     )
+    withdrawal = models.ForeignKey(
+        "order.OrderWithdrawal",
+        related_name="refund_attempts",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        editable=False,
+        verbose_name=_("Withdrawal statement"),
+        help_text=_(
+            "The withdrawal statement this share pays, set on every share "
+            "of a refund made for one; empty for any other refund."
+        ),
+    )
     idempotency_key = models.UUIDField(
         _("Idempotency key"),
         default=uuid.uuid4,

@@ -43,7 +43,13 @@ from order.accounting.credit_allocation import Piece
 from order.accounting.taxation import ChargeKind, order_vat_lines
 from order.checkout.discounts import CENT, discounted_line_gross
 from order.exceptions import PaymentError
-from order.models import CreditAllocation, Order, OrderItem
+from order.models import (
+    CreditAllocation,
+    Order,
+    OrderItem,
+    OrderWithdrawal,
+    OrderWithdrawalItem,
+)
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 
 
@@ -76,6 +82,102 @@ def held_values(order: Order) -> HeldValues:
         elif row.item_id is not None:
             goods[row.item_id] += value
     return HeldValues(goods=dict(goods), shipping=dict(shipping))
+
+
+def linked_units(
+    order: Order, *, settled_only: bool = False
+) -> dict[int, dict[int | None, int]]:
+    """The units of each line the holding goods rows have paid for, by the
+    withdrawal statement the refund that holds them was made for
+    (``RefundAttempt.withdrawal``; ``None`` for a refund made for none).
+
+    The rows of a line are walked in the order their attempts were made, the
+    value accumulating, and each row is given the units that value newly
+    covers (``covered_units`` of the running total less that of the total
+    before it). A request's piece is the value of its units less what the
+    line already had back (:func:`plan_pieces`), so the running totals are
+    exact unit values and the split holds to the cent: covering each
+    statement's value on its own would lose a unit worth less than a cent
+    to rounding. The units of a line add up to ``covered_units`` of the
+    value it holds in all (:func:`held_values`).
+
+    With ``settled_only`` only the units of a refund request whose every
+    share has settled count: what has actually been paid, never a refund
+    still PENDING, in whole or in part. The walk still runs over every
+    holding row, so each row keeps the units the whole order of refunds gave
+    it: leaving a pending row out of the walk would hand its units to a
+    later row, another request's or another statement's."""
+    rows = list(
+        CreditAllocation.objects.holding()
+        .filter(order=order, item__isnull=False)
+        .exclude(kind=ChargeKind.SHIPPING)
+        .select_related("refund_attempt")
+        .order_by("refund_attempt__created_at", "refund_attempt_id", "id")
+    )
+    if not rows:
+        return {}
+    items = list(OrderItem.objects.filter(order=order))
+    quantity = {item.pk: item.quantity for item in items}
+    gross = discounted_line_gross(order, items)
+
+    held: dict[int, Decimal] = defaultdict(Decimal)
+    walked: list[tuple[int, int | None, UUID | None, int]] = []
+    unsettled: set[UUID] = set()
+    for row in rows:
+        pk = row.item_id
+        before = covered_units(gross[pk], quantity[pk], held[pk])
+        held[pk] += Decimal(row.amount.amount) + row.points
+        after = covered_units(gross[pk], quantity[pk], held[pk])
+        # A row no attempt claims is a refund the provider reported (its
+        # money moved), so it is settled.
+        attempt = row.refund_attempt
+        if attempt is None:
+            walked.append((pk, None, None, after - before))
+            continue
+        if attempt.status != RefundAttemptStatus.SETTLED:
+            unsettled.add(attempt.request_id)
+        walked.append(
+            (pk, attempt.withdrawal_id, attempt.request_id, after - before)
+        )
+    units: dict[int, dict[int | None, int]] = defaultdict(
+        lambda: defaultdict(int)
+    )
+    for pk, link, request, count in walked:
+        if settled_only and request in unsettled:
+            continue
+        units[pk][link] += count
+    return {pk: dict(by_link) for pk, by_link in units.items()}
+
+
+def statement_refund_room(
+    order: Order, withdrawal: OrderWithdrawal, *, settled_only: bool = False
+) -> dict[int, int]:
+    """Per order line of *withdrawal*, the units of the statement no refund
+    made for it has paid for yet. A restock does not count: goods back on
+    the shelf are not money back to the customer, and the usual order is
+    the goods first, then the refund. With ``settled_only`` a refund still
+    PENDING is not counted, which is what marking the statement refunded
+    waits for. (A restock has its own room, ``quantity - restocked`` on the
+    statement's line.)
+
+    It is never more than the units its order line still has unrefunded:
+    no refund can pay back more, and a line refunded in full has paid for
+    every statement on it, linked or not, so such a statement can still be
+    marked refunded."""
+    paid = linked_units(order, settled_only=settled_only)
+    room = {}
+    for line in OrderWithdrawalItem.objects.filter(
+        withdrawal=withdrawal
+    ).select_related("order_item"):
+        by_link = paid.get(line.order_item_id, {})
+        line_left = line.order_item.quantity - min(
+            line.order_item.quantity, sum(by_link.values())
+        )
+        statement_left = line.quantity - min(
+            line.quantity, by_link.get(withdrawal.pk, 0)
+        )
+        room[line.order_item_id] = min(statement_left, line_left)
+    return room
 
 
 def _units_value(gross: Decimal, quantity: int, units: int) -> Decimal:

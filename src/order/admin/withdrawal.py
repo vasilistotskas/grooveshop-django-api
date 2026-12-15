@@ -263,8 +263,8 @@ class OrderWithdrawalAdmin(BaseModelAdmin):
             title=_("Mark the withdrawal as refunded"),
             description=_(
                 "Only records it, once the refunds made for this statement "
-                "have all been paid. Refund the money first, with "
-                '"Refund this statement".'
+                "have settled and cover all of it. Refund the money first, "
+                'with "Refund this statement".'
             ),
         ),
     )

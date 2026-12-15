@@ -11,8 +11,9 @@ on the store's site: art. 9 and 11a of Directive 2011/83/EU (art. 3ζα of
 form; this is what it calls.
 
 A withdrawal is a **statement**, not a refund. It moves no money and no stock:
-staff accept or reject it, and refund through "Return and refund"
-([§7.2](refunds.md)) once the goods are back.
+staff accept or reject it, and refund through "Refund this statement" on its
+page, or "Return and refund" on the order ([§7.2](refunds.md)), once the goods
+are back.
 
 | What | Where |
 |---|---|
@@ -21,7 +22,7 @@ staff accept or reject it, and refund through "Return and refund"
 | The refunds made for a statement | `RefundAttempt.withdrawal` (`src/order/models/refund_attempt.py`), `src/order/refunds/refund_lines.py` |
 | API | `src/order/views/withdrawal.py`, `src/order/serializers/withdrawal.py` |
 | Emails | `order.withdrawal_received`, `team.withdrawal_received` (`src/order/emails.py`), sent by `src/order/tasks/withdrawal.py` |
-| Admin | `src/order/admin/withdrawal.py`, and a read-only tab on the order |
+| Admin | `src/order/admin/withdrawal.py` (the statement page and "Refund this statement"), `src/order/admin/return_refund.py` (the refund and restock it shares with the order), and a read-only tab on the order |
 
 ### Until when
 
@@ -176,6 +177,25 @@ locked first and the statement second:
   not on it and more units than the line has left to restock. The staff API's
   restock (`POST /api/v1/order-items/<id>/restock`) is made for no statement
   and records none.
+
+**Refund this statement** (`OrderWithdrawalAdmin.refund_withdrawal`, second in
+`actions_detail`, `src/order/admin/withdrawal.py`) is the order's "Return and
+refund" ([§7.2](refunds.md)) fixed to one statement, and ends on the
+statement's page. Its form, `RefundWithdrawalForm(ReturnOrderForm)`, offers only
+the statement's lines, each filled in with the units its refunds have left to
+pay for (`statement_refund_room`; the room of a line the order has already
+refunded by other means is capped by what the order has left), fixes the
+statement, and has no goodwill amount and no retry; the shipping switch is
+there, off by default. The action is offered
+(`has_refund_withdrawal_permission`) for an ACCEPTED statement with units left
+to pay for, on an order where money can still be refunded
+(`PaymentLedger.refund_open`), to a user who may change orders. It runs
+`return_refund.return_and_refund`, so the refund is recorded with the
+statement (`RefundAttempt.withdrawal`), the order's `LogEntry` names the
+statement, a restock the staff member ticks is recorded on it, and the
+statement becomes REFUNDED when the settled refunds cover it. The Accept and
+Mark-as-refunded dialogs point to it; "Mark as refunded" stays for a refund
+whose result arrived later.
 
 Statements are personal data: see
 [`docs/gdpr-erasure.md`](../gdpr-erasure.md).

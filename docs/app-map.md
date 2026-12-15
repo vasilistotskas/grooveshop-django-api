@@ -284,7 +284,8 @@ per concern: displays, status, payment and fiscal actions, each with the
 `has_<permission>_permission` methods its actions name (one that two mixins
 use, `has_restock_permission`, sits with the shared helpers), over the shared
 helpers in `order_helpers.py`, with its list filters and inlines in
-`order_filters.py` and `order_inlines.py`.
+`order_filters.py` and `order_inlines.py`. The refund and restock the order
+and the withdrawal admin both run are `return_refund.py`.
 
 ### `cart/`
 

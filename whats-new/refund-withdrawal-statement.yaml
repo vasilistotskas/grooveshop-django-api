@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Επιστροφή χρημάτων απευθείας από τη δήλωση υπαναχώρησης
+  body: Ανοίξτε μια δεκτή δήλωση στις Πωλήσεις, Υπαναχωρήσεις και πατήστε «Επιστροφή χρημάτων για αυτή τη δήλωση». Τα τεμάχιά της δεν μετριούνται πια δύο φορές και η δήλωση σημειώνεται ως επιστραμμένη όταν επιστραφούν όλα.
+en:
+  title: Refund a withdrawal straight from its statement
+  body: Open an accepted statement under Sales, Withdrawals and use Refund this statement. Its units are no longer counted twice, and the statement is marked as refunded once all of them are paid back.

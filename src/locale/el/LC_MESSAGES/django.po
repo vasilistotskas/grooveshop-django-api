@@ -3509,6 +3509,9 @@ msgstr "Επιλέξτε τουλάχιστον ένα προϊόν."
 msgid "Choose at least one thing the app may view."
 msgstr "Επιλέξτε τουλάχιστον ένα πράγμα που μπορεί να βλέπει η εφαρμογή."
 
+msgid "Choose it when these units are the ones a withdrawal statement asked for, so they are not counted twice. Leave it empty for any other return."
+msgstr "Επιλέξτε δήλωση όταν αυτά τα τεμάχια είναι αυτά που ζητήθηκαν με δήλωση υπαναχώρησης, ώστε να μη μετρηθούν δύο φορές. Αφήστε το κενό για κάθε άλλη επιστροφή."
+
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Επιλέξτε γραμμές προς επιστροφή ή εισάγετε ποσό καλής θελήσεως, όχι και τα δύο."
 
@@ -6835,6 +6838,9 @@ msgstr "Για ειδοποιήσεις price_drop: ενεργοποιείται
 
 msgid "For the store's staff only; never shown to the customer."
 msgstr "Μόνο για το προσωπικό του καταστήματος· δεν εμφανίζεται ποτέ στον πελάτη."
+
+msgid "For withdrawal statement"
+msgstr "Για δήλωση υπαναχώρησης"
 
 msgid "For your staff only, never shown to shoppers (e.g. 'Greece', 'Greek islands')."
 msgstr "Μόνο για το προσωπικό σας, δεν εμφανίζεται ποτέ στους πελάτες (π.χ. «Ελλάδα», «Νησιά»)."
@@ -10317,8 +10323,8 @@ msgstr "Μόνο άρθρα σε αυτή την κατάσταση."
 msgid "Only posts whose title or address contains this text."
 msgstr "Μόνο άρθρα με τίτλο ή διεύθυνση που περιέχει αυτό το κείμενο."
 
-msgid "Only records it. Refund the money first, with \"Return and refund\" on the order."
-msgstr "Μόνο το καταγράφει. Επιστρέψτε πρώτα τα χρήματα, με την «Επιστροφή προϊόντων και χρημάτων» στην παραγγελία."
+msgid "Only records it, once the refunds made for this statement have settled and cover all of it. Refund the money first, with \"Refund this statement\"."
+msgstr "Μόνο το καταγράφει, αφού οι επιστροφές που έγιναν για αυτή τη δήλωση έχουν ολοκληρωθεί και την καλύπτουν ολόκληρη. Επιστρέψτε πρώτα τα χρήματα, με την «Επιστροφή χρημάτων για αυτή τη δήλωση»."
 
 msgid "Only staff can add tracking information"
 msgstr "Μόνο το προσωπικό μπορεί να προσθέσει πληροφορίες παρακολούθησης"
@@ -11381,8 +11387,8 @@ msgstr "Η απόδοση σημάνθηκε ως συμφωνημένη."
 msgid "Payroll"
 msgstr "Μισθοδοσία"
 
-msgid "Pays nothing back. Once the goods are back, refund them with \"Return and refund\" on the order."
-msgstr "Δεν επιστρέφει χρήματα. Όταν επιστραφούν τα προϊόντα, κάντε την επιστροφή χρημάτων με την «Επιστροφή προϊόντων και χρημάτων» στην παραγγελία."
+msgid "Pays nothing back. Once the goods are back, refund them with \"Refund this statement\" on this page."
+msgstr "Δεν επιστρέφει χρήματα. Όταν επιστραφούν τα προϊόντα, κάντε την επιστροφή χρημάτων με την «Επιστροφή χρημάτων για αυτή τη δήλωση» σε αυτή τη σελίδα."
 
 msgid "Pending"
 msgstr "Εκκρεμεί"
@@ -11513,6 +11519,9 @@ msgstr "Διάλεξε ένα από τα εικονίδια που προσφέ
 
 msgid "Pick the lines that came back, with their units, and whether the shipping goes back too: they are refunded for what they were sold for, and their credit document carries their VAT rates. Or give a goodwill amount instead. Pays back through the payment provider, or records the cash on delivery you paid back yourself; a part refund can be followed by more. The order status is not changed."
 msgstr "Επιλέξτε τις γραμμές που επιστράφηκαν, με τα τεμάχιά τους, και αν επιστρέφονται και τα μεταφορικά: επιστρέφονται με την αξία που πουλήθηκαν και το πιστωτικό τους παραστατικό φέρει τους δικούς τους συντελεστές ΦΠΑ. Ή δώστε αντί γι' αυτό ένα ποσό καλής θελήσεως. Επιστρέφει τα χρήματα μέσω του παρόχου πληρωμών ή καταγράφει την αντικαταβολή που επιστρέψατε εσείς οι ίδιοι· μετά από μερική επιστροφή μπορούν να ακολουθήσουν κι άλλες. Η κατάσταση της παραγγελίας δεν αλλάζει."
+
+msgid "Pick the units to pay back: they are refunded for what they were sold for, as in \"Return and refund\" on the order, and the refund is kept with this statement. Once the whole statement is paid back it is marked as refunded."
+msgstr "Επιλέξτε τα τεμάχια που θα επιστραφούν: επιστρέφονται με την αξία που πουλήθηκαν, όπως στην «Επιστροφή προϊόντων και χρημάτων» της παραγγελίας, και η επιστροφή καταγράφεται σε αυτή τη δήλωση. Όταν επιστραφεί ολόκληρη η δήλωση, σημειώνεται ως «Επιστράφηκαν τα χρήματα»."
 
 msgid "Pickup Points"
 msgstr "Σημεία παραλαβής"
@@ -12771,6 +12780,9 @@ msgstr "Επιστρέψτε πρώτα τα χρήματα της παραγγ�
 #, python-format
 msgid "Refund this order's payment first: %(amount)s paid for it has not gone back yet, counting refunds still waiting for an answer."
 msgstr "Επιστρέψτε πρώτα την πληρωμή αυτής της παραγγελίας: %(amount)s από όσα πληρώθηκαν δεν έχουν επιστραφεί ακόμη, μαζί με επιστροφές που περιμένουν ακόμη απάντηση."
+
+msgid "Refund this statement"
+msgstr "Επιστροφή χρημάτων για αυτή τη δήλωση"
 
 msgid "Refunded"
 msgstr "Επιστράφηκαν τα χρήματα"
@@ -16397,6 +16409,9 @@ msgstr "Η βαθμίδα τιμών χονδρικής που λαμβάνει 
 msgid "The withdrawal statement has only %(left)s unit(s) of a line left to refund, and %(units)s were asked."
 msgstr "Η δήλωση υπαναχώρησης έχει μόνο %(left)s τεμάχια μιας γραμμής προς επιστροφή και ζητήθηκαν %(units)s."
 
+msgid "The withdrawal statement is marked as refunded."
+msgstr "Η δήλωση υπαναχώρησης σημειώθηκε ως «Επιστράφηκαν τα χρήματα»."
+
 msgid "The withdrawal statement is not on this order."
 msgstr "Η δήλωση υπαναχώρησης δεν ανήκει σε αυτή την παραγγελία."
 
@@ -17249,6 +17264,10 @@ msgstr "Τα τεμάχια μπορούν να επανέλθουν στο απ
 
 msgid "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
 msgstr "Τεμάχια της γραμμής που επανήλθαν στο απόθεμα για αυτή τη δήλωση. Τα καταγράφει μόνο η υπηρεσία υπαναχώρησης."
+
+#, python-format
+msgid "Units of the statement still to refund: %(left)s"
+msgstr "Τεμάχια της δήλωσης που απομένουν προς επιστροφή: %(left)s"
 
 msgid "Units paid for"
 msgstr "Πληρωμένα τεμάχια"
@@ -18529,8 +18548,8 @@ msgstr "Υπαναχώρηση"
 msgid "Withdrawal %(id)s of order %(order)s"
 msgstr "Υπαναχώρηση %(id)s της παραγγελίας %(order)s"
 
-msgid "Withdrawal accepted. No money was refunded: use \"Return and refund\" on the order."
-msgstr "Η υπαναχώρηση έγινε δεκτή. Δεν επιστράφηκαν χρήματα: χρησιμοποιήστε την «Επιστροφή προϊόντων και χρημάτων» στην παραγγελία."
+msgid "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
+msgstr "Η υπαναχώρηση έγινε δεκτή. Δεν επιστράφηκαν χρήματα: χρησιμοποιήστε την «Επιστροφή χρημάτων για αυτή τη δήλωση»."
 
 msgid "Withdrawal marked as refunded."
 msgstr "Η υπαναχώρηση σημειώθηκε ως «Επιστράφηκαν τα χρήματα»."
@@ -20595,6 +20614,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Online Payment"
 #~ msgstr "Online πληρωμή"
+
+#~ msgid "Only records it. Refund the money first, with \"Return and refund\" on the order."
+#~ msgstr "Μόνο το καταγράφει. Επιστρέψτε πρώτα τα χρήματα, με την «Επιστροφή προϊόντων και χρημάτων» στην παραγγελία."
 
 #~ msgid "Only superusers may adjust loyalty points directly."
 #~ msgstr "Μόνο οι υπερχρήστες μπορούν να προσαρμόσουν απευθείας τους πόντους επιβράβευσης."

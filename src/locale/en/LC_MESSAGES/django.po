@@ -3502,6 +3502,9 @@ msgstr "Choose at least one item."
 msgid "Choose at least one thing the app may view."
 msgstr "Choose at least one thing the app may view."
 
+msgid "Choose it when these units are the ones a withdrawal statement asked for, so they are not counted twice. Leave it empty for any other return."
+msgstr "Choose it when these units are the ones a withdrawal statement asked for, so they are not counted twice. Leave it empty for any other return."
+
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Choose lines to refund, or enter a goodwill amount, not both."
 
@@ -6830,6 +6833,9 @@ msgstr "For price_drop alerts: trigger when the product's price falls to or belo
 
 msgid "For the store's staff only; never shown to the customer."
 msgstr "For the store's staff only; never shown to the customer."
+
+msgid "For withdrawal statement"
+msgstr "For withdrawal statement"
 
 msgid "For your staff only, never shown to shoppers (e.g. 'Greece', 'Greek islands')."
 msgstr "For your staff only, never shown to shoppers (e.g. 'Greece', 'Greek islands')."
@@ -10310,8 +10316,8 @@ msgstr "Only posts in this state."
 msgid "Only posts whose title or address contains this text."
 msgstr "Only posts whose title or address contains this text."
 
-msgid "Only records it. Refund the money first, with \"Return and refund\" on the order."
-msgstr "Only records it. Refund the money first, with \"Return and refund\" on the order."
+msgid "Only records it, once the refunds made for this statement have settled and cover all of it. Refund the money first, with \"Refund this statement\"."
+msgstr "Only records it, once the refunds made for this statement have settled and cover all of it. Refund the money first, with \"Refund this statement\"."
 
 msgid "Only staff can add tracking information"
 msgstr "Only staff can add tracking information"
@@ -11373,8 +11379,8 @@ msgstr "Payout marked as reconciled."
 msgid "Payroll"
 msgstr "Payroll"
 
-msgid "Pays nothing back. Once the goods are back, refund them with \"Return and refund\" on the order."
-msgstr "Pays nothing back. Once the goods are back, refund them with \"Return and refund\" on the order."
+msgid "Pays nothing back. Once the goods are back, refund them with \"Refund this statement\" on this page."
+msgstr "Pays nothing back. Once the goods are back, refund them with \"Refund this statement\" on this page."
 
 msgid "Pending"
 msgstr "Pending"
@@ -11505,6 +11511,9 @@ msgstr "Pick one of the icons the store offers."
 
 msgid "Pick the lines that came back, with their units, and whether the shipping goes back too: they are refunded for what they were sold for, and their credit document carries their VAT rates. Or give a goodwill amount instead. Pays back through the payment provider, or records the cash on delivery you paid back yourself; a part refund can be followed by more. The order status is not changed."
 msgstr "Pick the lines that came back, with their units, and whether the shipping goes back too: they are refunded for what they were sold for, and their credit document carries their VAT rates. Or give a goodwill amount instead. Pays back through the payment provider, or records the cash on delivery you paid back yourself; a part refund can be followed by more. The order status is not changed."
+
+msgid "Pick the units to pay back: they are refunded for what they were sold for, as in \"Return and refund\" on the order, and the refund is kept with this statement. Once the whole statement is paid back it is marked as refunded."
+msgstr "Pick the units to pay back: they are refunded for what they were sold for, as in \"Return and refund\" on the order, and the refund is kept with this statement. Once the whole statement is paid back it is marked as refunded."
 
 msgid "Pickup Points"
 msgstr "Pickup Points"
@@ -12763,6 +12772,9 @@ msgstr "Refund this order's payment first."
 #, python-format
 msgid "Refund this order's payment first: %(amount)s paid for it has not gone back yet, counting refunds still waiting for an answer."
 msgstr "Refund this order's payment first: %(amount)s paid for it has not gone back yet, counting refunds still waiting for an answer."
+
+msgid "Refund this statement"
+msgstr "Refund this statement"
 
 msgid "Refunded"
 msgstr "Refunded"
@@ -16394,6 +16406,9 @@ msgstr "The wholesale pricing tier this business gets"
 msgid "The withdrawal statement has only %(left)s unit(s) of a line left to refund, and %(units)s were asked."
 msgstr "The withdrawal statement has only %(left)s unit(s) of a line left to refund, and %(units)s were asked."
 
+msgid "The withdrawal statement is marked as refunded."
+msgstr "The withdrawal statement is marked as refunded."
+
 msgid "The withdrawal statement is not on this order."
 msgstr "The withdrawal statement is not on this order."
 
@@ -17246,6 +17261,10 @@ msgstr "Units can only be restocked on a delivered, completed or returned order.
 
 msgid "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
 msgstr "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
+
+#, python-format
+msgid "Units of the statement still to refund: %(left)s"
+msgstr "Units of the statement still to refund: %(left)s"
 
 msgid "Units paid for"
 msgstr "Units paid for"
@@ -18526,8 +18545,8 @@ msgstr "Withdrawal"
 msgid "Withdrawal %(id)s of order %(order)s"
 msgstr "Withdrawal %(id)s of order %(order)s"
 
-msgid "Withdrawal accepted. No money was refunded: use \"Return and refund\" on the order."
-msgstr "Withdrawal accepted. No money was refunded: use \"Return and refund\" on the order."
+msgid "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
+msgstr "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
 
 msgid "Withdrawal marked as refunded."
 msgstr "Withdrawal marked as refunded."
@@ -20135,6 +20154,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Old (7+ days)"
 #~ msgstr "Old (7+ days)"
+
+#~ msgid "Only records it. Refund the money first, with \"Return and refund\" on the order."
+#~ msgstr "Only records it. Refund the money first, with \"Return and refund\" on the order."
 
 #~ msgid "Operational alerts"
 #~ msgstr "Operational alerts"

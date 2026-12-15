@@ -263,11 +263,29 @@ outcome), the dialog offers **"Retry the pending refund"** (`pending_request`):
 on its own, without lines, shipping or amount, it resumes that request through
 `refund_order` under the SAME idempotency keys, never as a new goodwill claim
 (which could pay its lines twice). The restock runs after the refund and only
-when every share was made (`OrderAdmin._restock`, the same code as the "Restock
+when every share was made (`return_refund.restock`, the same code as the "Restock
 returned items" action, which stays for returns that move no money, such as an
 uncollected COD parcel). The dialog cannot total the lines live; the amount is
 worked out from the frozen figures when the refund is claimed and reported when
 it is made.
+
+The dialog's body is `src/order/admin/return_refund.py` (`return_and_refund`,
+`restock`, shared with the withdrawal admin), its form `ReturnOrderForm` in
+`src/order/admin/forms.py`. **"For withdrawal statement"** is an optional
+select, listing the order's ACCEPTED statements that still have units to refund
+(`statement_refund_room`); it is removed when there are none and is never
+pre-selected, because a wrong link would offer too many units. Choosing one
+passes it to `refund_order(withdrawal=)`, and `clean()` says first what the
+service would refuse: no lines (a goodwill amount, the shipping alone), a retry,
+a line not on the statement, more units than it has left to refund, and a
+restock past what it has left to restock (`quantity - restocked`). After the
+refund and the restock `WithdrawalService.settle_if_refunded` moves the
+statement to REFUNDED when the settled refunds cover it. The "Restock returned
+items" dialog (`RestockReturnedForm`) has the same select over the statements
+that are not rejected, for a return that comes back before its refund; it
+records the units with `WithdrawalService.record_restock` in the same
+transaction as the restock. The statement's own page has a shortcut for the
+whole thing, **"Refund this statement"** ([§7.5](withdrawal.md)).
 
 **`POST /api/v1/order-items/<id>/restock`** (staff) puts
 returned units of one line back in stock and records them on the line

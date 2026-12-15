@@ -3,6 +3,214 @@
 
 
 
+## v3.307.0 (2026-12-15)
+
+### Bug fixes
+
+* fix(ga4_mp): import modules, not patched names; cover the log in the admin changelist guard (#1063) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(google_ads_dm): retry the Data Manager answers Google says to retry (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(ga4_mp): report a purchase as Google defines it, when the tag does
+
+value is the items' price times quantity, without shipping or tax, as
+Google's purchase reference asks; shipping and the VAT go in their own
+parameters. An order paid offline is sent when it is placed, the moment
+the success page reports it, not at the courier's remittance days
+later. The task also retries a transient database error before the
+send, and the urllib3 logger is held at WARNING so no request line
+carrying a query-string credential is ever logged. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(google_ads_dm): send an offline purchase when it is placed, and retry a database blip
+
+An order paid by cash on delivery is reported by the success page when
+it is placed; the courier's remittance can come days later. It is now
+sent on order_created, as ga4_mp and meta_capi do, and the one log row
+per order makes the later order_paid send nothing. The task also
+retries a transient database error before the send. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(ga4_mp): compute net-of-VAT discounted purchase figures once ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(ga4_mp): expose analyticsPurchase on OrderDetailSerializer ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(ga4_mp): ignore order_paid for offline-settled orders ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(ga4_mp): sweep stale PENDING event logs to FAILED hourly ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(pay_way): share offline-settlement rule and skip order_paid for offline orders ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(google_ads_dm): share stale-PENDING sweep and schedule it for Google Ads ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(ga4_mp): record final send failure via on_failure instead of sweep ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(core): a sender's final failure without its store's schema is logged, not sent to public ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(ga4_mp): report the purchase's shipping net of VAT
+
+tax is the sum of every VAT line, shipping's included, while shipping was the VAT-inclusive price, so the shipping VAT was counted twice. shipping is now the net of the order's shipping VAT lines (Order.shipping_net, annotated by for_detail). ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(google_ads_dm): keep Google's answer when the last retry fails
+
+A 503 or per-minute 429 on every attempt left a FAILED row with no http_status and none of Google's error detail. The transient error now carries the answer, and the last attempt records it as a refusal is recorded. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(google_ads_dm): index names within PostgreSQL's 32 characters ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(google_ads_dm): retry a token refusal google-auth marks retryable ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(google_ads_dm): store Google's answer in the save that ends the row ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(order_event_log): a copy that waited for the send lock does not fail the row ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(admin): a server-side event log row cannot be deleted from the admin ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(tenant): only platform staff set a store's Google Ads destination ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(devtools): staging anonymisation removes the ad and analytics visitor ids ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(order_event_log): a log retention below the deferred replay window is a check error ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(order_event_log): only the attempt that held the order's send lock ends its row
+
+A copy whose last attempt failed before taking the lock (a database
+error on the order read, not only a lock wait that ran out) queued
+mark_order_event_log_failed and could end a row another copy was still
+retrying. Senders now send under OrderEventSenderTask.holding_send_lock,
+which marks the attempt as the holder; on_failure ends the row only for
+the holder. The event-log docs also point to each store's own admin. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* fix(order_event_log): clear the holder flag once read, and say when a row stays pending
+
+on_failure clears the attempt's lock-holder flag after reading it, so no
+later failure can read a stale one. The docs say a row stays PENDING when
+the database fails before the lock on the last attempt, the hard time
+limit's reason is corrected, and the log's admin path names System. A
+test proves each attempt starts as no holder. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+### Build system
+
+* build(deps): add google-auth for the Data Manager API's service account ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+### Documentation
+
+* docs(ga4_mp): document the server-side GA4 purchase and how a store turns it on (#1063) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* docs(whats-new): announce GA4 purchases from the server (#1063) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* docs(google_ads_dm): document the server-side Google Ads purchase and announce it (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* docs(google_ads_dm): word validateOnly as Google's pages do (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* docs(ga4_mp): document net-of-VAT figures, analyticsPurchase and sweep ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* docs(order_event_log): state when a row can stay PENDING
+
+Also drop the stale-PENDING sweep from the app map and the offline Purchase's later order_paid from meta_capi's docstring; neither exists. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* docs(whats-new): GA4 revenue reads net of VAT and after discounts ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* docs(whats-new): fit the GA4 entry in 280 characters ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* docs(google_ads_dm): name the Service Usage Consumer role in the setup
+
+Also: the no-click request test asserts both hashed identifiers, the
+service-account admin test uses the status constant, and the dispatch
+tests' docstring says what is mocked. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+### Features
+
+* feat(google_ads_dm): send paid orders to Google Ads from the server through the Data Manager API (#1069) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* feat(tenant): per-store GA4 Measurement Protocol API secret and switch (#1063)
+
+Tenant.ga4_api_secret is encrypted like meta_capi_access_token: out of the
+history snapshots, beside ga_tracking_id in the admin, editable by the
+store's own operators, never served to a storefront, read through
+tenant_ga4_api_secret() with no platform fallback.
+GA4_MEASUREMENT_PROTOCOL_ENABLED (default off) sits beside META_CAPI_ENABLED. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* feat(order): accept the shopper's GA4 client context at order creation (#1063)
+
+POST /order takes an optional ga4 object (clientId, sessionId, adUserData,
+adPersonalization), validated strictly and stored on order.metadata['ga4'],
+beside the Meta context, as personal data (Order.PERSONAL_METADATA). A
+malformed one refuses the order; none stores nothing. The repeat of an unpaid
+checkout takes the repeat's own. The field is ga_4 in Python: the camel-case
+parser underscores a digit. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* feat(ga4_mp): send a paid order's purchase to GA4 from the server (#1063)
+
+The ga4_mp app posts a purchase to the Measurement Protocol when an order is
+paid, from the client context the order stored at creation. One log row per
+order makes the send idempotent. It retries only when no HTTP answer came
+back: any answer, 2xx or not, ends the task, as Google asks. An order paid
+more than 72 hours before the send, or placed without a GA4 context, is
+logged as skipped. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* feat(order): the order detail's pricing breakdown carries the VAT it charged
+
+Order.vat_total is the one sum of the order's VAT lines; the GA4 server
+purchase reads it, and the storefront's browser purchase can send the same
+tax from pricingBreakdown.vatTotal. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* feat(tenant): per-store Google Ads ids and a switch for server-side purchases (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* feat(order): keep the shopper's Google Ads click id and ad consent on the order (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* feat(google_ads_dm): send the paid order's purchase to Google Ads through the Data Manager API (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* feat(google_ads_dm): keep Google's request id, message and violated fields on the log row (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* feat(tenant): show the Data Manager service account to add in Google Ads beside the store's ids (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+### Performance improvements
+
+* perf(order): the VAT total is one subquery on the detail and lookup querysets
+
+Order.vat_total read the order's VAT lines on each call, an extra query
+on the order lookup, whose reads are pinned to the order and its lines.
+for_detail() and for_tracking() annotate the sum (with_vat_total), which
+the property reads when present. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+### Refactoring
+
+* refactor(ga4_mp): the measurement id is GA4's by the save rule, no second check ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* refactor(google_ads_dm): post through google-auth's AuthorizedSession, not a hand-built Bearer header (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* refactor(ga4_mp): use core.order_event_log's EventStatus, not an alias of it (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* refactor(order): a named error for discount snapshots that do not add up
+
+GA4's figures catch DiscountSnapshotMismatch, a ValueError subclass, not
+every ValueError; services no longer re-exports the parameter limit. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* refactor(core): add OrderEventSenderTask and mark_order_event_log_failed ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+### Testing
+
+* test(ga4_mp): cover the purchase body, each skip reason, retry and one send per order (#1063) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* test(tenant): the GA4 log purge reaches suspended stores ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* test(order): the GA4 context is recorded, not priced, in the cart digest ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* test(google_ads_dm): cover the request body, normalisation, each skip reason, retry, one send per order and the token (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* test(ga4_mp): count only GA4's own task on order_paid, google_ads_dm queues one too (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* test(tenant): the Google Ads log's purge is an include_suspended fan-out job (#1065) ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* test(order): the Google Ads context is recorded, not priced, in the cart digest; name where the click id comes from ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* test(user): split the erasure sweep tests from the completeness module ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* test(google_ads_dm): split what a send leaves behind out of the dispatch tests
+
+The dispatch module passed the 1000-line cap; the retry, run-out and
+answer-storing tests move to test_send_outcomes.py. ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
+* test(google_ads_dm): assert exact outcomes in the sender tests ([`f9bf0c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f9bf0c8c6e54c30bca465a1081144fb036c6ed7b))
+
 ## v3.306.0 (2026-12-14)
 
 ### Bug fixes

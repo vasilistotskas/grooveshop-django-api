@@ -436,5 +436,7 @@ def test_an_email_that_fails_leaves_the_export_to_download(
 
         export_user_data_task.apply(args=[export.pk], retries=1).get()
 
+    export.refresh_from_db()
+    assert export.is_ready
     assert compiled == [user.pk]
     assert [mail.to for mail in mailoutbox] == [[user.email]]

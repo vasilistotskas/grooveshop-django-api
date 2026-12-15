@@ -20,7 +20,7 @@ from order.enum.withdrawal import OrderWithdrawalStatus
 from order.exceptions import PaymentError
 from order.models import OrderWithdrawal
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
-from order.refunds.refund_lines import statement_room
+from order.refunds.refund_lines import statement_refund_room
 from order.refunds.service import RefundService
 from order.withdrawals.service import WithdrawalService, WithdrawalStatusError
 from tests.utils.stripe_refunds import FakeStripeRefunds
@@ -102,7 +102,7 @@ class TestARefundForAStatement:
         shares = RefundAttempt.objects.filter(order=order).order_by("pk")
         assert [share.withdrawal_id for share in shares] == [withdrawal.pk] * 2
         assert shares[0].request_id == shares[1].request_id
-        assert statement_room(order, withdrawal) == {item.pk: 0}
+        assert statement_refund_room(order, withdrawal) == {item.pk: 0}
 
     def test_a_refund_for_no_statement_records_none(self):
         order = stripe_withdrawal_order(2)
@@ -123,8 +123,8 @@ class TestARefundForAStatement:
 
         assert pending.status == RefundAttemptStatus.PENDING
         assert pending.withdrawal_id == withdrawal.pk
-        assert statement_room(order, withdrawal) == {item.pk: 0}
-        assert statement_room(order, withdrawal, settled_only=True) == {
+        assert statement_refund_room(order, withdrawal) == {item.pk: 0}
+        assert statement_refund_room(order, withdrawal, settled_only=True) == {
             item.pk: 2
         }
 
@@ -317,13 +317,33 @@ class TestSettlingAStatement:
         withdrawal.refresh_from_db()
         assert withdrawal.status == OrderWithdrawalStatus.SUBMITTED
 
-    def test_restocks_cover_it_as_refunds_do(self):
+    def test_a_restock_alone_does_not_settle_it(self):
+        # Goods back on the shelf are not money back to the customer.
         order = stripe_withdrawal_order(2)
         item = order.items.get()
         withdrawal = _accepted(order, (item, 2))
 
         WithdrawalService.record_restock(order, withdrawal.pk, {item.pk: 2})
 
+        assert WithdrawalService.settle_if_refunded(withdrawal) is False
+        with pytest.raises(WithdrawalStatusError, match="do not cover it yet"):
+            WithdrawalService.mark_refunded(withdrawal)
+
+    def test_the_goods_restocked_first_then_refunded_settle_it(self):
+        # The usual order: the parcel comes back and is restocked for the
+        # statement, then the money goes back for the same units.
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        withdrawal = _accepted(order, (item, 2))
+        WithdrawalService.record_restock(order, withdrawal.pk, {item.pk: 2})
+
+        with FakeStripeRefunds():
+            result = RefundService.refund_order(
+                order, lines=[(item, 2)], withdrawal=withdrawal
+            )
+
+        assert result.complete
+        assert statement_refund_room(order, withdrawal) == {item.pk: 0}
         assert WithdrawalService.settle_if_refunded(withdrawal) is True
 
     def test_mark_refunded_waits_for_a_settled_refund(self):

@@ -141,18 +141,21 @@ def line_room(quantity: int, restocked: int, paid: int) -> int:
     return quantity - min(quantity, max(restocked, paid))
 
 
-def statement_room(
+def statement_refund_room(
     order: Order, withdrawal: OrderWithdrawal, *, settled_only: bool = False
 ) -> dict[int, int]:
-    """Per order line of *withdrawal*, the units of the statement still
-    open to a refund or a restock made for it (:func:`line_room`). With
-    ``settled_only`` a refund still PENDING is not counted, which is what
-    marking the statement refunded waits for."""
+    """Per order line of *withdrawal*, the units of the statement no refund
+    made for it has paid for yet. A restock does not count: goods back on
+    the shelf are not money back to the customer, and the usual order is
+    the goods first, then the refund. With ``settled_only`` a refund still
+    PENDING is not counted, which is what marking the statement refunded
+    waits for. (A restock has its own room, ``quantity - restocked`` on the
+    statement's line.)"""
     paid = linked_units(order, settled_only=settled_only)
     return {
-        line.order_item_id: line_room(
+        line.order_item_id: line.quantity
+        - min(
             line.quantity,
-            line.restocked,
             paid.get(line.order_item_id, {}).get(withdrawal.pk, 0),
         )
         for line in OrderWithdrawalItem.objects.filter(withdrawal=withdrawal)

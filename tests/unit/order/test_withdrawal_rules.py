@@ -18,7 +18,7 @@ from order.factories import PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order, OrderItem, OrderWithdrawal
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
-from order.refunds.refund_lines import linked_units, statement_room
+from order.refunds.refund_lines import linked_units, statement_refund_room
 from order.refunds.service import RefundService
 from order.withdrawals.service import (
     WithdrawalLinesError,
@@ -409,13 +409,13 @@ class TestUnitsLeft:
         item = _lines(order)[0]
         withdrawal = _accepted(order, (item.pk, 1))
         _refund(order, item, 1, withdrawal=withdrawal)
-        assert statement_room(order, withdrawal) == {item.pk: 0}
+        assert statement_refund_room(order, withdrawal) == {item.pk: 0}
 
         RefundAttempt.objects.filter(withdrawal=withdrawal).update(
             status=RefundAttemptStatus.DECLINED
         )
 
-        assert statement_room(order, withdrawal) == {item.pk: 1}
+        assert statement_refund_room(order, withdrawal) == {item.pk: 1}
         assert _open(order) == {item.pk: 1}
 
     def test_two_statements_and_a_refund_made_for_no_statement(self):

@@ -40,7 +40,11 @@ from order.models import (
     OrderWithdrawalItem,
 )
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
-from order.refunds.refund_lines import line_room, linked_units, statement_room
+from order.refunds.refund_lines import (
+    line_room,
+    linked_units,
+    statement_refund_room,
+)
 from order.tasks.withdrawal import (
     send_withdrawal_alert_email,
     send_withdrawal_received_email,
@@ -394,15 +398,15 @@ class WithdrawalService:
     def mark_refunded(cls, withdrawal: OrderWithdrawal) -> None:
         """Record that the customer has been paid back. Moves no money:
         that is the order's Refund action. Refused until the refunds made
-        for the statement (``RefundAttempt.withdrawal``) or the restocks
-        recorded on it have settled for every unit of it."""
+        for the statement (``RefundAttempt.withdrawal``) have settled for
+        every unit of it; a restock alone does not count."""
         cls._move(withdrawal, OrderWithdrawalStatus.REFUNDED)
 
     @classmethod
     @transaction.atomic
     def settle_if_refunded(cls, withdrawal: OrderWithdrawal) -> bool:
         """Move an ACCEPTED statement to REFUNDED when the settled refunds
-        and the restocks made for it cover every unit of it. Returns
+        made for it have paid for every unit of it (:meth:`_covered`). Returns
         whether it moved; a statement in another status, or one a refund
         still PENDING has yet to cover, is left as it is."""
         _order, locked = cls._lock(withdrawal)
@@ -492,14 +496,17 @@ class WithdrawalService:
 
     @staticmethod
     def _covered(statement: OrderWithdrawal) -> bool:
-        """Whether settled refunds and restocks made for *statement* cover
-        every unit of it. A line worth nothing (a free gift) refunds no
-        money and is left out: only a restock could close it."""
+        """Whether settled refunds made for *statement* have paid for every
+        unit of it. Restocks do not count: refunded means the money went
+        back. A line worth nothing (a free gift) refunds no money and is
+        left out."""
         items = list(statement.items.select_related("order_item"))
         gross = discounted_line_gross(
             statement.order, [line.order_item for line in items]
         )
-        room = statement_room(statement.order, statement, settled_only=True)
+        room = statement_refund_room(
+            statement.order, statement, settled_only=True
+        )
         return all(
             room[line.order_item_id] == 0
             for line in items

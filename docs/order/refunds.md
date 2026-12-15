@@ -242,7 +242,9 @@ them exactly as a bare amount of the same value would.
 (`RefundAttempt.withdrawal`, kept on a retry because a retry resumes the
 shares that already carry it), so the statement's units are counted once and
 never beside the refund. It must be by lines, all of them on the statement and
-within the units it has left (`refund_lines.statement_room`), for an ACCEPTED
+within the units its refunds have left to pay for
+(`refund_lines.statement_refund_room`: a restock made first does not use them
+up, the goods come back before the money), for an ACCEPTED
 statement of this order. `RefundService._check_statement` refuses before
 anything is claimed (the statement is locked after the order): another
 order's statement, one that is not ACCEPTED, a goodwill amount or the shipping

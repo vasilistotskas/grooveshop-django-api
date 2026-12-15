@@ -58,7 +58,7 @@ from order.payments.payment_ledger import (
     is_cash_collection,
 )
 from order.payments.stored_value import StoredValues
-from order.refunds.refund_lines import plan_pieces, statement_room
+from order.refunds.refund_lines import plan_pieces, statement_refund_room
 from order.signals import (
     order_refunded,
     order_stored_value_returned,
@@ -379,7 +379,7 @@ class RefundService:
         .withdrawal``), so the units are the statement's own and are not
         counted beside it (``order.withdrawals.service``). It needs lines,
         all of them on the statement and within the units it has left
-        (``refund_lines.statement_room``), and an ACCEPTED statement of this
+        (``refund_lines.statement_refund_room``), and an ACCEPTED statement of this
         order; a goodwill amount, the shipping alone and a retry are
         refused.
 
@@ -729,7 +729,9 @@ class RefundService:
         the statement is locked after it, the order every writer of the
         statement uses). Its lines are the statement's own units, so the
         refund must name lines, all of them on the statement, and no more
-        units than it has left (``refund_lines.statement_room``)."""
+        units than its refunds have left to pay for
+        (``refund_lines.statement_refund_room``: a restock made first does
+        not use up the room, the goods come back before the money)."""
         locked = (
             OrderWithdrawal.objects.select_for_update()
             .filter(pk=withdrawal.pk, order=order)
@@ -754,7 +756,7 @@ class RefundService:
                     "lines: choose the units to refund."
                 )
             )
-        room = statement_room(order, locked)
+        room = statement_refund_room(order, locked)
         for item_pk, units in requested.items():
             if item_pk not in room:
                 raise PaymentError(

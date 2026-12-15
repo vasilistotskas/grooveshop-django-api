@@ -93,12 +93,15 @@ standing statements together. The line's used units are
 beside it, one made for none always does, and a rejected statement's links
 count as plain refunds. `S` is a floor, so a statement closed by a restock
 beside one closed by a refund stay two units. A goodwill refund (a bare
-amount) names no units and uses none up. `statement_room` is the same rule for
-one statement, and is what a refund made for it is checked against.
+amount) names no units and uses none up. For one statement, money and goods
+have rooms of their own: a refund made for it is checked against the units no
+refund made for it has paid for (`statement_refund_room`), a restock against
+`quantity - restocked` on its line (`record_restock`). The goods usually come
+back first, and their restock must not use up the refund's room.
 
 Source files: `src/order/withdrawals/service.py` (`_lines`),
 `src/order/refunds/refund_lines.py` (`linked_units`, `line_room`,
-`statement_room`), `src/order/models/refund_attempt.py`,
+`statement_refund_room`), `src/order/models/refund_attempt.py`,
 `src/order/models/withdrawal.py`.
 
 ### Who
@@ -156,9 +159,10 @@ platform's user table.
 The moves are guarded by what was refunded for the statement, the order
 locked first and the statement second:
 
-- **`mark_refunded`** needs every unit of the statement refunded by a SETTLED
-  refund made for it, or restocked for it (`statement_room(settled_only=True)`
-  is 0 on every line; a line worth nothing is left out). It answers
+- **`mark_refunded`** needs every unit of the statement paid for by a SETTLED
+  refund made for it (`statement_refund_room(settled_only=True)` is 0 on every
+  line; a line worth nothing is left out). A restock alone does not count:
+  refunded means the money went back. It answers
   `WithdrawalStatusError` ("the refunds made for this statement do not cover it
   yet") otherwise, so the move is for a refund whose result arrived later (a
   webhook, the reconciliation).

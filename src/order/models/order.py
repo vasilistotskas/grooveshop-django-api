@@ -626,7 +626,10 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
     # a serializer. ``db_default`` as well as ``default``: migrations run
     # BEFORE the new image rolls, so the release still serving INSERTs
     # orders without this column.
-    withdrawal_period_days = models.PositiveSmallIntegerField(
+    # A plain SmallIntegerField: the CHECK below (>= 14) is its only bound, so
+    # migration 0121 adds the column without the scan an inline >= 0 CHECK
+    # would run under the ADD COLUMN's lock.
+    withdrawal_period_days = models.SmallIntegerField(
         _("Withdrawal period (days)"),
         default=LEGAL_WITHDRAWAL_DAYS,
         db_default=LEGAL_WITHDRAWAL_DAYS,

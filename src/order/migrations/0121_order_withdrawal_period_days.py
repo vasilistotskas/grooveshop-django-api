@@ -7,7 +7,9 @@ inserting orders while this one rolls out. ``0122`` copies each store's
 current window onto its existing orders and ``0123`` validates the CHECK
 that no order is below 14.
 
-The CHECK is added ``NOT VALID``: PostgreSQL then enforces it on every new
+The column is a plain ``smallint``: a ``PositiveSmallIntegerField`` would
+add an inline ``>= 0`` CHECK that PostgreSQL verifies on every row under
+the ADD COLUMN's lock. The CHECK below is its one bound. It is added ``NOT VALID``: PostgreSQL then enforces it on every new
 or changed row at once but does not scan the table under the lock an
 ``ADD CONSTRAINT`` would hold. Every row is at least 14 (the default, then
 ``max(14, ...)`` from ``0122``), so ``0123`` validates it under a lock that
@@ -27,7 +29,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="order",
             name="withdrawal_period_days",
-            field=models.PositiveSmallIntegerField(
+            field=models.SmallIntegerField(
                 db_default=14,
                 default=14,
                 editable=False,

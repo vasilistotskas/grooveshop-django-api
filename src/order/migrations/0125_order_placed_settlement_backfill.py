@@ -7,6 +7,14 @@ this release is not knowable). ``0124`` gave every row ``online``, which is
 right for an order with an online pay way or none, so only the rows whose
 pay way settles another way are written.
 
+The release still serving inserts orders without the column while this one
+rolls out, so an order it places then keeps ``online`` whatever its pay way.
+A cash-on-delivery one among them was already reported at ``order_created``
+by that release, and each sender's log turns the later ``order_paid`` into a
+no-op; only a sender switched on between its placement and its payment
+reports it at payment. A later re-copy could not tell those rows from online
+orders staff re-pointed after this release, so none is made.
+
 The pay way is in the same schema as the order. Own migration, as
 ``docs/migrations.md`` asks for a data migration. Reverse is a no-op:
 dropping the column (``0124``) is the reverse.

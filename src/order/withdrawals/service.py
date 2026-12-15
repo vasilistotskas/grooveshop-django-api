@@ -419,11 +419,26 @@ class WithdrawalService:
         return True
 
     @classmethod
+    def paid_statements(cls, order: Order) -> list[OrderWithdrawal]:
+        """The REFUNDED statements of *order* the settled refunds pay for
+        now (:meth:`_covered`). Read before a refund is reversed, they are
+        the statements the reversal can leave unpaid; one staff marked for
+        money paid back elsewhere is not among them, and stays as it is."""
+        return [
+            statement
+            for statement in OrderWithdrawal.objects.filter(
+                order=order, status=OrderWithdrawalStatus.REFUNDED
+            ).order_by("pk")
+            if cls._covered(statement)
+        ]
+
+    @classmethod
     @transaction.atomic
     def reopen_if_unpaid(cls, withdrawal: OrderWithdrawal) -> bool:
-        """Move a REFUNDED statement back to ACCEPTED when a refund made for
-        it was reported failed after it settled and the settled refunds no
-        longer pay for all of it, so staff can make the refund again for
+        """Move a REFUNDED statement back to ACCEPTED when a refund that paid
+        for it (made for it, or for no statement on a line it refunded in
+        full) was reported failed after it settled and the settled refunds
+        no longer pay for all of it, so staff can make the refund again for
         it. Returns whether it moved."""
         _order, locked = cls._lock(withdrawal)
         if locked.status != OrderWithdrawalStatus.REFUNDED or cls._covered(

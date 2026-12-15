@@ -362,3 +362,46 @@ class TestAWithdrawalStatementPaidByIt:
 
         statement.refresh_from_db()
         assert statement.status == OrderWithdrawalStatus.ACCEPTED
+
+    def test_paid_by_a_refund_for_no_statement_is_open_again(self, alerts):
+        # A refund of the whole line, made for no statement, paid for it.
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        statement = self._accepted(order, item, 1)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, lines=[(item, 2)])
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 2000, payment_intent=order.payment_id))
+
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+
+    def test_marked_refunded_by_staff_stays_so(self, alerts):
+        # Staff recorded money paid back elsewhere; a failed refund that
+        # never paid for the statement leaves their word alone.
+        order = stripe_withdrawal_order(3)
+        item = order.items.get()
+        statement = self._accepted(order, item, 1)
+        WithdrawalService.mark_refunded(statement)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, lines=[(item, 1)])
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 1000, payment_intent=order.payment_id))
+
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+
+    @staticmethod
+    def _accepted(order, item, units):
+        statement = WithdrawalService.submit(
+            order,
+            key=uuid4(),
+            full_name="Maria Papadopoulou",
+            lines=[(item.pk, units)],
+        )
+        WithdrawalService.accept(statement)
+        return statement

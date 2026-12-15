@@ -173,9 +173,13 @@ locked first and the statement second:
   commit. The refund dialogs call it too, for a statement of lines worth
   nothing.
 - **`reopen_if_unpaid`** moves a REFUNDED statement back to ACCEPTED when a
-  refund made for it is reported failed after it settled (Stripe's
+  refund that paid for it is reported failed after it settled (Stripe's
   `refund.failed`, `book_refund_reversal`) and the settled refunds no longer
-  pay for all of it, so staff can refund it again for the statement.
+  pay for all of it, so staff can refund it again for the statement. The
+  webhook reads `paid_statements(order)` before booking the reversal (the
+  REFUNDED statements the settled refunds pay for, a refund made for no
+  statement on a line refunded in full included) and rechecks each after it;
+  a statement staff marked for money paid back elsewhere is not among them.
 - **`mark_refunded`** is staff recording that the customer was paid back, with
   no check of the refunds: for money that went back outside a refund made for
   the statement, such as a refund made in the provider's dashboard after the

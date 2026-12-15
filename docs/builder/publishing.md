@@ -35,9 +35,10 @@ refused like any missing field. The keys travel as written
 ## What a release moves
 
 `BuilderRelease` is `invalidated_by` of the `builder` surface
-(`src/builder/cache_surfaces.py`: the storefront's `builderPage` and
-`builderChrome` handlers, its cached builder functions, every cached route, `invalidates_tenant_config=True`, so the Cloudflare edge purge
-follows) and `src/tenant/signals.py: bump_generation_on_builder_release` moves
+(`src/builder/cache_surfaces.py`: the storefront's `builderChrome` handler,
+its cached `builderPageDocument`, `builderDataTargets` and `builderDataMedia`
+functions, every cached route, `invalidates_tenant_config=True`, so the
+Cloudflare edge purge follows) and `src/tenant/signals.py: bump_generation_on_builder_release` moves
 `Tenant.cache_generation` in the release's own transaction. Each release also
 rebuilds `BuilderPageText` from the pinned catalogue and queues changed page
 documents for Meilisearch (`docs/builder/brain.md`). A draft save or
@@ -91,7 +92,7 @@ suffix, `updatedAt` when its version was made, for the sitemap's `lastmod`).
 A store with no release answers `{release: 0, theme: null, groups: {}, pages:
 []}`, not 404. Cached under `builder:<schema>:r<release id>:chrome:<locale>`,
 immutable per release; the `builder` surface purges the storefront's
-`builderPage` and `builderChrome` handlers.
+`builderChrome` handler and its cached `builderPageDocument` function.
 
 `GET link-targets?product=1,2&category=3&blogPost=4&blogCategory=5`
 (AllowAny) is what the storefront resolves link references with:

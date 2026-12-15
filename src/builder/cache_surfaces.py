@@ -45,10 +45,7 @@ SURFACES = (
         # every cached page of the store at once, as for
         # ``store_texts``.
         django_patterns=(),
-        # ``builderPageDocument`` is the cached function that replaces
-        # the ``builderPage`` handler; both are purged until the
-        # storefront has dropped the handler.
-        nuxt_patterns=nuxt_handlers("builderPage", "builderChrome")
+        nuxt_patterns=nuxt_handlers("builderChrome")
         + nuxt_functions(
             "builderPageDocument", "builderDataTargets", "builderDataMedia"
         )

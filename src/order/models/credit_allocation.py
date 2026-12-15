@@ -62,7 +62,9 @@ class CreditAllocation(models.Model):
 
     Exactly one of ``refund_attempt``, ``refund`` and ``decision`` is set
     (a database constraint). ``item`` and ``quantity`` are set on the pieces
-    of a refund by lines. ``moved_at`` is when the money moved (the refund
+    of a refund by lines; ``quantity`` is the request's own count of the
+    line's units, repeated on every share, and what decides which units the
+    refund paid for (``order.refunds.refund_lines.paid_units``). ``moved_at`` is when the money moved (the refund
     was booked, the value returned, the decision made); empty while the
     claim is in flight, when it counts as moving now. A receipt already
     nets what moved before it was created, so only rows that move at or
@@ -135,7 +137,10 @@ class CreditAllocation(models.Model):
         _("Quantity"),
         default=0,
         db_default=0,
-        help_text=_("Units a refund by lines asked for; informational."),
+        help_text=_(
+            "Units of the line the refund asked for, the same on each of its "
+            "rows: count them once per refund."
+        ),
     )
     amount = MoneyField(
         _("Amount"),

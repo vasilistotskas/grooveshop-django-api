@@ -17268,14 +17268,14 @@ msgstr "Τιμή μονάδας: %(price)s. Τελική τιμή: %(final)s. Π
 msgid "Units"
 msgstr "Τεμάχια"
 
-msgid "Units a refund by lines asked for; informational."
-msgstr "Τεμάχια που ζήτησε μια επιστροφή ανά γραμμή· ενημερωτικό."
-
 msgid "Units can only be restocked on a delivered, completed or returned order."
 msgstr "Τα τεμάχια μπορούν να επανέλθουν στο απόθεμα μόνο σε παραγγελία που έχει παραδοθεί, ολοκληρωθεί ή επιστραφεί."
 
 msgid "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
 msgstr "Τεμάχια της γραμμής που επανήλθαν στο απόθεμα για αυτή τη δήλωση. Τα καταγράφει μόνο η υπηρεσία υπαναχώρησης."
+
+msgid "Units of the line the refund asked for, the same on each of its rows: count them once per refund."
+msgstr "Τεμάχια της γραμμής που ζήτησε η επιστροφή χρημάτων, ίδια σε κάθε εγγραφή της· μετρήστε τα μία φορά ανά επιστροφή."
 
 #, python-format
 msgid "Units of the statement still to refund: %(left)s"
@@ -21332,6 +21332,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Try again"
 #~ msgstr "Δοκιμάστε ξανά"
+
+#~ msgid "Units a refund by lines asked for; informational."
+#~ msgstr "Τεμάχια που ζήτησε μια επιστροφή ανά γραμμή· ενημερωτικό."
 
 #~ msgid "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."
 #~ msgstr "Τεμάχια της γραμμής για τα οποία είχαν ήδη επιστραφεί χρήματα ή είχαν επιστρέψει στο απόθεμα όταν στάλθηκε η δήλωση, ώστε μια επιστροφή χρημάτων για τη δήλωση να μη μετρηθεί δεύτερη φορά."

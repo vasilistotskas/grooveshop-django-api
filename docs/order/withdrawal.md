@@ -75,11 +75,10 @@ link is recorded, never inferred:
 
 - **Money**: every share of a refund made for a statement carries it
   (`RefundAttempt.withdrawal`, set by
-  `RefundService.refund_order(..., withdrawal=)`). `refund_lines.linked_units`
-  splits what each line has had back by that link: it walks the line's holding
-  goods rows in the order their attempts were made, the value adding up, and
-  gives each row the units its value newly covers, so the split is exact to the
-  cent. A refund still PENDING counts, a declined one does not.
+  `RefundService.refund_order(..., withdrawal=)`). `refund_lines.paid_units`
+  counts the units each refund request asked for and still holds the value of,
+  and splits them by that link ([§7.2](refunds.md)). A refund still PENDING
+  counts, a declined one does not, and it gives back its own units only.
 - **Restock**: the units put back for a statement are counted on its line
   (`OrderWithdrawalItem.restocked`, written only by
   `WithdrawalService.record_restock`). A restock made for no statement is
@@ -101,7 +100,7 @@ refund made for it has paid for (`statement_refund_room`), a restock against
 back first, and their restock must not use up the refund's room.
 
 Source files: `src/order/withdrawals/service.py` (`_lines`),
-`src/order/refunds/refund_lines.py` (`linked_units`,
+`src/order/refunds/refund_lines.py` (`paid_units`,
 `statement_refund_room`), `src/order/models/refund_attempt.py`,
 `src/order/models/withdrawal.py`.
 
@@ -185,8 +184,9 @@ locked first and the statement second:
   `STAFF` when `mark_refunded` did, empty before either (and again once
   reopened). Only a statement its refunds settled is reopened; staff's word
   stands even when a refund made later covers the statement too and then
-  fails. Statements refunded before the field existed were filled as staff's
-  word (`0129_withdrawal_refunded_by_backfill`).
+  fails. A database CHECK (`order_withdrawal_refunded_by_status`) keeps the
+  two together. Statements refunded before the field existed were filled as
+  staff's word (`0129_withdrawal_refunded_by_backfill`).
 - **`mark_refunded`** is staff recording that the customer was paid back, with
   no check of the refunds: for money that went back outside a refund made for
   the statement, such as a refund made in the provider's dashboard after the

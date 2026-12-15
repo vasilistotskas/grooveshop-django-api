@@ -36,8 +36,9 @@ from order.payments.payment_ledger import (
 )
 from order.payments.stored_value import StoredValues
 from order.refunds.refund_lines import (
-    covered_units,
+    NO_UNITS,
     held_values,
+    paid_units,
     pending_request,
     plan_pieces,
     statement_refund_room,
@@ -332,8 +333,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
 
     def _offer_lines(self, request) -> None:
         """One units field per line that has units left to refund, and the
-        shipping when some of it is left. What a line has had back is the
-        value its refund shares hold, not a count of units."""
+        shipping when some of it is left."""
         self.items: list[OrderItem] = []
         order = self.order
         if order is None:
@@ -343,6 +343,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
         held = held_values(order)
         try:
             gross = discounted_line_gross(order, None)
+            units = paid_units(order)
         except ValueError:
             # Discount snapshots that do not add up (``heal_discount_allocation``
             # names the cure): no line can be valued, so only a goodwill
@@ -355,9 +356,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
             "sort_order", "pk"
         ):
             paid = held.goods.get(item.pk, Decimal(0))
-            left = item.quantity - covered_units(
-                gross[item.pk], item.quantity, paid
-            )
+            left = item.quantity - units.get(item.pk, NO_UNITS).total
             offered = self._offered_units(item, left)
             if offered <= 0:
                 continue

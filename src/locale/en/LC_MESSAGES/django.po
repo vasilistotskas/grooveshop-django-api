@@ -17265,14 +17265,14 @@ msgstr "Unit price: %(price)s. Final price: %(final)s. Quantity: %(qty)s. Total:
 msgid "Units"
 msgstr "Units"
 
-msgid "Units a refund by lines asked for; informational."
-msgstr "Units a refund by lines asked for; informational."
-
 msgid "Units can only be restocked on a delivered, completed or returned order."
 msgstr "Units can only be restocked on a delivered, completed or returned order."
 
 msgid "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
 msgstr "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
+
+msgid "Units of the line the refund asked for, the same on each of its rows: count them once per refund."
+msgstr "Units of the line the refund asked for, the same on each of its rows: count them once per refund."
 
 #, python-format
 msgid "Units of the statement still to refund: %(left)s"
@@ -20608,6 +20608,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Try again"
 #~ msgstr "Try again"
+
+#~ msgid "Units a refund by lines asked for; informational."
+#~ msgstr "Units a refund by lines asked for; informational."
 
 #~ msgid "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."
 #~ msgstr "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."

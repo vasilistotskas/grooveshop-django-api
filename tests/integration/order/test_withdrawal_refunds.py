@@ -9,11 +9,13 @@ credit allocations are the real ones.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 import stripe
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from djmoney.money import Money
 
 from order.enum.status import OrderStatus
@@ -24,7 +26,11 @@ from order.enum.withdrawal import (
 from order.exceptions import PaymentError
 from order.models import OrderWithdrawal
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
-from order.refunds.refund_lines import statement_refund_room
+from order.refunds.refund_lines import (
+    held_values,
+    paid_units,
+    statement_refund_room,
+)
 from order.refunds.service import RefundService
 from order.withdrawals.service import WithdrawalService, WithdrawalStatusError
 from tests.utils.stripe_refunds import FakeStripeRefunds
@@ -227,7 +233,12 @@ class TestARefundForAStatementIsRefused:
         self, order, first, status, label
     ):
         statement = _submit(order, (first, 1))
-        OrderWithdrawal.objects.filter(pk=statement.pk).update(status=status)
+        OrderWithdrawal.objects.filter(pk=statement.pk).update(
+            status=status,
+            refunded_by=OrderWithdrawalRefundedBy.STAFF
+            if status == OrderWithdrawalStatus.REFUNDED
+            else "",
+        )
 
         self._refused(
             order,
@@ -310,6 +321,152 @@ class TestARefundForAStatementIsRefused:
 
         assert stripe_api.calls == []
         assert RefundAttempt.objects.filter(order=order).count() == shares
+
+
+class TestUnitsOfACentMoreOrLess:
+    """Three units worth 10.01 together: 3.34, 3.33 and 3.34 in the order they
+    are refunded. A refund that leaves the count (declined, or reported
+    failed) must not move the units of the refunds made after it (#1108)."""
+
+    @pytest.fixture
+    def order(self):
+        order = stripe_withdrawal_order(3)
+        order.items.update(discount_allocation=Money("19.99", "EUR"))
+        type(order).objects.filter(pk=order.pk).update(
+            discount_amount=Money("19.99", "EUR"),
+            amount_due=Money("10.01", "EUR"),
+        )
+        order.payment_transactions.update(amount=Money("10.01", "EUR"))
+        order.refresh_from_db()
+        return order
+
+    @pytest.fixture
+    def item(self, order):
+        return order.items.get()
+
+    @staticmethod
+    def _decline(attempt: RefundAttempt) -> None:
+        RefundAttempt.objects.filter(pk=attempt.pk).update(
+            status=RefundAttemptStatus.DECLINED
+        )
+
+    def test_a_refund_declined_before_it_leaves_the_statement_paid(
+        self, order, item
+    ):
+        earlier = _pending_refund(order, item, 1)
+        withdrawal = _accepted(order, (item, 1))
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(
+                order, lines=[(item, 1)], withdrawal=withdrawal
+            )
+        assert earlier.amount == Money("3.34", "EUR")
+        assert stripe_api.amounts == [333]
+
+        self._decline(earlier)
+
+        assert statement_refund_room(order, withdrawal, settled_only=True) == {
+            item.pk: 0
+        }
+        assert paid_units(order)[item.pk].by_statement == {withdrawal.pk: 1}
+        assert paid_units(order)[item.pk].total == 1
+        # Two units are open: the declined refund's and the third.
+        assert _open(order) == {item.pk: 2}
+
+    def test_the_units_left_are_still_worth_what_the_line_has_left(
+        self, order, item
+    ):
+        earlier = _pending_refund(order, item, 1)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, lines=[(item, 1)])
+            self._decline(earlier)
+
+            with pytest.raises(
+                PaymentError, match="3 unit.*1 already paid back"
+            ):
+                RefundService.refund_order(order, lines=[(item, 3)])
+            RefundService.refund_order(order, lines=[(item, 2)])
+
+        assert stripe_api.amounts == [333, 668]
+        assert paid_units(order)[item.pk].total == 3
+        assert held_values(order).goods == {item.pk: Decimal("10.01")}
+
+    def test_a_refund_for_the_statement_declined_gives_only_its_unit_back(
+        self, order, item
+    ):
+        withdrawal = _accepted(order, (item, 1))
+        own = _pending_refund(order, item, 1, withdrawal=withdrawal)
+        with FakeStripeRefunds():
+            RefundService.refund_order(order, lines=[(item, 1)])
+
+        self._decline(own)
+
+        assert paid_units(order)[item.pk].by_statement == {None: 1}
+        assert statement_refund_room(order, withdrawal) == {item.pk: 1}
+
+
+class TestARefundOfSeveralShares:
+    """Ten-euro units over two charges of 15.00: a refund of two units is a
+    share of 15.00 and one of 5.00, each carrying the request's two units."""
+
+    def _two_shares(self, order, item, **kwargs):
+        _pending_refund(order, item, 2, **kwargs)
+        # The second charge was never called, so its share was declined; here
+        # both calls are in flight.
+        shares = RefundAttempt.objects.filter(order=order).order_by("pk")
+        shares.update(status=RefundAttemptStatus.PENDING)
+        return list(shares)
+
+    def test_its_units_count_once(self):
+        order = stripe_withdrawal_order(3, charges=2)
+        item = order.items.get()
+
+        self._two_shares(order, item)
+
+        assert paid_units(order)[item.pk].by_statement == {None: 2}
+
+    def test_a_declined_share_leaves_the_units_the_rest_pays(self):
+        order = stripe_withdrawal_order(3, charges=2)
+        item = order.items.get()
+        _first, second = self._two_shares(order, item)
+
+        RefundAttempt.objects.filter(pk=second.pk).update(
+            status=RefundAttemptStatus.DECLINED
+        )
+
+        # 15.00 pays one unit and half of the next.
+        assert paid_units(order)[item.pk].by_statement == {None: 1}
+
+    def test_a_later_refund_completes_the_unit_a_share_left_half_paid(self):
+        order = stripe_withdrawal_order(3, charges=2)
+        item = order.items.get()
+        withdrawal = _accepted(order, (item, 1))
+        first, second = self._two_shares(order, item)
+        RefundAttempt.objects.filter(pk=first.pk).update(
+            status=RefundAttemptStatus.SETTLED
+        )
+        RefundAttempt.objects.filter(pk=second.pk).update(
+            status=RefundAttemptStatus.DECLINED
+        )
+
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(
+                order, lines=[(item, 1)], withdrawal=withdrawal
+            )
+
+        # 5.00 on top of the half already paid is the statement's unit.
+        assert sum(stripe_api.amounts) == 500
+        assert paid_units(order)[item.pk].by_statement == {
+            None: 1,
+            withdrawal.pk: 1,
+        }
+        assert paid_units(order)[item.pk].total == 2
+
+        # Without the half it stood on, its 5.00 pays for no unit.
+        RefundAttempt.objects.filter(pk=first.pk).update(
+            status=RefundAttemptStatus.DECLINED
+        )
+        assert paid_units(order)[item.pk].by_statement == {}
+        assert statement_refund_room(order, withdrawal) == {item.pk: 1}
 
 
 class TestSettlingAStatement:
@@ -535,6 +692,32 @@ class TestReopeningAStatement:
         assert WithdrawalService.reopen_if_unpaid(withdrawal) is False
         withdrawal.refresh_from_db()
         assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
+
+
+class TestWhatMadeItRefunded:
+    """``refunded_by`` is set exactly while a statement is refunded; the
+    database refuses anything else."""
+
+    @pytest.mark.parametrize(
+        ("status", "refunded_by"),
+        [
+            (OrderWithdrawalStatus.REFUNDED, ""),
+            (OrderWithdrawalStatus.ACCEPTED, OrderWithdrawalRefundedBy.STAFF),
+        ],
+    )
+    def test_the_two_never_disagree(self, status, refunded_by):
+        order = stripe_withdrawal_order(1)
+        withdrawal = _accepted(order, (order.items.get(), 1))
+
+        with (
+            pytest.raises(
+                IntegrityError, match="order_withdrawal_refunded_by_status"
+            ),
+            transaction.atomic(),
+        ):
+            OrderWithdrawal.objects.filter(pk=withdrawal.pk).update(
+                status=status, refunded_by=refunded_by
+            )
 
 
 class TestRejectingAStatement:

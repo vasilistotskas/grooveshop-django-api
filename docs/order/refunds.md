@@ -159,25 +159,36 @@ locked in pk order.
 shipping, VAT rate, units, exact gross) are laid over the refund's shares in
 order, the provider's charges first, then gift cards and points
 (`credit_allocation.split_over_shares`; a piece cut at a share becomes two rows
-of the same line and rate, each with its own value and the request's units,
-informational), and stored with the claim, under the order lock, before any
+of the same line and rate, each with its own value and the request's units),
+and stored with the claim, under the order lock, before any
 provider is called. Its credit document is then issued from those rows like
 every other (`order.accounting.credit_documents`), so it carries exactly the lines' own
 rates (returning one 13% item of a 24%/13% order credits 13% only), whatever
 refunds came before or settle after. A bare `amount` stays a **goodwill
 refund**: allocated pro rata over the headroom left at that moment.
 
-**What a line, and the shipping, has had back is measured in VALUE, never in
-units** (`held_values`): the sum of the allocation rows of the line (the
+**What a line, and the shipping, has had back is its VALUE** (`held_values`):
+the sum of the allocation rows of the line (the
 shipping rows per VAT rate) of every source that holds room
 (`CreditAllocation.objects.counting()`: settled, or still PENDING however old,
 never declined; there is no timer), against the line's discounted gross. A
 claim still PENDING holds its lines until it is resolved, a DECLINED one frees
-them at once. The units still on offer are the ones that value has not covered
-(`covered_units`), and the next units are priced from what is left, so a line
-split over two charges (or a card and a gift card) whose second share was
-declined still offers the unpaid part, never reads as fully refunded, and is
-not restocked. `OrderItem.refunded_quantity` is a different count (units put
+them at once. The next units are priced from what is left, so a line split
+over two charges (or a card and a gift card) whose second share was declined
+still offers the unpaid part, never reads as fully refunded, and is not
+restocked.
+
+**The units that value paid for are each request's own count**
+(`refund_lines.paid_units`). Every row of a request repeats the units it asked
+for (`CreditAllocation.quantity`), so they are read once per request, and the
+request holds them while it holds their value. They are never worked out from
+the line's value alone: the units of a discounted line can differ by a cent
+(three units worth 10.01 are 3.34, 3.33 and 3.34), and a request declined would
+then move the units of the requests after it. A request that lost part of its
+value (a declined share, a reversal) keeps the whole units the rest pays; a
+later request that paid only the difference for the unit left half paid is the
+one that completes it, for as long as both hold. The units on offer are the
+line's less these. `OrderItem.refunded_quantity` is a different count (units put
 back on the shelf). A stored-value share's rows are scaled to what it really
 returned once it settles (`credit_allocation.scale`, as for any stored-value
 share), so what it did not return stays refundable; its points part owes no

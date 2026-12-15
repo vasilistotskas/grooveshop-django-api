@@ -100,6 +100,19 @@ class OrderWithdrawal(TimeStampMixinModel, UUIDModel):
                 fields=["submitted_at"], name="order_withdrawal_submit_ix"
             ),
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status=OrderWithdrawalStatus.REFUNDED)
+                    & ~models.Q(refunded_by="")
+                )
+                | (
+                    ~models.Q(status=OrderWithdrawalStatus.REFUNDED)
+                    & models.Q(refunded_by="")
+                ),
+                name="order_withdrawal_refunded_by_status",
+            ),
+        ]
 
     def __str__(self) -> str:
         return gettext("Withdrawal %(id)s of order %(order)s") % {

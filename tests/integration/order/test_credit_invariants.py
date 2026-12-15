@@ -48,8 +48,9 @@ ledger in time order and says what the books should hold. The invariants:
    units are worth gross x k / n, half up, the last taking the rest), the
    shipping once; the allocation rows of a request (room plus loyalty
    points) add up to exactly that;
-8. a line the oracle has asked every unit of, in requests that hold in full,
-   is never offered for refund again (points included: value back, though no
+8. a line has had back exactly the units the oracle asked for in requests
+   that hold in full, whatever was declined before them, so no unit of theirs
+   is offered for refund again (points included: value back, though no
    credit).
 
 The oracle encodes the product rules of ``docs/order/index.md`` §7 from
@@ -103,7 +104,6 @@ from order.accounting.chargebacks import (
 )
 from order.accounting.credit_documents import create_pending_credits
 from order.accounting.taxation import ChargeKind, order_vat_lines
-from order.checkout.discounts import discounted_line_gross
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
 from order.exceptions import PaymentError
@@ -132,8 +132,9 @@ from order.payments.payment_ledger import (
 from order.payments.stored_value import StoredValues
 from order.refunds import refund_reconciliation
 from order.refunds.refund_lines import (
-    covered_units,
+    NO_UNITS,
     held_values,
+    paid_units,
     pending_request,
 )
 from order.refunds.service import RefundService
@@ -952,14 +953,10 @@ class State:
                 self.log.append(f"retry_lines {pending.request_id}")
                 return
             held = held_values(order)
-            gross = discounted_line_gross(order, None)
+            units = paid_units(order)
             options = []
             for item in OrderItem.objects.filter(order=order).order_by("pk"):
-                left = item.quantity - covered_units(
-                    gross[item.pk],
-                    item.quantity,
-                    held.goods.get(item.pk, ZERO),
-                )
+                left = item.quantity - units.get(item.pk, NO_UNITS).total
                 if left > 0:
                     options.append((item, left))
             shipping = (
@@ -1167,18 +1164,18 @@ class State:
             if value > worth:
                 said = f"{where}: line {pk} held {value} > {worth}"
                 self.viol.append(("inv6", said))
-        # A line the oracle has asked every unit of, in requests that hold
-        # in full, is never offered again (points included).
+        # Requests that hold in full have paid for exactly the units they
+        # asked for, however many were declined before them (points
+        # included), so a line is offered for the rest and no more.
+        units = paid_units(order)
         for pk, item in items.items():
-            if self.done(pk) == item.quantity and self.line_gross(item) > 0:
-                offered = item.quantity - covered_units(
-                    discounted_line_gross(order, None)[pk],
-                    item.quantity,
-                    held.goods.get(pk, ZERO),
-                )
-                if offered > 0:
-                    said = f"{where}: line {pk} fully asked, {offered} offered"
-                    self.viol.append(("inv8", said))
+            asked = self.done(pk)
+            if asked is None or self.line_gross(item) <= 0:
+                continue
+            paid = units.get(pk, NO_UNITS).total
+            if paid != asked:
+                said = f"{where}: line {pk} asked {asked}, {paid} counted"
+                self.viol.append(("inv8", said))
         for att in RefundAttempt.objects.filter(order=order):
             if (
                 CreditAllocation.objects.filter(refund_attempt=att).exists()

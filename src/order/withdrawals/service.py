@@ -43,7 +43,11 @@ from order.models import (
     OrderWithdrawalItem,
 )
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
-from order.refunds.refund_lines import linked_units, statement_refund_room
+from order.refunds.refund_lines import (
+    NO_UNITS,
+    paid_units,
+    statement_refund_room,
+)
 from order.tasks.withdrawal import (
     send_withdrawal_alert_email,
     send_withdrawal_received_email,
@@ -179,7 +183,7 @@ class WithdrawalService:
         * The rest are units no statement owns: the restocked units of the
           line (``OrderItem.refunded_quantity``) beyond those recorded on a
           statement, and the units refunds made for no standing statement
-          paid for (``refund_lines.linked_units``; a declined refund gives
+          paid for (``refund_lines.paid_units``; a declined refund gives
           its unit back). A refund and a restock made for no statement can
           describe the same units (the goods came back and the money went,
           "Return and refund"), so the most of the two counts, never their
@@ -188,7 +192,7 @@ class WithdrawalService:
         ``used = min(n, S + max(restocked elsewhere, paid elsewhere))``.
         """
         items = list(OrderItem.objects.filter(order=order).order_by("pk"))
-        paid = linked_units(order)
+        paid = paid_units(order)
 
         standing: defaultdict[int, list[tuple[int, int, int]]] = defaultdict(
             list
@@ -204,7 +208,7 @@ class WithdrawalService:
 
         lines = []
         for item in items:
-            by_link = paid.get(item.pk, {})
+            by_statement = paid.get(item.pk, NO_UNITS).by_statement
             statements = standing[item.pk]
             claimed = sum(quantity for _pk, quantity, _restocked in statements)
             restocked_elsewhere = item.refunded_quantity - sum(
@@ -213,7 +217,7 @@ class WithdrawalService:
             owners = {withdrawal_pk for withdrawal_pk, _q, _r in statements}
             paid_elsewhere = sum(
                 units
-                for withdrawal_pk, units in by_link.items()
+                for withdrawal_pk, units in by_statement.items()
                 if withdrawal_pk not in owners
             )
             used = min(

@@ -20,7 +20,8 @@ from unittest.mock import patch
 
 import pytest
 import requests
-from django.db import OperationalError
+from django.db import OperationalError, connection
+from django.test.utils import CaptureQueriesContext
 
 from core.order_event_log import EventStatus
 from core.retry import TRANSIENT_DB_ERRORS
@@ -212,9 +213,10 @@ def test_a_copy_that_never_held_the_lock_leaves_the_row_to_the_holder(
     set_switch(True)
     order = ads_order()
     row, _ = GoogleAdsDmEventLog.objects.get_or_create(order=order)
+    paid_at = micros_ago(minutes=1)
 
     with (
-        patch.object(dispatch_purchase_event, "apply_async"),
+        patch.object(dispatch_purchase_event, "apply_async") as reschedule,
         patch(
             "core.order_event_log.mark_order_event_log_failed.apply_async"
         ) as mark_failed,
@@ -225,15 +227,27 @@ def test_a_copy_that_never_held_the_lock_leaves_the_row_to_the_holder(
         ret = trace_attempt(
             store,
             dispatch_purchase_event,
-            (order.pk, micros_ago(minutes=1)),
+            (order.pk, paid_at),
             retries=retries,
         )
 
     assert ret.info.state == state
+    if retries < dispatch_purchase_event.max_retries:
+        reschedule.assert_called_once()
+        assert reschedule.call_args.args == ((order.pk, paid_at), {})
+        assert (
+            reschedule.call_args.kwargs["headers"]["_schema_name"]
+            == store.schema_name
+        )
+    else:
+        reschedule.assert_not_called()
     mark_failed.assert_not_called()
     post.assert_not_called()
     row.refresh_from_db()
     assert row.status == EventStatus.PENDING
+    assert row.http_status is None
+    assert row.error_message == ""
+    assert row.payload == {}
 
 
 def test_a_last_attempt_that_failed_before_the_lock_leaves_the_row(
@@ -429,9 +443,12 @@ class TestARetryableAnswerIsRetried:
 
 @contextmanager
 def stored_after_each_save():
-    """What the database holds of the row after each ``save`` of it."""
+    """What the database holds of the row after each ``save`` of it, and
+    every SQL ``UPDATE`` on the log table (so a ``QuerySet.update()``
+    cannot slip past ``save``)."""
     stored = []
     save = GoogleAdsDmEventLog.save
+    table = GoogleAdsDmEventLog._meta.db_table
 
     def recording_save(row, *args, **kwargs):
         save(row, *args, **kwargs)
@@ -441,8 +458,17 @@ def stored_after_each_save():
             ).get(pk=row.pk)
         )
 
-    with patch.object(GoogleAdsDmEventLog, "save", recording_save):
+    with (
+        CaptureQueriesContext(connection) as queries,
+        patch.object(GoogleAdsDmEventLog, "save", recording_save),
+    ):
         yield stored
+    updates = [
+        q["sql"]
+        for q in queries
+        if q["sql"].lstrip().upper().startswith("UPDATE") and table in q["sql"]
+    ]
+    assert len(updates) == len(stored)
 
 
 class TestOneSavePerOutcome:
@@ -695,4 +721,7 @@ class TestAnAnswerEndsTheTask:
 
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.FAILED
-        assert ACCESS_TOKEN not in row.error_message
+        assert row.http_status is None
+        assert row.error_message == (
+            "The request to the Data Manager API could not be made (InvalidURL)"
+        )

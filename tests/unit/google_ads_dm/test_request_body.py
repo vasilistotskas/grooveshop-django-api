@@ -5,6 +5,7 @@ Names and values are the API's (``google_ads_dm.services`` cites the pages).
 
 from __future__ import annotations
 
+import copy
 import hashlib
 
 import pytest
@@ -83,10 +84,19 @@ class TestTheBody:
 
         body = _body(ads_order(), ads_context())
 
-        assert body["destinations"][0]["loginAccount"] == {
-            "accountType": "GOOGLE_ADS",
-            "accountId": MANAGER_ID,
-        }
+        assert body["destinations"] == [
+            {
+                "operatingAccount": {
+                    "accountType": "GOOGLE_ADS",
+                    "accountId": CUSTOMER_ID,
+                },
+                "loginAccount": {
+                    "accountType": "GOOGLE_ADS",
+                    "accountId": MANAGER_ID,
+                },
+                "productDestinationId": ACTION_ID,
+            }
+        ]
 
     def test_the_transaction_id_is_the_id_the_browser_tag_sends(
         self, bind_tenant
@@ -137,16 +147,25 @@ class TestTheShoppersData:
 
         assert event["adIdentifiers"] == {kind: "abc_DEF-123"}
 
+    @pytest.mark.parametrize(
+        ("include_gclid", "expected"),
+        [
+            (True, {"gclid": GCLID}),
+            (False, {"gbraid": "g"}),
+        ],
+        ids=["all three", "gbraid and wbraid"],
+    )
     def test_one_click_id_is_sent_the_first_of_gclid_gbraid_wbraid(
-        self, bind_tenant
+        self, bind_tenant, include_gclid, expected
     ):
         bind_tenant(store_stand_in())
+        context = ads_context(wbraid="w", gbraid="g")
+        if not include_gclid:
+            del context["gclid"]
 
-        event = _body(ads_order(), ads_context(wbraid="w", gbraid="g"))[
-            "events"
-        ][0]
+        event = _body(ads_order(), context)["events"][0]
 
-        assert event["adIdentifiers"] == {"gclid": GCLID}
+        assert event["adIdentifiers"] == expected
 
 
 class TestNormalisation:
@@ -181,7 +200,10 @@ class TestNormalisation:
             "userIdentifiers"
         ]
 
-        assert {"phoneNumber": PHONE_HASH} in identifiers
+        assert identifiers == [
+            {"emailAddress": EMAIL_HASH},
+            {"phoneNumber": PHONE_HASH},
+        ]
 
 
 class TestWhatIsLogged:
@@ -190,6 +212,7 @@ class TestWhatIsLogged:
     ):
         bind_tenant(store_stand_in())
         body = _body(ads_order(), ads_context())
+        before = copy.deepcopy(body)
 
         logged = loggable_body(body)
 
@@ -207,4 +230,6 @@ class TestWhatIsLogged:
         for personal in (GCLID, EMAIL_HASH, PHONE_HASH):
             assert personal not in text
         # The body itself is untouched.
+        assert body == before
         assert "adIdentifiers" in body["events"][0]
+        assert "userData" in body["events"][0]

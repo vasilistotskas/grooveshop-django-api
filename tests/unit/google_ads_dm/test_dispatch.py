@@ -99,7 +99,11 @@ class TestNothingIsSent:
         assert not GoogleAdsDmEventLog.objects.exists()
 
     def test_an_order_that_vanished(self, ads_store, post):
-        dispatch_purchase_event.run(999_999_999, micros_ago(minutes=1))
+        order = ads_order()
+        order_pk = order.pk
+        order.delete()
+
+        dispatch_purchase_event.run(order_pk, micros_ago(minutes=1))
 
         post.assert_not_called()
         assert not GoogleAdsDmEventLog.objects.exists()
@@ -193,10 +197,25 @@ class TestTheRequest:
 
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
+        sent = post.call_args.kwargs["json"]
+        expected = {
+            **sent,
+            "events": [
+                {
+                    key: value
+                    for key, value in event.items()
+                    if key not in ("adIdentifiers", "userData")
+                }
+                for event in sent["events"]
+            ],
+        }
         row = GoogleAdsDmEventLog.objects.get(order=order)
-        assert "adIdentifiers" not in row.payload["events"][0]
-        assert "userData" not in row.payload["events"][0]
-        assert GCLID not in str(row.payload)
+        assert row.payload == expected
+        serialized = str(row.payload)
+        assert GCLID not in serialized
+        for identifier in sent["events"][0]["userData"]["userIdentifiers"]:
+            for value in identifier.values():
+                assert value not in serialized
 
 
 class TestTheToken:
@@ -238,12 +257,28 @@ class TestTheToken:
         self, ads_store, credentials, post
     ):
         order = ads_order()
+        refreshed_token = "ya29.a0-refreshed-access-token"
+        tokens = iter([ACCESS_TOKEN, refreshed_token])
+
+        def issue_next(_request) -> None:
+            credentials.token = next(tokens)
+            credentials.expiry = None
+
+        credentials.refresh_attempts.side_effect = issue_next
         post.side_effect = [answer(401), answer(200, {"requestId": "req-1"})]
 
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
         assert post.call_count == 2
         assert credentials.refresh_attempts.call_count == 2
+        assert (
+            post.call_args_list[0].kwargs["headers"]["authorization"]
+            == f"Bearer {ACCESS_TOKEN}"
+        )
+        assert (
+            post.call_args_list[1].kwargs["headers"]["authorization"]
+            == f"Bearer {refreshed_token}"
+        )
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.SENT
         assert row.request_id == "req-1"
@@ -276,16 +311,22 @@ class TestTheToken:
     ):
         order = ads_order()
         credentials.refresh_attempts.side_effect = (
-            google_auth_exceptions.TransportError(f"down {ACCESS_TOKEN}")
+            google_auth_exceptions.TransportError(
+                f"down {ACCESS_TOKEN} {PRIVATE_KEY}"
+            )
         )
 
-        with pytest.raises(GoogleAdsDmTransientError):
+        with pytest.raises(GoogleAdsDmTransientError) as raised:
             dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
         post.assert_not_called()
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.PENDING
-        assert ACCESS_TOKEN not in row.error_message
+        for secret in (ACCESS_TOKEN, PRIVATE_KEY):
+            assert secret not in row.error_message
+            assert secret not in str(raised.value)
+        assert raised.value.__cause__ is None
+        assert raised.value.__suppress_context__
 
     def test_a_refused_token_request_fails_without_a_retry(
         self, ads_store, credentials, post
@@ -382,9 +423,9 @@ class TestOneSendPerOrder:
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
 
         post.assert_not_called()
-        assert GoogleAdsDmEventLog.objects.get(order=order).skip_reason == (
-            GoogleAdsDmSkipReason.NO_CONTEXT
-        )
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.SKIPPED
+        assert row.skip_reason == GoogleAdsDmSkipReason.NO_CONTEXT
 
     def test_order_paid_queues_one_task_with_the_moment_it_was_paid(
         self, ads_store
@@ -443,11 +484,22 @@ class TestOneSendPerOrder:
         with patch(
             "google_ads_dm.tasks.tenant_celery.dispatch_on_commit"
         ) as queue:
+            before = micros_ago(seconds=0)
             order_created.send(sender=type(order), order=order)
+            after = micros_ago(seconds=0)
 
         ours = [
-            call.args[1][0]
+            call
             for call in queue.call_args_list
             if call.args[0] is dispatch_purchase_event
         ]
-        assert ours == ([order.pk] if queued else [])
+        if queued:
+            assert len(ours) == 1
+            assert len(ours[0].args) == 2
+            args = ours[0].args[1]
+            assert len(args) == 2
+            assert args[0] == order.pk
+            assert before <= args[1] <= after
+            assert ours[0].kwargs == {}
+        else:
+            assert ours == []

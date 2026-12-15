@@ -11,7 +11,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from tests.utils.staff import store_tenant
-from user.models import UserAccount
+from user.factories import UserAccountFactory
 
 EMAIL = "data-manager@project.iam.gserviceaccount.com"
 #: The admin renders in the store language, Greek by default.
@@ -24,9 +24,7 @@ KEY_JSON = json.dumps({"client_email": EMAIL, "private_key": PRIVATE_KEY})
 class TestTheTenantPageShowsTheServiceAccount(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.user = UserAccount.objects.create_superuser(
-            email="operator@example.com", username="operator", password="x"
-        )
+        cls.user = UserAccountFactory(is_staff=True, is_superuser=True)
         cls.store = store_tenant("gads_account_page")
 
     def _page(self) -> str:

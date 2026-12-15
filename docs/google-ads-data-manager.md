@@ -131,9 +131,11 @@ whose status is not `PENDING` ends the task.
   `core.order_event_log.mark_order_event_log_failed` in the store's schema to
   move a still-`PENDING` row to `FAILED`; that task retries database errors
   with backoff (10 retries, about an hour at most). There is no time-window
-  sweep, so a delayed retry is never cut short. A copy that only waited for
-  another copy's lock (`LockWaitRanOut`, retried like the database error it
-  is) never fails the row, even on its last attempt: the holder ends it.
+  sweep, so a delayed retry is never cut short. Only an attempt that held
+  the order's send lock (`holding_send_lock`) fails the row: one that failed
+  before taking it (its wait for another copy ran out, as `LockWaitRanOut`,
+  or the database failed first) never does, even on its last attempt, since
+  the holder may still be retrying.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never
@@ -159,8 +161,8 @@ whose status is not `PENDING` ends the task.
   (90) by the daily `purge-expired-google-ads-dm-event-logs` entry. The setting
   cannot be shorter than `DEFERRED_DISPATCH_RETENTION_DAYS` (a system check
   error, `google_ads_dm.E001`): a purged `SENT` row would let a replayed copy
-  send the purchase again. The log is
-  in the platform admin under Audit & Logs, for superusers.
+  send the purchase again. Each store keeps its own log: open that store's
+  admin, Audit & Logs, Google Ads Event Log (superusers only).
 
 Settings (`src/settings/integrations.py`):
 `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON` (the platform's one key, the JSON

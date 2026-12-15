@@ -463,6 +463,44 @@ def test_a_copy_that_never_held_the_lock_leaves_the_row_to_the_holder(
     assert row.status == EventStatus.PENDING
 
 
+def test_a_last_attempt_that_failed_before_the_lock_leaves_the_row(post):
+    """The database fails before the attempt takes the order's send lock:
+    another copy may hold the row and still be retrying, so this one does
+    not end it."""
+    store = store_tenant(
+        "ga4_prelock_store",
+        ga_tracking_id=MEASUREMENT_ID,
+        ga4_api_secret=API_SECRET,
+    )
+    set_switch(True)
+    order = ga4_order()
+    row, _ = Ga4MpEventLog.objects.get_or_create(order=order)
+
+    with (
+        patch.object(dispatch_purchase_event, "apply_async") as reschedule,
+        patch(
+            "core.order_event_log.mark_order_event_log_failed.apply_async"
+        ) as mark_failed,
+        patch(
+            "ga4_mp.tasks.is_ga4_mp_enabled",
+            side_effect=OperationalError("db gone"),
+        ),
+    ):
+        ret = trace_attempt(
+            store,
+            dispatch_purchase_event,
+            (order.pk, micros_ago(minutes=1)),
+            retries=dispatch_purchase_event.max_retries,
+        )
+
+    assert ret.info.state == "FAILURE"
+    reschedule.assert_not_called()
+    mark_failed.assert_not_called()
+    post.assert_not_called()
+    row.refresh_from_db()
+    assert row.status == EventStatus.PENDING
+
+
 class TestAnAnswerEndsTheTask:
     @pytest.mark.parametrize("status", [400, 401, 403, 429, 500, 503])
     def test_a_non_2xx_is_logged_failed_and_not_retried(

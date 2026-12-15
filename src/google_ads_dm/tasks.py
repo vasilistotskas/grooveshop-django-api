@@ -28,7 +28,6 @@ from django.conf import settings
 from django.utils import timezone
 
 from core import order_event_log
-from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
 from core.order_event_log import EventStatus, OrderEventSenderTask
 from core.retention import delete_in_batches
@@ -190,7 +189,7 @@ def dispatch_purchase_event(
         )
         return
 
-    with held_across_calls(
+    with self.holding_send_lock(
         f"google_ads_dm.order:{db.connection.schema_name}:{order_id}"
     ):
         _send_once(

@@ -236,6 +236,46 @@ def test_a_copy_that_never_held_the_lock_leaves_the_row_to_the_holder(
     assert row.status == EventStatus.PENDING
 
 
+def test_a_last_attempt_that_failed_before_the_lock_leaves_the_row(
+    credentials, post
+):
+    """The database fails before the attempt takes the order's send lock:
+    another copy may hold the row and still be retrying, so this one does
+    not end it."""
+    store = store_tenant(
+        "google_ads_prelock_store",
+        google_ads_customer_id=CUSTOMER_ID,
+        google_ads_purchase_conversion_action_id=ACTION_ID,
+    )
+    set_switch(True)
+    order = ads_order()
+    row, _ = GoogleAdsDmEventLog.objects.get_or_create(order=order)
+
+    with (
+        patch.object(dispatch_purchase_event, "apply_async") as reschedule,
+        patch(
+            "core.order_event_log.mark_order_event_log_failed.apply_async"
+        ) as mark_failed,
+        patch(
+            "google_ads_dm.tasks.is_google_ads_dm_enabled",
+            side_effect=OperationalError("db gone"),
+        ),
+    ):
+        ret = trace_attempt(
+            store,
+            dispatch_purchase_event,
+            (order.pk, micros_ago(minutes=1)),
+            retries=dispatch_purchase_event.max_retries,
+        )
+
+    assert ret.info.state == "FAILURE"
+    reschedule.assert_not_called()
+    mark_failed.assert_not_called()
+    post.assert_not_called()
+    row.refresh_from_db()
+    assert row.status == EventStatus.PENDING
+
+
 class TestARetryableAnswerIsRetried:
     """Google's "Understand API errors" page lists what to retry."""
 

@@ -16,8 +16,10 @@ so it is written once here:
   retry) records itself: its task's base, ``OrderEventSenderTask``, queues
   ``mark_order_event_log_failed`` from Celery's ``on_failure``, which never
   runs on a retry. A row is never failed by its age, so a retry delayed in a
-  busy queue is never cut short. A copy that only waited for the order's send
-  lock records nothing: the row is the holder's to end.
+  busy queue is never cut short. Only an attempt that held the order's send
+  lock (``OrderEventSenderTask.holding_send_lock``) ends the row: one that
+  failed before taking it (its wait ran out, or the database failed first)
+  records nothing, as another copy may hold the row and still be retrying.
 
 In these rare cases a row stays ``PENDING``:
 
@@ -27,7 +29,9 @@ In these rare cases a row stays ``PENDING``:
   without the task's request headers, so the store's schema is unknown and
   it logs instead;
 * ``mark_order_event_log_failed`` cannot be published, or the database stays
-  down for longer than its retries.
+  down for longer than its retries;
+* the last attempt fails before it takes the order's send lock, and no other
+  copy ends the row.
 
 A send that fails for good before its row exists leaves no row, only the
 ERROR log.
@@ -40,7 +44,9 @@ The log row is duck-typed: it has ``order_id``, ``status``, ``skip_reason``,
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, Protocol
 
 from celery import shared_task
@@ -51,11 +57,19 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.db.locks import LockWaitRanOut
+from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_DB_ERRORS
 
 logger = logging.getLogger(__name__)
+
+# Whether the running attempt of an ``OrderEventSenderTask`` took the
+# order's send lock. A context variable, not an attribute of
+# ``Task.request``: outside a worker (``Task.apply``, the tests) Celery runs
+# the task under a request of its own that is gone by ``on_failure``.
+_attempt_held_send_lock: ContextVar[bool] = ContextVar(
+    "order_event_attempt_held_send_lock", default=False
+)
 
 _HTTP_OK_FROM = 200
 _HTTP_OK_BELOW = 300
@@ -266,13 +280,11 @@ class OrderEventSenderTask(MonitoredTask):
     logging and queues ``mark_order_event_log_failed`` in the store's
     schema, which ends a row still ``PENDING``, after a database error too.
 
-    Except after ``LockWaitRanOut``: that copy never held the order's send
-    lock, so the row may be one the holder is still sending or retrying, and
-    failing it would stop the holder. The senders let that exception through
-    as it is (an ``OperationalError``, so ``TRANSIENT_DB_ERRORS`` retries it)
-    instead of turning it into their provider's transient error, so its class
-    tells the two apart. It is raised only while taking the lock, never by
-    the send the lock guards.
+    Only for an attempt that held the order's send lock: the sender sends
+    under ``holding_send_lock``. An attempt that failed before taking it (the
+    wait for another copy ran out, or the database failed first) never owned
+    the row, which may be one the holder is still sending or retrying, and
+    failing it would stop the holder.
 
     It does not cover every path (see the module docstring): when the retry
     message cannot be published Celery calls ``handle_reject`` instead, and
@@ -282,6 +294,19 @@ class OrderEventSenderTask(MonitoredTask):
     """
 
     event_log_model: str = ""
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        _attempt_held_send_lock.set(False)
+        return super().__call__(*args, **kwargs)
+
+    @contextmanager
+    def holding_send_lock(self, key: str) -> Generator[None]:
+        """Hold the order's send lock (``held_across_calls`` on *key*) for
+        the block, and mark this attempt as its holder, the one that ends the
+        row if it fails for good."""
+        with held_across_calls(key):
+            _attempt_held_send_lock.set(True)
+            yield
 
     def on_failure(
         self,
@@ -293,7 +318,7 @@ class OrderEventSenderTask(MonitoredTask):
     ) -> None:
         super().on_failure(exc, task_id, args, kwargs, einfo)
 
-        if isinstance(exc, LockWaitRanOut):
+        if not _attempt_held_send_lock.get():
             return
 
         if not self.event_log_model:

@@ -3,6 +3,12 @@
 
 
 
+## v3.307.1 (2026-12-15)
+
+### Bug fixes
+
+* fix(loyalty): refuse unusable loyalty settings instead of falling back (#1073) ([`b280fef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b280fefaa1f2b4e1207d9a6e3733a4141f66571d))
+
 ## v3.307.0 (2026-12-15)
 
 ### Bug fixes

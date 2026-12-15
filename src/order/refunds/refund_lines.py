@@ -43,7 +43,13 @@ from order.accounting.credit_allocation import Piece
 from order.accounting.taxation import ChargeKind, order_vat_lines
 from order.checkout.discounts import CENT, discounted_line_gross
 from order.exceptions import PaymentError
-from order.models import CreditAllocation, Order, OrderItem
+from order.models import (
+    CreditAllocation,
+    Order,
+    OrderItem,
+    OrderWithdrawal,
+    OrderWithdrawalItem,
+)
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 
 
@@ -76,6 +82,81 @@ def held_values(order: Order) -> HeldValues:
         elif row.item_id is not None:
             goods[row.item_id] += value
     return HeldValues(goods=dict(goods), shipping=dict(shipping))
+
+
+def linked_units(
+    order: Order, *, settled_only: bool = False
+) -> dict[int, dict[int | None, int]]:
+    """The units of each line the holding goods rows have paid for, by the
+    withdrawal statement the refund that holds them was made for
+    (``RefundAttempt.withdrawal``; ``None`` for a refund made for none).
+
+    The rows of a line are walked in the order their attempts were made, the
+    value accumulating, and each row is given the units that value newly
+    covers (``covered_units`` of the running total less that of the total
+    before it). A request's piece is the value of its units less what the
+    line already had back (:func:`plan_pieces`), so the running totals are
+    exact unit values and the split holds to the cent: covering each
+    statement's value on its own would lose a unit worth less than a cent
+    to rounding. The units of a line add up to ``covered_units`` of the
+    value it holds in all (:func:`held_values`).
+
+    With ``settled_only`` only the rows of a settled attempt count: what has
+    actually been paid, never a refund still PENDING."""
+    rows = (
+        CreditAllocation.objects.holding()
+        .filter(order=order, item__isnull=False)
+        .exclude(kind=ChargeKind.SHIPPING)
+        .select_related("refund_attempt")
+        .order_by("refund_attempt__created_at", "refund_attempt_id", "id")
+    )
+    if settled_only:
+        rows = rows.filter(refund_attempt__status=RefundAttemptStatus.SETTLED)
+    rows = list(rows)
+    if not rows:
+        return {}
+    items = list(OrderItem.objects.filter(order=order))
+    quantity = {item.pk: item.quantity for item in items}
+    gross = discounted_line_gross(order, items)
+
+    held: dict[int, Decimal] = defaultdict(Decimal)
+    units: dict[int, dict[int | None, int]] = defaultdict(
+        lambda: defaultdict(int)
+    )
+    for row in rows:
+        pk = row.item_id
+        before = covered_units(gross[pk], quantity[pk], held[pk])
+        held[pk] += Decimal(row.amount.amount) + row.points
+        after = covered_units(gross[pk], quantity[pk], held[pk])
+        attempt = row.refund_attempt
+        units[pk][attempt.withdrawal_id if attempt else None] += after - before
+    return {pk: dict(by_link) for pk, by_link in units.items()}
+
+
+def line_room(quantity: int, restocked: int, paid: int) -> int:
+    """The units of a statement's line (*quantity*) no refund and no restock
+    made for the statement has covered yet. The two describe the same units
+    (the goods came back and the money went), so the most of them is what
+    is done, never their sum."""
+    return quantity - min(quantity, max(restocked, paid))
+
+
+def statement_room(
+    order: Order, withdrawal: OrderWithdrawal, *, settled_only: bool = False
+) -> dict[int, int]:
+    """Per order line of *withdrawal*, the units of the statement still
+    open to a refund or a restock made for it (:func:`line_room`). With
+    ``settled_only`` a refund still PENDING is not counted, which is what
+    marking the statement refunded waits for."""
+    paid = linked_units(order, settled_only=settled_only)
+    return {
+        line.order_item_id: line_room(
+            line.quantity,
+            line.restocked,
+            paid.get(line.order_item_id, {}).get(withdrawal.pk, 0),
+        )
+        for line in OrderWithdrawalItem.objects.filter(withdrawal=withdrawal)
+    }
 
 
 def _units_value(gross: Decimal, quantity: int, units: int) -> Decimal:

@@ -29,6 +29,7 @@ from loyalty.services import LoyaltyService
 from order.accounting import credit_allocation
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
+from order.enum.withdrawal import OrderWithdrawalStatus
 from order.exceptions import (
     DisputeOpenError,
     PaymentError,
@@ -45,6 +46,7 @@ from order.models.refund_attempt import (
     RefundAttemptStatus,
     RefundReason,
 )
+from order.models.withdrawal import OrderWithdrawal
 from order.payments import payment as payment_module
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.overcharge import Overcharge
@@ -56,7 +58,7 @@ from order.payments.payment_ledger import (
     is_cash_collection,
 )
 from order.payments.stored_value import StoredValues
-from order.refunds.refund_lines import plan_pieces
+from order.refunds.refund_lines import plan_pieces, statement_room
 from order.signals import (
     order_refunded,
     order_stored_value_returned,
@@ -350,6 +352,7 @@ class RefundService:
         include_shipping: bool = False,
         reason_code: str = "",
         retry_request_id: UUID | None = None,
+        withdrawal: OrderWithdrawal | None = None,
     ) -> RefundResult:
         """Refund ``amount`` of what *order* paid, or everything still
         refundable when ``amount`` is ``None``.
@@ -370,6 +373,15 @@ class RefundService:
         refund by lines with live PENDING shares (a provider call whose
         outcome is unknown): those shares are called again under their own
         idempotency keys, and nothing else is claimed.
+
+        ``withdrawal`` names the statement (``OrderWithdrawal``) the lines
+        are refunded for: every share records it (``RefundAttempt
+        .withdrawal``), so the units are the statement's own and are not
+        counted beside it (``order.withdrawals.service``). It needs lines,
+        all of them on the statement and within the units it has left
+        (``refund_lines.statement_room``), and an ACCEPTED statement of this
+        order; a goodwill amount, the shipping alone and a retry are
+        refused.
 
         A payment a provider captured is refunded through that provider.
         Cash a courier collected on delivery (a ``COD_COLLECTION`` row) has
@@ -423,6 +435,7 @@ class RefundService:
             include_shipping=include_shipping,
             reason_code=reason_code,
             retry_request_id=retry_request_id,
+            withdrawal=withdrawal,
         )
         if declined is not None:
             return RefundResult(
@@ -498,6 +511,7 @@ class RefundService:
         include_shipping: bool,
         reason_code: str,
         retry_request_id: UUID | None,
+        withdrawal: OrderWithdrawal | None,
     ) -> tuple[list[RefundAttempt], dict[str, Any] | None, bool]:
         """Step 1 of :meth:`refund_order`: the attempts to make, or the
         provider-less refusal to report as declined, and whether the
@@ -571,6 +585,16 @@ class RefundService:
                     "Refund once it has closed."
                 )
             )
+
+        if withdrawal is not None:
+            if retry_request_id is not None:
+                raise PaymentError(
+                    _(
+                        "A retry repeats the refund it names, statement "
+                        "included: give no withdrawal statement with it."
+                    )
+                )
+            cls._check_statement(order, withdrawal, requested)
 
         # A refund by lines is always planned fresh from what its lines
         # have had back (``held_values``): a share that was declined holds
@@ -674,6 +698,7 @@ class RefundService:
                 reason=reason[:255],
                 reason_code=reason_code,
                 request_id=request_id,
+                withdrawal=withdrawal,
             )
             for charge, share in plan
         ]
@@ -687,10 +712,62 @@ class RefundService:
                     reason=reason[:255],
                     reason_code=reason_code,
                     request_id=request_id,
+                    withdrawal=withdrawal,
                 )
             )
         cls._allocate_claim(order, attempts, pieces)
         return attempts, None, False
+
+    @staticmethod
+    def _check_statement(
+        order: Order,
+        withdrawal: OrderWithdrawal,
+        requested: Mapping[int, int],
+    ) -> None:
+        """Refuse, before anything is claimed, a refund *for a statement*
+        that the statement cannot take (the caller holds the order's lock;
+        the statement is locked after it, the order every writer of the
+        statement uses). Its lines are the statement's own units, so the
+        refund must name lines, all of them on the statement, and no more
+        units than it has left (``refund_lines.statement_room``)."""
+        locked = (
+            OrderWithdrawal.objects.select_for_update()
+            .filter(pk=withdrawal.pk, order=order)
+            .first()
+        )
+        if locked is None:
+            raise PaymentError(
+                _("The withdrawal statement is not on this order.")
+            )
+        if locked.status != OrderWithdrawalStatus.ACCEPTED:
+            raise PaymentError(
+                _(
+                    "Only an accepted withdrawal statement can be refunded, "
+                    "and this one is %(status)s."
+                )
+                % {"status": OrderWithdrawalStatus(locked.status).label}
+            )
+        if not requested:
+            raise PaymentError(
+                _(
+                    "A refund for a withdrawal statement is made by its "
+                    "lines: choose the units to refund."
+                )
+            )
+        room = statement_room(order, locked)
+        for item_pk, units in requested.items():
+            if item_pk not in room:
+                raise PaymentError(
+                    _("A line to refund is not on the withdrawal statement.")
+                )
+            if units > room[item_pk]:
+                raise PaymentError(
+                    _(
+                        "The withdrawal statement has only %(left)s unit(s) "
+                        "of a line left to refund, and %(units)s were asked."
+                    )
+                    % {"left": room[item_pk], "units": units}
+                )
 
     @staticmethod
     def _waiting_error(

@@ -10,8 +10,10 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from order.enum.status import OrderStatus, PaymentStatus
+from order.factories import OrderFactory, PaymentTransactionFactory
 from order.factories.item import OrderItemFactory
 from order.models import Order, OrderHistory
+from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.orders import courier_cash_order
 
@@ -35,6 +37,43 @@ def withdrawal_order(*quantities: int, **fields) -> Order:
         payment_method_fee=Money("0.00", "EUR"),
         amount_due=total,
     )
+    order.refresh_from_db()
+    return order
+
+
+def stripe_withdrawal_order(*quantities: int, charges: int = 1) -> Order:
+    """A shipped order paid online through Stripe, with one line of 10.00
+    per unit for each of *quantities*. The payment is *charges* equal
+    charges, so a refund can be split over several shares."""
+    order = OrderFactory(
+        num_order_items=0,
+        status=OrderStatus.SHIPPED,
+        payment_status=PaymentStatus.COMPLETED,
+        pay_way=PayWayFactory.create_online_payment("stripe"),
+        payment_id="pi_withdrawal_0",
+        payment_method="stripe",
+    )
+    for quantity in quantities:
+        OrderItemFactory(
+            order=order,
+            product=ProductFactory(),
+            price=Money("10.00", "EUR"),
+            quantity=quantity,
+        )
+    total = Money(Decimal("10.00") * sum(quantities), "EUR")
+    Order.objects.filter(pk=order.pk).update(
+        shipping_price=Money("0.00", "EUR"),
+        payment_method_fee=Money("0.00", "EUR"),
+        amount_due=total,
+        gift_card_amount=Money("0.00", "EUR"),
+    )
+    for index in range(charges):
+        PaymentTransactionFactory(
+            order=order,
+            provider="stripe",
+            amount=total / charges,
+            provider_reference=f"pi_withdrawal_{index}",
+        )
     order.refresh_from_db()
     return order
 

@@ -17,13 +17,13 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from decimal import Decimal
 from uuid import UUID
 
-from django.db import IntegrityError, transaction
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -39,7 +39,8 @@ from order.models import (
     OrderWithdrawal,
     OrderWithdrawalItem,
 )
-from order.refunds.refund_lines import covered_units, held_values
+from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
+from order.refunds.refund_lines import line_room, linked_units, statement_room
 from order.tasks.withdrawal import (
     send_withdrawal_alert_email,
     send_withdrawal_received_email,
@@ -98,9 +99,6 @@ class WithdrawableLine:
     item: OrderItem
     #: Units still open to a withdrawal.
     quantity: int
-    #: Units already refunded or restocked (``OrderWithdrawalItem
-    #: .refunded_before``).
-    refunded: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,56 +166,56 @@ class WithdrawalService:
         """Every line of *order* with the units still open.
 
         A unit is used up by a refund (restocked on its line, or paid back
-        by a refund of that line) or by a statement staff did not reject.
-        The two describe the same unit once a statement is refunded, so
-        they are not added up: the refunds recorded when a standing
-        statement was sent came before it, and its units and those of every
-        standing statement sent after it come on top of those. Refunds
-        recorded since are those statements' own, unless they exceed them.
-        A statement's count of earlier refunds is capped by the line's
-        refunds now: one of them declined since gives its unit back.
+        by a refund by lines) or by a statement staff did not reject. A
+        refund made for a statement (``RefundAttempt.withdrawal``, or a
+        restock recorded on it) is that statement's own units and counts
+        once; any other refund counts beside the statements. For a line of
+        ``n`` units:
+
+        * ``R`` is the units refunded in all: the most of its restocked
+          units (``OrderItem.refunded_quantity``) and the units its
+          holding refunds paid for (``refund_lines.linked_units``, a
+          declined one gives its unit back);
+        * a standing statement of ``q`` units still has ``out`` of them
+          unrefunded (``refund_lines.line_room``: ``q`` less the most of
+          its restocked units and the units refunds made for it paid for);
+        * ``S`` is the units of the standing statements together.
+
+        ``used = min(n, max(S, R + sum(out)))``. ``R`` already holds the
+        units refunded for a statement, so adding only what is still
+        ``out`` counts them once. ``S`` is a floor: standing statements
+        never overlap (``submit`` checks the open units), and it keeps a
+        statement closed by a restock beside one closed by a refund from
+        merging into the single unit ``R`` counts them as.
         """
         items = list(OrderItem.objects.filter(order=order).order_by("pk"))
-        held = held_values(order).goods
-        gross: dict[int, Decimal] = (
-            discounted_line_gross(order, items) if held else {}
-        )
+        paid = linked_units(order)
 
-        # Each line's standing statements, newest first: (units of this
-        # statement and every later one, refunds recorded before it).
-        claims: defaultdict[int, list[tuple[int, int]]] = defaultdict(list)
-        for item_pk, quantity, refunded_before in (
+        standing: defaultdict[int, list[tuple[int, int, int]]] = defaultdict(
+            list
+        )
+        for item_pk, withdrawal_pk, quantity, restocked in (
             OrderWithdrawalItem.objects.filter(withdrawal__order=order)
             .exclude(withdrawal__status=OrderWithdrawalStatus.REJECTED)
-            .order_by("-withdrawal__submitted_at", "-withdrawal_id")
-            .values_list("order_item_id", "quantity", "refunded_before")
+            .values_list(
+                "order_item_id", "withdrawal_id", "quantity", "restocked"
+            )
         ):
-            later = claims[item_pk][-1][0] if claims[item_pk] else 0
-            claims[item_pk].append((later + quantity, refunded_before))
+            standing[item_pk].append((withdrawal_pk, quantity, restocked))
 
         lines = []
         for item in items:
-            refunded = item.refunded_quantity
-            if item.pk in held:
-                refunded = max(
-                    refunded,
-                    covered_units(gross[item.pk], item.quantity, held[item.pk]),
-                )
-            used = max(
-                [
-                    refunded,
-                    *(
-                        min(refunded_before, refunded) + units
-                        for units, refunded_before in claims[item.pk]
-                    ),
-                ]
+            by_link = paid.get(item.pk, {})
+            refunded = max(item.refunded_quantity, sum(by_link.values()))
+            statements = standing[item.pk]
+            claimed = sum(quantity for _pk, quantity, _restocked in statements)
+            out = sum(
+                line_room(quantity, restocked, by_link.get(withdrawal_pk, 0))
+                for withdrawal_pk, quantity, restocked in statements
             )
+            used = min(item.quantity, max(claimed, refunded + out))
             lines.append(
-                WithdrawableLine(
-                    item=item,
-                    quantity=max(item.quantity - used, 0),
-                    refunded=refunded,
-                )
+                WithdrawableLine(item=item, quantity=item.quantity - used)
             )
         return lines
 
@@ -319,7 +317,6 @@ class WithdrawalService:
                 withdrawal=withdrawal,
                 order_item=available[item_pk].item,
                 quantity=quantity,
-                refunded_before=available[item_pk].refunded,
             )
             for item_pk, quantity in lines
         )
@@ -387,27 +384,156 @@ class WithdrawalService:
 
     @classmethod
     def reject(cls, withdrawal: OrderWithdrawal, note: str) -> None:
+        """Reject the statement, giving its units back. Refused once a
+        refund (pending or settled) was made for it or a restock was
+        recorded on it: those units were handed back, and rejecting would
+        leave the refund paying a statement that no longer stands."""
         cls._move(withdrawal, OrderWithdrawalStatus.REJECTED, note=note)
 
     @classmethod
     def mark_refunded(cls, withdrawal: OrderWithdrawal) -> None:
         """Record that the customer has been paid back. Moves no money:
-        that is the order's Refund action."""
+        that is the order's Refund action. Refused until the refunds made
+        for the statement (``RefundAttempt.withdrawal``) or the restocks
+        recorded on it have settled for every unit of it."""
         cls._move(withdrawal, OrderWithdrawalStatus.REFUNDED)
 
-    @staticmethod
+    @classmethod
     @transaction.atomic
-    def _move(
-        withdrawal: OrderWithdrawal, status: str, *, note: str | None = None
+    def settle_if_refunded(cls, withdrawal: OrderWithdrawal) -> bool:
+        """Move an ACCEPTED statement to REFUNDED when the settled refunds
+        and the restocks made for it cover every unit of it. Returns
+        whether it moved; a statement in another status, or one a refund
+        still PENDING has yet to cover, is left as it is."""
+        _order, locked = cls._lock(withdrawal)
+        if locked.status != OrderWithdrawalStatus.ACCEPTED or not cls._covered(
+            locked
+        ):
+            return False
+        cls._write(locked, OrderWithdrawalStatus.REFUNDED)
+        withdrawal.status = locked.status
+        return True
+
+    @classmethod
+    @transaction.atomic
+    def record_restock(
+        cls,
+        order: Order,
+        withdrawal_id: int,
+        quantities: Mapping[int, int],
     ) -> None:
-        # The order first, as a submit and an erasure do: rejecting gives
-        # units back.
+        """Count *quantities* (order line pk to units put back on the
+        shelf) as restocked for the statement *withdrawal_id*. The caller
+        holds the order's lock and has restocked the units
+        (``OrderItem.refund``).
+
+        Raises :class:`~django.core.exceptions.ValidationError`, having
+        written nothing, for a statement that is not this order's or was
+        rejected, a line that is not on it, and more units than the line
+        has left to restock."""
+        statement = (
+            OrderWithdrawal.objects.select_for_update()
+            .filter(pk=withdrawal_id, order=order)
+            .first()
+        )
+        if statement is None:
+            raise ValidationError(
+                _("The withdrawal statement is not on this order."),
+                code="withdrawal_not_on_order",
+            )
+        if statement.status == OrderWithdrawalStatus.REJECTED:
+            raise ValidationError(
+                _("A rejected statement takes no restock."),
+                code="withdrawal_rejected",
+            )
+        lines = {
+            line.order_item_id: line
+            for line in OrderWithdrawalItem.objects.select_for_update(
+                of=("self",)
+            ).filter(withdrawal=statement)
+        }
+        for item_pk, units in quantities.items():
+            line = lines.get(item_pk)
+            if line is None:
+                raise ValidationError(
+                    _("A line chosen is not on the withdrawal statement."),
+                    code="withdrawal_line_not_on_statement",
+                )
+            if units < 1 or line.restocked + units > line.quantity:
+                raise ValidationError(
+                    _(
+                        "The statement has only %(left)s unit(s) of this "
+                        "line left to restock."
+                    )
+                    % {"left": line.quantity - line.restocked},
+                    code="withdrawal_restock_exceeded",
+                )
+        for item_pk, units in quantities.items():
+            OrderWithdrawalItem.objects.filter(pk=lines[item_pk].pk).update(
+                restocked=models.F("restocked") + units
+            )
+
+    @staticmethod
+    def _lock(
+        withdrawal: OrderWithdrawal,
+    ) -> tuple[Order | None, OrderWithdrawal]:
+        """Lock the order, then the statement (the order every writer
+        takes: a submit and an erasure lock the order first)."""
         order = (
             Order.objects.all_with_deleted()
             .select_for_update()
             .filter(pk=withdrawal.order_id)
             .first()
         )
+        locked = OrderWithdrawal.objects.select_for_update().get(
+            pk=withdrawal.pk
+        )
+        return order, locked
+
+    @staticmethod
+    def _covered(statement: OrderWithdrawal) -> bool:
+        """Whether settled refunds and restocks made for *statement* cover
+        every unit of it. A line worth nothing (a free gift) refunds no
+        money and is left out: only a restock could close it."""
+        items = list(statement.items.select_related("order_item"))
+        gross = discounted_line_gross(
+            statement.order, [line.order_item for line in items]
+        )
+        room = statement_room(statement.order, statement, settled_only=True)
+        return all(
+            room[line.order_item_id] == 0
+            for line in items
+            if gross[line.order_item_id] > 0
+        )
+
+    @staticmethod
+    def _write(
+        statement: OrderWithdrawal, status: str, *, note: str | None = None
+    ) -> None:
+        statement.status = status
+        update_fields = ["status", "updated_at"]
+        if note is not None:
+            statement.staff_note = note
+            update_fields.append("staff_note")
+        statement.save(update_fields=update_fields)
+        OrderHistory.log_note(
+            order=statement.order,
+            note=f"Withdrawal statement {statement.pk} {status}",
+            withdrawal_id=statement.pk,
+        )
+
+    @classmethod
+    @transaction.atomic
+    def _move(
+        cls,
+        withdrawal: OrderWithdrawal,
+        status: str,
+        *,
+        note: str | None = None,
+    ) -> None:
+        # The order first, as a submit and an erasure do: rejecting gives
+        # units back.
+        order, locked = cls._lock(withdrawal)
         # Checked under the lock an erasure holds: a note written after it
         # could name the buyer again, and nothing would ever erase it.
         if (
@@ -421,9 +547,6 @@ class WithdrawalService:
                     "its statements can no longer take a note."
                 )
             )
-        locked = OrderWithdrawal.objects.select_for_update().get(
-            pk=withdrawal.pk
-        )
         if status not in _STATUS_MOVES[locked.status]:
             raise WithdrawalStatusError(
                 _("A withdrawal that is %(from)s cannot become %(to)s.")
@@ -432,16 +555,30 @@ class WithdrawalService:
                     "to": OrderWithdrawalStatus(status).label,
                 }
             )
-        locked.status = status
-        update_fields = ["status", "updated_at"]
-        if note is not None:
-            locked.staff_note = note
-            update_fields.append("staff_note")
-        locked.save(update_fields=update_fields)
-        OrderHistory.log_note(
-            order=locked.order,
-            note=f"Withdrawal statement {locked.pk} {status}",
-            withdrawal_id=locked.pk,
-        )
+        if status == OrderWithdrawalStatus.REFUNDED and not cls._covered(
+            locked
+        ):
+            raise WithdrawalStatusError(
+                _("The refunds made for this statement do not cover it yet.")
+            )
+        if status == OrderWithdrawalStatus.REJECTED and cls._has_refund(locked):
+            raise WithdrawalStatusError(
+                _(
+                    "A refund or a restock was already made for this "
+                    "statement, so it cannot be rejected."
+                )
+            )
+        cls._write(locked, status, note=note)
         withdrawal.status = locked.status
         withdrawal.staff_note = locked.staff_note
+
+    @staticmethod
+    def _has_refund(statement: OrderWithdrawal) -> bool:
+        """Whether a refund that holds its money (pending or settled) was
+        made for *statement*, or a restock was recorded on it."""
+        return (
+            RefundAttempt.objects.filter(withdrawal=statement)
+            .exclude(status=RefundAttemptStatus.DECLINED)
+            .exists()
+            or statement.items.filter(restocked__gt=0).exists()
+        )

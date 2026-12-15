@@ -13,9 +13,12 @@ from django.test import Client
 from django.urls import reverse
 from rest_framework import status
 
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
 from order.enum.withdrawal import OrderWithdrawalStatus
+from order.factories import PaymentTransactionFactory
 from order.models import OrderWithdrawal, PaymentTransaction
+from order.refunds.service import RefundService
 from order.withdrawals.service import WithdrawalService
 from tests.utils.withdrawals import withdrawal_order
 from user.factories.account import UserAccountFactory
@@ -101,12 +104,40 @@ class TestActions:
         assert "HX-Redirect" not in response
         assert statement.status == OrderWithdrawalStatus.SUBMITTED
 
-    def test_refunded_follows_accepted(self, client, statement):
+    def test_refunded_follows_a_refund_made_for_the_statement(
+        self, client, statement
+    ):
         _act(client, statement, "accept_withdrawal")
+        order = statement.order
+        PaymentTransactionFactory(
+            order=order,
+            kind=PaymentTransactionKind.COD_COLLECTION,
+            provider="acs_cod",
+            provider_reference=f"VOUCHER-{order.pk}",
+            amount=order.amount_due,
+        )
+        RefundService.refund_order(
+            order,
+            lines=[(statement.items.get().order_item, 2)],
+            repayment_reference="bank-1",
+            withdrawal=statement,
+        )
 
         _act(client, statement, "mark_withdrawal_refunded")
 
         assert statement.status == OrderWithdrawalStatus.REFUNDED
+
+    def test_refunded_waits_for_a_refund_made_for_the_statement(
+        self, client, statement
+    ):
+        _act(client, statement, "accept_withdrawal")
+
+        response = _act(client, statement, "mark_withdrawal_refunded")
+
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+        assert [str(m) for m in get_messages(response.wsgi_request)][-1] == (
+            "The refunds made for this statement do not cover it yet."
+        )
 
     def test_a_move_that_does_not_exist_says_so(self, client, statement):
         response = _act(client, statement, "mark_withdrawal_refunded")

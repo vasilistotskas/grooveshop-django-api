@@ -16,7 +16,9 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.enum.withdrawal import OrderWithdrawalStatus
 from order.factories import PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
-from order.models import Order, OrderWithdrawal
+from order.models import Order, OrderItem, OrderWithdrawal
+from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
+from order.refunds.refund_lines import linked_units, statement_room
 from order.refunds.service import RefundService
 from order.withdrawals.service import (
     WithdrawalLinesError,
@@ -47,6 +49,55 @@ def _submit(order: Order, *lines: tuple[int, int]) -> OrderWithdrawal:
     return WithdrawalService.submit(
         order, key=uuid4(), full_name="Maria Papadopoulou", lines=lines
     )
+
+
+def _cod_order(*quantities: int) -> Order:
+    """A cash-on-delivery order whose cash the courier collected, so a refund
+    of its lines settles at once."""
+    order = withdrawal_order(*quantities)
+    PaymentTransactionFactory(
+        order=order,
+        kind=PaymentTransactionKind.COD_COLLECTION,
+        provider="acs_cod",
+        provider_reference=f"VOUCHER-{order.pk}",
+        amount=order.amount_due,
+    )
+    return order
+
+
+def _refund(
+    order: Order,
+    item: OrderItem,
+    units: int,
+    *,
+    withdrawal: OrderWithdrawal | None = None,
+) -> None:
+    """Refund *units* of *item*, for *withdrawal* or for none."""
+    result = RefundService.refund_order(
+        order,
+        lines=[(item, units)],
+        repayment_reference=f"bank-{uuid4()}",
+        withdrawal=withdrawal,
+    )
+    assert result.complete
+    order.refresh_from_db()
+
+
+def _restock(item: OrderItem, units: int, *, withdrawal=None) -> None:
+    """Put *units* of *item* back on the shelf, for *withdrawal* or for
+    none (what the admin's restock does)."""
+    item.refunded_quantity += units
+    item.save(update_fields=["refunded_quantity"])
+    if withdrawal is not None:
+        WithdrawalService.record_restock(
+            item.order, withdrawal.pk, {item.pk: units}
+        )
+
+
+def _accepted(order: Order, *lines: tuple[int, int]) -> OrderWithdrawal:
+    withdrawal = _submit(order, *lines)
+    WithdrawalService.accept(withdrawal)
+    return withdrawal
 
 
 @pytest.mark.usefixtures("a_plain_wednesday")
@@ -291,42 +342,152 @@ class TestUnitsLeft:
 
         assert _open(order) == {item.pk: 2}
 
-    def test_the_refund_of_a_statement_is_not_counted_twice(self):
+    def test_the_restock_of_a_statement_is_not_counted_beside_it(self):
         order = withdrawal_order(3)
         item = _lines(order)[0]
-        _submit(order, (item.pk, 1))
+        withdrawal = _submit(order, (item.pk, 1))
 
-        item.refunded_quantity = 1
-        item.save(update_fields=["refunded_quantity"])
+        _restock(item, 1, withdrawal=withdrawal)
 
         assert _open(order) == {item.pk: 2}
 
-    def test_a_refund_from_before_a_statement_counts_beside_it(self):
-        order = withdrawal_order(3)
-        item = _lines(order)[0]
-        item.refunded_quantity = 1
-        item.save(update_fields=["refunded_quantity"])
-        _submit(order, (item.pk, 1))
-
-        assert _open(order) == {item.pk: 1}
-
-        item.refunded_quantity = 2
-        item.save(update_fields=["refunded_quantity"])
-
-        assert _open(order) == {item.pk: 1}
-
-    def test_refunds_between_two_statements_count(self):
-        order = withdrawal_order(3)
+    @pytest.mark.parametrize("how", ["money", "restock"])
+    def test_a_refund_made_for_no_statement_counts_beside_one_before_it(
+        self, how
+    ):
+        """It is no longer assumed to be the statement's own: only a refund
+        that names the statement is."""
+        order = _cod_order(3)
         item = _lines(order)[0]
         _submit(order, (item.pk, 1))
-        item.refunded_quantity = 2
-        item.save(update_fields=["refunded_quantity"])
+
+        if how == "money":
+            _refund(order, item, 1)
+        else:
+            _restock(item, 1)
 
         assert _open(order) == {item.pk: 1}
 
+    @pytest.mark.parametrize("how", ["money", "restock"])
+    def test_a_refund_made_for_no_statement_counts_beside_one_after_it(
+        self, how
+    ):
+        order = _cod_order(3)
+        item = _lines(order)[0]
+        if how == "money":
+            _refund(order, item, 1)
+        else:
+            _restock(item, 1)
         _submit(order, (item.pk, 1))
+
+        assert _open(order) == {item.pk: 1}
+
+        if how == "money":
+            _refund(order, item, 1)
+        else:
+            _restock(item, 1)
+
+        assert _open(order) == {}
+
+    @pytest.mark.parametrize("how", ["money", "restock"])
+    def test_a_refund_made_for_a_statement_is_not_counted_beside_it(self, how):
+        order = _cod_order(3)
+        item = _lines(order)[0]
+        withdrawal = _accepted(order, (item.pk, 2))
+
+        assert _open(order) == {item.pk: 1}
+
+        if how == "money":
+            _refund(order, item, 2, withdrawal=withdrawal)
+        else:
+            _restock(item, 2, withdrawal=withdrawal)
+
+        assert _open(order) == {item.pk: 1}
+
+    def test_a_refund_declined_for_a_statement_leaves_its_units_open(self):
+        order = _cod_order(2)
+        item = _lines(order)[0]
+        withdrawal = _accepted(order, (item.pk, 1))
+        _refund(order, item, 1, withdrawal=withdrawal)
+        assert statement_room(order, withdrawal) == {item.pk: 0}
+
+        RefundAttempt.objects.filter(withdrawal=withdrawal).update(
+            status=RefundAttemptStatus.DECLINED
+        )
+
+        assert statement_room(order, withdrawal) == {item.pk: 1}
+        assert _open(order) == {item.pk: 1}
+
+    def test_two_statements_and_a_refund_made_for_no_statement(self):
+        order = _cod_order(4)
+        item = _lines(order)[0]
+        first = _accepted(order, (item.pk, 1))
+        _refund(order, item, 1, withdrawal=first)
+        second = _submit(order, (item.pk, 2))
+
+        assert _open(order) == {item.pk: 1}
+
+        _refund(order, item, 1)
 
         assert WithdrawalService.eligibility(order) is None
+
+        WithdrawalService.reject(second, "Sent twice")
+
+        assert _open(order) == {item.pk: 2}
+
+    def test_a_restock_for_one_statement_and_a_refund_for_another_stay_two_units(
+        self,
+    ):
+        """Each is one unit: counting the most of the two as one would give
+        a unit back that a statement still holds."""
+        order = _cod_order(3)
+        item = _lines(order)[0]
+        first = _accepted(order, (item.pk, 1))
+        _restock(item, 1, withdrawal=first)
+        second = _accepted(order, (item.pk, 1))
+        _refund(order, item, 1, withdrawal=second)
+
+        assert _open(order) == {item.pk: 1}
+
+    def test_refunds_of_several_requests_are_split_by_their_statement(self):
+        """Four units refunded in four requests, the middle two for no
+        statement: each request's units go to its own statement."""
+        order = _cod_order(5)
+        item = _lines(order)[0]
+        withdrawal = _accepted(order, (item.pk, 2))
+        _refund(order, item, 1, withdrawal=withdrawal)
+        _refund(order, item, 2)
+        _refund(order, item, 1, withdrawal=withdrawal)
+
+        assert linked_units(order) == {item.pk: {withdrawal.pk: 2, None: 2}}
+        assert _open(order) == {item.pk: 1}
+
+    def test_a_unit_worth_less_than_a_cent_is_split_to_the_cent(self):
+        """A line of 3 units worth 0.05 together has units of 0.02, 0.03 and
+        0.05 cumulatively: the second request's piece is 0.01 and covers a
+        unit only on top of the first's 0.02."""
+        order = withdrawal_order(3)
+        item = _lines(order)[0]
+        Order.objects.filter(pk=order.pk).update(
+            discount_amount=Money("29.95", "EUR"),
+            amount_due=Money("0.05", "EUR"),
+        )
+        OrderItem.objects.filter(pk=item.pk).update(
+            discount_allocation=Money("29.95", "EUR")
+        )
+        order.refresh_from_db()
+        PaymentTransactionFactory(
+            order=order,
+            kind=PaymentTransactionKind.COD_COLLECTION,
+            provider="acs_cod",
+            provider_reference=f"VOUCHER-{order.pk}",
+            amount=Money("0.05", "EUR"),
+        )
+        withdrawal = _accepted(order, (item.pk, 1))
+        _refund(order, item, 1)
+        _refund(order, item, 1, withdrawal=withdrawal)
+
+        assert linked_units(order) == {item.pk: {None: 1, withdrawal.pk: 1}}
 
     def test_a_refund_declined_since_a_statement_gives_its_unit_back(self):
         """A refund still in flight when the statement was sent counted
@@ -385,11 +546,13 @@ class TestLineRules:
 
 class TestStaffReview:
     def test_a_statement_is_accepted_then_refunded(self):
-        order = withdrawal_order(1)
-        withdrawal = _submit(order, (_lines(order)[0].pk, 1))
+        order = _cod_order(2)
+        item = _lines(order)[0]
+        withdrawal = _submit(order, (item.pk, 1))
 
         WithdrawalService.accept(withdrawal)
         assert withdrawal.status == OrderWithdrawalStatus.ACCEPTED
+        _refund(order, item, 1, withdrawal=withdrawal)
         WithdrawalService.mark_refunded(withdrawal)
 
         withdrawal.refresh_from_db()

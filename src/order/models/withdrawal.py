@@ -3,8 +3,10 @@ Directive 2011/83/EU; art. 3ζα ν. 2251/1994 in Greece).
 
 The statement and its lines are written once, by
 ``order.withdrawals.service``; staff move its status and write a note, and
-nothing else about it changes. Money moves only through the refund flow
-(``order.refunds.service``).
+nothing else about it changes, but ``OrderWithdrawalItem.restocked``, the one
+value that moves after the statement is sent. Money moves only through the
+refund flow (``order.refunds.service``), whose attempts name the statement
+they pay (``RefundAttempt.withdrawal``).
 """
 
 from __future__ import annotations
@@ -109,14 +111,14 @@ class OrderWithdrawalItem(models.Model):
         verbose_name=_("Order line"),
     )
     quantity = models.PositiveIntegerField(_("Quantity"))
-    refunded_before = models.PositiveIntegerField(
-        _("Refunded before"),
+    restocked = models.PositiveIntegerField(
+        _("Restocked"),
         default=0,
+        db_default=0,
         editable=False,
         help_text=_(
-            "Units of the line already refunded or restocked when the "
-            "statement was sent, so a refund made for the statement is not "
-            "counted a second time."
+            "Units of the line put back on the shelf for this statement. "
+            "Only the withdrawal service writes it."
         ),
     )
 
@@ -128,6 +130,10 @@ class OrderWithdrawalItem(models.Model):
             models.CheckConstraint(
                 condition=models.Q(quantity__gte=1),
                 name="order_withdrawal_item_quantity_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(restocked__lte=models.F("quantity")),
+                name="order_wd_item_restocked_lte_qty",
             ),
             models.UniqueConstraint(
                 fields=["withdrawal", "order_item"],

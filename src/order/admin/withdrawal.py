@@ -177,15 +177,18 @@ class OrderWithdrawalAdmin(BaseModelAdmin):
     def accept_withdrawal(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        return self._move(
-            request,
-            object_id,
-            WithdrawalService.accept,
-            _(
+        def accept(withdrawal: OrderWithdrawal) -> StrOrPromise:
+            if WithdrawalService.accept(withdrawal):
+                return _(
+                    "Withdrawal accepted and marked as refunded: its items "
+                    "were already refunded in full."
+                )
+            return _(
                 "Withdrawal accepted. No money was refunded: use "
                 '"Refund this statement".'
-            ),
-        )
+            )
+
+        return self._move(request, object_id, accept)
 
     @action(
         description=_("Refund this statement"),
@@ -246,14 +249,11 @@ class OrderWithdrawalAdmin(BaseModelAdmin):
     def reject_withdrawal(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        return self._move(
-            request,
-            object_id,
-            lambda withdrawal: WithdrawalService.reject(
-                withdrawal, form.cleaned_data["note"]
-            ),
-            _("Withdrawal rejected."),
-        )
+        def reject(withdrawal: OrderWithdrawal) -> StrOrPromise:
+            WithdrawalService.reject(withdrawal, form.cleaned_data["note"])
+            return _("Withdrawal rejected.")
+
+        return self._move(request, object_id, reject)
 
     @action(
         description=_("Mark as refunded"),
@@ -275,25 +275,23 @@ class OrderWithdrawalAdmin(BaseModelAdmin):
     def mark_withdrawal_refunded(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        return self._move(
-            request,
-            object_id,
-            WithdrawalService.mark_refunded,
-            _("Withdrawal marked as refunded."),
-        )
+        def mark_refunded(withdrawal: OrderWithdrawal) -> StrOrPromise:
+            WithdrawalService.mark_refunded(withdrawal)
+            return _("Withdrawal marked as refunded.")
+
+        return self._move(request, object_id, mark_refunded)
 
     def _move(
         self,
         request: HttpRequest,
         object_id: str | None,
-        move: Callable[[OrderWithdrawal], None],
-        done: StrOrPromise,
+        move: Callable[[OrderWithdrawal], StrOrPromise],
     ) -> HttpResponse:
         withdrawal = self.get_object(request, object_id) if object_id else None
         if withdrawal is None:
             raise Http404
         try:
-            move(withdrawal)
+            done = move(withdrawal)
         except WithdrawalStatusError as error:
             messages.error(request, str(error))
         else:

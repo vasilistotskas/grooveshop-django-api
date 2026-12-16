@@ -19,7 +19,10 @@ from rest_framework import status
 from order.admin.withdrawal import OrderWithdrawalAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
-from order.enum.withdrawal import OrderWithdrawalStatus
+from order.enum.withdrawal import (
+    OrderWithdrawalRefundedBy,
+    OrderWithdrawalStatus,
+)
 from order.factories import PaymentTransactionFactory
 from order.models import Order, OrderWithdrawal, PaymentTransaction
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
@@ -98,6 +101,43 @@ class TestActions:
         assert LogEntry.objects.filter(
             user=staff, object_id=str(statement.pk)
         ).exists()
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            'Withdrawal accepted. No money was refunded: use "Refund this statement".'
+        ]
+
+    def test_accept_closes_statement_when_lines_already_refunded_in_full(
+        self, client, staff, statement
+    ):
+        order = statement.order
+        item = statement.items.get().order_item
+        PaymentTransactionFactory(
+            order=order,
+            kind=PaymentTransactionKind.COD_COLLECTION,
+            provider="acs_cod",
+            provider_reference=f"VOUCHER-PRE-{order.pk}",
+            amount=order.amount_due,
+        )
+        RefundService.refund_order(
+            order,
+            lines=[(item, item.quantity)],
+            repayment_reference="bank-pre-accept",
+        )
+
+        response = _act(client, statement, "accept_withdrawal")
+
+        assert response["HX-Redirect"] == _url(statement, "change")
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+        assert statement.refunded_by == OrderWithdrawalRefundedBy.REFUNDS
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            (
+                "Withdrawal accepted and marked as refunded: its items were "
+                "already refunded in full."
+            )
+        ]
+        log = LogEntry.objects.filter(
+            user=staff, object_id=str(statement.pk)
+        ).latest("pk")
+        assert "already refunded in full" in log.change_message
 
     def test_reject_keeps_the_note_and_frees_the_units(self, client, statement):
         assert _open_units(statement) == 0

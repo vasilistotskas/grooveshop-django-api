@@ -393,8 +393,14 @@ class WithdrawalService:
                 )
 
     @classmethod
-    def accept(cls, withdrawal: OrderWithdrawal) -> None:
+    @transaction.atomic
+    def accept(cls, withdrawal: OrderWithdrawal) -> bool:
+        """Accept the statement. If settled refunds have already paid back
+        every line on it in full (or every line is worth nothing), close it
+        as REFUNDED in the same transaction (:meth:`settle_if_refunded`).
+        Returns whether the statement closed as REFUNDED."""
         cls._move(withdrawal, OrderWithdrawalStatus.ACCEPTED)
+        return cls.settle_if_refunded(withdrawal)
 
     @classmethod
     def reject(cls, withdrawal: OrderWithdrawal, note: str) -> None:

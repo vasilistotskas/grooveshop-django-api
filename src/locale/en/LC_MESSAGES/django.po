@@ -18572,6 +18572,9 @@ msgstr "Withdrawal"
 msgid "Withdrawal %(id)s of order %(order)s"
 msgstr "Withdrawal %(id)s of order %(order)s"
 
+msgid "Withdrawal accepted and marked as refunded: its items were already refunded in full."
+msgstr "Withdrawal accepted and marked as refunded: its items were already refunded in full."
+
 msgid "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
 msgstr "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
 

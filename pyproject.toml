@@ -310,6 +310,11 @@ constraint-dependencies = [
     # installed on CPython, but locked, and scanned).
     "brotli>=1.2.1",
     "brotlicffi>=1.2.1.0",
+    # 3.14.0 stops a cancelled ``sync_to_async`` call from copying back the
+    # context of a thread still running (django/asgiref#621). Before it, a
+    # request whose client hung up could fail to give its database connection
+    # back to the pool. Transitive via django, channels and channels-redis.
+    "asgiref>=3.14.0",
 ]
 
 # ─────────────────────────────────────────────────────────

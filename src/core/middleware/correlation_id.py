@@ -42,7 +42,10 @@ class CorrelationIdMiddleware:
         if incoming:
             # Stripped last: a header value may not end in a space.
             incoming = re.sub(r"[\x00-\x1f\x7f]", "", incoming)[:64].strip()
-        correlation_id = incoming or uuid.uuid4().hex
+        # ``_UNSET`` reads as "no id" everywhere else, so no request keeps it.
+        if not incoming or incoming == _UNSET:
+            incoming = uuid.uuid4().hex
+        correlation_id = incoming
         request.correlation_id = correlation_id
         token = set_correlation_id(correlation_id)
         try:

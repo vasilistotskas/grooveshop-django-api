@@ -65,6 +65,13 @@ class CorrelationIdSanitisationTestCase(TestCase):
         stored, _ = self._call("  ")
         self.assertEqual(len(stored), 32)
 
+    def test_the_marker_for_no_id_is_replaced(self):
+        for sent in ("-", " - "):
+            with self.subTest(sent=sent):
+                stored, echoed = self._call(sent)
+                self.assertEqual(len(stored), 32)
+                self.assertEqual(echoed, stored)
+
     def test_control_chars_stripped_before_truncation(self):
         # 100 chars of "a\n" pairs → after stripping \n = 50 a's, all < 64
         polluted = "a\n" * 50

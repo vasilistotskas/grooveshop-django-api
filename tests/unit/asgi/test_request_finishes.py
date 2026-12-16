@@ -46,6 +46,9 @@ class _Client:
     def before_the_view(self) -> None:
         """Runs in the middleware, on the request's thread."""
 
+    def in_the_view(self) -> None:
+        """Runs in the view, once it has used the database."""
+
 
 class _ClientThatLeaves(_Client):
     """Leaves between the middleware calling the view and its start."""
@@ -71,6 +74,17 @@ class _ClientThatLeaves(_Client):
         self.calling_the_view.set()
 
 
+class _ClientOfACancelledRequest(_Client):
+    def __init__(self) -> None:
+        super().__init__()
+        self.view_runs = asyncio.Event()
+        self.view_may_end = threading.Event()
+
+    def in_the_view(self) -> None:
+        self.loop.call_soon_threadsafe(self.view_runs.set)
+        assert self.view_may_end.wait(10)
+
+
 class _ClientThatCannotBeAnswered(_Client):
     async def send(self, message) -> None:
         raise OSError("the answer was not sent")
@@ -87,7 +101,9 @@ def _sync_middleware(get_response):
 def _view(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
-    request.scope["client_under_test"].view_connection = connections["default"]
+    client = request.scope["client_under_test"]
+    client.view_connection = connections["default"]
+    client.in_the_view()
     return HttpResponse()
 
 
@@ -120,6 +136,23 @@ class RequestFinishesTestCase(TransactionTestCase):
         async def run():
             client = _ClientThatLeaves()
             await _request(client)
+            return client.view_connection
+
+        view_connection = asyncio.run(run())
+
+        assert view_connection is not None
+        assert view_connection.connection is None
+
+    def test_when_the_request_is_cancelled(self):
+        async def run():
+            client = _ClientOfACancelledRequest()
+            request = asyncio.create_task(_request(client))
+            await client.view_runs.wait()
+            request.cancel()
+            # The view ends only after the cancellation has been handled.
+            client.loop.call_soon(client.view_may_end.set)
+            with pytest.raises(asyncio.CancelledError):
+                await request
             return client.view_connection
 
         view_connection = asyncio.run(run())

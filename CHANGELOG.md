@@ -3,6 +3,120 @@
 
 
 
+## v3.307.6 (2026-12-16)
+
+### Bug fixes
+
+* fix(order): a refund that leaves the count moves no other refund's units (#1111) ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+* fix(order): a refund that leaves the count moves no other refund's units
+
+The units a refund paid for were worked out by walking the value a line
+holds, so a refund declined or reversed moved the units of those after it
+wherever the units of a line differ by a cent (three units worth 10.01 are
+3.34, 3.33 and 3.34). A withdrawal statement whose refund had settled could
+show a unit to refund again.
+
+Each request already stores the units it asked for on every row it writes
+(CreditAllocation.quantity). paid_units reads them once per request and
+keeps them while the request holds their value; it replaces linked_units
+and covered_units.
+
+Contract steps of #1071: the refunded_before column is dropped, and a check
+ties OrderWithdrawal.refunded_by to its status. ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+* fix(order): a refund by lines records what it claimed of each line
+
+The units of a request were still read off the value it holds, against the
+least its units can be worth, with what was left over moved to the newest
+request that was short. So a statement whose refund had lost a share could
+read as paid with another refund's money, a refund could lose its unit when a
+dearer one before it was declined, and a last cent could stay unpaid and
+unoffered.
+
+Every row of a request now also stores what the request claimed of the line
+(line_claimed) and what earlier requests had left over towards its units
+(line_carried). A request that holds all it claimed has paid for the units it
+asked for, whatever became of the others; one that lost a part keeps the whole
+units the rest pays. 0133 fills the rows already there.
+
+A refund is planned from one read of the allocations: a share declined
+between two reads, which needs no order lock, priced two units as one. ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+* fix(order): a statement closes only on refund money nothing else leans on
+
+Found by a second review of the unit counts and by refunding at random:
+
+- What refunds for two statements have left over can pay a whole unit
+  together. It belonged to neither, so each could be paid that unit again.
+  It now goes to the first that is short of a unit it asked for.
+- Refunds that each lost a part of a cent could add up to every unit of a
+  line with cents still to come, which nothing could then refund. Such a
+  line always has a unit left.
+- A statement was marked refunded on the settled refunds alone, counting
+  money that a refund in flight was leaning on, and was short once that one
+  settled. Its units must be paid with the refunds in flight counted too, or
+  the settled ones must have paid the whole line.
+- A decline can be the last thing a statement waited for, and nothing looked
+  again. refund_attempt_declined now has statements checked as
+  refund_attempt_settled does. ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+* fix(order): a refund's left-over is never counted as a statement's unit
+
+What several refunds of a line have left over can pay a whole unit. Working
+out whose unit that is on every read let the next declined share move it,
+after a statement was closed on it, and could pay a unit twice.
+
+It now counts for the line and for no statement, and no statement is
+offered that money again: staff close the statement it would complete.
+While a refund of the line is in flight, a statement closes only on what
+settled requests paid from their own money. paid_units gives both counts
+from one read, so the settled-only view is gone, and recheck_statements
+closes and reopens the order's statements in one place. ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+* fix(order): a left-over is held back once per line, and a failed refund is booked whatever its statements
+
+Units paid by left-overs were held back from every statement of the line, so one that had been paid nothing was not offered its refund. They are held back from the oldest statement short of a unit only. The webhook of a refund that failed compares the statements after its commit, as the receiver does: one that cannot be valued rolled the booking back. ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+* fix(order): units paid by left-overs are not open to withdraw
+
+A unit paid by what several refunds of a line had left over, beyond what
+the statements still short of one hold back, was still offered to the
+customer for a withdrawal statement no refund would be due on. ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+* fix(order): a refund's left-over stays with the statement it was made for
+
+The money several refunds of a line left over was one pool, held back from
+the oldest statement still short of a unit, whoever's refunds had left it.
+When that statement was rejected or marked refunded, the one the money
+belonged to had been refunded a unit too many. Each left-over now belongs to
+the statement its refund was made for, or to none, and is held back from
+that one only; for none, it is a unit no longer open to withdraw.
+
+The recheck of the statements after a commit runs in the store's schema: a
+webhook for the platform's host commits after it has left it. ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+* fix(order): each withdrawal statement's units come from its own refunds alone
+
+What refunds that lost a share had left over was lent across the withdrawal
+statements of a line and worked out to be one statement's unit or another's.
+Every rule for whose it was let a later decline pay one a unit too many or
+leave another a unit short. It now stays with the statement it was paid for,
+or with the refunds made for none: only a refund for the same statement
+leans on it, and several left-overs of one statement pay for its unit
+together. A refund is priced for what it is made for, in the dialog's quote
+too, and the last units of a line take what the line has left.
+
+A line paid back in full has no unit left to withdraw. ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+### Documentation
+
+* docs(order): the pool's retry text states the delay between attempts only ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
+### Testing
+
+* test(order): a refund leaning on a left-over can leave one itself ([`d7d7e47`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d7d7e472e8f09e15cf4e0e07146b9fab4f4412f4))
+
 ## v3.307.5 (2026-12-15)
 
 ### Bug fixes

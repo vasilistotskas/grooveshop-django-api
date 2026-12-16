@@ -9805,6 +9805,9 @@ msgstr "No discounts applied"
 msgid "No email matches."
 msgstr "No email matches."
 
+msgid "No gift card credit or loyalty points were left to return for this order."
+msgstr "No gift card credit or loyalty points were left to return for this order."
+
 msgid "No icon"
 msgstr "No icon"
 
@@ -18568,6 +18571,9 @@ msgstr "Withdrawal"
 #, python-format
 msgid "Withdrawal %(id)s of order %(order)s"
 msgstr "Withdrawal %(id)s of order %(order)s"
+
+msgid "Withdrawal accepted and marked as refunded: its items were already refunded in full."
+msgstr "Withdrawal accepted and marked as refunded: its items were already refunded in full."
 
 msgid "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
 msgstr "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."

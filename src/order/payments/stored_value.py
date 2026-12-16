@@ -60,6 +60,13 @@ class StoredValue(NamedTuple):
             self.points_value * self.points_left / self.points_spent
         ).quantize(Decimal("0.01"))
 
+    def points_worth(self, points: int) -> Decimal:
+        """What the next *points* to go back are worth: what they take off
+        :attr:`points_value_left`, so that every refund's share adds up to
+        the order's loyalty discount to the cent."""
+        after = self._replace(points_restored=self.points_restored + points)
+        return self.points_value_left - after.points_value_left
+
     @property
     def left(self) -> Decimal:
         """The value that has not gone back."""
@@ -133,9 +140,11 @@ class StoredValues:
 
         In proportion to what each has not yet got back, so both are used
         up together and the last refund returns exactly what is left (no
-        cent or point is lost to rounding). The one rule, read when a refund
-        is claimed (the gift-card part is what owes a credit document) and
-        again when it is executed."""
+        cent or point is lost to rounding). The two are never worth less than
+        *amount*: what whole points fall short of goes onto the gift cards,
+        and one more point is returned only where the cards have no room for
+        it. The one rule, read when a refund is claimed (the gift-card part
+        is what owes a credit document) and again when it is executed."""
         left = stored.left
         amount = min(amount, left)
         if amount >= left:
@@ -143,15 +152,20 @@ class StoredValues:
         gift_card = (amount * stored.gift_card_left / left).quantize(
             Decimal("0.01"), rounding="ROUND_DOWN"
         )
-        points = (
+        if not stored.points_value_left:
+            return min(amount, stored.gift_card_left), 0
+        points = min(
             int(
-                stored.points_left
-                * (amount - gift_card)
-                / stored.points_value_left
-            )
-            if stored.points_value_left
-            else 0
+                stored.points_spent * (amount - gift_card) / stored.points_value
+            ),
+            stored.points_left,
         )
+        gift_card = min(
+            max(amount - stored.points_worth(points), ZERO),
+            stored.gift_card_left,
+        )
+        while gift_card + stored.points_worth(points) < amount:
+            points += 1
         return gift_card, points
 
     @staticmethod
@@ -169,21 +183,28 @@ class StoredValues:
         """What *attempt* actually put back onto gift cards and points, read
         from the rows that name it. Not the amount it claimed: a cancel or a
         racing refund may have returned part of it first, and the ledgers
-        only credit what is still owed."""
+        only credit what is still owed. Its points are worth what they were
+        when they went back, after the ones restored before them
+        (:meth:`StoredValue.points_worth`), as the split that chose them
+        counted."""
 
-        gift_card = StoredValues.stored_gift_card_returned_by(attempt)
-        points = PointsTransaction.objects.filter(
-            refund_attempt=attempt
-        ).aggregate(total=Coalesce(Sum("points"), 0))["total"]
-        stored = StoredValues.stored_value(order)
-        points_value = (
-            (stored.points_value * points / stored.points_spent).quantize(
-                Decimal("0.01")
+        value = StoredValues.stored_gift_card_returned_by(attempt)
+        restored = PointsTransaction.objects.filter(refund_attempt=attempt)
+        first = restored.order_by("pk").first()
+        if first is not None:
+            before = PointsTransaction.objects.filter(
+                reference_order=order,
+                transaction_type=TransactionType.ADJUST,
+                points__gt=0,
+                pk__lt=first.pk,
+            ).aggregate(total=Coalesce(Sum("points"), 0))["total"]
+            points = restored.aggregate(total=Sum("points"))["total"]
+            value += (
+                StoredValues.stored_value(order)
+                ._replace(points_restored=before)
+                .points_worth(points)
             )
-            if points and stored.points_spent
-            else ZERO
-        )
-        return Money(gift_card + points_value, attempt.amount.currency)
+        return Money(value, attempt.amount.currency)
 
     @staticmethod
     def stored_returned_at(attempt: RefundAttempt) -> datetime | None:

@@ -31,7 +31,10 @@ from order.factories.order import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments.provider import alpha_currency
-from order.payments.viva_settlement import handle_payment_created
+from order.payments.viva_settlement import (
+    OUTCOME_NOT_RECORDED,
+    handle_payment_created,
+)
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -88,12 +91,22 @@ class TestSkipsAreReportedAsSkips:
     def test_a_non_completed_transaction_reports_a_skip(self):
         order = _order()
 
+        with _verified(PaymentStatus.FAILED, "50.00"):
+            outcome = handle_payment_created(
+                order, {"StatusId": "F"}, "txn-failed", cart=locked_cart(order)
+            )
+
+        assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
+
+    def test_a_pending_transaction_is_not_recorded(self):
+        order = _order()
+
         with _verified(PaymentStatus.PENDING, "50.00"):
             outcome = handle_payment_created(
                 order, {"StatusId": "F"}, "txn-pending", cart=locked_cart(order)
             )
 
-        assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
+        assert outcome == OUTCOME_NOT_RECORDED
 
     def test_an_unparseable_amount_does_not_escape(self):
         """``Decimal('abc')`` raises decimal.InvalidOperation, which is an

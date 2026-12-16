@@ -31,7 +31,10 @@ from django_stubs_ext import StrOrPromise
 from django_tenants import utils as tenant_utils
 
 from core.utils.email import is_same_mailbox
-from order.checkout.discounts import discounted_line_gross
+from order.checkout.discounts import (
+    DiscountSnapshotMismatch,
+    discounted_line_gross,
+)
 from order.enum.status import OrderStatus, PaymentStatus
 from order.enum.withdrawal import (
     OrderWithdrawalRefundedBy,
@@ -48,6 +51,7 @@ from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.refunds.refund_lines import (
     NO_UNITS,
     paid_units,
+    statement_refund_room,
 )
 from order.tasks.withdrawal import (
     send_withdrawal_alert_email,
@@ -393,8 +397,28 @@ class WithdrawalService:
                 )
 
     @classmethod
-    def accept(cls, withdrawal: OrderWithdrawal) -> None:
+    @transaction.atomic
+    def accept(cls, withdrawal: OrderWithdrawal) -> bool:
+        """Accept the statement. If settled refunds have already paid back
+        every line on it in full, close it as REFUNDED in the same
+        transaction (:meth:`settle_if_refunded`). One with units left to
+        refund stays ACCEPTED even when they are worth nothing (a free
+        gift): "Refund this statement" is where staff record them as back.
+        An order whose lines cannot be valued (``DiscountSnapshotMismatch``)
+        leaves it ACCEPTED: staff can still accept it and mark it refunded.
+        Returns whether the statement closed as REFUNDED."""
         cls._move(withdrawal, OrderWithdrawalStatus.ACCEPTED)
+        try:
+            room = statement_refund_room(withdrawal.order, withdrawal)
+            return not any(room.values()) and cls.settle_if_refunded(withdrawal)
+        except DiscountSnapshotMismatch as error:
+            logger.warning(
+                "Withdrawal %s accepted without comparing it with the "
+                "order's refunds: %s",
+                withdrawal.pk,
+                error,
+            )
+            return False
 
     @classmethod
     def reject(cls, withdrawal: OrderWithdrawal, note: str) -> None:

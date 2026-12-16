@@ -539,7 +539,8 @@ class TestARefundKeepsItsUnits:
     def test_a_refund_declined_has_the_statements_looked_at(self, answer):
         """A share that is a cent of rounding can be the last answer a
         statement waits for, so a decline has the order's statements compared
-        too. Here one accepted after its line had been paid back."""
+        too. Here one left ACCEPTED although its line had been paid back, as
+        the releases before django#1115 left it."""
         order = stripe_withdrawal_order(1, 1)
         paid, other = order.items.order_by("pk")
         statement = WithdrawalService.submit(
@@ -549,7 +550,9 @@ class TestARefundKeepsItsUnits:
             lines=[(paid.pk, 1)],
         )
         _refund(order, paid, 1)
-        WithdrawalService.accept(statement)
+        OrderWithdrawal.objects.filter(pk=statement.pk).update(
+            status=OrderWithdrawalStatus.ACCEPTED
+        )
         assert not _refunded(statement)
 
         if answer == "declined":

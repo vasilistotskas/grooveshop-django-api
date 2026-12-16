@@ -1315,7 +1315,7 @@ class RefundService:
     @classmethod
     def _return_stored_value(
         cls, order: Order, attempt: RefundAttempt, reason: str
-    ) -> _StoredReturned:
+    ) -> _StoredReturned | _ShareDeclined:
         """Step 3 of :meth:`refund_order` for the share that goes back onto
         gift cards and points: no provider is asked, so it is one
         transaction under the order lock.
@@ -1323,7 +1323,8 @@ class RefundService:
         The amount is split between the cards and the points in proportion
         to what each has not yet got back, so both are used up together and
         the last refund returns exactly what is left (no cent or point is
-        lost to rounding). Gift cards are credited first, then the points,
+        lost to rounding). A share that finds nothing left to return is
+        declined and noted in the order's history. Gift cards are credited first, then the points,
         both read under their own locks, so a cancel racing this refund
         cannot return the same value twice; what is owed is what the
         ledgers say, not the amount claimed.
@@ -1354,6 +1355,22 @@ class RefundService:
             points = LoyaltyService.restore_spent_points(
                 order, points_part, refund_attempt=settled
             )
+            if gift_card <= 0 and points <= 0:
+                settled.status = RefundAttemptStatus.DECLINED
+                settled.save(update_fields=["status"])
+                credit_allocation.drop(refund_attempt=settled)
+                response = {
+                    "error": str(
+                        _(
+                            "No gift card credit or loyalty points were "
+                            "left to return for this order."
+                        )
+                    ),
+                }
+                cls._note_refund_declined(
+                    order, "gift cards and points", response
+                )
+                return _ShareDeclined(attempt.pk, response)
             settled.status = RefundAttemptStatus.SETTLED
             settled.save(update_fields=["status"])
             refund_attempt_settled.send(sender=RefundAttempt, attempt=settled)

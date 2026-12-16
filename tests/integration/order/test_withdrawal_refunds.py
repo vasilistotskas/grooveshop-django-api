@@ -687,3 +687,65 @@ class TestRecordingARestock:
             WithdrawalService.record_restock(
                 order, withdrawal.pk, {lines[0].pk: 1}
             )
+
+
+class TestAcceptSettlesWhenAlreadyRefunded:
+    """django#1115: accepting a statement whose lines were already refunded
+    in full closes it as REFUNDED right away, while partial or pending
+    refunds leave it ACCEPTED."""
+
+    def test_accept_closes_statement_when_line_refunded_in_full(self):
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        statement = _submit(order, (item, 1))
+        with FakeStripeRefunds(id_prefix="re_full"):
+            result = RefundService.refund_order(order, lines=[(item, 2)])
+        assert result.complete
+
+        settled = WithdrawalService.accept(statement)
+
+        assert settled is True
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+        assert statement.refunded_by == OrderWithdrawalRefundedBy.REFUNDS
+
+    def test_accept_stays_open_when_line_only_partly_refunded(self):
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        statement = _submit(order, (item, 1))
+        with FakeStripeRefunds(id_prefix="re_part"):
+            result = RefundService.refund_order(order, lines=[(item, 1)])
+        assert result.complete
+
+        settled = WithdrawalService.accept(statement)
+
+        assert settled is False
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+        assert statement.refunded_by == ""
+
+    def test_accept_of_a_free_gift_leaves_it_to_be_recorded_as_back(self):
+        order = stripe_withdrawal_order(1, 1)
+        gift = order.items.order_by("pk").last()
+        type(gift).objects.filter(pk=gift.pk).update(price=Money("0.00", "EUR"))
+        statement = _submit(order, (gift, 1))
+
+        settled = WithdrawalService.accept(statement)
+
+        assert settled is False
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+        assert statement_refund_room(order, statement) == {gift.pk: 1}
+
+    def test_accept_stays_open_when_full_line_refund_is_still_pending(self):
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        statement = _submit(order, (item, 1))
+        pending_refund(order, item, 2)
+
+        settled = WithdrawalService.accept(statement)
+
+        assert settled is False
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+        assert statement.refunded_by == ""

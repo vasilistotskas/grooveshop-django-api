@@ -222,6 +222,69 @@ class TestVivaPurchaseWebhookBranch:
         purchase.refresh_from_db()
         assert purchase.status == GiftCardPurchaseStatus.PENDING
 
+    @pytest.mark.parametrize(
+        ("first_status_id", "first_answer"),
+        # Finished in the event but not yet at Viva: not acknowledged, so
+        # Viva sends it again. Nothing else settles a purchase.
+        [("A", 200), ("F", 503)],
+    )
+    def test_unfinished_1796_does_not_burn_idempotency(
+        self, enable_gift_cards, first_status_id, first_answer
+    ):
+        purchase = GiftCardPurchaseFactory(
+            amount=Money(Decimal(40), "EUR"),
+            provider_code="viva_wallet",
+        )
+        purchase.payment_id = "4234567890123456"
+        purchase.save(update_fields=["payment_id"])
+        txn_id = f"txn-{purchase.pk}-1796"
+
+        with patch(
+            "order.payments.viva_settlement.verify_transaction",
+            return_value=(
+                PaymentStatus.PENDING,
+                {
+                    "amount": "40.00",
+                    "currency": "EUR",
+                    "order_code": purchase.payment_id,
+                },
+            ),
+        ):
+            first = self._event(purchase, 1796, status_id=first_status_id)
+
+        assert first.status_code == first_answer
+        purchase.refresh_from_db()
+        assert purchase.status == GiftCardPurchaseStatus.PENDING
+        assert not VivaWebhookEvent.objects.filter(
+            transaction_id=txn_id, event_type_id=1796
+        ).exists()
+
+        with patch(
+            "order.payments.viva_settlement.verify_transaction",
+            return_value=(
+                PaymentStatus.COMPLETED,
+                {
+                    "amount": "40.00",
+                    "currency": "EUR",
+                    "order_code": purchase.payment_id,
+                },
+            ),
+        ):
+            second = self._event(purchase, 1796, status_id="F")
+            third = self._event(purchase, 1796, status_id="F")
+
+        assert second.status_code == 200
+        assert third.status_code == 200
+        purchase.refresh_from_db()
+        assert purchase.status == GiftCardPurchaseStatus.PAID
+        assert purchase.gift_cards.count() == 1
+        assert (
+            VivaWebhookEvent.objects.get(
+                transaction_id=txn_id, event_type_id=1796
+            ).outcome
+            == VivaWebhookEvent.OUTCOME_PROCESSED
+        )
+
     def _paid_purchase(self, payment_id):
         """A PAID purchase with one issued, untouched card.
 

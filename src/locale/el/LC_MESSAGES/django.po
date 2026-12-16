@@ -9813,6 +9813,9 @@ msgstr "Δεν εφαρμόστηκαν εκπτώσεις"
 msgid "No email matches."
 msgstr "Κανένα email δεν ταιριάζει."
 
+msgid "No gift card credit or loyalty points were left to return for this order."
+msgstr "Δεν απέμεινε υπόλοιπο δωροκάρτας ή πόντοι Loyalty προς επιστροφή για αυτή την παραγγελία."
+
 msgid "No icon"
 msgstr "Χωρίς εικονίδιο"
 
@@ -18571,6 +18574,9 @@ msgstr "Υπαναχώρηση"
 #, python-format
 msgid "Withdrawal %(id)s of order %(order)s"
 msgstr "Υπαναχώρηση %(id)s της παραγγελίας %(order)s"
+
+msgid "Withdrawal accepted and marked as refunded: its items were already refunded in full."
+msgstr "Η υπαναχώρηση έγινε δεκτή και σημειώθηκε ως «Επιστράφηκαν τα χρήματα»: για τα είδη της έχει ήδη γίνει πλήρης επιστροφή χρημάτων."
 
 msgid "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
 msgstr "Η υπαναχώρηση έγινε δεκτή. Δεν επιστράφηκαν χρήματα: χρησιμοποιήστε την «Επιστροφή χρημάτων για αυτή τη δήλωση»."

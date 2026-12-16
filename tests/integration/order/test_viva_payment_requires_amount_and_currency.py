@@ -15,7 +15,10 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG
 from order.models.viva_webhook_event import VivaWebhookEvent
-from order.payments.viva_settlement import handle_payment_created
+from order.payments.viva_settlement import (
+    OUTCOME_NOT_RECORDED,
+    handle_payment_created,
+)
 from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
 
@@ -125,8 +128,16 @@ def test_a_missing_amount_flag_names_the_currency_and_the_order_total(order):
     [{"amount": None}, {"currency": None}],
     ids=["amount", "currency"],
 )
-def test_a_transaction_not_completed_is_skipped_without_a_flag(
-    order, overrides
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (PaymentStatus.FAILED, VivaWebhookEvent.OUTCOME_SKIPPED),
+        (PaymentStatus.PENDING, OUTCOME_NOT_RECORDED),
+    ],
+    ids=["failed", "pending"],
+)
+def test_a_transaction_not_completed_is_not_flagged(
+    order, overrides, status, expected
 ):
     owed = order.calculate_order_total_amount()
     data = {
@@ -138,7 +149,7 @@ def test_a_transaction_not_completed_is_skipped_without_a_flag(
     with (
         patch(
             "order.payments.viva_settlement.verify_transaction",
-            return_value=(PaymentStatus.PENDING, data),
+            return_value=(status, data),
         ),
         patch("emails.send.send_email") as alert,
     ):
@@ -147,7 +158,7 @@ def test_a_transaction_not_completed_is_skipped_without_a_flag(
         )
 
     order.refresh_from_db()
-    assert outcome == VivaWebhookEvent.OUTCOME_SKIPPED
+    assert outcome == expected
     assert AMOUNT_MISMATCH_FLAG not in order.metadata
     assert "unbooked_payment_ids" not in order.metadata
     alert.assert_not_called()

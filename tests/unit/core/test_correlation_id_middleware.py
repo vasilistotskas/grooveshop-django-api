@@ -1,5 +1,8 @@
 """C17 — CorrelationIdMiddleware must sanitise control characters."""
 
+import uuid
+from unittest import mock
+
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase
 
@@ -61,16 +64,16 @@ class CorrelationIdSanitisationTestCase(TestCase):
         self.assertEqual(stored, "a" * 63)
         self.assertEqual(echoed, "a" * 63)
 
-    def test_an_id_of_spaces_is_replaced(self):
-        stored, _ = self._call("  ")
-        self.assertEqual(len(stored), 32)
-
-    def test_the_marker_for_no_id_is_replaced(self):
-        for sent in ("-", " - "):
-            with self.subTest(sent=sent):
+    def test_an_empty_id_or_the_marker_for_none_is_replaced(self):
+        minted = uuid.UUID(int=7)
+        for sent in ("  ", "-", " - "):
+            with (
+                self.subTest(sent=sent),
+                mock.patch.object(uuid, "uuid4", return_value=minted),
+            ):
                 stored, echoed = self._call(sent)
-                self.assertEqual(len(stored), 32)
-                self.assertEqual(echoed, stored)
+                self.assertEqual(stored, minted.hex)
+                self.assertEqual(echoed, minted.hex)
 
     def test_control_chars_stripped_before_truncation(self):
         # 100 chars of "a\n" pairs → after stripping \n = 50 a's, all < 64

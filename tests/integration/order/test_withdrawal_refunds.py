@@ -724,6 +724,19 @@ class TestAcceptSettlesWhenAlreadyRefunded:
         assert statement.status == OrderWithdrawalStatus.ACCEPTED
         assert statement.refunded_by == ""
 
+    def test_accept_of_a_free_gift_leaves_it_to_be_recorded_as_back(self):
+        order = stripe_withdrawal_order(1, 1)
+        gift = order.items.order_by("pk").last()
+        type(gift).objects.filter(pk=gift.pk).update(price=Money("0.00", "EUR"))
+        statement = _submit(order, (gift, 1))
+
+        settled = WithdrawalService.accept(statement)
+
+        assert settled is False
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+        assert statement_refund_room(order, statement) == {gift.pk: 1}
+
     def test_accept_stays_open_when_full_line_refund_is_still_pending(self):
         order = stripe_withdrawal_order(2)
         item = order.items.get()

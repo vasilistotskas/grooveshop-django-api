@@ -18575,8 +18575,8 @@ msgstr "Υπαναχώρηση"
 msgid "Withdrawal %(id)s of order %(order)s"
 msgstr "Υπαναχώρηση %(id)s της παραγγελίας %(order)s"
 
-msgid "Withdrawal accepted and marked as refunded: nothing is left to pay back for its items."
-msgstr "Η υπαναχώρηση έγινε δεκτή και σημειώθηκε ως «Επιστράφηκαν τα χρήματα»: δεν μένει ποσό προς επιστροφή για τα είδη της."
+msgid "Withdrawal accepted and marked as refunded: its items were already refunded in full."
+msgstr "Η υπαναχώρηση έγινε δεκτή και σημειώθηκε ως «Επιστράφηκαν τα χρήματα»: για τα είδη της έχει ήδη γίνει πλήρης επιστροφή χρημάτων."
 
 msgid "Withdrawal accepted. No money was refunded: use \"Refund this statement\"."
 msgstr "Η υπαναχώρηση έγινε δεκτή. Δεν επιστράφηκαν χρήματα: χρησιμοποιήστε την «Επιστροφή χρημάτων για αυτή τη δήλωση»."

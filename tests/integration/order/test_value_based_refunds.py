@@ -606,6 +606,20 @@ class TestWhatIsReportedIsWhatWentBack:
         assert result.value_returned == _eur("5.00")
         assert _credited(order) == Decimal("25.00")
 
+    def test_a_point_is_worth_the_same_to_the_refund_and_its_record(self):
+        """70 points for 10.00: the second one is worth 0.15, not the 0.14
+        of a seventieth, because the first took 0.14 off what is left."""
+        order, _cards = _order(
+            card="0.00", gift="0.00", points_value="10.00", points=70
+        )
+
+        first = RefundService.refund_order(order, amount=_eur("0.01"))
+        second = RefundService.refund_order(order, amount=_eur("0.15"))
+
+        assert first.stored == _eur("0.14")
+        assert second.stored == _eur("0.15")
+        assert _restored(order) == 2
+
     def test_points_are_reported_at_what_they_were_worth(self):
         order, _cards = _order(
             card="0.00", gift="0.00", points_value="20.00", points=2000

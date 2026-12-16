@@ -66,10 +66,12 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                 group_name = user_group(schema_name, self.user.id)
 
                 logger.debug(f"Adding user to group: {group_name}")
+                # Kept before joining: a join that fails half way (the
+                # member is written, its expiry is not) is left again too.
+                self.group_name = group_name
                 await self.channel_layer.group_add(
                     group_name, self.channel_name
                 )
-                self.group_name = group_name
 
                 logger.debug("Accepting connection")
                 await self.accept()

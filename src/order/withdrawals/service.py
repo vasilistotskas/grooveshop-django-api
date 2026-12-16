@@ -51,6 +51,7 @@ from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.refunds.refund_lines import (
     NO_UNITS,
     paid_units,
+    statement_refund_room,
 )
 from order.tasks.withdrawal import (
     send_withdrawal_alert_email,
@@ -399,14 +400,17 @@ class WithdrawalService:
     @transaction.atomic
     def accept(cls, withdrawal: OrderWithdrawal) -> bool:
         """Accept the statement. If settled refunds have already paid back
-        every line on it in full (or every line is worth nothing), close it
-        as REFUNDED in the same transaction (:meth:`settle_if_refunded`).
+        every line on it in full, close it as REFUNDED in the same
+        transaction (:meth:`settle_if_refunded`). One with units left to
+        refund stays ACCEPTED even when they are worth nothing (a free
+        gift): "Refund this statement" is where staff record them as back.
         An order whose lines cannot be valued (``DiscountSnapshotMismatch``)
         leaves it ACCEPTED: staff can still accept it and mark it refunded.
         Returns whether the statement closed as REFUNDED."""
         cls._move(withdrawal, OrderWithdrawalStatus.ACCEPTED)
         try:
-            return cls.settle_if_refunded(withdrawal)
+            room = statement_refund_room(withdrawal.order, withdrawal)
+            return not any(room.values()) and cls.settle_if_refunded(withdrawal)
         except DiscountSnapshotMismatch as error:
             logger.warning(
                 "Withdrawal %s accepted without comparing it with the "

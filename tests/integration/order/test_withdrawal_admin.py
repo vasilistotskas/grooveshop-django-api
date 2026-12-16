@@ -131,21 +131,35 @@ class TestActions:
         assert statement.refunded_by == OrderWithdrawalRefundedBy.REFUNDS
         assert [str(m) for m in get_messages(response.wsgi_request)] == [
             (
-                "Withdrawal accepted and marked as refunded: nothing is left "
-                "to pay back for its items."
+                "Withdrawal accepted and marked as refunded: its items were "
+                "already refunded in full."
             )
         ]
         log = LogEntry.objects.filter(
             user=staff, object_id=str(statement.pk)
         ).latest("pk")
-        assert "nothing is left to pay back" in log.change_message
+        assert "already refunded in full" in log.change_message
 
     def test_accept_works_on_an_order_that_cannot_be_valued(
         self, client, statement
     ):
-        """Line discounts that do not add up to the order's: the accept
-        stands and nothing is closed."""
-        statement.order.items.update(discount_allocation=Money("1.00", "EUR"))
+        """Every unit is refunded, but the line discounts no longer add up
+        to the order's: the accept stands and nothing is closed."""
+        order = statement.order
+        item = statement.items.get().order_item
+        PaymentTransactionFactory(
+            order=order,
+            kind=PaymentTransactionKind.COD_COLLECTION,
+            provider="acs_cod",
+            provider_reference=f"VOUCHER-PRE-{order.pk}",
+            amount=order.amount_due,
+        )
+        RefundService.refund_order(
+            order,
+            lines=[(item, item.quantity)],
+            repayment_reference="bank-pre-accept",
+        )
+        order.items.update(discount_allocation=Money("1.00", "EUR"))
 
         response = _act(client, statement, "accept_withdrawal")
 

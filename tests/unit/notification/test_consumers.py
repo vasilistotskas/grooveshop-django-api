@@ -359,6 +359,8 @@ class TestHandshakeClientDisconnect(SimpleTestCase):
         mock_logger.exception.assert_called_once_with(
             "Unexpected error in connect"
         )
+        # The join may have been half done, so it is undone.
+        consumer.channel_layer.group_discard.assert_awaited_once()
         consumer.close.assert_awaited_once_with(code=4500)
 
     @patch("notification.consumers.logger")
@@ -367,7 +369,7 @@ class TestHandshakeClientDisconnect(SimpleTestCase):
     ):
         """Accepting fails with another error and the client is gone too, so
         the close raises: the group must have been left by then."""
-        for error, code in ((KeyError("user"), 4000), (OSError("boom"), 4500)):
+        for error, code in ((KeyError("x"), 4000), (OSError("boom"), 4500)):
             with self.subTest(code=code):
                 user = _user()
                 consumer = NotificationConsumer()

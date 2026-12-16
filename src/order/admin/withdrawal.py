@@ -180,8 +180,8 @@ class OrderWithdrawalAdmin(BaseModelAdmin):
         def accept(withdrawal: OrderWithdrawal) -> StrOrPromise:
             if WithdrawalService.accept(withdrawal):
                 return _(
-                    "Withdrawal accepted and marked as refunded: its items "
-                    "were already refunded in full."
+                    "Withdrawal accepted and marked as refunded: nothing is "
+                    "left to pay back for its items."
                 )
             return _(
                 "Withdrawal accepted. No money was refunded: use "

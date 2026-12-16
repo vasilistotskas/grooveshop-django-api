@@ -190,7 +190,7 @@ called from `RefundService._return_stored_value`; [§7.2](refunds.md)). When the
 order used gift cards and points, the excess is split between them in
 proportion to what each has not yet got back
 (`StoredValues.split_stored_value`): the cards get their share, not the whole
-excess. A card can be credited more than once for one order, never for more
+excess, plus what whole points fall short of. A card can be credited more than once for one order, never for more
 than it is still owed, which `credit_refund` reads under the card's row lock. A
 cancel returns the whole redemption
 (`giftcard.signals.handle_order_canceled_giftcard` →

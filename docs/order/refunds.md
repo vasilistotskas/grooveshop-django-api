@@ -75,9 +75,12 @@ one-credit-per-order constraint; the rows name the refund
 value are back** (`refund_status`), and PARTIALLY_REFUNDED before; an order
 paid entirely with gift cards and points is refunded the same way (the dialog
 is offered for it, `refund_open`). Rounding: the stored share is split to the
-cent (cards) and the point (points), rounded down, so the LAST refund must ask
-for what is left, the dialog's default; asking for the rounded figure can leave
-a cent. A cancel still returns the whole redemption (`order_canceled`), and a
+cent (cards) and the point (points) and is never worth less than what was asked
+for: what whole points fall short of goes onto the cards, and one more point is
+restored only where the cards have no room for it, so then up to one point's
+value more goes back. A stored share that finds nothing left to return (a cancel
+returned it first) is DECLINED, drops its credit allocation and leaves a note in
+the order's history. A cancel still returns the whole redemption (`order_canceled`), and a
 chargeback leaves the stored value where it is (owner decision). No refund
 email is sent for a share that moved no money (the email is per REFUND row);
 the order's history notes what went back and a REFUNDED order gets its

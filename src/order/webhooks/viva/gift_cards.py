@@ -133,11 +133,17 @@ def _process_gift_card_purchase_event(
                         if verified_status == PaymentStatus.PENDING:
                             logger.warning(
                                 "Viva gift-card txn %s still in progress "
-                                "(status=%s) — leaving event unrecorded",
+                                "(status=%s) — refusing to acknowledge so "
+                                "Viva redelivers",
                                 transaction_id,
                                 verified_status,
                             )
-                            outcome = viva_settlement.OUTCOME_NOT_RECORDED
+                            # Nothing else settles a purchase: no sweep or
+                            # return page reads Viva for it, so a 200 here
+                            # would lose the payment.
+                            return JsonResponse(
+                                {"status": "payment_in_progress"}, status=503
+                            )
                         else:
                             logger.warning(
                                 "Viva gift-card txn %s not completed "

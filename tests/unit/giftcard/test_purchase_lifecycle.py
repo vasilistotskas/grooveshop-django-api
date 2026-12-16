@@ -223,11 +223,13 @@ class TestVivaPurchaseWebhookBranch:
         assert purchase.status == GiftCardPurchaseStatus.PENDING
 
     @pytest.mark.parametrize(
-        ("first_status_id", "first_verified_status"),
-        [("A", PaymentStatus.PENDING), ("F", PaymentStatus.PENDING)],
+        ("first_status_id", "first_answer"),
+        # Finished in the event but not yet at Viva: not acknowledged, so
+        # Viva sends it again. Nothing else settles a purchase.
+        [("A", 200), ("F", 503)],
     )
     def test_unfinished_1796_does_not_burn_idempotency(
-        self, enable_gift_cards, first_status_id, first_verified_status
+        self, enable_gift_cards, first_status_id, first_answer
     ):
         purchase = GiftCardPurchaseFactory(
             amount=Money(Decimal(40), "EUR"),
@@ -240,7 +242,7 @@ class TestVivaPurchaseWebhookBranch:
         with patch(
             "order.payments.viva_settlement.verify_transaction",
             return_value=(
-                first_verified_status,
+                PaymentStatus.PENDING,
                 {
                     "amount": "40.00",
                     "currency": "EUR",
@@ -250,7 +252,7 @@ class TestVivaPurchaseWebhookBranch:
         ):
             first = self._event(purchase, 1796, status_id=first_status_id)
 
-        assert first.status_code == 200
+        assert first.status_code == first_answer
         purchase.refresh_from_db()
         assert purchase.status == GiftCardPurchaseStatus.PENDING
         assert not VivaWebhookEvent.objects.filter(

@@ -31,7 +31,10 @@ from django_stubs_ext import StrOrPromise
 from django_tenants import utils as tenant_utils
 
 from core.utils.email import is_same_mailbox
-from order.checkout.discounts import discounted_line_gross
+from order.checkout.discounts import (
+    DiscountSnapshotMismatch,
+    discounted_line_gross,
+)
 from order.enum.status import OrderStatus, PaymentStatus
 from order.enum.withdrawal import (
     OrderWithdrawalRefundedBy,
@@ -398,9 +401,20 @@ class WithdrawalService:
         """Accept the statement. If settled refunds have already paid back
         every line on it in full (or every line is worth nothing), close it
         as REFUNDED in the same transaction (:meth:`settle_if_refunded`).
+        An order whose lines cannot be valued (``DiscountSnapshotMismatch``)
+        leaves it ACCEPTED: staff can still accept it and mark it refunded.
         Returns whether the statement closed as REFUNDED."""
         cls._move(withdrawal, OrderWithdrawalStatus.ACCEPTED)
-        return cls.settle_if_refunded(withdrawal)
+        try:
+            return cls.settle_if_refunded(withdrawal)
+        except DiscountSnapshotMismatch as error:
+            logger.warning(
+                "Withdrawal %s accepted without comparing it with the "
+                "order's refunds: %s",
+                withdrawal.pk,
+                error,
+            )
+            return False
 
     @classmethod
     def reject(cls, withdrawal: OrderWithdrawal, note: str) -> None:

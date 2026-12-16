@@ -150,7 +150,11 @@ the date and time it was sent (art. 11a(4)): it is required, no store switch
 turns it off. The alert goes to the store's contact and owner addresses.
 
 Staff move a statement `submitted` to `accepted` or `rejected` (with a note),
-and `accepted` to `refunded` or `rejected`. A rejected statement gives its
+and `accepted` to `refunded` or `rejected`. Accepting one whose items have
+nothing left to pay back (its lines were already refunded in full, or are worth
+nothing) closes it as `refunded` in the same transaction
+(`settle_if_refunded`, below); an order whose lines cannot be valued
+(`DiscountSnapshotMismatch`) leaves it `accepted` with a warning in the log. A rejected statement gives its
 units back. Once the order's buyer data is erased a statement takes no
 note (`WithdrawalStatusError`, checked under the order lock the erasure holds),
 so a rejection cannot write the buyer's name back. No move emails the customer. Who moved it is in the admin's log

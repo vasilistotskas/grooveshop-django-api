@@ -14,6 +14,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.messages import get_messages
 from django.test import Client, RequestFactory
 from django.urls import reverse
+from djmoney.money import Money
 from rest_framework import status
 
 from order.admin.withdrawal import OrderWithdrawalAdmin
@@ -130,14 +131,27 @@ class TestActions:
         assert statement.refunded_by == OrderWithdrawalRefundedBy.REFUNDS
         assert [str(m) for m in get_messages(response.wsgi_request)] == [
             (
-                "Withdrawal accepted and marked as refunded: its items were "
-                "already refunded in full."
+                "Withdrawal accepted and marked as refunded: nothing is left "
+                "to pay back for its items."
             )
         ]
         log = LogEntry.objects.filter(
             user=staff, object_id=str(statement.pk)
         ).latest("pk")
-        assert "already refunded in full" in log.change_message
+        assert "nothing is left to pay back" in log.change_message
+
+    def test_accept_works_on_an_order_that_cannot_be_valued(
+        self, client, statement
+    ):
+        """Line discounts that do not add up to the order's: the accept
+        stands and nothing is closed."""
+        statement.order.items.update(discount_allocation=Money("1.00", "EUR"))
+
+        response = _act(client, statement, "accept_withdrawal")
+
+        assert response["HX-Redirect"] == _url(statement, "change")
+        assert statement.status == OrderWithdrawalStatus.ACCEPTED
+        assert statement.refunded_by == ""
 
     def test_reject_keeps_the_note_and_frees_the_units(self, client, statement):
         assert _open_units(statement) == 0

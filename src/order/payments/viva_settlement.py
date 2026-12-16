@@ -479,7 +479,9 @@ def apply_event(
     transaction as what *handle* changed, so an event that was applied is
     never applied again, whoever brings it (Viva's webhook, its
     redelivery, or :func:`settle_landed_payment`). Answers the outcome
-    recorded, or ``None`` when the event had been applied already.
+    recorded, ``None`` when the event had been applied already, or
+    :data:`OUTCOME_NOT_RECORDED` when *handle* left it to be applied later
+    (no row is written).
 
     A Transaction Payment Created event then confirms the order, applied
     or seen before: one paid but not yet confirmed is confirmed by the next

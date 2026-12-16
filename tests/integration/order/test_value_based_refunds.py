@@ -708,8 +708,8 @@ class TestHighValuePointsRoundingAndZeroReturn:
             stored_exact, Decimal("8.33")
         ) == (Decimal("0.00"), 833)
 
-        # Mixed gift card + high-value points: gift card floors, points ceil so
-        # total value returned >= requested amount.
+        # Gift card and high-value points: what whole points fall short of
+        # goes onto the card, so exactly the amount asked for goes back.
         stored_mixed = StoredValue(
             gift_card_total=Decimal("5.00"),
             gift_card_returned=Decimal("0.00"),
@@ -718,12 +718,24 @@ class TestHighValuePointsRoundingAndZeroReturn:
             points_value=Decimal("10.00"),
         )
         gc, pts = StoredValues.split_stored_value(stored_mixed, Decimal("8.33"))
-        assert gc == Decimal("2.77")
-        assert pts == 39
+        assert gc == Decimal("2.90")
+        assert pts == 38
         returned_val = gc + (Decimal("10.00") * pts / 70).quantize(
             Decimal("0.01")
         )
-        assert returned_val >= Decimal("8.33")
+        assert returned_val == Decimal("8.33")
+
+        # Points worth a euro each: no whole point over what was asked.
+        stored_euro = StoredValue(
+            gift_card_total=Decimal("10.00"),
+            gift_card_returned=Decimal("0.00"),
+            points_spent=10,
+            points_restored=0,
+            points_value=Decimal("10.00"),
+        )
+        assert StoredValues.split_stored_value(
+            stored_euro, Decimal("10.01")
+        ) == (Decimal("5.01"), 5)
 
     @pytest.mark.parametrize(("points", "expected_pts"), [(333, 278), (70, 59)])
     def test_withdrawal_refund_with_high_value_points_closes_statement(
@@ -795,4 +807,11 @@ class TestHighValuePointsRoundingAndZeroReturn:
         assert attempt.status == RefundAttemptStatus.DECLINED
         assert not CreditAllocation.objects.filter(
             refund_attempt=attempt
+        ).exists()
+        assert OrderHistory.objects.filter(
+            order=order,
+            change_type="NOTE",
+            new_value__note__startswith=(
+                "Refund via gift cards and points was not processed"
+            ),
         ).exists()

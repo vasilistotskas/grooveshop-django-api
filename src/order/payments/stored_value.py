@@ -4,10 +4,8 @@ has gone back.
 
 from __future__ import annotations
 
-import math
 from datetime import datetime
 from decimal import Decimal
-from fractions import Fraction
 from typing import NamedTuple
 
 from django.db.models import (
@@ -135,9 +133,11 @@ class StoredValues:
 
         In proportion to what each has not yet got back, so both are used
         up together and the last refund returns exactly what is left (no
-        cent or point is lost to rounding). The one rule, read when a refund
-        is claimed (the gift-card part is what owes a credit document) and
-        again when it is executed."""
+        cent or point is lost to rounding). The two are never worth less than
+        *amount*: what whole points fall short of goes onto the gift cards,
+        and one more point is returned only where the cards have no room for
+        it. The one rule, read when a refund is claimed (the gift-card part
+        is what owes a credit document) and again when it is executed."""
         left = stored.left
         amount = min(amount, left)
         if amount >= left:
@@ -145,18 +145,26 @@ class StoredValues:
         gift_card = (amount * stored.gift_card_left / left).quantize(
             Decimal("0.01"), rounding="ROUND_DOWN"
         )
-        points = (
-            min(
-                math.ceil(
-                    Fraction(stored.points_spent)
-                    * Fraction(amount - gift_card)
-                    / Fraction(stored.points_value)
-                ),
-                stored.points_left,
+        if not stored.points_value_left:
+            return min(amount, stored.gift_card_left), 0
+
+        def worth(points: int) -> Decimal:
+            after = stored._replace(
+                points_restored=stored.points_restored + points
             )
-            if stored.points_value_left and amount > gift_card
-            else 0
+            return stored.points_value_left - after.points_value_left
+
+        points = min(
+            int(
+                stored.points_spent * (amount - gift_card) / stored.points_value
+            ),
+            stored.points_left,
         )
+        gift_card = min(
+            max(amount - worth(points), ZERO), stored.gift_card_left
+        )
+        while gift_card + worth(points) < amount:
+            points += 1
         return gift_card, points
 
     @staticmethod

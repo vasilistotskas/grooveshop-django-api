@@ -360,3 +360,30 @@ class TestHandshakeClientDisconnect(SimpleTestCase):
             "Unexpected error in connect"
         )
         consumer.close.assert_awaited_once_with(code=4500)
+
+    @patch("notification.consumers.logger")
+    async def test_a_client_gone_while_an_error_closes_the_socket_leaves_group(
+        self, mock_logger
+    ):
+        """Accepting fails with another error and the client is gone too, so
+        the close raises: the group must have been left by then."""
+        for error, code in ((KeyError("user"), 4000), (OSError("boom"), 4500)):
+            with self.subTest(code=code):
+                user = _user()
+                consumer = NotificationConsumer()
+                consumer.scope = {"user": user}
+                consumer.channel_layer = MagicMock()
+                consumer.channel_layer.group_add = AsyncMock()
+                consumer.channel_layer.group_discard = AsyncMock()
+                consumer.channel_name = "test_channel"
+                consumer.accept = AsyncMock(side_effect=error)
+                consumer.close = AsyncMock(side_effect=ClientDisconnected())
+
+                with self.assertRaises(ClientDisconnected):
+                    await consumer.connect()
+
+                consumer.close.assert_awaited_once_with(code=code)
+                consumer.channel_layer.group_discard.assert_awaited_once_with(
+                    f"tenant_public_user_{user.id}", "test_channel"
+                )
+                self.assertIsNone(consumer.group_name)

@@ -32,7 +32,12 @@ Differences from the Stripe path that are easy to miss:
   (``src/order/models/viva_webhook_event.py``), unique on
   ``(transaction_id, event_type_id)`` and written last in the same
   transaction — not a metadata flag like Stripe's
-  ``webhook_processed_{event_id}``.
+  ``webhook_processed_{event_id}``. A 1796 whose payment has not finished
+  (the event's `StatusId` is not `F`, or Retrieve Transaction still reports
+  it in progress) writes no row (`OUTCOME_NOT_RECORDED`), so the finished
+  one is applied: by a later 1796, `viva_return` or the sweep. Nothing but the
+  webhook settles a gift card purchase, so when Viva's own answer is still in
+  progress its branch answers 503 and Viva redelivers.
 - **Inline status mutation**: ``order.status = OrderStatus.PROCESSING``
   + ``order.save(update_fields=[...])``, NOT
   ``OrderLifecycleService.update_order_status(...)``. The post-save signal

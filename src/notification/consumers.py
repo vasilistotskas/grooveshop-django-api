@@ -83,9 +83,11 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             raise
         except KeyError as e:
             logger.error(f"KeyError in connect: {e}")
+            await self._leave_group()
             await self.close(code=4000)
         except Exception:
             logger.exception("Unexpected error in connect")
+            await self._leave_group()
             await self.close(code=4500)
 
     async def _leave_group(self) -> None:

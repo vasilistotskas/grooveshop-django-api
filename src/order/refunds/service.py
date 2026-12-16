@@ -62,6 +62,7 @@ from order.refunds.refund_lines import plan_pieces, statement_refund_room
 from order.signals import (
     order_refunded,
     order_stored_value_returned,
+    refund_attempt_declined,
     refund_attempt_settled,
 )
 
@@ -459,18 +460,20 @@ class RefundService:
                 continue
             refunded += share.paid_back
             refund_ids.append(share.refund_id)
-        if isinstance(share, _ShareDeclined) and not resumed:
-            # What the earlier shares paid back is recorded and stays so;
-            # the later ones were never called, so they hold nothing back.
-            # Resumed shares were all sent before and may have refunded:
-            # they stay pending for the next retry or the reconciliation.
-            RefundAttempt.objects.filter(
-                pk__in=[a.pk for a in attempts],
-                status=RefundAttemptStatus.PENDING,
-                refund__isnull=True,
-            ).exclude(pk=share.attempt_pk).update(
-                status=RefundAttemptStatus.DECLINED
-            )
+        if isinstance(share, _ShareDeclined):
+            if not resumed:
+                # What the earlier shares paid back is recorded and stays so;
+                # the later ones were never called, so they hold nothing back.
+                # Resumed shares were all sent before and may have refunded:
+                # they stay pending for the next retry or the reconciliation.
+                RefundAttempt.objects.filter(
+                    pk__in=[a.pk for a in attempts],
+                    status=RefundAttemptStatus.PENDING,
+                    refund__isnull=True,
+                ).exclude(pk=share.attempt_pk).update(
+                    status=RefundAttemptStatus.DECLINED
+                )
+            refund_attempt_declined.send(sender=RefundAttempt, attempt=attempt)
 
         return RefundResult(
             refunded=refunded,
@@ -598,7 +601,7 @@ class RefundService:
             cls._check_statement(order, withdrawal, requested)
 
         # A refund by lines is always planned fresh from what its lines
-        # have had back (``held_values``): a share that was declined holds
+        # have had back (``plan_pieces``): a share that was declined holds
         # nothing, so a new request covers what is left at the current
         # charges. Only the retry of a named pending request resumes
         # attempts, and only a bare amount is matched against live ones.
@@ -623,7 +626,11 @@ class RefundService:
         pieces: list[credit_allocation.Piece] = []
         if by_lines:
             pieces = plan_pieces(
-                order, requested, include_shipping=include_shipping, lock=True
+                order,
+                requested,
+                include_shipping=include_shipping,
+                withdrawal=withdrawal,
+                lock=True,
             )
             amount = Money(
                 sum((piece.amount for piece in pieces), Decimal(0)),

@@ -9,16 +9,25 @@ cumulatively (the value of the first *k* units is the line's value x k / n,
 to the cent, the last unit taking what is left), so refunding a line in
 several steps adds up to exactly the line and never a cent more.
 
-**What a line has had back is measured in VALUE, never in units**, and is
-read from the credit allocations the lines' own claims stored
+**What a line has had back is its VALUE**, read from the credit allocations
+the lines' own claims stored
 (``order.accounting.credit_allocation``: rows with an ``item``, or of kind shipping).
 A source that holds room holds its lines too: a claim still PENDING (however
 old), a settled one; a declined one frees them (``CreditAllocation.holding``,
 no timer). A line split over two refund shares (two charges, or a card and a
 gift card) can have one share paid and the other not; the value its rows
-carry against its discounted gross is what is left, and the units still on
-offer are the ones that value has not covered. Shipping is measured the same
-way, per VAT rate.
+carry against its discounted gross is what is left. Shipping is measured the
+same way, per VAT rate.
+
+**Which units that value paid for is each request's own count**
+(:func:`paid_units`): all the units it asked for, for as long as it holds
+everything it claimed. It is never worked out by comparing the line's value
+with the price of units: units of one line can differ by a cent, so a
+request declined would move the units of the requests after it. What a
+request that lost some of its value has left over stays with the withdrawal
+statement it was made for (or with the refunds made for none): it pays for a
+unit of that one only, so nothing that happens to one statement's refunds
+moves the units of another.
 
 Shipping is split over the rates the way the receipt splits it
 (``order.accounting.taxation.order_vat_lines``: value apportionment, largest
@@ -31,10 +40,10 @@ shares a refund is paid in and stores them as the shares' allocation.
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 from uuid import UUID
 
 from django.utils.translation import gettext_lazy as _
@@ -48,65 +57,89 @@ from order.models import (
     Order,
     OrderItem,
     OrderWithdrawal,
-    OrderWithdrawalItem,
 )
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 
 
-@dataclass(frozen=True)
-class HeldValues:
-    """What the holding shares of an order's line refunds carry."""
-
-    goods: Mapping[int, Decimal]
-    """Order line pk to the gross held."""
-    shipping: Mapping[Decimal, Decimal]
-    """VAT rate to the shipping gross held."""
-
-    def shipping_total(self) -> Decimal:
-        return sum(self.shipping.values(), Decimal(0))
-
-
-def held_values(order: Order) -> HeldValues:
-    """The value each line, and the shipping, has had back from the sources
-    that hold their lines (``CreditAllocation.holding``): settled or still
-    PENDING, never declined. The value counts whole: the part of a share
-    that went back as loyalty points is no room on the receipt but is value
-    the line has had back (``CreditAllocation.points``). A goodwill refund
-    (no line) is in neither."""
-    goods: dict[int, Decimal] = defaultdict(Decimal)
+def held_shipping(order: Order) -> dict[Decimal, Decimal]:
+    """VAT rate to the shipping gross the customer has had back, from the
+    sources that hold it (``CreditAllocation.holding``): settled or still
+    PENDING, never declined. The part that went back as loyalty points
+    counts too: it is no room on the receipt, but it is value returned
+    (``CreditAllocation.points``)."""
     shipping: dict[Decimal, Decimal] = defaultdict(Decimal)
-    for row in CreditAllocation.objects.holding().filter(order=order):
-        value = Decimal(row.amount.amount) + row.points
-        if row.kind == ChargeKind.SHIPPING:
-            shipping[row.rate] += value
-        elif row.item_id is not None:
-            goods[row.item_id] += value
-    return HeldValues(goods=dict(goods), shipping=dict(shipping))
+    for row in CreditAllocation.objects.holding().filter(
+        order=order, kind=ChargeKind.SHIPPING
+    ):
+        shipping[row.rate] += Decimal(row.amount.amount) + row.points
+    return dict(shipping)
 
 
-def linked_units(
-    order: Order, *, settled_only: bool = False
-) -> dict[int, dict[int | None, int]]:
-    """The units of each line the holding goods rows have paid for, by the
-    withdrawal statement the refund that holds them was made for
-    (``RefundAttempt.withdrawal``; ``None`` for a refund made for none).
+@dataclass(frozen=True)
+class PaidUnits:
+    """What one order line has had back through refunds by lines."""
 
-    The rows of a line are walked in the order their attempts were made, the
-    value accumulating, and each row is given the units that value newly
-    covers (``covered_units`` of the running total less that of the total
-    before it). A request's piece is the value of its units less what the
-    line already had back (:func:`plan_pieces`), so the running totals are
-    exact unit values and the split holds to the cent: covering each
-    statement's value on its own would lose a unit worth less than a cent
-    to rounding. The units of a line add up to ``covered_units`` of the
-    value it holds in all (:func:`held_values`).
+    total: int = 0
+    by_statement: Mapping[int | None, int] = field(default_factory=dict)
+    """The units by the withdrawal statement the refunds were made for
+    (``RefundAttempt.withdrawal``; ``None`` for refunds made for none)."""
+    settled: Mapping[int | None, int] = field(default_factory=dict)
+    """Those of ``by_statement`` that only a refund reported failed can
+    take back, whatever becomes of the refunds still PENDING."""
+    in_full: bool = False
+    """Whether settled refunds alone have paid back the whole line."""
+    held: Decimal = Decimal(0)
+    """The value the line has had back, loyalty points included."""
+    spare: Mapping[int | None, Decimal] = field(default_factory=dict)
+    """The part of ``held`` that pays for no whole unit, by the same key as
+    ``by_statement``: what refunds that lost some of their value have left
+    over towards that statement's next unit."""
 
-    With ``settled_only`` only the units of a refund request whose every
-    share has settled count: what has actually been paid, never a refund
-    still PENDING, in whole or in part. The walk still runs over every
-    holding row, so each row keeps the units the whole order of refunds gave
-    it: leaving a pending row out of the walk would hand its units to a
-    later row, another request's or another statement's."""
+
+NO_UNITS = PaidUnits()
+
+
+@dataclass
+class _LineRefund:
+    """What one refund request claimed of one order line, and what it holds
+    of it now over all its shares."""
+
+    statement: int | None
+    asked: int
+    claimed: Decimal
+    """What its units were worth when it was made, beyond what it carried.
+    It took less for the last units of a line that other statements' refunds
+    had left money on: those are paid for only while the line is
+    (:attr:`PaidUnits.in_full`)."""
+    carried: Decimal
+    """What its units leaned on besides: money left over from earlier
+    requests for the same statement (:attr:`PaidUnits.spare`)."""
+    settled: bool
+    """Whether none of its shares is still PENDING."""
+    held: Decimal = Decimal(0)
+
+    def cost(self, units: int) -> Decimal:
+        """The least that pays for *units* of those it asked for."""
+        worth = self.claimed + self.carried
+        if units >= self.asked:
+            return worth
+        return (worth * units / self.asked).quantize(CENT, rounding=ROUND_DOWN)
+
+    def units(self, value: Decimal) -> int:
+        """How many of the units it asked for *value* pays for."""
+        units = self.asked
+        while units > 0 and self.cost(units) > value:
+            units -= 1
+        return units
+
+
+def _line_refunds(order: Order) -> dict[int, list[_LineRefund]]:
+    """Order line pk to the refund requests that hold some of its value,
+    oldest first. Only a claim by lines writes a row with a line
+    (``RefundService._allocate_lines_claim``), so every such row has a
+    request, and each of its rows repeats what the request asked and claimed
+    (``CreditAllocation.quantity``, ``line_claimed``, ``line_carried``):
+    they are read once per request."""
     rows = list(
         CreditAllocation.objects.holding()
         .filter(order=order, item__isnull=False)
@@ -114,69 +147,125 @@ def linked_units(
         .select_related("refund_attempt")
         .order_by("refund_attempt__created_at", "refund_attempt_id", "id")
     )
-    if not rows:
-        return {}
-    items = list(OrderItem.objects.filter(order=order))
-    quantity = {item.pk: item.quantity for item in items}
-    gross = discounted_line_gross(order, items)
-
-    held: dict[int, Decimal] = defaultdict(Decimal)
-    walked: list[tuple[int, int | None, UUID | None, int]] = []
-    unsettled: set[UUID] = set()
+    unsettled = {
+        row.refund_attempt.request_id
+        for row in rows
+        if row.refund_attempt.status != RefundAttemptStatus.SETTLED
+    }
+    refunds: dict[int, dict[UUID, _LineRefund]] = defaultdict(dict)
     for row in rows:
-        pk = row.item_id
-        before = covered_units(gross[pk], quantity[pk], held[pk])
-        held[pk] += Decimal(row.amount.amount) + row.points
-        after = covered_units(gross[pk], quantity[pk], held[pk])
-        # A row no attempt claims is a refund the provider reported (its
-        # money moved), so it is settled.
         attempt = row.refund_attempt
-        if attempt is None:
-            walked.append((pk, None, None, after - before))
-            continue
-        if attempt.status != RefundAttemptStatus.SETTLED:
-            unsettled.add(attempt.request_id)
-        walked.append(
-            (pk, attempt.withdrawal_id, attempt.request_id, after - before)
+        refund = refunds[row.item_id].setdefault(
+            attempt.request_id,
+            _LineRefund(
+                statement=attempt.withdrawal_id,
+                asked=row.quantity,
+                claimed=row.line_claimed,
+                carried=row.line_carried,
+                settled=attempt.request_id not in unsettled,
+            ),
         )
-    units: dict[int, dict[int | None, int]] = defaultdict(
-        lambda: defaultdict(int)
-    )
-    for pk, link, request, count in walked:
-        if settled_only and request in unsettled:
-            continue
-        units[pk][link] += count
-    return {pk: dict(by_link) for pk, by_link in units.items()}
+        refund.held += Decimal(row.amount.amount) + row.points
+    return {pk: list(by.values()) for pk, by in refunds.items()}
+
+
+def _units_by_statement(
+    refunds: Sequence[_LineRefund], gross: Decimal, quantity: int
+) -> tuple[Counter[int | None], dict[int | None, Decimal]]:
+    """The units *refunds* (oldest first) have paid for of one line of
+    *quantity* units worth *gross*, and what is left over, both by the
+    statement they were made for.
+
+    A request that holds everything it claimed has paid for the units it
+    asked for, whatever became of the others. One that lost part of it (a
+    declined share, a reversal) keeps the whole units the rest pays, and
+    what it has left over is there for the next one made for the same
+    statement to lean on: that one claimed only the difference for the unit
+    left half paid (:func:`plan_pieces`), so it pays for that unit while the
+    other half is there. What several have left over together pays for a unit
+    once it is worth one, a part of a cent counted as a cent."""
+    paid: Counter[int | None] = Counter()
+    spare: dict[int | None, Decimal] = defaultdict(Decimal)
+    for refund in refunds:
+        left = spare[refund.statement] + refund.held
+        units = refund.units(
+            refund.held + min(refund.carried, spare[refund.statement])
+        )
+        paid[refund.statement] += units
+        spare[refund.statement] = left - refund.cost(units)
+    for statement, left in spare.items():
+        units = 0
+        while units < quantity and _worth(gross, quantity, units + 1) <= left:
+            units += 1
+        paid[statement] += units
+        spare[statement] = left - _worth(gross, quantity, units)
+    return +paid, spare
+
+
+def paid_units(order: Order) -> dict[int, PaidUnits]:
+    """Order line pk to the units its refunds have paid for, for each line a
+    refund by lines holds some value of (:data:`NO_UNITS` for any other).
+
+    The units are those the refund requests asked for, so one declined or
+    reversed gives back its own and no other's, and each statement's are
+    counted from its own refunds alone (:func:`_units_by_statement`). The
+    units that are settled are counted from the settled requests alone: one
+    still PENDING can only add to them, whatever its answer.
+
+    A line paid back in full has no unit left, whoever the money was for, and
+    one that has a cent to come always has a unit left to refund it with.
+
+    Everything is read in one query: a share can be declined at any moment,
+    the order's lock held or not, and units counted before it beside a value
+    read after it would price the next refund wrong."""
+    lines = _line_refunds(order)
+    if not lines:
+        return {}
+    items = {item.pk: item for item in OrderItem.objects.filter(order=order)}
+    gross = discounted_line_gross(order, list(items.values()))
+    units = {}
+    for pk, refunds in lines.items():
+        worth, quantity = gross[pk], items[pk].quantity
+        settled = [refund for refund in refunds if refund.settled]
+        held = sum((refund.held for refund in refunds), Decimal(0))
+        paid, spare = _units_by_statement(refunds, worth, quantity)
+        units[pk] = PaidUnits(
+            total=quantity
+            if held >= worth
+            else min(sum(paid.values()), quantity - 1),
+            by_statement=paid,
+            settled=_units_by_statement(settled, worth, quantity)[0],
+            in_full=worth
+            <= sum((refund.held for refund in settled), Decimal(0)),
+            held=held,
+            spare=spare,
+        )
+    return units
 
 
 def statement_refund_room(
-    order: Order, withdrawal: OrderWithdrawal, *, settled_only: bool = False
+    order: Order, withdrawal: OrderWithdrawal
 ) -> dict[int, int]:
     """Per order line of *withdrawal*, the units of the statement no refund
     made for it has paid for yet. A restock does not count: goods back on
     the shelf are not money back to the customer, and the usual order is
-    the goods first, then the refund. With ``settled_only`` a refund still
-    PENDING is not counted, which is what marking the statement refunded
-    waits for. (A restock has its own room, ``quantity - restocked`` on the
-    statement's line.)
+    the goods first, then the refund. A refund still PENDING counts: its
+    units are not offered again. (A restock has its own room,
+    ``quantity - restocked`` on the statement's line. What marks a statement
+    refunded is ``WithdrawalService._covered``.)
 
     It is never more than the units its order line still has unrefunded:
     no refund can pay back more, and a line refunded in full has paid for
-    every statement on it, linked or not, so such a statement can still be
-    marked refunded."""
-    paid = linked_units(order, settled_only=settled_only)
+    every statement on it, linked or not.
+    """
+    paid = paid_units(order)
     room = {}
-    for line in OrderWithdrawalItem.objects.filter(
-        withdrawal=withdrawal
-    ).select_related("order_item"):
-        by_link = paid.get(line.order_item_id, {})
-        line_left = line.order_item.quantity - min(
-            line.order_item.quantity, sum(by_link.values())
+    for line in withdrawal.items.select_related("order_item"):
+        units = paid.get(line.order_item_id, NO_UNITS)
+        room[line.order_item_id] = min(
+            max(line.quantity - units.by_statement.get(withdrawal.pk, 0), 0),
+            line.order_item.quantity - units.total,
         )
-        statement_left = line.quantity - min(
-            line.quantity, by_link.get(withdrawal.pk, 0)
-        )
-        room[line.order_item_id] = min(statement_left, line_left)
     return room
 
 
@@ -188,19 +277,44 @@ def _units_value(gross: Decimal, quantity: int, units: int) -> Decimal:
     return (gross * units / quantity).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
-def covered_units(gross: Decimal, quantity: int, held: Decimal) -> int:
-    """How many whole units of a line worth ``gross`` the value ``held``
-    has paid for. A line worth nothing (a free gift) pays for none: it can
-    always be returned, and refunds no money."""
-    if gross <= 0:
-        return 0
-    covered = 0
-    while (
-        covered < quantity
-        and _units_value(gross, quantity, covered + 1) <= held
-    ):
-        covered += 1
-    return covered
+def _worth(
+    gross: Decimal, quantity: int, units: int, *, rounding: str = ROUND_UP
+) -> Decimal:
+    """What *units* of ``quantity`` units worth ``gross`` together cost at
+    the most, whichever they are: a part of a cent counts as a cent (with
+    ``ROUND_DOWN``, what they cost at the least)."""
+    return (gross * units / quantity).quantize(CENT, rounding=rounding)
+
+
+def _claim(
+    paid: PaidUnits,
+    gross: Decimal,
+    quantity: int,
+    units: int,
+    statement: int | None,
+) -> tuple[Decimal, Decimal, Decimal]:
+    """What a refund of the next *units* of a line, made for *statement*,
+    takes, what they are worth beyond what it carries, and what it carries:
+    the money earlier refunds for the same statement left over.
+
+    Money left over for another statement is not the customer's payment for
+    these units, so it lowers nothing here, until the line has no more to
+    give: then the refund takes what is left."""
+    own = paid.spare.get(statement, Decimal(0))
+    counted = paid.held - sum(paid.spare.values(), Decimal(0)) + own
+    claimed = _units_value(gross, quantity, paid.total + units) - counted
+    if claimed <= 0 < own:
+        # The unit half paid costs a cent less at this place in the line.
+        claimed = CENT
+    carried = min(
+        max(counted - _units_value(gross, quantity, paid.total), Decimal(0)),
+        own,
+    )
+    taken = min(claimed, gross - paid.held)
+    if taken + carried >= _worth(gross, quantity, units, rounding=ROUND_DOWN):
+        # Short of no more than a cent of rounding: the units are paid for.
+        claimed = taken
+    return taken, claimed, carried
 
 
 def plan_pieces(
@@ -209,16 +323,19 @@ def plan_pieces(
     *,
     include_shipping: bool,
     lock: bool = False,
+    withdrawal: OrderWithdrawal | None,
     allow_empty: bool = False,
 ) -> list[Piece]:
-    """The pieces of a refund of ``requested`` (order line pk to units) and,
-    when asked, the shipping that has not been refunded yet.
+    """The pieces of a refund of ``requested`` (order line pk to units),
+    made for the statement *withdrawal* or for none, and, when asked, the
+    shipping that has not been refunded yet.
 
     With ``lock`` (a refund being claimed; the caller holds the order lock)
     the lines are locked in pk order; without it the plan is a quote, for a
     dialog to show. A line's piece is the value of the units asked for
-    beyond those its held value covers, less the part of the next unit the
-    held value already pays.
+    beyond those its refunds have paid for (:func:`paid_units`), less what
+    earlier refunds for the same statement left over, which the piece records
+    (``line_carried``): its units are paid for only while that is there.
 
     Raises :class:`~order.exceptions.PaymentError` for a line that is not
     the order's, more units than the line has left, a shipping with
@@ -230,9 +347,9 @@ def plan_pieces(
         lines = lines.select_for_update(of=("self",))
     rows = list(lines)
     by_pk = {item.pk: item for item in rows}
-    held = held_values(order)
     try:
         gross = discounted_line_gross(order, rows)
+        paid_for = paid_units(order)
     except ValueError as exc:
         raise PaymentError(str(exc)) from exc
 
@@ -244,8 +361,8 @@ def plan_pieces(
             raise PaymentError(_("A line to refund is not on this order."))
         if units < 1:
             raise PaymentError(_("Refund at least one unit of a line."))
-        paid = held.goods.get(pk, Decimal(0))
-        done = covered_units(gross[pk], item.quantity, paid)
+        paid = paid_for.get(pk, NO_UNITS)
+        done = paid.total
         if done + units > item.quantity:
             raise PaymentError(
                 _(
@@ -259,7 +376,13 @@ def plan_pieces(
                     "paid": done,
                 }
             )
-        value = _units_value(gross[pk], item.quantity, done + units) - paid
+        value, claimed, carried = _claim(
+            paid,
+            gross[pk],
+            item.quantity,
+            units,
+            withdrawal.pk if withdrawal else None,
+        )
         if value > 0:
             pieces.append(
                 Piece(
@@ -268,6 +391,8 @@ def plan_pieces(
                     amount=value,
                     item_pk=pk,
                     quantity=units,
+                    line_claimed=claimed,
+                    line_carried=carried,
                 )
             )
 
@@ -279,8 +404,9 @@ def plan_pieces(
         ]
         if not shipping:
             raise PaymentError(_("This order has no shipping to refund."))
+        returned = held_shipping(order)
         left = [
-            (line.rate, line.gross - held.shipping.get(line.rate, Decimal(0)))
+            (line.rate, line.gross - returned.get(line.rate, Decimal(0)))
             for line in shipping
         ]
         left = [(rate, amount) for rate, amount in left if amount > 0]

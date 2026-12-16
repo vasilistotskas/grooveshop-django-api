@@ -100,7 +100,8 @@ records it. A dashboard refund names no withdrawal statement, so when the
 declined attempt was made for one, staff close the statement with "Mark as
 refunded" once the money went back (`WithdrawalService.mark_refunded`,
 `docs/order/withdrawal.md`). Every attempt that settles fires
-`refund_attempt_settled`, whose receiver marks each accepted statement of the
+`refund_attempt_settled`, and a refund that lets go of a claim
+`refund_attempt_declined`; their receiver marks each accepted statement of the
 order refunded once the settled refunds pay for all of it.
 
 **Resolving an attempt whose outcome stays unknown**

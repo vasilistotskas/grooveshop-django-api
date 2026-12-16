@@ -42,6 +42,7 @@ from order.payments.payment import get_payment_provider
 from order.payments.payment_ledger import is_cash_collection
 from order.payments.provider import ProviderRefund
 from order.refunds.service import RefundService
+from order.signals import refund_attempt_declined
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,7 @@ def _decline(attempt: RefundAttempt, note: str, user=None) -> bool:
         locked.status = RefundAttemptStatus.DECLINED
         locked.save(update_fields=["status"])
         OrderHistory.log_note(order=locked.order, note=note, user=user)
+        refund_attempt_declined.send(sender=RefundAttempt, attempt=locked)
     return True
 
 

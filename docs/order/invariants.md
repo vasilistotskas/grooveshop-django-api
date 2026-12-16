@@ -68,8 +68,8 @@ These invariants need more than a table row. Each ends with its anchor.
   - Anchor: commit `8041546ce` (2026-04-06)
 - While a request waits for a connection the pool can still open (fewer than
   `DB_POOL_MAX_SIZE` are out), it tries the server about every two seconds at
-  the longest, so it finds a restarted one that soon.
-  `DB_POOL_RECONNECT_TIMEOUT` caps its doubling wait between attempts, and `reconnect_failed` starts the next series when one ends
+  the longest. `DB_POOL_RECONNECT_TIMEOUT` caps its doubling wait between
+  attempts, and `reconnect_failed` starts the next series when one ends
   (`_start_next_attempts` in `src/settings/database.py`). With the pool's
   defaults the attempts drift minutes apart during an outage, and requests
   fail after the server is back

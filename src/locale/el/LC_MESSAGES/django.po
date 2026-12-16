@@ -3100,6 +3100,9 @@ msgstr "Αξία κάρτας σε EUR — εντός των ορίων GIFT_CAR
 msgid "Carried from add to cart"
 msgstr "Μεταφέρθηκε από την προσθήκη στο καλάθι"
 
+msgid "Carried to the line"
+msgstr "Μεταφερμένο στη γραμμή"
+
 msgid "Carrier"
 msgstr "Μεταφορέας"
 
@@ -3536,6 +3539,9 @@ msgstr "Δέσμευση"
 
 msgid "Claim deadline"
 msgstr "Προθεσμία δέσμευσης"
+
+msgid "Claimed for the line"
+msgstr "Δεσμευμένο για τη γραμμή"
 
 msgid "Classification"
 msgstr "Κατηγοριοποίηση"
@@ -10224,6 +10230,12 @@ msgstr "Συνέβη στις"
 
 msgid "Of a refund by lines, the part of the line's value that went back as loyalty points: a discount, so no room on the receipt and no credit, but value the line has had back."
 msgstr "Σε επιστροφή ανά γραμμές, το μέρος της αξίας της γραμμής που επέστρεψε ως πόντοι Loyalty: έκπτωση, άρα δεν καταλαμβάνει χώρο στην απόδειξη και δεν πιστώνεται, αλλά είναι αξία που η γραμμή έχει πάρει πίσω."
+
+msgid "Of a refund by lines, what earlier refunds of the line had already paid towards its units, the same on each of its rows."
+msgstr "Σε επιστροφή ανά γραμμές, ό,τι είχαν ήδη πληρώσει προηγούμενες επιστροφές της γραμμής για τις μονάδες της, ίδιο σε κάθε εγγραφή της."
+
+msgid "Of a refund by lines, what the whole refund claimed for the line, the same on each of its rows: a refund that holds less has not paid for all its units."
+msgstr "Σε επιστροφή ανά γραμμές, η αξία που δέσμευσε όλη η επιστροφή για τη γραμμή, ίδια σε κάθε εγγραφή της: μια επιστροφή που κρατά λιγότερα δεν έχει πληρώσει όλες τις μονάδες της."
 
 msgid "Off"
 msgstr "Ανενεργό"
@@ -17265,14 +17277,14 @@ msgstr "Τιμή μονάδας: %(price)s. Τελική τιμή: %(final)s. Π
 msgid "Units"
 msgstr "Τεμάχια"
 
-msgid "Units a refund by lines asked for; informational."
-msgstr "Τεμάχια που ζήτησε μια επιστροφή ανά γραμμή· ενημερωτικό."
-
 msgid "Units can only be restocked on a delivered, completed or returned order."
 msgstr "Τα τεμάχια μπορούν να επανέλθουν στο απόθεμα μόνο σε παραγγελία που έχει παραδοθεί, ολοκληρωθεί ή επιστραφεί."
 
 msgid "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
 msgstr "Τεμάχια της γραμμής που επανήλθαν στο απόθεμα για αυτή τη δήλωση. Τα καταγράφει μόνο η υπηρεσία υπαναχώρησης."
+
+msgid "Units of the line the refund asked for, the same on each of its rows: count them once per refund."
+msgstr "Τεμάχια της γραμμής που ζήτησε η επιστροφή χρημάτων, ίδια σε κάθε εγγραφή της· μετρήστε τα μία φορά ανά επιστροφή."
 
 #, python-format
 msgid "Units of the statement still to refund: %(left)s"
@@ -21332,6 +21344,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Try again"
 #~ msgstr "Δοκιμάστε ξανά"
+
+#~ msgid "Units a refund by lines asked for; informational."
+#~ msgstr "Τεμάχια που ζήτησε μια επιστροφή ανά γραμμή· ενημερωτικό."
 
 #~ msgid "Units of the line already refunded or restocked when the statement was sent, so a refund made for the statement is not counted a second time."
 #~ msgstr "Τεμάχια της γραμμής για τα οποία είχαν ήδη επιστραφεί χρήματα ή είχαν επιστρέψει στο απόθεμα όταν στάλθηκε η δήλωση, ώστε μια επιστροφή χρημάτων για τη δήλωση να μη μετρηθεί δεύτερη φορά."

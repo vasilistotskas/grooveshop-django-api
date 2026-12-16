@@ -36,8 +36,9 @@ from order.payments.payment_ledger import (
 )
 from order.payments.stored_value import StoredValues
 from order.refunds.refund_lines import (
-    covered_units,
-    held_values,
+    NO_UNITS,
+    held_shipping,
+    paid_units,
     pending_request,
     plan_pieces,
     statement_refund_room,
@@ -332,17 +333,16 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
 
     def _offer_lines(self, request) -> None:
         """One units field per line that has units left to refund, and the
-        shipping when some of it is left. What a line has had back is the
-        value its refund shares hold, not a count of units."""
+        shipping when some of it is left."""
         self.items: list[OrderItem] = []
         order = self.order
         if order is None:
             del self.fields["include_shipping"]
             del self.fields["restock"]
             return
-        held = held_values(order)
         try:
             gross = discounted_line_gross(order, None)
+            units = paid_units(order)
         except ValueError:
             # Discount snapshots that do not add up (``heal_discount_allocation``
             # names the cure): no line can be valued, so only a goodwill
@@ -354,10 +354,8 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
         for item in OrderItem.objects.filter(order=order).order_by(
             "sort_order", "pk"
         ):
-            paid = held.goods.get(item.pk, Decimal(0))
-            left = item.quantity - covered_units(
-                gross[item.pk], item.quantity, paid
-            )
+            paid = units.get(item.pk, NO_UNITS)
+            left = item.quantity - paid.total
             offered = self._offered_units(item, left)
             if offered <= 0:
                 continue
@@ -376,12 +374,12 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
                 % {
                     "left": left,
                     "sold": item.quantity,
-                    "value": money(gross[item.pk] - paid),
+                    "value": money(gross[item.pk] - paid.held),
                     "rate": item.vat_rate,
                 },
             )
         shipping_left = Decimal(order.shipping_price.amount) - sum(
-            held.shipping.values(), Decimal(0)
+            held_shipping(order).values(), Decimal(0)
         )
         if shipping_left <= 0:
             del self.fields["include_shipping"]
@@ -446,6 +444,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
                         self.order,
                         self.units(),
                         include_shipping=self.shipping(),
+                        withdrawal=self.statement(),
                         allow_empty=True,
                     )
                 ),

@@ -84,3 +84,9 @@ order_shipment_cancel_answered = Signal()
 # ``RefundService``), however the result arrived (the dialog, a provider's
 # webhook, the reconciliation). Keyword argument: ``attempt``.
 refund_attempt_settled = Signal()
+# Dispatched when a refund lets go of money it claimed: the provider refused
+# an attempt, staff or the reconciliation recorded it as not made
+# (``refund_reconciliation._decline``), and with it, in ``refund_order``, the
+# shares after it that were never sent. Once per refund, not per share.
+# Keyword argument: ``attempt``, the one that was answered.
+refund_attempt_declined = Signal()

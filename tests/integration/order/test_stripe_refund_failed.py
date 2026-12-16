@@ -24,6 +24,7 @@ from order.enum.withdrawal import (
     OrderWithdrawalStatus,
 )
 from order.factories import OrderFactory, PaymentTransactionFactory
+from order.models import OrderItem
 from order.models.history import OrderHistory
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
@@ -383,6 +384,25 @@ class TestAWithdrawalStatementPaidByIt:
 
         statement.refresh_from_db()
         assert statement.status == OrderWithdrawalStatus.ACCEPTED
+
+    def test_one_that_cannot_be_valued_never_loses_the_failure(self, alerts):
+        # Staff deleted a discounted line: what is left of the discount no
+        # longer adds up, so no statement of the order can be compared.
+        order = stripe_withdrawal_order(2)
+        item = order.items.get()
+        self._accepted(order, item, 1)
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, amount=Money("5.00", "EUR"))
+        OrderItem.objects.filter(pk=item.pk).update(
+            discount_allocation=Money("1.00", "EUR")
+        )
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 500, payment_intent=order.payment_id))
+
+        assert order.payment_transactions.filter(
+            kind=PaymentTransactionKind.REFUND_REVERSAL
+        ).exists()
 
     def test_marked_refunded_by_staff_stays_so(self, alerts):
         # Staff recorded money paid back elsewhere; a failed refund that

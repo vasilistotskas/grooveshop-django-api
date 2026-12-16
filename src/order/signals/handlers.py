@@ -28,7 +28,6 @@ from order.enum.status import (
     OrderStatus,
     PaymentStatus,
 )
-from order.enum.withdrawal import OrderWithdrawalStatus
 from order.lifecycle.confirmation import paid_online
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
@@ -37,7 +36,6 @@ from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
-from order.models.withdrawal import OrderWithdrawal
 from order.payments.payment_review import amount_to_task_argument
 from order.signals import (
     order_canceled,
@@ -54,6 +52,7 @@ from order.signals import (
     order_stored_value_returned,
     payment_after_cancel_recorded,
     payment_mismatch_flagged,
+    refund_attempt_declined,
     refund_attempt_settled,
 )
 from order.tasks.email import (
@@ -713,25 +712,17 @@ def handle_payment_mismatch_flagged(
 
 
 @receiver(
-    refund_attempt_settled, dispatch_uid="order.settle_withdrawal_statements"
+    [refund_attempt_settled, refund_attempt_declined],
+    dispatch_uid="order.settle_withdrawal_statements",
 )
 def settle_withdrawal_statements(
     sender: type[RefundAttempt], attempt: RefundAttempt, **kwargs: Any
 ) -> None:
-    """A refund of the order settled: each accepted withdrawal statement of
-    the order is marked refunded once the settled refunds pay for all of it
-    (``WithdrawalService.settle_if_refunded``), whichever path settled the
-    refund and whether or not it was made for the statement (a line refunded
-    in full pays for every statement on it). After the commit, in a
-    transaction of its own: the allocation the refund's booking writes is
-    then in place, and a failure here never undoes the booking (staff can
-    still mark the statement)."""
-    order_id = attempt.order_id
-
-    def settle() -> None:
-        for statement in OrderWithdrawal.objects.filter(
-            order_id=order_id, status=OrderWithdrawalStatus.ACCEPTED
-        ).order_by("pk"):
-            WithdrawalService.settle_if_refunded(statement)
-
-    transaction.on_commit(settle, robust=True)
+    """A refund of the order was answered: its withdrawal statements are
+    compared with what the refunds paid for
+    (``WithdrawalService.recheck_statements``), whichever path answered the
+    refund and whether or not it was made for a statement (a line refunded in
+    full pays for every statement on it). One declined can be the last answer
+    a statement waits for: a refund still in flight counts for nothing, and
+    the share it loses can be a cent of rounding the units can do without."""
+    WithdrawalService.recheck_after_commit(attempt.order_id)

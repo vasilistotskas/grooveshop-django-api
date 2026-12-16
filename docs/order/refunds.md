@@ -159,32 +159,71 @@ locked in pk order.
 shipping, VAT rate, units, exact gross) are laid over the refund's shares in
 order, the provider's charges first, then gift cards and points
 (`credit_allocation.split_over_shares`; a piece cut at a share becomes two rows
-of the same line and rate, each with its own value and the request's units,
-informational), and stored with the claim, under the order lock, before any
+of the same line and rate, each with its own value and the request's units),
+and stored with the claim, under the order lock, before any
 provider is called. Its credit document is then issued from those rows like
 every other (`order.accounting.credit_documents`), so it carries exactly the lines' own
 rates (returning one 13% item of a 24%/13% order credits 13% only), whatever
 refunds came before or settle after. A bare `amount` stays a **goodwill
 refund**: allocated pro rata over the headroom left at that moment.
 
-**What a line, and the shipping, has had back is measured in VALUE, never in
-units** (`held_values`): the sum of the allocation rows of the line (the
+**What a line, and the shipping, has had back is its VALUE**
+(`PaidUnits.held`, `held_shipping`):
+the sum of the allocation rows of the line (the
 shipping rows per VAT rate) of every source that holds room
 (`CreditAllocation.objects.counting()`: settled, or still PENDING however old,
 never declined; there is no timer), against the line's discounted gross. A
 claim still PENDING holds its lines until it is resolved, a DECLINED one frees
-them at once. The units still on offer are the ones that value has not covered
-(`covered_units`), and the next units are priced from what is left, so a line
-split over two charges (or a card and a gift card) whose second share was
-declined still offers the unpaid part, never reads as fully refunded, and is
-not restocked. `OrderItem.refunded_quantity` is a different count (units put
+them at once. The next units are priced from what is left, so a line split
+over two charges (or a card and a gift card) whose second share was declined
+still offers the unpaid part, never reads as fully refunded, and is not
+restocked.
+
+**The units that value paid for are each request's own count**
+(`refund_lines.paid_units`). Every row of a request repeats what the request
+asked and claimed of the line, written once with the claim and never changed:
+the units (`CreditAllocation.quantity`), their value (`line_claimed`) and what
+earlier requests for the same withdrawal statement had left over towards them
+(`line_carried`).
+
+- A request that still holds everything it claimed has paid for the units it
+  asked for, whatever became of the requests around it. Units are never worked
+  out by comparing the value held with a price: the units of a discounted line
+  can differ by a cent (three units worth 10.01 are 3.34, 3.33 and 3.34), so a
+  request declined would move the units of those after it.
+- A request that lost part of its value (a declined share, a reversal) keeps
+  the whole units the rest pays, priced from its own claim: one cent short is
+  one unit short, and that cent is still offered. What it has left over
+  (`PaidUnits.spare`) goes towards the next unit: the next request claims only
+  the difference and records the rest as `line_carried`. Its unit is paid for
+  while that money is there.
+- **What is left over stays with the withdrawal statement it was paid for**, or
+  with the refunds made for none. Only a refund for the same statement leans on
+  it, and what several of them left over together pays for one of its units once
+  it is worth one. So no answer to one statement's refunds moves the units of
+  another, and the price of a refund depends on what it is made for
+  (`plan_pieces(..., withdrawal=)`).
+- The line never gives back more than it is worth. Where money left over for
+  another statement has taken part of it, the refund of the last units takes
+  what there is, and the statement is closed because the line was paid back in
+  full (`PaidUnits.in_full`); `line_claimed` still records what its units were
+  worth, so if that money comes back, the statement is owed it.
+- A line that has not had back its whole value has a unit left to refund, so
+  its last cents can always be paid with one.
+- `PaidUnits.settled` holds the units no refund still `PENDING` can change: those
+  of the requests that are answered, counted without the others.
+
+Units and value are read together, in one query: `RefundService._decline`
+updates a share without the order's lock, so two reads could straddle it and
+price the next refund wrong. The units on offer are the
+line's less these. `OrderItem.refunded_quantity` is a different count (units put
 back on the shelf). A stored-value share's rows are scaled to what it really
 returned once it settles (`credit_allocation.scale`, as for any stored-value
 share), so what it did not return stays refundable; its points part owes no
 credit, so each piece keeps only the gift-card part as room (`amount`) and the
 rest as `CreditAllocation.points` (`credit_allocation.scale_pieces`): no room
 on the receipt, no credit, never read by `headroom`, `counting()` or the credit
-documents, but value the line HAS had back, so `held_values`
+documents, but value the line HAS had back, so the value held
 (`CreditAllocation.objects.holding()`) counts amount plus points and a line
 refunded in full is never offered again. Settling the share scales the points
 to what really came back (`credit_allocation.scale_points`).
@@ -206,8 +245,8 @@ where it was, and the duplicate payment stays refundable as a bare amount
 afterwards (the lines refund does not wait for a PENDING claim that holds
 excess either, since it would take none).
 
-**A request by lines is always planned fresh** from `held_values`; a declined
-share holds nothing, so the next request quotes what is left of the line at the
+**A request by lines is always planned fresh** from what its lines hold; a
+declined share holds nothing, so the next request quotes what is left of the line at the
 current charges (`plan_refund`), and two requests for the same units never
 share attempts. The only resume is **`retry_request_id`**: the `request_id` of
 a refund by lines with live PENDING shares (a provider call whose outcome is

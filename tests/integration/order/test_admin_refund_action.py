@@ -624,6 +624,44 @@ class TestRefundForAStatement:
             f"(withdrawal statement {statement.pk})"
         )
 
+    def test_it_quotes_what_the_statement_is_still_owed(
+        self, staff_user, order, first
+    ):
+        """A refund for the statement of 20.00 that gave 15.00 back later
+        paid half of its first unit. For no statement, a unit is worth all
+        of its 10.00."""
+        statement = accepted_statement(order, (first, 2))
+        with FakeStripeRefunds():
+            RefundService.refund_order(
+                order, lines=[(first, 2)], withdrawal=statement
+            )
+        refund = order.payment_transactions.get(
+            kind=PaymentTransactionKind.REFUND
+        )
+        RefundService.book_refund_reversal(
+            order,
+            charge=refund.charge,
+            amount=Money("15.00", "EUR"),
+            reference=refund.provider_reference,
+        )
+        WithdrawalService.recheck_statements(order.pk)
+
+        quotes = []
+        for choice in (statement.pk, NO_STATEMENT):
+            form = self._form(
+                staff_user,
+                order,
+                **{
+                    f"quantity_{first.pk}": "1",
+                    "reason": "RETURNED",
+                    "withdrawal": choice,
+                },
+            )
+            assert form.is_valid(), form.errors
+            quotes.append(form.requested_amount())
+
+        assert quotes == [Decimal("5.00"), Decimal("10.00")]
+
     def test_not_for_a_statement_leaves_it_alone(
         self, order_admin, staff_user, order, first
     ):

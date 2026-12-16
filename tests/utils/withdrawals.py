@@ -7,6 +7,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+import stripe
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -14,10 +15,13 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.factories.item import OrderItemFactory
 from order.models import Order, OrderHistory, OrderWithdrawal
+from order.models.refund_attempt import RefundAttempt
+from order.refunds.service import RefundService
 from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.orders import courier_cash_order
+from tests.utils.stripe_refunds import FakeStripeRefunds
 
 
 def withdrawal_order(*quantities: int, **fields) -> Order:
@@ -118,3 +122,18 @@ def delivered_to_the_customer(order: Order) -> Order:
     Order.objects.filter(pk=order.pk).update(status=OrderStatus.DELIVERED)
     order.refresh_from_db()
     return order
+
+
+def open_units(order: Order) -> dict[int, int]:
+    """Order line pk to the units a customer can still withdraw from."""
+    eligibility = WithdrawalService.eligibility(order)
+    if eligibility is None:
+        return {}
+    return {line.item.pk: line.quantity for line in eligibility.lines}
+
+
+def pending_refund(order: Order, item, units: int, **kwargs) -> RefundAttempt:
+    """A refund whose outcome is unknown: its attempt stays PENDING."""
+    with FakeStripeRefunds(fail_with=stripe.APIConnectionError("drop")):
+        RefundService.refund_order(order, lines=[(item, units)], **kwargs)
+    return RefundAttempt.objects.filter(order=order).latest("pk")

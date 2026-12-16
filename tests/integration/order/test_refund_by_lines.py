@@ -64,7 +64,7 @@ from order.models.refund_attempt import (
 )
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.stored_value import StoredValues
-from order.refunds.refund_lines import held_values, plan_pieces
+from order.refunds.refund_lines import held_shipping, paid_units, plan_pieces
 from order.refunds.service import RefundService
 from order.tasks.fiscal import send_invoice_to_mydata
 from pay_way.factories import PayWayFactory
@@ -728,6 +728,8 @@ class TestSplitOverShares:
             amount=Decimal("30.00"),
             item_pk=1,
             quantity=3,
+            line_claimed=Decimal("30.00"),
+            line_carried=Decimal("5.00"),
         )
         ship = Piece(
             kind=ChargeKind.SHIPPING,
@@ -746,6 +748,12 @@ class TestSplitOverShares:
             (ChargeKind.GOODS, Decimal("10.00"), 3),
             (ChargeKind.SHIPPING, Decimal("5.00"), 0),
         ]
+        # What the request claimed of the line is on both parts.
+        assert {
+            (p.line_claimed, p.line_carried)
+            for p in [*first, *second]
+            if p.kind == ChargeKind.GOODS
+        } == {(Decimal("30.00"), Decimal("5.00"))}
 
 
 class TestProviders:
@@ -1106,10 +1114,8 @@ class TestAValueIsHeldNotACountOfUnits:
             self._stripe = api
 
         # 5.00 of the 6.00 shipping at 24% went back; the rest is still owed.
-        assert held_values(order).shipping == {
-            Decimal("24.00"): Decimal("5.00")
-        }
-        left = plan_pieces(order, {}, include_shipping=True)
+        assert held_shipping(order) == {Decimal("24.00"): Decimal("5.00")}
+        left = plan_pieces(order, {}, include_shipping=True, withdrawal=None)
         assert [(p.rate, p.amount) for p in left] == [
             (Decimal("24.00"), Decimal("1.00")),
             (Decimal("13.00"), Decimal("4.00")),
@@ -1118,9 +1124,9 @@ class TestAValueIsHeldNotACountOfUnits:
             result = RefundService.refund_order(order, include_shipping=True)
         assert result.complete
         assert result.refunded == _eur("5.00")
-        assert held_values(order).shipping_total() == Decimal("10.00")
+        assert sum(held_shipping(order).values()) == Decimal("10.00")
         with pytest.raises(PaymentError, match="already refunded"):
-            plan_pieces(order, {}, include_shipping=True)
+            plan_pieces(order, {}, include_shipping=True, withdrawal=None)
 
 
 class TestRetryingThePendingRefundFromTheDialog:
@@ -1372,7 +1378,7 @@ class TestAStoredShareThatReturnedLess:
 
         assert stored.allocations.get().amount == _eur("50.00")
         # The unreturned 10.00 is refundable again, not held.
-        assert held_values(order).goods[item.pk] == Decimal("90.00")
+        assert paid_units(order)[item.pk].held == Decimal("90.00")
 
     def test_a_share_that_returned_nothing_holds_nothing(self):
         order = _order(lines=(("13", "100.00", 1),), gift="60.00")
@@ -1408,13 +1414,13 @@ class TestTheLinesWriteTheirOwnAllocation:
             pytest.raises(PaymentError, match="paid back"),
         ):
             RefundService.refund_order(order, lines=[(item, 1)])
-        assert held_values(order).goods == {item.pk: Decimal("40.00")}
+        assert paid_units(order)[item.pk].held == Decimal("40.00")
 
         # Declined, its units are on offer again at once.
         RefundAttempt.objects.filter(pk=pending.pk).update(
             status=RefundAttemptStatus.DECLINED
         )
-        assert held_values(order).goods == {}
+        assert paid_units(order) == {}
         with FakeStripeRefunds():
             result = RefundService.refund_order(order, lines=[(item, 2)])
         assert result.complete
@@ -1481,7 +1487,7 @@ class TestTheLinesWriteTheirOwnAllocation:
                 "82.00"
             )
             # The line has had its whole 90.00 back, points included.
-            assert held_values(order).goods == {item.pk: Decimal("90.00")}
+            assert paid_units(order)[item.pk].held == Decimal("90.00")
             with pytest.raises(PaymentError, match="paid back"):
                 RefundService.refund_order(order, lines=[(item, 1)])
 

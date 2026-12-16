@@ -18,7 +18,7 @@ from order.factories import PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order, OrderItem, OrderWithdrawal
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
-from order.refunds.refund_lines import linked_units, statement_refund_room
+from order.refunds.refund_lines import paid_units, statement_refund_room
 from order.refunds.service import RefundService
 from order.withdrawals.service import (
     WithdrawalLinesError,
@@ -459,7 +459,10 @@ class TestUnitsLeft:
         _refund(order, item, 2)
         _refund(order, item, 1, withdrawal=withdrawal)
 
-        assert linked_units(order) == {item.pk: {withdrawal.pk: 2, None: 2}}
+        assert paid_units(order)[item.pk].by_statement == {
+            withdrawal.pk: 2,
+            None: 2,
+        }
         assert _open(order) == {item.pk: 1}
 
     def test_a_unit_worth_less_than_a_cent_is_split_to_the_cent(self):
@@ -487,7 +490,10 @@ class TestUnitsLeft:
         _refund(order, item, 1)
         _refund(order, item, 1, withdrawal=withdrawal)
 
-        assert linked_units(order) == {item.pk: {None: 1, withdrawal.pk: 1}}
+        assert paid_units(order)[item.pk].by_statement == {
+            None: 1,
+            withdrawal.pk: 1,
+        }
 
     def test_a_refund_declined_since_a_statement_gives_its_unit_back(self):
         """A refund still in flight when the statement was sent counted

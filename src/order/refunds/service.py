@@ -1315,7 +1315,7 @@ class RefundService:
     @classmethod
     def _return_stored_value(
         cls, order: Order, attempt: RefundAttempt, reason: str
-    ) -> _StoredReturned:
+    ) -> _StoredReturned | _ShareDeclined:
         """Step 3 of :meth:`refund_order` for the share that goes back onto
         gift cards and points: no provider is asked, so it is one
         transaction under the order lock.
@@ -1354,6 +1354,21 @@ class RefundService:
             points = LoyaltyService.restore_spent_points(
                 order, points_part, refund_attempt=settled
             )
+            if gift_card <= 0 and points <= 0:
+                settled.status = RefundAttemptStatus.DECLINED
+                settled.save(update_fields=["status"])
+                credit_allocation.drop(refund_attempt=settled)
+                return _ShareDeclined(
+                    attempt.pk,
+                    {
+                        "error": str(
+                            _(
+                                "No gift card credit or loyalty points were "
+                                "left to return for this order."
+                            )
+                        ),
+                    },
+                )
             settled.status = RefundAttemptStatus.SETTLED
             settled.save(update_fields=["status"])
             refund_attempt_settled.send(sender=RefundAttempt, attempt=settled)

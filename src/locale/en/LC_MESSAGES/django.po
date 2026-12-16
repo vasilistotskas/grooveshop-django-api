@@ -9805,6 +9805,9 @@ msgstr "No discounts applied"
 msgid "No email matches."
 msgstr "No email matches."
 
+msgid "No gift card credit or loyalty points were left to return for this order."
+msgstr "No gift card credit or loyalty points were left to return for this order."
+
 msgid "No icon"
 msgstr "No icon"
 

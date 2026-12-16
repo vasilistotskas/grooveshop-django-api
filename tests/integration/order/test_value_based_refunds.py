@@ -28,16 +28,24 @@ from loyalty.services import LoyaltyService
 from order.admin.forms import ReturnOrderForm
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.withdrawal import OrderWithdrawalStatus
 from order.exceptions import PaymentError, RefundOutstandingError
-from order.factories import OrderFactory, PaymentTransactionFactory
+from order.factories import (
+    OrderFactory,
+    OrderItemFactory,
+    PaymentTransactionFactory,
+)
 from order.lifecycle.service import OrderLifecycleService
+from order.models import CreditAllocation
 from order.models.history import OrderHistory
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.stored_value import StoredValue, StoredValues
 from order.refunds.service import RefundService
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import FakeStripeRefunds
+from tests.utils.withdrawals import accepted_statement
 from user.factories import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -652,3 +660,139 @@ class TestARefundAfterAChargeback:
             )
             if kind == PaymentTransactionKind.REFUND_REVERSAL
         ]
+
+
+class TestHighValuePointsRoundingAndZeroReturn:
+    """django#1114: when a loyalty point is worth more than one cent,
+    rounding points up (never past points_left) guarantees the returned
+    value covers the requested amount so a withdrawal statement cannot stay
+    stuck short, and a stored-value refund that returns nothing declines
+    instead of reporting success."""
+
+    def test_split_stored_value_rounds_points_up_within_points_left(self):
+        # 333 points worth 10.00 (~3 cents/pt): even a 0.01 refund gets 1 pt.
+        stored_333 = StoredValue(
+            gift_card_total=Decimal("0.00"),
+            gift_card_returned=Decimal("0.00"),
+            points_spent=333,
+            points_restored=277,
+            points_value=Decimal("10.00"),
+        )
+        assert StoredValues.split_stored_value(stored_333, Decimal("0.01")) == (
+            Decimal("0.00"),
+            1,
+        )
+
+        # 70 points worth 10.00 (~14 cents/pt): 8.33 needs ceil(58.31) = 59 pts.
+        stored_70 = StoredValue(
+            gift_card_total=Decimal("0.00"),
+            gift_card_returned=Decimal("0.00"),
+            points_spent=70,
+            points_restored=0,
+            points_value=Decimal("10.00"),
+        )
+        assert StoredValues.split_stored_value(stored_70, Decimal("8.33")) == (
+            Decimal("0.00"),
+            59,
+        )
+
+        # Exact 100 pts/EUR ratio does not over-round.
+        stored_exact = StoredValue(
+            gift_card_total=Decimal("0.00"),
+            gift_card_returned=Decimal("0.00"),
+            points_spent=1000,
+            points_restored=0,
+            points_value=Decimal("10.00"),
+        )
+        assert StoredValues.split_stored_value(
+            stored_exact, Decimal("8.33")
+        ) == (Decimal("0.00"), 833)
+
+        # Mixed gift card + high-value points: gift card floors, points ceil so
+        # total value returned >= requested amount.
+        stored_mixed = StoredValue(
+            gift_card_total=Decimal("5.00"),
+            gift_card_returned=Decimal("0.00"),
+            points_spent=70,
+            points_restored=0,
+            points_value=Decimal("10.00"),
+        )
+        gc, pts = StoredValues.split_stored_value(stored_mixed, Decimal("8.33"))
+        assert gc == Decimal("2.77")
+        assert pts == 39
+        returned_val = gc + (Decimal("10.00") * pts / 70).quantize(
+            Decimal("0.01")
+        )
+        assert returned_val >= Decimal("8.33")
+
+    @pytest.mark.parametrize(("points", "expected_pts"), [(333, 278), (70, 59)])
+    def test_withdrawal_refund_with_high_value_points_closes_statement(
+        self, points, expected_pts
+    ):
+        """Reproduces #1114: 3 units worth 20.00 (card 20.00, 10.00 in
+        high-value points; 15.00 goodwill refunded on card, leaving 5.00 card
+        + 10.00 points). Refunding 2 units (13.33) for a withdrawal statement
+        returns 5.00 card + enough points to cover 8.33 and closes the
+        statement."""
+        order, _cards = _order(
+            card="20.00",
+            gift="0.00",
+            points_value="10.00",
+            points=points,
+        )
+        item = OrderItemFactory(
+            order=order,
+            quantity=3,
+            price=_eur("10.00"),
+            discount_allocation=_eur("10.00"),
+        )
+        with FakeStripeRefunds(id_prefix="re_gw"):
+            gw = RefundService.refund_order(order, amount=_eur("15.00"))
+        assert gw.complete is True
+
+        statement = accepted_statement(order, (item, 2))
+        with FakeStripeRefunds(id_prefix="re_wd"):
+            result = RefundService.refund_order(
+                order, lines=[(item, 2)], withdrawal=statement
+            )
+
+        assert result.complete is True
+        assert result.refunded == _eur("5.00")
+        assert _restored(order) == expected_pts
+        assert result.stored.amount >= Decimal("8.33")
+        statement.refresh_from_db()
+        assert statement.status == OrderWithdrawalStatus.REFUNDED
+
+    def test_stored_value_refund_returning_nothing_declines_and_drops_allocation(
+        self,
+    ):
+        """If all stored value was already returned before the attempt ran,
+        the attempt must decline (not settle as success with 0.00)."""
+        order, _cards = _order(card="0.00", gift="25.00")
+        attempt = RefundAttempt.objects.create(
+            order=order,
+            charge=None,
+            kind="STORED_VALUE",
+            amount=_eur("25.00"),
+        )
+        CreditAllocation.objects.create(
+            order=order,
+            refund_attempt=attempt,
+            rate=Decimal("24.00"),
+            amount=_eur("25.00"),
+        )
+        # Simulate a racing cancel returning all 25.00 first.
+        GiftCardService.credit_refund(
+            order, Decimal("25.00"), refund_attempt=_attempt(order)
+        )
+
+        result = RefundService.refund_order(order, amount=_eur("25.00"))
+
+        attempt.refresh_from_db()
+        assert result.complete is False
+        assert result.declined is not None
+        assert result.stored == _eur("0.00")
+        assert attempt.status == RefundAttemptStatus.DECLINED
+        assert not CreditAllocation.objects.filter(
+            refund_attempt=attempt
+        ).exists()

@@ -4,8 +4,10 @@ has gone back.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from decimal import Decimal
+from fractions import Fraction
 from typing import NamedTuple
 
 from django.db.models import (
@@ -144,12 +146,15 @@ class StoredValues:
             Decimal("0.01"), rounding="ROUND_DOWN"
         )
         points = (
-            int(
-                stored.points_left
-                * (amount - gift_card)
-                / stored.points_value_left
+            min(
+                math.ceil(
+                    Fraction(stored.points_spent)
+                    * Fraction(amount - gift_card)
+                    / Fraction(stored.points_value)
+                ),
+                stored.points_left,
             )
-            if stored.points_value_left
+            if stored.points_value_left and amount > gift_card
             else 0
         )
         return gift_card, points

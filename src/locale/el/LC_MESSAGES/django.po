@@ -9813,6 +9813,9 @@ msgstr "Δεν εφαρμόστηκαν εκπτώσεις"
 msgid "No email matches."
 msgstr "Κανένα email δεν ταιριάζει."
 
+msgid "No gift card credit or loyalty points were left to return for this order."
+msgstr "Δεν απέμεινε υπόλοιπο δωροκάρτας ή πόντοι Loyalty προς επιστροφή για αυτή την παραγγελία."
+
 msgid "No icon"
 msgstr "Χωρίς εικονίδιο"
 

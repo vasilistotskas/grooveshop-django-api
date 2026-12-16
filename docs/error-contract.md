@@ -204,9 +204,11 @@ line sees both, once each. In production it is one JSON object (the
   is, `correlation_id`, is the only client-controlled value in the line.
   It is the client's `X-Correlation-ID` when one is sent (a UUID the
   storefront mints otherwise), bounded by `CorrelationIdMiddleware`: C0
-  control characters and DEL are removed and the result is cut to 64
-  characters. Nothing else is checked, so it can hold any other
-  character, personal data included; the JSON formatter escapes it, so it
+  control characters and DEL are removed, the result is cut to 64
+  characters and then stripped of spaces at its ends, and an id that is
+  empty or `-` (how "no id" is written) is replaced by a new UUID. No
+  other character is checked, so it can hold personal data; the JSON
+  formatter escapes it, so it
   cannot add a field or a line, and it must be treated as untrusted when
   read back (never as a key, a path or a template).
 - `db_queries` and `db_ms` are what the request cost the database: the number of

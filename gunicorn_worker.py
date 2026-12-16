@@ -2,7 +2,7 @@
 
 Deliberately a top-level module, NOT part of the ``asgi`` package: the
 gunicorn master imports the worker class before forking, and importing
-``asgi`` would run ``get_asgi_application()`` (full Django setup) in
+``asgi`` would run ``django.setup()`` (full Django setup) in
 the master — accidental app preloading, which is unsafe to fork around
 event loops. This module may import only fork-safe, framework-free
 code.

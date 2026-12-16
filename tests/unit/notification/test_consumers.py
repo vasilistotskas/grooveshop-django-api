@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import SimpleTestCase
+from uvicorn.protocols.utils import ClientDisconnected
 
 from notification.consumers import NotificationConsumer
 
@@ -271,3 +272,91 @@ class TestForceLogoutKeepsALaterSignIn(SimpleTestCase):
         )
 
         consumer.close.assert_awaited_once_with(code=4003)
+
+
+class TestHandshakeClientDisconnect(SimpleTestCase):
+    """django#1116: a visitor leaving while ws/notifications/ is accepting
+    the socket raises ClientDisconnected from uvicorn. It must not log an
+    error or try to close the gone socket, must leave the channel group it
+    already joined, and must re-raise ClientDisconnected so uvicorn closes
+    the transport quietly."""
+
+    @patch("notification.consumers.logger")
+    async def test_authenticated_disconnect_during_accept_leaves_group_quietly(
+        self, mock_logger
+    ):
+        user = _user()
+        consumer = NotificationConsumer()
+        consumer.scope = {"user": user}
+        consumer.channel_layer = MagicMock()
+        consumer.channel_layer.group_add = AsyncMock()
+        consumer.channel_layer.group_discard = AsyncMock()
+        consumer.channel_name = "test_channel"
+        consumer.accept = AsyncMock(side_effect=ClientDisconnected())
+        consumer.close = AsyncMock()
+
+        with self.assertRaises(ClientDisconnected):
+            await consumer.connect()
+
+        consumer.channel_layer.group_discard.assert_awaited_once_with(
+            f"tenant_public_user_{user.id}", "test_channel"
+        )
+        self.assertIsNone(consumer.group_name)
+        consumer.close.assert_not_called()
+        mock_logger.error.assert_not_called()
+        mock_logger.exception.assert_not_called()
+
+    @patch("notification.consumers.logger")
+    async def test_anonymous_disconnect_during_accept_is_quiet(
+        self, mock_logger
+    ):
+        consumer = NotificationConsumer()
+        consumer.scope = {"user": AnonymousUser()}
+        consumer.accept = AsyncMock(side_effect=ClientDisconnected())
+        consumer.close = AsyncMock()
+
+        with self.assertRaises(ClientDisconnected):
+            await consumer.connect()
+
+        consumer.close.assert_not_called()
+        mock_logger.error.assert_not_called()
+        mock_logger.exception.assert_not_called()
+
+    @patch("notification.consumers.logger")
+    async def test_anonymous_disconnect_during_close_is_quiet(
+        self, mock_logger
+    ):
+        consumer = NotificationConsumer()
+        consumer.scope = {"user": AnonymousUser()}
+        consumer.accept = AsyncMock()
+        consumer.close = AsyncMock(side_effect=ClientDisconnected())
+
+        with self.assertRaises(ClientDisconnected):
+            await consumer.connect()
+
+        consumer.close.assert_awaited_once_with(code=4003)
+        mock_logger.error.assert_not_called()
+        mock_logger.exception.assert_not_called()
+
+    @patch("notification.consumers.logger")
+    async def test_redis_oserror_in_group_add_is_still_logged_as_error(
+        self, mock_logger
+    ):
+        """A channel-layer OSError (Redis down) is not a client disconnect."""
+        consumer = NotificationConsumer()
+        consumer.scope = {"user": _user()}
+        consumer.channel_layer = MagicMock()
+        consumer.channel_layer.group_add = AsyncMock(
+            side_effect=ConnectionRefusedError("redis down")
+        )
+        consumer.channel_layer.group_discard = AsyncMock()
+        consumer.channel_name = "test_channel"
+        consumer.accept = AsyncMock()
+        consumer.close = AsyncMock()
+
+        await consumer.connect()
+
+        mock_logger.exception.assert_called_once_with(
+            "Unexpected error in connect"
+        )
+        consumer.close.assert_awaited_once_with(code=4500)

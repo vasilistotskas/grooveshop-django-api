@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.core.serializers.json import DjangoJSONEncoder
+from uvicorn.protocols.utils import ClientDisconnected
 
 from notification.groups import user_group
 
@@ -62,22 +63,43 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                     f"(ID: {self.user.id})"
                 )
                 self.authenticated_at = time.time()
-                self.group_name = user_group(schema_name, self.user.id)
+                group_name = user_group(schema_name, self.user.id)
 
-                logger.debug(f"Adding user to group: {self.group_name}")
+                logger.debug(f"Adding user to group: {group_name}")
                 await self.channel_layer.group_add(
-                    self.group_name, self.channel_name
+                    group_name, self.channel_name
                 )
+                self.group_name = group_name
 
                 logger.debug("Accepting connection")
                 await self.accept()
                 logger.debug("Connection accepted")
+        except ClientDisconnected:
+            # The client closed the socket before the handshake finished.
+            # Leave any group already joined and let uvicorn handle the
+            # disconnect without logging an error or calling close().
+            logger.debug("Client disconnected during WebSocket handshake")
+            await self._leave_group()
+            raise
         except KeyError as e:
             logger.error(f"KeyError in connect: {e}")
             await self.close(code=4000)
         except Exception:
             logger.exception("Unexpected error in connect")
             await self.close(code=4500)
+
+    async def _leave_group(self) -> None:
+        if self.group_name is None:
+            return
+        group_name = self.group_name
+        self.group_name = None
+        logger.debug(f"Removing user from group: {group_name}")
+        try:
+            await self.channel_layer.group_discard(
+                group_name, self.channel_name
+            )
+        except Exception:
+            logger.exception(f"group_discard failed for group {group_name}")
 
     async def disconnect(self, code):
         logger.debug(
@@ -88,19 +110,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             return
 
         if not self.user.is_anonymous:
-            if self.group_name is None:
-                # connect() raised before group_name was assigned —
-                # nothing to discard.
-                return
-            logger.debug(f"Removing user from group: {self.group_name}")
-            try:
-                await self.channel_layer.group_discard(
-                    self.group_name, self.channel_name
-                )
-            except Exception:
-                logger.exception(
-                    f"group_discard failed for group {self.group_name}"
-                )
+            await self._leave_group()
 
     async def send_notification(self, event):
         logger.debug(f"Sending notification: {event}")

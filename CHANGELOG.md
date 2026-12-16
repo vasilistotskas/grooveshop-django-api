@@ -3,6 +3,25 @@
 
 
 
+## v3.307.8 (2026-12-16)
+
+### Bug fixes
+
+* fix(order): settle unfinished Viva payments, exact stored-value refunds, withdrawal auto-close, quiet WebSocket disconnects (#1120)
+
+A Viva 1796 that is not finished yet no longer marks the payment as handled, so a later completed one, the return page or the sweep settles it. A gift card payment still in progress answers 503, so Viva sends it again.
+
+A refund onto gift cards and points never gives back less than was asked: the part whole points cannot cover goes onto the card. A stored-value share with nothing left to return is declined with a note in the order's history.
+
+Accepting a withdrawal whose items were already refunded closes it as refunded.
+
+A browser that leaves during the WebSocket handshake is logged at debug, and every error exit leaves the channel group before the socket closes.
+
+Closes #1119
+Closes #1114
+Closes #1115
+Closes #1116 ([`6dfd2fb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6dfd2fb6dd7160b3fc3c958be902af3e4d3644bf))
+
 ## v3.307.7 (2026-12-16)
 
 ### Bug fixes

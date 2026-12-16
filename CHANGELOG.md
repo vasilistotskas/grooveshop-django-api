@@ -3,6 +3,14 @@
 
 
 
+## v3.307.7 (2026-12-16)
+
+### Bug fixes
+
+* fix(asgi): run a request's clean-up however it ends (#1117)
+
+Require asgiref 3.14.0, send request_finished when a request ends in an error or is cancelled, and bound the correlation id after it is cut. ([`9f0a1d4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9f0a1d4c3fa27fb50590985eab1a46a84e21e913))
+
 ## v3.307.6 (2026-12-16)
 
 ### Bug fixes

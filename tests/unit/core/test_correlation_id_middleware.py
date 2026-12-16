@@ -56,6 +56,15 @@ class CorrelationIdSanitisationTestCase(TestCase):
         stored, _ = self._call(long_id)
         self.assertEqual(len(stored), 64)
 
+    def test_an_id_cut_at_a_space_does_not_end_in_it(self):
+        stored, echoed = self._call("a" * 63 + " b")
+        self.assertEqual(stored, "a" * 63)
+        self.assertEqual(echoed, "a" * 63)
+
+    def test_an_id_of_spaces_is_replaced(self):
+        stored, _ = self._call("  ")
+        self.assertEqual(len(stored), 32)
+
     def test_control_chars_stripped_before_truncation(self):
         # 100 chars of "a\n" pairs → after stripping \n = 50 a's, all < 64
         polluted = "a\n" * 50

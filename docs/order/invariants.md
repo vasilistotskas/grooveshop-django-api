@@ -75,10 +75,12 @@ These invariants need more than a table row. Each ends with its anchor.
   fail after the server is back
   - Anchor: `tests/integration/core/db/test_pool_reconnect.py`
 - A request gives its connection back in `request_finished`, on the thread
-  that opened it and after the work there, also when its client has left.
-  asgiref before 3.14.0 could run it before the view, hence the minimum
-  version in `pyproject.toml`
-  - Anchor: `tests/unit/asgi/test_dropped_request.py`
+  that opened it and after the work there, however the request ends. Three
+  things hold that: the minimum asgiref version in `pyproject.toml`,
+  `GrooveshopASGIHandler` (`src/asgi/handler.py`), and
+  `reset_contextvars` in `gunicorn_worker.py`
+  - Anchor: `tests/unit/asgi/test_request_finishes.py`,
+    `tests/unit/asgi/test_worker.py`
 - `ShippingService.dispatch_create_shipment_task` wraps the carrier dispatch
   in `transaction.on_commit`. Queued inside the order-creation transaction,
   the task would look the order up on another connection before the commit,

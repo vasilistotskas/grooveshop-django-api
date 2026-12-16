@@ -40,7 +40,8 @@ class CorrelationIdMiddleware:
     def __call__(self, request):
         incoming = request.META.get("HTTP_X_CORRELATION_ID")
         if incoming:
-            incoming = re.sub(r"[\x00-\x1f\x7f]", "", incoming)[:64]
+            # Stripped last: a header value may not end in a space.
+            incoming = re.sub(r"[\x00-\x1f\x7f]", "", incoming)[:64].strip()
         correlation_id = incoming or uuid.uuid4().hex
         request.correlation_id = correlation_id
         token = set_correlation_id(correlation_id)

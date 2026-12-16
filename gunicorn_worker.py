@@ -21,6 +21,10 @@ pinning it buys no stability. ``auto`` already resolves to the same
 ``WebSocketsSansIOProtocol`` whenever the ``websockets`` package is
 installed; naming the implementation keeps the choice explicit instead
 of dependent on which extras happen to be present.
+
+``reset_contextvars`` starts every request in a context of its own. Without
+it a request that arrives together with another on one connection starts in
+the context of the first, and asgiref keeps a request's thread there.
 """
 
 from uvicorn_worker import UvicornWorker
@@ -31,4 +35,5 @@ class GrooveshopUvicornWorker(UvicornWorker):
         **UvicornWorker.CONFIG_KWARGS,
         "lifespan": "off",
         "ws": "websockets-sansio",
+        "reset_contextvars": True,
     }

@@ -96,14 +96,14 @@ def _process_gift_card_purchase_event(
                 if not viva_settlement.event_reports_finished_payment(
                     event_data
                 ):
-                    outcome = VivaWebhookEvent.OUTCOME_SKIPPED
+                    outcome = viva_settlement.OUTCOME_NOT_RECORDED
                 elif not transaction_id:
                     logger.error(
                         "Viva gift-card event 1796 without TransactionId "
                         "for purchase %s — cannot verify, skipping",
                         purchase.uuid,
                     )
-                    outcome = VivaWebhookEvent.OUTCOME_SKIPPED
+                    outcome = viva_settlement.OUTCOME_NOT_RECORDED
                 else:
                     verified_status, verified_data = reported
                     problem = _gift_card_payment_problem(
@@ -130,13 +130,22 @@ def _process_gift_card_purchase_event(
                             txn_hash,
                         )
                     elif outcome == VivaWebhookEvent.OUTCOME_PROCESSED:
-                        logger.warning(
-                            "Viva gift-card txn %s not completed "
-                            "(status=%s) — skipping",
-                            transaction_id,
-                            verified_status,
-                        )
-                        outcome = VivaWebhookEvent.OUTCOME_SKIPPED
+                        if verified_status == PaymentStatus.PENDING:
+                            logger.warning(
+                                "Viva gift-card txn %s still in progress "
+                                "(status=%s) — leaving event unrecorded",
+                                transaction_id,
+                                verified_status,
+                            )
+                            outcome = viva_settlement.OUTCOME_NOT_RECORDED
+                        else:
+                            logger.warning(
+                                "Viva gift-card txn %s not completed "
+                                "(status=%s) — skipping",
+                                transaction_id,
+                                verified_status,
+                            )
+                            outcome = VivaWebhookEvent.OUTCOME_SKIPPED
             elif event_type_id == 1798:
                 if (
                     purchase.status != GiftCardPurchaseStatus.PENDING
@@ -212,7 +221,11 @@ def _process_gift_card_purchase_event(
                 )
                 outcome = VivaWebhookEvent.OUTCOME_SKIPPED
 
-            if transaction_id and event_type_id is not None:
+            if (
+                outcome != viva_settlement.OUTCOME_NOT_RECORDED
+                and transaction_id
+                and event_type_id is not None
+            ):
                 VivaWebhookEvent.objects.create(
                     transaction_id=transaction_id,
                     event_type_id=event_type_id,

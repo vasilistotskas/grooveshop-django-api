@@ -5,16 +5,25 @@ confirmed outcome.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
+from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.viva_webhook_event import VivaWebhookEvent
-from order.payments.viva_settlement import handle_payment_created
+from order.payments.viva_settlement import (
+    OUTCOME_NOT_RECORDED,
+    handle_payment_created,
+)
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from order.webhooks.viva.endpoint import _process_event_in_tenant
 from order.webhooks.viva.payments import _handle_payment_failed
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
 from tests.utils.viva import (
     FakeVivaApi,
@@ -174,3 +183,176 @@ class TestVivaPaymentCreatedVerification:
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.PENDING
+
+
+@pytest.mark.django_db
+class TestVivaUnfinishedPaymentCreatedDoesNotBurnIdempotency:
+    """django#1119: a 1796 event that arrives while the payment is still in
+    progress (StatusId != 'F', or Retrieve Transaction reporting PENDING/'A')
+    leaves no ``VivaWebhookEvent`` row so a later completed 1796 or the
+    ``auto_cancel_stuck_pending_orders`` sweep settles the order."""
+
+    ORDER_CODE = "1234567890123456"
+    TXN_ID = "a1b2c3d4-1119-4000-8000-000000000001"
+
+    def _order(self):
+        pay_way = PayWayFactory(
+            settlement=PaySettlement.ONLINE, provider_code="viva_wallet"
+        )
+        return OrderFactory(
+            num_order_items=1,
+            status=OrderStatus.PENDING,
+            payment_status=PaymentStatus.PENDING,
+            pay_way=pay_way,
+            metadata={"viva_order_codes": [self.ORDER_CODE]},
+        )
+
+    def _event(self, status_id: str):
+        return _process_event_in_tenant(
+            order_code=self.ORDER_CODE,
+            event_type_id=1796,
+            event_data={"StatusId": status_id},
+            transaction_id=self.TXN_ID,
+            status_id=status_id,
+            txn_hash="1119hash",
+        )
+
+    def _retrieved(self, order: Order, status_id: str) -> dict:
+        total = order.calculate_order_total_amount().amount
+        return retrieve_transaction(
+            statusId=status_id,
+            orderCode=int(self.ORDER_CODE),
+            amount=float(total),
+        )
+
+    @pytest.mark.parametrize(
+        ("first_event_status", "first_retrieve_status"),
+        [("A", "A"), ("F", "A")],
+    )
+    def test_later_completed_1796_settles_and_stays_idempotent(
+        self, first_event_status, first_retrieve_status
+    ):
+        order = self._order()
+
+        with FakeVivaApi(
+            retrieve=(200, self._retrieved(order, first_retrieve_status))
+        ):
+            first = self._event(first_event_status)
+
+        assert first.status_code == 200
+        order.refresh_from_db()
+        assert order.status == OrderStatus.PENDING
+        assert order.payment_status == PaymentStatus.PENDING
+        assert not VivaWebhookEvent.objects.filter(
+            transaction_id=self.TXN_ID, event_type_id=1796
+        ).exists()
+
+        with FakeVivaApi(retrieve=(200, self._retrieved(order, "F"))):
+            second = self._event("F")
+            # Duplicate after settlement must stay idempotent.
+            third = self._event("F")
+
+        assert second.status_code == 200
+        assert third.status_code == 200
+        order.refresh_from_db()
+        assert order.status == OrderStatus.PROCESSING
+        assert order.payment_status == PaymentStatus.COMPLETED
+        assert order.payment_transactions.count() == 1
+        assert (
+            VivaWebhookEvent.objects.get(
+                transaction_id=self.TXN_ID, event_type_id=1796
+            ).outcome
+            == VivaWebhookEvent.OUTCOME_PROCESSED
+        )
+
+    @pytest.mark.parametrize(
+        ("first_event_status", "first_retrieve_status"),
+        [("A", "A"), ("F", "A")],
+    )
+    def test_sweep_settles_after_unfinished_1796(
+        self, first_event_status, first_retrieve_status
+    ):
+        order = self._order()
+        expired = timezone.now() - timedelta(hours=2)
+        Order.objects.filter(pk=order.pk).update(
+            created_at=expired, payment_hold_expires_at=expired
+        )
+        order.refresh_from_db()
+
+        with FakeVivaApi(
+            retrieve=(200, self._retrieved(order, first_retrieve_status))
+        ):
+            first = self._event(first_event_status)
+
+        assert first.status_code == 200
+        assert not VivaWebhookEvent.objects.filter(
+            transaction_id=self.TXN_ID, event_type_id=1796
+        ).exists()
+
+        total = order.calculate_order_total_amount().amount
+        api = FakeVivaApi(
+            retrieve=(200, self._retrieved(order, "F")),
+            by_order_code={
+                self.ORDER_CODE: (
+                    200,
+                    {
+                        "Transactions": [
+                            {
+                                "TransactionId": self.TXN_ID,
+                                "StatusId": "F",
+                                "Amount": float(total),
+                                "OrderCode": int(self.ORDER_CODE),
+                                "TransactionType": {"TransactionTypeId": 5},
+                            }
+                        ]
+                    },
+                )
+            },
+        )
+        with api:
+            result = auto_cancel_stuck_pending_orders.apply().result
+
+        order.refresh_from_db()
+        assert result["settled"] == 1
+        assert result["canceled_pending"] == 0
+        assert order.status == OrderStatus.PROCESSING
+        assert order.payment_status == PaymentStatus.COMPLETED
+        assert AMOUNT_MISMATCH_FLAG not in (order.metadata or {})
+        assert (
+            VivaWebhookEvent.objects.get(
+                transaction_id=self.TXN_ID, event_type_id=1796
+            ).outcome
+            == VivaWebhookEvent.OUTCOME_PROCESSED
+        )
+
+    def test_terminal_failed_retrieve_is_still_recorded_as_skipped(self):
+        order = self._order()
+
+        with FakeVivaApi(retrieve=(200, self._retrieved(order, "E"))):
+            response = self._event("F")
+
+        assert response.status_code == 200
+        order.refresh_from_db()
+        assert order.status == OrderStatus.PENDING
+        assert order.payment_status == PaymentStatus.PENDING
+        assert (
+            VivaWebhookEvent.objects.get(
+                transaction_id=self.TXN_ID, event_type_id=1796
+            ).outcome
+            == VivaWebhookEvent.OUTCOME_SKIPPED
+        )
+
+    def test_handle_payment_created_returns_not_recorded_for_pending(self):
+        order = self._order()
+
+        with FakeVivaApi(retrieve=(200, self._retrieved(order, "A"))):
+            outcome = handle_payment_created(
+                order, {"StatusId": "F"}, self.TXN_ID, cart=locked_cart(order)
+            )
+
+        assert outcome == OUTCOME_NOT_RECORDED
+
+        outcome_non_f = handle_payment_created(
+            order, {"StatusId": "A"}, self.TXN_ID, cart=locked_cart(order)
+        )
+        assert outcome_non_f == OUTCOME_NOT_RECORDED

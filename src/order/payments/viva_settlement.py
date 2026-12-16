@@ -56,9 +56,11 @@ VIVA_TRANSACTION_PAYMENT_CREATED = 1796
 #: :data:`EventRead` took from Viva before the lock.
 EventHandler = Callable[..., str | None]
 
-#: What a handler answers for an event it could not judge from Viva's
-#: answers (a reversal whose parent payment could not be read): nothing is
-#: recorded for it, so the event Viva itself sends is still applied.
+#: What a handler answers when an event must not use up its
+#: ``VivaWebhookEvent`` idempotency key (a reversal whose parent payment
+#: could not be read, or a 1796 payment-created event for a payment still
+#: in progress): nothing is recorded for it, so a later completed event or
+#: :func:`settle_landed_payment` still applies it.
 OUTCOME_NOT_RECORDED = "not_recorded"
 
 #: What an event reads from Viva before its order row is locked: ``(order,
@@ -250,11 +252,11 @@ def handle_payment_created(
     if not event_reports_finished_payment(event_data):
         logger.warning(
             "Viva webhook StatusId is '%s' (not 'F') for order %s — "
-            "skipping payment update",
+            "leaving event unrecorded until payment finishes",
             status_id,
             order.id,
         )
-        return
+        return OUTCOME_NOT_RECORDED
 
     # Per Viva docs: verify via Retrieve Transaction API as extra
     # confirmation. Do NOT trust the webhook payload alone.
@@ -266,7 +268,7 @@ def handle_payment_created(
             "— cannot verify, skipping payment update",
             order.id,
         )
-        return
+        return OUTCOME_NOT_RECORDED
 
     logger.info(
         "Calling Viva Retrieve Transaction API for transaction %s (order %s)",
@@ -338,8 +340,20 @@ def handle_payment_created(
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
 
+    # A transaction Viva still reports as PENDING (StatusId 'A') has not
+    # finished yet: leave no VivaWebhookEvent row so a later 1796 or the
+    # sweep (settle_landed_payment) can settle it once Viva finishes.
+    if verified_status == PaymentStatus.PENDING:
+        logger.warning(
+            "Viva transaction %s still in progress (status: %s) — "
+            "leaving event unrecorded",
+            transaction_id,
+            verified_status,
+        )
+        return OUTCOME_NOT_RECORDED
+
     # Only a completed transaction is money taken, so only it can be
-    # refused and flagged below; one still pending or failed is skipped.
+    # refused and flagged below; a terminal non-completed one is skipped.
     if verified_status != PaymentStatus.COMPLETED:
         logger.warning(
             "Viva transaction %s not completed (status: %s) — skipping",

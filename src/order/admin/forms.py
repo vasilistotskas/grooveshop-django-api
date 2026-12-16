@@ -444,6 +444,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
                         self.order,
                         self.units(),
                         include_shipping=self.shipping(),
+                        withdrawal=self.statement(),
                         allow_empty=True,
                     )
                 ),

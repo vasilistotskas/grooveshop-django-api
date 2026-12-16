@@ -183,7 +183,8 @@ restocked.
 (`refund_lines.paid_units`). Every row of a request repeats what the request
 asked and claimed of the line, written once with the claim and never changed:
 the units (`CreditAllocation.quantity`), their value (`line_claimed`) and what
-earlier requests had left over towards them (`line_carried`).
+earlier requests for the same withdrawal statement had left over towards them
+(`line_carried`).
 
 - A request that still holds everything it claimed has paid for the units it
   asked for, whatever became of the requests around it. Units are never worked
@@ -196,20 +197,21 @@ earlier requests had left over towards them (`line_carried`).
   (`PaidUnits.spare`) goes towards the next unit: the next request claims only
   the difference and records the rest as `line_carried`. Its unit is paid for
   while that money is there.
-- **A left-over is never worked out to be somebody's unit.** What several
-  requests have left over together can be a whole unit. It counts in the line's
-  total and as `PaidUnits.unassigned`, under the statement whose refunds left
-  most of it (or under none), and it closes no statement: whose it is can change
-  with the next share declined. It only keeps that statement from being offered
-  the same money again (`statement_refund_room`); any other statement is offered
-  all its units. The statement stays accepted with nothing to refund, and staff
-  close it with "Mark as refunded". It takes two refunds of one line that each
-  lost a share of several.
+- **What is left over stays with the withdrawal statement it was paid for**, or
+  with the refunds made for none. Only a refund for the same statement leans on
+  it, and what several of them left over together pays for one of its units once
+  it is worth one. So no answer to one statement's refunds moves the units of
+  another, and the price of a refund depends on what it is made for
+  (`plan_pieces(..., withdrawal=)`).
+- The line never gives back more than it is worth. Where money left over for
+  another statement has taken part of it, the refund of the last units takes
+  what there is, and the statement is closed because the line was paid back in
+  full (`PaidUnits.in_full`); `line_claimed` still records what its units were
+  worth, so if that money comes back, the statement is owed it.
 - A line that has not had back its whole value has a unit left to refund, so
   its last cents can always be paid with one.
-- `PaidUnits.settled` holds the units that no refund still `PENDING` can
-  change. While one of the line is in flight only what each settled request paid
-  from its own money is in it: the one in flight may lean on the same left-over.
+- `PaidUnits.settled` holds the units no refund still `PENDING` can change: those
+  of the requests that are answered, counted without the others.
 
 Units and value are read together, in one query: `RefundService._decline`
 updates a share without the order's lock, so two reads could straddle it and

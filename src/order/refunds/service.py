@@ -626,7 +626,11 @@ class RefundService:
         pieces: list[credit_allocation.Piece] = []
         if by_lines:
             pieces = plan_pieces(
-                order, requested, include_shipping=include_shipping, lock=True
+                order,
+                requested,
+                include_shipping=include_shipping,
+                withdrawal=withdrawal,
+                lock=True,
             )
             amount = Money(
                 sum((piece.amount for piece in pieces), Decimal(0)),

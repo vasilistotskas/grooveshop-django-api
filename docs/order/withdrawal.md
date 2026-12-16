@@ -88,12 +88,13 @@ For a line of `n` units, `S` is the units of its standing statements together;
 what was refunded or restocked for one of them is that statement's own units,
 already inside `S`. The rest are units no statement owns: the restocked units
 beyond those recorded on a statement, and the units refunds made for no
-standing statement paid for (a rejected statement's links count here), what
-they left over included ([§7.2](refunds.md)). A refund and a restock made for
-no statement can describe the same units ("Return and refund" puts the goods
-back and pays the money), so the most of the two counts. The line's used units are
-`min(n, S + max(restocked elsewhere, paid elsewhere))`. A goodwill refund (a bare
-amount) names no units and uses none up. For one statement, money and goods
+standing statement paid for (a rejected statement's links count here,
+[§7.2](refunds.md)). A refund and a restock made for no statement can describe
+the same units ("Return and refund" puts the goods back and pays the money), so
+the most of the two counts. The line's used units are
+`min(n, S + max(restocked elsewhere, paid elsewhere))`, and `n` for a line paid
+back in full. A goodwill refund (a bare amount) names no units and uses none
+up. For one statement, money and goods
 have rooms of their own: a refund made for it is checked against the units no
 refund made for it has paid for (`statement_refund_room`), a restock against
 `quantity - restocked` on its line (`record_restock`). The goods usually come
@@ -177,8 +178,9 @@ locked first and the statement second:
   it (the dialog, a provider's webhook, the reconciliation, staff): the receiver
   of `refund_attempt_settled` and `refund_attempt_declined`
   (`order.signals.handlers.settle_withdrawal_statements`) and the webhook of a
-  refund that failed both call `recheck_after_commit`, so a statement that
-  cannot be valued never undoes the booking.
+  refund that failed both call `recheck_after_commit`, which runs it in the
+  store's schema once the booking is committed: a statement that cannot be
+  valued never undoes it.
 - **`refunded_by`** records what made a statement REFUNDED:
   `OrderWithdrawalRefundedBy.REFUNDS` when `settle_if_refunded` moved it,
   `STAFF` when `mark_refunded` did, empty before either (and again once

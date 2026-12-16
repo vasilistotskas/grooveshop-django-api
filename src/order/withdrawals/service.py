@@ -22,12 +22,13 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
+from django import db as django_db
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, connection, models, transaction
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
-from django_tenants.utils import schema_context
+from django_tenants import utils as tenant_utils
 
 from core.utils.email import is_same_mailbox
 from order.checkout.discounts import discounted_line_gross
@@ -183,13 +184,14 @@ class WithdrawalService:
         * The rest are units no statement owns: the restocked units of the
           line (``OrderItem.refunded_quantity``) beyond those recorded on a
           statement, and the units refunds made for no standing statement
-          paid for (``PaidUnits.given``; a declined refund gives its unit
-          back), with any a standing statement's refunds paid beyond its
-          own. A refund and a restock made for no statement can describe the
-          same units (the goods came back and the money went, "Return and
-          refund"), so the most of the two counts, never their sum.
+          paid for (``refund_lines.paid_units``; a declined refund gives
+          its unit back). A refund and a restock made for no statement can
+          describe the same units (the goods came back and the money went,
+          "Return and refund"), so the most of the two counts, never their
+          sum.
 
-        ``used = min(n, S + max(restocked elsewhere, paid elsewhere))``.
+        ``used = min(n, S + max(restocked elsewhere, paid elsewhere))``, and
+        ``n`` for a line paid back in full, whoever the refunds were for.
         """
         items = list(OrderItem.objects.filter(order=order).order_by("pk"))
         paid = paid_units(order)
@@ -214,15 +216,18 @@ class WithdrawalService:
             restocked_elsewhere = item.refunded_quantity - sum(
                 restocked for _pk, _quantity, restocked in statements
             )
-            own = {pk: quantity for pk, quantity, _restocked in statements}
+            owners = {withdrawal_pk for withdrawal_pk, _q, _r in statements}
             paid_elsewhere = sum(
-                max(units.given(refunded_for) - own.get(refunded_for, 0), 0)
-                for refunded_for in {*units.by_statement, *units.unassigned}
+                count
+                for withdrawal_pk, count in units.by_statement.items()
+                if withdrawal_pk not in owners
             )
             used = min(
                 item.quantity,
                 claimed + max(restocked_elsewhere, paid_elsewhere),
             )
+            if units.total == item.quantity:
+                used = item.quantity
             lines.append(
                 WithdrawableLine(item=item, quantity=item.quantity - used)
             )
@@ -441,10 +446,10 @@ class WithdrawalService:
         then in place, and a failure here never undoes the booking (staff
         can still mark a statement). It runs in the store's schema: a webhook
         commits after it has left its ``schema_context``."""
-        schema_name = connection.schema_name
+        schema_name = django_db.connection.schema_name
 
         def recheck() -> None:
-            with schema_context(schema_name):
+            with tenant_utils.schema_context(schema_name):
                 cls.recheck_statements(order_id)
 
         transaction.on_commit(recheck, robust=True)

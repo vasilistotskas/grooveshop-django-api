@@ -722,7 +722,7 @@ def settle_withdrawal_statements(
     compared with what the refunds paid for
     (``WithdrawalService.recheck_statements``), whichever path answered the
     refund and whether or not it was made for a statement (a line refunded in
-    full pays for every statement on it). One declined can be the last thing
-    a statement waited for: while a refund of its line is in flight, money
-    others have left over closes nothing."""
+    full pays for every statement on it). One declined can be the last answer
+    a statement waits for: a refund still in flight counts for nothing, and
+    the share it loses can be a cent of rounding the units can do without."""
     WithdrawalService.recheck_after_commit(attempt.order_id)

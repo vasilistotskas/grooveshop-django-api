@@ -1115,7 +1115,7 @@ class TestAValueIsHeldNotACountOfUnits:
 
         # 5.00 of the 6.00 shipping at 24% went back; the rest is still owed.
         assert held_shipping(order) == {Decimal("24.00"): Decimal("5.00")}
-        left = plan_pieces(order, {}, include_shipping=True)
+        left = plan_pieces(order, {}, include_shipping=True, withdrawal=None)
         assert [(p.rate, p.amount) for p in left] == [
             (Decimal("24.00"), Decimal("1.00")),
             (Decimal("13.00"), Decimal("4.00")),
@@ -1126,7 +1126,7 @@ class TestAValueIsHeldNotACountOfUnits:
         assert result.refunded == _eur("5.00")
         assert sum(held_shipping(order).values()) == Decimal("10.00")
         with pytest.raises(PaymentError, match="already refunded"):
-            plan_pieces(order, {}, include_shipping=True)
+            plan_pieces(order, {}, include_shipping=True, withdrawal=None)
 
 
 class TestRetryingThePendingRefundFromTheDialog:

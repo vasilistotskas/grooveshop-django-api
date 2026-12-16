@@ -8,8 +8,8 @@ already there.
 The release before this one does not write the columns, so a refund by lines
 it makes while this one rolls out has 0 in ``line_claimed``. Only staff make
 one, in the order's refund dialog. Until it is filled, its units count for it
-whatever it still holds, and its value as left over too, so the next refund of
-the line pays too little. As soon as the last pod of the release before has
+whatever it still holds, and what it holds counts as left over too, which pays
+for as many again: fewer units are offered than are owed. As soon as the last pod of the release before has
 gone, look for rows with ``kind = 'goods'``, ``quantity > 0`` and
 ``line_claimed = 0``: ``record_claims`` of ``0133`` run again fills them.
 Then run ``WithdrawalService.recheck_statements`` on those orders: a

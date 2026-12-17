@@ -1,0 +1,90 @@
+# The PostgreSQL image of the production and staging databases.
+#
+# Zalando's operator runs Spilo (PostgreSQL + Patroni). Zalando publishes no
+# image for each PostgreSQL patch release and asks users to build their own,
+# so this builds upstream's Dockerfile, unchanged, at a pinned commit. Debian
+# packages are the newest of the day it runs: POSTGRES_VERSION is what the
+# build must contain, and the job fails on anything else.
+#
+# To move: set SPILO_COMMIT (the head of upstream's default branch,
+# `trigger`) and POSTGRES_VERSION in a pull request. The pull request builds
+# and checks the image; the merge publishes it. Then pin the tag in
+# grooveshop-infrastructure, staging first.
+name: Spilo image
+
+on:
+  pull_request:
+    paths: ['.github/workflows/spilo-image.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/spilo-image.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spilo-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SPILO_COMMIT: 785c888e6e479870a188a17ffb2d7fb7bff5e310
+  POSTGRES_VERSION: '18.7'
+
+jobs:
+  build:
+    name: Build the Spilo image
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out Spilo
+        uses: actions/checkout@v7
+        with:
+          repository: zalando/spilo
+          ref: ${{ env.SPILO_COMMIT }}
+          persist-credentials: false
+
+      # Before Buildx, which pulls its own image from Docker Hub.
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Name the image
+        id: name
+        run: echo "tag=gro0ve/spilo-18:${POSTGRES_VERSION}-${SPILO_COMMIT:0:8}" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: postgres-appliance
+          build-args: PGVERSION=18
+          load: true
+          tags: ${{ steps.name.outputs.tag }}
+
+      # The volumes belong to 101:103, and PostgreSQL does not start without
+      # each library the cluster preloads.
+      - name: Check the image
+        env:
+          IMAGE: ${{ steps.name.outputs.tag }}
+        run: |
+          docker run --rm -i --entrypoint bash -e POSTGRES_VERSION "$IMAGE" -euo pipefail <<'CHECK'
+          postgres --version | grep -F "(PostgreSQL) ${POSTGRES_VERSION} "
+          test "$(id -u postgres):$(id -g postgres)" = 101:103
+          for lib in bg_mon pg_stat_statements pgextwlist pg_auth_mon set_user timescaledb pg_cron pg_stat_kcache; do
+            test -f "/usr/lib/postgresql/18/lib/${lib}.so" || { echo "missing ${lib}.so"; exit 1; }
+          done
+          patroni --version
+          CHECK
+
+      # The image the checks ran on, never a second build: the base image's tag
+      # and the Debian packages can change between two builds.
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          IMAGE: ${{ steps.name.outputs.tag }}
+        run: docker push "$IMAGE"

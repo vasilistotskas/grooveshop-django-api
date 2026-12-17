@@ -16,3 +16,14 @@ GitHub Actions (`.github/workflows/ci.yml`). The workflow starts on every pull r
 `.github/workflows/api-contract.yml` is separate: it calls the reusable `api-contract-check.yml`, which pairs the PR's documents with the release live in production and in staging (GitHub Deployments, recorded from the pods) and runs `api-contract/api-contract.sh`; the storefront and gateway PR checks call the same workflow. It always reports, so it is a required check; a PR that touches no contract document passes at once.
 
 `.github/workflows/whats-new.yml` is also separate: it calls the reusable `.github/workflows/whats-new-check.yml` on every pull request (`opened`, `edited`, `synchronize`, `reopened`) and push to `main`, running `scripts/whats_new_check.py --check-prs` and (on pull requests) `scripts/whats_new_declaration.py`. Keeping it out of `ci.yml` lets an edited PR body re-run the declaration check without cancelling the main test shards, and ensures the check runs on every pull request regardless of changed paths. See `docs/whats-new.md`.
+
+## The PostgreSQL image
+
+`.github/workflows/spilo-image.yml` builds the image the production and
+staging databases run: Zalando's Spilo at a pinned upstream commit, because
+Zalando publishes no image for each PostgreSQL patch release. A pull request
+that changes the file builds and checks the image; its merge publishes
+`gro0ve/spilo-18:<PostgreSQL version>-<Spilo commit>`. Nothing here deploys
+it: the tag is pinned in `grooveshop-infrastructure`, staging first. Keep the
+`postgres:` image of `ci.yml` and `infra.compose.yml` on the same PostgreSQL
+version, so the tests run on what production runs.

@@ -52,14 +52,17 @@ class MeiliTask(TenantTask):
     max_retries = 5
 
     def on_failure(self, exc, task_id, args, kwargs, einfo):
+        attempts = self.request.retries + 1
+        unit = "attempt" if attempts == 1 else "attempts"
         logger.error(
-            f"Meilisearch task {self.name} failed after {self.max_retries} retries. "
-            f"Task ID: {task_id}, Error: {exc}"
+            f"Meilisearch task {self.name} failed after {attempts} {unit}. "
+            f"Task ID: {task_id}, args={args}, kwargs={kwargs}, Error: {exc}"
         )
 
     def on_retry(self, exc, task_id, args, kwargs, einfo):
         logger.warning(
-            f"Meilisearch task {self.name} retrying. Task ID: {task_id}, Error: {exc}"
+            f"Meilisearch task {self.name} retrying. "
+            f"Task ID: {task_id}, args={args}, kwargs={kwargs}, Error: {exc}"
         )
 
 
@@ -85,82 +88,77 @@ def index_document_task(
     Returns:
         Dict with task status and details
     """
+    # Get the model class
+    model_class = apps.get_model(app_label, model_name)
+
+    # Fetch the instance
     try:
-        # Get the model class
-        model_class = apps.get_model(app_label, model_name)
-
-        # Fetch the instance
-        try:
-            instance = model_class.objects.get(pk=pk)
-        except model_class.DoesNotExist:
-            logger.warning(
-                f"Model {app_label}.{model_name} with pk={pk} not found, skipping indexing"
-            )
-            return {"status": "skipped", "reason": "instance_not_found"}
-
-        # Check if it should be indexed. If it no longer qualifies (e.g. the
-        # product was deactivated or soft-deleted), REMOVE any existing
-        # document instead of leaving stale, still-searchable data behind.
-        # This is the update path: post_save fires this task, and a save that
-        # flips meili_filter() to False must delete the document.
-        if not instance.meili_filter():
-            index_name = instance.get_meili_index_name()
-            document_pk = _get_document_pk(instance)
-            logger.debug(
-                f"Model {app_label}.{model_name} pk={pk} filtered out; "
-                f"removing document {document_pk} from {index_name}"
-            )
-            try:
-                task = _client.client.get_index(index_name).delete_document(
-                    document_pk
-                )
-                _client.client.wait_for_task(
-                    task.task_uid, timeout_in_ms=SINGLE_DOCUMENT_WAIT_MS
-                )
-            except SEARCH_TRANSIENT_ERRORS:
-                # The document may still be searchable: let ``MeiliTask``
-                # retry with backoff instead of reporting it removed.
-                raise
-            except Exception as exc:
-                # Not a failure a retry fixes (the index is gone, the
-                # engine rejected the request): nothing to retry, and the
-                # document is not reachable through a missing index.
-                logger.warning(
-                    f"Failed to remove filtered-out document {document_pk} "
-                    f"from {index_name}: {exc}"
-                )
-            return {"status": "removed", "reason": "filtered_out"}
-
-        # Serialize and index
-        document = _build_document(instance)
-        document_pk = document["id"]
-
-        index_name = type(instance).get_meili_index_name()
-        task = _client.client.get_index(index_name).add_documents([document])
-
-        # Bounded wait — don't hold the Celery worker slot indefinitely
-        # when Meilisearch queues are backlogged. A timeout here raises,
-        # which MeiliTask.autoretry_for catches and reschedules with
-        # exponential backoff.
-        finished = _client.client.wait_for_task(
-            task.task_uid, timeout_in_ms=SINGLE_DOCUMENT_WAIT_MS
+        instance = model_class.objects.get(pk=pk)
+    except model_class.DoesNotExist:
+        logger.warning(
+            f"Model {app_label}.{model_name} with pk={pk} not found, skipping indexing"
         )
+        return {"status": "skipped", "reason": "instance_not_found"}
 
-        if finished.status == "failed":
-            raise MeiliTaskFailed(finished.error, operation="index")
+    # Check if it should be indexed. If it no longer qualifies (e.g. the
+    # product was deactivated or soft-deleted), REMOVE any existing
+    # document instead of leaving stale, still-searchable data behind.
+    # This is the update path: post_save fires this task, and a save that
+    # flips meili_filter() to False must delete the document.
+    if not instance.meili_filter():
+        index_name = instance.get_meili_index_name()
+        document_pk = _get_document_pk(instance)
+        logger.debug(
+            f"Model {app_label}.{model_name} pk={pk} filtered out; "
+            f"removing document {document_pk} from {index_name}"
+        )
+        try:
+            task = _client.client.get_index(index_name).delete_document(
+                document_pk
+            )
+            _client.client.wait_for_task(
+                task.task_uid, timeout_in_ms=SINGLE_DOCUMENT_WAIT_MS
+            )
+        except SEARCH_TRANSIENT_ERRORS:
+            # The document may still be searchable: let ``MeiliTask``
+            # retry with backoff instead of reporting it removed.
+            raise
+        except Exception as exc:
+            # Not a failure a retry fixes (the index is gone, the
+            # engine rejected the request): nothing to retry, and the
+            # document is not reachable through a missing index.
+            logger.warning(
+                f"Failed to remove filtered-out document {document_pk} "
+                f"from {index_name}: {exc}"
+            )
+        return {"status": "removed", "reason": "filtered_out"}
 
-        logger.info(f"Indexed {app_label}.{model_name} pk={pk} to {index_name}")
+    # Serialize and index
+    document = _build_document(instance)
+    document_pk = document["id"]
 
-        return {
-            "status": "success",
-            "index": index_name,
-            "document_id": document_pk,
-            "task_uid": task.task_uid,
-        }
+    index_name = type(instance).get_meili_index_name()
+    task = _client.client.get_index(index_name).add_documents([document])
 
-    except Exception as e:
-        logger.error(f"Error indexing {app_label}.{model_name} pk={pk}: {e}")
-        raise
+    # Bounded wait — don't hold the Celery worker slot indefinitely
+    # when Meilisearch queues are backlogged. A timeout here raises,
+    # which MeiliTask.autoretry_for catches and reschedules with
+    # exponential backoff.
+    finished = _client.client.wait_for_task(
+        task.task_uid, timeout_in_ms=SINGLE_DOCUMENT_WAIT_MS
+    )
+
+    if finished.status == "failed":
+        raise MeiliTaskFailed(finished.error, operation="index")
+
+    logger.info(f"Indexed {app_label}.{model_name} pk={pk} to {index_name}")
+
+    return {
+        "status": "success",
+        "index": index_name,
+        "document_id": document_pk,
+        "task_uid": task.task_uid,
+    }
 
 
 @shared_task(
@@ -239,7 +237,7 @@ def index_documents_task(
             failures.append(exc)
     if failures:
         for extra in failures[1:]:
-            logger.error(
+            logger.warning(
                 f"Also failed on {app_label}.{model_name} batch: {extra}"
             )
         raise failures[0]
@@ -277,37 +275,28 @@ def delete_document_task(
     Returns:
         Dict with task status and details
     """
-    try:
-        task = _client.client.get_index(index_name).delete_document(document_pk)
+    task = _client.client.get_index(index_name).delete_document(document_pk)
 
-        # Bounded wait — consistent with index_document_task timeout.
-        finished = _client.client.wait_for_task(
-            task.task_uid, timeout_in_ms=SINGLE_DOCUMENT_WAIT_MS
-        )
+    # Bounded wait — consistent with index_document_task timeout.
+    finished = _client.client.wait_for_task(
+        task.task_uid, timeout_in_ms=SINGLE_DOCUMENT_WAIT_MS
+    )
 
-        if finished.status == "failed":
-            # Document not found is not an error
-            if "document_not_found" in str(finished.error).lower():
-                logger.debug(
-                    f"Document {document_pk} not found in {index_name}"
-                )
-                return {"status": "skipped", "reason": "document_not_found"}
-            raise MeiliTaskFailed(finished.error, operation="delete")
+    if finished.status == "failed":
+        # Document not found is not an error
+        if "document_not_found" in str(finished.error).lower():
+            logger.debug(f"Document {document_pk} not found in {index_name}")
+            return {"status": "skipped", "reason": "document_not_found"}
+        raise MeiliTaskFailed(finished.error, operation="delete")
 
-        logger.info(f"Deleted document {document_pk} from {index_name}")
+    logger.info(f"Deleted document {document_pk} from {index_name}")
 
-        return {
-            "status": "success",
-            "index": index_name,
-            "document_id": document_pk,
-            "task_uid": task.task_uid,
-        }
-
-    except Exception as e:
-        logger.error(
-            f"Error deleting document {document_pk} from {index_name}: {e}"
-        )
-        raise
+    return {
+        "status": "success",
+        "index": index_name,
+        "document_id": document_pk,
+        "task_uid": task.task_uid,
+    }
 
 
 @shared_task(
@@ -340,110 +329,103 @@ def reindex_model_task(
         "DEFAULT_BATCH_SIZE", 1000
     )
 
-    try:
-        model_class = apps.get_model(app_label, model_name)
-        index_name = model_class.get_meili_index_name()
+    model_class = apps.get_model(app_label, model_name)
+    index_name = model_class.get_meili_index_name()
 
-        # Optionally clear the index first
-        if clear_first:
-            task = _client.client.get_index(index_name).delete_all_documents()
-            finished = _client.client.wait_for_task(task.task_uid)
-            if finished.status == "failed":
-                raise MeiliTaskFailed(finished.error, operation="clear index")
-            logger.info(f"Cleared index {index_name}")
+    # Optionally clear the index first
+    if clear_first:
+        task = _client.client.get_index(index_name).delete_all_documents()
+        finished = _client.client.wait_for_task(task.task_uid)
+        if finished.status == "failed":
+            raise MeiliTaskFailed(finished.error, operation="clear index")
+        logger.info(f"Cleared index {index_name}")
 
-        # Get queryset — force pk ordering so PostgreSQL slicing is
-        # deterministic across batches. Without an explicit ORDER BY,
-        # rows can be skipped or duplicated between slices.
-        if hasattr(model_class, "get_meilisearch_queryset"):
-            queryset = model_class.get_meilisearch_queryset()
-        else:
-            queryset = model_class.objects.all()
-        queryset = queryset.order_by("pk")
+    # Get queryset — force pk ordering so PostgreSQL slicing is
+    # deterministic across batches. Without an explicit ORDER BY,
+    # rows can be skipped or duplicated between slices.
+    if hasattr(model_class, "get_meilisearch_queryset"):
+        queryset = model_class.get_meilisearch_queryset()
+    else:
+        queryset = model_class.objects.all()
+    queryset = queryset.order_by("pk")
 
-        total_count = queryset.count()
-        total_indexed = 0
-        total_filtered = 0
-        tasks = []
+    total_count = queryset.count()
+    total_indexed = 0
+    total_filtered = 0
+    tasks = []
 
-        def _process_batch(batch: list) -> None:
-            nonlocal total_indexed, total_filtered
-            documents = []
-            for instance in batch:
-                if not instance.meili_filter():
-                    total_filtered += 1
-                    continue
+    def _process_batch(batch: list) -> None:
+        nonlocal total_indexed, total_filtered
+        documents = []
+        for instance in batch:
+            if not instance.meili_filter():
+                total_filtered += 1
+                continue
 
-                documents.append(_build_document(instance))
+            documents.append(_build_document(instance))
 
-            if documents:
-                task = _client.client.get_index(index_name).add_documents(
-                    documents
-                )
-                tasks.append(task)
-                total_indexed += len(documents)
+        if documents:
+            task = _client.client.get_index(index_name).add_documents(documents)
+            tasks.append(task)
+            total_indexed += len(documents)
 
-        # Iterator-based batching avoids the LIMIT/OFFSET O(n²) scan:
-        # each OFFSET N forces Postgres to scan and discard N rows before
-        # returning the next batch.  .iterator() streams rows in a single
-        # server-side cursor pass; we buffer them manually into chunks
-        # matching batch_size before sending to Meilisearch.
-        current_batch: list = []
-        processed = 0
-        for instance in queryset.iterator(chunk_size=batch_size):
-            current_batch.append(instance)
-            if len(current_batch) >= batch_size:
-                _process_batch(current_batch)
-                processed += len(current_batch)
-                current_batch = []
-                progress = min(
-                    100,
-                    int(processed / total_count * 100) if total_count else 100,
-                )
-                self.update_state(
-                    state="PROGRESS",
-                    meta={
-                        "current": processed,
-                        "total": total_count,
-                        "percent": progress,
-                    },
-                )
-        if current_batch:
+    # Iterator-based batching avoids the LIMIT/OFFSET O(n²) scan:
+    # each OFFSET N forces Postgres to scan and discard N rows before
+    # returning the next batch.  .iterator() streams rows in a single
+    # server-side cursor pass; we buffer them manually into chunks
+    # matching batch_size before sending to Meilisearch.
+    current_batch: list = []
+    processed = 0
+    for instance in queryset.iterator(chunk_size=batch_size):
+        current_batch.append(instance)
+        if len(current_batch) >= batch_size:
             _process_batch(current_batch)
             processed += len(current_batch)
+            current_batch = []
+            progress = min(
+                100,
+                int(processed / total_count * 100) if total_count else 100,
+            )
+            self.update_state(
+                state="PROGRESS",
+                meta={
+                    "current": processed,
+                    "total": total_count,
+                    "percent": progress,
+                },
+            )
+    if current_batch:
+        _process_batch(current_batch)
+        processed += len(current_batch)
 
-        # Wait for all tasks
-        failed_tasks = []
-        for task in tasks:
-            finished = _client.client.wait_for_task(task.task_uid)
-            if finished.status == "failed":
-                failed_tasks.append(
-                    {"task_uid": task.task_uid, "error": str(finished.error)}
-                )
-
-        logger.info(
-            f"Reindexed {total_indexed} documents to {index_name}, "
-            f"{total_filtered} filtered out"
-        )
-
-        if failed_tasks:
-            raise RuntimeError(
-                f"reindex_model_task partial failure for {index_name}: "
-                f"{len(failed_tasks)} Meilisearch task(s) failed: "
-                f"{failed_tasks}"
+    # Wait for all tasks
+    failed_tasks = []
+    for task in tasks:
+        finished = _client.client.wait_for_task(task.task_uid)
+        if finished.status == "failed":
+            failed_tasks.append(
+                {"task_uid": task.task_uid, "error": str(finished.error)}
             )
 
-        return {
-            "status": "success",
-            "index": index_name,
-            "total_indexed": total_indexed,
-            "total_filtered": total_filtered,
-            "total_records": total_count,
-        }
+    logger.info(
+        f"Reindexed {total_indexed} documents to {index_name}, "
+        f"{total_filtered} filtered out"
+    )
 
-    except Exception as e:
-        logger.error(f"Error reindexing {app_label}.{model_name}: {e}")
-        raise
+    if failed_tasks:
+        raise RuntimeError(
+            f"reindex_model_task partial failure for {index_name}: "
+            f"{len(failed_tasks)} Meilisearch task(s) failed: "
+            f"{failed_tasks}"
+        )
+
+    return {
+        "status": "success",
+        "index": index_name,
+        "total_indexed": total_indexed,
+        "total_filtered": total_filtered,
+        "total_records": total_count,
+    }
 
 
 def _build_document(instance) -> dict:

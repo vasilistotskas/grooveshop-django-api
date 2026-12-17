@@ -3,6 +3,20 @@
 
 
 
+## v3.307.9 (2026-12-17)
+
+### Bug fixes
+
+* fix(deps): security updates of urllib3 and pypdf (#1123) ([`34d9dc1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/34d9dc1f3388ec2566fe8cec428ceeaecc1ecd72))
+
+### Continuous integration
+
+* ci(database): build our own Spilo image with PostgreSQL 18.7 (#1122) ([`4eb823b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4eb823b30241e08d04da6c0e18ae7e761c40ab40))
+
+* ci(database): build our own Spilo image with PostgreSQL 18.7 ([`4eb823b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4eb823b30241e08d04da6c0e18ae7e761c40ab40))
+
+* ci(database): publish the image the checks ran on ([`4eb823b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4eb823b30241e08d04da6c0e18ae7e761c40ab40))
+
 ## v3.307.8 (2026-12-16)
 
 ### Bug fixes

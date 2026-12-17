@@ -46,7 +46,7 @@ dependencies = [
   "pillow==13.0.0",
   "psycopg[binary,pool]==3.3.10",
   "python-dotenv==1.2.4",
-  "qrcode==8.2",
+  "qrcode==8.3.1",
   "urllib3==2.8.1",
   "uvicorn==0.58.0",
   "celery[redis] >=5.7.0,<6.0.0",

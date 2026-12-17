@@ -9,15 +9,18 @@ The Meilisearch client is the only thing mocked.
 
 from __future__ import annotations
 
+import logging
 from itertools import chain, count, repeat
 from unittest.mock import MagicMock, patch
 
 import pytest
+from celery.app import trace
 from meilisearch.errors import (
     MeilisearchCommunicationError,
     MeilisearchTimeoutError,
 )
 
+from core import celery_app
 from meili.exceptions import MeiliTaskFailed
 from meili.tasks import (
     delete_document_task,
@@ -94,7 +97,7 @@ class TestIndexDocumentTask:
         assert "_geo" not in documents[0]
         client.wait_for_task.assert_called_once_with(100, timeout_in_ms=5000)
 
-    def test_failed_meilisearch_task_raises_so_celery_retries(self):
+    def test_failed_meilisearch_task_raises_without_retry(self):
         translation = _product_translation(active=True)
         client, _index = _client(statuses=("failed",), error="disk full")
 
@@ -298,3 +301,111 @@ class TestReindexModelTask:
         assert "1 Meilisearch task(s) failed" in message
         assert "'task_uid': 100" in message
         assert "bad doc" in message
+
+
+def _task_logs(caplog):
+    return [
+        (level, message)
+        for name, level, message in caplog.record_tuples
+        if name == "meili.tasks" and level >= logging.WARNING
+    ]
+
+
+@pytest.mark.django_db
+class TestTaskLogging:
+    @pytest.fixture(autouse=True)
+    def _worker_retries(self, settings, caplog):
+        # Keep the traced request when TenantTask calls super().__call__,
+        # as a worker does. Let Celery handle exceptions on every attempt.
+        settings.CELERY_TASK_EAGER_PROPAGATES = False
+        caplog.set_level(logging.WARNING, logger="meili.tasks")
+        trace.setup_worker_optimizations(celery_app)
+        try:
+            yield
+        finally:
+            trace.reset_worker_optimizations(celery_app)
+
+    def test_index_recovers_from_timeout(self, caplog):
+        pk = _product_translation(active=True).pk
+        args = ("product", "producttranslation", pk)
+        client, _ = _client()
+        timeout = MeilisearchTimeoutError("5000ms")
+        client.wait_for_task.side_effect = [
+            timeout,
+            MagicMock(status="succeeded"),
+        ]
+
+        with patch("meili._client.client", client):
+            result = index_document_task.apply(args=args)
+
+        assert result.get()["status"] == "success"
+        assert client.wait_for_task.call_count == 2
+        warning = (
+            "Meilisearch task meili.index_document retrying. "
+            f"Task ID: {result.id}, args={args}, kwargs={{}}, Error: {timeout}"
+        )
+        assert _task_logs(caplog) == [(logging.WARNING, warning)]
+
+    def test_index_exhausts_retries(self, caplog):
+        pk = _product_translation(active=True).pk
+        args = ("product", "producttranslation", pk)
+        client, _ = _client()
+        timeout = MeilisearchTimeoutError("5000ms")
+        client.wait_for_task.side_effect = timeout
+
+        with patch("meili._client.client", client):
+            result = index_document_task.apply(args=args)
+
+        assert result.failed()
+        assert isinstance(result.result, MeilisearchTimeoutError)
+        assert client.wait_for_task.call_count == 6
+        detail = (
+            f"Task ID: {result.id}, args={args}, kwargs={{}}, Error: {timeout}"
+        )
+        task = "Meilisearch task meili.index_document"
+        warning = f"{task} retrying. {detail}"
+        error = f"{task} failed after 6 attempts. {detail}"
+        assert _task_logs(caplog) == [(logging.WARNING, warning)] * 5 + [
+            (logging.ERROR, error)
+        ]
+
+    def test_index_rejected_without_retry(self, caplog):
+        kwargs = {
+            "app_label": "product",
+            "model_name": "producttranslation",
+            "pk": _product_translation(active=True).pk,
+        }
+        client, _ = _client(statuses=("failed",), error="disk full")
+
+        with patch("meili._client.client", client):
+            result = index_document_task.apply(kwargs=kwargs)
+
+        assert result.failed()
+        assert isinstance(result.result, MeiliTaskFailed)
+        assert client.wait_for_task.call_count == 1
+        error = (
+            "Meilisearch task meili.index_document failed after 1 attempt. "
+            f"Task ID: {result.id}, args=(), kwargs={kwargs}, "
+            f"Error: {result.result}"
+        )
+        assert _task_logs(caplog) == [(logging.ERROR, error)]
+
+    def test_delete_recovers_from_timeout(self, caplog):
+        args = ("acme__ProductTranslation", "42")
+        client, _ = _client()
+        timeout = MeilisearchTimeoutError("5000ms")
+        client.wait_for_task.side_effect = [
+            timeout,
+            MagicMock(status="succeeded"),
+        ]
+
+        with patch("meili._client.client", client):
+            result = delete_document_task.apply(args=args)
+
+        assert result.get()["status"] == "success"
+        assert client.wait_for_task.call_count == 2
+        warning = (
+            "Meilisearch task meili.delete_document retrying. "
+            f"Task ID: {result.id}, args={args}, kwargs={{}}, Error: {timeout}"
+        )
+        assert _task_logs(caplog) == [(logging.WARNING, warning)]

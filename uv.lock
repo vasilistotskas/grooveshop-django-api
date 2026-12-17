@@ -1404,7 +1404,7 @@ requires-dist = [
     { name = "gunicorn", specifier = "==27.0.1" },
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "measurement", specifier = "==3.2.2" },
-    { name = "meilisearch", specifier = "==0.43.0" },
+    { name = "meilisearch", specifier = "==0.43.2" },
     { name = "nh3", specifier = ">=0.3.8" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "phonenumbers", specifier = "==9.0.45" },
@@ -1416,7 +1416,7 @@ requires-dist = [
     { name = "requests", specifier = "==2.34.2" },
     { name = "standardwebhooks", specifier = "==1.4.2" },
     { name = "urllib3", specifier = "==2.8.1" },
-    { name = "uvicorn", specifier = "==0.56.0" },
+    { name = "uvicorn", specifier = "==0.58.0" },
     { name = "uvicorn-worker", specifier = ">=0.4.0" },
     { name = "weasyprint", specifier = ">=70.0" },
     { name = "websockets", specifier = ">=17.4" },
@@ -1753,15 +1753,15 @@ wheels = [
 
 [[package]]
 name = "meilisearch"
-version = "0.43.0"
+version = "0.43.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "camel-converter", extra = ["pydantic"] },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8a/98/0c0231e407683304374c26c41f225bc80424afd1944733df0d9e4bbe8e02/meilisearch-0.43.0.tar.gz", hash = "sha256:c3f578a54070e0b545f081261fe1ee47a73ae022b17d230b949d889f0d9a7e7e", size = 33980, upload-time = "2026-07-22T08:12:29.38Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a1/14/333f8a9bfb22de8353c7fb84f30769d34d1acdb16ec4e5abf43425dacf2a/meilisearch-0.43.2.tar.gz", hash = "sha256:86bb14a3e8bb148575275dbe60cf539cbba377b38cdc5590278f79e5b966f626", size = 36249, upload-time = "2026-12-16T17:02:11.159Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/70/cd4e0773eb4bcb22cc1f4d6b43d487f4a20fc515dbf1078e76a67e514c75/meilisearch-0.43.0-py3-none-any.whl", hash = "sha256:4226734a510211f0183c2f16af7b6077d239f0c4ec310a58ef564ae704cabe26", size = 34638, upload-time = "2026-07-22T08:12:28.325Z" },
+    { url = "https://files.pythonhosted.org/packages/77/e9/9f96d99e82297bc11d4e768dbcb3d25ae61361d3059532b26174efc64dd7/meilisearch-0.43.2-py3-none-any.whl", hash = "sha256:ed526e82b3e4d2aa0ab629c32d8778873ba5a77c5fe11609cd5aea74bb4b7a41", size = 35692, upload-time = "2026-12-16T17:02:10.265Z" },
 ]
 
 [[package]]
@@ -2939,15 +2939,15 @@ wheels = [
 
 [[package]]
 name = "uvicorn"
-version = "0.56.0"
+version = "0.58.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "h11" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b5/ed/e5edf642fd8ce51f4695d71ce6ac8a3396bf04ddc0c58fa1e88979096117/uvicorn-0.56.0.tar.gz", hash = "sha256:060a22a20146effda0dc29a84b500504a5645f357b796f2e53c075b39c3ca440", size = 116944, upload-time = "2026-12-07T13:56:52.882Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2c/8f/89bff6f7703a2663a234374ee3ae9ec6b99815cb4cfbec2b9f78f781b749/uvicorn-0.58.0.tar.gz", hash = "sha256:fa388b2da85283ab6fe2d656cff2c5e067c510b10db907ef71b5903deca4c62f", size = 119380, upload-time = "2026-12-16T10:15:27.532Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/89/03/e02c59c64b5e225d7a277e10586ac3e60ddb3c9ee839ce201313520d914a/uvicorn-0.56.0-py3-none-any.whl", hash = "sha256:978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d", size = 88595, upload-time = "2026-12-07T13:56:51.747Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/91/6f86d2781c752382f77f9b7f1dbbbaafd5172e9cc7b36a9804f99a0d9007/uvicorn-0.58.0-py3-none-any.whl", hash = "sha256:438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e", size = 89603, upload-time = "2026-12-16T10:15:26.102Z" },
 ]
 
 [[package]]

@@ -3,6 +3,22 @@
 
 
 
+## v3.307.10 (2026-12-17)
+
+### Bug fixes
+
+* fix(search): log a search-indexing failure once, when its retries are used up (#1126) ([`0d44134`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0d44134f3cf89ef40248f931ff1a66a718530983))
+
+* fix(search): log a search-indexing failure once, when its retries are used up
+
+A timeout can recover on retry, so logging each attempt as an error
+can fail a healthy deploy. Let Celery report retries as warnings and
+log the identifiers and actual attempt count on terminal failure. ([`0d44134`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0d44134f3cf89ef40248f931ff1a66a718530983))
+
+* fix(deps): uvicorn 0.58.0, meilisearch 0.43.2 and uv 0.13.17 ([`0d44134`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0d44134f3cf89ef40248f931ff1a66a718530983))
+
+* fix(deps): qrcode 8.3.1 and the indirect packages a day old ([`0d44134`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0d44134f3cf89ef40248f931ff1a66a718530983))
+
 ## v3.307.9 (2026-12-17)
 
 ### Bug fixes

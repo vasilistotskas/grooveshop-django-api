@@ -81,13 +81,10 @@ jobs:
           patroni --version
           CHECK
 
+      # The image the checks ran on, never a second build: the base image's tag
+      # and the Debian packages can change between two builds.
       - name: Publish
         if: github.event_name == 'push'
-        uses: docker/build-push-action@v7
-        with:
-          context: postgres-appliance
-          build-args: PGVERSION=18
-          push: true
-          tags: ${{ steps.name.outputs.tag }}
-          sbom: true
-          provenance: mode=max
+        env:
+          IMAGE: ${{ steps.name.outputs.tag }}
+        run: docker push "$IMAGE"

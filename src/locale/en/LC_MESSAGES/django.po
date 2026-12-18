@@ -2146,6 +2146,9 @@ msgstr "Attached to this email: the model withdrawal form and the terms of use y
 msgid "Attached to this email: the model withdrawal form."
 msgstr "Attached to this email: the model withdrawal form."
 
+msgid "Attached to this email: the terms of use your order was placed under."
+msgstr "Attached to this email: the terms of use your order was placed under."
+
 msgid "Attachment"
 msgstr "Attachment"
 
@@ -17074,8 +17077,8 @@ msgstr "To confirm your email address, open this link:"
 msgid "To customers"
 msgstr "To customers"
 
-msgid "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the attached model withdrawal form, but it is not obligatory."
-msgstr "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the attached model withdrawal form, but it is not obligatory."
+msgid "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email)."
+msgstr "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email)."
 
 msgid "To issue in timologio"
 msgstr "To issue in timologio"
@@ -18959,6 +18962,9 @@ msgstr "You may list at most %(limit)s never-translate terms."
 #, python-format
 msgid "You may provide at most %(limit)s examples."
 msgstr "You may provide at most %(limit)s examples."
+
+msgid "You may use the attached model withdrawal form, but it is not obligatory."
+msgstr "You may use the attached model withdrawal form, but it is not obligatory."
 
 msgid "You might also like"
 msgstr "You might also like"

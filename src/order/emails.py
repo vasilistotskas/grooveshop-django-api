@@ -200,7 +200,7 @@ def suggestion_strip_of(order: Order) -> EmailStrip | None:
     return getattr(order, _STRIP_ATTRIBUTE, None)
 
 
-def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
+def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     """The context shared by the two confirmation emails."""
     pay_way = order.pay_way
 
@@ -260,7 +260,7 @@ def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
     # lose it: a failure building them is logged and the
     # confirmation goes out without the strip.
     try:
-        suggestion_strip = order_email_strip(order, language=language)
+        suggestion_strip = order_email_strip(order, language=env.language)
     except Exception:
         logger.exception(
             "Order #%s confirmation: suggestions failed, sending without them",
@@ -271,7 +271,7 @@ def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
     setattr(order, _STRIP_ATTRIBUTE, suggestion_strip)
 
     return {
-        **_contract_terms_context(order, language),
+        **_contract_terms_context(order, env),
         "order_id": order.id,
         "order": order,
         "items": _lines(order),
@@ -290,7 +290,7 @@ def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
     }
 
 
-def _contract_terms_context(order: Order, language: str) -> dict[str, Any]:
+def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     """What the confirmation carries as the contract's durable record
     (art. 8(7) of Directive 2011/83/EU): the right of withdrawal and who
     the seller is. The model withdrawal form and the terms the order was
@@ -301,7 +301,15 @@ def _contract_terms_context(order: Order, language: str) -> dict[str, Any]:
     enforces; who pays the return is the store's ``RETURN_FEES`` now, which
     is when the shopper reads it, and says nothing when the store has not
     stated it.
+
+    The body names only the documents the message carries (a PDF that
+    could not be rendered is left out, ``order.confirmation_documents``);
+    a preview, which carries none, shows the message as it is meant to
+    go.
     """
+    language = env.language
+    attached = {attachment.filename for attachment in env.attachments}
+    recorded = confirmation_documents.recorded_terms(order) is not None
     withdrawal_url = withdrawal_function_url(language=language)
     return_fees = store_setting("RETURN_FEES")
     return {
@@ -310,9 +318,14 @@ def _contract_terms_context(order: Order, language: str) -> dict[str, Any]:
         "withdrawal_link": format_html(
             '<a href="{}">{}</a>', withdrawal_url, withdrawal_url
         ),
-        "terms_attached": (
-            confirmation_documents.recorded_terms(order) is not None
-        ),
+        "form_attached": env.is_preview
+        or confirmation_documents.withdrawal_form_filename(
+            order, language=language
+        )
+        in attached,
+        "terms_attached": (env.is_preview and recorded)
+        or confirmation_documents.terms_filename(order, language=language)
+        in attached,
         "store_pays_return": return_fees == "free",
         "customer_pays_return": return_fees == "customer",
         "seller_lines": legal_identity.identity_lines(
@@ -328,7 +341,7 @@ def _contract_terms_context(order: Order, language: str) -> dict[str, Any]:
 
 def _confirmation(order: Order, env: RenderEnv) -> dict[str, Any]:
     with _email_language(order, env.language):
-        return _confirmation_context(order, env.language)
+        return _confirmation_context(order, env)
 
 
 def unreviewed_products(order: Order) -> dict[int, Product]:

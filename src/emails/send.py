@@ -151,7 +151,11 @@ def deliver_to(
     rendered = render(
         email_type,
         obj,
-        RenderEnv(language=recipient.language, recipient=recipient),
+        RenderEnv(
+            language=recipient.language,
+            recipient=recipient,
+            attachments=attachments,
+        ),
     )
     if test_by is not None:
         with translation.override(recipient.language):

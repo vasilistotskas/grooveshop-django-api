@@ -1,7 +1,7 @@
 {% load i18n %}{% trans "RIGHT OF WITHDRAWAL" %}
 {% blocktrans trimmed count days=withdrawal_days %}You have the right to withdraw from this contract within {{ days }} day without giving any reason. The withdrawal period will expire after {{ days }} day from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods.{% plural %}You have the right to withdraw from this contract within {{ days }} days without giving any reason. The withdrawal period will expire after {{ days }} days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods.{% endblocktrans %}
 
-{% trans "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the attached model withdrawal form, but it is not obligatory." %}
+{% trans "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email)." %}{% if form_attached %} {% trans "You may use the attached model withdrawal form, but it is not obligatory." %}{% endif %}
 
 {% blocktrans trimmed with link=withdrawal_url %}You can also exercise your right of withdrawal online at {{ link }}. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay.{% endblocktrans %}
 
@@ -19,9 +19,9 @@
 {% elif customer_pays_return %}{% trans "You will have to bear the direct cost of returning the goods." %}
 
 {% endif %}{% trans "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods." %}
-
-{% if terms_attached %}{% trans "Attached to this email: the model withdrawal form and the terms of use your order was placed under." %}{% else %}{% trans "Attached to this email: the model withdrawal form." %}{% endif %}
-{% if seller_lines %}
+{% if form_attached or terms_attached %}
+{% if form_attached and terms_attached %}{% trans "Attached to this email: the model withdrawal form and the terms of use your order was placed under." %}{% elif form_attached %}{% trans "Attached to this email: the model withdrawal form." %}{% elif terms_attached %}{% trans "Attached to this email: the terms of use your order was placed under." %}{% endif %}
+{% endif %}{% if seller_lines %}
 {% trans "SELLER" %}
 {% for line in seller_lines %}{% if line.label %}{{ line.label }}: {% endif %}{{ line.value }}
 {% endfor %}{% endif %}

@@ -2151,6 +2151,9 @@ msgstr "Επισυνάπτονται σε αυτό το email το υπόδει�
 msgid "Attached to this email: the model withdrawal form."
 msgstr "Επισυνάπτεται σε αυτό το email το υπόδειγμα εντύπου υπαναχώρησης."
 
+msgid "Attached to this email: the terms of use your order was placed under."
+msgstr "Επισυνάπτονται σε αυτό το email οι όροι χρήσης υπό τους οποίους υποβλήθηκε η παραγγελία σας."
+
 msgid "Attachment"
 msgstr "Συνημμένο"
 
@@ -17077,8 +17080,8 @@ msgstr "Για να επιβεβαιώσετε τη διεύθυνση email σ�
 msgid "To customers"
 msgstr "Προς τους πελάτες"
 
-msgid "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the attached model withdrawal form, but it is not obligatory."
-msgstr "Προκειμένου να ασκήσετε το δικαίωμα υπαναχώρησης, οφείλετε να μας ενημερώσετε, στα στοιχεία που ακολουθούν, για την απόφασή σας να υπαναχωρήσετε από την παρούσα σύμβαση με μια ξεκάθαρη δήλωση (π.χ. επιστολή που θα σταλεί με ταχυδρομείο ή ηλεκτρονικό ταχυδρομείο). Μπορείτε να χρησιμοποιήσετε το συνημμένο υπόδειγμα εντύπου υπαναχώρησης, χωρίς τούτο να είναι υποχρεωτικό."
+msgid "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email)."
+msgstr "Προκειμένου να ασκήσετε το δικαίωμα υπαναχώρησης, οφείλετε να μας ενημερώσετε, στα στοιχεία που ακολουθούν, για την απόφασή σας να υπαναχωρήσετε από την παρούσα σύμβαση με μια ξεκάθαρη δήλωση (π.χ. επιστολή που θα σταλεί με ταχυδρομείο ή ηλεκτρονικό ταχυδρομείο)."
 
 msgid "To issue in timologio"
 msgstr "Για έκδοση στο timologio"
@@ -18962,6 +18965,9 @@ msgstr "Μπορείτε να καταχωρίσετε το πολύ %(limit)s �
 #, python-format
 msgid "You may provide at most %(limit)s examples."
 msgstr "Μπορείτε να προσθέσετε το πολύ %(limit)s παραδείγματα."
+
+msgid "You may use the attached model withdrawal form, but it is not obligatory."
+msgstr "Μπορείτε να χρησιμοποιήσετε το συνημμένο υπόδειγμα εντύπου υπαναχώρησης, χωρίς τούτο να είναι υποχρεωτικό."
 
 msgid "You might also like"
 msgstr "Μπορεί να σας ενδιαφέρουν"

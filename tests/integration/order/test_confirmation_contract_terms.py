@@ -20,6 +20,7 @@ from django.core import mail
 from extra_settings.models import Setting
 from pypdf import PdfReader
 
+from order import confirmation_documents
 from order.checkout.legal_acceptance import OrderLegalAcceptanceService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -247,3 +248,86 @@ def test_the_terms_attached_are_the_version_the_order_recorded():
         "Attached to this email: the model withdrawal form and the terms "
         "of use your order was placed under.\n"
     ) in text
+
+
+FORM_SENTENCE = (
+    "You may use the attached model withdrawal form, but it is not obligatory."
+)
+
+
+def _failing(template: str):
+    """``_pdf`` with *template* failing as a broken renderer would."""
+    real = confirmation_documents._pdf
+
+    def render(name, context):
+        if name == template:
+            raise RuntimeError("renderer failed")
+        return real(name, context)
+
+    return patch("order.confirmation_documents._pdf", side_effect=render)
+
+
+def test_the_confirmation_goes_without_a_document_that_fails(caplog):
+    """The terms fail to render: the mail still goes, with the form, and
+    its body names the form alone."""
+    order = _order()
+    OrderLegalAcceptanceService.record(order, checkout_acceptance("en"))
+
+    with _failing("legal/terms_document.html"):
+        message, text, html = _send(order)
+
+    assert [name for name, _content, _mimetype in message.attachments] == [
+        f"withdrawal-form-{order.id}.pdf"
+    ]
+    assert "Attached to this email: the model withdrawal form.\n" in text
+    assert "<p>Attached to this email: the model withdrawal form.</p>" in html
+    assert FORM_SENTENCE in text
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "order.confirmation_documents"
+    ] == [
+        (
+            f"Order #{order.id} confirmation: the terms PDF could not be "
+            "rendered and is left out"
+        )
+    ]
+
+
+def test_the_confirmation_goes_when_no_document_renders():
+    order = _order()
+    OrderLegalAcceptanceService.record(order, checkout_acceptance("en"))
+
+    with patch(
+        "order.confirmation_documents._pdf",
+        side_effect=RuntimeError("renderer failed"),
+    ):
+        message, text, html = _send(order)
+
+    assert message.attachments == []
+    for body in (text, html):
+        assert "Attached to this email" not in body
+        assert FORM_SENTENCE not in body
+        assert PERIOD.format(days=order.withdrawal_period_days) in body
+    assert (
+        "To exercise the right of withdrawal, you must inform us, at the "
+        "details below, of your decision to withdraw from this contract by "
+        "an unequivocal statement (e.g. a letter sent by post or email).\n"
+    ) in text
+
+
+def test_the_form_alone_failing_leaves_the_terms():
+    order = _order()
+    OrderLegalAcceptanceService.record(order, checkout_acceptance("en"))
+
+    with _failing("legal/withdrawal_form.html"):
+        message, text, html = _send(order)
+
+    assert [name for name, _content, _mimetype in message.attachments] == [
+        f"terms-of-use-{order.id}.pdf"
+    ]
+    assert (
+        "Attached to this email: the terms of use your order was placed "
+        "under.\n"
+    ) in text
+    assert FORM_SENTENCE not in html

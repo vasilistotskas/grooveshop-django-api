@@ -20,9 +20,17 @@ PDFs rather than more body text: the form is printed and filled in by
 hand, and a store's terms can run long enough for a mail client to clip
 the message, where an attachment stays whole. They are rendered with
 WeasyPrint, as the retail receipts are (``order.accounting.invoicing``).
+
+The confirmation is never held back by a document: each PDF is rendered
+on its own, one that fails is logged and left out, and the email goes
+with the others. Its body names only the documents that travel with it
+(``order.emails._contract_terms_context`` reads the attachments).
 """
 
 from __future__ import annotations
+
+import logging
+from collections.abc import Callable
 
 from django.template.loader import render_to_string
 from django.utils import translation
@@ -38,6 +46,8 @@ from order.withdrawals.model_form import MODEL_WITHDRAWAL_FORMS
 from page_config.legal_documents import TERMS_SLUG
 from page_config.models import LegalDocumentVersion
 from tenant import legal_identity
+
+logger = logging.getLogger(__name__)
 
 PDF_MIMETYPE = "application/pdf"
 
@@ -69,6 +79,20 @@ def _pdf(template: str, context: dict[str, object]) -> bytes:
     ).write_pdf()
 
 
+def withdrawal_form_filename(order: Order, *, language: str) -> str:
+    """The name the model withdrawal form of *order* travels under."""
+    with translation.override(language):
+        return gettext("withdrawal-form-%(order_id)s.pdf") % {
+            "order_id": order.id
+        }
+
+
+def terms_filename(order: Order, *, language: str) -> str:
+    """The name the terms *order* was placed under travel under."""
+    with translation.override(language):
+        return gettext("terms-of-use-%(order_id)s.pdf") % {"order_id": order.id}
+
+
 def withdrawal_form_attachment(order: Order, *, language: str) -> Attachment:
     """The model withdrawal form, in *language*, addressed to the store."""
     with translation.override(language):
@@ -83,10 +107,11 @@ def withdrawal_form_attachment(order: Order, *, language: str) -> Attachment:
                 "order": order,
             },
         )
-        filename = gettext("withdrawal-form-%(order_id)s.pdf") % {
-            "order_id": order.id
-        }
-    return Attachment(filename=filename, content=content, mimetype=PDF_MIMETYPE)
+    return Attachment(
+        filename=withdrawal_form_filename(order, language=language),
+        content=content,
+        mimetype=PDF_MIMETYPE,
+    )
 
 
 def terms_attachment(
@@ -106,10 +131,11 @@ def terms_attachment(
                 "order": order,
             },
         )
-        filename = gettext("terms-of-use-%(order_id)s.pdf") % {
-            "order_id": order.id
-        }
-    return Attachment(filename=filename, content=content, mimetype=PDF_MIMETYPE)
+    return Attachment(
+        filename=terms_filename(order, language=language),
+        content=content,
+        mimetype=PDF_MIMETYPE,
+    )
 
 
 def confirmation_attachments(order: Order) -> list[Attachment]:
@@ -118,8 +144,32 @@ def confirmation_attachments(order: Order) -> list[Attachment]:
     language the confirmation is written in (``emails.recipients.
     customer_of``)."""
     language = get_order_language(order)
-    attachments = [withdrawal_form_attachment(order, language=language)]
+    documents: list[tuple[str, Callable[[], Attachment]]] = [
+        (
+            "withdrawal form",
+            lambda: withdrawal_form_attachment(order, language=language),
+        )
+    ]
     terms = recorded_terms(order)
     if terms is not None:
-        attachments.append(terms_attachment(order, terms, language=language))
+        documents.append(
+            (
+                "terms",
+                lambda: terms_attachment(order, terms, language=language),
+            )
+        )
+    attachments = []
+    for document, build in documents:
+        try:
+            attachments.append(build())
+        # Any failure of the renderer: the confirmation, which states the
+        # withdrawal terms in its body, goes out without this document
+        # rather than not at all.
+        except Exception:
+            logger.exception(
+                "Order #%s confirmation: the %s PDF could not be rendered "
+                "and is left out",
+                order.id,
+                document,
+            )
     return attachments

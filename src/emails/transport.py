@@ -132,9 +132,11 @@ def _without_addresses(error: smtplib.SMTPException) -> smtplib.SMTPException:
     """*error* as the same ``smtplib`` class with every code it carries and
     no address: a refused recipient or sender is masked
     (``email_log.mask_address``) and a server's reply, which can quote one,
-    is dropped. An exception
-    with no reply (a dropped connection) is library text and is returned
-    as it is."""
+    is dropped. Every other ``smtplib`` exception is raised again as its own
+    class with its class name as the text: the library writes a server's
+    reply into some of them too (``SMTP.auth`` past its challenge limit
+    quotes the last one in a plain ``SMTPException``), and the class alone
+    decides a retry (``core.retry``)."""
     if isinstance(error, smtplib.SMTPRecipientsRefused):
         return smtplib.SMTPRecipientsRefused(
             {
@@ -148,7 +150,7 @@ def _without_addresses(error: smtplib.SMTPException) -> smtplib.SMTPException:
         )
     if isinstance(error, smtplib.SMTPResponseException):
         return type(error)(error.smtp_code, b"")
-    return error
+    return type(error)(type(error).__name__)
 
 
 def _deliver_resend(

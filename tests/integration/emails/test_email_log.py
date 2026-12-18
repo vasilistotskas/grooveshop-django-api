@@ -13,6 +13,8 @@ from datetime import timedelta
 from smtplib import (
     SMTPAuthenticationError,
     SMTPDataError,
+    SMTPException,
+    SMTPNotSupportedError,
     SMTPRecipientsRefused,
     SMTPSenderRefused,
     SMTPServerDisconnected,
@@ -392,6 +394,32 @@ class TestSmtpFailuresHoldNoAddress:
         assert raised.smtp_code == error.smtp_code
         assert raised.smtp_error == b""
         assert ADDRESS not in self._text(raised)
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            SMTPException(
+                "Server AUTH mechanism infinite loop. Last response: "
+                f"(334, b'{ADDRESS}')"
+            ),
+            SMTPServerDisconnected(
+                f"Connection unexpectedly closed: {ADDRESS}"
+            ),
+            SMTPNotSupportedError(f"{ADDRESS} not supported"),
+        ],
+        ids=["auth-loop", "disconnected", "not-supported"],
+    )
+    def test_any_other_smtp_error_keeps_its_class_and_loses_its_text(
+        self, catalogue, error
+    ):
+        catalogue(probe())
+
+        raised = self._raised(error)
+
+        assert type(raised) is type(error)
+        assert str(raised) == type(error).__name__
+        assert ADDRESS not in self._text(raised)
+        assert is_permanent_failure(raised) is is_permanent_failure(error)
 
     def test_the_tasks_failure_log_and_stored_row_hold_no_address(
         self, tenant, catalogue, caplog

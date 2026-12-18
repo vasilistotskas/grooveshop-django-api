@@ -59,6 +59,87 @@ pytestmark = [
 class TestAParcelCreatedForAShipmentCanceledMeanwhile:
     _CREATED = {"id": "42224", "parcels": [{"id": "9219709201"}]}
 
+    def test_the_delivery_stays_locked_while_the_cancel_is_running(self, http):
+        """From the moment the parcel is recorded until BoxNow answers the
+        cancel, BoxNow holds a parcel the row calls canceled."""
+        order = _paid_order()
+        shipment = _pending_shipment(order)
+        locked_during_the_cancel = []
+
+        def cancel_answers():
+            locked_during_the_cancel.append(
+                ShippingService.has_live_voucher(order)
+            )
+            return _response(200, {})
+
+        http.answer(
+            _CREATE,
+            _canceled_while_boxnow_answers(
+                shipment, _response(200, self._CREATED)
+            ),
+        )
+        http.answer(_cancel("9219709201"), cancel_answers)
+
+        BoxNowShipmentCreation.create_shipment_for_order(order)
+
+        assert locked_during_the_cancel == [True]
+        assert not ShippingService.has_live_voucher(order)
+
+    def test_a_worker_that_stopped_before_the_cancel_leaves_it_locked(self):
+        """The entry has no outcome and nobody is running its cancel: staff
+        release the lock once they have dealt with the parcel."""
+        order = _paid_order()
+        shipment = _pending_shipment(order)
+        type(shipment).objects.filter(pk=shipment.pk).update(
+            parcel_state=BoxNowParcelState.CANCELED,
+            metadata={
+                "minted_after_cancel": [
+                    {
+                        "parcel_id": "9219709201",
+                        "minted_at": "2026-12-18T10:00:00+00:00",
+                    }
+                ]
+            },
+        )
+
+        assert ShippingService.has_live_voucher(order)
+
+        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) is True
+        assert not ShippingService.has_live_voucher(order)
+        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) is False
+
+    def test_a_second_parcel_keeps_the_delivery_locked_after_the_first_is_canceled(
+        self, http
+    ):
+        """Another worker saved a parcel while this one minted: ours is an
+        orphan BoxNow still holds, so cancelling the saved one unlocks
+        nothing."""
+        order = _paid_order()
+        shipment = _pending_shipment(order)
+
+        def another_worker_saved_its_parcel():
+            type(shipment).objects.filter(pk=shipment.pk).update(
+                parcel_id="1111111111",
+                delivery_request_id="41",
+                parcel_state=BoxNowParcelState.NEW,
+            )
+            return _response(200, self._CREATED)
+
+        http.answer(_CREATE, another_worker_saved_its_parcel)
+
+        BoxNowShipmentCreation.create_shipment_for_order(order)
+
+        shipment.refresh_from_db()
+        [orphan] = shipment.metadata["orphan_delivery_requests"]
+        assert orphan["parcel_id"] == "9219709201"
+        type(shipment).objects.filter(pk=shipment.pk).update(
+            parcel_state=BoxNowParcelState.CANCELED
+        )
+        assert ShippingService.has_live_voucher(order)
+
+        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) is True
+        assert not ShippingService.has_live_voucher(order)
+
     def _assert_stays_canceled(self, shipment, order):
         shipment.refresh_from_db()
         assert shipment.parcel_state == BoxNowParcelState.CANCELED
@@ -141,8 +222,19 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
         assert "503" in orphan["cancel_error"]
         # BoxNow still holds the parcel of a canceled shipment: the order's
         # delivery stays locked until staff have cancelled it there.
-        assert shipment.metadata["staff_check_at"]
         assert ShippingService.has_live_voucher(order)
+
+        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) is True
+
+        shipment.refresh_from_db()
+        assert all(
+            entry["staff_resolved_at"]
+            for entry in (
+                *shipment.metadata["minted_after_cancel"],
+                *shipment.metadata["orphan_delivery_requests"],
+            )
+        )
+        assert not ShippingService.has_live_voucher(order)
 
     def test_a_parcel_taken_over_after_p410_is_canceled_too(self, http):
         order = _paid_order()

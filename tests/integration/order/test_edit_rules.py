@@ -536,10 +536,16 @@ IN_FLIGHT = [
     ("boxnow", "uncertain"),
     ("boxnow", "handed_to_staff"),
     ("boxnow", "canceled_handed_to_staff"),
+    ("boxnow", "canceled_cancel_pending"),
+    ("boxnow", "canceled_with_orphan"),
 ]
 #: Nothing was sent: ACS's hold keeps a request back, and a BOX NOW creation
 #: whose outcome is known has cleared its claim.
-NOT_SENT = [("acs", "held"), ("boxnow", "cleared")]
+NOT_SENT = [
+    ("acs", "held"),
+    ("boxnow", "cleared"),
+    ("boxnow", "canceled_resolved"),
+]
 
 
 class TestARequestInFlight:

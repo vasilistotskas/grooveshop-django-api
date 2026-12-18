@@ -529,14 +529,19 @@ class BoxNowCancellation:
 
         ``(parcel id, seconds since it was recorded)`` for an entry with
         no outcome yet (``canceled_at_boxnow`` or ``cancel_error``, which
-        :meth:`_cancel_parcel_minted_after_cancel` writes after its call)
+        :meth:`_cancel_parcel_minted_after_cancel` writes after its call, or
+        staff's ``staff_resolved_at``)
         recorded less than ``_MINT_CLAIM_TTL_SECONDS`` ago. That bound is
         far beyond one cancel call with its retries, so an older entry
         with no outcome is from a worker that stopped: no cancel is
         running, and the lookup after a P410 reads what became of it.
         """
         for entry in metadata.get("minted_after_cancel", []):
-            if "canceled_at_boxnow" in entry or "cancel_error" in entry:
+            if (
+                "canceled_at_boxnow" in entry
+                or "cancel_error" in entry
+                or entry.get(BoxNowMintClaims.RESOLVED_KEY)
+            ):
                 continue
             age = BoxNowMintClaims._seconds_since(entry.get("minted_at"))
             if (

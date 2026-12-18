@@ -27,9 +27,32 @@ class BoxNowMintClaims:
 
     #: Stamped on a shipment whose parcel BoxNow may hold and nothing local
     #: records: staff check with BoxNow and then release it
-    #: (:meth:`clear_staff_check`). While it is set the order's delivery is
-    #: locked as it is under a parcel (``BoxNowCarrier.has_live_voucher``).
+    #: (:meth:`release_delivery_lock`). While it is set the order's delivery
+    #: is locked as it is under a parcel (``BoxNowCarrier.has_live_voucher``).
     STAFF_CHECK_KEY = "staff_check_at"
+
+    #: Stamped by staff on an entry of ``minted_after_cancel`` or
+    #: ``orphan_delivery_requests`` when they release the lock
+    #: (:meth:`release_delivery_lock`): they have dealt with that parcel at
+    #: BoxNow.
+    RESOLVED_KEY = "staff_resolved_at"
+
+    @classmethod
+    def holds_an_unresolved_parcel(cls, metadata: dict[str, Any]) -> bool:
+        """Whether BoxNow may hold a parcel this shipment's metadata names and
+        nothing has dealt with: one created after the shipment was canceled
+        whose cancel at BoxNow did not return success (still running, failed,
+        or its worker stopped), or one recorded as an orphan (a second parcel
+        a race minted). Staff settle it at BoxNow and then release the lock."""
+        for entry in metadata.get("minted_after_cancel", []):
+            if "canceled_at_boxnow" not in entry and not entry.get(
+                cls.RESOLVED_KEY
+            ):
+                return True
+        return any(
+            not entry.get(cls.RESOLVED_KEY)
+            for entry in metadata.get("orphan_delivery_requests", [])
+        )
 
     @classmethod
     def _hand_to_staff(cls, shipment_pk: int) -> None:
@@ -50,18 +73,36 @@ class BoxNowMintClaims:
             shipment.save(update_fields=["metadata", "updated_at"])
 
     @classmethod
-    def clear_staff_check(cls, shipment_pk: int) -> bool:
-        """Release the delivery lock staff were handed
-        (:data:`STAFF_CHECK_KEY`) once they have checked BoxNow. Returns
-        whether there was one."""
+    def release_delivery_lock(cls, shipment_pk: int) -> bool:
+        """Release the delivery lock staff were handed once they have checked
+        BoxNow: the staff check (:data:`STAFF_CHECK_KEY`) is cleared and every
+        parcel the metadata names unresolved
+        (:meth:`holds_an_unresolved_parcel`) is marked
+        :data:`RESOLVED_KEY`. Returns whether there was anything to
+        release."""
         with transaction.atomic():
             shipment = BoxNowShipment.objects.select_for_update().get(
                 pk=shipment_pk
             )
-            metadata = shipment.metadata or {}
-            if metadata.get(cls.STAFF_CHECK_KEY) is None:
+            metadata = dict(shipment.metadata or {})
+            if not (
+                metadata.get(cls.STAFF_CHECK_KEY)
+                or cls.holds_an_unresolved_parcel(metadata)
+            ):
                 return False
-            shipment.metadata = {**metadata, cls.STAFF_CHECK_KEY: None}
+            now = timezone.now().isoformat()
+            metadata[cls.STAFF_CHECK_KEY] = None
+            for key in ("minted_after_cancel", "orphan_delivery_requests"):
+                if key not in metadata:
+                    continue
+                metadata[key] = [
+                    entry
+                    if entry.get(cls.RESOLVED_KEY)
+                    or "canceled_at_boxnow" in entry
+                    else {**entry, cls.RESOLVED_KEY: now}
+                    for entry in metadata.get(key, [])
+                ]
+            shipment.metadata = metadata
             shipment.save(update_fields=["metadata", "updated_at"])
             return True
 

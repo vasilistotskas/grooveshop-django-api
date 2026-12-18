@@ -289,8 +289,8 @@ class TestTheSweepSettlesUncertainCreations:
         )
         BoxNowUncertainCreation.settle_uncertain_creation(shipment.pk)
 
-        released = BoxNowMintClaims.clear_staff_check(shipment.pk)
-        again = BoxNowMintClaims.clear_staff_check(shipment.pk)
+        released = BoxNowMintClaims.release_delivery_lock(shipment.pk)
+        again = BoxNowMintClaims.release_delivery_lock(shipment.pk)
 
         assert (released, again) == (True, False)
         assert not ShippingService.has_live_voucher(shipment.order)

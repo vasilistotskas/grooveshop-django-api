@@ -60,6 +60,8 @@ LOCKING = [
     ("boxnow", "claim"),
     ("boxnow", "uncertain"),
     ("boxnow", "handed_to_staff"),
+    ("boxnow", "canceled_cancel_pending"),
+    ("boxnow", "canceled_with_orphan"),
 ]
 #: Canceled, never requested, or requested and not sent.
 FREE = [
@@ -69,6 +71,7 @@ FREE = [
     ("boxnow", None),
     ("boxnow", "canceled"),
     ("boxnow", "cleared"),
+    ("boxnow", "canceled_resolved"),
 ]
 
 

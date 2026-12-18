@@ -31,6 +31,8 @@ from user.factories.account import UserAccountFactory
 NOW = "now"
 LONG_AGO = "long ago"
 MOMENTS = {NOW: timedelta(0), LONG_AGO: timedelta(hours=1)}
+#: A moment inside a metadata list, which :func:`row` does not rewrite.
+NOW_ISO = "2026-12-18T10:00:00+00:00"
 
 
 def row(spec: dict) -> dict:
@@ -39,7 +41,7 @@ def row(spec: dict) -> dict:
     now = timezone.now()
 
     def at(value, *, iso: bool):
-        if value not in MOMENTS:
+        if not isinstance(value, str) or value not in MOMENTS:
             return value
         moment = now - MOMENTS[value]
         return moment.isoformat() if iso else moment
@@ -98,6 +100,48 @@ BOXNOW_SHIPMENTS = {
     "canceled_handed_to_staff": {
         "parcel_state": BoxNowParcelState.CANCELED,
         "metadata": {"staff_check_at": NOW},
+    },
+    # A parcel created after the shipment was canceled, whose cancel at
+    # BoxNow has not returned (still running, or its worker stopped).
+    "canceled_cancel_pending": {
+        "parcel_state": BoxNowParcelState.CANCELED,
+        "metadata": {
+            "minted_after_cancel": [
+                {"parcel_id": "9219709201", "minted_at": NOW_ISO}
+            ]
+        },
+    },
+    # The parcel a race minted beside the saved one, recorded for staff; the
+    # saved parcel is canceled, this one is not.
+    "canceled_with_orphan": {
+        "with_parcel": True,
+        "parcel_state": BoxNowParcelState.CANCELED,
+        "metadata": {
+            "orphan_delivery_requests": [
+                {"parcel_id": "9219709202", "minted_at": NOW_ISO}
+            ]
+        },
+    },
+    # Both of those dealt with: BoxNow canceled the one, staff the other.
+    "canceled_resolved": {
+        "with_parcel": True,
+        "parcel_state": BoxNowParcelState.CANCELED,
+        "metadata": {
+            "minted_after_cancel": [
+                {
+                    "parcel_id": "9219709201",
+                    "minted_at": NOW_ISO,
+                    "canceled_at_boxnow": NOW_ISO,
+                }
+            ],
+            "orphan_delivery_requests": [
+                {
+                    "parcel_id": "9219709202",
+                    "minted_at": NOW_ISO,
+                    "staff_resolved_at": NOW_ISO,
+                }
+            ],
+        },
     },
     # The outcome is known: both are cleared.
     "cleared": {

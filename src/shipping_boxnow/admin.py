@@ -650,7 +650,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         # Pressing this says BOX NOW holds no parcel for the order (the
         # alerts that handed it to staff say to check first), so the
         # delivery lock they left is released.
-        BoxNowMintClaims.clear_staff_check(shipment.pk)
+        BoxNowMintClaims.release_delivery_lock(shipment.pk)
         tenant_celery.dispatch_on_commit(
             boxnow_tasks.create_boxnow_shipment_for_order, [shipment.order_id]
         )
@@ -759,7 +759,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         except BoxNowShipment.DoesNotExist:
             messages.error(request, _("Shipment not found."))
             return hx_redirect(change_url)
-        if BoxNowMintClaims.clear_staff_check(shipment.pk):
+        if BoxNowMintClaims.release_delivery_lock(shipment.pk):
             messages.success(request, _("The order's delivery is unlocked."))
         else:
             messages.warning(

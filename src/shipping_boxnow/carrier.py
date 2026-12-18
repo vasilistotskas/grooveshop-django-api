@@ -158,10 +158,16 @@ class BoxNowCarrier(ShippingCarrierInterface):
         have reached BoxNow (its claim is out, or its outcome is uncertain:
         both are cleared once the outcome is known), or one handed to staff
         because BoxNow may hold a parcel nothing local records
-        (``BoxNowMintClaims.STAFF_CHECK_KEY``). The last locks a canceled
-        shipment too: the parcel is not ours to call canceled."""
+        (``BoxNowMintClaims.STAFF_CHECK_KEY``), or a parcel the metadata
+        names and nothing has dealt with
+        (``BoxNowMintClaims.holds_an_unresolved_parcel``: created after a
+        cancel and not yet cancelled at BoxNow, or an orphan). The last two
+        lock a canceled shipment too: the parcel is not ours to call
+        canceled."""
         metadata = shipment.metadata or {}
-        if metadata.get(BoxNowMintClaims.STAFF_CHECK_KEY):
+        if metadata.get(
+            BoxNowMintClaims.STAFF_CHECK_KEY
+        ) or BoxNowMintClaims.holds_an_unresolved_parcel(metadata):
             return True
         if shipment.parcel_state == BoxNowParcelState.CANCELED:
             return False

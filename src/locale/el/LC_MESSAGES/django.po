@@ -4380,6 +4380,9 @@ msgstr "Πριν από ημέρες"
 msgid "Days stale"
 msgstr "Ημέρες αδράνειας"
 
+msgid "Days the customer has to withdraw from an order placed now: the legal 14 days, or the store's longer return window. The period each order records when it is placed."
+msgstr "Οι ημέρες που έχει ο πελάτης για να υπαναχωρήσει από παραγγελία που υποβάλλεται τώρα: οι 14 ημέρες του νόμου ή το μεγαλύτερο διάστημα επιστροφών του καταστήματος. Είναι η προθεσμία που καταγράφει κάθε παραγγελία όταν υποβάλλεται."
+
 msgid "Deactivate selected attributes"
 msgstr "Απενεργοποίηση επιλεγμένων χαρακτηριστικών"
 

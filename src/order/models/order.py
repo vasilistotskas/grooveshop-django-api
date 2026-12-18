@@ -30,7 +30,7 @@ from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 from phonenumber_field.modelfields import PhoneNumberField
 
-from core import store_settings
+from core import store_settings, withdrawal_period
 from core.canonical_uuid import canonical_uuid
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from core.models import (
@@ -52,7 +52,6 @@ from order.enum.status import (
     PaymentStatus,
 )
 from order.managers.order import OrderManager
-from order.models.withdrawal import LEGAL_WITHDRAWAL_DAYS
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
@@ -631,8 +630,8 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
     # would run under the ADD COLUMN's lock.
     withdrawal_period_days = models.SmallIntegerField(
         _("Withdrawal period (days)"),
-        default=LEGAL_WITHDRAWAL_DAYS,
-        db_default=LEGAL_WITHDRAWAL_DAYS,
+        default=withdrawal_period.LEGAL_WITHDRAWAL_DAYS,
+        db_default=withdrawal_period.LEGAL_WITHDRAWAL_DAYS,
         editable=False,
         help_text=_(
             "Days after delivery the customer may withdraw from the order, "
@@ -666,16 +665,16 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
 
     def snapshot_placement_terms(self) -> None:
         """Freeze the terms this order is placed under: the withdrawal
-        period, ``max(LEGAL_WITHDRAWAL_DAYS, RETURN_WINDOW_DAYS)`` as the
-        store's legal pages state it now, and the settlement of its pay way
+        period (``core.withdrawal_period``) as the store states it now, the
+        one ``GET /settings/public`` gives the storefront to state before
+        the order, and the settlement of its pay way
         (an order with no pay way keeps the field's ``ONLINE``).
 
         ``save`` calls it for a row being inserted; a writer that skips
         ``save`` (``bulk_create``) calls it itself.
         """
-        self.withdrawal_period_days = max(
-            LEGAL_WITHDRAWAL_DAYS,
-            int(store_settings.store_setting("RETURN_WINDOW_DAYS")),
+        self.withdrawal_period_days = withdrawal_period.withdrawal_period_days(
+            int(store_settings.store_setting("RETURN_WINDOW_DAYS"))
         )
         if self.pay_way_id is not None:
             self.placed_settlement = self.pay_way.settlement
@@ -831,7 +830,7 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
             # below the law's.
             models.CheckConstraint(
                 condition=models.Q(
-                    withdrawal_period_days__gte=LEGAL_WITHDRAWAL_DAYS
+                    withdrawal_period_days__gte=withdrawal_period.LEGAL_WITHDRAWAL_DAYS
                 ),
                 name=WITHDRAWAL_PERIOD_CHECK_CONSTRAINT,
             ),

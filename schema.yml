@@ -54453,6 +54453,12 @@ components:
           items:
             type: string
           description: The MIME types the contact form accepts.
+        withdrawalPeriodDays:
+          type: integer
+          description: 'Οι ημέρες που έχει ο πελάτης για να υπαναχωρήσει από παραγγελία
+            που υποβάλλεται τώρα: οι 14 ημέρες του νόμου ή το μεγαλύτερο διάστημα
+            επιστροφών του καταστήματος. Είναι η προθεσμία που καταγράφει κάθε παραγγελία
+            όταν υποβάλλεται.'
       required:
       - announcementBar
       - authPanel
@@ -54462,6 +54468,7 @@ components:
       - settings
       - storeOffices
       - values
+      - withdrawalPeriodDays
     PublicValues:
       type: object
       properties:

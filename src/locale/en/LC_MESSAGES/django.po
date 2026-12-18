@@ -4375,6 +4375,9 @@ msgstr "Days ago"
 msgid "Days stale"
 msgstr "Days stale"
 
+msgid "Days the customer has to withdraw from an order placed now: the legal 14 days, or the store's longer return window. The period each order records when it is placed."
+msgstr "Days the customer has to withdraw from an order placed now: the legal 14 days, or the store's longer return window. The period each order records when it is placed."
+
 msgid "Deactivate selected attributes"
 msgstr "Deactivate selected attributes"
 

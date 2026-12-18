@@ -47,7 +47,11 @@ public-holiday calendar the delivery dates use. A statement is judged by the
 moment the customer confirmed it, which is also its `submitted_at`, not by
 when the order's lock was granted. The 14
 is the law's and a constant (`LEGAL_WITHDRAWAL_DAYS`): a store can lengthen
-the period and never shorten it.
+the period and never shorten it. The rule is one function,
+`core.withdrawal_period.withdrawal_period_days` (`src/core/withdrawal_period.py`):
+the order records its period with it, and `GET /api/v1/settings/public`
+serves `withdrawalPeriodDays` with it, the period an order placed now gets,
+which the storefront states at checkout before the order.
 
 "Delivered" is the first `OrderHistory` STATUS row whose new status is
 DELIVERED (`OrderHistory.objects.deliveries()`, which the review reminder reads

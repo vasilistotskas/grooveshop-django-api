@@ -128,6 +128,29 @@ def test_the_return_terms_are_public_and_not_stated_by_default():
     assert values["RETURN_FEES"] == ""
 
 
+@pytest.mark.parametrize(
+    ("return_window_days", "period"),
+    [(0, 14), (10, 14), (14, 14), (30, 30)],
+)
+def test_the_withdrawal_period_is_the_one_an_order_placed_now_records(
+    return_window_days, period
+):
+    """The storefront states the period before the order, by the rule the
+    order records it with (``Order.snapshot_placement_terms``): the law's
+    14 days, or the store's longer return window."""
+    Setting.objects.update_or_create(
+        name="RETURN_WINDOW_DAYS",
+        defaults={
+            "value_type": Setting.TYPE_INT,
+            "value_int": return_window_days,
+        },
+    )
+
+    response = APIClient().get(reverse("api-settings-public"))
+
+    assert response.json()["withdrawalPeriodDays"] == period
+
+
 def test_the_announcement_bar_is_public_and_empty_by_default():
     """Operator text rendered on every page, so public by construction."""
     values = _public_settings()

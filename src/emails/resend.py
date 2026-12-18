@@ -20,6 +20,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Mapping
+from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
 
@@ -101,9 +102,12 @@ def remove_suppression(address: str) -> None:
     """Take *address* off the suppression list of the team that sends this
     store's mail (the same key as :func:`send`).
 
-    Returns only when Resend confirms the removal (``"deleted": true``);
-    anything else raises :class:`SuppressionNotRemoved`, so a caller deletes
-    its own record only after the provider has let the address go.
+    Returns when Resend confirms the removal (``"deleted": true``) or
+    answers 404 ``not_found``: its list holds no suppression of the address
+    (it was never there, or was already removed), which is the state the
+    caller needs. Anything else raises :class:`SuppressionNotRemoved`, so a
+    caller deletes its own record only once the provider's list no longer
+    holds the address.
 
     The address is part of the request's URL, and ``requests`` quotes the
     URL in its connection and timeout errors, so such an error is replaced
@@ -120,6 +124,8 @@ def remove_suppression(address: str) -> None:
         raise SuppressionNotRemoved(
             f"Resend could not be reached ({type(error).__name__})"
         ) from None
+    if response.status_code == HTTPStatus.NOT_FOUND:
+        return
     if not response.ok:
         raise SuppressionNotRemoved(_failure_text(response))
     try:

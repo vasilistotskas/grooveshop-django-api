@@ -508,12 +508,12 @@ class TestLiftAndTest:
     @pytest.mark.parametrize(
         "answer",
         [
-            _response(404, {"name": "not_found", "message": "x"}),
             _response(500, {"name": "application_error"}),
+            _response(422, {"name": "validation_error"}),
             _response(200, {"object": "suppression", "id": "s_1"}),
             _response(200, {"deleted": False}),
         ],
-        ids=["404", "500", "no-confirmation", "deleted-false"],
+        ids=["500", "422", "no-confirmation", "deleted-false"],
     )
     def test_anything_but_resends_confirmation_keeps_the_row(
         self, tenant, owner, resend, answer
@@ -532,6 +532,28 @@ class TestLiftAndTest:
         assert not LogEntry.objects.filter(action_flag=DELETION).exists()
         post.assert_not_called()
         assert not EmailLog.objects.filter(type_key=CHECK_KEY).exists()
+
+    def test_an_address_resend_does_not_hold_is_lifted_here_and_tested(
+        self, tenant, owner, resend
+    ):
+        """A 404 ``not_found``: Resend's list has no suppression of the
+        address (already removed there), so only ours is left to lift."""
+        delete, post = resend
+        delete.return_value = _response(
+            404, {"name": "not_found", "message": "Suppression not found"}
+        )
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = _suppressed()
+
+        response = _lift(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_changelist"
+        )
+        assert not EmailSuppression.objects.exists()
+        post.assert_called_once()
+        assert post.call_args.kwargs["json"]["to"] == [STORE_INBOX]
+        assert EmailLog.objects.get(type_key=CHECK_KEY).status == Status.SENT
 
     @pytest.mark.parametrize(
         "error", [requests.ConnectionError, requests.ConnectTimeout]

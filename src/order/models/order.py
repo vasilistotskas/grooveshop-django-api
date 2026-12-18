@@ -1022,18 +1022,21 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         return True
 
     def clean(self) -> None:
-        # The rules of an order that is already placed, before the field
-        # rules: a locked field is refused whatever it was changed to.
+        # The rules of an order that is already placed come first and the
+        # field rules below add to them, never replace them: a locked field
+        # keeps its reason when it was also cleared.
         errors: dict[str, list] = edit_rules.model_errors(self)
 
         if self.email:
             try:
                 validate_email(self.email)
             except ValidationError:
-                errors["email"] = [_("Enter a valid email address.")]
+                errors.setdefault("email", []).append(
+                    _("Enter a valid email address.")
+                )
 
         if not self.zipcode:
-            errors["zipcode"] = [_("Zipcode is required.")]
+            errors.setdefault("zipcode", []).append(_("Zipcode is required."))
 
         # Each under its own field, so a form shows it on that input (a key
         # that is no field makes ``ModelForm.add_error`` raise: a 500 in the
@@ -1044,9 +1047,9 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
             required_address_fields.append("street_number")
         for field in required_address_fields:
             if not getattr(self, field):
-                errors[field] = [
+                errors.setdefault(field, []).append(
                     self._meta.get_field(field).error_messages["blank"]
-                ]
+                )
 
         if not errors:
             # Postcode format + street/number mix-ups, only for an

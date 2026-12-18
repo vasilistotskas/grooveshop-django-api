@@ -525,14 +525,19 @@ class ShippingService:
 
     @classmethod
     def has_live_voucher(cls, order: Order) -> bool:
-        """Whether the order has a courier voucher that nobody canceled
-        (``has_live_voucher``): what locks its delivery address
-        (``order.edit_rules``). Local data only, no carrier call."""
-        stored = cls._stored_shipment(order)
-        if stored is None:
-            return False
-        adapter, shipment = stored
-        return adapter.has_live_voucher(shipment)
+        """Whether the order has a courier voucher nobody canceled, or a
+        request for one in flight (``has_live_voucher``): what locks its
+        delivery (``order.edit_rules``). Asked of every registered
+        carrier's shipment of the order, not only the one its provider
+        names now: the voucher binds the order whoever the provider is.
+        Local data only, no carrier call."""
+        for adapter in registered_providers():
+            shipment = adapter.shipment_for_order(order)
+            if shipment is not None and adapter.has_live_voucher(
+                type(shipment)._default_manager.get(pk=shipment.pk)
+            ):
+                return True
+        return False
 
     @classmethod
     def _stored_shipment(cls, order: Order):

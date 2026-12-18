@@ -15957,8 +15957,8 @@ msgstr "The order carries no Google Ads context"
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
 
-msgid "The order has a courier voucher, so its delivery address can't change. Cancel the voucher first (or contact the courier), then change the address."
-msgstr "The order has a courier voucher, so its delivery address can't change. Cancel the voucher first (or contact the courier), then change the address."
+msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
+msgstr "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
 
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."

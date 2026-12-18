@@ -10,20 +10,28 @@ priced for them), and the invoice or receipt stays what checkout accepts.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
+from django.contrib.auth import get_user_model
+from django.db import OperationalError, connection, transaction
+from django.test import Client
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
+from django_tenants.utils import schema_context
 from rest_framework.test import APIClient
 
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from country.factories import CountryFactory
+from order.admin.order import OrderAdmin
 from order.edit_rules import (
     ORDER_FIELD_LOCKED,
     PICKUP_POINT_ADDRESS_LOCKED,
     PRICED_ADDRESS_LOCKED,
     RECEIPT_CARRIES_NO_IDENTITY,
-    VOUCHER_ADDRESS_LOCKED,
+    VOUCHER_DELIVERY_LOCKED,
 )
+from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
@@ -36,11 +44,15 @@ from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
+from tests.utils.concurrency import in_thread
 from tests.utils.orders import admin_change_form
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
+
+#: Seconds a probing thread has to finish.
+WAIT = 10
 
 #: A valid Greek landline: the factory's random number is not always one,
 #: and the form would then refuse the phone instead of the address.
@@ -83,6 +95,57 @@ CARRIERS = ["acs", "boxnow"]
 EVERY_STATUS = list(OrderStatus)
 
 
+#: Stands for the moment the test runs, in the form its column holds.
+NOW = "now"
+
+
+def _row(spec: dict) -> dict:
+    """``spec`` with ``NOW`` made the current time: a timestamp column takes
+    a datetime, a key of the shipment's metadata its ISO string."""
+    now = timezone.now()
+    return {
+        key: (
+            {k: now.isoformat() if v == NOW else v for k, v in value.items()}
+            if key == "metadata"
+            else now
+            if value == NOW
+            else value
+        )
+        for key, value in spec.items()
+    }
+
+
+#: The shipment row of each state of a voucher, by carrier. ``None`` is the
+#: row checkout writes before the carrier is asked for a voucher.
+ACS_SHIPMENTS = {
+    None: {},
+    "live": {"with_voucher": True},
+    # A cancel leaves the number on the row.
+    "canceled": {
+        "with_voucher": True,
+        "shipment_state": AcsShipmentState.CANCELED,
+    },
+    "claim": {"metadata": {"mint_started_at": NOW}},
+    "unknown": {"voucher_request_unknown_at": NOW},
+    # Kept from ACS by the voucher hold: never sent.
+    "held": {"voucher_request_held_at": NOW},
+}
+BOXNOW_SHIPMENTS = {
+    None: {},
+    "live": {"with_parcel": True},
+    "canceled": {
+        "with_parcel": True,
+        "parcel_state": BoxNowParcelState.CANCELED,
+    },
+    "claim": {"metadata": {"mint_started_at": NOW}},
+    "uncertain": {"metadata": {"creation_uncertain_at": NOW}},
+    # The outcome is known: both are cleared.
+    "cleared": {
+        "metadata": {"mint_started_at": None, "creation_uncertain_at": None}
+    },
+}
+
+
 def _order(carrier: str | None, voucher: str | None, **fields) -> Order:
     """A home-delivery order of ``carrier`` whose voucher is ``voucher``:
     ``"live"``, ``"canceled"`` or ``None`` (the shipment row checkout
@@ -97,28 +160,18 @@ def _order(carrier: str | None, voucher: str | None, **fields) -> Order:
             ShippingProvider.objects.get(code=carrier) if carrier else None
         ),
         **STORED_ADDRESS,
+        # What the rules read, so no factory draw decides a test: a
+        # receipt, and a status no test depends on unless it names one.
+        document_type=fields.pop(
+            "document_type", OrderDocumentTypeEnum.RECEIPT
+        ),
+        status=fields.pop("status", OrderStatus.PROCESSING),
         **fields,
     )
     if carrier == "acs":
-        AcsShipmentFactory(
-            order=order,
-            with_voucher=voucher is not None,
-            **(
-                {"shipment_state": AcsShipmentState.CANCELED}
-                if voucher == "canceled"
-                else {}
-            ),
-        )
+        AcsShipmentFactory(order=order, **_row(ACS_SHIPMENTS[voucher]))
     elif carrier == "boxnow":
-        BoxNowShipmentFactory(
-            order=order,
-            with_parcel=voucher is not None,
-            **(
-                {"parcel_state": BoxNowParcelState.CANCELED}
-                if voucher == "canceled"
-                else {}
-            ),
-        )
+        BoxNowShipmentFactory(order=order, **_row(BOXNOW_SHIPMENTS[voucher]))
     return order
 
 
@@ -165,7 +218,7 @@ class TestTheApi:
         response = _patch(order, API_ADDRESS_CHANGES)
 
         assert _refusals(response) == {
-            field: (_en(VOUCHER_ADDRESS_LOCKED), ORDER_FIELD_LOCKED)
+            field: (_en(VOUCHER_DELIVERY_LOCKED), ORDER_FIELD_LOCKED)
             for field in API_ADDRESS_CHANGES
         }
         assert _stored(order) == STORED_ADDRESS
@@ -177,7 +230,7 @@ class TestTheApi:
         response = _patch(order, {field: API_ADDRESS_CHANGES[field]})
 
         assert _refusals(response) == {
-            field: (_en(VOUCHER_ADDRESS_LOCKED), ORDER_FIELD_LOCKED)
+            field: (_en(VOUCHER_DELIVERY_LOCKED), ORDER_FIELD_LOCKED)
         }
         assert _stored(order) == STORED_ADDRESS
 
@@ -286,9 +339,9 @@ class TestTheApi:
         message, _code = _refusals(_patch(order, {"city": "Πάτρα"}))["city"]
 
         assert message == (
-            "The order has a courier voucher, so its delivery address can't "
-            "change. Cancel the voucher first (or contact the courier), then "
-            "change the address."
+            "The order has a courier voucher, so its delivery can't change: "
+            "the address, the carrier and the delivery method. Cancel the "
+            "voucher first (or contact the courier), then change it."
         )
 
     def test_the_message_is_greek_in_a_greek_store(self):
@@ -303,8 +356,8 @@ class TestTheApi:
         )
 
         with translation.override("el"):
-            greek = str(VOUCHER_ADDRESS_LOCKED)
-        assert greek != _en(VOUCHER_ADDRESS_LOCKED)
+            greek = str(VOUCHER_DELIVERY_LOCKED)
+        assert greek != _en(VOUCHER_DELIVERY_LOCKED)
         assert _refusals(response) == {"city": (greek, ORDER_FIELD_LOCKED)}
 
 
@@ -323,7 +376,7 @@ class TestTheAdmin:
             field: [(e.message, e.code) for e in found]
             for field, found in form.errors.as_data().items()
         } == {
-            field: [(VOUCHER_ADDRESS_LOCKED, ORDER_FIELD_LOCKED)]
+            field: [(VOUCHER_DELIVERY_LOCKED, ORDER_FIELD_LOCKED)]
             for field in ADDRESS_CHANGES
         }
         assert _stored(order) == STORED_ADDRESS
@@ -464,3 +517,188 @@ class TestTheDocument:
         form = admin_change_form(order, customer_notes="Call before delivery")
 
         assert form.is_valid(), form.errors
+
+
+#: A request for a voucher that may have reached the carrier, or whose
+#: outcome is unknown: the voucher is not saved yet, and the address is
+#: already on its way.
+IN_FLIGHT = [
+    ("acs", "claim"),
+    ("acs", "unknown"),
+    ("boxnow", "claim"),
+    ("boxnow", "uncertain"),
+]
+#: Nothing was sent: ACS's hold keeps a request back, and a BOX NOW creation
+#: whose outcome is known has cleared its claim.
+NOT_SENT = [("acs", "held"), ("boxnow", "cleared")]
+
+
+class TestARequestInFlight:
+    @pytest.mark.parametrize(("carrier", "state"), IN_FLIGHT)
+    def test_the_api_locks_the_address(self, carrier, state):
+        order = _order(carrier, state)
+
+        response = _patch(order, API_ADDRESS_CHANGES)
+
+        assert _refusals(response) == {
+            field: (_en(VOUCHER_DELIVERY_LOCKED), ORDER_FIELD_LOCKED)
+            for field in API_ADDRESS_CHANGES
+        }
+        assert _stored(order) == STORED_ADDRESS
+
+    @pytest.mark.parametrize(("carrier", "state"), IN_FLIGHT)
+    def test_the_admin_locks_the_address(self, carrier, state):
+        order = _order(carrier, state)
+
+        form = admin_change_form(order, **ADDRESS_CHANGES)
+
+        assert not form.is_valid()
+        assert sorted(form.errors) == sorted(ADDRESS_CHANGES)
+        assert {
+            e.code for found in form.errors.as_data().values() for e in found
+        } == {ORDER_FIELD_LOCKED}
+
+    @pytest.mark.parametrize(("carrier", "state"), NOT_SENT)
+    def test_a_request_that_was_not_sent_locks_nothing(self, carrier, state):
+        order = _order(carrier, state)
+
+        response = _patch(order, {"city": "Πάτρα"})
+        form = admin_change_form(order, city="Θεσσαλονίκη")
+
+        assert response.status_code == 200, response.content
+        assert form.is_valid(), form.errors
+
+
+class TestTheCarrier:
+    """The carrier and the delivery method are the voucher's too, and the
+    lock finds a voucher whoever the order's provider is."""
+
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"shipping_provider": ""},
+            {"shipping_kind": ShippingKind.PICKUP_POINT.value},
+        ],
+    )
+    def test_the_admin_cannot_change_them_under_a_voucher(
+        self, carrier, change
+    ):
+        order = _order(carrier, "live")
+
+        form = admin_change_form(order, **change)
+
+        assert not form.is_valid()
+        assert list(form.errors) == list(change)
+        assert [
+            (e.message, e.code)
+            for e in form.errors.as_data()[next(iter(change))]
+        ] == [(VOUCHER_DELIVERY_LOCKED, ORDER_FIELD_LOCKED)]
+
+    def test_the_admin_cannot_switch_to_another_carrier_under_a_voucher(self):
+        order = _order("acs", "live")
+        other = ShippingProvider.objects.exclude(code="acs").first()
+
+        form = admin_change_form(order, shipping_provider=other.pk)
+
+        assert not form.is_valid()
+        assert list(form.errors) == ["shipping_provider"]
+
+    def test_a_canceled_voucher_frees_them(self):
+        order = _order("acs", "canceled")
+        other = ShippingProvider.objects.exclude(code="acs").first()
+
+        form = admin_change_form(order, shipping_provider=other.pk)
+
+        assert form.is_valid(), form.errors
+        form.save()
+        order.refresh_from_db()
+        assert order.shipping_provider_id == other.pk
+
+    def test_clearing_the_provider_in_one_save_cannot_open_the_address(self):
+        """The two-save sequence: the first save is refused, so the second,
+        which would have found no carrier, still meets the voucher."""
+        order = _order("acs", "live")
+
+        first = admin_change_form(order, shipping_provider="")
+        second = admin_change_form(order, city="Πάτρα")
+
+        assert not first.is_valid()
+        order.refresh_from_db()
+        assert order.shipping_provider.code == "acs"
+        assert not second.is_valid()
+        assert list(second.errors) == ["city"]
+
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    def test_the_voucher_binds_the_order_without_a_provider(self, carrier):
+        """An order whose provider was cleared by another path still has the
+        carrier's voucher: the lock reads every carrier's shipment."""
+        order = _order(carrier, "live")
+        Order.objects.filter(pk=order.pk).update(shipping_provider=None)
+
+        response = _patch(order, {"city": "Πάτρα"})
+        form = admin_change_form(Order.objects.get(pk=order.pk), city="Πάτρα")
+
+        assert list(_refusals(response)) == ["city"]
+        assert not form.is_valid()
+        assert list(form.errors) == ["city"]
+
+
+class TestTheFormKeepsTheLockReason:
+    def test_a_cleared_required_field_adds_its_error_to_the_lock(self):
+        order = _order("acs", "live")
+
+        form = admin_change_form(order, street_number="")
+
+        assert not form.is_valid()
+        assert [
+            str(e.message) for e in form.errors.as_data()["street_number"]
+        ] == [
+            str(VOUCHER_DELIVERY_LOCKED),
+            str(Order._meta.get_field("street_number").error_messages["blank"]),
+        ]
+
+
+@pytest.fixture
+def staff_client():
+    user = get_user_model().objects.create_superuser(
+        username="boss", email="boss@example.com", password="x"
+    )
+    client = Client()
+    client.force_login(
+        user, backend="tenant.auth_backends.PlatformStaffBackend"
+    )
+    return client
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_save_in_the_admin_holds_the_orders_row_lock(staff_client):
+    """The carrier paths take the order row (``shipping.locks``) before they
+    write a voucher. The admin's save holds it from before the order is read,
+    so the voucher the form was judged against is the one it is written
+    over."""
+    order = _order("acs", None)
+    schema = connection.schema_name
+    probes: list[BaseException] = []
+    worked: list[bool] = []
+
+    def take_the_row_as_a_mint_does() -> None:
+        with schema_context(schema), transaction.atomic():
+            Order.objects.select_for_update(nowait=True).get(pk=order.pk)
+
+    original = OrderAdmin.get_object
+
+    def read_with_a_probe(self, request, object_id, from_field=None):
+        found = original(self, request, object_id, from_field)
+        in_thread(take_the_row_as_a_mint_does, probes).finish(WAIT)
+        worked.append(True)
+        return found
+
+    with patch.object(OrderAdmin, "get_object", read_with_a_probe):
+        response = staff_client.post(
+            reverse("admin:order_order_change", args=[order.pk]), {}
+        )
+
+    assert response.status_code == 200
+    assert worked == [True]
+    assert [type(error) for error in probes] == [OperationalError]

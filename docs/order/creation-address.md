@@ -160,30 +160,52 @@ address it cannot place (prod order #316: street "1", street number
   The one module every write of an existing order calls: the API's
   `OrderWriteSerializer` (a customer or staff, `PUT`/`PATCH`) and the admin's
   change form, which reaches it through `Order.clean()`
-  (`edit_rules.model_errors`, the stored row against what the form set). A
-  new path that edits a placed order calls these functions and copies none
+  (`edit_rules.model_errors`, the stored row against what the form set; the
+  form's own required-field errors are added to a lock's, never replace it).
+  A new path that edits a placed order calls these functions and copies none
   of their rules. The answer is the same everywhere: `order_field_locked`
   on the field (a 400 with that `code` from the API, a form error with that
   code in the admin), each with a translated message.
   - `locked_field_errors`: the **country and region** never change (the
     shipping cost and the VAT were priced for them; message "the shipping
-    cost and VAT were priced for it"). **Every other delivery-address
-    field** (`Order.SHIPPING_ADDRESS_FIELDS`: street, number, line 2, city,
-    postcode, floor, location type) is locked for everyone, at every order
-    status, once the order has a **live courier voucher**
-    (`ShippingService.has_live_voucher`, any carrier): an ACS voucher with a
-    number whose shipment is not canceled, a BOX NOW parcel that is not
-    canceled (`ShippingCarrierInterface.has_live_voucher`). The voucher and
-    the receipt issued with movement indication are built from the address
-    as it was, and the carrier is not told of a later edit, so staff are not
-    offered one: the message says to cancel the voucher first (or contact the
-    courier), then change the address. Cancelling the voucher releases the
-    lock (ACS keeps the number of a canceled voucher on its row, which is why
-    this is not `holds_the_parcel`); a shipment row checkout wrote before
-    any voucher exists, an order with no carrier shipment and the merchant's
-    own flat-rate delivery are not locked. A change is a value that differs
-    from the stored one: sending the stored address back changes nothing.
-    Everything else on the order (name, phone, notes) stays editable.
+    cost and VAT were priced for it"). **Every other delivery field** is
+    locked for everyone, at every order status, once the order has a **live
+    courier voucher or a request for one in flight**: the delivery-address
+    fields (`Order.SHIPPING_ADDRESS_FIELDS`: street, number, line 2, city,
+    postcode, floor, location type) and the carrier and the delivery method
+    (`shipping_provider`, `shipping_kind`). The voucher and the receipt
+    issued with movement indication are built from the address as it was
+    when the voucher was requested, and the carrier is not told of a later
+    edit, so staff are not offered one: the message says to cancel the
+    voucher first (or contact the courier), then change it. The carrier is
+    locked with the address because the paths that find the order's
+    shipment (the voucher cancel) do so through its provider.
+  - What counts is `ShippingService.has_live_voucher(order)`, which asks
+    **every registered carrier's shipment of the order**, never only the one
+    the provider names now
+    (`ShippingCarrierInterface.has_live_voucher(shipment)`, from the shipment
+    row alone). ACS: a voucher number on a shipment that is not canceled
+    (ACS keeps the number of a canceled voucher on its row, which is why this
+    is not `holds_the_parcel`), or a request that may have reached ACS: a
+    mint claim is out (`metadata.mint_started_at`) or its outcome is unknown
+    (`voucher_request_unknown_at`). A request the voucher hold keeps back
+    (`voucher_request_held_at`) was never sent and locks nothing. BOX NOW: a
+    parcel that is not canceled, or a creation in flight or uncertain
+    (`mint_started_at`, `creation_uncertain_at`, both cleared once the
+    outcome is known). Cancelling the voucher releases the lock; a shipment
+    row checkout wrote before any voucher exists, an order with no carrier
+    shipment and the merchant's own flat-rate delivery are not locked. A
+    change is a value that differs from the stored one: sending the stored
+    value back changes nothing. Everything else on the order (name, phone,
+    notes) stays editable.
+  - **One row lock for the check and the write.** The carrier paths write a
+    voucher (and stamp a claim) under the order row's lock
+    (`shipping.locks`). The API's `PUT`/`PATCH` holds it from before the
+    order is read (`LockObjectForUpdateMixin`), and so does the admin's
+    change form: `OrderAdmin.changeform_view` takes it inside the
+    transaction Django's change view opens, before `get_object`, and keeps
+    it to the commit, so a request that stamps its claim waits for the save
+    and one that stamped it first is seen by the form.
   - `pickup_point_address_errors`: the delivery address of a pickup-point
     order is its point's, so the API refuses a write over it (the admin does
     not: a change of point is staff work, and the voucher lock still
@@ -194,11 +216,8 @@ address it cannot place (prod order #316: street "1", street number
     the rule checkout applies) and a receipt carries none of it. A save that
     leaves them alone is not judged. The owner's API cannot write them at
     all.
-  - Not covered: a voucher request still in flight (ACS's mint claim,
-    BOX NOW's creation) is not yet a voucher, so an edit that commits before
-    its answer is saved is allowed and the voucher keeps the old address;
-    GDPR erasure and the staging anonymiser rewrite the address by design,
-    outside these rules.
+  - Outside these rules by design: GDPR erasure and the staging anonymiser
+    rewrite the address.
 - Carrier code calls `normalize_postcode(value)` and
   `postcode_matches(country, value)`.
 - The storefront applies the same rules inline from the same country row

@@ -7,10 +7,11 @@ not copy a rule. Each takes the order as stored and the values a write
 proposes, and answers the fields it refuses with a message each, none when
 the write is allowed.
 
-- :func:`locked_field_errors`: the delivery address. Its country and region
-  are never changed (the shipping cost and the VAT were priced for them);
-  the rest of it is locked for everyone from the moment the order has a
-  courier voucher that nobody canceled.
+- :func:`locked_field_errors`: the delivery address and the carrier. The
+  country and region are never changed (the shipping cost and the VAT were
+  priced for them); the rest of the address, the carrier and the delivery
+  method are locked for everyone from the moment the order has a courier
+  voucher that nobody canceled, or a request for one in flight.
 - :func:`pickup_point_address_errors`: the delivery address of a pickup-point
   order is its point's; the API refuses a write over it.
 - :func:`document_errors`: the invoice or the receipt (the buyer's tax
@@ -38,10 +39,16 @@ from shipping.services import ShippingService
 #: The error code of a refusal to change a field of a placed order.
 ORDER_FIELD_LOCKED = "order_field_locked"
 
-#: Every field of the delivery address: what a courier voucher locks.
-DELIVERY_ADDRESS_FIELDS = (
+#: Who delivers and how: with the address, what a courier voucher locks.
+#: Changing the carrier would also hide the voucher from the paths that
+#: find the order's shipment through its provider (the voucher cancel).
+CARRIER_FIELDS = ("shipping_provider", "shipping_kind")
+#: Every field of the delivery a courier voucher locks, and the priced
+#: ones, which never change.
+DELIVERY_FIELDS = (
     *Order.PRICED_ADDRESS_FIELDS,
     *Order.SHIPPING_ADDRESS_FIELDS,
+    *CARRIER_FIELDS,
 )
 #: What decides whether an order is an invoice or a receipt.
 DOCUMENT_FIELDS = ("document_type", *Order.BILLING_FIELDS)
@@ -61,19 +68,20 @@ def _changed(
 
 
 def locked_field_errors(order: Order, proposed: Mapping[str, Any]) -> Errors:
-    """The delivery-address fields *proposed* changes that *order* no longer
-    lets anyone change.
+    """The delivery fields *proposed* changes that *order* no longer lets
+    anyone change.
 
     The country and the region, always: the shipping cost and the VAT were
     stamped on the order for them, and an online order was charged for them.
-    Every other delivery-address field once the order has a courier voucher
+    Every other delivery-address field, the carrier and the delivery method
+    once the order has a courier voucher or a request for one in flight
     (``ShippingService.has_live_voucher``, any carrier, at any status): the
-    voucher carries the address as it was when it was made and the carrier
-    is not told of a later edit, and neither is the receipt issued with
-    movement indication. The way out is to cancel the voucher, which
+    voucher carries the address as it was when it was requested and the
+    carrier is not told of a later edit, and neither is the receipt issued
+    with movement indication. The way out is to cancel the voucher, which
     releases the lock, or to ask the courier.
     """
-    changed = _changed(order, proposed, DELIVERY_ADDRESS_FIELDS)
+    changed = _changed(order, proposed, DELIVERY_FIELDS)
     errors: Errors = {
         field: [PRICED_ADDRESS_LOCKED]
         for field in changed
@@ -81,7 +89,7 @@ def locked_field_errors(order: Order, proposed: Mapping[str, Any]) -> Errors:
     }
     rest = [field for field in changed if field not in errors]
     if rest and ShippingService.has_live_voucher(order):
-        errors.update({field: [VOUCHER_ADDRESS_LOCKED] for field in rest})
+        errors.update({field: [VOUCHER_DELIVERY_LOCKED] for field in rest})
     return errors
 
 
@@ -135,12 +143,12 @@ def model_errors(candidate: Order) -> dict[str, list[ValidationError]]:
         return {}
     stored = (
         type(candidate)
-        ._base_manager.select_related("country", "region")
+        ._base_manager.select_related("country", "region", "shipping_provider")
         .get(pk=candidate.pk)
     )
     proposed = {
         field: getattr(candidate, field)
-        for field in (*DELIVERY_ADDRESS_FIELDS, *DOCUMENT_FIELDS)
+        for field in (*DELIVERY_FIELDS, *DOCUMENT_FIELDS)
     }
     locked = locked_field_errors(stored, proposed)
     return {
@@ -160,10 +168,10 @@ PRICED_ADDRESS_LOCKED = _(
     "This can't change once the order is placed: the shipping cost and VAT "
     "were priced for it."
 )
-VOUCHER_ADDRESS_LOCKED = _(
-    "The order has a courier voucher, so its delivery address can't change. "
-    "Cancel the voucher first (or contact the courier), then change the "
-    "address."
+VOUCHER_DELIVERY_LOCKED = _(
+    "The order has a courier voucher, so its delivery can't change: the "
+    "address, the carrier and the delivery method. Cancel the voucher first "
+    "(or contact the courier), then change it."
 )
 PICKUP_POINT_ADDRESS_LOCKED = _(
     "A pickup-point order is delivered to its point's address, which can't "

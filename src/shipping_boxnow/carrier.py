@@ -153,10 +153,16 @@ class BoxNowCarrier(ShippingCarrierInterface):
         return shipment.has_parcel
 
     def has_live_voucher(self, shipment: Any) -> bool:
-        """A parcel BOX NOW holds and nobody canceled."""
-        return (
+        """A parcel BOX NOW holds, or a creation that may have reached it
+        (its claim is out, or its outcome is uncertain: both are cleared
+        once the outcome is known), and nobody canceled."""
+        if shipment.parcel_state == BoxNowParcelState.CANCELED:
+            return False
+        metadata = shipment.metadata or {}
+        return bool(
             shipment.has_parcel
-            and shipment.parcel_state != BoxNowParcelState.CANCELED
+            or metadata.get("mint_started_at")
+            or metadata.get("creation_uncertain_at")
         )
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress:

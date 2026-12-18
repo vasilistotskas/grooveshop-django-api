@@ -140,11 +140,17 @@ class AcsCarrier(ShippingCarrierInterface):
         return bool(shipment.voucher_no)
 
     def has_live_voucher(self, shipment: Any) -> bool:
-        """A voucher ACS minted (or staff adopted) and nobody canceled:
-        a cancel leaves ``voucher_no`` on the row."""
+        """A voucher ACS minted (or staff adopted), or a request for one
+        that may have reached ACS (a mint claim is out, or its outcome is
+        unknown, ``AcsMintClaims``), and nobody canceled: a cancel leaves
+        ``voucher_no`` on the row. A request the voucher hold keeps from
+        ACS holds no claim and was never sent."""
+        if shipment.shipment_state == AcsShipmentState.CANCELED:
+            return False
         return (
             bool(shipment.voucher_no)
-            and shipment.shipment_state != AcsShipmentState.CANCELED
+            or shipment.voucher_request_unknown_at is not None
+            or (shipment.metadata or {}).get("mint_started_at") is not None
         )
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:

@@ -12,6 +12,8 @@ registers with its ``catalogue`` fixture first.
 from __future__ import annotations
 
 from core import celery_app
+from core.monitored_task import MonitoredTask
+from core.retry import MAIL_TRANSIENT_ERRORS
 from emails.recipients import Recipient
 from emails.send import send_email
 from tests.utils.emails import probe_object
@@ -42,4 +44,16 @@ def send_three_deliveries(self):
 @celery_app.task(bind=True, name="tests.emails.send_once")
 def send_once(self):
     """Sends ``probe.notice`` once."""
+    send_email("probe.notice", probe_object())
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=2,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    name="tests.emails.send_monitored",
+)
+def send_monitored():
+    """Sends ``probe.notice`` as the pipeline's own tasks do: a
+    ``MonitoredTask`` retrying ``MAIL_TRANSIENT_ERRORS``."""
     send_email("probe.notice", probe_object())

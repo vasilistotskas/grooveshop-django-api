@@ -146,8 +146,15 @@ re-rendered from the type and its object, and `error` is the failure's class
 and SMTP or HTTP code, never its message (a relay's text can quote the
 recipient). The warning `Email <type> failed: <class and code>` that
 `send.deliver_to` logs carries the same text and no traceback.
-`tests/integration/emails/test_email_log.py` scans every column, and every
-captured log record of a failed SMTP and Resend send.
+The error itself holds no address either, so neither does the task's
+failure log (`MonitoredTask.on_failure`), its stored failure row
+(`django_celery_results`) or a caller's own log line: the SMTP transport
+raises a failure again as the same `smtplib` class with its codes kept (the
+retry rules in `core.retry` read them), refused recipients and senders
+masked, and the server's reply dropped (`transport._without_addresses`).
+`tests/integration/emails/test_email_log.py` scans every column, every
+captured log record of a failed SMTP and Resend send, and a task's stored
+failure row.
 **The log never stops or changes a send.** A write that fails (the insert
 before the send, the update after it, a skip) is reported as `Email <type> is
 not logged` and swallowed: raising would keep an alert about a failing

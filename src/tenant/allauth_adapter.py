@@ -14,6 +14,7 @@ from django_tenants import utils as tenant_utils
 from core import demo_account, store_settings
 from tenant.models import TenantDomain
 from user.adapter import SocialAccountAdapter, UserAccountAdapter
+from user.signup import take_signed_up
 
 logger = logging.getLogger(__name__)
 
@@ -349,6 +350,14 @@ class TenantHeadlessAdapter(DefaultHeadlessAdapter):
                 for field in dataclasses.fields(base)
             ],
         )
+
+    def populate_response_meta(self, request, meta) -> None:
+        """``meta.signed_up`` on the first answer in which the account the
+        session made is signed in (``user.signup``), so the storefront tells
+        a sign-up from a sign-in; absent on every other answer."""
+        super().populate_response_meta(request, meta)
+        if take_signed_up(request):
+            meta["signed_up"] = True
 
     def get_frontend_url(self, urlname: str, **kwargs) -> str | None:
         url = super().get_frontend_url(urlname, **kwargs)

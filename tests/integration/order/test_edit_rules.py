@@ -18,6 +18,7 @@ from rest_framework.test import APIClient
 
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from country.factories import CountryFactory
+from order.checkout.billing import BILLING_COUNTRY_INVALID
 from order.edit_rules import (
     ORDER_FIELD_LOCKED,
     PICKUP_POINT_ADDRESS_LOCKED,
@@ -415,6 +416,61 @@ class TestTheDocument:
             order.billing_city,
             order.billing_zipcode,
         ) == ("INVOICE", VAT_ID, "Εγνατίας", "7", "Θεσσαλονίκη", "54622")
+
+    def test_an_invoice_stores_its_billing_country_uppercase(self):
+        order = order_with_voucher(None, None)
+
+        form = admin_change_form(
+            order,
+            document_type="INVOICE",
+            billing_vat_id=VAT_ID,
+            billing_company_name="Acme ΑΕ",
+            billing_tax_office="Α' Θεσσαλονίκης",
+            billing_activity="Εμπόριο",
+            billing_country="gr",
+        )
+
+        assert form.is_valid(), form.errors
+        form.save()
+        order.refresh_from_db()
+        assert order.billing_country == "GR"
+
+    def test_an_invoice_refuses_a_billing_country_checkout_refuses(self):
+        order = order_with_voucher(None, None)
+
+        form = admin_change_form(
+            order,
+            document_type="INVOICE",
+            billing_vat_id=VAT_ID,
+            billing_company_name="Acme ΑΕ",
+            billing_tax_office="Α' Θεσσαλονίκης",
+            billing_activity="Εμπόριο",
+            billing_country="12",
+        )
+
+        assert not form.is_valid()
+        assert [
+            str(e.message) for e in form.errors.as_data()["billing_country"]
+        ] == [str(BILLING_COUNTRY_INVALID)]
+
+    def test_a_city_too_long_for_the_billing_field_is_a_field_error(self):
+        """The delivery city holds 255 characters, the billing city 100: the
+        copy is refused on the billing field, not left to the database."""
+        order = order_with_voucher(None, None)
+        Order.objects.filter(pk=order.pk).update(city="Θ" * 101)
+        order.refresh_from_db()
+
+        form = admin_change_form(
+            order,
+            document_type="INVOICE",
+            billing_vat_id=VAT_ID,
+            billing_company_name="Acme ΑΕ",
+            billing_tax_office="Α' Θεσσαλονίκης",
+            billing_activity="Εμπόριο",
+        )
+
+        assert not form.is_valid()
+        assert list(form.errors) == ["billing_city"]
 
     def test_a_pickup_point_invoice_names_the_companys_own_address(self):
         order = order_with_voucher(

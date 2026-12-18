@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, cast
 
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ErrorDetail
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -52,6 +53,26 @@ def missing_invoice_identity(
         if not (values.get(field) or "").strip():
             missing[field] = label
     return missing
+
+
+class BillingCountryInvalid(Exception):
+    """A billing country that is not a two-letter ISO code."""
+
+
+def normalise_billing_country(value: str) -> str:
+    """The billing country as stored: uppercase ISO alpha-2, or blank.
+
+    The one rule for the checkout field and for :func:`invoice_details`;
+    raises :class:`BillingCountryInvalid` for anything else.
+    """
+    cleaned = (value or "").strip().upper()
+    if cleaned and (len(cleaned) != 2 or not cleaned.isalpha()):
+        raise BillingCountryInvalid(value)
+    return cleaned
+
+
+#: What a billing country that is not a two-letter ISO code answers.
+BILLING_COUNTRY_INVALID = _("Country must be a 2-letter ISO code (e.g. GR).")
 
 
 def billing_fields(attrs: Mapping[str, Any], *, pickup: bool) -> dict[str, str]:
@@ -103,6 +124,15 @@ def invoice_details(
         ) from exc
     if missing:
         raise InvoiceDetailsRefused(missing, code="required")
+    try:
+        billing_country = normalise_billing_country(
+            attrs.get("billing_country") or ""
+        )
+    except BillingCountryInvalid as exc:
+        raise InvoiceDetailsRefused(
+            {"billing_country": BILLING_COUNTRY_INVALID},
+            code="country_code_invalid",
+        ) from exc
 
     # Blank billing address ⇒ the buyer said "same as delivery". Copy
     # EXPLICITLY so the Order row snapshots the invoice address instead of
@@ -141,9 +171,9 @@ def invoice_details(
         billing_city = attrs.get("billing_city") or ""
         billing_zipcode = attrs.get("billing_zipcode") or ""
 
-    return {
+    values = {
         "billing_vat_id": billing_vat_id,
-        "billing_country": attrs.get("billing_country") or "",
+        "billing_country": billing_country,
         "billing_company_name": attrs.get("billing_company_name") or "",
         "billing_tax_office": attrs.get("billing_tax_office") or "",
         "billing_activity": attrs.get("billing_activity") or "",
@@ -152,3 +182,24 @@ def invoice_details(
         "billing_city": billing_city,
         "billing_zipcode": billing_zipcode,
     }
+    # A billing address copied from the delivery address can be longer than
+    # the billing field it lands in (the delivery fields are wider): refuse
+    # it as a field error, never as a database one.
+    too_long = {
+        field: " ".join(exc.messages)
+        for field, value in values.items()
+        if (exc := _field_refuses(field, value)) is not None
+    }
+    if too_long:
+        raise InvoiceDetailsRefused(too_long, code="max_length")
+    return values
+
+
+def _field_refuses(field: str, value: str) -> ValidationError | None:
+    """What the ``Order`` field *field* refuses of *value*, as its own
+    validators say it, or ``None``."""
+    try:
+        Order._meta.get_field(field).run_validators(value)
+    except ValidationError as exc:
+        return exc
+    return None

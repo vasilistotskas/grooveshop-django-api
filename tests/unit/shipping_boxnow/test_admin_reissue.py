@@ -19,6 +19,7 @@ from kombu.exceptions import OperationalError
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from shipping.services import ShippingService
 from shipping_boxnow.admin import BoxNowShipmentAdmin
 from shipping_boxnow.enum import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
@@ -40,6 +41,29 @@ def _press(shipment):
     admin = BoxNowShipmentAdmin(BoxNowShipment, AdminSite())
     response = admin.create_parcel_action(request, shipment.pk)
     return response, [str(m) for m in request._messages]
+
+
+def _release(shipment):
+    request = RequestFactory().post("/", {"_form_submitted": "on"})
+    request.user = get_user_model()(id=1, username="staff", is_superuser=True)
+    request.session = {}
+    request._messages = FallbackStorage(request)
+    admin = BoxNowShipmentAdmin(BoxNowShipment, AdminSite())
+    admin.release_delivery_lock_action(request, shipment.pk)
+    return [str(m) for m in request._messages]
+
+
+def _handed_to_staff():
+    """A shipment whose creation BoxNow may have completed, handed to staff
+    (``staff_check_at``): the order's delivery is locked."""
+    return BoxNowShipmentFactory(
+        order=OrderFactory(
+            status=OrderStatus.PROCESSING,
+            payment_status=PaymentStatus.COMPLETED,
+        ),
+        parcel_state=BoxNowParcelState.PENDING_CREATION,
+        metadata={"staff_check_at": "2026-12-18T10:00:00+00:00"},
+    )
 
 
 def _cancelled(order_status=OrderStatus.PROCESSING):
@@ -138,3 +162,39 @@ def test_a_broker_failure_after_the_reset_keeps_the_request():
     row = DeferredDispatch.objects.get()
     assert row.task_name == create_boxnow_shipment_for_order.name
     assert row.args == [shipment.order_id]
+
+
+def test_staff_who_checked_boxnow_release_the_delivery_lock():
+    shipment = _handed_to_staff()
+    assert ShippingService.has_live_voucher(shipment.order)
+
+    messages = _release(shipment)
+
+    shipment.refresh_from_db()
+    assert shipment.metadata["staff_check_at"] is None
+    assert not ShippingService.has_live_voucher(shipment.order)
+    assert messages == ["The order's delivery is unlocked."]
+
+
+def test_releasing_a_shipment_with_nothing_to_check_says_so():
+    shipment = BoxNowShipmentFactory(
+        parcel_state=BoxNowParcelState.PENDING_CREATION
+    )
+
+    messages = _release(shipment)
+
+    assert messages == ["This shipment has no check to release."]
+
+
+def test_requesting_a_new_parcel_says_boxnow_holds_none_and_releases_the_lock():
+    """The alerts that hand the creation to staff say to press "Create
+    BoxNow parcel now" only if BoxNow holds no parcel for the order."""
+    shipment = _handed_to_staff()
+
+    with patch(TASK) as task:
+        _press(shipment)
+
+    assert_published_once(task, [shipment.order_id])
+    shipment.refresh_from_db()
+    assert shipment.metadata["staff_check_at"] is None
+    assert not ShippingService.has_live_voucher(shipment.order)

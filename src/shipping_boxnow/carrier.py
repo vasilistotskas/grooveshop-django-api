@@ -52,6 +52,7 @@ from shipping_boxnow.packing import derive_compartment, resolve_compartment_size
 from shipping_boxnow.serializers.shipment import BoxNowShipmentDetailSerializer
 from shipping_boxnow.services import common
 from shipping_boxnow.services.cancellation import BoxNowCancellation
+from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.labels import BoxNowLabels
 from shipping_boxnow.services.lockers import BoxNowLockers
@@ -153,12 +154,17 @@ class BoxNowCarrier(ShippingCarrierInterface):
         return shipment.has_parcel
 
     def has_live_voucher(self, shipment: Any) -> bool:
-        """A parcel BOX NOW holds, or a creation that may have reached it
-        (its claim is out, or its outcome is uncertain: both are cleared
-        once the outcome is known), and nobody canceled."""
+        """A parcel BoxNow holds that nobody canceled, a creation that may
+        have reached BoxNow (its claim is out, or its outcome is uncertain:
+        both are cleared once the outcome is known), or one handed to staff
+        because BoxNow may hold a parcel nothing local records
+        (``BoxNowMintClaims.STAFF_CHECK_KEY``). The last locks a canceled
+        shipment too: the parcel is not ours to call canceled."""
+        metadata = shipment.metadata or {}
+        if metadata.get(BoxNowMintClaims.STAFF_CHECK_KEY):
+            return True
         if shipment.parcel_state == BoxNowParcelState.CANCELED:
             return False
-        metadata = shipment.metadata or {}
         return bool(
             shipment.has_parcel
             or metadata.get("mint_started_at")

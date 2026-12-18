@@ -29,6 +29,7 @@ from shipping_boxnow.models import (
     BoxNowShipment,
 )
 from shipping_boxnow.services.cancellation import BoxNowCancellation
+from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.labels import BoxNowLabels
 from shipping_boxnow.services.lockers import BoxNowLockers
 from tenant import celery as tenant_celery
@@ -315,6 +316,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         "download_voucher_action",
         "create_parcel_action",
         "cancel_parcel_action",
+        "release_delivery_lock_action",
     ]
     list_select_related = ["order", "locker"]
     date_hierarchy = "created_at"
@@ -645,6 +647,10 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 _("Cancelled parcel reset — creating a new one."),
             )
 
+        # Pressing this says BOX NOW holds no parcel for the order (the
+        # alerts that handed it to staff say to check first), so the
+        # delivery lock they left is released.
+        BoxNowMintClaims.clear_staff_check(shipment.pk)
         tenant_celery.dispatch_on_commit(
             boxnow_tasks.create_boxnow_shipment_for_order, [shipment.order_id]
         )
@@ -721,6 +727,45 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 args=[object_id],
             )
         )
+
+    @action(
+        description=_("Release the delivery lock"),
+        permissions=["change"],
+        variant=ActionVariant.DEFAULT,
+        icon="lock_open",
+        dialog=ActionDialog(
+            title=_("Release the order's delivery lock"),
+            description=_(
+                "Only after you have checked with BOX NOW that it holds no "
+                "parcel for this order, or cancelled the one it holds. The "
+                "order's address, carrier and delivery method can then be "
+                "changed."
+            ),
+        ),
+    )
+    def release_delivery_lock_action(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        """End the check staff were handed: BOX NOW may hold a parcel for the
+        order that nothing here records (an uncertain creation it listed
+        parcels for, a lookup it refused, a parcel created for a canceled
+        shipment that could not be canceled), and the order's delivery
+        stays locked until they say it is settled."""
+        change_url = reverse(
+            "admin:shipping_boxnow_boxnowshipment_change", args=[object_id]
+        )
+        try:
+            shipment = BoxNowShipment.objects.get(pk=object_id)
+        except BoxNowShipment.DoesNotExist:
+            messages.error(request, _("Shipment not found."))
+            return hx_redirect(change_url)
+        if BoxNowMintClaims.clear_staff_check(shipment.pk):
+            messages.success(request, _("The order's delivery is unlocked."))
+        else:
+            messages.warning(
+                request, _("This shipment has no check to release.")
+            )
+        return hx_redirect(change_url)
 
 
 # ── BoxNowLocker admin ──────────────────────────────────────────────────────

@@ -19,6 +19,7 @@ from order.lifecycle.service import (
 from order.models.history import OrderHistory
 from pay_way.factories import PayWayFactory
 from shipping.models import ShippingProvider
+from shipping.services import ShippingService
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.exceptions import (
     BoxNowAPIError,
@@ -87,6 +88,9 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
         assert minted["delivery_request_id"] == "42224"
         assert minted["canceled_at_boxnow"]
         assert "orphan_delivery_requests" not in shipment.metadata
+        # BoxNow accepted the cancel: nothing is left for staff.
+        assert not shipment.metadata.get("staff_check_at")
+        assert not ShippingService.has_live_voucher(order)
 
     def test_a_refund_in_full_meanwhile_cancels_the_parcel_at_boxnow(
         self, http
@@ -135,6 +139,10 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
         assert orphan["parcel_id"] == "9219709201"
         assert orphan["delivery_request_id"] == "42224"
         assert "503" in orphan["cancel_error"]
+        # BoxNow still holds the parcel of a canceled shipment: the order's
+        # delivery stays locked until staff have cancelled it there.
+        assert shipment.metadata["staff_check_at"]
+        assert ShippingService.has_live_voucher(order)
 
     def test_a_parcel_taken_over_after_p410_is_canceled_too(self, http):
         order = _paid_order()

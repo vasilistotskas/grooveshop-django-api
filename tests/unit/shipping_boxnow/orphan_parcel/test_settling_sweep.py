@@ -13,6 +13,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
+from shipping.services import ShippingService
 from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.client import BoxNowClient
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
@@ -21,6 +22,7 @@ from shipping_boxnow.exceptions import (
 )
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment
+from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.tracking import BoxNowTracking
 from shipping_boxnow.services.uncertain import BoxNowUncertainCreation
@@ -172,6 +174,9 @@ class TestTheSweepSettlesUncertainCreations:
         assert http.routes() == _LOOKUPS
         shipment.refresh_from_db()
         assert shipment.metadata["creation_uncertain_at"] is None
+        # The parcel BoxNow lists is still live: the lock stays with staff.
+        assert shipment.metadata["staff_check_at"]
+        assert ShippingService.has_live_voucher(shipment.order)
         assert any("did not cancel" in note for note in _notes(order))
 
     def test_a_live_orders_parcel_is_saved(self, http):
@@ -187,6 +192,8 @@ class TestTheSweepSettlesUncertainCreations:
         assert shipment.parcel_state == BoxNowParcelState.NEW
         assert shipment.metadata["creation_uncertain_at"] is None
         assert shipment.metadata["mint_started_at"] is None
+        # A parcel saved is known: nothing is left to check.
+        assert not shipment.metadata.get("staff_check_at")
         order.refresh_from_db()
         assert order.tracking_number == "9219709201"
 
@@ -210,6 +217,9 @@ class TestTheSweepSettlesUncertainCreations:
         assert shipment.parcel_state == BoxNowParcelState.PENDING_CREATION
         alert.assert_called_once()
         assert "Create BoxNow parcel now" in alert.call_args.kwargs["remedy"]
+        # BoxNow lists nothing, so no parcel is held: the lock goes.
+        assert not shipment.metadata.get("staff_check_at")
+        assert not ShippingService.has_live_voucher(shipment.order)
 
     def test_staff_already_told_of_a_refusal_are_not_told_again(self, http):
         shipment = _settled(
@@ -260,6 +270,30 @@ class TestTheSweepSettlesUncertainCreations:
         assert shipment.parcel_id is None
         assert shipment.metadata["creation_uncertain_at"] is None
         alert.assert_called_once()
+        # BoxNow lists a parcel nothing here records: the order's delivery
+        # stays locked until staff have checked.
+        assert shipment.metadata["staff_check_at"]
+        assert ShippingService.has_live_voucher(shipment.order)
+
+    def test_staff_releasing_the_check_unlocks_the_delivery(self, http):
+        shipment = _settled(_paid_order())
+        http.answer(
+            _LOOKUP,
+            _lookup(
+                _parcel(
+                    "9219709201",
+                    "new",
+                    delivery_request={"destination": {"locationId": "other"}},
+                )
+            ),
+        )
+        BoxNowUncertainCreation.settle_uncertain_creation(shipment.pk)
+
+        released = BoxNowMintClaims.clear_staff_check(shipment.pk)
+        again = BoxNowMintClaims.clear_staff_check(shipment.pk)
+
+        assert (released, again) == (True, False)
+        assert not ShippingService.has_live_voucher(shipment.order)
 
     def test_a_lookup_that_fails_leaves_it_for_the_next_run(self, http):
         shipment = _settled(_paid_order())
@@ -346,6 +380,7 @@ class TestTheThirdReview:
         assert outcome == "not_due"
         shipment.refresh_from_db()
         assert shipment.metadata["creation_uncertain_at"] is None
+        assert shipment.metadata["staff_check_at"]
         assert sum("did not cancel" in note for note in _notes(order)) == 1
 
     def test_an_order_canceled_during_the_lookup_is_canceled(self, http):
@@ -404,6 +439,9 @@ class TestTheThirdReview:
         shipment.refresh_from_db()
         assert shipment.metadata["creation_uncertain_at"] is None
         assert shipment.metadata["mint_started_at"] is None
+        # Nothing says whether BoxNow holds a parcel: staff check first.
+        assert shipment.metadata["staff_check_at"]
+        assert ShippingService.has_live_voucher(shipment.order)
 
     def test_the_task_counts_a_shipment_boxnow_did_not_answer_for(self, http):
         """No answer is left for the next run, and the rest go on."""

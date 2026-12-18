@@ -108,7 +108,7 @@ class BoxNowCancellation:
             except BoxNowAPIError as exc:
                 # Handed to staff: the refusal is reported once, by the
                 # caller, and the sweep must not repeat the cancel.
-                BoxNowMintClaims._end_uncertainty(shipment.pk)
+                BoxNowMintClaims._hand_to_staff(shipment.pk)
                 raise BoxNowCancelRefusedError(
                     exc.status_code,
                     code=exc.code,

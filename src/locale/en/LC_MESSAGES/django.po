@@ -10312,6 +10312,9 @@ msgstr "Only a page can be deleted."
 msgid "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 msgstr "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 
+msgid "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. The order's address, carrier and delivery method can then be changed."
+msgstr "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. The order's address, carrier and delivery method can then be changed."
+
 #, python-format
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
@@ -12943,6 +12946,12 @@ msgstr "Release stock reservations"
 
 msgid "Release stock reservations when checkout is abandoned or payment fails. This makes the reserved stock available for other customers."
 msgstr "Release stock reservations when checkout is abandoned or payment fails. This makes the reserved stock available for other customers."
+
+msgid "Release the delivery lock"
+msgstr "Release the delivery lock"
+
+msgid "Release the order's delivery lock"
+msgstr "Release the order's delivery lock"
 
 msgid "Releases"
 msgstr "Releases"
@@ -15985,6 +15994,9 @@ msgstr "The order total is below this wholesale tier's minimum of {minimum}."
 msgid "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 msgstr "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 
+msgid "The order's delivery is unlocked."
+msgstr "The order's delivery is unlocked."
+
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 
@@ -16763,6 +16775,9 @@ msgstr "This shipment already has a BoxNow parcel."
 
 msgid "This shipment has no ACS voucher to settle against."
 msgstr "This shipment has no ACS voucher to settle against."
+
+msgid "This shipment has no check to release."
+msgstr "This shipment has no check to release."
 
 msgid "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
 msgstr "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."

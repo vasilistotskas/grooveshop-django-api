@@ -91,6 +91,14 @@ BOXNOW_SHIPMENTS = {
     "claim": {"metadata": {"mint_started_at": NOW}},
     "expired_claim": {"metadata": {"mint_started_at": LONG_AGO}},
     "uncertain": {"metadata": {"creation_uncertain_at": NOW}},
+    # BoxNow may hold a parcel nothing local records: the creation was
+    # handed to staff, who release it once they have checked.
+    "handed_to_staff": {"metadata": {"staff_check_at": NOW}},
+    # A parcel created for a canceled shipment that BoxNow would not cancel.
+    "canceled_handed_to_staff": {
+        "parcel_state": BoxNowParcelState.CANCELED,
+        "metadata": {"staff_check_at": NOW},
+    },
     # The outcome is known: both are cleared.
     "cleared": {
         "metadata": {"mint_started_at": None, "creation_uncertain_at": None}

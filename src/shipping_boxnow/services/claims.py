@@ -25,10 +25,18 @@ class BoxNowMintClaims:
     # for the 300s sizing (stage order 682, 2026-04-29).
     _MINT_CLAIM_TTL_SECONDS = 300
 
-    @staticmethod
-    def _end_uncertainty(shipment_pk: int) -> None:
-        """Clear the uncertainty stamp and the claim: the creation is
-        settled, or handed to staff."""
+    #: Stamped on a shipment whose parcel BoxNow may hold and nothing local
+    #: records: staff check with BoxNow and then release it
+    #: (:meth:`clear_staff_check`). While it is set the order's delivery is
+    #: locked as it is under a parcel (``BoxNowCarrier.has_live_voucher``).
+    STAFF_CHECK_KEY = "staff_check_at"
+
+    @classmethod
+    def _hand_to_staff(cls, shipment_pk: int) -> None:
+        """Clear the uncertainty stamp and the claim and hand the creation
+        to staff: nothing says whether BoxNow holds a parcel, so the
+        shipment keeps the delivery lock (:data:`STAFF_CHECK_KEY`) until they
+        have checked."""
         with transaction.atomic():
             shipment = BoxNowShipment.objects.select_for_update().get(
                 pk=shipment_pk
@@ -37,8 +45,25 @@ class BoxNowMintClaims:
                 **(shipment.metadata or {}),
                 "mint_started_at": None,
                 "creation_uncertain_at": None,
+                cls.STAFF_CHECK_KEY: timezone.now().isoformat(),
             }
             shipment.save(update_fields=["metadata", "updated_at"])
+
+    @classmethod
+    def clear_staff_check(cls, shipment_pk: int) -> bool:
+        """Release the delivery lock staff were handed
+        (:data:`STAFF_CHECK_KEY`) once they have checked BoxNow. Returns
+        whether there was one."""
+        with transaction.atomic():
+            shipment = BoxNowShipment.objects.select_for_update().get(
+                pk=shipment_pk
+            )
+            metadata = shipment.metadata or {}
+            if metadata.get(cls.STAFF_CHECK_KEY) is None:
+                return False
+            shipment.metadata = {**metadata, cls.STAFF_CHECK_KEY: None}
+            shipment.save(update_fields=["metadata", "updated_at"])
+            return True
 
     @classmethod
     def _release_mint_claim(

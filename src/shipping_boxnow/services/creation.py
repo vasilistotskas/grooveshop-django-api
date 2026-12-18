@@ -574,6 +574,8 @@ class BoxNowShipmentCreation:
                     "last_error": None,
                     "mint_started_at": None,
                     "creation_uncertain_at": None,
+                    # The parcel is saved: what was handed to staff is known.
+                    BoxNowMintClaims.STAFF_CHECK_KEY: None,
                 }
                 shipment.save(
                     update_fields=[
@@ -649,6 +651,12 @@ class BoxNowShipmentCreation:
             ]
             metadata = {**shipment.metadata, "minted_after_cancel": minted}
             if error:
+                # A live parcel BoxNow still holds for a canceled shipment:
+                # staff cancel it there, then release the order's delivery
+                # lock (``BoxNowMintClaims.clear_staff_check``).
+                metadata[BoxNowMintClaims.STAFF_CHECK_KEY] = (
+                    timezone.now().isoformat()
+                )
                 metadata["orphan_delivery_requests"] = [
                     *shipment.metadata.get("orphan_delivery_requests", []),
                     {

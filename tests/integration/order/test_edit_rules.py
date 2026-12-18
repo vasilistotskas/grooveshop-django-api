@@ -478,6 +478,8 @@ IN_FLIGHT = [
     ("boxnow", "claim"),
     ("boxnow", "expired_claim"),
     ("boxnow", "uncertain"),
+    ("boxnow", "handed_to_staff"),
+    ("boxnow", "canceled_handed_to_staff"),
 ]
 #: Nothing was sent: ACS's hold keeps a request back, and a BOX NOW creation
 #: whose outcome is known has cleared its claim.

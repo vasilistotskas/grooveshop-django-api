@@ -59,6 +59,7 @@ LOCKING = [
     ("boxnow", "live"),
     ("boxnow", "claim"),
     ("boxnow", "uncertain"),
+    ("boxnow", "handed_to_staff"),
 ]
 #: Canceled, never requested, or requested and not sent.
 FREE = [

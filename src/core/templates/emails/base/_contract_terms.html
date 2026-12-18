@@ -1,0 +1,21 @@
+{% load i18n %}{# The contract's durable record (art. 8(7) of Directive 2011/83/EU): the right of withdrawal in the words of the Directive's model instructions (Annex I(A)), for the period the order recorded, and the seller. The model form and the terms are attached as PDFs. #}
+<div class="email-card" style="border-left: 4px solid #6b7280;">
+    <h3>{% trans "Right of withdrawal" %}</h3>
+    <p>{% blocktrans trimmed count days=withdrawal_days %}You have the right to withdraw from this contract within {{ days }} day without giving any reason. The withdrawal period will expire after {{ days }} day from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods.{% plural %}You have the right to withdraw from this contract within {{ days }} days without giving any reason. The withdrawal period will expire after {{ days }} days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods.{% endblocktrans %}</p>
+    <p>{% trans "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the attached model withdrawal form, but it is not obligatory." %}</p>
+    <p>{% blocktrans trimmed with link=withdrawal_link %}You can also exercise your right of withdrawal online at {{ link }}. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay.{% endblocktrans %}</p>
+    <p>{% trans "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired." %}</p>
+    <h3>{% trans "Effects of withdrawal" %}</h3>
+    <p>{% trans "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement." %}</p>
+    <p>{% trans "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest." %}</p>
+    <p>{% trans "You shall send back the goods or hand them over to us, without undue delay and in any event not later than 14 days from the day on which you communicate your withdrawal from this contract to us. The deadline is met if you send back the goods before the period of 14 days has expired." %}</p>
+    {% if store_pays_return %}<p>{% trans "We will bear the cost of returning the goods." %}</p>{% elif customer_pays_return %}<p>{% trans "You will have to bear the direct cost of returning the goods." %}</p>{% endif %}
+    <p>{% trans "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods." %}</p>
+    <p>{% if terms_attached %}{% trans "Attached to this email: the model withdrawal form and the terms of use your order was placed under." %}{% else %}{% trans "Attached to this email: the model withdrawal form." %}{% endif %}</p>
+</div>
+{% if seller_lines %}
+<div class="email-card">
+    <h3>{% trans "Seller" %}</h3>
+    <p>{% for line in seller_lines %}{% if line.label %}{{ line.label }}: {% endif %}{{ line.value }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>
+</div>
+{% endif %}

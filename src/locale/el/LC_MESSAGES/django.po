@@ -2130,6 +2130,12 @@ msgstr "Προσθήκη"
 msgid "Attach a coupon code to the cart. Returns the updated cart with promotion discount fields. Rejections carry a machine-readable reason."
 msgstr "Επισύναψη κωδικού κουπονιού στο καλάθι. Επιστρέφει το ενημερωμένο καλάθι με τα πεδία έκπτωσης προσφοράς. Οι απορρίψεις φέρουν μηχανικά αναγνώσιμη αιτιολογία."
 
+msgid "Attached to this email: the model withdrawal form and the terms of use your order was placed under."
+msgstr "Επισυνάπτονται σε αυτό το email το υπόδειγμα εντύπου υπαναχώρησης και οι όροι χρήσης υπό τους οποίους υποβλήθηκε η παραγγελία σας."
+
+msgid "Attached to this email: the model withdrawal form."
+msgstr "Επισυνάπτεται σε αυτό το email το υπόδειγμα εντύπου υπαναχώρησης."
+
 msgid "Attachment"
 msgstr "Συνημμένο"
 
@@ -4880,6 +4886,9 @@ msgstr "Αντιγραφή της προσφοράς"
 msgid "Duration (ms)"
 msgstr "Διάρκεια (ms)"
 
+msgid "EFFECTS OF WITHDRAWAL"
+msgstr "ΣΥΝΕΠΕΙΕΣ ΤΗΣ ΥΠΑΝΑΧΩΡΗΣΗΣ"
+
 #, python-format
 msgid "EMAIL_TRANSPORT is 'resend' but these stores send from their own verified domain and have no Resend API key: %(stores)s."
 msgstr "Το EMAIL_TRANSPORT είναι 'resend', αλλά αυτά τα καταστήματα στέλνουν από δικό τους επαληθευμένο domain και δεν έχουν κλειδί API του Resend: %(stores)s."
@@ -4936,6 +4945,9 @@ msgstr "Πραγματική τιμή"
 
 msgid "Effective percent off the retail final price"
 msgstr "Πραγματικό ποσοστό έκπτωσης επί της τελικής λιανικής τιμής"
+
+msgid "Effects of withdrawal"
+msgstr "Συνέπειες της υπαναχώρησης"
 
 msgid "Eight"
 msgstr "Οκτώ"
@@ -6964,6 +6976,9 @@ msgstr "Καταχωρήσεις GA4"
 msgid "GA4 Events"
 msgstr "Συμβάντα GA4"
 
+msgid "GEMI number"
+msgstr "Αριθμός ΓΕΜΗ"
+
 msgctxt "legal details alert"
 msgid "GEMI number"
 msgstr "Αριθμός ΓΕΜΗ"
@@ -8037,6 +8052,9 @@ msgstr "Εάν έχετε οποιεσδήποτε ερωτήσεις, παρα�
 
 msgid "If you have any questions, please contact our customer service."
 msgstr "Εάν έχετε οποιεσδήποτε ερωτήσεις, παρακαλούμε επικοινωνήστε με την εξυπηρέτηση πελατών μας."
+
+msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
+msgstr "Εάν υπαναχωρήσετε από την παρούσα σύμβαση, θα σας επιστρέψουμε όλα τα χρήματα που λάβαμε από εσάς, συμπεριλαμβανομένων των εξόδων παράδοσης (εξαιρουμένων των συμπληρωματικών εξόδων που οφείλονται στη δική σας επιλογή να χρησιμοποιηθεί τρόπος παράδοσης άλλος από τον φθηνότερο τυποποιημένο τρόπο παράδοσης που εμείς προσφέρουμε), χωρίς αδικαιολόγητη καθυστέρηση και οπωσδήποτε εντός 14 ημερών από την ημέρα που θα πληροφορηθούμε την απόφασή σας να υπαναχωρήσετε από την παρούσα σύμβαση. Θα εκτελέσουμε την ανωτέρω επιστροφή χρημάτων χρησιμοποιώντας το ίδιο μέσο πληρωμής που εσείς χρησιμοποιήσατε για την αρχική συναλλαγή, εκτός κι αν εσείς έχετε συμφωνήσει ρητώς για κάτι διαφορετικό· σε κάθε περίπτωση, δεν θα σας χρεωθούν έξοδα για τέτοια επιστροφή χρημάτων."
 
 msgid "If-Match must be a revision number."
 msgstr "Το If-Match πρέπει να είναι αριθμός αναθεώρησης."
@@ -12414,6 +12432,9 @@ msgstr "ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ"
 msgid "RFC 8058 one-click unsubscribe from marketing email"
 msgstr "Απεγγραφή με ένα κλικ από προωθητικά email κατά RFC 8058"
 
+msgid "RIGHT OF WITHDRAWAL"
+msgstr "ΔΙΚΑΙΩΜΑ ΥΠΑΝΑΧΩΡΗΣΗΣ"
+
 msgid "RabbitMQ"
 msgstr "RabbitMQ"
 
@@ -13409,6 +13430,9 @@ msgstr "Εκτελέσεις επανεγγραφής"
 msgid "Rewritten content hash"
 msgstr "Αποτύπωμα του νέου περιεχομένου"
 
+msgid "Right of withdrawal"
+msgstr "Δικαίωμα υπαναχώρησης"
+
 msgid "Role"
 msgstr "Ρόλος"
 
@@ -13438,6 +13462,9 @@ msgstr "Χαμηλό απόθεμα"
 
 msgid "Runs"
 msgstr "Εκτελέσεις"
+
+msgid "SELLER"
+msgstr "ΣΤΟΙΧΕΙΑ ΠΩΛΗΤΗ"
 
 msgid "SEO"
 msgstr "SEO"
@@ -13795,6 +13822,9 @@ msgstr "Η επιλογή δεν περιέχει αποστολές με parcel
 msgid "Selectively purge specific surfaces of the cache. Each surface covers both the Django Redis cache and the Nuxt SSR cache so invalidation always reaches the storefront."
 msgstr "Επιλεκτική εκκαθάριση συγκεκριμένων επιφανειών της cache. Κάθε επιφάνεια καλύπτει τόσο την cache Redis του Django όσο και την cache SSR του Nuxt, ώστε η ακύρωση να φτάνει πάντα στο κατάστημα."
 
+msgid "Seller"
+msgstr "Στοιχεία πωλητή"
+
 msgid "Seller Snapshot"
 msgstr "Στιγμιότυπο πωλητή"
 
@@ -13995,6 +14025,10 @@ msgstr "Αποστέλλεται με το PDF μιας καταχωρισμέν
 
 msgid "Sent with the PDF of a registered retail receipt."
 msgstr "Αποστέλλεται με το PDF μιας καταχωρισμένης απόδειξης λιανικής."
+
+#, python-format
+msgid "Sent with the confirmation of order #%(order_id)s."
+msgstr "Αποστέλλεται με την επιβεβαίωση της παραγγελίας #%(order_id)s."
 
 msgid "Seo Description"
 msgstr "Περιγραφή SEO"
@@ -16353,6 +16387,10 @@ msgstr "Το μέλος της ομάδας του οποίου η εφαρμο�
 msgid "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 msgstr "Το ΔΙΚΟ του καταστήματος μυστικό κλειδί Stripe (sk_live_*, sk_test_* ή περιορισμένο κλειδί rk_*). Μυστικό — δεν πρέπει ποτέ να εκτίθεται στον browser. Κενό σημαίνει ότι το Stripe δεν είναι διαθέσιμο για αυτό το κατάστημα — δεν υπάρχει εναλλακτική τιμή σε επίπεδο πλατφόρμας."
 
+#, python-format
+msgid "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
+msgstr "Οι όροι χρήσης που ίσχυαν κατά την υποβολή της παραγγελίας #%(order_id)s, στις %(placed)s."
+
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "Το δοκιμαστικό email δεν στάλθηκε. Ο λόγος αναγράφεται στο αρχείο email."
 
@@ -16960,8 +16998,14 @@ msgstr "Για να επιβεβαιώσετε τη διεύθυνση email σ�
 msgid "To customers"
 msgstr "Προς τους πελάτες"
 
+msgid "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the attached model withdrawal form, but it is not obligatory."
+msgstr "Προκειμένου να ασκήσετε το δικαίωμα υπαναχώρησης, οφείλετε να μας ενημερώσετε, στα στοιχεία που ακολουθούν, για την απόφασή σας να υπαναχωρήσετε από την παρούσα σύμβαση με μια ξεκάθαρη δήλωση (π.χ. επιστολή που θα σταλεί με ταχυδρομείο ή ηλεκτρονικό ταχυδρομείο). Μπορείτε να χρησιμοποιήσετε το συνημμένο υπόδειγμα εντύπου υπαναχώρησης, χωρίς τούτο να είναι υποχρεωτικό."
+
 msgid "To issue in timologio"
 msgstr "Για έκδοση στο timologio"
+
+msgid "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
+msgstr "Για να τηρήσετε την προθεσμία υπαναχώρησης, είναι αρκετό να στείλετε τη δήλωσή σας περί άσκησης του δικαιώματος υπαναχώρησής σας πριν λήξει η προθεσμία υπαναχώρησης."
 
 msgid "To product"
 msgstr "Προς προϊόν"
@@ -18097,6 +18141,9 @@ msgstr "Ελπίζουμε να σας δούμε ξανά σύντομα!"
 msgid "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 msgstr "Ελπίζουμε να είστε ικανοποιημένοι με την αγορά σας. Αν έχετε οποιοδήποτε πρόβλημα με την παραγγελία σας, παρακαλούμε επικοινωνήστε με την εξυπηρέτηση πελατών μας."
 
+msgid "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
+msgstr "Δικαιούμαστε να καθυστερήσουμε την επιστροφή χρημάτων μέχρις ότου λάβουμε πίσω τα αγαθά ή μέχρις ότου εσείς παράσχετε αποδείξεις ότι στείλατε πίσω τα αγαθά, όποιο από τα δύο συμβεί πρώτο."
+
 msgid "We miss you"
 msgstr "Μας λείπετε"
 
@@ -18112,6 +18159,9 @@ msgstr "Λάβαμε την υπαναχώρησή σας"
 #, python-brace-format
 msgid "We received your withdrawal - Order #{order_id}"
 msgstr "Λάβαμε την υπαναχώρησή σας - Παραγγελία #{order_id}"
+
+msgid "We will bear the cost of returning the goods."
+msgstr "Εμείς θα επιβαρυνθούμε με τη δαπάνη επιστροφής των αγαθών."
 
 msgid "We will email you as your order progresses."
 msgstr "Θα ενημερωθείτε με νέο μήνυμα σχετικά με την πορεία της παραγγελίας σας."
@@ -18715,6 +18765,9 @@ msgstr "Έχετε ταυτοποιηθεί ως %(username)s, αλλά δεν �
 msgid "You are not subscribed to this topic."
 msgstr "Δεν είστε εγγεγραμμένος/η σε αυτό το θέμα."
 
+msgid "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods."
+msgstr "Εσείς φέρετε ευθύνη μόνο για οποιαδήποτε μείωση της αξίας των αγαθών προκύψει από χειρισμό που δεν ήταν απαραίτητος για να προσδιορίσετε τη φύση, τα χαρακτηριστικά και τη λειτουργία των αγαθών."
+
 msgid "You are receiving this email because the following change was made to your account:"
 msgstr "Λαμβάνετε αυτό το email επειδή έγινε η ακόλουθη αλλαγή στον λογαριασμό σας:"
 
@@ -18731,6 +18784,10 @@ msgstr "Έχετε συνδεθεί"
 
 msgid "You are signed in and asked to confirm it is you. Enter this code in your open browser window."
 msgstr "Είστε συνδεδεμένοι και ζητήσατε να επιβεβαιώσετε ότι είστε εσείς. Εισαγάγετε αυτόν τον κωδικό στο ανοιχτό παράθυρο του προγράμματος περιήγησης."
+
+#, python-format
+msgid "You can also exercise your right of withdrawal online at %(link)s. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay."
+msgstr "Μπορείτε επίσης να ασκήσετε το δικαίωμα υπαναχώρησης ηλεκτρονικά στη διεύθυνση %(link)s. Εάν χρησιμοποιήσετε αυτή τη διαδικτυακή λειτουργία, θα σας αποστείλουμε απόδειξη παραλαβής της υπαναχώρησης σε σταθερό μέσο (π.χ. μέσω ηλεκτρονικού ταχυδρομείου), συμπεριλαμβανομένου του περιεχομένου της και της ημερομηνίας και ώρας υποβολής της, χωρίς αδικαιολόγητη καθυστέρηση."
 
 msgid "You can only delete your own account."
 msgstr "Μπορείτε να διαγράψετε μόνο τον δικό σας λογαριασμό."
@@ -18777,6 +18834,12 @@ msgstr "Δεν έχετε δικαίωμα εκτέλεσης αυτής της 
 msgid "You have already reviewed this product."
 msgstr "Έχετε ήδη αξιολογήσει αυτό το προϊόν."
 
+#, python-format
+msgid "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
+msgid_plural "You have the right to withdraw from this contract within %(days)s days without giving any reason. The withdrawal period will expire after %(days)s days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
+msgstr[0] "Δικαιούστε να υπαναχωρήσετε από την παρούσα σύμβαση εντός %(days)s ημέρας χωρίς να δώσετε οποιαδήποτε εξήγηση. Η προθεσμία υπαναχώρησης λήγει %(days)s ημέρα από την επομένη της ημέρας που εσείς αποκτήσατε ή ένας τρίτος διάφορος του μεταφορέα και υποδειχθείς από εσάς απέκτησε τη φυσική κατοχή των αγαθών."
+msgstr[1] "Δικαιούστε να υπαναχωρήσετε από την παρούσα σύμβαση εντός %(days)s ημερών χωρίς να δώσετε οποιαδήποτε εξήγηση. Η προθεσμία υπαναχώρησης λήγει %(days)s ημέρες από την επομένη της ημέρας που εσείς αποκτήσατε ή ένας τρίτος διάφορος του μεταφορέα και υποδειχθείς από εσάς απέκτησε τη φυσική κατοχή των αγαθών."
+
 msgid "You have used all your test emails for this hour. Try again later."
 msgstr "Χρησιμοποιήσατε όλες τις δοκιμαστικές αποστολές της ώρας. Δοκιμάστε ξανά αργότερα."
 
@@ -18799,6 +18862,12 @@ msgstr "Πρέπει να έχετε αγοράσει το προϊόν για �
 
 msgid "You received a gift card!"
 msgstr "Λάβατε μια δωροκάρτα!"
+
+msgid "You shall send back the goods or hand them over to us, without undue delay and in any event not later than 14 days from the day on which you communicate your withdrawal from this contract to us. The deadline is met if you send back the goods before the period of 14 days has expired."
+msgstr "Εσείς οφείλετε να στείλετε πίσω τα αγαθά ή να τα παραδώσετε σε εμάς, χωρίς αδικαιολόγητη καθυστέρηση και οπωσδήποτε εντός 14 ημερών από την ημέρα που μας δηλώσατε ότι υπαναχωρείτε από την παρούσα σύμβαση. Η προθεσμία θεωρείται ότι έχει τηρηθεί εάν στείλετε πίσω τα αγαθά πριν από τη λήξη της περιόδου των 14 ημερών."
+
+msgid "You will have to bear the direct cost of returning the goods."
+msgstr "Εσείς θα επιβαρυνθείτε με την άμεση δαπάνη επιστροφής των αγαθών."
 
 msgid "You will receive a second email as soon as we confirm your payment."
 msgstr "Θα λάβετε ένα δεύτερο email μόλις επιβεβαιώσουμε την πληρωμή σας."
@@ -19313,6 +19382,9 @@ msgstr "δωροκάρτες και πόντοι"
 msgid "granted"
 msgstr "χορηγήθηκε"
 
+msgid "in liquidation"
+msgstr "υπό εκκαθάριση"
+
 msgid "in the payment reference."
 msgstr "στην αιτιολογία της πληρωμής."
 
@@ -19489,6 +19561,10 @@ msgstr "επιφάνειες"
 msgid "target_price is required for price-drop alerts."
 msgstr "Το target_price είναι υποχρεωτικό για ειδοποιήσεις πτώσης τιμής."
 
+#, python-format
+msgid "terms-of-use-%(order_id)s.pdf"
+msgstr "όροι-χρήσης-%(order_id)s.pdf"
+
 msgid "test"
 msgstr "δοκιμή"
 
@@ -19530,6 +19606,10 @@ msgstr "σε σχέση με την προηγούμενη περίοδο"
 msgctxt "chart bucket"
 msgid "week"
 msgstr "εβδομάδα"
+
+#, python-format
+msgid "withdrawal-form-%(order_id)s.pdf"
+msgstr "έντυπο-υπαναχώρησης-%(order_id)s.pdf"
 
 msgid "without voucher"
 msgstr "χωρίς voucher"

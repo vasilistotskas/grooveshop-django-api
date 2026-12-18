@@ -39,8 +39,12 @@ RETURN_POLICY_SLUG = "return-policy"
 gives Google, so the admin reminds whoever saves this page to keep the
 two in step."""
 
+TERMS_SLUG = "terms"
+"""The terms of use: the one document an order is a contract under, which
+the order confirmation sends with it (``order.confirmation_documents``)."""
+
 LEGAL_ROUTE_BY_SLUG: dict[str, str] = {
-    "terms": "/terms-of-use",
+    TERMS_SLUG: "/terms-of-use",
     "privacy": "/privacy-policy",
     "cookies": "/cookies-policy",
     RETURN_POLICY_SLUG: "/return-policy",
@@ -54,14 +58,14 @@ ContentPage must resolve through this map or it would point the whole
 footer at a 301.
 """
 
-LEGAL_DOCUMENT_SLUGS: tuple[str, ...] = ("terms", "privacy", "cookies")
+LEGAL_DOCUMENT_SLUGS: tuple[str, ...] = (TERMS_SLUG, "privacy", "cookies")
 """Slugs whose seeded body is a real document rather than a placeholder.
 
 Kept in step with the storefront's ``LEGAL_ROUTE_SLUGS``, which maps the
 same slugs to their dedicated routes.
 """
 
-CHECKOUT_CONSENT_SLUGS: tuple[str, ...] = ("terms", "privacy")
+CHECKOUT_CONSENT_SLUGS: tuple[str, ...] = (TERMS_SLUG, "privacy")
 """The documents a shopper accepts by placing an order.
 
 The storefront's checkout consent names both ("I agree to the terms of

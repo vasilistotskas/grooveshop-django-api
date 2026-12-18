@@ -88,7 +88,8 @@ class OrderWriteSerializer(serializers.ModelSerializer[Order]):
                         ]
                         for field, messages in locked.items()
                     },
-                }
+                },
+                code=edit_rules.ORDER_FIELD_LOCKED,
             ) from exc
 
     def validate(self, attrs):

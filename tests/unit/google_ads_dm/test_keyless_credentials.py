@@ -13,6 +13,8 @@ routed by URL.
 from __future__ import annotations
 
 import json
+import logging
+from logging.handlers import BufferingHandler
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qsl
 
@@ -30,6 +32,7 @@ from google_ads_dm.models import GoogleAdsDmEventLog
 from google_ads_dm.tasks import dispatch_purchase_event
 from tests.unit.google_ads_dm.conftest import (
     ACCESS_TOKEN,
+    EMAIL,
     ads_order,
     micros_ago,
     set_switch,
@@ -583,3 +586,80 @@ class TestTheSendThroughTheTokenExchange:
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.FAILED
         assert row.error_message == message
+
+
+@pytest.fixture
+def google_records():
+    """Every record a ``google`` logger writes, caught on the base logger
+    itself, so google-auth's own ``propagate`` setting does not hide one."""
+    handler = BufferingHandler(capacity=10_000)
+    logger = logging.getLogger("google")
+    logger.addHandler(handler)
+    yield handler.buffer
+    logger.removeHandler(handler)
+
+
+class TestNoTokenReachesALog:
+    @pytest.mark.parametrize(
+        ("url", "answer"),
+        [
+            (None, None),
+            (
+                STS_URL,
+                _answer(
+                    400,
+                    {
+                        "error": "invalid_grant",
+                        "error_description": f"rejected {SUBJECT_TOKEN}",
+                    },
+                ),
+            ),
+            (
+                IMPERSONATION_URL,
+                _answer(403, {"error": {"code": 403, "status": "DENIED"}}),
+            ),
+            (
+                INGEST_URL,
+                _answer(
+                    403,
+                    {
+                        "error": {
+                            "code": 403,
+                            "message": "The caller does not have permission",
+                            "status": "PERMISSION_DENIED",
+                        }
+                    },
+                ),
+            ),
+        ],
+        ids=[
+            "a send",
+            "a refused exchange",
+            "a refused impersonation",
+            "a refused send",
+        ],
+    )
+    def test_debug_on_the_root_writes_no_token(
+        self, google, google_records, caplog, url, answer
+    ):
+        if url is not None:
+            google.answers[url] = answer
+        order = ads_order()
+
+        with caplog.at_level(logging.DEBUG):
+            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        assert google_records == []
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        stored = [row.error_message, str(row.payload)]
+        written = [repr(vars(record)) for record in caplog.records] + stored
+        for token in (SUBJECT_TOKEN, FEDERATED_TOKEN, ACCESS_TOKEN):
+            assert [text for text in written if token in text] == []
+        # The buyer's email: the order's confirmation logs it on purpose
+        # (``order.tasks.email``), this app never.
+        ours = [
+            repr(vars(record))
+            for record in caplog.records
+            if record.name.startswith("google_ads_dm")
+        ] + stored
+        assert [text for text in ours if EMAIL in text] == []

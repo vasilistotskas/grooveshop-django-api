@@ -2,8 +2,9 @@
 
 Covers ``src/google_ads_dm/tasks.py``, ``client.py`` and ``signals.py`` up to
 the request: each reason a paid order sends nothing, the request made, the
-access token and the projected token never in a log or an error, and one send per order
-however often the task runs. What a send leaves behind (retries, a run-out
+access token and the projected token never in an error, and one send per
+order however often the task runs. That no token reaches a log, through
+google-auth's real token exchange, is in ``test_keyless_credentials.py``. What a send leaves behind (retries, a run-out
 send, Google's answer) is in ``test_send_outcomes.py``. Mocked: the HTTP call
 under ``AuthorizedSession`` (``requests.Session.request``, the ``post``
 fixture) and the Google credentials; the scheduling tests also stub
@@ -12,7 +13,6 @@ fixture) and the Google credentials; the scheduling tests also stub
 
 from __future__ import annotations
 
-import logging
 from unittest.mock import patch
 
 import pytest
@@ -29,7 +29,6 @@ from tests.unit.google_ads_dm.conftest import (
     ACCESS_TOKEN,
     ACTION_ID,
     CUSTOMER_ID,
-    EMAIL,
     GCLID,
     ads_context,
     ads_order,
@@ -390,19 +389,6 @@ class TestTheToken:
             "GOOGLE_DATA_MANAGER_CREDENTIALS_FILE is not an external_account "
             "credential configuration"
         )
-
-    def test_no_token_reaches_a_log_or_the_row(self, ads_store, post, caplog):
-        order = ads_order()
-        post.return_value = answer(403)
-
-        with caplog.at_level(logging.DEBUG):
-            dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
-
-        row = GoogleAdsDmEventLog.objects.get(order=order)
-        everything = caplog.text + row.error_message + str(row.payload)
-        for secret in (ACCESS_TOKEN, SUBJECT_TOKEN, EMAIL):
-            assert secret not in everything
-        assert "refused with HTTP 403" in caplog.text
 
 
 class TestOneSendPerOrder:

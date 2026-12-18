@@ -167,8 +167,12 @@ whose status is not `PENDING` ends the task.
   attempt it starts `The Data Manager API answered HTTP <status>, to retry: `
   instead). Each `fieldWarnings` entry is logged at
   WARNING (`google_ads_dm.tasks`) with its field and description.
-- The access token and the projected token are never logged, stored or put
-  in an error message. One `google.auth` `AuthorizedSession` per process: it
+- The projected token, the federated token and the access token are never
+  stored or put in an error message, and never logged: google-auth writes
+  each token call and each authorised request with its headers and body at
+  DEBUG, so `LOGGING` holds the `google` logger (with `urllib3`) at WARNING
+  in every environment, whatever the root's level (`src/settings/logging.py`).
+  One `google.auth` `AuthorizedSession` per process: it
   refreshes the token when it is no longer valid, and on a 401 refreshes it
   and sends the request again (at most twice). A refresh is two calls: the
   exchange of the projected token at Google's Security Token Service, then

@@ -2076,6 +2076,9 @@ msgstr "Όπως το εμφανίζει ο φυλλομετρητής, σε px.
 msgid "Ask for a new link"
 msgstr "Ζητήστε νέο σύνδεσμο"
 
+msgid "Ask the store"
+msgstr "Ρωτήστε το κατάστημα"
+
 msgid "Ask the store's owner to add you to the team, or sign in with another account."
 msgstr "Ζητήστε από τον ιδιοκτήτη του καταστήματος να σας προσθέσει στην ομάδα ή συνδεθείτε με άλλον λογαριασμό."
 
@@ -15258,6 +15261,9 @@ msgstr "Ετικέτες"
 
 msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 msgstr "Εκτελεί την πληρωμή σας με κάρτα: λαμβάνει τα στοιχεία της κάρτας που καταχωρίζετε στη φόρμα του (το κατάστημα δεν τα βλέπει ποτέ), το ποσό και τα στοιχεία της παραγγελίας."
+
+msgid "Takes your payment: receives the amount and the order's details."
+msgstr "Εκτελεί την πληρωμή σας: λαμβάνει το ποσό και τα στοιχεία της παραγγελίας."
 
 msgid "Target"
 msgstr "Στόχος"

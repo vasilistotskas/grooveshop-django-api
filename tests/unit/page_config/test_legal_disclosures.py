@@ -16,6 +16,7 @@ from django.utils import translation
 from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
+from order.checkout.legal_acceptance import OrderLegalAcceptanceService
 from order.payments.payment import registered_provider_codes
 from page_config import legal_disclosures
 from page_config.legal_disclosures import (
@@ -30,12 +31,17 @@ from page_config.legal_disclosures import (
     recipients,
 )
 from page_config.legal_texts import COOKIES, PRIVACY, TERMS
-from page_config.models import ContentPage, LegalDocumentVersion
+from page_config.models import (
+    ContentPage,
+    ContentPageTranslation,
+    LegalDocumentVersion,
+)
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from shipping.interfaces import registered_providers
 from shipping.models import ShippingProvider
 from tenant.enum import AIProvider
+from tests.utils.legal import publish_checkout_legal_documents
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -339,3 +345,49 @@ def test_a_provider_with_two_pay_ways_is_named_once(store):
     assert first.sort_order != second.sort_order
 
     assert _names(recipients(store)) == [*PLATFORM, "Stripe"]
+
+
+@override_settings(EMAIL_TRANSPORT="smtp")
+def test_a_provider_code_is_read_as_the_payment_registry_reads_it(store):
+    """The registry takes ``Stripe`` for ``stripe``; so does the table,
+    which names the provider once."""
+    PayWayFactory.create_online_payment(provider_code="Stripe")
+    PayWayFactory.create_online_payment(provider_code="stripe")
+
+    assert _names(recipients(store)) == [*PLATFORM, "Stripe"]
+
+
+@override_settings(EMAIL_TRANSPORT="smtp")
+def test_a_provider_the_platform_does_not_know_is_named_as_it_is(store):
+    PayWayFactory.create_online_payment(provider_code="paypal")
+    ShippingProvider.objects.create(
+        code="dhl", name="DHL Express", is_active=True
+    )
+
+    with translation.override("en"):
+        assert [
+            (str(found.name), str(found.outside_eu))
+            for found in recipients(store)[len(PLATFORM) :]
+        ] == [("paypal", "Ask the store"), ("DHL Express", "Ask the store")]
+
+
+@override_settings(EMAIL_TRANSPORT="smtp")
+def test_checkout_records_a_policy_that_names_an_unknown_provider(store):
+    """The privacy policy a checkout records lists the store's providers:
+    one the platform does not know never fails the order."""
+    publish_checkout_legal_documents()
+    ContentPageTranslation.objects.filter(
+        master__slug="privacy", language_code="en"
+    ).update(body='<div id="data-recipients"><p>note</p></div>')
+    PayWayFactory.create_online_payment(provider_code="paypal")
+
+    privacy = next(
+        version
+        for version in OrderLegalAcceptanceService.documents_in_force("en")
+        if version.page.slug == "privacy"
+    )
+
+    assert (
+        "<tr><td>paypal</td><td>Takes your payment: receives the amount and "
+        "the order&#x27;s details.</td><td>Ask the store</td></tr>"
+    ) in privacy.body

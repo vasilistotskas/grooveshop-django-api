@@ -50,6 +50,10 @@ from tenant.enum import AIProvider
 from tenant.features import effective_features
 from tenant.membership import bound_tenant
 
+# Lazy: the payment providers import the order models, which import this
+# app's models, which import this module.
+lazy from order.payments import payment
+
 #: The setting that names the store's data protection officer.
 DPO_SETTING = "DATA_PROTECTION_OFFICER_CONTACT"
 
@@ -57,6 +61,9 @@ YES_USA = _("Yes (USA)")
 YES = _("Yes")
 NO = _("No")
 NOT_PUBLISHED = _("not published by the provider")
+#: Whether a provider the platform has no entry for transfers data outside
+#: the EU: only the store, which chose it, can say.
+ASK_THE_STORE = _("Ask the store")
 
 
 @dataclass(frozen=True, slots=True)
@@ -362,6 +369,22 @@ def browser_services(tenant: object) -> list[BrowserService]:
     ]
 
 
+def _payment_recipient(code: str) -> tuple[str, Recipient]:
+    """The provider a pay way's *code* names, read the way the payment
+    registry reads it (``order.payments.payment``), with the key it is
+    listed under; a code no provider registers is named as it is."""
+    provider = payment.get_payment_provider_class(code)
+    if provider is None:
+        return code, Recipient(
+            code,
+            _(
+                "Takes your payment: receives the amount and the order's details."
+            ),
+            ASK_THE_STORE,
+        )
+    return provider.code, PAYMENT_RECIPIENTS[provider.code]
+
+
 def recipients(tenant: object) -> list[Recipient]:
     """Everyone *tenant*'s personal data is disclosed to, read now: the
     platform's own processors, then the providers the store chose."""
@@ -378,11 +401,14 @@ def recipients(tenant: object) -> list[Recipient]:
         .values_list("provider_code", flat=True)
         .distinct()
     )
-    found += [PAYMENT_RECIPIENTS[code] for code in sorted(codes)]
+    by_provider = dict(_payment_recipient(code) for code in codes)
+    found += [by_provider[key] for key in sorted(by_provider)]
     for carrier in ShippingProvider.objects.filter(is_active=True).order_by(
         "code"
     ):
-        outside_eu = CARRIER_TRANSFERS[carrier.code]
+        # A carrier code the platform does not know (the slug is editable)
+        # is still named, never dropped and never an error.
+        outside_eu = CARRIER_TRANSFERS.get(carrier.code, ASK_THE_STORE)
         if outside_eu is not None:
             found.append(
                 Recipient(

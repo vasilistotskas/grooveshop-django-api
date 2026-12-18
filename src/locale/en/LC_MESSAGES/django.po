@@ -2071,6 +2071,9 @@ msgstr "As a browser shows it, in px."
 msgid "Ask for a new link"
 msgstr "Ask for a new link"
 
+msgid "Ask the store"
+msgstr "Ask the store"
+
 msgid "Ask the store's owner to add you to the team, or sign in with another account."
 msgstr "Ask the store's owner to add you to the team, or sign in with another account."
 
@@ -15255,6 +15258,9 @@ msgstr "Tags"
 
 msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 msgstr "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
+
+msgid "Takes your payment: receives the amount and the order's details."
+msgstr "Takes your payment: receives the amount and the order's details."
 
 msgid "Target"
 msgstr "Target"

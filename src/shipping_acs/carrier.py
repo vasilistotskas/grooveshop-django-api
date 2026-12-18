@@ -139,6 +139,14 @@ class AcsCarrier(ShippingCarrierInterface):
         """ACS minted (or staff adopted) the voucher."""
         return bool(shipment.voucher_no)
 
+    def has_live_voucher(self, shipment: Any) -> bool:
+        """A voucher ACS minted (or staff adopted) and nobody canceled:
+        a cancel leaves ``voucher_no`` on the row."""
+        return (
+            bool(shipment.voucher_no)
+            and shipment.shipment_state != AcsShipmentState.CANCELED
+        )
+
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The station's address, only from the catalogue row of the exact
         station ACS books: the (external_id, branch_code) pair the voucher

@@ -152,6 +152,13 @@ class BoxNowCarrier(ShippingCarrierInterface):
         after a P410)."""
         return shipment.has_parcel
 
+    def has_live_voucher(self, shipment: Any) -> bool:
+        """A parcel BOX NOW holds and nobody canceled."""
+        return (
+            shipment.has_parcel
+            and shipment.parcel_state != BoxNowParcelState.CANCELED
+        )
+
     def pickup_point_address(self, shipment: Any) -> PostalAddress:
         """The address of the shipment's locker
         (:meth:`address_of_pickup_point`)."""

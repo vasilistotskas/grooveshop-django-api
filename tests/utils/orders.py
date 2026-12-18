@@ -15,10 +15,15 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django import forms
+from django.contrib.admin.sites import AdminSite
+from django.contrib.auth import get_user_model
+from django.test import RequestFactory
 from djmoney.money import Money
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
+from order.admin.order import OrderAdmin
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
@@ -136,3 +141,31 @@ def carrier_terminal_order(**kwargs):
     kwargs.setdefault("status", OrderStatus.PROCESSING)
     kwargs.setdefault("num_order_items", 0)
     return OrderFactory(**kwargs)
+
+
+def admin_change_form(order: Order, **changes) -> forms.ModelForm:
+    """The admin's change form for ``order``, posted with what it shows
+    and ``changes``: what a staff member's save sends."""
+    request = RequestFactory().post("/")
+    request.user = get_user_model()(id=1, username="staff", is_superuser=True)
+    form_class = OrderAdmin(Order, AdminSite()).get_form(request, order)
+    shown = form_class(instance=order)
+    data: dict[str, object] = {}
+    for field in shown:
+        value = field.value()
+        widget = field.field.widget
+        if isinstance(widget, forms.MultiWidget):
+            parts = (
+                value
+                if isinstance(value, (list, tuple))
+                else widget.decompress(value)
+            )
+            for suffix, part in zip(widget.widgets_names, parts, strict=True):
+                if part is not None:
+                    data[f"{field.html_name}{suffix}"] = part
+        elif value is not None:
+            # A phone is posted in international form, as the widget shows
+            # one of another country.
+            data[field.html_name] = getattr(value, "as_e164", value)
+    data.update(changes)
+    return form_class(data=data, instance=order)

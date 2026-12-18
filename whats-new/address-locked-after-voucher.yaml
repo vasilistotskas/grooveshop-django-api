@@ -1,0 +1,10 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+el:
+  title: Η διεύθυνση παράδοσης κλειδώνει όταν η παραγγελία έχει voucher
+  body: 'Μόλις μια παραγγελία αποκτήσει voucher του courier, η διεύθυνση παράδοσής της δεν αλλάζει πια, ούτε από εσάς στο admin ούτε από τον πελάτη. Κάντε πρώτα ακύρωση του voucher (ή επικοινωνήστε με το courier) και μετά αλλάξτε τη διεύθυνση. Χώρα και περιοχή δεν αλλάζουν ποτέ.'
+en:
+  title: The delivery address locks once an order has a voucher
+  body: 'Once an order has a courier voucher, its delivery address can no longer change, neither by you in the admin nor by the customer. Cancel the voucher first (or contact the courier), then change the address. The country and region never change.'

@@ -8,22 +8,18 @@ its owner cannot write a buyer's address over the point's.
 from __future__ import annotations
 
 import pytest
-from django import forms
-from django.contrib.admin.sites import AdminSite
-from django.contrib.auth import get_user_model
 from django.core.exceptions import NON_FIELD_ERRORS
-from django.test import RequestFactory
 from django.urls import reverse
 from djmoney.money import Money
 from rest_framework.test import APIClient
 
-from order.admin.order import OrderAdmin
 from order.enum.status import PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
 from order.serializers.order_write import OrderWriteSerializer
 from pay_way.factories import PayWayFactory
 from shipping.enum import ShippingKind
+from tests.utils.orders import admin_change_form
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -48,39 +44,11 @@ def _pickup_order(**fields) -> Order:
     )
 
 
-def _change_form(order: Order, **changes) -> forms.ModelForm:
-    """The admin's change form for ``order``, posted with what it shows
-    and ``changes``: what a staff member's save sends."""
-    request = RequestFactory().post("/")
-    request.user = get_user_model()(id=1, username="staff", is_superuser=True)
-    form_class = OrderAdmin(Order, AdminSite()).get_form(request, order)
-    shown = form_class(instance=order)
-    data: dict[str, object] = {}
-    for field in shown:
-        value = field.value()
-        widget = field.field.widget
-        if isinstance(widget, forms.MultiWidget):
-            parts = (
-                value
-                if isinstance(value, (list, tuple))
-                else widget.decompress(value)
-            )
-            for suffix, part in zip(widget.widgets_names, parts, strict=True):
-                if part is not None:
-                    data[f"{field.html_name}{suffix}"] = part
-        elif value is not None:
-            # A phone is posted in international form, as the widget shows
-            # one of another country.
-            data[field.html_name] = getattr(value, "as_e164", value)
-    data.update(changes)
-    return form_class(data=data, instance=order)
-
-
 class TestTheAdmin:
     def test_saves_a_pickup_order_whose_point_names_no_number(self):
         order = _pickup_order()
 
-        form = _change_form(order, customer_notes="Call before delivery")
+        form = admin_change_form(order, customer_notes="Call before delivery")
 
         assert form.is_valid(), form.errors
         form.save()
@@ -96,7 +64,7 @@ class TestTheAdmin:
             num_order_items=0,
         )
 
-        form = _change_form(order, street_number="")
+        form = admin_change_form(order, street_number="")
 
         assert not form.is_valid()
         assert list(form.errors) == ["street_number"]
@@ -115,7 +83,7 @@ class TestTheAdmin:
         Order.objects.filter(pk=order.pk).update(amount_due=Money(0, "EUR"))
         order.refresh_from_db()
 
-        form = _change_form(order, customer_notes="Call before delivery")
+        form = admin_change_form(order, customer_notes="Call before delivery")
 
         assert not form.is_valid()
         assert list(form.errors) == [NON_FIELD_ERRORS]

@@ -517,18 +517,38 @@ class ShippingService:
         parcel at the carrier, ``holds_the_parcel``). A tracking number
         typed on the order, or a shipment row written at checkout, is not
         that."""
+        stored = cls._stored_shipment(order)
+        if stored is None:
+            return False
+        adapter, shipment = stored
+        return adapter.holds_the_parcel(shipment)
+
+    @classmethod
+    def has_live_voucher(cls, order: Order) -> bool:
+        """Whether the order has a courier voucher that nobody canceled
+        (``has_live_voucher``): what locks its delivery address
+        (``order.edit_rules``). Local data only, no carrier call."""
+        stored = cls._stored_shipment(order)
+        if stored is None:
+            return False
+        adapter, shipment = stored
+        return adapter.has_live_voucher(shipment)
+
+    @classmethod
+    def _stored_shipment(cls, order: Order):
+        """The order's carrier adapter and its shipment row as stored, or
+        ``None`` when the order has no carrier or shipment.
+
+        As stored: the order may hold the row cached from before the
+        carrier path saved the voucher or parcel on its own (locked)
+        copy and then recorded the tracking number on the order."""
         adapter = cls.adapter_for_order(order)
         if adapter is None:
-            return False
+            return None
         shipment = adapter.shipment_for_order(order)
         if shipment is None:
-            return False
-        # As stored: the order may hold the row cached from before the
-        # carrier path saved the voucher or parcel on its own (locked)
-        # copy and then recorded the tracking number on the order.
-        return adapter.holds_the_parcel(
-            type(shipment)._default_manager.get(pk=shipment.pk)
-        )
+            return None
+        return adapter, type(shipment)._default_manager.get(pk=shipment.pk)
 
     @classmethod
     def delivery_address(cls, order: Order) -> PostalAddress | None:

@@ -156,6 +156,49 @@ address it cannot place (prod order #316: street "1", street number
   `country`, `region`, `street`, `street_number` or `zipcode`, so an
   unrelated edit of an old record is not blocked by an address that
   predates the rules.
+- **A placed order's data changes only through `order.edit_rules`** (#1105).
+  The one module every write of an existing order calls: the API's
+  `OrderWriteSerializer` (a customer or staff, `PUT`/`PATCH`) and the admin's
+  change form, which reaches it through `Order.clean()`
+  (`edit_rules.model_errors`, the stored row against what the form set). A
+  new path that edits a placed order calls these functions and copies none
+  of their rules. The answer is the same everywhere: `order_field_locked`
+  on the field (a 400 with that `code` from the API, a form error with that
+  code in the admin), each with a translated message.
+  - `locked_field_errors`: the **country and region** never change (the
+    shipping cost and the VAT were priced for them; message "the shipping
+    cost and VAT were priced for it"). **Every other delivery-address
+    field** (`Order.SHIPPING_ADDRESS_FIELDS`: street, number, line 2, city,
+    postcode, floor, location type) is locked for everyone, at every order
+    status, once the order has a **live courier voucher**
+    (`ShippingService.has_live_voucher`, any carrier): an ACS voucher with a
+    number whose shipment is not canceled, a BOX NOW parcel that is not
+    canceled (`ShippingCarrierInterface.has_live_voucher`). The voucher and
+    the receipt issued with movement indication are built from the address
+    as it was, and the carrier is not told of a later edit, so staff are not
+    offered one: the message says to cancel the voucher first (or contact the
+    courier), then change the address. Cancelling the voucher releases the
+    lock (ACS keeps the number of a canceled voucher on its row, which is why
+    this is not `holds_the_parcel`); a shipment row checkout wrote before
+    any voucher exists, an order with no carrier shipment and the merchant's
+    own flat-rate delivery are not locked. A change is a value that differs
+    from the stored one: sending the stored address back changes nothing.
+    Everything else on the order (name, phone, notes) stays editable.
+  - `pickup_point_address_errors`: the delivery address of a pickup-point
+    order is its point's, so the API refuses a write over it (the admin does
+    not: a change of point is staff work, and the voucher lock still
+    applies to it).
+  - `document_errors` (admin): when a save changes `document_type` or a
+    billing field, the invoice names the buyer's tax identity (ΑΦΜ, company,
+    tax office, activity: `order.checkout.billing.missing_invoice_identity`,
+    the rule checkout applies) and a receipt carries none of it. A save that
+    leaves them alone is not judged. The owner's API cannot write them at
+    all.
+  - Not covered: a voucher request still in flight (ACS's mint claim,
+    BOX NOW's creation) is not yet a voucher, so an edit that commits before
+    its answer is saved is allowed and the voucher keeps the old address;
+    GDPR erasure and the staging anonymiser rewrite the address by design,
+    outside these rules.
 - Carrier code calls `normalize_postcode(value)` and
   `postcode_matches(country, value)`.
 - The storefront applies the same rules inline from the same country row

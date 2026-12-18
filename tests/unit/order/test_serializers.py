@@ -223,6 +223,13 @@ class OrderCreateUpdateSerializerTestCase(TestCase):
             ],
         }
 
+    def order(self):
+        """The order a write is for: the serializer is wired to update only,
+        and ``validate`` judges the payload against the stored order."""
+        return OrderFactory(
+            country=self.country, region=self.region, num_order_items=0
+        )
+
     def test_items_are_read_only(self):
         """``items`` is not writable on this serializer.
 
@@ -237,7 +244,7 @@ class OrderCreateUpdateSerializerTestCase(TestCase):
         data = self.valid_data.copy()
         data["items"] = []
 
-        serializer = OrderWriteSerializer(data=data)
+        serializer = OrderWriteSerializer(self.order(), data=data)
 
         self.assertTrue(serializer.is_valid(), serializer.errors)
         self.assertNotIn("items", serializer.validated_data)
@@ -249,7 +256,7 @@ class OrderCreateUpdateSerializerTestCase(TestCase):
             "currency": settings.DEFAULT_CURRENCY,
         }
 
-        serializer = OrderWriteSerializer(data=data_with_paid)
+        serializer = OrderWriteSerializer(self.order(), data=data_with_paid)
         # amount_due is read_only, so it should be ignored (not cause error)
         # and not appear in validated_data if serializer is valid
         if serializer.is_valid():

@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
+lazy from django_stubs_ext import StrOrPromise
 
 from order.models.order import Order
 from tenant import features
@@ -26,6 +27,29 @@ class InvoiceDetailsRefused(Exception):
         self.errors = errors
         self.code = code
         super().__init__(code)
+
+
+def missing_invoice_identity(
+    values: Mapping[str, Any],
+) -> dict[str, StrOrPromise]:
+    """What an invoice must name and ``values`` leaves blank: the ΑΦΜ and,
+    as a Greek invoice must name the counterparty, the company, the tax
+    office and the activity. One rule for a checkout and for an edit of a
+    placed order (``order.edit_rules``)."""
+    missing: dict[str, StrOrPromise] = {}
+    if not values.get("billing_vat_id"):
+        missing["billing_vat_id"] = _(
+            "A valid ΑΦΜ is required when requesting an "
+            "invoice (document_type=INVOICE)."
+        )
+    for field, label in (
+        ("billing_company_name", _("Company name is required.")),
+        ("billing_tax_office", _("Tax office (ΔΟΥ) is required.")),
+        ("billing_activity", _("Business activity is required.")),
+    ):
+        if not (values.get(field) or "").strip():
+            missing[field] = label
+    return missing
 
 
 def billing_fields(attrs: Mapping[str, Any], *, pickup: bool) -> dict[str, str]:
@@ -45,30 +69,16 @@ def billing_fields(attrs: Mapping[str, Any], *, pickup: bool) -> dict[str, str]:
             code="invoicing_disabled",
         )
 
-    billing_vat_id = attrs.get("billing_vat_id", "")
-    if not billing_vat_id:
+    missing = missing_invoice_identity(attrs)
+    # The ΑΦΜ first, alone: without it the rest is not asked for.
+    if "billing_vat_id" in missing:
         raise InvoiceDetailsRefused(
-            {
-                "billing_vat_id": _(
-                    "A valid ΑΦΜ is required when requesting an "
-                    "invoice (document_type=INVOICE)."
-                )
-            },
+            {"billing_vat_id": missing["billing_vat_id"]},
             code="vat_id_required",
         )
-
-    # A Greek invoice must name the counterparty: company, tax office and
-    # activity, alongside the ΑΦΜ checked above.
-    errors: dict[str, Any] = {}
-    for field, label in (
-        ("billing_company_name", _("Company name is required.")),
-        ("billing_tax_office", _("Tax office (ΔΟΥ) is required.")),
-        ("billing_activity", _("Business activity is required.")),
-    ):
-        if not (attrs.get(field) or "").strip():
-            errors[field] = label
-    if errors:
-        raise InvoiceDetailsRefused(errors, code="required")
+    if missing:
+        raise InvoiceDetailsRefused(missing, code="required")
+    billing_vat_id = attrs["billing_vat_id"]
 
     # Blank billing address ⇒ the buyer said "same as delivery". Copy
     # EXPLICITLY so the Order row snapshots the invoice address instead of

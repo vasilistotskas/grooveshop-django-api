@@ -335,6 +335,16 @@ class ShippingCarrierInterface(ABC):
         movement indication waits for (``order.accounting.invoicing.
         receipt_issuable``)."""
 
+    @abstractmethod
+    def has_live_voucher(self, shipment: Any) -> bool:
+        """Whether *shipment* has a voucher or parcel at the carrier that
+        is not canceled: :meth:`holds_the_parcel` and not canceled. What
+        locks the order's delivery address (``order.edit_rules``): the
+        voucher carries the address as it was when it was made, and the
+        carrier is not told of a later edit. A canceled voucher releases
+        the lock, which is why this is not :meth:`holds_the_parcel`: ACS
+        keeps the number of a canceled voucher on the row."""
+
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel
         goes to, or ``None`` when it goes to the buyer's own address.

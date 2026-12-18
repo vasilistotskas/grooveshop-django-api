@@ -57,6 +57,7 @@ from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
 from tenant.customer_accounts import customer_accounts_on
+lazy from order import edit_rules
 lazy from order.accounting.taxation import ChargeKind
 lazy from shipping.services import ShippingService
 
@@ -165,8 +166,15 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         final order (audit trail, stock-discrepancy debugging).
     """
 
-    #: The buyer's delivery address: what a pickup-point order locks against
-    #: an owner's edit (``OrderWriteSerializer``), and part of
+    #: The delivery country and region drive the shipping cost and the VAT,
+    #: both stamped on the order when it was priced (and, for an online
+    #: order, charged). Changing either afterwards moved the destination
+    #: without repricing it, so the amount paid no longer matched what the
+    #: order costs: they never change (``order.edit_rules``).
+    PRICED_ADDRESS_FIELDS: ClassVar[tuple[str, ...]] = ("country", "region")
+    #: The rest of the buyer's delivery address: what a pickup-point order
+    #: locks against an edit through the API and a courier voucher locks
+    #: against every edit (``order.edit_rules``), and part of
     #: ``PERSONAL_FIELDS``.
     SHIPPING_ADDRESS_FIELDS: ClassVar[tuple[str, ...]] = (
         "street",
@@ -1014,7 +1022,9 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         return True
 
     def clean(self) -> None:
-        errors: dict[str, list] = {}
+        # The rules of an order that is already placed, before the field
+        # rules: a locked field is refused whatever it was changed to.
+        errors: dict[str, list] = edit_rules.model_errors(self)
 
         if self.email:
             try:

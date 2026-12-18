@@ -273,6 +273,10 @@ class EmailSuppression(TimeStampMixinModel):
         ALL = "all", _("All email")
         MARKETING = "marketing", _("Marketing email")
 
+    class Team(models.TextChoices):
+        PLATFORM = "platform", _("The platform's")
+        OWN = "own", _("The store's own")
+
     address_hash = models.CharField(
         _("Address hash"), max_length=64, unique=True
     )
@@ -311,6 +315,31 @@ class EmailSuppression(TimeStampMixinModel):
         ),
     )
 
+    team = models.CharField(
+        _("Held by"),
+        max_length=16,
+        choices=Team.choices,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The email provider's team whose suppression list holds the "
+            "address, from the endpoint that reported it. Empty for a "
+            "suppression of ours alone, which no removal at the provider "
+            "lifts."
+        ),
+    )
+    held_since = models.DateTimeField(
+        _("Suppressed since"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the provider's latest event suppressed the address, by "
+            "the provider's clock. A removal at the provider lifts the row "
+            "only when it happened later."
+        ),
+    )
+
     class Meta(TypedModelMeta):
         verbose_name = _("Email suppression")
         verbose_name_plural = _("Email suppressions")
@@ -318,3 +347,33 @@ class EmailSuppression(TimeStampMixinModel):
 
     def __str__(self) -> str:
         return self.recipient_masked
+
+
+class EmailSuppressionRemoval(models.Model):
+    """When a provider team last removed an address from its suppression
+    list, by hash: a suppression event older than this is about a hold
+    already gone, and must not suppress the address again.
+
+    The platform's team keeps one list for ``public`` and every store it
+    sends for, so its rows are in ``public``; a store's own team's are in
+    that store's schema. Written by ``emails.suppression.record_removal``.
+    """
+
+    address_hash = models.CharField(_("Address hash"), max_length=64)
+    team = models.CharField(
+        _("Team"), max_length=16, choices=EmailSuppression.Team.choices
+    )
+    removed_at = models.DateTimeField(_("Removed at"))
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Email suppression removal")
+        verbose_name_plural = _("Email suppression removals")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["address_hash", "team"],
+                name="email_suppression_removal_once_per_team",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.team}: {self.removed_at:%Y-%m-%d %H:%M}"

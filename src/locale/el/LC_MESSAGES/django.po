@@ -5033,6 +5033,12 @@ msgstr "Το email αφαιρέθηκε"
 msgid "Email suppression"
 msgstr "Αποκλεισμός email"
 
+msgid "Email suppression removal"
+msgstr "Άρση αποκλεισμού email"
+
+msgid "Email suppression removals"
+msgstr "Άρσεις αποκλεισμού email"
+
 msgid "Email suppressions"
 msgstr "Αποκλεισμοί email"
 
@@ -7716,6 +7722,9 @@ msgstr "Μεγάλη Έκπτωση (>20%)"
 
 msgid "Height"
 msgstr "Ύψος"
+
+msgid "Held by"
+msgstr "Στη λίστα της ομάδας"
 
 msgid "Held since"
 msgstr "Σε αναμονή από"
@@ -13012,6 +13021,9 @@ msgstr "Να αφαιρεθεί η διατύπωση του καταστήμα�
 msgid "Removed"
 msgstr "Αφαιρέθηκε"
 
+msgid "Removed at"
+msgstr "Αφαιρέθηκε στις"
+
 msgid "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
 msgstr "Αφαιρεί τη διεύθυνση από τη λίστα αποκλεισμών του παρόχου email και από αυτήν εδώ και μετά της στέλνει ένα δοκιμαστικό email. Κάντε το όταν το γραμματοκιβώτιο υπάρχει και δέχεται email: αν απορρίψει τη δοκιμή, ο πάροχος την αποκλείει ξανά και η προειδοποίηση επιστρέφει. Η δοκιμή μετρά στις δοκιμαστικές αποστολές σας της ώρας."
 
@@ -15757,6 +15769,9 @@ msgstr "Ο πάροχος email απορρίπτει αυτή τη διεύθυ�
 msgid "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
 msgstr "Ο πάροχος email αρνείται να παραδώσει στο %(address)s, οπότε το κατάστημά σας σταμάτησε να στέλνει σε αυτό. Οι ειδοποιήσεις νέων παραγγελιών και οι άλλες ειδοποιήσεις για την ομάδα σας προς αυτή τη διεύθυνση δεν στέλνονται."
 
+msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty for a suppression of ours alone, which no removal at the provider lifts."
+msgstr "Η ομάδα του παρόχου email στη λίστα αποκλεισμών της οποίας βρίσκεται η διεύθυνση, όπως τη δήλωσε το endpoint που ανέφερε τον αποκλεισμό. Κενό για αποκλεισμό που κρατάμε μόνο εμείς, τον οποίο καμία αφαίρεση στον πάροχο δεν αίρει."
+
 msgid "The email the order was placed with."
 msgstr "Το email με το οποίο έγινε η παραγγελία."
 
@@ -16123,6 +16138,9 @@ msgstr "Αυτό το κείμενο διαχειρίζεται η πλατφό�
 msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 msgstr "Η πλατφόρμα μπορεί να εκδίδει αποδείξεις λιανικής μόνο για επιχείρηση που απαλλάσσεται από τον φορολογικό ηλεκτρονικό μηχανισμό (ΦΗΜ). Καταχωρίστε τη νομική βάση στο MYDATA_FHM_EXEMPTION_GROUND ή απενεργοποιήστε το MYDATA_ENABLED και εκδίδετε τις αποδείξεις από τον ΦΗΜ ή τον πάροχο ηλεκτρονικής τιμολόγησής σας."
 
+msgid "The platform's"
+msgstr "Της πλατφόρμας"
+
 msgid "The platform's emails are failing"
 msgstr "Τα email της πλατφόρμας αποτυγχάνουν"
 
@@ -16359,6 +16377,9 @@ msgstr "Η γραμμή του καταστήματος στις υπόλοιπ�
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
 msgstr "Το κατάστημα δημιουργήθηκε, αλλά οι παρακάτω προεπιλογές δεν αρχικοποιήθηκαν: %(steps)s. Είναι λειτουργικό, αλλά ελέγξτε το log του server — ένα ευρετήριο Meilisearch που λείπει κάνει ΚΑΘΕ αναζήτηση σε αυτό το κατάστημα να επιστρέφει σφάλμα μέχρι να το επιδιορθώσει ο νυχτερινός συγχρονισμός."
+
+msgid "The store's own"
+msgstr "Του ίδιου του καταστήματος"
 
 msgid "The store's owner received the matching notice."
 msgstr "Ο ιδιοκτήτης του καταστήματος έλαβε την αντίστοιχη ειδοποίηση."
@@ -16607,6 +16628,9 @@ msgstr "Η ενέργεια δεν είναι προσωρινά διαθέσι�
 #, python-format
 msgid "This address (%(settings)s) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts."
 msgstr "Αυτή η διεύθυνση (%(settings)s) ήταν στη λίστα αποκλεισμών, οπότε το κατάστημά σας σταμάτησε να της στέλνει τις ειδοποιήσεις του. Ένα μέλος της ομάδας σας ήρε τον αποκλεισμό και αυτή η δοκιμή στάλθηκε από τον ίδιο δρόμο με τις ειδοποιήσεις σας."
+
+msgid "This address changed while you were lifting it, so nothing was lifted. Reload the page and try again."
+msgstr "Η διεύθυνση άλλαξε όσο αίρατε τον αποκλεισμό της, οπότε δεν άρθηκε τίποτα. Ανανεώστε τη σελίδα και δοκιμάστε ξανά."
 
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "Αυτή η διεύθυνση έχει απεγγραφεί από αυτά τα email, επομένως η ειδοποίηση δεν μπορεί να παραδοθεί."
@@ -18443,6 +18467,9 @@ msgstr "Πότε παύει να ισχύει ο τελευταίος σύνδε
 
 msgid "When the product was favourited"
 msgstr "Πότε προστέθηκε το προϊόν στα αγαπημένα"
+
+msgid "When the provider's latest event suppressed the address, by the provider's clock. A removal at the provider lifts the row only when it happened later."
+msgstr "Πότε το πιο πρόσφατο συμβάν του παρόχου απέκλεισε τη διεύθυνση, με το ρολόι του παρόχου. Μια αφαίρεση στον πάροχο αίρει τη γραμμή μόνο αν έγινε αργότερα."
 
 msgid "When the reduction in force began; empty when the product is not reduced."
 msgstr "Πότε ξεκίνησε η ισχύουσα μείωση· κενό όταν το προϊόν δεν έχει μειωμένη τιμή."

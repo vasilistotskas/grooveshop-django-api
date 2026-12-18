@@ -8,10 +8,16 @@ never update another row, and it is recorded once per ``svix-id``.
 The status only moves forward (``RANK``): events arrive out of order, and a
 late ``delayed`` must not undo ``delivered``.
 
+The endpoint that verified an event names the provider's team it speaks for
+(``endpoint_team``): a store's own endpoint its own team, the platform's
+endpoint the platform's team, which sends for ``public`` and every store
+without a sender of its own. A suppression records that team, and only a
+removal by the same team lifts it.
+
 ``suppression.removed`` is about an address, not a message: it carries no
-tags, and clears our row for that address wherever the team that removed it
-sends (``removed``). The receiver queues it as its own task with the
-address's hash (``removal_of``), never through ``route``.
+tags, and clears that team's holds of the address (``removed``). The
+receiver queues it as its own task with the address's hash
+(``removal_of``), never through ``route``.
 """
 
 from __future__ import annotations
@@ -22,12 +28,13 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from django.db import DatabaseError, IntegrityError, connection, transaction
+from django import db
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from emails import optout, setup, suppression
+from emails import optout, suppression
 from emails.models import (
     EVERY_MARKETING_TYPE,
     EmailEvent,
@@ -132,6 +139,15 @@ def _uuid_or_none(value: Any) -> uuid.UUID | None:
         return None
 
 
+def endpoint_team() -> str:
+    """The provider's team whose endpoint verified the event being applied:
+    the task runs in the schema of the host that received it, ``public``
+    for the platform's endpoint and a store's schema for its own."""
+    if db.connection.schema_name == get_public_schema_name():
+        return suppression.Team.PLATFORM
+    return suppression.Team.OWN
+
+
 def route(svix_id: str, payload: dict[str, Any]) -> bool:
     """Apply the event in the schema its ``schema`` tag names; ``False``
     when it was dropped or already recorded.
@@ -144,7 +160,8 @@ def route(svix_id: str, payload: dict[str, Any]) -> bool:
     """
     tags = (payload.get("data") or {}).get("tags") or {}
     schema = tags.get(SCHEMA_TAG)
-    here = connection.schema_name
+    here = db.connection.schema_name
+    team = endpoint_team()
     if here != get_public_schema_name():
         if schema != here:
             logger.warning(
@@ -153,9 +170,9 @@ def route(svix_id: str, payload: dict[str, Any]) -> bool:
                 extra={"endpoint_schema": here},
             )
             return False
-        return process(svix_id, payload)
+        return process(svix_id, payload, team=team)
     if schema == here:
-        return process(svix_id, payload)
+        return process(svix_id, payload, team=team)
     if (
         not isinstance(schema, str)
         or not Tenant.objects.filter(schema_name=schema).exists()
@@ -163,7 +180,7 @@ def route(svix_id: str, payload: dict[str, Any]) -> bool:
         logger.warning("Email event dropped: its store does not exist")
         return False
     with schema_context(schema):
-        return process(svix_id, payload)
+        return process(svix_id, payload, team=team)
 
 
 def removal_of(payload: dict[str, Any]) -> tuple[str, str] | None:
@@ -181,52 +198,71 @@ def removal_of(payload: dict[str, Any]) -> tuple[str, str] | None:
 
 
 def removed(key: str, removed_at: datetime) -> None:
-    """Clear our suppression of the address (by its hash, *key*) that
-    Resend let go at *removed_at*.
+    """Lift the holds of the address (by its hash, *key*) that the
+    endpoint's team (:func:`endpoint_team`) removed from its list at
+    *removed_at*.
 
-    Resend's list belongs to a team, so the removal speaks for every schema
-    that team sends for: on a store's own endpoint that store alone, on the
-    platform's endpoint ``public`` and every store without its own sender
-    (``setup.platform_team_schemas``). A row written after the removal
-    (the address bounced again, the lift's test among them) is a new
-    suppression and is kept, so a late or retried delivery of the event
-    cannot undo it.
+    The team is the endpoint's, fixed when the event was verified, never
+    worked out again from which stores send through it now. A store's own
+    team's rows are in that store alone; the platform's team's can be in
+    ``public`` and in any store (one that has its own sender now keeps the
+    rows the platform's team wrote before), so every schema is cleared of
+    that team's rows. A row whose hold is newer than the removal (the
+    address bounced again, the lift's test among them) is kept, so a late
+    or retried delivery of the event cannot undo it, and the removal's time
+    is kept (``suppression.record_removal``) so an older suppression event
+    delivered after it cannot suppress the address again.
 
-    Each schema is cleared in its own savepoint, so a database error in one
-    is logged (the schema and the error's class) and the others are still
-    cleared; then :class:`RemovalIncomplete` names the schemas that failed,
-    for the task to retry. A retry clears every schema again, which is safe:
-    the delete is the same, and rows written since the removal are kept.
+    It runs under the address's lock (``suppression.lock``). The removal's
+    time and each schema are written in their own savepoints, so a
+    database error in one is logged (the schema and the error's class) and
+    the others are still written; then :class:`RemovalIncomplete` names
+    those that failed, for the task to retry. A retry writes everything
+    again, which is safe: the writes are the same.
     """
+    team = endpoint_team()
+    here = db.connection.schema_name
     schemas = (
-        setup.platform_team_schemas()
-        if connection.schema_name == get_public_schema_name()
-        else [connection.schema_name]
+        suppression.every_schema()
+        if team == suppression.Team.PLATFORM
+        else [here]
     )
     failed = []
-    for schema in schemas:
+    with suppression.lock(key):
         try:
-            with schema_context(schema), transaction.atomic():
-                _clear(key, removed_at)
+            with transaction.atomic():
+                suppression.record_removal(key, team, removed_at)
         except DatabaseError as error:
             logger.error(
-                "Suppression removal not applied in schema %s: %s",
-                schema,
+                "Suppression removal time not kept in schema %s: %s",
+                here,
                 type(error).__name__,
             )
-            failed.append(schema)
+            failed.append(here)
+        for schema in schemas:
+            try:
+                with schema_context(schema), transaction.atomic():
+                    _clear(key, team, removed_at)
+            except DatabaseError as error:
+                logger.error(
+                    "Suppression removal not applied in schema %s: %s",
+                    schema,
+                    type(error).__name__,
+                )
+                failed.append(schema)
     if failed:
         raise RemovalIncomplete(failed)
 
 
-def _clear(address_hash: str, removed_at: datetime) -> None:
+def _clear(address_hash: str, team: str, removed_at: datetime) -> None:
     EmailSuppression.objects.filter(
-        address_hash=address_hash, created_at__lt=removed_at
+        address_hash=address_hash, team=team, held_since__lt=removed_at
     ).delete()
 
 
-def process(svix_id: str, payload: dict[str, Any]) -> bool:
-    """Record the event and move its row; ``False`` for a duplicate.
+def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
+    """Record the event and move its row; ``False`` for a duplicate. A
+    suppression it writes is *team*'s hold (:func:`endpoint_team`).
 
     Raises :class:`EmailLogNotFound` when no row matches (yet).
     """
@@ -258,6 +294,7 @@ def process(svix_id: str, payload: dict[str, Any]) -> bool:
     except IntegrityError:
         return False  # the same delivery, retried by the provider
     _move(log, kind, detail, occurred_at)
+    _suppress(log, kind, detail, team=team, occurred_at=occurred_at)
     return True
 
 
@@ -274,16 +311,25 @@ def _move(
             log.error = f"provider: {detail['reason']}"
             fields.append("error")
     log.save(update_fields=fields)
-    _suppress(log, kind, detail)
 
 
-def _suppress(log: EmailLog, kind: str, detail: dict[str, str]) -> None:
+def _suppress(
+    log: EmailLog,
+    kind: str,
+    detail: dict[str, str],
+    *,
+    team: str,
+    occurred_at: datetime,
+) -> None:
     reason, scope = suppression.Reason, suppression.Scope
+    hold = {"team": team, "occurred_at": occurred_at}
     if kind == "email.bounced" and detail.get("type") == PERMANENT:
-        suppression.suppress(log, reason=reason.HARD_BOUNCE, scope=scope.ALL)
+        suppression.suppress(
+            log, reason=reason.HARD_BOUNCE, scope=scope.ALL, **hold
+        )
     elif kind == "email.complained":
         suppression.suppress(
-            log, reason=reason.COMPLAINT, scope=scope.MARKETING
+            log, reason=reason.COMPLAINT, scope=scope.MARKETING, **hold
         )
         if log.recipient_hash:
             optout.opt_out_hashed(
@@ -292,4 +338,6 @@ def _suppress(log: EmailLog, kind: str, detail: dict[str, str]) -> None:
                 source=EmailOptOut.Source.COMPLAINT,
             )
     elif kind == "email.suppressed":
-        suppression.suppress(log, reason=reason.PROVIDER, scope=scope.ALL)
+        suppression.suppress(
+            log, reason=reason.PROVIDER, scope=scope.ALL, **hold
+        )

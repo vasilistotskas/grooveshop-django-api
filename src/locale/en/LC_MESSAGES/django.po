@@ -5028,6 +5028,12 @@ msgstr "Email removed"
 msgid "Email suppression"
 msgstr "Email suppression"
 
+msgid "Email suppression removal"
+msgstr "Email suppression removal"
+
+msgid "Email suppression removals"
+msgstr "Email suppression removals"
+
 msgid "Email suppressions"
 msgstr "Email suppressions"
 
@@ -7708,6 +7714,9 @@ msgstr "Heavy Discount (>20%)"
 
 msgid "Height"
 msgstr "Height"
+
+msgid "Held by"
+msgstr "Held by"
 
 msgid "Held since"
 msgstr "Held since"
@@ -13004,6 +13013,9 @@ msgstr "Remove this store's wording and go back to the default?"
 msgid "Removed"
 msgstr "Removed"
 
+msgid "Removed at"
+msgstr "Removed at"
+
 msgid "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
 msgstr "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
 
@@ -15755,6 +15767,9 @@ msgstr "The email provider refuses this address (%(settings)s), so the alerts fo
 msgid "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
 msgstr "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
 
+msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty for a suppression of ours alone, which no removal at the provider lifts."
+msgstr "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty for a suppression of ours alone, which no removal at the provider lifts."
+
 msgid "The email the order was placed with."
 msgstr "The email the order was placed with."
 
@@ -16121,6 +16136,9 @@ msgstr "The platform manages this text (legal, consent, cookie or error wording)
 msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 msgstr "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 
+msgid "The platform's"
+msgstr "The platform's"
+
 msgid "The platform's emails are failing"
 msgstr "The platform's emails are failing"
 
@@ -16357,6 +16375,9 @@ msgstr "The store line in the storefront's other languages, keyed by locale, e.g
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
 msgstr "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
+
+msgid "The store's own"
+msgstr "The store's own"
 
 msgid "The store's owner received the matching notice."
 msgstr "The store's owner received the matching notice."
@@ -16605,6 +16626,9 @@ msgstr "This action is temporarily unavailable. Try again shortly."
 #, python-format
 msgid "This address (%(settings)s) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts."
 msgstr "This address (%(settings)s) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts."
+
+msgid "This address changed while you were lifting it, so nothing was lifted. Reload the page and try again."
+msgstr "This address changed while you were lifting it, so nothing was lifted. Reload the page and try again."
 
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "This address has unsubscribed from these emails, so the alert could not be delivered."
@@ -18441,6 +18465,9 @@ msgstr "When the payment link or session last opened for this order stops being 
 
 msgid "When the product was favourited"
 msgstr "When the product was favourited"
+
+msgid "When the provider's latest event suppressed the address, by the provider's clock. A removal at the provider lifts the row only when it happened later."
+msgstr "When the provider's latest event suppressed the address, by the provider's clock. A removal at the provider lifts the row only when it happened later."
 
 msgid "When the reduction in force began; empty when the product is not reduced."
 msgstr "When the reduction in force began; empty when the product is not reduced."

@@ -54,6 +54,7 @@ from unfold.widgets import (
 from admin.base import BaseModelAdmin
 from admin.displays import label_cell, relative_time
 from admin.responses import hx_redirect
+from core.db.locks import LockWaitRanOut
 from core.utils.i18n import active_language_code
 from core.utils.ids import parse_id
 from emails import figures, inboxes, lift, resend, switches, testsend
@@ -755,6 +756,8 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
         "reason",
         "scope",
         "source_log",
+        "team",
+        "held_since",
         "created_at",
         "owner_notified_at",
     )
@@ -834,6 +837,15 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
                 gettext(
                     "Only an address your store's alerts go to can be lifted "
                     "here."
+                ),
+            )
+            return hx_redirect(here)
+        except lift.HoldChanged, LockWaitRanOut:
+            messages.error(
+                request,
+                gettext(
+                    "This address changed while you were lifting it, so "
+                    "nothing was lifted. Reload the page and try again."
                 ),
             )
             return hx_redirect(here)

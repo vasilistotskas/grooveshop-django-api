@@ -226,7 +226,7 @@ There is no fallback between the two secrets, and a host with none answers
 | `email.complained` | `complained` | `EmailSuppression` (complaint, scope marketing, D7) and an `EmailOptOut` for every marketing type |
 | `email.failed` | `failed` | the reason token in `error` |
 | `email.suppressed` | `provider_suppressed` | `EmailSuppression` (provider, scope all) |
-| `suppression.removed` | (no row: the event is about an address) | our `EmailSuppression` for that address is deleted (see Store inboxes on the suppression list) |
+| `suppression.removed` | (no row: the event is about an address) | the endpoint team's holds of that address made before it are deleted (see Store inboxes on the suppression list) |
 
    The status only moves forward (`events.RANK`: sent, delayed, delivered,
    failed, bounced or suppressed, complained), because events arrive out of
@@ -235,14 +235,30 @@ There is no fallback between the two secrets, and a host with none answers
    message. Open and click events are not subscribed (D9); one that arrives is
    recorded and changes nothing.
 
-**Suppression at send time.** `send_email` asks `suppression.blocks` before it
-renders: `all` blocks every type, `marketing` only a marketing one. A blocked
-recipient is a `skipped_suppressed` row and `Delivery`. A required mail (a
-receipt, a security code) to an `all`-suppressed address is not sent either,
-and is logged at WARNING so it is never lost silently. A wider scope replaces
-a narrower row (a bounce after a complaint), never the reverse. Removing a row
-is the admin's (PR 3.4), and must also remove the address in Resend's own list;
-for one of the store's own inboxes, "Lift and test" does both (next section).
+**Suppression at send time.** `send_email` asks `suppression.blocking` before
+it renders: `all` blocks every type, `marketing` only a marketing one. A
+blocked recipient is a `skipped_suppressed` row and `Delivery`. A required
+mail (a receipt, a security code) to an `all`-suppressed address is not sent
+either, and is logged at WARNING so it is never lost silently. A wider scope
+replaces a narrower row (a bounce after a complaint), never the reverse.
+
+**Whose hold a row is** (`suppression.suppress`, `models.EmailSuppression`).
+A row written from an event mirrors a hold on a Resend team's suppression
+list: `team` is the team whose endpoint verified the event
+(`events.endpoint_team`: the platform's endpoint speaks for the platform's
+team, a store's own endpoint for that store's team), and `held_since` the
+time of the latest event that suppressed the address, by Resend's clock. A
+newer event moves both to itself; an older one leaves them. A row added by
+hand and one written before these fields existed have no team: no removal at Resend lifts them, only the admin.
+When a team removes the address, the removal's time is kept as an
+`EmailSuppressionRemoval` (the platform team's in `public`, a store's own
+team's in that store), and a suppression event of that team older than it,
+delivered late, writes nothing. Every writer of an address's rows (an event,
+a removal, the lift) holds one advisory lock on its hash
+(`suppression.lock`, `core.db.locks.held_across_calls`), the same key in
+every schema, so none reads a row another is changing. Removing a row is the
+admin's (PR 3.4), and must also remove the address in Resend's own list; for
+one of the store's own inboxes, "Lift and test" does both (next section).
 
 ### Store inboxes on the suppression list (`inboxes.py`, `lift.py`, `emails.py`)
 
@@ -292,13 +308,16 @@ platform's `public` rows have no store to tell.
   whoever may remove a row, offered only on an inbox's row). In order, each step
   only once the one before held: the row must be an inbox's (its address is
   the one the store's settings name: a row holds only a hash, so no other
-  address can be sent to Resend); on the platform's Resend team (a store
-  without its own sender), no other schema that shares the team's list
-  (`setup.platform_team_schemas`: `public` and the other such stores) may
-  hold a suppression of the address, of any scope, since the removal's
-  `suppression.removed` clears it in all of them (`lift.held_elsewhere`;
-  otherwise the action refuses and names the platform's staff, and nothing
-  is spent); one test of the staff member's
+  address can be sent to Resend). The next steps hold the address's lock
+  (`suppression.lock`): the row must still hold what the staff member was
+  shown, its team and `held_since` (a newer event changed it, or it is gone:
+  `lift.HoldChanged`, and a lock wait that runs out, refuse with "changed,
+  reload", and nothing is spent); on the platform's Resend team (a store
+  without its own sender), no other schema (`public` or any store,
+  `suppression.every_schema`) may hold a platform-team row of the address, of
+  any scope, since the removal's `suppression.removed` lifts those too
+  (`lift.held_elsewhere`; otherwise the action refuses and names the
+  platform's staff, and nothing is spent); one test of the staff member's
   `EMAIL_TEST_SENDS_PER_HOUR`; over Resend, `resend.remove_suppression`
   (`DELETE https://api.resend.com/suppressions/{email}` with the key of the
   team that sends the store's mail, `resend.api_key`), which returns when
@@ -309,27 +328,36 @@ platform's `public` rows have no store to tell.
   `resend.SuppressionNotRemoved` worded with its kind and status only: the
   address is in the request's URL, which `requests` quotes in its connection
   errors, so those are replaced (`from None`), and the admin logs no traceback
-  of it or of a failed test send. Over SMTP there is no
-  provider list and that step does not apply. Then the row is deleted (the
-  admin log names the actor) and `team.inbox_check` is sent to the inbox as the
-  staff member's test (`deliver_to` with `test_by`: `is_test` and
-  `triggered_by_staff` on its log row record who lifted it). If the address
-  refuses it, the provider's event suppresses it again and the warning
-  returns.
+  of it or of a failed test send. Once Resend confirms, the time taken just
+  before the request is kept as that team's removal
+  (`suppression.record_removal`), so a suppression event from before the
+  lift, delivered late, cannot suppress the address again. Over SMTP there is
+  no provider list and that step does not apply. Then the row is deleted by
+  the hold it was checked with (the admin log names the actor) and
+  `team.inbox_check` is sent to the inbox as the staff member's test
+  (`deliver_to` with `test_by`: `is_test` and `triggered_by_staff` on its log
+  row record who lifted it). If the address bounces later, the provider's
+  event suppresses it again and the warning returns.
 - **`suppression.removed`** (`events.removed`): an address taken off Resend's
-  list (in its dashboard, or by the lift) clears our row for it. The receiver
-  queues it as `emails.tasks.apply_suppression_removal` with the address's
-  hash and the event's time (`events.removal_of`), never the address, since a
-  task's arguments reach its failure log and stored row. The event has
-  no tags, so it speaks for every schema the team sends for: on a store's own
-  endpoint that store, on the platform's endpoint `public` and every store
-  without its own sender (`setup.platform_team_schemas`). Only rows written before the
-  event's `created_at` are deleted, so a late or retried delivery cannot undo a
-  suppression written after it (the lift's test bouncing). Each schema is
-  cleared in its own savepoint: a database error in one is logged (schema and
-  error class, never the address) and the others are still cleared, then
-  `events.RemovalIncomplete` makes the task retry it (every schema cleared
-  again, `max_retries` 4), and
+  list (in its dashboard, or by the lift) lifts the holds of the team whose
+  endpoint verified it (`events.endpoint_team`), fixed when the event was
+  received, never worked out again from which stores send through that team
+  now. The receiver queues it as `emails.tasks.apply_suppression_removal`
+  with the address's hash and the event's time (`events.removal_of`), never
+  the address, since a task's arguments reach its failure log and stored row;
+  the task runs in the receiving host's schema, which names the team. The
+  event has no tags. On a store's own endpoint it deletes that store's
+  own-team rows; on the platform's endpoint the platform team's rows in
+  `public` and in every store (`suppression.every_schema`), a store that has
+  its own sender now included, since its rows from before were the platform
+  team's. Only rows held since before the event's `created_at` are deleted,
+  so a late or retried delivery cannot undo a hold that is newer (the lift's
+  test bouncing), and the removal's time is kept
+  (`suppression.record_removal`). It runs under the address's lock. The
+  removal's time and each schema are written in their own savepoints: a
+  database error in one is logged (schema and error class, never the
+  address) and the others are still written, then `events.RemovalIncomplete`
+  makes the task retry it (everything written again, `max_retries` 4), and
   a schema that keeps failing ends as a recorded task failure. An event
   without an address or a time is dropped. Every endpoint must be subscribed to it.
 
@@ -340,7 +368,8 @@ keeps everything, validator `emails.log.validate_retention_days_setting`).
 `emails.tasks.purge_expired_email_logs` deletes through
 `core.retention.delete_in_batches`, in public from beat and per store through
 `tenant.tasks.fanout_purge_expired_email_logs` (`include_suspended=True`);
-events cascade, suppressions stay. Staging anonymisation deletes all three
+events cascade, suppressions and removal times stay. Staging anonymisation
+deletes all four
 tables (`src/devtools/anonymise/rules.py`).
 
 ## Not built yet
@@ -377,9 +406,14 @@ tables (`src/devtools/anonymise/rules.py`).
   skipped, each owner told on their own, the stamp only after a sent notice),
   the dashboard and store-profile alerts, Lift and test with Resend
   mocked at `requests` (the exact request, every answer that keeps the row,
-  the store's own key, SMTP, a shopper's row, STAFF, the allowance) and
-  `suppression.removed`. `tests_mt/test_email_webhook_routing.py` proves the
-  platform endpoint's removal reaches only the stores on its team.
+  the store's own key, SMTP, a shopper's row, STAFF, the allowance, a hold
+  that changed, the removal time kept), `suppression.removed`
+  (only the endpoint team's older holds, a late older event writing nothing,
+  a newer hold surviving a delayed removal) and the address's lock taken by
+  each writer. `tests_mt/test_email_webhook_routing.py` proves the team each
+  endpoint records and that a removal reaches only its team's rows, in every
+  schema; `tests_mt/test_email_lift_shared_team.py` which other schemas'
+  rows hold a lift back.
 - `tests/integration/emails/test_resend_transport.py`: the request (key,
   idempotency key, tags, attachments, headers), which key a store uses, the
   retry verdict of each failure, demo suppression. HTTP is mocked at

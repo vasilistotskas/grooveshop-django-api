@@ -38,6 +38,8 @@ OTHER_SECRET = "whsec_" + "QUJD" * 8
 URL = "/resend/webhook/"
 ADDRESS = "customer@example.test"
 EMAIL_ID = "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"
+#: The team an event's endpoint speaks for (``events.endpoint_team``).
+TEAM = EmailSuppression.Team.PLATFORM
 
 
 @pytest.fixture(autouse=True)
@@ -338,7 +340,9 @@ class TestStatusMapping:
     def test_each_subscribed_event(self, kind, data, status):
         log = _log()
 
-        assert events.process("msg_x", _event(log, kind, "s", **data))
+        assert events.process(
+            "msg_x", _event(log, kind, "s", **data), team=TEAM
+        )
 
         log.refresh_from_db()
         assert log.status == status
@@ -350,7 +354,7 @@ class TestStatusMapping:
     def test_an_event_nothing_acts_on_is_still_recorded(self):
         log = _log()
 
-        events.process("msg_x", _event(log, "email.opened", "s"))
+        events.process("msg_x", _event(log, "email.opened", "s"), team=TEAM)
 
         log.refresh_from_db()
         assert log.status == Status.SENT
@@ -370,7 +374,7 @@ class TestStatusMapping:
             },
         )
 
-        events.process("msg_x", payload)
+        events.process("msg_x", payload, team=TEAM)
 
         [event] = log.events.all()
         assert event.detail == {"type": "Permanent", "subType": "General"}
@@ -387,6 +391,7 @@ class TestStatusMapping:
                 "s",
                 failed={"reason": f"quota hit for {ADDRESS}"},
             ),
+            team=TEAM,
         )
 
         log.refresh_from_db()
@@ -395,17 +400,19 @@ class TestStatusMapping:
 
     def test_the_status_only_moves_forward(self):
         log = _log()
-        events.process("m1", _event(log, "email.delivered", "s"))
+        events.process("m1", _event(log, "email.delivered", "s"), team=TEAM)
 
-        events.process("m2", _event(log, "email.delivery_delayed", "s"))
+        events.process(
+            "m2", _event(log, "email.delivery_delayed", "s"), team=TEAM
+        )
         log.refresh_from_db()
         assert log.status == Status.DELIVERED
 
-        events.process("m3", _event(log, "email.complained", "s"))
+        events.process("m3", _event(log, "email.complained", "s"), team=TEAM)
         log.refresh_from_db()
         assert log.status == Status.COMPLAINED
 
-        events.process("m4", _event(log, "email.delivered", "s"))
+        events.process("m4", _event(log, "email.delivered", "s"), team=TEAM)
         log.refresh_from_db()
         assert log.status == Status.COMPLAINED
         assert log.events.count() == 4
@@ -421,8 +428,8 @@ class TestDedupe:
             bounce={"type": "Permanent", "subType": "General"},
         )
 
-        assert events.process("msg_same", payload) is True
-        assert events.process("msg_same", payload) is False
+        assert events.process("msg_same", payload, team=TEAM) is True
+        assert events.process("msg_same", payload, team=TEAM) is False
 
         assert EmailEvent.objects.count() == 1
         assert EmailSuppression.objects.count() == 1
@@ -435,7 +442,7 @@ class TestMatching:
         payload["data"]["email_id"] = "someone-elses-id"
 
         with pytest.raises(events.EmailLogNotFound):
-            events.process("msg_x", payload)
+            events.process("msg_x", payload, team=TEAM)
 
         log.refresh_from_db()
         assert log.status == Status.SENT
@@ -447,7 +454,7 @@ class TestMatching:
         payload["data"]["tags"]["log"] = str(uuid.uuid4())
 
         with pytest.raises(events.EmailLogNotFound):
-            events.process("msg_x", payload)
+            events.process("msg_x", payload, team=TEAM)
 
     @pytest.mark.parametrize(
         "tags", [{}, {"log": "not-a-uuid"}, {"schema": "s"}]
@@ -458,7 +465,7 @@ class TestMatching:
         payload["data"]["tags"] = tags
 
         with pytest.raises(events.EmailLogNotFound):
-            events.process("msg_x", payload)
+            events.process("msg_x", payload, team=TEAM)
 
     def test_a_row_that_is_not_there_yet_is_a_retry_not_a_loss(self):
         """A fast event can beat the send's write of the provider id."""
@@ -467,7 +474,7 @@ class TestMatching:
         payload["data"]["email_id"] = "not-written-yet"
 
         with pytest.raises(events.EmailLogNotFound):
-            events.process("msg_x", payload)
+            events.process("msg_x", payload, team=TEAM)
 
         assert events.EmailLogNotFound in process_provider_event.autoretry_for
 
@@ -484,7 +491,7 @@ class TestSuppression:
     def test_a_hard_bounce_suppresses_every_email(self):
         log = _log()
 
-        events.process("m1", self._bounce(log))
+        events.process("m1", self._bounce(log), team=TEAM)
 
         row = EmailSuppression.objects.get()
         assert row.address_hash == optout.address_hash(ADDRESS)
@@ -494,14 +501,14 @@ class TestSuppression:
         assert row.source_log == log
 
     def test_a_soft_bounce_suppresses_nothing(self):
-        events.process("m1", self._bounce(_log(), "Transient"))
+        events.process("m1", self._bounce(_log(), "Transient"), team=TEAM)
 
         assert not EmailSuppression.objects.exists()
 
     def test_a_complaint_suppresses_marketing_only_and_opts_out(self):
         log = _log()
 
-        events.process("m1", _event(log, "email.complained", "s"))
+        events.process("m1", _event(log, "email.complained", "s"), team=TEAM)
 
         row = EmailSuppression.objects.get()
         assert row.scope == EmailSuppression.Scope.MARKETING
@@ -513,14 +520,14 @@ class TestSuppression:
 
     def test_a_bounce_widens_a_complaint_but_a_complaint_never_narrows(self):
         log = _log()
-        events.process("m1", _event(log, "email.complained", "s"))
-        events.process("m2", self._bounce(log))
+        events.process("m1", _event(log, "email.complained", "s"), team=TEAM)
+        events.process("m2", self._bounce(log), team=TEAM)
 
         row = EmailSuppression.objects.get()
         assert row.scope == EmailSuppression.Scope.ALL
         assert row.reason == EmailSuppression.Reason.HARD_BOUNCE
 
-        events.process("m3", _event(log, "email.complained", "s"))
+        events.process("m3", _event(log, "email.complained", "s"), team=TEAM)
         row.refresh_from_db()
         assert row.scope == EmailSuppression.Scope.ALL
 
@@ -533,6 +540,7 @@ class TestSuppression:
                 "s",
                 suppressed={"type": "OnAccountSuppressionList"},
             ),
+            team=TEAM,
         )
 
         row = EmailSuppression.objects.get()
@@ -542,7 +550,7 @@ class TestSuppression:
     def test_a_row_without_a_recipient_suppresses_nobody(self):
         log = _log(recipient_hash="")
 
-        events.process("m1", self._bounce(log))
+        events.process("m1", self._bounce(log), team=TEAM)
 
         assert not EmailSuppression.objects.exists()
 

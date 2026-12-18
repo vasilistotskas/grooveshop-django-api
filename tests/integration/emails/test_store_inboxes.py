@@ -27,10 +27,11 @@ from django.core.mail import EmailMultiAlternatives
 from django.urls import reverse
 from django.utils import timezone, translation
 
-from emails import events, inboxes, optout, suppression
+from core.db.locks import LockWaitRanOut
+from emails import events, inboxes, lift, optout, suppression
 from emails import tasks as email_tasks
 from emails.emails import CHECK_KEY, SUPPRESSED_KEY
-from emails.models import EmailLog, EmailSuppression
+from emails.models import EmailLog, EmailSuppression, EmailSuppressionRemoval
 from emails.recipients import Recipient
 from emails.registry import registry
 from emails.resend import SUPPRESSIONS_URL
@@ -39,6 +40,7 @@ from emails.types import Audience, Owner, RenderEnv
 from tenant.enum import TenantMembershipRole
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.integration.texts.conftest import staff_client
+from tests.utils.concurrency import lock_held_elsewhere
 from tests.utils.staff import store_staff
 
 pytestmark = pytest.mark.django_db
@@ -46,6 +48,8 @@ pytestmark = pytest.mark.django_db
 OWNER_ACCOUNT = "boss@owner.test"
 SECOND_OWNER = "partner@owner.test"
 SHOPPER = "customer@example.test"
+#: The team an event's endpoint speaks for (``events.endpoint_team``).
+TEAM = EmailSuppression.Team.PLATFORM
 STAFF_ALERT = "ops.builder_schedule_failed"
 PLATFORM_KEY = "re_platform_key"
 RESEND_ID = "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"
@@ -81,6 +85,12 @@ def _response(status: int, body: dict | None = None) -> requests.Response:
     return response
 
 
+def _hold() -> dict[str, object]:
+    """A suppression event of :data:`TEAM`'s, happening now: each call is
+    later than the one before."""
+    return {"team": TEAM, "occurred_at": timezone.now()}
+
+
 def _log(address: str = STORE_INBOX, key: str = STAFF_ALERT) -> EmailLog:
     return EmailLog.objects.create(
         type_key=key,
@@ -105,13 +115,19 @@ def _event(log: EmailLog, kind: str, schema: str, **data) -> dict:
 
 
 def _suppressed(
-    address: str = STORE_INBOX, *, scope=EmailSuppression.Scope.ALL
+    address: str = STORE_INBOX,
+    *,
+    scope=EmailSuppression.Scope.ALL,
+    team: str = TEAM,
 ) -> EmailSuppression:
+    """A row as an event of *team*'s writes it, held from now."""
     return EmailSuppression.objects.create(
         address_hash=optout.address_hash(address),
         recipient_masked=INBOX_MASKED,
         reason=EmailSuppression.Reason.PROVIDER,
         scope=scope,
+        team=team,
+        held_since=timezone.now(),
     )
 
 
@@ -158,7 +174,9 @@ class TestTheOwnersAreTold:
     ):
         log = _log()
 
-        events.process("m1", _event(log, kind, tenant.schema_name, **detail))
+        events.process(
+            "m1", _event(log, kind, tenant.schema_name, **detail), team=TEAM
+        )
 
         [notice] = mail.outbox
         assert notice.subject == NOTICE_SUBJECT
@@ -171,7 +189,7 @@ class TestTheOwnersAreTold:
         log = _log()
 
         events.process(
-            "m1", _event(log, "email.complained", tenant.schema_name)
+            "m1", _event(log, "email.complained", tenant.schema_name), team=TEAM
         )
 
         assert mail.outbox == []
@@ -191,6 +209,7 @@ class TestTheOwnersAreTold:
                 tenant.schema_name,
                 suppressed={"type": "OnAccountList"},
             ),
+            team=TEAM,
         )
 
         assert mail.outbox == []
@@ -694,6 +713,74 @@ class TestLiftAndTest:
         ]
         assert [r.exc_info for r in admin_records] == [None]
 
+    def test_a_lift_keeps_the_time_it_was_removed_at_resend(
+        self, tenant, owner, resend
+    ):
+        """A bounce from before the lift, delivered after it, is about the
+        hold the lift removed."""
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = _suppressed()
+        before = timezone.now()
+
+        _lift(client, row)
+
+        removal = EmailSuppressionRemoval.objects.get()
+        assert (removal.address_hash, removal.team) == (row.address_hash, TEAM)
+        assert row.held_since < before <= removal.removed_at <= timezone.now()
+        suppression.suppress(
+            EmailLog.objects.get(type_key=CHECK_KEY),
+            reason=suppression.Reason.HARD_BOUNCE,
+            scope=suppression.Scope.ALL,
+            team=TEAM,
+            occurred_at=before,
+        )
+        assert not EmailSuppression.objects.exists()
+
+    def test_a_hold_that_changed_since_it_was_shown_is_not_lifted(
+        self, tenant, owner, resend
+    ):
+        """The address bounced again after the staff member opened the
+        row: nothing is lifted and the provider is not asked."""
+        delete, post = resend
+        _client, user = staff_client(tenant, TenantMembershipRole.OWNER)
+        shown = _suppressed()
+        EmailSuppression.objects.filter(pk=shown.pk).update(
+            held_since=shown.held_since + timedelta(seconds=1)
+        )
+
+        with pytest.raises(lift.HoldChanged):
+            lift.lift(user, shown, record=lambda rows: None)
+
+        delete.assert_not_called()
+        post.assert_not_called()
+        assert EmailSuppression.objects.filter(pk=shown.pk).exists()
+        assert not EmailSuppressionRemoval.objects.exists()
+
+    @pytest.mark.parametrize(
+        "error",
+        [lift.HoldChanged, LockWaitRanOut("emails:suppression:x")],
+        ids=["changed", "lock-wait"],
+    )
+    def test_the_admin_says_a_changed_address_was_not_lifted(
+        self, tenant, owner, resend, error
+    ):
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = _suppressed()
+
+        with mock.patch("emails.lift.lift", side_effect=error):
+            response = _lift(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_change", args=[row.pk]
+        )
+        changed = (
+            "This address changed while you were lifting it, so nothing "
+            "was lifted. Reload the page and try again."
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            changed
+        ]
+
     def test_an_address_another_schema_suppresses_is_refused(
         self, tenant, owner, resend, held_elsewhere, settings
     ):
@@ -836,7 +923,7 @@ class TestSuppressionRemoved:
 
     def test_a_removal_at_resend_clears_our_row(self):
         row = _suppressed()
-        later = (row.created_at + timedelta(seconds=1)).isoformat()
+        later = (row.held_since + timedelta(seconds=1)).isoformat()
 
         assert self._apply(self._removed(STORE_INBOX, later)) is True
 
@@ -846,7 +933,7 @@ class TestSuppressionRemoved:
         """The address bounced again after Resend let it go (the lift's own
         test): a late delivery of the removal must not undo it."""
         row = _suppressed()
-        earlier = (row.created_at - timedelta(seconds=1)).isoformat()
+        earlier = (row.held_since - timedelta(seconds=1)).isoformat()
 
         assert self._apply(self._removed(STORE_INBOX, earlier)) is True
 
@@ -854,11 +941,83 @@ class TestSuppressionRemoved:
 
     def test_another_address_is_untouched(self):
         row = _suppressed()
-        later = (row.created_at + timedelta(seconds=1)).isoformat()
+        later = (row.held_since + timedelta(seconds=1)).isoformat()
 
         self._apply(self._removed(SHOPPER, later))
 
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
+
+    @pytest.mark.parametrize(
+        "team",
+        [EmailSuppression.Team.OWN, ""],
+        ids=["another-team", "ours-alone"],
+    )
+    def test_only_the_endpoints_teams_holds_are_lifted(self, team):
+        """This suite runs in ``public``: the removal came through the
+        platform's endpoint, so a store's own team's hold, or one no
+        provider holds, is not its to lift."""
+        row = _suppressed(team=team)
+        later = (row.held_since + timedelta(seconds=1)).isoformat()
+
+        assert self._apply(self._removed(STORE_INBOX, later)) is True
+
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+
+    def test_an_event_older_than_the_removal_does_not_suppress_again(self):
+        """A bounce delivered late, after Resend let the address go: its
+        hold is gone, so it must not write one here."""
+        removed_at = timezone.now()
+        self._apply(self._removed(STORE_INBOX, removed_at.isoformat()))
+        log = _log()
+        bounce = {
+            "reason": suppression.Reason.HARD_BOUNCE,
+            "scope": suppression.Scope.ALL,
+            "team": TEAM,
+        }
+
+        suppression.suppress(
+            log, occurred_at=removed_at - timedelta(seconds=1), **bounce
+        )
+        assert not EmailSuppression.objects.exists()
+
+        after = removed_at + timedelta(seconds=1)
+        suppression.suppress(log, occurred_at=after, **bounce)
+        row = EmailSuppression.objects.get()
+        assert (row.team, row.held_since) == (TEAM, after)
+
+    def test_a_newer_event_keeps_the_hold_from_a_delayed_removal(self):
+        """Bounced, removed at Resend, bounced again; the removal arrives
+        after the second bounce. The second hold is Resend's now."""
+        row = _suppressed()
+        bounced_again = row.held_since + timedelta(seconds=2)
+        suppression.suppress(
+            _log(),
+            reason=suppression.Reason.HARD_BOUNCE,
+            scope=suppression.Scope.ALL,
+            team=TEAM,
+            occurred_at=bounced_again,
+        )
+        in_between = (row.held_since + timedelta(seconds=1)).isoformat()
+
+        self._apply(self._removed(STORE_INBOX, in_between))
+
+        row.refresh_from_db()
+        assert (row.team, row.held_since) == (TEAM, bounced_again)
+
+    def test_an_older_event_leaves_the_hold_as_it_is(self):
+        row = _suppressed()
+        held = (row.team, row.held_since)
+
+        suppression.suppress(
+            _log(),
+            reason=suppression.Reason.PROVIDER,
+            scope=suppression.Scope.ALL,
+            team=EmailSuppression.Team.OWN,
+            occurred_at=row.held_since - timedelta(seconds=1),
+        )
+
+        row.refresh_from_db()
+        assert (row.team, row.held_since) == held
 
     @pytest.mark.parametrize(
         "payload",
@@ -879,17 +1038,69 @@ class TestSuppressionRemoved:
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
 
 
+class TestOneWriterOfAnAddressAtATime:
+    """Each writer of an address's suppressions takes its lock: while
+    another session holds it, each waits (here until its 200 ms run out)
+    and writes nothing."""
+
+    def _lock(self) -> str:
+        return f"emails:suppression:{optout.address_hash(STORE_INBOX)}"
+
+    @pytest.mark.django_db(transaction=True)
+    def test_an_event_waits(self):
+        log = _log()
+
+        with lock_held_elsewhere(self._lock()), pytest.raises(LockWaitRanOut):
+            suppression.suppress(
+                log,
+                reason=suppression.Reason.HARD_BOUNCE,
+                scope=suppression.Scope.ALL,
+                **_hold(),
+            )
+
+        assert not EmailSuppression.objects.exists()
+
+    @pytest.mark.django_db(transaction=True)
+    def test_a_removal_waits(self):
+        row = _suppressed()
+
+        with lock_held_elsewhere(self._lock()), pytest.raises(LockWaitRanOut):
+            events.removed(
+                row.address_hash, row.held_since + timedelta(seconds=1)
+            )
+
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+        assert not EmailSuppressionRemoval.objects.exists()
+
+    @pytest.mark.django_db(transaction=True)
+    def test_the_lift_waits(self, tenant, resend):
+        delete, _post = resend
+        row = _suppressed()
+
+        with lock_held_elsewhere(self._lock()), pytest.raises(LockWaitRanOut):
+            lift.lift(object(), row, record=lambda rows: None)
+
+        delete.assert_not_called()
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+
+
 def test_suppress_widening_to_all_reports_and_a_repeat_does_not(tenant, owner):
     """A complaint (marketing) then a hard bounce on an inbox: the widening
     is when its alerts stop, so that is when the owner hears of it."""
     log = _log()
     reason, scope = suppression.Reason, suppression.Scope
 
-    suppression.suppress(log, reason=reason.COMPLAINT, scope=scope.MARKETING)
+    suppression.suppress(
+        log, reason=reason.COMPLAINT, scope=scope.MARKETING, **_hold()
+    )
     assert mail.outbox == []
 
-    suppression.suppress(log, reason=reason.HARD_BOUNCE, scope=scope.ALL)
+    suppression.suppress(
+        log, reason=reason.HARD_BOUNCE, scope=scope.ALL, **_hold()
+    )
     assert [m.to for m in _notices()] == [[OWNER_ACCOUNT]]
 
-    suppression.suppress(log, reason=reason.PROVIDER, scope=scope.ALL)
+    suppression.suppress(
+        log, reason=reason.PROVIDER, scope=scope.ALL, **_hold()
+    )
     assert len(_notices()) == 1

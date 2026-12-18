@@ -1,10 +1,11 @@
 """Lift and test on the platform's shared Resend team, on real schemas.
 
-``public`` and every store without its own sender share the platform team's
-one suppression list, and a removal there clears the address in all of them
-(``events.removed``). So a store on that team lifts only an address no other
-of those schemas suppresses (``emails.lift.held_elsewhere``); a store on its
-own team has a list of its own, and what it holds counts for nobody else.
+The platform team's one suppression list holds the address for ``public``
+and for every store it sent for, and a removal there lifts that team's rows
+in every schema (``events.removed``). So a store on that team lifts only an
+address no other schema holds on that team's list
+(``emails.lift.held_elsewhere``); a hold of a store's own team counts for
+nobody else.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from unittest import mock
 import pytest
 import requests
 from django.core.cache import cache
+from django.utils import timezone
 from django_tenants.utils import (
     get_public_schema_name,
     schema_context,
@@ -23,12 +25,14 @@ from django_tenants.utils import (
 )
 
 from emails import lift, optout
-from emails.models import EmailSuppression
+from emails.models import EmailSuppression, EmailSuppressionRemoval
 from tenant.models import Tenant
 
 PUBLIC = get_public_schema_name()
 ADDRESS = "orders@store.test"
 STAFF = SimpleNamespace(pk=9130)
+PLATFORM = EmailSuppression.Team.PLATFORM
+OWN = EmailSuppression.Team.OWN
 
 
 @pytest.fixture(autouse=True)
@@ -43,6 +47,7 @@ def _setup(settings, mt_tenant, mt_tenant_b):
     for schema in (mt_tenant.schema_name, mt_tenant_b.schema_name, PUBLIC):
         with schema_context(schema):
             EmailSuppression.objects.all().delete()
+            EmailSuppressionRemoval.objects.all().delete()
 
 
 @pytest.fixture
@@ -69,13 +74,16 @@ def delete():
         yield patched
 
 
-def _suppressed(schema: str) -> EmailSuppression:
+def _suppressed(schema: str, team: str = PLATFORM) -> EmailSuppression:
+    """A row as an event of *team*'s writes it, held from now."""
     with schema_context(schema):
         return EmailSuppression.objects.create(
             address_hash=optout.address_hash(ADDRESS),
             recipient_masked="o***@s***.test",
             reason=EmailSuppression.Reason.PROVIDER,
             scope=EmailSuppression.Scope.ALL,
+            team=team,
+            held_since=timezone.now(),
         )
 
 
@@ -126,11 +134,41 @@ def test_a_store_on_its_own_team_does_not_hold_it_back(
 ):
     """B's suppression is on B's own team's list, which the platform
     team's removal does not reach."""
-    _suppressed(mt_tenant_b.schema_name)
+    _suppressed(mt_tenant_b.schema_name, OWN)
     row = _suppressed(mt_tenant.schema_name)
 
     _lift(mt_tenant, row)
 
     delete.assert_called_once()
     assert not _held(mt_tenant.schema_name)
+    assert _held(mt_tenant_b.schema_name)
+
+
+@pytest.mark.django_db
+def test_a_platform_hold_in_a_store_with_its_own_sender_now_holds_it_back(
+    mt_tenant, mt_tenant_b, delete, b_on_its_own_team
+):
+    """B's row was written when the platform's team sent B's mail: the
+    removal would lift it too, whoever sends B's mail today."""
+    _suppressed(mt_tenant_b.schema_name)
+    row = _suppressed(mt_tenant.schema_name)
+
+    with pytest.raises(lift.HeldElsewhere):
+        _lift(mt_tenant, row)
+
+    delete.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_a_row_of_ours_alone_elsewhere_does_not_hold_it_back(
+    mt_tenant, mt_tenant_b, delete
+):
+    """A suppression no provider holds (added by hand) is not on the
+    team's list, and no removal there lifts it."""
+    _suppressed(mt_tenant_b.schema_name, "")
+    row = _suppressed(mt_tenant.schema_name)
+
+    _lift(mt_tenant, row)
+
+    delete.assert_called_once()
     assert _held(mt_tenant_b.schema_name)

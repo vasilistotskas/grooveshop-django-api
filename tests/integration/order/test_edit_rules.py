@@ -29,6 +29,7 @@ from order.factories.order import OrderFactory
 from order.models.order import Order
 from order.serializers.order_write import OrderWriteSerializer
 from pay_way.factories import PayWayFactory
+from region.models import Region
 from shipping.enum import ShippingKind
 from shipping.models import ShippingProvider
 from shipping_acs.enum.shipment_state import AcsShipmentState
@@ -377,8 +378,12 @@ class TestTheAdmin:
         other = (
             CountryFactory().pk
             if field == "country"
-            else OrderFactory(num_order_items=0).region_id
+            else Region.objects.filter(country_id=order.country_id)
+            .exclude(pk=order.region_id)
+            .values_list("pk", flat=True)
+            .first()
         )
+        assert other not in (None, getattr(order, f"{field}_id"))
 
         form = admin_change_form(order, **{field: other})
 

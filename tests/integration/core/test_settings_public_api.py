@@ -17,6 +17,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from core.store_settings import PUBLIC_SETTING_KEYS, declared_default
+from order.factories import OrderFactory
 from tenant.features import feature_setting_keys, preference_setting_keys
 
 pytestmark = pytest.mark.django_db
@@ -147,8 +148,12 @@ def test_the_withdrawal_period_is_the_one_an_order_placed_now_records(
     )
 
     response = APIClient().get(reverse("api-settings-public"))
+    order = OrderFactory()
 
-    assert response.json()["withdrawalPeriodDays"] == period
+    assert (
+        response.json()["withdrawalPeriodDays"],
+        order.withdrawal_period_days,
+    ) == (period, period)
 
 
 def test_the_announcement_bar_is_public_and_empty_by_default():

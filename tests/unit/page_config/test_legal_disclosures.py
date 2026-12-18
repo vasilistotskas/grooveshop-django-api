@@ -14,9 +14,16 @@ import pytest
 from django.test import override_settings
 from django.utils import translation
 from extra_settings.models import Setting
+from page_config.legal_texts import COOKIES, PRIVACY, TERMS
 from rest_framework.test import APIClient
 
-from order.checkout.legal_acceptance import OrderLegalAcceptanceService
+from order.checkout.legal_acceptance import (
+    LegalAcceptance,
+    OrderLegalAcceptanceService,
+)
+from order.enum.legal_acceptance import LegalAcceptanceSource
+from order.factories import OrderFactory
+from order.models.legal_acceptance import OrderLegalAcceptance
 from order.payments.payment import registered_provider_codes
 from page_config import legal_disclosures
 from page_config.legal_disclosures import (
@@ -30,11 +37,9 @@ from page_config.legal_disclosures import (
     expand_generated_blocks,
     recipients,
 )
-from page_config.legal_texts import COOKIES, PRIVACY, TERMS
 from page_config.models import (
     ContentPage,
     ContentPageTranslation,
-    LegalDocumentVersion,
 )
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -323,19 +328,46 @@ def test_the_page_is_served_with_the_services_switched_on_now(store):
     )
 
 
-def test_an_order_records_the_text_as_the_shopper_read_it(store):
-    """A store that switches a service on makes the next acceptance a new
-    version, holding the table the shopper saw."""
-    _cookie_policy()
-    before = LegalDocumentVersion.objects.in_force("cookies", "en")
+@override_settings(EMAIL_TRANSPORT="smtp")
+def test_an_order_records_the_policy_the_shopper_was_served(store):
+    """Checkout records the privacy policy as the page serves it at that
+    moment, and a later order the table after the store's change, while
+    the first keeps what its shopper read."""
+    publish_checkout_legal_documents()
+    ContentPageTranslation.objects.filter(
+        master__slug="privacy", language_code="en"
+    ).update(body='<div id="data-recipients"><p>note</p></div>')
 
-    store.meta_pixel_id = "123456789012345"
-    store.save()
-    after = LegalDocumentVersion.objects.in_force("cookies", "en")
+    def served() -> str:
+        return (
+            APIClient()
+            .get("/api/v1/content-page/privacy")
+            .json()["translations"]["en"]["body"]
+        )
 
-    assert before.pk != after.pk
-    assert "not use cookies" in before.body
-    assert "<td>_fbp: 90 days<br>_fbc: 90 days</td>" in after.body
+    def placed():
+        order = OrderFactory(language_code="en")
+        OrderLegalAcceptanceService.record(
+            order,
+            LegalAcceptance(
+                source=LegalAcceptanceSource.CHECKOUT_CONSENT,
+                documents=OrderLegalAcceptanceService.documents_in_force("en"),
+            ),
+        )
+        return order
+
+    def recorded(order) -> str:
+        return OrderLegalAcceptance.objects.get(
+            order=order, document__page__slug="privacy"
+        ).document.body
+
+    read_first, first = served(), placed()
+    PayWayFactory.create_online_payment(provider_code="stripe")
+    read_second, second = served(), placed()
+
+    assert "<td>Stripe</td>" not in read_first
+    assert "<td>Stripe</td>" in read_second
+    assert (recorded(first), recorded(second)) == (read_first, read_second)
 
 
 @override_settings(EMAIL_TRANSPORT="smtp")

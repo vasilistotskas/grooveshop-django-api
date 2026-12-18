@@ -29,7 +29,7 @@ from unittest import mock
 import pytest
 from django.apps import apps
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models.signals import post_save
 
 from core.cache import invalidation
@@ -57,11 +57,11 @@ def _connected():
     and connecting would make every factory-built row in every other
     test reach for a Redis client that is not there. This module is the
     exception: it tests the wiring, so it opts in and cleans up."""
-    _pending_codes().clear()
+    _pending_codes(connection.schema_name).clear()
     connect_surface_invalidation(force=True)
     yield
     disconnect_surface_invalidation()
-    _pending_codes().clear()
+    _pending_codes(connection.schema_name).clear()
 
 
 @pytest.fixture
@@ -114,7 +114,7 @@ class TestWritesInvalidate:
         pay_way.description = "Αρχική"
         pay_way.save()
         purge.reset_mock()
-        _pending_codes().clear()
+        _pending_codes(connection.schema_name).clear()
 
         translation = pay_way.translations.get(language_code="el")
 
@@ -140,7 +140,7 @@ class TestWritesInvalidate:
         pay_way.set_current_language("el")
         pay_way.description = "Αρχική"
         pay_way.save()
-        _pending_codes().clear()
+        _pending_codes(connection.schema_name).clear()
 
         with mock.patch("core.cache.service.CacheService.purge") as purge_mock:
             with transaction.atomic():
@@ -153,7 +153,7 @@ class TestWritesInvalidate:
     def test_deleting_a_pay_way_purges(self, purge):
         pay_way = PayWay.objects.create(provider_code="test_provider")
         purge.reset_mock()
-        _pending_codes().clear()
+        _pending_codes(connection.schema_name).clear()
 
         with transaction.atomic():
             pay_way.delete()
@@ -232,7 +232,7 @@ class TestFailureIsolation:
             with transaction.atomic():
                 PayWay.objects.create(provider_code="test_provider")
 
-        assert _pending_codes() == set()
+        assert _pending_codes(connection.schema_name) == set()
 
 
 class TestWiring:
@@ -344,7 +344,7 @@ class TestBatching:
                 pay_way = PayWay.objects.create(provider_code="redis_down")
 
         assert PayWay.objects.filter(pk=pay_way.pk).exists()
-        assert _pending_codes() == set()
+        assert _pending_codes(connection.schema_name) == set()
 
 
 class TestIgnoredUpdateFields:

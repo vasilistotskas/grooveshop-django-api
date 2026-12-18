@@ -14,6 +14,7 @@ from unittest import mock
 import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import RequestFactory
 
 from blog.admin import BlogPostAdmin
@@ -39,11 +40,11 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture(autouse=True)
 def _connected():
-    _pending_codes().clear()
+    _pending_codes(connection.schema_name).clear()
     connect_surface_invalidation(force=True)
     yield
     disconnect_surface_invalidation()
-    _pending_codes().clear()
+    _pending_codes(connection.schema_name).clear()
 
 
 @pytest.fixture
@@ -75,7 +76,7 @@ def _run(admin_class, model, action, queryset):
 class TestBulkActionsMarkTheSurfaceStale:
     def test_deactivating_products(self, purged):
         product = ProductFactory(active=True, num_images=0, num_reviews=0)
-        _pending_codes().clear()
+        _pending_codes(connection.schema_name).clear()
         purged.reset()
 
         _run(
@@ -90,7 +91,7 @@ class TestBulkActionsMarkTheSurfaceStale:
 
     def test_activating_products(self, purged):
         product = ProductFactory(active=False, num_images=0, num_reviews=0)
-        _pending_codes().clear()
+        _pending_codes(connection.schema_name).clear()
         purged.reset()
 
         _run(
@@ -112,7 +113,7 @@ class TestBulkActionsMarkTheSurfaceStale:
     )
     def test_blog_actions(self, purged, action, field, value):
         post = BlogPostFactory(is_published=False, featured=False)
-        _pending_codes().clear()
+        _pending_codes(connection.schema_name).clear()
         purged.reset()
 
         _run(
@@ -124,7 +125,7 @@ class TestBulkActionsMarkTheSurfaceStale:
 
     def test_unpublishing_and_unfeaturing_posts(self, purged):
         post = BlogPostFactory(is_published=True, featured=True)
-        _pending_codes().clear()
+        _pending_codes(connection.schema_name).clear()
         purged.reset()
         queryset = BlogPost.objects.filter(pk=post.pk)
 
@@ -145,7 +146,7 @@ class TestBulkActionsMarkTheSurfaceStale:
     )
     def test_promotion_actions(self, purged, action, start, end):
         promotion = PromotionFactory(is_active=start)
-        _pending_codes().clear()
+        _pending_codes(connection.schema_name).clear()
         purged.reset()
 
         _run(
@@ -164,7 +165,7 @@ class TestBulkActionsMarkTheSurfaceStale:
     )
     def test_tag_actions(self, purged, action, start, end):
         tag = TagFactory(active=start)
-        _pending_codes().clear()
+        _pending_codes(connection.schema_name).clear()
         purged.reset()
 
         _run(TagAdmin, Tag, action, Tag.objects.filter(pk=tag.pk))
@@ -175,7 +176,7 @@ class TestBulkActionsMarkTheSurfaceStale:
 
 def test_a_row_already_in_the_target_state_purges_nothing(purged):
     tag = TagFactory(active=True)
-    _pending_codes().clear()
+    _pending_codes(connection.schema_name).clear()
     purged.reset()
 
     _run(TagAdmin, Tag, "activate_tags", Tag.objects.filter(pk=tag.pk))

@@ -33,13 +33,13 @@ PRODUCT_SURFACES = {"products", "sitemap_seo", "recommendations"}
 
 @pytest.fixture(autouse=True)
 def _connected():
-    invalidation._pending_codes().clear()
+    invalidation._pending_codes(connection.schema_name).clear()
     invalidation.connect_surface_invalidation(force=True)
     availability.connect(force=True)
     yield
     availability.disconnect()
     invalidation.disconnect_surface_invalidation()
-    invalidation._pending_codes().clear()
+    invalidation._pending_codes(connection.schema_name).clear()
 
 
 @pytest.fixture

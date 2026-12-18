@@ -194,8 +194,10 @@ its app (`src/order/emails.py`, `src/user/emails.py` and the other
 `emails.py` modules) and sent only through `send_email`
 (`src/emails/send.py`). Models: `EmailSwitch` (a store switches a type
 off), `EmailOptOut`, `EmailLog`, `EmailEvent` and `EmailSuppression`.
-Also the admin preview (`src/emails/preview.py`) and the Resend webhook
-(`src/emails/webhooks.py`). Read `docs/emails/index.md`.
+Also the admin preview (`src/emails/preview.py`), the Resend webhook
+(`src/emails/webhooks.py`) and the store's own inboxes on the suppression
+list (`src/emails/inboxes.py`, `src/emails/lift.py`, its two types in
+`src/emails/emails.py`). Read `docs/emails/index.md`.
 
 ### `admin/`
 

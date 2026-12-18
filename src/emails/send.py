@@ -17,7 +17,7 @@ from django.core.cache import cache
 from django.utils import translation
 from django.utils.translation import gettext
 
-from emails import log, optout, sender, suppression, transport
+from emails import inboxes, log, optout, sender, suppression, transport
 from emails.headers import build_headers
 from emails.models import EmailSwitch
 from emails.recipients import Recipient
@@ -122,7 +122,8 @@ def _send_to(
 ) -> Delivery:
     if optout.is_opted_out(recipient.address, email_type):
         return _skip(email_type, Status.SKIPPED_OPTED_OUT, recipient=recipient)
-    if suppression.blocks(recipient.address, email_type):
+    blocked_by = suppression.blocking(recipient.address, email_type)
+    if blocked_by is not None:
         if not email_type.opt_out_applies:
             # A required mail (a receipt, a security code) is never silently
             # lost: the row says so and the log line is a warning.
@@ -131,7 +132,13 @@ def _send_to(
                 email_type.key,
                 extra={"email_type": email_type.key},
             )
-        return _skip(email_type, Status.SKIPPED_SUPPRESSED, recipient=recipient)
+        skipped = _skip(
+            email_type, Status.SKIPPED_SUPPRESSED, recipient=recipient
+        )
+        if email_type.to_store_inboxes:
+            # The store's own alerts are being lost: tell the store.
+            inboxes.report(blocked_by)
+        return skipped
     return deliver_to(email_type, obj, recipient, attachments)
 
 

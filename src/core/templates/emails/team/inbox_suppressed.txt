@@ -1,0 +1,20 @@
+{% load i18n %}{% trans "Your store's alerts are not reaching an address" %}
+{{ SITE_NAME }}
+================================================================================
+
+{% blocktrans %}The email provider refuses to deliver to {{ address }}, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent.{% endblocktrans %}
+
+{% trans "Address" %}: {{ address }}
+{% trans "Store setting" %}: {{ settings }}
+{% trans "Reason" %}: {{ reason }}
+{% trans "Suppressed since" %}: {{ since }}
+{% trans "Alerts not sent since then" %}: {{ skipped }}
+
+{% trans "Check that the mailbox exists and accepts mail, or change the address in the store profile. Then open the suppression list in the admin and use Lift and test: it removes the address from the provider's list and sends it a test." %}
+
+{% trans "Open it in the admin" %}
+--------------------------------------------------------------------------------
+{{ admin_url }}
+
+================================================================================
+{{ SITE_NAME }}

@@ -1,0 +1,10 @@
+{% load i18n %}{% trans "Your store's alerts reach this address" %}
+{{ SITE_NAME }}
+================================================================================
+
+{% blocktrans %}This address ({{ settings }}) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts.{% endblocktrans %}
+
+{% trans "If you are reading this, the alerts reach this address again. If the address refuses this email too, it is suppressed again and the warning returns in the admin." %}
+
+================================================================================
+{{ SITE_NAME }}

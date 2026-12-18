@@ -7,6 +7,10 @@ never update another row, and it is recorded once per ``svix-id``.
 
 The status only moves forward (``RANK``): events arrive out of order, and a
 late ``delayed`` must not undo ``delivered``.
+
+``suppression.removed`` is about an address, not a message: it carries no
+tags, and clears our row for that address wherever the team that removed it
+sends (``removed``).
 """
 
 from __future__ import annotations
@@ -22,12 +26,13 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from emails import optout, suppression
+from emails import optout, setup, suppression
 from emails.models import (
     EVERY_MARKETING_TYPE,
     EmailEvent,
     EmailLog,
     EmailOptOut,
+    EmailSuppression,
 )
 from emails.resend import LOG_TAG, SCHEMA_TAG
 from emails.status import Status
@@ -41,6 +46,10 @@ logger = logging.getLogger(__name__)
 _TOKEN = re.compile(r"[A-Za-z_]{1,64}")
 
 PERMANENT = "Permanent"
+#: An address taken off the team's suppression list, in Resend's dashboard or
+#: by the admin's "Lift and test"
+#: (https://resend.com/docs/webhooks/suppressions/removed).
+SUPPRESSION_REMOVED = "suppression.removed"
 
 #: How far along a message is; a lower status never replaces a higher one.
 RANK = {
@@ -122,6 +131,8 @@ def route(svix_id: str, payload: dict[str, Any]) -> bool:
     task runs in ``public``) routes by the tag, to ``public`` or to a store
     that exists.
     """
+    if payload.get("type") == SUPPRESSION_REMOVED:
+        return removed(payload)
     tags = (payload.get("data") or {}).get("tags") or {}
     schema = tags.get(SCHEMA_TAG)
     here = connection.schema_name
@@ -144,6 +155,45 @@ def route(svix_id: str, payload: dict[str, Any]) -> bool:
         return False
     with schema_context(schema):
         return process(svix_id, payload)
+
+
+def removed(payload: dict[str, Any]) -> bool:
+    """Clear our suppression of the address Resend let go; ``False`` when
+    the event names no address or no time and is dropped.
+
+    Resend's list belongs to a team, so the removal speaks for every schema
+    that team sends for: on a store's own endpoint that store alone, on the
+    platform's endpoint ``public`` and every store without its own sender
+    (``setup.has_own_sender``). A row written after the removal (the address
+    bounced again, the lift's test among them) is a new suppression and is
+    kept, so a late or retried delivery of the event cannot undo it.
+    """
+    data = payload.get("data") or {}
+    address = data.get("email")
+    removed_at = parse_datetime(str(payload.get("created_at", "")))
+    if not isinstance(address, str) or not address or removed_at is None:
+        logger.warning("Suppression removal dropped: no address or no time")
+        return False
+    key = optout.address_hash(address)
+    _clear(key, removed_at)
+    if connection.schema_name != get_public_schema_name():
+        return True
+    for tenant in (
+        Tenant.objects.stores()
+        .only("schema_name", "from_email", "from_email_verified")
+        .order_by("schema_name")
+    ):
+        if setup.has_own_sender(tenant):
+            continue
+        with schema_context(tenant.schema_name):
+            _clear(key, removed_at)
+    return True
+
+
+def _clear(address_hash: str, removed_at: datetime) -> None:
+    EmailSuppression.objects.filter(
+        address_hash=address_hash, created_at__lt=removed_at
+    ).delete()
 
 
 def process(svix_id: str, payload: dict[str, Any]) -> bool:

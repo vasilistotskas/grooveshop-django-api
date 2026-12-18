@@ -1,4 +1,5 @@
-"""The email log's retention sweep."""
+"""The email log's retention sweep, the provider events and the owners'
+notice about a suppressed inbox."""
 
 from __future__ import annotations
 
@@ -10,10 +11,13 @@ from django.utils import timezone
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
-from core.retry import TRANSIENT_DB_ERRORS
+from core.retry import MAIL_TRANSIENT_ERRORS, TRANSIENT_DB_ERRORS
 from core.store_settings import store_setting
+from emails import inboxes
+from emails import send as email_send
+from emails.emails import SUPPRESSED_KEY
 from emails.events import EmailLogNotFound, route
-from emails.models import EmailLog
+from emails.models import EmailLog, EmailSuppression
 
 logger = logging.getLogger(__name__)
 
@@ -62,3 +66,38 @@ def process_provider_event(svix_id: str, payload: dict) -> bool:
     ends as a recorded task failure.
     """
     return route(svix_id, payload)
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=5,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def tell_owners_inbox_suppressed(suppression_id: int) -> str:
+    """Email the store's owners that one of its inboxes is suppressed
+    (``emails.inboxes``), at most once per
+    ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS``.
+
+    Runs in the store's schema. The row is read again: it may have been
+    lifted, or the store may have changed the address, since the task was
+    queued. The notice is claimed before it is sent, so two copies send it
+    once, and the claim is released when the send fails, so the retry
+    sends it.
+    """
+    row = EmailSuppression.objects.filter(pk=suppression_id).first()
+    if row is None:
+        return "lifted"
+    inbox = inboxes.inbox_of(row)
+    if inbox is None:
+        return "not_an_inbox"
+    stamp = inboxes.claim_notice(row)
+    if stamp is None:
+        return "told_recently"
+    try:
+        deliveries = email_send.send_email(SUPPRESSED_KEY, inbox)
+    except Exception:
+        inboxes.release_notice(row, stamp, row.owner_notified_at)
+        raise
+    return ", ".join(str(each.status) for each in deliveries)

@@ -34,6 +34,14 @@ msgid "%(active)d/%(total)d active"
 msgstr "%(active)d/%(total)d active"
 
 #, python-format
+msgid "%(address)s was lifted and a test email was sent to it. If it refuses the test, it is suppressed again."
+msgstr "%(address)s was lifted and a test email was sent to it. If it refuses the test, it is suppressed again."
+
+#, python-format
+msgid "%(address)s was lifted, but the test email could not be sent. The email log has the reason."
+msgstr "%(address)s was lifted, but the test email could not be sent. The email log has the reason."
+
+#, python-format
 msgid "%(ago)s ago"
 msgstr "%(ago)s ago"
 
@@ -1789,6 +1797,12 @@ msgstr "Agent order event"
 msgid "Agent order events"
 msgstr "Agent order events"
 
+msgid "Alert address check"
+msgstr "Alert address check"
+
+msgid "Alerts not sent since then"
+msgstr "Alerts not sent since then"
+
 msgid "Alerts when something needs a person"
 msgstr "Alerts when something needs a person"
 
@@ -3411,6 +3425,9 @@ msgstr "Check bulk like status"
 
 msgid "Check each voucher with ACS (wrong address, parcel waiting at a station, or a voucher that was never handed over). A “Pending creation” row means the voucher mint failed — fix the order's address/destination and use the admin action “Issue ACS voucher now”. If a voucher is dead, use “Retire selected shipments” to stop polling it."
 msgstr "Check each voucher with ACS (wrong address, parcel waiting at a station, or a voucher that was never handed over). A “Pending creation” row means the voucher mint failed — fix the order's address/destination and use the admin action “Issue ACS voucher now”. If a voucher is dead, use “Retire selected shipments” to stop polling it."
+
+msgid "Check that the mailbox exists and accepts mail, or change the address in the store profile. Then open the suppression list in the admin and use Lift and test: it removes the address from the provider's list and sends it a test."
+msgstr "Check that the mailbox exists and accepts mail, or change the address in the store profile. Then open the suppression list in the admin and use Lift and test: it removes the address from the provider's list and sends it a test."
 
 msgid "Check the ACS voucher of an order"
 msgstr "Check the ACS voucher of an order"
@@ -7994,6 +8011,9 @@ msgstr "If this was not you, ignore this email: your password stays as it is. Re
 msgid "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 msgstr "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 
+msgid "If you are reading this, the alerts reach this address again. If the address refuses this email too, it is suppressed again and the warning returns in the admin."
+msgstr "If you are reading this, the alerts reach this address again. If the address refuses this email too, it is suppressed again and the warning returns in the admin."
+
 msgid "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 msgstr "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 
@@ -8651,6 +8671,12 @@ msgstr "Level %(level)s"
 
 msgid "Lifecycle state of the document's AADE myDATA submission. NOT_SENT is the resting state before it is submitted."
 msgstr "Lifecycle state of the document's AADE myDATA submission. NOT_SENT is the resting state before it is submitted."
+
+msgid "Lift and test"
+msgstr "Lift and test"
+
+msgid "Lift this address and send it a test"
+msgstr "Lift this address and send it a test"
 
 msgid "Like or unlike a blog post. Toggles the like status."
 msgstr "Like or unlike a blog post. Toggles the like status."
@@ -10313,6 +10339,9 @@ msgstr "Only a shipment whose voucher request has an unknown outcome can be reso
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 
+msgid "Only an address your store's alerts go to can be lifted here."
+msgstr "Only an address your store's alerts go to can be lifted here."
+
 msgid "Only for goods that are fit to sell again. Recorded on the stock log with your name."
 msgstr "Only for goods that are fit to sell again. Recorded on the stock log with your name."
 
@@ -10369,6 +10398,9 @@ msgstr "Opaque cursor (cursor pagination strategy)"
 
 msgid "Open full stock history chart"
 msgstr "Open full stock history chart"
+
+msgid "Open it in the admin"
+msgstr "Open it in the admin"
 
 msgid "Open the credit documents"
 msgstr "Open the credit documents"
@@ -10973,6 +11005,9 @@ msgstr "Owner"
 
 msgid "Owner Email"
 msgstr "Owner Email"
+
+msgid "Owner told at"
+msgstr "Owner told at"
 
 msgid "PAYMENT CONFIRMED"
 msgstr "PAYMENT CONFIRMED"
@@ -12969,6 +13004,9 @@ msgstr "Remove this store's wording and go back to the default?"
 msgid "Removed"
 msgstr "Removed"
 
+msgid "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
+msgstr "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
+
 msgid "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
 msgstr "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
 
@@ -14773,6 +14811,10 @@ msgstr "Store roles"
 msgid "Store search"
 msgstr "Store search"
 
+# Email Template Translations
+msgid "Store setting"
+msgstr "Store setting"
+
 msgid "Store staff"
 msgstr "Store staff"
 
@@ -15032,6 +15074,9 @@ msgstr "Supports Pickup Point"
 msgid "Suppressed by the provider"
 msgstr "Suppressed by the provider"
 
+msgid "Suppressed since"
+msgstr "Suppressed since"
+
 msgid "Suppression list"
 msgstr "Suppression list"
 
@@ -15216,6 +15261,9 @@ msgstr "Tells the platform's operators that the database, the cache or the media
 
 msgid "Tells the platform's operators that the scheduled database backup failed."
 msgstr "Tells the platform's operators that the scheduled database backup failed."
+
+msgid "Tells the store's owners, at their own account addresses, that an address the store's alerts go to is on the suppression list and that those alerts are not being sent."
+msgstr "Tells the store's owners, at their own account addresses, that an address the store's alerts go to is on the suppression list and that those alerts are not being sent."
 
 msgid "Tells the store's staff that ACS paid COD money that could not be tied to an order."
 msgstr "Tells the store's staff that ACS paid COD money that could not be tied to an order."
@@ -15695,6 +15743,17 @@ msgstr "The document is larger than %(limit)s KB."
 
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
+
+msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
+msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
+
+#, python-format
+msgid "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. Check that the mailbox accepts mail, then lift it and send it a test."
+msgstr "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. Check that the mailbox accepts mail, then lift it and send it a test."
+
+#, python-format
+msgid "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
+msgstr "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
 
 msgid "The email the order was placed with."
 msgstr "The email the order was placed with."
@@ -16353,6 +16412,9 @@ msgstr "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "The test email could not be sent. The email log has the reason."
 
+msgid "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
+msgstr "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
+
 msgid "The text is not valid. Check the braces { }, the | separators and the @ references."
 msgstr "The text is not valid. Check the braces { }, the | separators and the @ references."
 
@@ -16539,6 +16601,10 @@ msgstr "This Week"
 
 msgid "This action is temporarily unavailable. Try again shortly."
 msgstr "This action is temporarily unavailable. Try again shortly."
+
+#, python-format
+msgid "This address (%(settings)s) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts."
+msgstr "This address (%(settings)s) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts."
 
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "This address has unsubscribed from these emails, so the alert could not be delivered."
@@ -18388,6 +18454,9 @@ msgstr "When the retained records were finally erased. Null while retention is s
 msgid "When the schema and non-retained data were erased."
 msgstr "When the schema and non-retained data were erased."
 
+msgid "When the store's owner was last emailed that this address, one the store's alerts go to, is suppressed. Empty for any other address."
+msgstr "When the store's owner was last emailed that this address, one the store's alerts go to, is suppressed. Empty for any other address."
+
 msgid "When the subscriber submitted the consent."
 msgstr "When the subscriber submitted the consent."
 
@@ -18874,6 +18943,9 @@ msgstr "Your account is not on this store's team."
 msgid "Your account is still active and all your data is exactly where you left it. We've been keeping everything safe and ready for your return!"
 msgstr "Your account is still active and all your data is exactly where you left it. We've been keeping everything safe and ready for your return!"
 
+msgid "Your alerts are not reaching an address"
+msgstr "Your alerts are not reaching an address"
+
 msgid "Your business account has been approved"
 msgstr "Your business account has been approved"
 
@@ -19075,6 +19147,19 @@ msgstr "Your store has been suspended"
 msgid "Your store has been suspended: its term ended on %(date)s and no renewal was recorded within the %(grace)s-day grace period. The storefront is offline and no orders can be placed."
 msgstr "Your store has been suspended: its term ended on %(date)s and no renewal was recorded within the %(grace)s-day grace period. The storefront is offline and no orders can be placed."
 
+msgid "Your store's alerts"
+msgstr "Your store's alerts"
+
+#, python-format
+msgid "Your store's alerts are not reaching %(address)s"
+msgstr "Your store's alerts are not reaching %(address)s"
+
+msgid "Your store's alerts are not reaching an address"
+msgstr "Your store's alerts are not reaching an address"
+
+msgid "Your store's alerts reach this address"
+msgstr "Your store's alerts reach this address"
+
 msgid "Your store's emails are not being sent"
 msgstr "Your store's emails are not being sent"
 
@@ -19212,6 +19297,14 @@ msgstr "[{site}] Your gift card expires soon"
 #, python-brace-format
 msgid "[{site}] Your gift card purchase"
 msgstr "[{site}] Your gift card purchase"
+
+#, python-brace-format
+msgid "[{site}] Your store's alerts are not reaching {address}"
+msgstr "[{site}] Your store's alerts are not reaching {address}"
+
+#, python-brace-format
+msgid "[{site}] Your store's alerts reach {address}"
+msgstr "[{site}] Your store's alerts reach {address}"
 
 #, python-brace-format
 msgid "[{site}] {carrier}: shipment creation failed for order {order_id}"

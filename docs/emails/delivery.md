@@ -214,6 +214,7 @@ There is no fallback between the two secrets, and a host with none answers
 | `email.complained` | `complained` | `EmailSuppression` (complaint, scope marketing, D7) and an `EmailOptOut` for every marketing type |
 | `email.failed` | `failed` | the reason token in `error` |
 | `email.suppressed` | `provider_suppressed` | `EmailSuppression` (provider, scope all) |
+| `suppression.removed` | (no row: the event is about an address) | our `EmailSuppression` for that address is deleted (see Store inboxes on the suppression list) |
 
    The status only moves forward (`events.RANK`: sent, delayed, delivered,
    failed, bounced or suppressed, complained), because events arrive out of
@@ -228,7 +229,72 @@ recipient is a `skipped_suppressed` row and `Delivery`. A required mail (a
 receipt, a security code) to an `all`-suppressed address is not sent either,
 and is logged at WARNING so it is never lost silently. A wider scope replaces
 a narrower row (a bounce after a complaint), never the reverse. Removing a row
-is the admin's (PR 3.4), and must also remove the address in Resend's own list.
+is the admin's (PR 3.4), and must also remove the address in Resend's own list;
+for one of the store's own inboxes, "Lift and test" does both (next section).
+
+### Store inboxes on the suppression list (`inboxes.py`, `lift.py`, `emails.py`)
+
+A store's alerts to its staff (`EmailType.to_store_inboxes`, every
+`staff_email` type: `team.*`, `ops.*`) go to the addresses its `Tenant` row
+names (`recipients.STORE_INBOX_FIELDS`: `contact_email`, `owner_email`). When
+one of them is suppressed for every email, its alerts are skipped as for any
+address (the provider would drop them, and writing to a dead mailbox again
+hurts the shared sending domain). A per-store allow-list that bypassed the
+list would not help: Resend's list covers the whole team and drops the mail
+on its side. What differs is that the store is told. Whether a row is an
+inbox's is decided by the address (its hash against the store's current
+inbox addresses), not by the mail that bounced, and only for rows of scope
+`all` in a store's schema: a complaint (marketing) blocks no alert, and the
+platform's `public` rows have no store to tell.
+
+- **The owners' email.** When such a row is written or widened to `all`
+  (`suppression.suppress`, from `email.bounced` Permanent and
+  `email.suppressed`) and on every skip of an inbox alert because of it
+  (`send_email`), `inboxes.report` queues
+  `emails.tasks.tell_owners_inbox_suppressed` if the last notice is older than
+  `EMAIL_INBOX_NOTICE_INTERVAL_HOURS` (env, default 24). The task reads the row
+  again (lifted, or the store changed its address: nothing is sent), claims the
+  notice with one conditional update of `EmailSuppression.owner_notified_at`
+  (two copies send once), sends `team.inbox_suppressed` and, when the send
+  raises, puts the previous stamp back so the retry sends it. The notice goes
+  to the store's active OWNER memberships at their own account addresses
+  (read in `public`, where the platform's accounts are); one the store has
+  suppressed (the inbox itself, when it is also an owner's account address)
+  is skipped and logged by `send_email` like any suppressed address, and a
+  store with nobody to tell logs a `skipped_no_recipient` row. It names the masked address, the setting, the
+  reason, the date and the alerts skipped since, and links to the row.
+- **The admin.** The store dashboard (`StoreAlerts`, for whoever may view the
+  suppression list) and the store profile (`TenantAdmin`, above the tabs, on
+  the store's own admin) show one alert per suppressed inbox, built once in
+  `admin.dashboard.alert.inbox_alerts`, linked to the row. The suppression list
+  shows which setting names the address.
+- **Lift and test** (`EmailSuppressionAdmin.lift_and_test`, a detail action for
+  whoever may remove a row, offered only on an inbox's row). In order, each step
+  only once the one before held: the row must be an inbox's (its address is
+  the one the store's settings name: a row holds only a hash, so no other
+  address can be sent to Resend); one test of the staff member's
+  `EMAIL_TEST_SENDS_PER_HOUR`; over Resend, `resend.remove_suppression`
+  (`DELETE https://api.resend.com/suppressions/{email}` with the key of the
+  team that sends the store's mail, `resend.api_key`), which returns only when
+  Resend answers `"deleted": true`: any other answer (a 404 `not_found` for an
+  address Resend does not hold, a 5xx, a timeout, a 2xx without the
+  confirmation) leaves the row and shows an error. Over SMTP there is no
+  provider list and that step does not apply. Then the row is deleted (the
+  admin log names the actor) and `team.inbox_check` is sent to the inbox as the
+  staff member's test (`deliver_to` with `test_by`: `is_test` and
+  `triggered_by_staff` on its log row record who lifted it). If the address
+  refuses it, the provider's event suppresses it again and the warning
+  returns.
+- **`suppression.removed`** (`events.removed`): an address taken off Resend's
+  list (in its dashboard, or by the lift) clears our row for it. The event has
+  no tags, so it speaks for every schema the team sends for: on a store's own
+  endpoint that store, on the platform's endpoint `public` and every store
+  without its own sender (`setup.has_own_sender`). Only rows written before the
+  event's `created_at` are deleted, so a late or retried delivery cannot undo a
+  suppression written after it (the lift's test bouncing). An event without an
+  address or a time is dropped. Every endpoint must be subscribed to it.
+
+A shopper's address keeps the strict behaviour: skipped, logged, nobody told.
 
 **Retention.** `EMAIL_LOG_RETENTION_DAYS` (store setting, default 90, `0`
 keeps everything, validator `emails.log.validate_retention_days_setting`).
@@ -266,6 +332,14 @@ tables (`src/devtools/anonymise/rules.py`).
 - `tests/integration/emails/test_resend_setup_guard.py`: who is lacking a key
   (one query), the system check and `migration_preflight` failing, the
   `Tenant.clean` refusal, both dashboards and their roles.
+- `tests/integration/emails/test_store_inboxes.py`: which types go to the
+  inboxes, the owners' notice (each event that writes the row, the widening,
+  the interval and the task it does not queue, a suppressed owner address skipped, the release after a failed
+  send), the dashboard and store-profile alerts, Lift and test with Resend
+  mocked at `requests` (the exact request, every answer that keeps the row,
+  the store's own key, SMTP, a shopper's row, STAFF, the allowance) and
+  `suppression.removed`. `tests_mt/test_email_webhook_routing.py` proves the
+  platform endpoint's removal reaches only the stores on its team.
 - `tests/integration/emails/test_resend_transport.py`: the request (key,
   idempotency key, tags, attachments, headers), which key a store uses, the
   retry verdict of each failure, demo suppression. HTTP is mocked at

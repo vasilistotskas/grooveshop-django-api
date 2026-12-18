@@ -10,7 +10,7 @@ provisioning) are in ``tenant.admin.tenant_actions``.
 
 from __future__ import annotations
 
-from django import db, forms
+from django import db, forms, urls
 from django.contrib import admin, messages
 from django.db import transaction
 from django.utils import timezone
@@ -22,8 +22,10 @@ from unfold.widgets import UnfoldAdminPasswordWidget
 
 from admin.base import BaseModelAdmin
 from admin.branding import store_mark_url
+from admin.dashboard.alert import inbox_alerts
 from admin.displays import format_dt, header_two_line
 from core.db.encrypted_fields import EncryptedCharField
+from emails import inboxes
 from tenant import credentials as tenant_credentials
 from tenant import membership as tenant_membership
 from tenant import provisioning as tenant_provisioning
@@ -261,6 +263,29 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
         if snapshot is None or snapshot.last_order_at is None:
             return "—"
         return format_dt(snapshot.last_order_at)
+
+    # The store's inboxes its alerts cannot reach, above the tabs, next to
+    # the settings that name them (``render_change_form``).
+    change_form_before_template = "admin/tenant/inbox_alerts.html"
+
+    def render_change_form(
+        self, request, context, add=False, change=False, form_url="", obj=None
+    ):
+        """On the store's own admin, warn about each of its inboxes on the
+        suppression list. The rows are in the store's schema, so the
+        platform's page of a store, served from ``public``, has none."""
+        bound = tenant_membership.bound_tenant()
+        if obj is not None and bound is not None and bound.pk == obj.pk:
+            context["inbox_alerts"] = inbox_alerts(
+                inboxes.suppressed(obj),
+                lambda pk: urls.reverse(
+                    f"{self.admin_site.name}:emails_emailsuppression_change",
+                    args=[pk],
+                ),
+            )
+        return super().render_change_form(
+            request, context, add, change, form_url, obj
+        )
 
     def get_queryset(self, request):
         """A store operator sees only their own row."""

@@ -13,7 +13,8 @@ required email stays on.
 ``EmailLogAdmin`` and ``EmailSuppressionAdmin`` are the read-only log and the
 suppression list. Neither ever shows an address: a row holds a hash and a
 masked form, and an exact address typed in the search box is hashed here and
-matched on the hash.
+matched on the hash. A row that suppresses one of the store's own inboxes
+says which setting names it and has "Lift and test" (``emails.lift``).
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from __future__ import annotations
 import logging
 from urllib.parse import urlencode
 
+import requests
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
@@ -41,7 +43,9 @@ from unfold.contrib.filters.admin import (
     DropdownFilter,
     RangeDateTimeFilter,
 )
-from unfold.decorators import display
+from unfold.dataclasses import ActionDialog
+from unfold.decorators import action, display
+from unfold.enums import ActionVariant
 from unfold.widgets import (
     UnfoldAdminSelectWidget,
     UnfoldAdminTextInputWidget,
@@ -50,9 +54,11 @@ from unfold.widgets import (
 
 from admin.base import BaseModelAdmin
 from admin.displays import label_cell, relative_time
+from admin.responses import hx_redirect
 from core.utils.i18n import active_language_code
 from core.utils.ids import parse_id
-from emails import figures, switches, testsend
+from emails import figures, inboxes, lift, resend, switches, testsend
+from emails.emails import CHECK_KEY
 from emails.models import (
     EmailEvent,
     EmailLog,
@@ -720,13 +726,21 @@ class EmailLogAdmin(HashedAddressSearch, BaseModelAdmin):
 class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
     """The addresses the store (or the platform) will not write to again.
 
-    Removing a row is the one write, with the standard delete confirmation
-    (a dialog that says the address must also leave Resend's own list) and
-    the admin log naming the actor.
+    Removing a row is a write with the standard delete confirmation (a
+    dialog that says the address must also leave Resend's own list) and the
+    admin log naming the actor. A row of one of the store's own inboxes also
+    has "Lift and test", which takes the address off Resend's list first;
+    its deletion is logged the same way.
     """
 
     address_hash_field = "address_hash"
-    list_display = ("recipient_masked", "reason", "scope", "created_at")
+    list_display = (
+        "recipient_masked",
+        "inbox",
+        "reason",
+        "scope",
+        "created_at",
+    )
     list_filter = (
         ("reason", ChoicesDropdownFilter),
         ("scope", ChoicesDropdownFilter),
@@ -738,12 +752,26 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
     ordering = ("-created_at",)
     readonly_fields = (
         "recipient_masked",
+        "inbox",
         "reason",
         "scope",
         "source_log",
         "created_at",
+        "owner_notified_at",
     )
     fields = readonly_fields
+    actions_detail = ["lift_and_test"]
+
+    @display(description=_("Your store's alerts"))
+    def inbox(self, obj: EmailSuppression) -> str:
+        """The settings that name this address when it is one of the
+        store's inboxes: its alerts to them are not sent."""
+        fields = inboxes.named_by(obj)
+        if not fields:
+            return "—"
+        return label_cell(
+            ", ".join(str(label) for label in inboxes.labels(fields)), "danger"
+        )
 
     def has_view_permission(self, request, obj=None) -> bool:
         return request.user.has_perm("emails.view_emailsuppression")
@@ -756,3 +784,114 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
 
     def has_delete_permission(self, request, obj=None) -> bool:
         return request.user.has_perm("emails.delete_emailsuppression")
+
+    def has_lift_and_test_permission(self, request, object_id=None) -> bool:
+        """Who may remove a row may lift one, and only a row of one of the
+        store's inboxes: no other address is known to send to Resend."""
+        if not self.has_delete_permission(request):
+            return False
+        if object_id is None:
+            return True
+        row = EmailSuppression.objects.filter(
+            pk=parse_id(str(object_id))
+        ).first()
+        return row is not None and bool(inboxes.named_by(row))
+
+    @action(
+        description=_("Lift and test"),
+        permissions=["lift_and_test"],
+        icon="mark_email_read",
+        variant=ActionVariant.PRIMARY,
+        dialog=ActionDialog(
+            title=_("Lift this address and send it a test"),
+            description=_(
+                "Removes the address from the email provider's suppression "
+                "list and from this one, then sends it a test email. Do it "
+                "once the mailbox exists and accepts mail: if it refuses the "
+                "test, the provider suppresses it again and the warning "
+                "returns. The test counts towards your test emails for the "
+                "hour."
+            ),
+        ),
+    )
+    def lift_and_test(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        here = self._reverse("emails_emailsuppression_change", object_id)
+        row = EmailSuppression.objects.filter(
+            pk=parse_id(str(object_id))
+        ).first()
+        if row is None:
+            raise Http404
+        try:
+            inbox = lift.lift(
+                request.user,
+                row,
+                record=lambda rows: self.log_deletions(request, rows),
+            )
+        except lift.NotAnInbox:
+            messages.error(
+                request,
+                gettext(
+                    "Only an address your store's alerts go to can be lifted "
+                    "here."
+                ),
+            )
+            return hx_redirect(here)
+        except testsend.Throttled:
+            messages.error(
+                request,
+                gettext(
+                    "You have used all your test emails for this hour. "
+                    "Try again later."
+                ),
+            )
+            return hx_redirect(here)
+        except (
+            requests.RequestException,
+            resend.SuppressionNotRemoved,
+            resend.ResendNotConfigured,
+        ):
+            logger.warning(
+                "The provider did not lift a suppressed store inbox",
+                exc_info=True,
+            )
+            messages.error(
+                request,
+                gettext(
+                    "The email provider did not confirm that it removed the "
+                    "address from its suppression list, so it is still "
+                    "suppressed here too. Try again later, or contact "
+                    "support if it keeps failing."
+                ),
+            )
+            return hx_redirect(here)
+        back = self._reverse("emails_emailsuppression_changelist")
+        try:
+            lift.test(request.user, inbox)
+        except Exception:
+            logger.exception(
+                "Test of a lifted store inbox failed",
+                extra={"email_type": CHECK_KEY},
+            )
+            messages.warning(
+                request,
+                gettext(
+                    "%(address)s was lifted, but the test email could not be "
+                    "sent. The email log has the reason."
+                )
+                % {"address": row.recipient_masked},
+            )
+            return hx_redirect(back)
+        messages.success(
+            request,
+            gettext(
+                "%(address)s was lifted and a test email was sent to it. If "
+                "it refuses the test, it is suppressed again."
+            )
+            % {"address": row.recipient_masked},
+        )
+        return hx_redirect(back)
+
+    def _reverse(self, name: str, *args) -> str:
+        return reverse(f"{self.admin_site.name}:{name}", args=args)

@@ -18,13 +18,14 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext, pgettext_lazy
 from unfold.components import register_component
 
+from admin.dashboard.alert import alert, inbox_alerts
 from admin.dashboard.base import DashboardWidget
 from admin.displays import link_cell
 from admin.features import RETAIL_DOCUMENTS, store_features
 from builder.models import BuilderScheduledPublish, document_label
 from builder.services.access import PUBLISH_PERMISSION
 from core import store_settings
-from emails import setup
+from emails import inboxes, setup
 from order.accounting.credit_allocation import (
     beyond_receipt_orders,
     describe_blockers,
@@ -43,25 +44,6 @@ from order.models.refund_attempt import RefundAttempt
 from page_config.content_pages import pending_legal_reviews
 from tenant import legal_identity
 from tenant.membership import bound_tenant
-
-
-def _alert(
-    variant: str,
-    icon: str,
-    title: Any,
-    text: Any = "",
-    items: list[Any] | None = None,
-    link: tuple[str, Any] | None = None,
-) -> dict[str, Any]:
-    return {
-        "variant": variant,
-        "icon": icon,
-        "title": title,
-        "text": text,
-        "items": items or [],
-        "link": {"href": link[0], "text": link[1]} if link else None,
-    }
-
 
 # Owner-facing name of each field of the merchant's legal identity
 # (``tenant.legal_identity``), which decides what is required and when.
@@ -110,7 +92,20 @@ class StoreAlerts(DashboardWidget):
             alerts += self._deferred_receipts()
         if self.request.user.has_perm("extra_settings.change_setting"):
             alerts += self._email_setup()
+        if self.request.user.has_perm("emails.view_emailsuppression"):
+            alerts += self._suppressed_inboxes()
         return {"alerts": alerts}
+
+    def _suppressed_inboxes(self) -> list[dict[str, Any]]:
+        """The store's inboxes on the suppression list: its alerts to them
+        are skipped until someone lifts them."""
+        tenant = bound_tenant()
+        if tenant is None:
+            return []
+        return inbox_alerts(
+            inboxes.suppressed(tenant),
+            lambda pk: self.change_url("emails.EmailSuppression", pk),
+        )
 
     def _email_setup(self) -> list[dict[str, Any]]:
         """A store on its own domain whose email service connection the
@@ -120,7 +115,7 @@ class StoreAlerts(DashboardWidget):
         if tenant is None or not setup.lacks_resend_key(tenant):
             return []
         return [
-            _alert(
+            alert(
                 "danger",
                 "mail",
                 _("Your store's emails are not being sent"),
@@ -141,7 +136,7 @@ class StoreAlerts(DashboardWidget):
         if not pages:
             return []
         return [
-            _alert(
+            alert(
                 "warning",
                 "gavel",
                 _("Your legal pages need an update"),
@@ -173,7 +168,7 @@ class StoreAlerts(DashboardWidget):
         if not failed:
             return []
         return [
-            _alert(
+            alert(
                 "danger",
                 "event_busy",
                 _("A scheduled publish failed"),
@@ -215,7 +210,7 @@ class StoreAlerts(DashboardWidget):
         # A compliance gap, not an outage: calm, and always shown.
         if missing := legal_identity.missing_disclosure_fields(identity):
             alerts.append(
-                _alert(
+                alert(
                     "warning",
                     "policy",
                     _("Your business's legal details are missing"),
@@ -233,7 +228,7 @@ class StoreAlerts(DashboardWidget):
             missing := legal_identity.missing_tax_document_fields(identity)
         ):
             alerts.append(
-                _alert(
+                alert(
                     "danger",
                     "receipt_long",
                     _("Details needed to issue receipts are missing"),
@@ -256,7 +251,7 @@ class StoreAlerts(DashboardWidget):
         if not documents:
             return []
         return [
-            _alert(
+            alert(
                 "warning",
                 "currency_exchange",
                 _("A refunded credit document was reversed"),
@@ -295,7 +290,7 @@ class StoreAlerts(DashboardWidget):
         if not order_ids:
             return []
         return [
-            _alert(
+            alert(
                 "warning",
                 "receipt_long",
                 _("Refunded money beyond the receipt"),
@@ -332,7 +327,7 @@ class StoreAlerts(DashboardWidget):
         if not order_ids:
             return []
         return [
-            _alert(
+            alert(
                 "warning",
                 "receipt_long",
                 _("Receipts short of goods the customer kept"),
@@ -371,7 +366,7 @@ class StoreAlerts(DashboardWidget):
         if not orders:
             return []
         return [
-            _alert(
+            alert(
                 "danger",
                 "currency_exchange",
                 _("Gift card and points refunds left unfinished"),
@@ -402,7 +397,7 @@ class StoreAlerts(DashboardWidget):
         if not waiting:
             return []
         return [
-            _alert(
+            alert(
                 "danger",
                 "receipt_long",
                 _("Receipts waiting for a refund"),
@@ -442,7 +437,7 @@ class StoreAlerts(DashboardWidget):
             ]
         )
         return [
-            _alert(
+            alert(
                 "danger",
                 "currency_exchange",
                 _("Refunds with an unknown outcome"),
@@ -486,7 +481,7 @@ class StoreAlerts(DashboardWidget):
         )
         if MyDataRequirement.ENVIRONMENT in unmet:
             alerts.append(
-                _alert(
+                alert(
                     "danger",
                     "cloud_off",
                     _("myDATA has no valid environment"),
@@ -502,7 +497,7 @@ class StoreAlerts(DashboardWidget):
         # the ground issues nothing. Sandbox test documents need none.
         elif MyDataRequirement.FHM_EXEMPTION_GROUND in unmet:
             alerts.append(
-                _alert(
+                alert(
                     "danger",
                     "gavel",
                     _("myDATA is on, but no receipt is issued"),
@@ -520,7 +515,7 @@ class StoreAlerts(DashboardWidget):
         missing = [str(field) for field in CREDENTIALS if field in unmet]
         if missing:
             alerts.append(
-                _alert(
+                alert(
                     "danger",
                     "cloud_off",
                     _("myDATA is enabled but its credentials are missing"),
@@ -535,7 +530,7 @@ class StoreAlerts(DashboardWidget):
         waiting = Invoice.objects.transmission_failed().count()
         if waiting:
             alerts.append(
-                _alert(
+                alert(
                     "warning",
                     "cloud_sync",
                     _("Parcels that left while myDATA was unreachable"),
@@ -563,7 +558,7 @@ class StoreAlerts(DashboardWidget):
         held = Invoice.objects.cancel_overdue().count()
         if held:
             alerts.append(
-                _alert(
+                alert(
                     "warning",
                     "cancel_schedule_send",
                     _("Receipts of canceled orders not canceled in myDATA"),
@@ -590,7 +585,7 @@ class StoreAlerts(DashboardWidget):
         uses_a_carrier = store_features(self.request).uses_a_carrier_app()
         if uses_a_carrier and loading_address() is None:
             alerts.append(
-                _alert(
+                alert(
                     "warning",
                     "local_shipping",
                     _("Set the dispatch point for courier receipts"),
@@ -613,7 +608,7 @@ class StoreAlerts(DashboardWidget):
             )
         if not missing and config.environment == "dev":
             alerts.append(
-                _alert(
+                alert(
                     "info",
                     "science",
                     _("myDATA is using the AADE sandbox"),

@@ -1,0 +1,10 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{% trans "Your store's alerts reach this address" %} - {{ SITE_NAME }}{% endblock %}
+
+{% block email_content %}
+<h1>{% trans "Your store's alerts reach this address" %}</h1>
+<p>{% blocktrans %}This address ({{ settings }}) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts.{% endblocktrans %}</p>
+<p>{% trans "If you are reading this, the alerts reach this address again. If the address refuses this email too, it is suppressed again and the warning returns in the admin." %}</p>
+{% endblock %}

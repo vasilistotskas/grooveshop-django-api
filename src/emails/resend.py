@@ -1,4 +1,5 @@
-"""The Resend HTTP transport: ``POST https://api.resend.com/emails``.
+"""The Resend HTTP API: ``POST https://api.resend.com/emails`` sends,
+``DELETE https://api.resend.com/suppressions/{email}`` lifts a suppression.
 
 One request per message, authenticated by the key of the team that owns the
 sending domain: a store that sends from its own verified domain uses the key
@@ -18,6 +19,7 @@ import re
 import uuid
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import quote
 
 import requests
 from django.conf import settings
@@ -27,6 +29,9 @@ from emails import sender
 from tenant.credentials import tenant_resend_api_key
 
 API_URL = "https://api.resend.com/emails"
+#: ``/suppressions/{id or email}``: the team's suppression list
+#: (https://resend.com/docs/api-reference/suppressions/remove-suppression).
+SUPPRESSIONS_URL = "https://api.resend.com/suppressions"
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 #: The two hidden tags every message carries, which is how a provider event
 #: finds its log row. They are tags, never headers: a header is visible.
@@ -40,6 +45,11 @@ _ERROR_NAME = re.compile(r"[a-z_]{1,64}")
 class ResendNotConfigured(ImproperlyConfigured):
     """No key for the team that must carry this message. Permanent: not a
     class a task retries."""
+
+
+class SuppressionNotRemoved(Exception):
+    """Resend answered a removal without saying it deleted the suppression:
+    nothing proves the address left its list."""
 
 
 def api_key() -> str:
@@ -81,6 +91,32 @@ def send(payload: Mapping[str, Any], *, message_ref: uuid.UUID) -> str:
     if not response.ok:
         raise requests.HTTPError(_failure_text(response), response=response)
     return response.json()["id"]
+
+
+def remove_suppression(address: str) -> None:
+    """Take *address* off the suppression list of the team that sends this
+    store's mail (the same key as :func:`send`).
+
+    Returns only when Resend confirms the removal (``"deleted": true``);
+    anything else raises, so a caller deletes its own record only after the
+    provider has let the address go. A non-2xx (an address Resend does not
+    hold answers 404 ``not_found``) is a ``requests.HTTPError`` worded like a
+    send's failure; a 2xx without the confirmation is
+    :class:`SuppressionNotRemoved`. The address is never in an exception.
+    """
+    response = requests.delete(
+        f"{SUPPRESSIONS_URL}/{quote(address, safe='@')}",
+        headers={"Authorization": f"Bearer {api_key()}"},
+        timeout=settings.EMAIL_SEND_TIMEOUT,
+    )
+    if not response.ok:
+        raise requests.HTTPError(_failure_text(response), response=response)
+    try:
+        confirmed = response.json().get("deleted") is True
+    except ValueError, AttributeError:
+        confirmed = False
+    if not confirmed:
+        raise SuppressionNotRemoved(f"Resend answered {response.status_code}")
 
 
 def _failure_text(response: requests.Response) -> str:

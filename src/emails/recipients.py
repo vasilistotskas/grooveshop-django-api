@@ -17,6 +17,10 @@ from django.conf import settings
 from core.utils.i18n import get_order_language, store_language
 from tenant.membership import bound_tenant
 
+#: The ``Tenant`` fields that name the store's own inboxes, in the order its
+#: staff mail goes to them: the address the store's alerts reach.
+STORE_INBOX_FIELDS = ("contact_email", "owner_email")
+
 
 @dataclass(frozen=True, slots=True)
 class Recipient:
@@ -46,7 +50,7 @@ def store_operator_addresses() -> list[str]:
     return list(
         dict.fromkeys(
             address
-            for field in ("contact_email", "owner_email")
+            for field in STORE_INBOX_FIELDS
             if (address := getattr(tenant, field, ""))
         )
     )

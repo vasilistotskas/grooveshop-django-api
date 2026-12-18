@@ -3,20 +3,27 @@
 The main suite has one physical schema, so the isolation of the webhook is
 proved here, with real schemas: a store's endpoint cannot write into another
 store, the platform's endpoint routes by the signed ``schema`` tag, and an
-event whose tag names a store that does not exist is dropped.
+event whose tag names a store that does not exist is dropped. A
+``suppression.removed`` carries no tag: it clears the address in every schema
+the team that removed it sends for, and nowhere else.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
+from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from emails import events
+from emails import events, optout
 from emails.models import EmailEvent, EmailLog, EmailSuppression
 from emails.status import Status
+from tenant.models import Tenant
 
 PUBLIC = get_public_schema_name()
 EMAIL_ID = "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794"
+ADDRESS = "orders@store.test"
 
 
 @pytest.fixture(autouse=True)
@@ -156,3 +163,79 @@ def test_the_same_svix_id_in_two_stores_is_two_events(mt_tenant, mt_tenant_b):
 
     assert _status(mt_tenant.schema_name, first) == Status.DELIVERED
     assert _status(mt_tenant_b.schema_name, second) == Status.DELIVERED
+
+
+def _suppressed(schema: str, address_hash: str) -> None:
+    with schema_context(schema):
+        EmailSuppression.objects.create(
+            address_hash=address_hash,
+            recipient_masked="o***@s***.test",
+            reason=EmailSuppression.Reason.PROVIDER,
+            scope=EmailSuppression.Scope.ALL,
+        )
+
+
+def _still_suppressed(schema: str, address_hash: str) -> bool:
+    with schema_context(schema):
+        return EmailSuppression.objects.filter(
+            address_hash=address_hash
+        ).exists()
+
+
+def _removed(address: str) -> dict:
+    return {
+        "type": "suppression.removed",
+        "created_at": (timezone.now() + timedelta(seconds=1)).isoformat(),
+        "data": {
+            "id": "e169aa45-1ecf-4183-9955-b1499d5701d3",
+            "email": address,
+            "origin": "bounce",
+            "source_id": None,
+            "created_at": "2026-11-15T08:12:45.120Z",
+        },
+    }
+
+
+@pytest.fixture
+def b_on_its_own_team(mt_tenant_b):
+    """Store B sends from its own verified domain, so its Resend team, and
+    that team's suppression list, are its own."""
+    Tenant.objects.filter(pk=mt_tenant_b.pk).update(
+        from_email="orders@brand-b.test", from_email_verified=True
+    )
+    yield
+    Tenant.objects.filter(pk=mt_tenant_b.pk).update(
+        from_email="", from_email_verified=False
+    )
+
+
+@pytest.mark.django_db
+def test_a_removal_on_the_platform_team_clears_every_schema_it_sends_for(
+    mt_tenant, mt_tenant_b, b_on_its_own_team
+):
+    key = optout.address_hash(ADDRESS)
+    for schema in (PUBLIC, mt_tenant.schema_name, mt_tenant_b.schema_name):
+        _suppressed(schema, key)
+
+    with schema_context(PUBLIC):
+        assert events.route("m1", _removed(ADDRESS)) is True
+
+    assert not _still_suppressed(PUBLIC, key)
+    assert not _still_suppressed(mt_tenant.schema_name, key)
+    assert _still_suppressed(mt_tenant_b.schema_name, key)
+
+
+@pytest.mark.django_db
+def test_a_removal_on_a_stores_own_team_clears_that_store_only(
+    mt_tenant, mt_tenant_b
+):
+    key = optout.address_hash(ADDRESS)
+    for schema in (PUBLIC, mt_tenant.schema_name, mt_tenant_b.schema_name):
+        _suppressed(schema, key)
+
+    with schema_context(mt_tenant_b.schema_name):
+        assert events.route("m1", _removed(ADDRESS)) is True
+
+    assert _still_suppressed(PUBLIC, key)
+    assert _still_suppressed(mt_tenant.schema_name, key)
+    assert not _still_suppressed(mt_tenant_b.schema_name, key)

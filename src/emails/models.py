@@ -300,6 +300,16 @@ class EmailSuppression(TimeStampMixinModel):
         ),
     )
     created_by_staff = StaffActor()
+    owner_notified_at = models.DateTimeField(
+        _("Owner told at"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the store's owner was last emailed that this address, one "
+            "the store's alerts go to, is suppressed. Empty for any other "
+            "address."
+        ),
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("Email suppression")

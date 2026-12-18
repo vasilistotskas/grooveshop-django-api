@@ -39,6 +39,14 @@ msgid "%(active)d/%(total)d active"
 msgstr "%(active)d/%(total)d ενεργά"
 
 #, python-format
+msgid "%(address)s was lifted and a test email was sent to it. If it refuses the test, it is suppressed again."
+msgstr "Ο αποκλεισμός του %(address)s άρθηκε και στάλθηκε δοκιμαστικό email σε αυτό. Αν απορρίψει τη δοκιμή, αποκλείεται ξανά."
+
+#, python-format
+msgid "%(address)s was lifted, but the test email could not be sent. The email log has the reason."
+msgstr "Ο αποκλεισμός του %(address)s άρθηκε, αλλά το δοκιμαστικό email δεν στάλθηκε. Ο λόγος αναγράφεται στο αρχείο email."
+
+#, python-format
 msgid "%(ago)s ago"
 msgstr "πριν από %(ago)s"
 
@@ -1794,6 +1802,12 @@ msgstr "Συμβάν παραγγελίας πράκτορα AI"
 msgid "Agent order events"
 msgstr "Συμβάντα παραγγελιών πρακτόρων AI"
 
+msgid "Alert address check"
+msgstr "Έλεγχος διεύθυνσης ειδοποιήσεων"
+
+msgid "Alerts not sent since then"
+msgstr "Ειδοποιήσεις που δεν στάλθηκαν από τότε"
+
 msgid "Alerts when something needs a person"
 msgstr "Ειδοποιήσεις όταν κάτι χρειάζεται άνθρωπο"
 
@@ -3418,6 +3432,9 @@ msgstr "Έλεγχος μαζικής κατάστασης επισήμανση�
 
 msgid "Check each voucher with ACS (wrong address, parcel waiting at a station, or a voucher that was never handed over). A “Pending creation” row means the voucher mint failed — fix the order's address/destination and use the admin action “Issue ACS voucher now”. If a voucher is dead, use “Retire selected shipments” to stop polling it."
 msgstr "Ελέγξτε κάθε voucher με την ACS (λάθος διεύθυνση, δέμα που περιμένει σε κατάστημα, ή voucher που δεν παραδόθηκε ποτέ). Μια γραμμή «Εκκρεμής δημιουργία» σημαίνει ότι η έκδοση του voucher απέτυχε — διορθώστε τη διεύθυνση/προορισμό της παραγγελίας και χρησιμοποιήστε την ενέργεια διαχείρισης «Έκδοση ACS voucher τώρα». Αν ένα voucher είναι νεκρό, χρησιμοποιήστε «Απόσυρση επιλεγμένων αποστολών» για να σταματήσετε την παρακολούθησή του."
+
+msgid "Check that the mailbox exists and accepts mail, or change the address in the store profile. Then open the suppression list in the admin and use Lift and test: it removes the address from the provider's list and sends it a test."
+msgstr "Ελέγξτε ότι το γραμματοκιβώτιο υπάρχει και δέχεται email ή αλλάξτε τη διεύθυνση στο προφίλ του καταστήματος. Μετά ανοίξτε τη λίστα αποκλεισμών στο admin και πατήστε Άρση και δοκιμή: αφαιρεί τη διεύθυνση από τη λίστα του παρόχου και της στέλνει μια δοκιμή."
 
 msgid "Check the ACS voucher of an order"
 msgstr "Ελέγξτε το voucher ACS μιας παραγγελίας"
@@ -8002,6 +8019,9 @@ msgstr "Αν δεν ήσασταν εσείς, αγνοήστε αυτό το em
 msgid "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 msgstr "Αν πληρωθήκατε για ένα δέμα εκτός ACS, ανοίξτε την αποστολή στο διαχειριστικό και χρησιμοποιήστε το «Καταγραφή αντικαταβολής που εισπράχθηκε εκτός ACS» για να φύγει από αυτή την ειδοποίηση."
 
+msgid "If you are reading this, the alerts reach this address again. If the address refuses this email too, it is suppressed again and the warning returns in the admin."
+msgstr "Αν διαβάζετε αυτό το μήνυμα, οι ειδοποιήσεις φτάνουν ξανά σε αυτή τη διεύθυνση. Αν η διεύθυνση απορρίψει και αυτό το email, αποκλείεται ξανά και η προειδοποίηση επιστρέφει στο admin."
+
 msgid "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 msgstr "Εάν δεν ζητήσατε αυτή την ακύρωση ή έχετε οποιεσδήποτε ερωτήσεις, παρακαλούμε επικοινωνήστε άμεσα με την εξυπηρέτηση πελατών μας."
 
@@ -8660,6 +8680,12 @@ msgstr "Επίπεδο %(level)s"
 
 msgid "Lifecycle state of the document's AADE myDATA submission. NOT_SENT is the resting state before it is submitted."
 msgstr "Κατάσταση της υποβολής του παραστατικού στο myDATA της ΑΑΔΕ. Το NOT_SENT είναι η κατάσταση πριν από την υποβολή."
+
+msgid "Lift and test"
+msgstr "Άρση και δοκιμή"
+
+msgid "Lift this address and send it a test"
+msgstr "Άρση του αποκλεισμού και αποστολή δοκιμής"
 
 msgid "Like or unlike a blog post. Toggles the like status."
 msgstr "Επισήμανση ή αναίρεση επισήμανσης άρθρου. Εναλλάσσει την κατάσταση επισήμανσης."
@@ -10320,6 +10346,9 @@ msgstr "Μόνο μια αποστολή της οποίας το αίτημα v
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Επιστροφή χρημάτων γίνεται μόνο για δήλωση υπαναχώρησης που έχει γίνει αποδεκτή· αυτή είναι: %(status)s."
 
+msgid "Only an address your store's alerts go to can be lifted here."
+msgstr "Εδώ μπορεί να αρθεί ο αποκλεισμός μόνο μιας διεύθυνσης όπου πηγαίνουν οι ειδοποιήσεις του καταστήματός σας."
+
 msgid "Only for goods that are fit to sell again. Recorded on the stock log with your name."
 msgstr "Μόνο για προϊόντα που μπορούν να πουληθούν ξανά. Καταγράφεται στο ιστορικό αποθέματος με το όνομά σας."
 
@@ -10376,6 +10405,9 @@ msgstr "Αδιαφανής δείκτης (στρατηγική σελιδοπο
 
 msgid "Open full stock history chart"
 msgstr "Άνοιγμα πλήρους ιστορικού αποθέματος →"
+
+msgid "Open it in the admin"
+msgstr "Ανοίξτε το στο admin"
 
 msgid "Open the credit documents"
 msgstr "Άνοιγμα των πιστωτικών στοιχείων"
@@ -10981,6 +11013,9 @@ msgstr "Ιδιοκτήτης"
 
 msgid "Owner Email"
 msgstr "Email Ιδιοκτήτη"
+
+msgid "Owner told at"
+msgstr "Ο ιδιοκτήτης ενημερώθηκε στις"
 
 msgid "PAYMENT CONFIRMED"
 msgstr "Η ΠΛΗΡΩΜΗ ΕΠΙΒΕΒΑΙΩΘΗΚΕ"
@@ -12977,6 +13012,9 @@ msgstr "Να αφαιρεθεί η διατύπωση του καταστήμα�
 msgid "Removed"
 msgstr "Αφαιρέθηκε"
 
+msgid "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
+msgstr "Αφαιρεί τη διεύθυνση από τη λίστα αποκλεισμών του παρόχου email και από αυτήν εδώ και μετά της στέλνει ένα δοκιμαστικό email. Κάντε το όταν το γραμματοκιβώτιο υπάρχει και δέχεται email: αν απορρίψει τη δοκιμή, ο πάροχος την αποκλείει ξανά και η προειδοποίηση επιστρέφει. Η δοκιμή μετρά στις δοκιμαστικές αποστολές σας της ώρας."
+
 msgid "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
 msgstr "Η αφαίρεση μιας διεύθυνσης από εδώ επιτρέπει στο κατάστημα να της γράφει ξανά. Το Resend κρατά τη δική του λίστα αποκλεισμών για ολόκληρη την ομάδα και τίποτα εδώ δεν την αλλάζει: αν η διεύθυνση υπάρχει σε αυτήν, αφαιρέστε την και από τον πίνακα του Resend (Emails, Suppressions), αλλιώς τα email προς αυτήν θα συνεχίσουν να απορρίπτονται."
 
@@ -14778,6 +14816,9 @@ msgstr "Ρόλοι καταστήματος"
 msgid "Store search"
 msgstr "Αναζήτηση καταστήματος"
 
+msgid "Store setting"
+msgstr "Ρύθμιση καταστήματος"
+
 msgid "Store staff"
 msgstr "Προσωπικό καταστήματος"
 
@@ -15035,6 +15076,9 @@ msgstr "Υποστηρίζει σημείο παραλαβής"
 msgid "Suppressed by the provider"
 msgstr "Αποκλείστηκε από τον πάροχο"
 
+msgid "Suppressed since"
+msgstr "Αποκλεισμένη από"
+
 msgid "Suppression list"
 msgstr "Λίστα αποκλεισμών"
 
@@ -15219,6 +15263,9 @@ msgstr "Ενημερώνει τους διαχειριστές της πλατφ
 
 msgid "Tells the platform's operators that the scheduled database backup failed."
 msgstr "Ενημερώνει τους διαχειριστές της πλατφόρμας ότι το προγραμματισμένο αντίγραφο ασφαλείας της βάσης δεδομένων απέτυχε."
+
+msgid "Tells the store's owners, at their own account addresses, that an address the store's alerts go to is on the suppression list and that those alerts are not being sent."
+msgstr "Ενημερώνει τους ιδιοκτήτες του καταστήματος, στις διευθύνσεις των λογαριασμών τους, ότι μια διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματος είναι στη λίστα αποκλεισμών και ότι αυτές οι ειδοποιήσεις δεν στέλνονται."
 
 msgid "Tells the store's staff that ACS paid COD money that could not be tied to an order."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι το ACS απέδωσε χρήματα αντικαταβολής που δεν μπόρεσαν να συνδεθούν με παραγγελία."
@@ -15698,6 +15745,17 @@ msgstr "Το έγγραφο είναι μεγαλύτερο από %(limit)s KB.
 
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "Η αναθεώρηση του πρόχειρου που περιέχει η τρέχουσα δημοσίευση, κενή όταν δεν είναι γνωστή (μετά από επαναφορά, πριν από την πρώτη δημοσίευση). Ένα πρόχειρο με άλλη αναθεώρηση έχει αλλαγές που δεν έχουν δημοσιευτεί."
+
+msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
+msgstr "Ο πάροχος email δεν επιβεβαίωσε ότι αφαίρεσε τη διεύθυνση από τη λίστα αποκλεισμών του, οπότε παραμένει αποκλεισμένη και εδώ. Δοκιμάστε ξανά αργότερα ή επικοινωνήστε με την υποστήριξη αν συνεχίζει να αποτυγχάνει."
+
+#, python-format
+msgid "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. Check that the mailbox accepts mail, then lift it and send it a test."
+msgstr "Ο πάροχος email απορρίπτει αυτή τη διεύθυνση (%(settings)s), οπότε οι ειδοποιήσεις για την ομάδα σας προς αυτήν παραλείπονται: %(skipped)s από %(since)s. Ελέγξτε ότι το γραμματοκιβώτιο δέχεται email και μετά άρετε τον αποκλεισμό και στείλτε της μια δοκιμή."
+
+#, python-format
+msgid "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
+msgstr "Ο πάροχος email αρνείται να παραδώσει στο %(address)s, οπότε το κατάστημά σας σταμάτησε να στέλνει σε αυτό. Οι ειδοποιήσεις νέων παραγγελιών και οι άλλες ειδοποιήσεις για την ομάδα σας προς αυτή τη διεύθυνση δεν στέλνονται."
 
 msgid "The email the order was placed with."
 msgstr "Το email με το οποίο έγινε η παραγγελία."
@@ -16356,6 +16414,9 @@ msgstr "Το ΔΙΚΟ του καταστήματος μυστικό κλειδ�
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "Το δοκιμαστικό email δεν στάλθηκε. Ο λόγος αναγράφεται στο αρχείο email."
 
+msgid "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
+msgstr "Η δοκιμή που στέλνεται σε μια διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματος, μόλις ένα μέλος της ομάδας άρει τον αποκλεισμό της."
+
 msgid "The text is not valid. Check the braces { }, the | separators and the @ references."
 msgstr "Το κείμενο δεν είναι έγκυρο. Ελέγξτε τις αγκύλες { }, τους διαχωριστές | και τις αναφορές @."
 
@@ -16542,6 +16603,10 @@ msgstr "Αυτήν την εβδομάδα"
 
 msgid "This action is temporarily unavailable. Try again shortly."
 msgstr "Η ενέργεια δεν είναι προσωρινά διαθέσιμη. Δοκιμάστε ξανά σε λίγο."
+
+#, python-format
+msgid "This address (%(settings)s) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts."
+msgstr "Αυτή η διεύθυνση (%(settings)s) ήταν στη λίστα αποκλεισμών, οπότε το κατάστημά σας σταμάτησε να της στέλνει τις ειδοποιήσεις του. Ένα μέλος της ομάδας σας ήρε τον αποκλεισμό και αυτή η δοκιμή στάλθηκε από τον ίδιο δρόμο με τις ειδοποιήσεις σας."
 
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "Αυτή η διεύθυνση έχει απεγγραφεί από αυτά τα email, επομένως η ειδοποίηση δεν μπορεί να παραδοθεί."
@@ -18391,6 +18456,9 @@ msgstr "Πότε διαγράφηκαν οριστικά οι διατηρημέ
 msgid "When the schema and non-retained data were erased."
 msgstr "Πότε διαγράφηκαν το schema και τα δεδομένα που δεν διατηρήθηκαν."
 
+msgid "When the store's owner was last emailed that this address, one the store's alerts go to, is suppressed. Empty for any other address."
+msgstr "Πότε στάλθηκε τελευταία φορά email στον ιδιοκτήτη του καταστήματος ότι αυτή η διεύθυνση, όπου πηγαίνουν οι ειδοποιήσεις του καταστήματος, είναι αποκλεισμένη. Κενό για κάθε άλλη διεύθυνση."
+
 msgid "When the subscriber submitted the consent."
 msgstr "Πότε υπέβαλε ο συνδρομητής τη συγκατάθεση."
 
@@ -18877,6 +18945,9 @@ msgstr "Ο λογαριασμός σας δεν ανήκει στην ομάδα
 msgid "Your account is still active and all your data is exactly where you left it. We've been keeping everything safe and ready for your return!"
 msgstr "Ο λογαριασμός σας παραμένει ενεργός και όλα τα δεδομένα σας βρίσκονται ακριβώς εκεί που τα αφήσατε. Τα κρατάμε ασφαλή και έτοιμα για την επιστροφή σας!"
 
+msgid "Your alerts are not reaching an address"
+msgstr "Οι ειδοποιήσεις σας δεν φτάνουν σε μια διεύθυνση"
+
 msgid "Your business account has been approved"
 msgstr "Ο εταιρικός σας λογαριασμός εγκρίθηκε"
 
@@ -19078,6 +19149,19 @@ msgstr "Το κατάστημά σας έχει ανασταλεί"
 msgid "Your store has been suspended: its term ended on %(date)s and no renewal was recorded within the %(grace)s-day grace period. The storefront is offline and no orders can be placed."
 msgstr "Το κατάστημά σας έχει ανασταλεί: η περίοδός του έληξε στις %(date)s και δεν καταχωρήθηκε ανανέωση εντός της περιόδου χάριτος των %(grace)s ημερών. Το storefront είναι εκτός λειτουργίας και δεν μπορούν να γίνουν παραγγελίες."
 
+msgid "Your store's alerts"
+msgstr "Ειδοποιήσεις του καταστήματός σας"
+
+#, python-format
+msgid "Your store's alerts are not reaching %(address)s"
+msgstr "Οι ειδοποιήσεις του καταστήματός σας δεν φτάνουν στο %(address)s"
+
+msgid "Your store's alerts are not reaching an address"
+msgstr "Οι ειδοποιήσεις του καταστήματός σας δεν φτάνουν σε μια διεύθυνση"
+
+msgid "Your store's alerts reach this address"
+msgstr "Οι ειδοποιήσεις του καταστήματός σας φτάνουν σε αυτή τη διεύθυνση"
+
 msgid "Your store's emails are not being sent"
 msgstr "Τα email του καταστήματός σας δεν στέλνονται"
 
@@ -19215,6 +19299,14 @@ msgstr "[{site}] Η δωροκάρτα σας λήγει σύντομα"
 #, python-brace-format
 msgid "[{site}] Your gift card purchase"
 msgstr "[{site}] Η αγορά της δωροκάρτας σας"
+
+#, python-brace-format
+msgid "[{site}] Your store's alerts are not reaching {address}"
+msgstr "[{site}] Οι ειδοποιήσεις του καταστήματός σας δεν φτάνουν στο {address}"
+
+#, python-brace-format
+msgid "[{site}] Your store's alerts reach {address}"
+msgstr "[{site}] Οι ειδοποιήσεις του καταστήματός σας φτάνουν στο {address}"
 
 #, python-brace-format
 msgid "[{site}] {carrier}: shipment creation failed for order {order_id}"

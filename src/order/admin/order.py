@@ -4,9 +4,6 @@ mixins that hold its displays and actions (``order_displays``,
 all on ``order_helpers``)."""
 
 from django.contrib import admin
-from django.contrib.admin.utils import unquote
-from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import FileResponse, Http404
 from django.urls import path
@@ -51,6 +48,7 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
+from shipping.admin_locks import OrderRowLockedAdmin
 from shipping.interfaces import registered_providers, shipment_relations
 from shipping.services import ShippingService
 
@@ -84,6 +82,7 @@ class OrderAdmin(
     OrderStatusActionsMixin,
     OrderPaymentActionsMixin,
     OrderFiscalActionsMixin,
+    OrderRowLockedAdmin,
     BaseModelAdmin,
 ):
     form = OrderChangeForm
@@ -497,33 +496,6 @@ class OrderAdmin(
                 *shipment_relations(),
             )
         )
-
-    def changeform_view(
-        self, request, object_id=None, form_url="", extra_context=None
-    ):
-        """A save holds the order's row lock from before the order is read
-        until the commit, as the API's ``PUT``/``PATCH`` does
-        (``LockObjectForUpdateMixin``). The edit rules (``Order.clean()``,
-        ``order.edit_rules``) read the courier's voucher, which the carrier
-        paths write under the same lock (``shipping.locks``): without it a
-        voucher saved after the form was judged and before it was written
-        would carry the old address."""
-        if request.method != "POST" or object_id is None:
-            return super().changeform_view(
-                request, object_id, form_url, extra_context
-            )
-        with transaction.atomic():
-            try:
-                list(
-                    Order._base_manager.select_for_update(no_key=True)
-                    .filter(pk=unquote(object_id))
-                    .values_list("pk", flat=True)
-                )
-            except ValueError, TypeError, ValidationError:
-                pass  # a malformed key: ``get_object`` answers "not found"
-            return super().changeform_view(
-                request, object_id, form_url, extra_context
-            )
 
     # The facts an operator opens an order for, above the tabs.
     change_form_before_template = "admin/order/order_summary.html"

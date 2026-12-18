@@ -16,8 +16,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django import forms
+from django.contrib import admin
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
+from django.db.models import Model
 from django.test import RequestFactory
 from djmoney.money import Money
 
@@ -32,6 +34,7 @@ from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from pay_way.models import PayWay
 from product.factories import ProductFactory
+from tests.utils.admin_forms import form_data
 from tests.utils.checkout import priced
 from tests.utils.legal import checkout_acceptance
 from tests.utils.shipping import enable_rate
@@ -143,29 +146,37 @@ def carrier_terminal_order(**kwargs):
     return OrderFactory(**kwargs)
 
 
-def admin_change_form(order: Order, **changes) -> forms.ModelForm:
-    """The admin's change form for ``order``, posted with what it shows
-    and ``changes``: what a staff member's save sends."""
+def registered_admin(model: type[Model]) -> admin.ModelAdmin:
+    """The admin the project registers for ``model``."""
+    return admin.site._registry[model]
+
+
+def _request():
     request = RequestFactory().post("/")
     request.user = get_user_model()(id=1, username="staff", is_superuser=True)
-    form_class = OrderAdmin(Order, AdminSite()).get_form(request, order)
-    shown = form_class(instance=order)
-    data: dict[str, object] = {}
-    for field in shown:
-        value = field.value()
-        widget = field.field.widget
-        if isinstance(widget, forms.MultiWidget):
-            parts = (
-                value
-                if isinstance(value, (list, tuple))
-                else widget.decompress(value)
-            )
-            for suffix, part in zip(widget.widgets_names, parts, strict=True):
-                if part is not None:
-                    data[f"{field.html_name}{suffix}"] = part
-        elif value is not None:
-            # A phone is posted in international form, as the widget shows
-            # one of another country.
-            data[field.html_name] = getattr(value, "as_e164", value)
+    return request
+
+
+def posted_form(
+    form_class: type[forms.ModelForm], instance: Model, **changes
+) -> forms.ModelForm:
+    """``form_class`` posted with what it shows for ``instance`` and
+    ``changes``: what a staff member's save sends."""
+    data = form_data(form_class(instance=instance))
     data.update(changes)
-    return form_class(data=data, instance=order)
+    return form_class(data=data, instance=instance)
+
+
+def admin_change_form(order: Order, **changes) -> forms.ModelForm:
+    """The admin's change form for ``order``, posted with what it shows
+    and ``changes``."""
+    form_class = OrderAdmin(Order, AdminSite()).get_form(_request(), order)
+    return posted_form(form_class, order, **changes)
+
+
+def shipment_change_form(shipment: Model, **changes) -> forms.ModelForm:
+    """The change form of the carrier shipment's own admin page, posted
+    with what it shows and ``changes``."""
+    shipment_admin = registered_admin(type(shipment))
+    form_class = shipment_admin.get_form(_request(), shipment)
+    return posted_form(form_class, shipment, **changes)

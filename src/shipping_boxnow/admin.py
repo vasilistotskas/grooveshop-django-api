@@ -19,6 +19,7 @@ from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.mixins import IsSuperuserOnlyModelAdmin
 from admin.responses import hx_redirect
 from order.models.order import Order
+from shipping.admin_locks import OrderRowLockedAdmin
 from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.locks import writing_lockers
@@ -198,7 +199,9 @@ class BoxNowParcelStateBadgeFilter(DropdownFilter):
 
 
 @admin.register(BoxNowShipment)
-class BoxNowShipmentAdmin(BaseModelAdmin):
+class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
+    order_field = "order"
+
     # Actions that only read: a GET may run them.
     read_actions = frozenset({"download_voucher_action"})
 

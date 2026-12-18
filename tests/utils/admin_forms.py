@@ -1,0 +1,44 @@
+"""What an admin form shows, posted back: a save as a staff member sends it."""
+
+from __future__ import annotations
+
+from django import forms
+from django.http.response import HttpResponseBase
+from django.test import Client
+
+
+def form_data(form: forms.BaseForm) -> dict[str, object]:
+    """The values *form* shows, under the names a browser posts them."""
+    data: dict[str, object] = {}
+    for field in form:
+        value = field.value()
+        widget = field.field.widget
+        if isinstance(widget, forms.MultiWidget):
+            parts = (
+                value
+                if isinstance(value, (list, tuple))
+                else widget.decompress(value)
+            )
+            for suffix, part in zip(widget.widgets_names, parts, strict=True):
+                if part is not None:
+                    data[f"{field.html_name}{suffix}"] = part
+        elif value is not None:
+            # A phone is posted in international form, as the widget shows
+            # one of another country.
+            data[field.html_name] = getattr(value, "as_e164", value)
+    return data
+
+
+def submit_change_page(client: Client, url: str, **changes) -> HttpResponseBase:
+    """Open the change page at *url* and save it with *changes*: the main
+    form, every inline's forms and their management forms, as shown."""
+    page = client.get(url)
+    assert page.status_code == 200, page.status_code
+    data = form_data(page.context["adminform"].form)
+    for inline in page.context["inline_admin_formsets"]:
+        formset = inline.formset
+        data.update(form_data(formset.management_form))
+        for form in formset.forms:
+            data.update(form_data(form))
+    data.update(changes)
+    return client.post(url, data)

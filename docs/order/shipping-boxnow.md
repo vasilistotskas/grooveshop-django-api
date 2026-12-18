@@ -246,6 +246,16 @@ and says which file holds each § number used here.
     the settle (claim and stamp cleared) are one locked step
     (`_settle_unless_canceled`), so no cancel lands between them: one
     canceled while BoxNow answered goes to the canceled-order branch.
+  - **A creation ended without knowing whether BoxNow holds a parcel keeps the
+    order's delivery locked.** A take-over refused (`not_taken_over`), a
+    lookup BoxNow refuses, and a parcel minted after a cancel whose remote
+    cancel failed clear their claim and uncertain stamp but stamp
+    `metadata["staff_check_at"]` (`BoxNowMintClaims`), which
+    `has_live_voucher` honours even on a canceled shipment (§3.3 of
+    `creation-address.md`). Staff release it with the shipment's **Release
+    the delivery lock** action once they have checked BoxNow, or by "Create
+    BoxNow parcel now" (clears it before the mint); persisting a parcel
+    clears it too.
   The creation task names a canceled order's outcome as a cancel: status
   `order_canceled` (or `shipment_canceled`) instead of "created", and a
   refused cancel (`BoxNowCancelRefusedError`) is reported as the cancel it

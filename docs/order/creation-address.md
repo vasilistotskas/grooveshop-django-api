@@ -188,34 +188,78 @@ address it cannot place (prod order #316: street "1", street number
     (ACS keeps the number of a canceled voucher on its row, which is why this
     is not `holds_the_parcel`), or a request that may have reached ACS: a
     mint claim is out (`metadata.mint_started_at`) or its outcome is unknown
-    (`voucher_request_unknown_at`). A request the voucher hold keeps back
-    (`voucher_request_held_at`) was never sent and locks nothing. BOX NOW: a
-    parcel that is not canceled, or a creation in flight or uncertain
-    (`mint_started_at`, `creation_uncertain_at`, both cleared once the
-    outcome is known). Cancelling the voucher releases the lock; a shipment
-    row checkout wrote before any voucher exists, an order with no carrier
-    shipment and the merchant's own flat-rate delivery are not locked. A
-    change is a value that differs from the stored one: sending the stored
-    value back changes nothing. Everything else on the order (name, phone,
-    notes) stays editable.
+    (`voucher_request_unknown_at`). **A local cancel does not release a
+    request still outstanding**: a canceled shipment with a claim or an
+    unknown outcome stays locked, because ACS may still hold a voucher the
+    row does not know; the staff actions that settle the request (adopt the
+    voucher, request again, close) clear the marker and so release it. A
+    request the voucher hold keeps back (`voucher_request_held_at`) was never
+    sent and locks nothing. BOX NOW: a parcel that is not canceled, or a
+    creation in flight or uncertain (`mint_started_at`,
+    `creation_uncertain_at`, both cleared once the outcome is known), or a
+    **staff check** (`staff_check_at`, see below), which holds the lock even
+    on a canceled shipment. Cancelling the voucher releases the lock; a
+    shipment row checkout wrote before any voucher exists, an order with no
+    carrier shipment and the merchant's own flat-rate delivery are not
+    locked. A change is a value that differs from the stored one: sending
+    the stored value back changes nothing. Everything else on the order
+    (name, phone, notes) stays editable.
+  - **BOX NOW staff check.** Some paths end a creation without knowing
+    whether BOX NOW holds a parcel: the settling sweep that finds parcels it
+    cannot take over (`not_taken_over`) or whose lookup BOX NOW refuses with a
+    non-retryable answer, and a parcel minted after the order was canceled
+    whose remote cancel failed. They stamp `metadata.staff_check_at`
+    (`BoxNowMintClaims`, `shipping_boxnow.services.claims`) instead of
+    clearing the markers into silence, and the lock stays. Staff release it
+    in the admin with the shipment's **Release the delivery lock** action
+    (after checking BOX NOW's portal), or by **Create BoxNow parcel now**,
+    which clears the stamp before it mints; a parcel that is then persisted
+    clears it too. Not covered: a worker that dies between persisting a
+    parcel minted after a cancel and its cancel call leaves nothing to stamp;
+    that parcel is the one the existing orphan reports list.
   - **One row lock for the check and the write.** The carrier paths write a
     voucher (and stamp a claim) under the order row's lock
     (`shipping.locks`). The API's `PUT`/`PATCH` holds it from before the
-    order is read (`LockObjectForUpdateMixin`), and so does the admin's
-    change form: `OrderAdmin.changeform_view` takes it inside the
-    transaction Django's change view opens, before `get_object`, and keeps
-    it to the commit, so a request that stamps its claim waits for the save
-    and one that stamped it first is seen by the form.
+    order is read (`LockObjectForUpdateMixin`). The admins hold it the same
+    way (`shipping.admin_locks.OrderRowLockedAdmin`): the order's change form
+    and the ACS and BOX NOW shipment change forms (the shipment's own order)
+    open **their own outer transaction** on a POST, take the order row's
+    `FOR NO KEY UPDATE` lock, and only then let Django open its nested
+    transaction and read the object; the lock lasts to the outer commit. A
+    request that stamps its claim waits for the save, and one that stamped it
+    first is seen by the form. The carrier paths build their request from the
+    order they read **under** that lock (the minting phase rebinds
+    `order = shipment.order` after `lock_with_order`), so an edit that
+    committed while the mint waited is what is sent.
+  - **A shipment's order and destination.** A booked shipment's `order` is
+    read-only in both shipment admins once it exists, so a save cannot move a
+    voucher to another order. The shipment's own destination fields (ACS
+    `delivery_kind`, `station_destination`, `station_destination_external_id`,
+    `station_branch_destination`; BOX NOW `locker`, `locker_external_id`: each
+    model's `DESTINATION_FIELDS`) are locked by the same rule as the order's
+    address (`edit_rules.shipment_destination_errors`, `order_field_locked`,
+    same message), on the shipment page and in the order's inline alike
+    (`shipping.admin_locks.DestinationLockedForm`).
+  - **The lock wins over a required-field error.** Clearing a required
+    delivery field (`street`, `city`, `zipcode`) of a locked order answers
+    `order_field_locked`, not the field's own `required`/`blank`: the admin
+    form (`OrderChangeForm`) and `OrderWriteSerializer.to_internal_value`
+    replace that error with the lock's. Without a voucher the field keeps its
+    own error.
   - `pickup_point_address_errors`: the delivery address of a pickup-point
     order is its point's, so the API refuses a write over it (the admin does
     not: a change of point is staff work, and the voucher lock still
     applies to it).
   - `document_errors` (admin): when a save changes `document_type` or a
-    billing field, the invoice names the buyer's tax identity (ΑΦΜ, company,
-    tax office, activity: `order.checkout.billing.missing_invoice_identity`,
-    the rule checkout applies) and a receipt carries none of it. A save that
-    leaves them alone is not judged. The owner's API cannot write them at
-    all.
+    billing field, it is judged by **checkout's own rule**
+    (`order.checkout.billing.invoice_details`, one function): an invoice
+    needs a Greek VAT number that normalises (the `EL` prefix is stripped and
+    the number stored without it), then the company, tax office and activity;
+    its billing address is copied from the delivery address, or, for a pickup
+    point, must be named on its own (`billing_*`). A receipt carries none of
+    it. Checkout alone also applies the `b2b_invoicing` feature gate; an edit
+    of a placed order does not. A save that leaves these fields alone is not
+    judged. The owner's API cannot write them at all.
   - Outside these rules by design: GDPR erasure and the staging anonymiser
     rewrite the address.
 - Carrier code calls `normalize_postcode(value)` and

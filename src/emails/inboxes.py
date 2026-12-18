@@ -28,7 +28,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.db.models import Q
 from django.utils import timezone
 from django_stubs_ext import StrOrPromise
 from django_tenants import utils as tenant_utils
@@ -152,7 +151,9 @@ def _interval() -> timedelta:
     return timedelta(hours=settings.EMAIL_INBOX_NOTICE_INTERVAL_HOURS)
 
 
-def _notice_due(suppression: EmailSuppression, now: datetime) -> bool:
+def notice_due(suppression: EmailSuppression, now: datetime) -> bool:
+    """Whether the owners' last notice about *suppression* is older than
+    ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS`` (or there was none)."""
     told = suppression.owner_notified_at
     return told is None or told <= now - _interval()
 
@@ -162,42 +163,15 @@ def report(suppression: EmailSuppression) -> None:
     the bound store's inboxes and the last notice is older than the
     interval, so a skip inside the interval queues no task. Called when the
     row is written or widened to ``all`` (``suppression.suppress``) and on
-    every skip because of it (``send_email``); the task claims the notice,
-    so copies send once."""
+    every skip because of it (``send_email``); the task checks again under
+    its lock, so copies send once."""
     if not named_by(suppression):
         return
-    if not _notice_due(suppression, timezone.now()):
+    if not notice_due(suppression, timezone.now()):
         return
     tenant_celery.dispatch_on_commit(
         email_tasks.tell_owners_inbox_suppressed, [suppression.pk]
     )
-
-
-def claim_notice(suppression: EmailSuppression) -> datetime | None:
-    """Stamp ``owner_notified_at`` if a notice is due, in one conditional
-    update, so two copies of the task cannot both send. Returns the stamp,
-    or ``None`` when another copy (or an earlier notice within the
-    interval) has it."""
-    now = timezone.now()
-    claimed = (
-        EmailSuppression.objects.filter(pk=suppression.pk)
-        .filter(
-            Q(owner_notified_at__isnull=True)
-            | Q(owner_notified_at__lte=now - _interval())
-        )
-        .update(owner_notified_at=now)
-    )
-    return now if claimed else None
-
-
-def release_notice(
-    suppression: EmailSuppression, stamp: datetime, previous: datetime | None
-) -> None:
-    """Undo :func:`claim_notice` after a send that failed, unless a later
-    claim has replaced the stamp, so the task's retry can send it."""
-    EmailSuppression.objects.filter(
-        pk=suppression.pk, owner_notified_at=stamp
-    ).update(owner_notified_at=previous)
 
 
 def owners(inbox: SuppressedInbox) -> Sequence[Recipient]:

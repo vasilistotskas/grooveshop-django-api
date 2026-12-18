@@ -23,6 +23,7 @@ from django.contrib.admin.models import DELETION, LogEntry
 from django.contrib.messages import get_messages
 from django.core import mail
 from django.core.cache import cache
+from django.core.mail import EmailMultiAlternatives
 from django.urls import reverse
 from django.utils import timezone, translation
 
@@ -43,6 +44,7 @@ from tests.utils.staff import store_staff
 pytestmark = pytest.mark.django_db
 
 OWNER_ACCOUNT = "boss@owner.test"
+SECOND_OWNER = "partner@owner.test"
 SHOPPER = "customer@example.test"
 STAFF_ALERT = "ops.builder_schedule_failed"
 PLATFORM_KEY = "re_platform_key"
@@ -357,9 +359,9 @@ class TestTheNoticeTask:
         row.refresh_from_db()
         assert row.owner_notified_at is None
 
-    def test_a_failed_send_puts_the_earlier_stamp_back(self, owner):
+    def test_a_failed_send_leaves_the_earlier_stamp(self, owner):
         """A notice due again (the last one is older than the interval)
-        whose send fails leaves the last notice's time, not a blank."""
+        whose send fails leaves the last notice's time, so it stays due."""
         row = _suppressed()
         told = timezone.now() - timedelta(hours=25)
         EmailSuppression.objects.filter(pk=row.pk).update(
@@ -377,6 +379,81 @@ class TestTheNoticeTask:
 
         row.refresh_from_db()
         assert row.owner_notified_at == told
+
+
+class TestEachOwnerIsToldOnItsOwn:
+    """One owner's mailbox never keeps the notice from another, and a run
+    that told nobody leaves the notice due."""
+
+    @pytest.fixture
+    def second(self, tenant, owner):
+        return store_staff(
+            tenant, role=TenantMembershipRole.OWNER, email=SECOND_OWNER
+        )
+
+    def _first_owner_fails(self, error: Exception):
+        send = EmailMultiAlternatives.send
+
+        def fail_for_the_first(message, fail_silently=False):
+            if message.to == [OWNER_ACCOUNT]:
+                raise error
+            return send(message, fail_silently)
+
+        return mock.patch.object(
+            EmailMultiAlternatives,
+            "send",
+            autospec=True,
+            side_effect=fail_for_the_first,
+        )
+
+    def _stamp(self, row: EmailSuppression):
+        row.refresh_from_db()
+        return row.owner_notified_at
+
+    def test_a_refused_owner_does_not_keep_it_from_the_next(self, second):
+        row = _suppressed()
+        refused = smtplib.SMTPRecipientsRefused(
+            {OWNER_ACCOUNT: (550, b"no such user")}
+        )
+
+        with self._first_owner_fails(refused):
+            outcome = email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+
+        assert outcome == "failed, sent"
+        assert [m.to for m in _notices()] == [[SECOND_OWNER]]
+        assert self._stamp(row) is not None
+
+    def test_a_transient_failure_tries_the_next_then_retries_unstamped(
+        self, second
+    ):
+        row = _suppressed()
+
+        with (
+            self._first_owner_fails(ConnectionError("relay down")),
+            pytest.raises(ConnectionError),
+        ):
+            email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+
+        assert [m.to for m in _notices()] == [[SECOND_OWNER]]
+        assert self._stamp(row) is None
+
+    def test_a_run_that_told_nobody_leaves_the_notice_due(self, owner):
+        row = _suppressed()
+        _suppressed(OWNER_ACCOUNT)
+
+        outcome = email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+
+        assert outcome == "skipped_suppressed"
+        assert _notices() == []
+        assert self._stamp(row) is None
+
+    def test_a_store_without_an_owner_leaves_the_notice_due(self, tenant):
+        row = _suppressed()
+
+        outcome = email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+
+        assert outcome == "skipped_no_recipient"
+        assert self._stamp(row) is None
 
 
 class TestTheAdminShowsIt:

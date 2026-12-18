@@ -264,17 +264,25 @@ platform's `public` rows have no store to tell.
   `email.suppressed`) and on every skip of an inbox alert because of it
   (`send_email`), `inboxes.report` queues
   `emails.tasks.tell_owners_inbox_suppressed` if the last notice is older than
-  `EMAIL_INBOX_NOTICE_INTERVAL_HOURS` (env, default 24). The task reads the row
-  again (lifted, or the store changed its address: nothing is sent), claims the
-  notice with one conditional update of `EmailSuppression.owner_notified_at`
-  (two copies send once), sends `team.inbox_suppressed` and, when the send
-  raises, puts the previous stamp back so the retry sends it. The notice goes
-  to the store's active OWNER memberships at their own account addresses
-  (read in `public`, where the platform's accounts are); one the store has
-  suppressed (the inbox itself, when it is also an owner's account address)
-  is skipped and logged by `send_email` like any suppressed address, and a
-  store with nobody to tell logs a `skipped_no_recipient` row. It names the masked address, the setting, the
-  reason, the date and the alerts skipped since, and links to the row.
+  `EMAIL_INBOX_NOTICE_INTERVAL_HOURS` (env, default 24). The task holds an
+  advisory lock on the row (`core.db.locks.held_across_calls`), so two copies
+  or two queued tasks run one after the other, and reads the row again
+  (lifted, or the store changed its address: nothing is sent; told within the
+  interval: nothing is sent). It then sends `team.inbox_suppressed` to each
+  of the store's active OWNER memberships on its own, at their own account
+  addresses (read in `public`, where the platform's accounts are): a failure
+  for one owner is logged on that owner's row and the others are still told.
+  `EmailSuppression.owner_notified_at` is stamped only after a notice was
+  sent, so a worker stopped mid-run leaves the notice due and the next event
+  or skip sends it. A transient failure (`core.retry.is_permanent_failure`
+  false) is raised after the other owners are tried, unstamped, and the retry
+  skips the owners already told: `deliver_to` dedupes per recipient by the
+  task id. One the store has suppressed (the inbox itself, when it is also an
+  owner's account address) is skipped and logged by `send_email` like any
+  suppressed address, and a store with nobody to tell logs a
+  `skipped_no_recipient` row; neither stamps. It names the masked address,
+  the setting, the reason, the date and the alerts skipped since, and links to
+  the row.
 - **The admin.** The store dashboard (`StoreAlerts`, for whoever may view the
   suppression list) and the store profile (`TenantAdmin`, above the tabs, on
   the store's own admin) show one alert per suppressed inbox, built once in
@@ -365,8 +373,9 @@ tables (`src/devtools/anonymise/rules.py`).
   `Tenant.clean` refusal, both dashboards and their roles.
 - `tests/integration/emails/test_store_inboxes.py`: which types go to the
   inboxes, the owners' notice (each event that writes the row, the widening,
-  the interval and the task it does not queue, a suppressed owner address skipped, the release after a failed
-  send), the dashboard and store-profile alerts, Lift and test with Resend
+  the interval and the task it does not queue, a suppressed owner address
+  skipped, each owner told on their own, the stamp only after a sent notice),
+  the dashboard and store-profile alerts, Lift and test with Resend
   mocked at `requests` (the exact request, every answer that keeps the row,
   the store's own key, SMTP, a shopper's row, STAFF, the allowance) and
   `suppression.removed`. `tests_mt/test_email_webhook_routing.py` proves the

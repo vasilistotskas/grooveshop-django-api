@@ -12,6 +12,9 @@ the write is allowed.
   priced for them); the rest of the address, the carrier and the delivery
   method are locked for everyone from the moment the order has a courier
   voucher that nobody canceled, or a request for one in flight.
+- :func:`shipment_destination_errors`: the same lock for the destination
+  fields of the carrier's shipment (its station or locker), which the
+  shipment's own admin forms can write.
 - :func:`pickup_point_address_errors`: the delivery address of a pickup-point
   order is its point's; the API refuses a write over it.
 - :func:`document_errors`: the invoice or the receipt (the buyer's tax
@@ -23,7 +26,7 @@ predates a rule can still be saved for an unrelated reason.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -91,6 +94,19 @@ def locked_field_errors(order: Order, proposed: Mapping[str, Any]) -> Errors:
     if rest and ShippingService.has_live_voucher(order):
         errors.update({field: [VOUCHER_DELIVERY_LOCKED] for field in rest})
     return errors
+
+
+def shipment_destination_errors(
+    order: Order, changed: Collection[str]
+) -> Errors:
+    """The *changed* fields of the order's carrier shipment that say where
+    it delivers to (a station, a locker) and that a courier voucher locks
+    like the order's own address: the carrier delivers where the voucher
+    was requested, and ``ShippingService.delivery_address`` reads these
+    fields."""
+    if changed and ShippingService.has_live_voucher(order):
+        return {field: [VOUCHER_DELIVERY_LOCKED] for field in changed}
+    return {}
 
 
 def pickup_point_address_errors(

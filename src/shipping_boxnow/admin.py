@@ -19,7 +19,7 @@ from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.mixins import IsSuperuserOnlyModelAdmin
 from admin.responses import hx_redirect
 from order.models.order import Order
-from shipping.admin_locks import OrderRowLockedAdmin
+from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
 from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.locks import writing_lockers
@@ -77,6 +77,7 @@ class BoxNowShipmentOrderInline(StackedInline):
     """
 
     model = BoxNowShipment
+    form = DestinationLockedForm
     extra = 0
     can_delete = False
     max_num = 1
@@ -200,6 +201,7 @@ class BoxNowParcelStateBadgeFilter(DropdownFilter):
 
 @admin.register(BoxNowShipment)
 class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
+    form = DestinationLockedForm
     order_field = "order"
 
     # Actions that only read: a GET may run them.

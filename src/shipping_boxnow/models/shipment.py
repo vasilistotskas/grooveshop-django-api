@@ -177,6 +177,13 @@ class BoxNowShipment(UUIDModel, TimeStampMixinModel):
             "Full delivery-request response and diagnostics from BoxNow"
         ),
     )
+    #: The fields that say where the parcel is delivered to: locked with
+    #: the order's delivery address while the order has a live parcel
+    #: (``order.edit_rules``).
+    DESTINATION_FIELDS: ClassVar[tuple[str, ...]] = (
+        "locker",
+        "locker_external_id",
+    )
     #: The paths inside ``metadata`` that hold the recipient's own data:
     #: the failed request's error, the customer's note the parcel carried,
     #: and the reason each cancellation was made with. GDPR erasure removes

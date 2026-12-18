@@ -180,3 +180,18 @@ def shipment_change_form(shipment: Model, **changes) -> forms.ModelForm:
     shipment_admin = registered_admin(type(shipment))
     form_class = shipment_admin.get_form(_request(), shipment)
     return posted_form(form_class, shipment, **changes)
+
+
+def shipment_inline_form(shipment: Model, **changes) -> forms.ModelForm:
+    """The form of the carrier shipment's inline on the order's change page,
+    posted with what it shows and ``changes``."""
+    order_admin = registered_admin(Order)
+    (inline,) = (
+        candidate
+        for candidate in order_admin.get_inline_instances(
+            _request(), shipment.order
+        )
+        if candidate.model is type(shipment)
+    )
+    form_class = inline.get_formset(_request(), shipment.order).form
+    return posted_form(form_class, shipment, **changes)

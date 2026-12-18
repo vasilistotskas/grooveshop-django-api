@@ -1,20 +1,22 @@
 """What a carrier shipment's admin shares with the order's: the order row
-lock a save holds.
+lock a save holds, and the delivery lock on the shipment's destination.
 
-The edit rules (``order.edit_rules``) read the courier's voucher; this
-module makes the admin forms that apply them judge it under the lock the
-carrier paths write it under.
+The rules are ``order.edit_rules``; this module only wires them into the
+admin forms that can write a placed order's delivery (the order's change
+form, a shipment's change form and the shipment inline on the order's).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from django import forms
 from django.contrib import admin
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from order import edit_rules
 from order.models.order import Order
 
 
@@ -77,3 +79,32 @@ class OrderRowLockedAdmin(admin.ModelAdmin):
             .values_list(self.order_field, flat=True)
             .first()
         )
+
+
+class DestinationLockedForm(forms.ModelForm):
+    """A carrier shipment's form (its own page or its inline on the order's)
+    refuses a change to the fields that say where it delivers to
+    (``DESTINATION_FIELDS`` of its model) while the order has a live
+    voucher, with the order's own reason and code."""
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.instance.pk is None:
+            return cleaned
+        changed = [
+            field
+            for field in self.changed_data
+            if field in type(self.instance).DESTINATION_FIELDS
+        ]
+        locked = edit_rules.shipment_destination_errors(
+            self.instance.order, changed
+        )
+        for field, messages in locked.items():
+            self.add_error(
+                field,
+                [
+                    ValidationError(message, code=edit_rules.ORDER_FIELD_LOCKED)
+                    for message in messages
+                ],
+            )
+        return cleaned

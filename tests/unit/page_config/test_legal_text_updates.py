@@ -27,11 +27,11 @@ from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_DOCUMENTS,
     LEGAL_TEXT_UPDATES,
-    PRIVACY_SERVER_LOGS_SECTION,
     current_legal_revision,
     pending_legal_updates,
     render_legal_document,
 )
+from page_config.legal_texts import PRIVACY_SERVER_LOGS_SECTION
 from page_config.models import ContentPage, ContentPageTranslation
 
 User = get_user_model()
@@ -106,17 +106,22 @@ class TestServerLogsSection:
 
 class TestPendingLegalUpdates:
     def test_a_document_is_current_at_its_own_newest_update(self):
-        """A document the platform never updated has no revision, whatever
-        the other documents reached."""
+        """Revisions are numbered across the documents: the cookie
+        policy's revision 4 is not the privacy policy's."""
         assert {
             slug: current_legal_revision(slug)
             for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
-        } == {"terms": None, "privacy": 1, "cookies": None, "faq": None}
+        } == {"terms": 2, "privacy": 3, "cookies": 4, "faq": None}
 
-    def test_an_unstamped_page_has_every_update_to_its_slug(self):
+    def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
+        """Revision 3 rewrote the whole privacy policy, the server-log
+        section of revision 1 included, so it is the one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
-            u.revision for u in LEGAL_TEXT_UPDATES if u.slug == "privacy"
+            3
         ]
+
+    def test_a_page_before_the_rewrite_is_shown_the_rewrite(self):
+        assert [u.revision for u in pending_legal_updates("privacy", 1)] == [3]
 
     def test_a_current_page_has_none(self):
         assert (
@@ -125,7 +130,7 @@ class TestPendingLegalUpdates:
         )
 
     def test_a_slug_nobody_updated_has_none(self):
-        assert pending_legal_updates("terms", None) == []
+        assert pending_legal_updates("faq", None) == []
 
     def test_updates_name_only_legal_documents(self):
         for update in LEGAL_TEXT_UPDATES:
@@ -181,7 +186,7 @@ class TestSeedAndReview(TestCase):
 
         pending = pending_legal_reviews()
 
-        assert [(p.pk, u.revision) for p, u in pending] == [(page.pk, 1)]
+        assert [(p.pk, u.revision) for p, u in pending] == [(page.pk, 3)]
 
     def test_admin_shows_the_text_to_add_on_a_pending_page(self):
         page = _privacy("<p>Δική μας.</p>")
@@ -243,11 +248,11 @@ class TestSeedAndReview(TestCase):
         )
 
         assert pending_legal_reviews() == []
-        # Each page at its own document's newest update: the cookie policy
-        # was never updated, and the FAQ is no legal document.
+        # Each page at its own document's newest update; the FAQ is no
+        # legal document: nothing to review, nothing stamped.
         assert dict(
             ContentPage.objects.values_list("slug", "legal_text_revision")
-        ) == {"privacy": 1, "cookies": None, "faq": None}
+        ) == {"privacy": 3, "cookies": 4, "faq": None}
 
 
 def _legal_alerts(user) -> list:

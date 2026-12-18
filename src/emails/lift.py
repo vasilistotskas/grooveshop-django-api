@@ -51,9 +51,8 @@ def lift(
     of who removed it).
 
     Raises :class:`NotAnInbox`, ``testsend.Throttled``, or the provider's
-    failure (``requests.RequestException``, ``resend.SuppressionNotRemoved``,
-    ``resend.ResendNotConfigured``), each with the row kept. Returns the
-    inbox, for :func:`test`.
+    failure (``resend.SuppressionNotRemoved``, ``resend.ResendNotConfigured``),
+    each with the row kept. Returns the inbox, for :func:`test`.
     """
     inbox = inboxes.inbox_of(suppression)
     if inbox is None:

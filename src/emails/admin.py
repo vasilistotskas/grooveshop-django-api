@@ -22,7 +22,6 @@ from __future__ import annotations
 import logging
 from urllib.parse import urlencode
 
-import requests
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
@@ -848,13 +847,14 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
             )
             return hx_redirect(here)
         except (
-            requests.RequestException,
             resend.SuppressionNotRemoved,
             resend.ResendNotConfigured,
-        ):
+        ) as error:
+            # Both are worded without the address (``emails.resend``); the
+            # traceback is left out so nothing else of the request is.
             logger.warning(
-                "The provider did not lift a suppressed store inbox",
-                exc_info=True,
+                "The provider did not lift a suppressed store inbox: %s",
+                error,
             )
             messages.error(
                 request,
@@ -869,9 +869,13 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
         back = self._reverse("emails_emailsuppression_changelist")
         try:
             lift.test(request.user, inbox)
-        except Exception:
-            logger.exception(
-                "Test of a lifted store inbox failed",
+        except Exception as error:
+            # A transport's error can quote the recipient (an SMTP refusal
+            # lists it), so only its class is logged; the test's EmailLog
+            # row has the reason.
+            logger.warning(
+                "Test of a lifted store inbox failed: %s",
+                type(error).__name__,
                 extra={"email_type": CHECK_KEY},
             )
             messages.warning(

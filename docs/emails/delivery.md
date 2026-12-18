@@ -278,7 +278,11 @@ platform's `public` rows have no store to tell.
   team that sends the store's mail, `resend.api_key`), which returns only when
   Resend answers `"deleted": true`: any other answer (a 404 `not_found` for an
   address Resend does not hold, a 5xx, a timeout, a 2xx without the
-  confirmation) leaves the row and shows an error. Over SMTP there is no
+  confirmation) leaves the row and shows an error. Every failure is a
+  `resend.SuppressionNotRemoved` worded with its kind and status only: the
+  address is in the request's URL, which `requests` quotes in its connection
+  errors, so those are replaced (`from None`), and the admin logs no traceback
+  of it or of a failed test send. Over SMTP there is no
   provider list and that step does not apply. Then the row is deleted (the
   admin log names the actor) and `team.inbox_check` is sent to the inbox as the
   staff member's test (`deliver_to` with `test_by`: `is_test` and

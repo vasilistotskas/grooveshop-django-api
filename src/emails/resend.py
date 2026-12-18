@@ -10,7 +10,9 @@ the wrong team cannot send for the other's domain.
 Failures are ``requests`` exceptions, so ``core.retry`` already knows what to
 do with them: a timeout, a dropped connection, a 5xx and a 429 are retried by
 the calling task, any other 4xx is permanent. Neither the key nor a body is
-ever logged or put in an exception message.
+ever logged or put in an exception message. A removal fails with
+``SuppressionNotRemoved`` instead: no task retries it, and its URL holds the
+address, which a ``requests`` error would quote.
 """
 
 from __future__ import annotations
@@ -48,8 +50,10 @@ class ResendNotConfigured(ImproperlyConfigured):
 
 
 class SuppressionNotRemoved(Exception):
-    """Resend answered a removal without saying it deleted the suppression:
-    nothing proves the address left its list."""
+    """Resend did not confirm a removal: it could not be reached, refused
+    it, or answered without saying it deleted the suppression. Nothing
+    proves the address left its list. The message is the failure's kind and
+    status only, never the address."""
 
 
 def api_key() -> str:
@@ -98,19 +102,26 @@ def remove_suppression(address: str) -> None:
     store's mail (the same key as :func:`send`).
 
     Returns only when Resend confirms the removal (``"deleted": true``);
-    anything else raises, so a caller deletes its own record only after the
-    provider has let the address go. A non-2xx (an address Resend does not
-    hold answers 404 ``not_found``) is a ``requests.HTTPError`` worded like a
-    send's failure; a 2xx without the confirmation is
-    :class:`SuppressionNotRemoved`. The address is never in an exception.
+    anything else raises :class:`SuppressionNotRemoved`, so a caller deletes
+    its own record only after the provider has let the address go.
+
+    The address is part of the request's URL, and ``requests`` quotes the
+    URL in its connection and timeout errors, so such an error is replaced
+    by one that names only its class (``from None``: the original is not
+    chained either). No exception from here carries the address.
     """
-    response = requests.delete(
-        f"{SUPPRESSIONS_URL}/{quote(address, safe='@')}",
-        headers={"Authorization": f"Bearer {api_key()}"},
-        timeout=settings.EMAIL_SEND_TIMEOUT,
-    )
+    try:
+        response = requests.delete(
+            f"{SUPPRESSIONS_URL}/{quote(address, safe='@')}",
+            headers={"Authorization": f"Bearer {api_key()}"},
+            timeout=settings.EMAIL_SEND_TIMEOUT,
+        )
+    except requests.RequestException as error:
+        raise SuppressionNotRemoved(
+            f"Resend could not be reached ({type(error).__name__})"
+        ) from None
     if not response.ok:
-        raise requests.HTTPError(_failure_text(response), response=response)
+        raise SuppressionNotRemoved(_failure_text(response))
     try:
         confirmed = response.json().get("deleted") is True
     except ValueError, AttributeError:

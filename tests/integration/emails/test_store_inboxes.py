@@ -12,6 +12,7 @@ shopper's address keeps the strict behaviour it had.
 from __future__ import annotations
 
 import json
+import smtplib
 from datetime import timedelta
 from unittest import mock
 
@@ -452,16 +453,64 @@ class TestLiftAndTest:
         post.assert_not_called()
         assert not EmailLog.objects.filter(type_key=CHECK_KEY).exists()
 
-    def test_a_timeout_keeps_the_row(self, tenant, owner, resend):
+    @pytest.mark.parametrize(
+        "error", [requests.ConnectionError, requests.ConnectTimeout]
+    )
+    def test_an_unreachable_resend_keeps_the_row_and_logs_no_address(
+        self, tenant, owner, resend, caplog, error
+    ):
+        """``requests`` quotes the URL, which holds the address, in its
+        connection errors: none of it may reach the log."""
         delete, post = resend
-        delete.side_effect = requests.Timeout("slow")
+        delete.side_effect = error(
+            "HTTPSConnectionPool(host='api.resend.com', port=443): Max "
+            f"retries exceeded with url: /suppressions/{STORE_INBOX}"
+        )
         client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
         row = _suppressed()
 
-        _lift(client, row)
+        with caplog.at_level("DEBUG"):
+            _lift(client, row)
 
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
         post.assert_not_called()
+        expected = (
+            "The provider did not lift a suppressed store inbox: Resend "
+            f"could not be reached ({error.__name__})"
+        )
+        assert [
+            r.getMessage() for r in caplog.records if r.name == "emails.admin"
+        ] == [expected]
+        assert STORE_INBOX not in caplog.text
+
+    def test_a_failed_test_send_logs_no_address(
+        self, tenant, owner, resend, settings, caplog
+    ):
+        """An SMTP refusal names the recipient: only its class is logged."""
+        settings.EMAIL_TRANSPORT = "smtp"
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = _suppressed()
+
+        with (
+            mock.patch(
+                "emails.transport.EmailMultiAlternatives.send",
+                side_effect=smtplib.SMTPRecipientsRefused(
+                    {STORE_INBOX: (550, b"no such user")}
+                ),
+            ),
+            caplog.at_level("DEBUG"),
+        ):
+            response = _lift(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_changelist"
+        )
+        assert not EmailSuppression.objects.filter(pk=row.pk).exists()
+        admin_records = [r for r in caplog.records if r.name == "emails.admin"]
+        assert [r.getMessage() for r in admin_records] == [
+            "Test of a lifted store inbox failed: SMTPRecipientsRefused"
+        ]
+        assert [r.exc_info for r in admin_records] == [None]
 
     def test_a_store_on_its_own_team_lifts_with_its_own_key(
         self, tenant, owner, resend

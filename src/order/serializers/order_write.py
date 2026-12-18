@@ -4,6 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from djmoney.contrib.django_rest_framework import MoneyField
 from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
+from rest_framework.exceptions import ErrorDetail
 
 from core.utils.email import is_disposable_domain
 from country import address as address_rules
@@ -50,6 +51,44 @@ class OrderWriteSerializer(serializers.ModelSerializer[Order]):
                 code="email_disposable",
             )
         return value
+
+    def to_internal_value(self, data):
+        """A required delivery field sent blank is refused by its field
+        before ``validate()`` runs, with no sight of the order. Where the
+        order no longer lets that field change, the lock is the answer
+        (``order.edit_rules``), not "may not be blank"."""
+        try:
+            return super().to_internal_value(data)
+        except serializers.ValidationError as exc:
+            detail = cast(dict[str, list[ErrorDetail]], exc.detail)
+            cleared = [
+                field
+                for field, errors in detail.items()
+                if field in edit_rules.DELIVERY_FIELDS
+                and any(error.code in ("blank", "null") for error in errors)
+            ]
+            if not cleared:
+                raise
+            locked = edit_rules.locked_field_errors(
+                cast(Order, self.instance), dict.fromkeys(cleared, "")
+            )
+            if not locked:
+                raise
+            raise serializers.ValidationError(
+                {
+                    **detail,
+                    **{
+                        field: [
+                            ErrorDetail(
+                                str(message),
+                                code=edit_rules.ORDER_FIELD_LOCKED,
+                            )
+                            for message in messages
+                        ]
+                        for field, messages in locked.items()
+                    },
+                }
+            ) from exc
 
     def validate(self, attrs):
         """An address edit passes the same rules as checkout.

@@ -670,18 +670,66 @@ class TestTheCarrier:
         assert list(form.errors) == ["city"]
 
 
-class TestTheFormKeepsTheLockReason:
-    def test_a_cleared_required_field_adds_its_error_to_the_lock(self):
+#: The delivery fields the model requires: a blank one is refused by its
+#: field before the order is judged.
+REQUIRED_FIELDS = ["street", "city", "zipcode"]
+
+
+class TestAClearedFieldKeepsTheLockReason:
+    @pytest.mark.parametrize("field", REQUIRED_FIELDS)
+    def test_the_admin_answers_the_lock_for_a_required_field(self, field):
+        order = _order("acs", "live")
+
+        form = admin_change_form(order, **{field: ""})
+
+        assert not form.is_valid()
+        assert [(e.message, e.code) for e in form.errors.as_data()[field]] == [
+            (VOUCHER_DELIVERY_LOCKED, ORDER_FIELD_LOCKED)
+        ]
+        assert _stored(order) == STORED_ADDRESS
+
+    @pytest.mark.parametrize("field", REQUIRED_FIELDS)
+    def test_the_api_answers_the_lock_for_a_required_field(self, field):
+        order = _order("acs", "live")
+
+        response = _patch(order, {field: ""})
+
+        assert _refusals(response) == {
+            field: (_en(VOUCHER_DELIVERY_LOCKED), ORDER_FIELD_LOCKED)
+        }
+        assert _stored(order) == STORED_ADDRESS
+
+    @pytest.mark.parametrize("field", REQUIRED_FIELDS)
+    def test_without_a_voucher_the_field_keeps_its_own_error(self, field):
+        order = _order("acs", None)
+
+        form = admin_change_form(order, **{field: ""})
+        response = _patch(order, {field: ""})
+
+        assert [e.code for e in form.errors.as_data()[field]] == ["required"]
+        assert _refusals(response) == {
+            field: (_en("This field may not be blank."), "blank")
+        }
+
+    def test_a_field_that_may_be_blank_adds_its_error_to_the_lock(self):
         order = _order("acs", "live")
 
         form = admin_change_form(order, street_number="")
 
         assert not form.is_valid()
         assert [
-            str(e.message) for e in form.errors.as_data()["street_number"]
+            (str(e.message), e.code)
+            for e in form.errors.as_data()["street_number"]
         ] == [
-            str(VOUCHER_DELIVERY_LOCKED),
-            str(Order._meta.get_field("street_number").error_messages["blank"]),
+            (str(VOUCHER_DELIVERY_LOCKED), ORDER_FIELD_LOCKED),
+            (
+                str(
+                    Order._meta.get_field("street_number").error_messages[
+                        "blank"
+                    ]
+                ),
+                "blank",
+            ),
         ]
 
 

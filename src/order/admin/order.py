@@ -21,6 +21,7 @@ from unfold.contrib.filters.admin import (
 from admin.base import BaseModelAdmin
 from admin.features import Gate
 from admin.filters import RelatedDropdownFilter
+from order.admin.forms import OrderChangeForm
 from order.admin.order_displays import OrderDisplaysMixin
 from order.admin.order_filters import (
     BooksFilter,
@@ -85,6 +86,8 @@ class OrderAdmin(
     OrderFiscalActionsMixin,
     BaseModelAdmin,
 ):
+    form = OrderChangeForm
+
     # Actions a GET may run: downloads and a redirect. The voucher
     # download is not a pure read for ACS: on a cache miss
     # ``AcsDocuments.fetch_label_bytes`` asks ACS to print the voucher and

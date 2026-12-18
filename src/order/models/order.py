@@ -1048,7 +1048,10 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         for field in required_address_fields:
             if not getattr(self, field):
                 errors.setdefault(field, []).append(
-                    self._meta.get_field(field).error_messages["blank"]
+                    ValidationError(
+                        self._meta.get_field(field).error_messages["blank"],
+                        code="blank",
+                    )
                 )
 
         if not errors:

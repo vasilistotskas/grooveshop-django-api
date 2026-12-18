@@ -17,14 +17,14 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from order import edit_rules
-from order.models.order import Order
+from shipping.locks import lock_order_and_shipments
 
 
 class OrderRowLockedAdmin(admin.ModelAdmin):
     """The admin of the order or of a record that belongs to one (a carrier
-    shipment): a save holds the order's row lock from before the object is read
-    until the commit, as the API's ``PUT``/``PATCH`` does
-    (``LockObjectForUpdateMixin``).
+    shipment): a save holds the order's row lock, and its shipments', from
+    before the object is read until the commit, as the API's ``PUT``/``PATCH``
+    does for the order (``LockObjectForUpdateMixin``).
 
     The edit rules read the courier's voucher, which the carrier paths write
     under the same lock (``shipping.locks``): without it a voucher saved
@@ -59,16 +59,21 @@ class OrderRowLockedAdmin(admin.ModelAdmin):
             )
         with transaction.atomic():
             try:
-                list(
-                    Order._base_manager.select_for_update(no_key=True)
-                    .filter(pk=self._order_pk(object_id))
-                    .values_list("pk", flat=True)
-                )
+                lock_order_and_shipments(self._order_pk(object_id))
             except ValueError, TypeError, ValidationError:
                 pass  # a malformed key: ``get_object`` answers "not found"
             return super().changeform_view(
                 request, object_id, form_url, extra_context
             )
+
+    def save_model(self, request: Any, obj: Any, form: Any, change: bool):
+        """A carrier shipment is saved by the columns the form changed, so a
+        column the form does not show (a staff check, an orphan parcel) is
+        never written back from what it read."""
+        if change and self.order_field is not None:
+            obj.save(update_fields=changed_columns(obj, form.changed_data))
+            return
+        super().save_model(request, obj, form, change)
 
     def _order_pk(self, object_id: str) -> Any:
         pk = unquote(object_id)
@@ -81,11 +86,41 @@ class OrderRowLockedAdmin(admin.ModelAdmin):
         )
 
 
+def changed_columns(instance: Any, changed_data: list[str]) -> list[str]:
+    """The columns of *instance* a form changed, with the ``auto_now`` ones,
+    for ``save(update_fields=...)``; none when it changed nothing."""
+    fields = instance._meta.concrete_fields
+    names = {field.name for field in fields}
+    changed = [name for name in changed_data if name in names]
+    if not changed:
+        return []
+    return [
+        *changed,
+        *(f.name for f in fields if getattr(f, "auto_now", False)),
+    ]
+
+
 class DestinationLockedForm(forms.ModelForm):
     """A carrier shipment's form (its own page or its inline on the order's)
     refuses a change to the fields that say where it delivers to
     (``DESTINATION_FIELDS`` of its model) while the order has a live
-    voucher, with the order's own reason and code."""
+    voucher, with the order's own reason and code. It saves an existing
+    shipment by the columns it changed (:func:`changed_columns`), so the
+    inline formset's save cannot write the shipment's other columns back
+    from the instance it read."""
+
+    def save(self, commit: bool = True):
+        instance = super().save(commit=False)
+        if commit and not instance._state.adding:
+            instance.save(
+                update_fields=changed_columns(instance, self.changed_data)
+            )
+            self._save_m2m()
+            return instance
+        if commit:
+            instance.save()
+            self._save_m2m()
+        return instance
 
     def clean(self):
         cleaned = super().clean()

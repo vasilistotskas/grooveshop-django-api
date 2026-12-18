@@ -127,6 +127,109 @@ def test_a_save_holds_the_orders_row_lock_until_it_commits(save, staff_client):
         assert model.objects.get(order=order).weight_grams == 700
 
 
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("save", SAVES)
+def test_the_locks_are_taken_before_the_object_is_read(save, staff_client):
+    """The order's row and its shipment's are held when the object is read,
+    ahead of validation: a probe made as the admin reads the object is
+    refused both."""
+    admin_class, carrier, page = SAVES[save]
+    order = order_with_voucher(carrier, None)
+    url, changes = page(order)
+    shipment_model = AcsShipment if carrier == "acs" else BoxNowShipment
+    schema = connection.schema_name
+    refused: dict[str, list[BaseException]] = {"order": [], "shipment": []}
+
+    def take_the_order() -> None:
+        with schema_context(schema), transaction.atomic():
+            Order.objects.select_for_update(nowait=True).get(pk=order.pk)
+
+    def take_the_shipment() -> None:
+        with schema_context(schema), transaction.atomic():
+            shipment_model.objects.select_for_update(nowait=True).get(
+                order=order
+            )
+
+    original = admin_class.get_object
+
+    def get_object_with_a_probe(self, request, object_id, from_field=None):
+        in_thread(take_the_order, refused["order"]).finish(WAIT)
+        in_thread(take_the_shipment, refused["shipment"]).finish(WAIT)
+        return original(self, request, object_id, from_field)
+
+    with patch.object(admin_class, "get_object", get_object_with_a_probe):
+        response = submit_change_page(staff_client, url, **changes)
+
+    assert response.status_code == 302, response.status_code
+    for row, errors in refused.items():
+        assert [type(error) for error in errors] == [OperationalError], row
+        assert errors[0].__cause__.sqlstate == LOCK_NOT_AVAILABLE, row
+
+
+def _stamp(model, order):
+    """What a carrier path writes on the shipment while a form is open."""
+    model.objects.filter(order=order).update(
+        metadata={"staff_check_at": "2026-12-18T10:00:00+00:00"}
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_a_shipment_page_saves_only_the_columns_it_changed(
+    carrier, staff_client
+):
+    """The metadata is not on the form: a carrier path's write between the
+    read and the save survives it."""
+    _admin_class, _carrier, page = SAVES[carrier]
+    model = AcsShipment if carrier == "acs" else BoxNowShipment
+    admin_class = AcsShipmentAdmin if carrier == "acs" else BoxNowShipmentAdmin
+    order = order_with_voucher(carrier, None)
+    url, changes = page(order)
+    original = admin_class.save_model
+
+    def save_model_after_a_carrier_write(self, request, obj, form, change):
+        _stamp(model, order)
+        original(self, request, obj, form, change)
+
+    with patch.object(
+        admin_class, "save_model", save_model_after_a_carrier_write
+    ):
+        response = submit_change_page(staff_client, url, **changes)
+
+    assert response.status_code == 302, response.status_code
+    shipment = model.objects.get(order=order)
+    assert shipment.weight_grams == 700
+    assert shipment.metadata == {"staff_check_at": "2026-12-18T10:00:00+00:00"}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_a_shipment_inline_saves_only_the_columns_it_changed(
+    carrier, staff_client
+):
+    model = AcsShipment if carrier == "acs" else BoxNowShipment
+    order = order_with_voucher(carrier, None)
+    original = OrderAdmin.save_model
+
+    def save_model_after_a_carrier_write(self, request, obj, form, change):
+        original(self, request, obj, form, change)
+        _stamp(model, order)
+
+    with patch.object(
+        OrderAdmin, "save_model", save_model_after_a_carrier_write
+    ):
+        response = submit_change_page(
+            staff_client,
+            reverse("admin:order_order_change", args=[order.pk]),
+            inline_changes={"weight_grams": 700},
+        )
+
+    assert response.status_code == 302, response.status_code
+    shipment = model.objects.get(order=order)
+    assert shipment.weight_grams == 700
+    assert shipment.metadata == {"staff_check_at": "2026-12-18T10:00:00+00:00"}
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     ("model", "carrier", "state"),

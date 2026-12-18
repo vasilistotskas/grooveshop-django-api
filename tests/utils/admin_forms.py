@@ -29,9 +29,16 @@ def form_data(form: forms.BaseForm) -> dict[str, object]:
     return data
 
 
-def submit_change_page(client: Client, url: str, **changes) -> HttpResponseBase:
+def submit_change_page(
+    client: Client,
+    url: str,
+    *,
+    inline_changes: dict[str, object] | None = None,
+    **changes,
+) -> HttpResponseBase:
     """Open the change page at *url* and save it with *changes*: the main
-    form, every inline's forms and their management forms, as shown."""
+    form, every inline's forms and their management forms, as shown.
+    *inline_changes* sets a field of each inline form that has it."""
     page = client.get(url)
     assert page.status_code == 200, page.status_code
     data = form_data(page.context["adminform"].form)
@@ -40,5 +47,8 @@ def submit_change_page(client: Client, url: str, **changes) -> HttpResponseBase:
         data.update(form_data(formset.management_form))
         for form in formset.forms:
             data.update(form_data(form))
+            for name, value in (inline_changes or {}).items():
+                if name in form.fields:
+                    data[form.add_prefix(name)] = value
     data.update(changes)
     return client.post(url, data)

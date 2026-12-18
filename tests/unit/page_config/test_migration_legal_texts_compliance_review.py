@@ -213,13 +213,20 @@ class TestLegalTextsRewrite(TestCase):
         assert _page("privacy").legal_text_revision == 3
 
     def test_skips_a_page_already_at_its_revision(self):
-        own = "<p>Reviewed by the merchant.</p>"
-        page = _seed("privacy", own)
+        """A page stamped at the rewrite's revision was reviewed: even one
+        whose text is still the platform's previous one, which the rewrite
+        would otherwise replace, is left as it is."""
+        page = _seed("privacy", _previous("privacy"))
         ContentPage.objects.filter(pk=page.pk).update(legal_text_revision=3)
+        updated_at = _page("privacy").updated_at
 
         _run()
 
-        assert _body("privacy") == own
+        assert (
+            _body("privacy"),
+            _page("privacy").legal_text_revision,
+            _page("privacy").updated_at,
+        ) == (_previous("privacy"), 3, updated_at)
 
     def test_skips_the_public_schema(self):
         _seed("terms", _previous("terms"))

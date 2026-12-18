@@ -12,6 +12,7 @@ wins and the disagreement is a failure to fix, not a schema to loosen.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -220,7 +221,63 @@ def test_a_signup_that_awaits_email_verification(document):
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     body = assert_documented(document, "/auth/signup", "post", response)
+    assert "signed_up" not in body["meta"]
+
+
+def test_a_signup_with_a_taken_address_answers_like_a_new_one(user):
+    """``ACCOUNT_PREVENT_ENUMERATION`` answers a sign-up with an address
+    that has an account as if it were new; nothing in the answer may tell
+    the two apart (``user.signup``)."""
+    new = _call(
+        Client(),
+        "post",
+        "/auth/signup",
+        {"email": "someone.new@example.com", "password": PASSWORD},
+    ).json()
+    taken = _call(
+        Client(),
+        "post",
+        "/auth/signup",
+        {"email": user.email, "password": PASSWORD},
+    ).json()
+
+    assert (taken["status"], sorted(taken["meta"])) == (
+        new["status"],
+        sorted(new["meta"]),
+    )
+    assert taken["data"] == new["data"]
+
+
+def test_the_first_signed_in_answer_after_a_signup_says_so_once(document):
+    signup = _call(
+        Client(),
+        "post",
+        "/auth/signup",
+        {"email": "verifies@example.com", "password": PASSWORD},
+    )
+    token = signup.json()["meta"]["session_token"]
+    code = re.search(r"\b([A-Z0-9]{6})\b", mail.outbox[-1].body)
+    assert code, mail.outbox[-1].body
+
+    verified = _call(
+        Client(),
+        "post",
+        "/auth/email/verify",
+        {"key": code.group(1)},
+        token=token,
+    )
+
+    assert verified.status_code == status.HTTP_200_OK
+    body = assert_documented(document, "/auth/email/verify", "post", verified)
     assert body["meta"]["signed_up"] is True
+    again = _call(
+        Client(),
+        "get",
+        "/auth/session",
+        token=body["meta"]["session_token"],
+    )
+    assert again.status_code == status.HTTP_200_OK
+    assert "signed_up" not in again.json()["meta"]
 
 
 def test_a_signup_the_form_refuses(document):

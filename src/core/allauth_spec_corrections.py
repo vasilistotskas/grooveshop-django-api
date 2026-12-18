@@ -95,15 +95,19 @@ def make_is_authenticated_nullable(document: Document) -> None:
 def declare_signed_up(document: Document) -> None:
     """``meta.signed_up`` is ours: ``TenantHeadlessAdapter
     .populate_response_meta`` (``src/tenant/allauth_adapter.py``) sets it
-    to ``true`` on the answer to the request that created the account,
-    and leaves it out everywhere else."""
+    to ``true`` once, on the first answer in which the account the session
+    made is signed in (``user.signup``), and leaves it out everywhere
+    else."""
     for part in _schemas(document)["AuthenticationMeta"]["allOf"]:
         properties = part.get("properties", {})
         if "is_authenticated" in properties:
             properties["signed_up"] = {
                 "type": "boolean",
                 "enum": [True],
-                "description": "Present when this request created the account.",
+                "description": (
+                    "Present once, on the first signed-in answer of the "
+                    "session that created the account."
+                ),
             }
 
 

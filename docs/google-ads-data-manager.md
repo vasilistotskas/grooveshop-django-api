@@ -150,8 +150,8 @@ whose status is not `PENDING` ends the task.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never
-  retried. A credential configuration that cannot be read or is not a
-  file-sourced `external_account` one, a token request Google refuses for
+  retried. A credential configuration that cannot be read or is not the
+  platform's kind (see "Turning it on"), a token request Google refuses for
   good, or a pod without its projected token is `FAILED` without a retry.
 - **Google's answer is kept on the row.** `SENT` is "Google accepted the
   request": the row's `request_id` is the `requestId` of the response, to
@@ -210,9 +210,16 @@ celery worker reaches it through Workload Identity Federation instead
    `external_account` file that holds no secret, only the provider, the token
    endpoint, the path of the projected token and the service account to
    impersonate. Django loads it with google-auth's identity-pool credentials
-   (`google_ads_dm.client`) and refuses any other shape: a missing file, a
-   `type` other than `external_account`, a token source other than a plain
-   text file, or no service account to impersonate.
+   (`google_ads_dm.client`) after checking it as an allow-list, since
+   google-auth checks none of it: exactly the seven keys `create-cred-config`
+   writes (`universe_domain`, `type`, `audience`, `subject_token_type`,
+   `token_url`, `credential_source`, `service_account_impersonation_url`)
+   and no other, Google's fixed values (`googleapis.com`, `external_account`,
+   the JWT token type, `https://sts.googleapis.com/v1/token`), a provider's
+   full name as `audience`, an absolute path to a plain-text token file, and
+   the `generateAccessToken` URL of a `...@<project>.iam.gserviceaccount.com`
+   account. Anything else is refused as "not an external_account credential
+   configuration".
 5. The pods: the celery worker mounts a projected service account token whose
    audience is `https:` followed by the provider's name, and the
    configuration; the backend mounts the configuration alone, to show the

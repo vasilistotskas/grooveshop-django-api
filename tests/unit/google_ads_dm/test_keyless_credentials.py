@@ -64,6 +64,13 @@ def _with(**overrides) -> str:
     return json.dumps(credential_configuration("/token", **overrides))
 
 
+def _without(key: str) -> str:
+    """The configuration's JSON without its *key*."""
+    configuration = credential_configuration("/token")
+    del configuration[key]
+    return json.dumps(configuration)
+
+
 class TestLoading:
     def test_the_configuration_becomes_identity_pool_credentials(
         self, configuration_file, tmp_path
@@ -97,45 +104,157 @@ class TestLoading:
     @pytest.mark.parametrize(
         "text",
         [
-            "not json",
-            "[1, 2]",
-            "{}",
-            json.dumps(
-                {
-                    "type": "service_account",
-                    "client_email": SERVICE_ACCOUNT_EMAIL,
-                    "private_key": "-----BEGIN PRIVATE KEY-----not-a-key",
-                }
+            pytest.param("not json", id="not json"),
+            pytest.param("[1, 2]", id="not an object"),
+            pytest.param("{}", id="no keys"),
+            pytest.param(
+                json.dumps(
+                    {
+                        "type": "service_account",
+                        "client_email": SERVICE_ACCOUNT_EMAIL,
+                        "private_key": "-----BEGIN PRIVATE KEY-----not-a-key",
+                    }
+                ),
+                id="a service account key",
             ),
-            _with(type="authorized_user"),
-            _with(credential_source={"url": "https://metadata/token"}),
-            _with(credential_source={"file": "/token", "format": "text"}),
-            _with(
-                credential_source={"file": "/token", "format": {"type": "json"}}
+            pytest.param(_with(type="authorized_user"), id="another type"),
+            pytest.param(_without("universe_domain"), id="no universe"),
+            pytest.param(_with(universe_domain=1), id="a universe not text"),
+            pytest.param(
+                _with(universe_domain="example.com"), id="another universe"
             ),
-            _with(service_account_impersonation_url=None),
-            _with(service_account_impersonation_url=7),
-            _with(audience=None),
-            _with(token_url=None),
-            _with(subject_token_type=None),
-        ],
-        ids=[
-            "not json",
-            "not an object",
-            "no type",
-            "a service account key",
-            "another type",
-            "a url source",
-            "a format that is not an object",
-            "a json token file",
-            "no impersonation",
-            "an impersonation url that is not text",
-            "no audience",
-            "no token url",
-            "no subject token type",
+            pytest.param(_with(audience=None), id="no audience"),
+            pytest.param(_with(audience=""), id="an empty audience"),
+            pytest.param(
+                _with(audience=PROVIDER.removeprefix("//")),
+                id="an audience without its leading slashes",
+            ),
+            pytest.param(
+                _with(audience=f"{PROVIDER}/extra"),
+                id="an audience that is not a provider",
+            ),
+            pytest.param(_with(token_url=""), id="an empty token url"),
+            pytest.param(
+                _with(token_url="https://sts.example.com/v1/token"),
+                id="another token url",
+            ),
+            pytest.param(
+                _with(
+                    subject_token_type="urn:ietf:params:oauth:token-type:saml2"
+                ),
+                id="another subject token type",
+            ),
+            pytest.param(
+                _with(credential_source={"url": "https://metadata/token"}),
+                id="a url source",
+            ),
+            pytest.param(
+                _with(
+                    credential_source={"file": "", "format": {"type": "text"}}
+                ),
+                id="an empty token path",
+            ),
+            pytest.param(
+                _with(
+                    credential_source={
+                        "file": "token",
+                        "format": {"type": "text"},
+                    }
+                ),
+                id="a relative token path",
+            ),
+            pytest.param(
+                _with(credential_source={"file": "/token", "format": "text"}),
+                id="a format that is not an object",
+            ),
+            pytest.param(
+                _with(
+                    credential_source={
+                        "file": "/token",
+                        "format": {"type": "json"},
+                    }
+                ),
+                id="a json token file",
+            ),
+            pytest.param(
+                _with(
+                    credential_source={
+                        "file": "/token",
+                        "format": {"type": "text"},
+                        "headers": {},
+                    }
+                ),
+                id="a token source with more keys",
+            ),
+            pytest.param(
+                _without("service_account_impersonation_url"),
+                id="no impersonation",
+            ),
+            pytest.param(
+                _with(service_account_impersonation_url=7),
+                id="an impersonation url that is not text",
+            ),
+            pytest.param(
+                _with(
+                    service_account_impersonation_url=(
+                        "https://iamcredentials.googleapis.com/v1/projects/-"
+                    )
+                ),
+                id="an impersonation url without an account",
+            ),
+            pytest.param(
+                _with(
+                    service_account_impersonation_url=(
+                        "https://iamcredentials.googleapis.com/v1/projects/-/"
+                        "serviceAccounts/12345:generateAccessToken"
+                    )
+                ),
+                id="an account that is a number",
+            ),
+            pytest.param(
+                _with(
+                    service_account_impersonation_url=(
+                        "https://iamcredentials.googleapis.com/v1/projects/-/"
+                        "serviceAccounts/someone@gmail.com:generateAccessToken"
+                    )
+                ),
+                id="an account that is not a service account",
+            ),
+            pytest.param(
+                _with(
+                    service_account_impersonation_url=IMPERSONATION_URL.replace(
+                        "iamcredentials.googleapis.com", "iam.example.com"
+                    )
+                ),
+                id="an impersonation url on another host",
+            ),
+            pytest.param(
+                _with(
+                    service_account_impersonation={"token_lifetime_seconds": 1}
+                ),
+                id="impersonation options",
+            ),
+            pytest.param(
+                _with(service_account_impersonation=True),
+                id="impersonation options that are not an object",
+            ),
+            pytest.param(
+                _with(quota_project_id="platform-project"), id="a quota project"
+            ),
+            pytest.param(_with(client_id="client"), id="a client id"),
+            pytest.param(
+                _with(
+                    token_info_url="https://sts.googleapis.com/v1/introspect"
+                ),
+                id="a token info url",
+            ),
+            pytest.param(
+                _with(workforce_pool_user_project="123"),
+                id="a workforce pool project",
+            ),
         ],
     )
-    def test_anything_but_a_file_sourced_external_account_is_refused(
+    def test_anything_but_the_platforms_configuration_is_refused(
         self, configuration_file, text
     ):
         path = configuration_file(text)
@@ -144,25 +263,6 @@ class TestLoading:
             client._credentials(path)
 
         assert str(raised.value) == NOT_A_CONFIGURATION
-
-    def test_an_impersonation_url_without_an_account_is_refused(
-        self, configuration_file
-    ):
-        path = configuration_file(
-            _with(
-                service_account_impersonation_url=(
-                    "https://iamcredentials.googleapis.com/v1/projects/-"
-                )
-            )
-        )
-
-        with pytest.raises(GoogleAdsDmRequestError) as raised:
-            client._credentials(path)
-
-        assert str(raised.value) == (
-            "GOOGLE_DATA_MANAGER_CREDENTIALS_FILE names no service account "
-            "to impersonate"
-        )
 
     def test_a_failure_is_not_kept(self, configuration_file):
         path = configuration_file("not json")
@@ -191,8 +291,29 @@ class TestTheServiceAccountEmail:
 
     @pytest.mark.parametrize(
         "text",
-        [None, "not json", _with(service_account_impersonation_url=None)],
-        ids=["missing file", "malformed", "no impersonation"],
+        [
+            None,
+            "not json",
+            _with(service_account_impersonation_url=None),
+            _with(service_account_impersonation=True),
+            _with(universe_domain=1),
+            _with(credential_source={"file": "", "format": {"type": "text"}}),
+            _with(
+                service_account_impersonation_url=(
+                    "https://iamcredentials.googleapis.com/v1/projects/-/"
+                    "serviceAccounts/12345:generateAccessToken"
+                )
+            ),
+        ],
+        ids=[
+            "missing file",
+            "malformed",
+            "no impersonation",
+            "impersonation options that are not an object",
+            "a universe not text",
+            "an empty token path",
+            "an account that is a number",
+        ],
     )
     def test_there_is_none_without_a_usable_configuration(
         self, configuration_file, settings, tmp_path, text

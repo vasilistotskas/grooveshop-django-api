@@ -10,10 +10,10 @@ from pathlib import Path
 
 #: The pod's projected Kubernetes service account token, exchanged at STS.
 SUBJECT_TOKEN = "eyJhbGciOiJSUzI1NiJ9.not-a-real-projected-token"
-SERVICE_ACCOUNT_EMAIL = "ads@platform.iam.gserviceaccount.com"
+SERVICE_ACCOUNT_EMAIL = "platform-ads@platform-project.iam.gserviceaccount.com"
 PROVIDER = (
     "//iam.googleapis.com/projects/1/locations/global/"
-    "workloadIdentityPools/cluster/providers/k3s"
+    "workloadIdentityPools/cluster/providers/k3s-cluster"
 )
 STS_URL = "https://sts.googleapis.com/v1/token"
 IMPERSONATION_URL = (

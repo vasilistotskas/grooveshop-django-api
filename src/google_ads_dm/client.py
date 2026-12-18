@@ -26,6 +26,8 @@ from __future__ import annotations
 
 import functools
 import json
+import os
+import re
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
@@ -63,16 +65,49 @@ _TRANSIENT_GRPC_STATUSES = frozenset(
 # minutes fails again. The per-minute limit is
 # ``IngestionMutateRequestsPerMinutePerProject``.
 _DAILY_QUOTA_LIMIT = "IngestionMutateRequestsPerDayPerProject"
-# The ``type`` of a credential configuration (``google.auth._default``).
-_EXTERNAL_ACCOUNT_TYPE = "external_account"
-# What ``external_account.Credentials`` needs for the exchange and the
-# impersonation, none of which it checks when it is built.
-_REQUIRED_TEXT = (
-    "audience",
-    "subject_token_type",
-    "token_url",
-    "service_account_impersonation_url",
+# The platform's credential configuration, as ``gcloud iam
+# workload-identity-pools create-cred-config --credential-source-type=text``
+# writes it, is checked as an allow-list before google-auth reads it:
+# ``external_account.Credentials`` checks no type or value (``from_info``
+# calls ``.get`` and ``.replace`` on what it is given, and takes the
+# impersonated account as whatever stands between the last ``/`` and
+# ``:generateAccessToken``). Exactly these keys:
+_CONFIGURATION_KEYS = frozenset(
+    {
+        "universe_domain",
+        "type",
+        "audience",
+        "subject_token_type",
+        "token_url",
+        "credential_source",
+        "service_account_impersonation_url",
+    }
 )
+# Google's fixed values for a workload identity pool in the default universe
+# (``google.auth._default``, ``google.auth.external_account``).
+_FIXED_VALUES = {
+    "universe_domain": "googleapis.com",
+    "type": "external_account",
+    "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+    "token_url": "https://sts.googleapis.com/v1/token",
+}
+# The provider's full name. Pool and provider ids are 4 to 32 lowercase
+# letters, digits and hyphens (IAM's workload identity pool reference).
+_AUDIENCE = re.compile(
+    r"//iam\.googleapis\.com/projects/[0-9]+/locations/global/"
+    r"workloadIdentityPools/[a-z0-9-]{4,32}/providers/[a-z0-9-]{4,32}"
+)
+# ``generateAccessToken`` of a user-managed service account: its id and its
+# project's id are 6 to 30 lowercase letters, digits and hyphens, starting
+# with a letter and not ending with a hyphen.
+_GOOGLE_ID = r"[a-z][a-z0-9-]{4,28}[a-z0-9]"
+_IMPERSONATION_URL = re.compile(
+    r"https://iamcredentials\.googleapis\.com/v1/projects/-/serviceAccounts/"
+    rf"{_GOOGLE_ID}@{_GOOGLE_ID}\.iam\.gserviceaccount\.com"
+    r":generateAccessToken"
+)
+# The subject token: one plain-text file (the projected token).
+_SOURCE_FORMAT = {"type": "text"}
 
 
 class _TokenRequest(google_auth_requests.Request):
@@ -110,15 +145,14 @@ def _credentials(path: str) -> identity_pool.Credentials:
     *path*, read once per process (the argument is the cache key, so a
     changed setting is new credentials; a failure is not cached).
 
-    The file is the platform's own (a ConfigMap), so the ``type`` check is
-    the validation Google asks for a configuration from elsewhere. Nothing
-    is fetched here: the projected token is read at the first refresh.
+    The file is the platform's own (a ConfigMap), checked against the
+    allow-list above, the validation Google asks for before a configuration
+    is used. Nothing is fetched here: the projected token is read at the
+    first refresh.
 
     Raises:
-        GoogleAdsDmRequestError: the file cannot be read, is not an
-            ``external_account`` configuration google-auth accepts, or names
-            no service account to impersonate (the one each store adds in
-            Google Ads)
+        GoogleAdsDmRequestError: the file cannot be read or is not the
+            platform's kind of configuration (``_is_platform_configuration``)
     """
     try:
         with open(path, encoding="utf-8") as config_file:
@@ -129,40 +163,34 @@ def _credentials(path: str) -> identity_pool.Credentials:
         ) from None
     except ValueError:
         raise _not_a_configuration() from None
-    if not _is_file_sourced_configuration(info):
+    if not _is_platform_configuration(info):
         raise _not_a_configuration()
-    try:
-        credentials = identity_pool.Credentials.from_info(
-            info, scopes=[settings.GOOGLE_DATA_MANAGER_SCOPE]
-        )
-    except ValueError:
-        raise _not_a_configuration() from None
-    if not credentials.service_account_email:
-        raise GoogleAdsDmRequestError(
-            "GOOGLE_DATA_MANAGER_CREDENTIALS_FILE names no service account "
-            "to impersonate"
-        )
-    return credentials
+    return identity_pool.Credentials.from_info(
+        info, scopes=[settings.GOOGLE_DATA_MANAGER_SCOPE]
+    )
 
 
-def _is_file_sourced_configuration(info: object) -> bool:
-    """*info* has the shape the platform's configuration has: an
-    ``external_account`` whose subject token is a plain-text file (the
-    projected token), which names the provider, the token endpoint and the
-    service account to impersonate.
-
-    google-auth checks none of the types itself (``Credentials.from_info``
-    calls ``.get`` on ``credential_source["format"]`` and ``.rfind`` on the
-    impersonation URL, an ``AttributeError`` on anything else).
-    """
-    if not isinstance(info, dict) or info.get("type") != _EXTERNAL_ACCOUNT_TYPE:
+def _is_platform_configuration(info: object) -> bool:
+    """*info* is exactly the platform's kind of configuration: the keys of
+    ``_CONFIGURATION_KEYS`` and no other, Google's fixed values, a provider
+    name as ``audience``, an absolute path to a plain-text token file, and
+    a service account's ``generateAccessToken`` URL."""
+    if not isinstance(info, dict) or info.keys() != _CONFIGURATION_KEYS:
         return False
-    source = info.get("credential_source")
+    source = info["credential_source"]
+    audience = info["audience"]
+    impersonation_url = info["service_account_impersonation_url"]
     return (
-        all(isinstance(info.get(field), str) for field in _REQUIRED_TEXT)
+        all(info[key] == value for key, value in _FIXED_VALUES.items())
+        and isinstance(audience, str)
+        and _AUDIENCE.fullmatch(audience) is not None
+        and isinstance(impersonation_url, str)
+        and _IMPERSONATION_URL.fullmatch(impersonation_url) is not None
         and isinstance(source, dict)
-        and isinstance(source.get("file"), str)
-        and source.get("format") == {"type": "text"}
+        and source.keys() == {"file", "format"}
+        and source["format"] == _SOURCE_FORMAT
+        and isinstance(source["file"], str)
+        and os.path.isabs(source["file"])
     )
 
 

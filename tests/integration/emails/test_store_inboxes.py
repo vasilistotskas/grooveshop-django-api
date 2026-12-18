@@ -383,12 +383,15 @@ class TestTheAdminShowsIt:
     def test_the_dashboard_names_the_setting_and_the_skips(self, tenant, owner):
         client, _ = staff_client(tenant)
         row = _suppressed()
-        EmailLog.objects.create(
-            type_key=STAFF_ALERT,
-            status=Status.SKIPPED_SUPPRESSED,
-            recipient_hash=row.address_hash,
-            recipient_masked=INBOX_MASKED,
-        )
+        # An alert to the inbox counts; the owner's own order email to the
+        # same address does not.
+        for key in (STAFF_ALERT, "order.shipped"):
+            EmailLog.objects.create(
+                type_key=key,
+                status=Status.SKIPPED_SUPPRESSED,
+                recipient_hash=row.address_hash,
+                recipient_masked=INBOX_MASKED,
+            )
 
         html = client.get(reverse("admin:index")).content.decode()
 

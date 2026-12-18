@@ -37,6 +37,7 @@ from core.utils.i18n import store_language
 from emails import optout
 from emails.models import EmailLog, EmailSuppression
 from emails.recipients import STORE_INBOX_FIELDS, Recipient
+from emails.registry import registry
 from emails.status import Status
 from tenant import celery as tenant_celery
 from tenant.enum import TenantMembershipRole
@@ -84,9 +85,15 @@ def _inboxes(tenant: Tenant) -> dict[str, tuple[str, tuple[str, ...]]]:
 
 
 def _skipped_since(suppression: EmailSuppression) -> int:
+    """The store's alerts to the inbox skipped since *suppression* began:
+    only the types that go to its inboxes (``to_store_inboxes``), not other
+    mail that happens to go to the same address (an order of the owner's)."""
     return EmailLog.objects.filter(
         status=Status.SKIPPED_SUPPRESSED,
         recipient_hash=suppression.address_hash,
+        type_key__in=[
+            each.key for each in registry.all_types() if each.to_store_inboxes
+        ],
         created_at__gte=suppression.created_at,
     ).count()
 

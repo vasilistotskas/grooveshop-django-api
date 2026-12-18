@@ -174,11 +174,16 @@ whose status is not `PENDING` ends the task.
   in every environment, whatever the root's level (`src/settings/logging.py`).
   One `google.auth` `AuthorizedSession` per process: it
   refreshes the token when it is no longer valid, and on a 401 refreshes it
-  and sends the request again (at most twice). A refresh is two calls: the
-  exchange of the projected token at Google's Security Token Service, then
-  `generateAccessToken` for the service account. The platform's timeout
-  (`GOOGLE_ADS_DM_TIMEOUT_SECONDS`) is the request's `timeout`, which the
-  session also gives each of the two token calls.
+  and sends the request again (at most twice). The first refresh is two
+  calls: the exchange of the projected token at Google's Security Token
+  Service for a federated token, then `generateAccessToken` for the service
+  account with it. A later refresh calls `generateAccessToken` alone while
+  the federated token is still valid (a refresh after a 401, for one), and
+  exchanges the projected token again first once it is stale or expired
+  (google-auth's
+  `impersonated_credentials.Credentials._perform_refresh_token`). The
+  platform's timeout (`GOOGLE_ADS_DM_TIMEOUT_SECONDS`) is the request's
+  `timeout`, which the session also gives each token call.
 - The row's `payload` is the body without the click id and the hashed email
   and phone. Rows are purged after `GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS`
   (90) by the daily `purge-expired-google-ads-dm-event-logs` entry. The setting

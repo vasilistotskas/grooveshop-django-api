@@ -21,7 +21,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from django.db import IntegrityError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -75,6 +75,16 @@ class EmailLogNotFound(Exception):
     """No row carries this uuid and provider id (yet): the event can beat
     the send's own write of the id, so the task retries before it gives
     up."""
+
+
+class RemovalIncomplete(Exception):
+    """A ``suppression.removed`` could not clear the address in some
+    schemas (named in the message); the others were cleared. The task
+    retries it."""
+
+    def __init__(self, schemas: list[str]) -> None:
+        super().__init__(", ".join(schemas))
+        self.schemas = schemas
 
 
 def _token(value: Any) -> str:
@@ -168,6 +178,13 @@ def removed(payload: dict[str, Any]) -> bool:
     (the address bounced again, the lift's test among them) is a new
     suppression and is kept, so a late or retried delivery of the event
     cannot undo it.
+
+    Each schema is cleared in its own savepoint, so a database error in one
+    is logged (the schema and the error's class, never the address) and the
+    others are still cleared; then :class:`RemovalIncomplete` names the
+    schemas that failed, for the task to retry. A retry clears every schema
+    again, which is safe: the delete is the same, and rows written since
+    the removal are kept.
     """
     data = payload.get("data") or {}
     address = data.get("email")
@@ -176,12 +193,25 @@ def removed(payload: dict[str, Any]) -> bool:
         logger.warning("Suppression removal dropped: no address or no time")
         return False
     key = optout.address_hash(address)
-    if connection.schema_name != get_public_schema_name():
-        _clear(key, removed_at)
-        return True
-    for schema in setup.platform_team_schemas():
-        with schema_context(schema):
-            _clear(key, removed_at)
+    schemas = (
+        setup.platform_team_schemas()
+        if connection.schema_name == get_public_schema_name()
+        else [connection.schema_name]
+    )
+    failed = []
+    for schema in schemas:
+        try:
+            with schema_context(schema), transaction.atomic():
+                _clear(key, removed_at)
+        except DatabaseError as error:
+            logger.error(
+                "Suppression removal not applied in schema %s: %s",
+                schema,
+                type(error).__name__,
+            )
+            failed.append(schema)
+    if failed:
+        raise RemovalIncomplete(failed)
     return True
 
 

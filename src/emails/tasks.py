@@ -16,7 +16,7 @@ from core.store_settings import store_setting
 from emails import inboxes
 from emails import send as email_send
 from emails.emails import SUPPRESSED_KEY
-from emails.events import EmailLogNotFound, route
+from emails.events import EmailLogNotFound, RemovalIncomplete, route
 from emails.models import EmailLog, EmailSuppression
 
 logger = logging.getLogger(__name__)
@@ -53,7 +53,7 @@ def purge_expired_email_logs() -> dict[str, int]:
 @celery_app.task(
     base=MonitoredTask,
     max_retries=4,
-    autoretry_for=(EmailLogNotFound, *TRANSIENT_DB_ERRORS),
+    autoretry_for=(EmailLogNotFound, RemovalIncomplete, *TRANSIENT_DB_ERRORS),
     retry_backoff=5,
     retry_jitter=True,
 )
@@ -63,7 +63,10 @@ def process_provider_event(svix_id: str, payload: dict) -> bool:
     Runs in the schema of the host that received it. A row that is not there
     yet is retried a few times, because a fast event can beat the send's
     write of the provider id; one that never appears (purged, or foreign)
-    ends as a recorded task failure.
+    ends as a recorded task failure. A ``suppression.removed`` that some
+    schemas could not apply (``RemovalIncomplete``) is retried the same way,
+    every schema cleared again, and ends as a recorded failure naming those
+    schemas if they keep failing.
     """
     return route(svix_id, payload)
 

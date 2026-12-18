@@ -302,8 +302,13 @@ platform's `public` rows have no store to tell.
   endpoint that store, on the platform's endpoint `public` and every store
   without its own sender (`setup.platform_team_schemas`). Only rows written before the
   event's `created_at` are deleted, so a late or retried delivery cannot undo a
-  suppression written after it (the lift's test bouncing). An event without an
-  address or a time is dropped. Every endpoint must be subscribed to it.
+  suppression written after it (the lift's test bouncing). Each schema is
+  cleared in its own savepoint: a database error in one is logged (schema and
+  error class, never the address) and the others are still cleared, then
+  `events.RemovalIncomplete` makes `process_provider_event` retry the event
+  (every schema cleared again; the same `max_retries` as a missing row), and
+  a schema that keeps failing ends as a recorded task failure. An event
+  without an address or a time is dropped. Every endpoint must be subscribed to it.
 
 A shopper's address keeps the strict behaviour: skipped, logged, nobody told.
 

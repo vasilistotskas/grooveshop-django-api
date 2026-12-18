@@ -11,12 +11,16 @@ the team that removed it sends for, and nowhere else.
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest import mock
 
 import pytest
+from celery.exceptions import Retry
+from django.db import OperationalError, connection
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from emails import events, optout
+from emails import tasks as email_tasks
 from emails.models import EmailEvent, EmailLog, EmailSuppression
 from emails.status import Status
 from tenant.models import Tenant
@@ -239,3 +243,53 @@ def test_a_removal_on_a_stores_own_team_clears_that_store_only(
     assert _still_suppressed(PUBLIC, key)
     assert _still_suppressed(mt_tenant.schema_name, key)
     assert not _still_suppressed(mt_tenant_b.schema_name, key)
+
+
+@pytest.fixture
+def a_failing_schema(mt_tenant):
+    """Store A's schema refuses the delete; every other schema runs it."""
+    clear = events._clear
+
+    def clear_unless_a(address_hash, removed_at):
+        if connection.schema_name == mt_tenant.schema_name:
+            raise OperationalError("could not obtain lock on row")
+        clear(address_hash, removed_at)
+
+    with mock.patch("emails.events._clear", side_effect=clear_unless_a):
+        yield
+
+
+@pytest.mark.django_db
+def test_a_schema_that_fails_does_not_stop_the_others(
+    mt_tenant, mt_tenant_b, a_failing_schema, caplog
+):
+    key = optout.address_hash(ADDRESS)
+    for schema in (PUBLIC, mt_tenant.schema_name, mt_tenant_b.schema_name):
+        _suppressed(schema, key)
+
+    with (
+        schema_context(PUBLIC),
+        pytest.raises(events.RemovalIncomplete) as raised,
+    ):
+        events.route("m1", _removed(ADDRESS))
+
+    assert raised.value.schemas == [mt_tenant.schema_name]
+    assert not _still_suppressed(PUBLIC, key)
+    assert _still_suppressed(mt_tenant.schema_name, key)
+    assert not _still_suppressed(mt_tenant_b.schema_name, key)
+    expected = (
+        "Suppression removal not applied in schema "
+        f"{mt_tenant.schema_name}: OperationalError"
+    )
+    assert [
+        r.getMessage() for r in caplog.records if r.name == "emails.events"
+    ] == [expected]
+    assert ADDRESS not in caplog.text
+
+
+@pytest.mark.django_db
+def test_the_task_retries_a_removal_some_schemas_missed(
+    mt_tenant, a_failing_schema
+):
+    with schema_context(PUBLIC), pytest.raises(Retry):
+        email_tasks.process_provider_event.delay("m1", _removed(ADDRESS))

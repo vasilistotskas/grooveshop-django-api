@@ -55,7 +55,8 @@ class OrderWriteSerializer(serializers.ModelSerializer[Order]):
     def to_internal_value(self, data):
         """A required delivery field sent blank is refused by its field
         before ``validate()`` runs, with no sight of the order. Where the
-        order no longer lets that field change, the lock is the answer
+        order no longer lets that field change (a voucher, or a pickup
+        point's address), the refusal of ``validate()`` is the answer
         (``order.edit_rules``), not "may not be blank"."""
         try:
             return super().to_internal_value(data)
@@ -69,7 +70,7 @@ class OrderWriteSerializer(serializers.ModelSerializer[Order]):
             ]
             if not cleared:
                 raise
-            locked = edit_rules.locked_field_errors(
+            locked = edit_rules.delivery_errors(
                 cast(Order, self.instance), dict.fromkeys(cleared, "")
             )
             if not locked:
@@ -105,8 +106,7 @@ class OrderWriteSerializer(serializers.ModelSerializer[Order]):
         # Wired to ``update``/``partial_update`` only: there is an order.
         order = cast(Order, self.instance)
         pickup = order.shipping_kind == ShippingKind.PICKUP_POINT
-        locked = edit_rules.locked_field_errors(order, attrs)
-        locked.update(edit_rules.pickup_point_address_errors(order, attrs))
+        locked = edit_rules.delivery_errors(order, attrs)
         if locked:
             raise serializers.ValidationError(
                 locked, code=edit_rules.ORDER_FIELD_LOCKED

@@ -125,6 +125,17 @@ def pickup_point_address_errors(
     }
 
 
+def delivery_errors(order: Order, proposed: Mapping[str, Any]) -> Errors:
+    """What the API refuses of the delivery fields *proposed* changes: what
+    :func:`locked_field_errors` locks, and, over it, a pickup-point order's
+    own reason (:func:`pickup_point_address_errors`), which applies with or
+    without a voucher. The one precedence for a value sent and for one sent
+    blank."""
+    errors = locked_field_errors(order, proposed)
+    errors.update(pickup_point_address_errors(order, proposed))
+    return errors
+
+
 def document_errors(
     order: Order, proposed: Mapping[str, Any]
 ) -> tuple[Errors, dict[str, str]]:

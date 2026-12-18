@@ -724,6 +724,24 @@ class TestAClearedFieldKeepsTheLockReason:
             field: (_en("This field may not be blank."), "blank")
         }
 
+    @pytest.mark.parametrize("voucher", [None, "live"])
+    @pytest.mark.parametrize("field", REQUIRED_FIELDS)
+    def test_a_cleared_pickup_address_answers_the_points_reason(
+        self, field, voucher
+    ):
+        """The point's address is locked with or without a voucher, and its
+        reason wins over the voucher's, as it does for a value sent."""
+        order = order_with_voucher(
+            "boxnow", voucher, shipping_kind=ShippingKind.PICKUP_POINT
+        )
+
+        response = _patch(order, {field: ""})
+
+        assert _refusals(response) == {
+            field: (_en(PICKUP_POINT_ADDRESS_LOCKED), ORDER_FIELD_LOCKED)
+        }
+        assert _stored(order) == STORED_ADDRESS
+
     def test_a_field_that_may_be_blank_adds_its_error_to_the_lock(self):
         order = order_with_voucher("acs", "live")
 

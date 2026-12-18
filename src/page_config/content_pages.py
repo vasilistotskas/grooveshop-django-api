@@ -16,9 +16,9 @@ from django.db import connection
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_DOCUMENTS,
-    LEGAL_TEXT_REVISION,
     LEGAL_TEXT_UPDATES,
     LegalTextUpdate,
+    current_legal_revision,
     pending_legal_updates,
     render_legal_document,
 )
@@ -131,7 +131,7 @@ def seed_content_pages() -> dict[str, bool]:
     Idempotent (``get_or_create`` by slug) — safe to run repeatedly, and
     it never touches a row that already exists, so a merchant's edits
     are never overwritten. A legal document it creates carries the
-    current platform text, so it is stamped ``LEGAL_TEXT_REVISION``.
+    current platform text, so it is stamped ``current_legal_revision``.
     Returns ``{slug: created}``.
     """
     site_host, store_name = tenant_document_context()
@@ -163,11 +163,7 @@ def seed_content_pages() -> dict[str, bool]:
             slug=slug,
             defaults={
                 "is_published": content["published"],
-                "legal_text_revision": (
-                    LEGAL_TEXT_REVISION
-                    if slug in LEGAL_DOCUMENT_SLUGS
-                    else None
-                ),
+                "legal_text_revision": current_legal_revision(slug),
             },
         )
         if created:

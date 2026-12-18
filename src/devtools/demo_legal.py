@@ -23,7 +23,7 @@ from django.conf import settings
 
 from page_config.content_pages import tenant_document_context
 from page_config.legal_documents import (
-    LEGAL_TEXT_REVISION,
+    current_legal_revision,
     render_legal_document,
 )
 from page_config.legal_texts import COOKIES, PRIVACY, TERMS, TITLES
@@ -86,7 +86,7 @@ def seed_english_legal_documents() -> dict[str, int]:
     the server-log section added after it was first seeded. A re-run
     with the text already current is a no-op.
 
-    Then the page is stamped with ``LEGAL_TEXT_REVISION`` when its other
+    Then the page is stamped with ``current_legal_revision`` when its other
     languages are the platform's current document too, the same test
     the legal-text rollout applies (``page_config`` 0032). Otherwise the
     admin keeps listing it for review.
@@ -136,10 +136,10 @@ def seed_english_legal_documents() -> dict[str, int]:
             and page.translations.filter(
                 language_code=settings.PARLER_DEFAULT_LANGUAGE_CODE
             ).exists()
-            and page.legal_text_revision != LEGAL_TEXT_REVISION
+            and page.legal_text_revision != current_legal_revision(slug)
         ):
             ContentPage.objects.filter(pk=page.pk).update(
-                legal_text_revision=LEGAL_TEXT_REVISION
+                legal_text_revision=current_legal_revision(slug)
             )
             bump("stamped")
 

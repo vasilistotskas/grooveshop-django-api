@@ -157,8 +157,26 @@ an added section and ``0042_legal_texts_compliance_review.py`` for a
 rewrite).
 """
 
-LEGAL_TEXT_REVISION: int = max(update.revision for update in LEGAL_TEXT_UPDATES)
-"""The revision the current ``LEGAL_DOCUMENTS`` text incorporates."""
+
+def current_legal_revision(slug: str) -> int | None:
+    """The revision a page of ``slug`` holding the platform's current text
+    is at: the newest update to that slug, None for a slug the platform
+    never updated.
+
+    Revisions are numbered across every document, so the newest of all
+    is no page's revision: a privacy policy is current at the privacy
+    policy's newest update, whatever came to the cookie policy after it.
+    Every writer of ``ContentPage.legal_text_revision`` stamps this value
+    (the seed, the rollout migrations, the review action, the demo).
+    """
+    return max(
+        (
+            update.revision
+            for update in LEGAL_TEXT_UPDATES
+            if update.slug == slug
+        ),
+        default=None,
+    )
 
 
 def pending_legal_updates(

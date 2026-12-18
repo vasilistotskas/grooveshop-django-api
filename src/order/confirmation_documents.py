@@ -55,12 +55,19 @@ PDF_MIMETYPE = "application/pdf"
 def recorded_terms(order: Order) -> LegalDocumentVersion | None:
     """The terms of use *order* was placed under, as it recorded them, or
     ``None`` for an order that recorded none (and for a preview sample,
-    which was never placed)."""
+    which was never placed).
+
+    An order resumed at checkout records the terms again when their text
+    changed, or when the shopper came back in another language
+    (``order.checkout.same_checkout``): the latest acceptance is the one
+    the order was finally placed under.
+    """
     if order._state.adding:
         return None
     acceptance = (
         order.legal_acceptances.select_related("document")
         .filter(document__page__slug=TERMS_SLUG)
+        .order_by("-accepted_at", "-id")
         .first()
     )
     return acceptance.document if acceptance else None

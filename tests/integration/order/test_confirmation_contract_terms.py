@@ -12,6 +12,7 @@ test outbox.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch
 
@@ -331,3 +332,31 @@ def test_the_form_alone_failing_leaves_the_terms():
         "under.\n"
     ) in text
     assert FORM_SENTENCE not in html
+
+
+def test_a_resumed_order_carries_the_terms_it_was_finally_placed_under():
+    """Placed in Greek, resumed in English: the order holds both
+    acceptances, and its confirmation carries the later one."""
+    order = _order()
+    OrderLegalAcceptanceService.record(order, checkout_acceptance("el"))
+    OrderLegalAcceptanceService.record(order, checkout_acceptance("en"))
+    assert order.legal_acceptances.count() == 4
+
+    message, _text, _html = _send(order)
+
+    assert _pdf_text(message.attachments[1][1]).startswith("terms (en)")
+
+
+def test_the_latest_acceptance_is_read_by_its_time_before_its_id():
+    """The Greek acceptance is the older row but the later acceptance."""
+    order = _order()
+    OrderLegalAcceptanceService.record(order, checkout_acceptance("el"))
+    OrderLegalAcceptanceService.record(order, checkout_acceptance("en"))
+    english = order.legal_acceptances.get(
+        document__page__slug="terms", document__language_code="en"
+    )
+    order.legal_acceptances.filter(
+        document__page__slug="terms", document__language_code="el"
+    ).update(accepted_at=english.accepted_at + timedelta(seconds=1))
+
+    assert confirmation_documents.recorded_terms(order).language_code == "el"

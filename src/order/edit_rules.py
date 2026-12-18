@@ -15,7 +15,7 @@ the write is allowed.
 - :func:`pickup_point_address_errors`: the delivery address of a pickup-point
   order is its point's; the API refuses a write over it.
 - :func:`document_errors`: the invoice or the receipt (the buyer's tax
-  identity) stays what checkout accepts.
+  identity and billing address) stays what checkout accepts.
 
 Judged only against what a write changes, so an old order whose data
 predates a rule can still be saved for an unrelated reason.
@@ -30,7 +30,7 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 lazy from django_stubs_ext import StrOrPromise
 
-from order.checkout.billing import missing_invoice_identity
+from order.checkout.billing import InvoiceDetailsRefused, invoice_details
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.models.order import Order
 from shipping.enum import ShippingKind
@@ -109,36 +109,51 @@ def pickup_point_address_errors(
     }
 
 
-def document_errors(order: Order, proposed: Mapping[str, Any]) -> Errors:
+def document_errors(
+    order: Order, proposed: Mapping[str, Any]
+) -> tuple[Errors, dict[str, str]]:
     """What *proposed* makes of the order's document that checkout would
-    refuse: an invoice names the buyer's tax identity (the ΑΦΜ, the
-    company, the tax office, the activity), and a receipt carries none of
-    it (``order.checkout.billing``).
+    refuse, and the billing values to store when it accepts it.
 
-    Judged when *proposed* changes the document type or a billing field.
+    An invoice passes the rule checkout applies after its feature gate
+    (``order.checkout.billing.invoice_details``): a valid ΑΦΜ, the company,
+    the tax office and the activity, and a billing address named in full or
+    copied from the delivery address (a pickup-point order, whose delivery
+    address is not the company's, names it). A receipt carries none of it.
+
+    Judged when *proposed* changes the document type or a billing field;
+    otherwise there is nothing to judge or to store.
     """
     if not _changed(order, proposed, DOCUMENT_FIELDS):
-        return {}
+        return {}, {}
     values = {
         field: proposed.get(field, getattr(order, field))
-        for field in DOCUMENT_FIELDS
+        for field in (*DOCUMENT_FIELDS, *Order.SHIPPING_ADDRESS_FIELDS)
     }
     if values["document_type"] == OrderDocumentTypeEnum.INVOICE:
-        return {
-            field: [message]
-            for field, message in missing_invoice_identity(values).items()
-        }
+        pickup = (
+            proposed.get("shipping_kind", order.shipping_kind)
+            == ShippingKind.PICKUP_POINT
+        )
+        try:
+            return {}, invoice_details(values, pickup=pickup)
+        except InvoiceDetailsRefused as refusal:
+            return {
+                field: [message] for field, message in refusal.errors.items()
+            }, {}
     return {
         field: [RECEIPT_CARRIES_NO_IDENTITY]
         for field in Order.BILLING_FIELDS
         if values[field]
-    }
+    }, {}
 
 
 def model_errors(candidate: Order) -> dict[str, list[ValidationError]]:
     """The rules above for a form's *candidate* order (``Order.clean()``):
     its fields as the form set them, against the row as stored. An order
-    not saved yet is not judged."""
+    not saved yet is not judged. An invoice that passes is given the
+    billing values checkout would store (the ΑΦΜ without its prefix, the
+    delivery address where no billing address is named)."""
     if candidate.pk is None:
         return {}
     stored = (
@@ -151,6 +166,9 @@ def model_errors(candidate: Order) -> dict[str, list[ValidationError]]:
         for field in (*DELIVERY_FIELDS, *DOCUMENT_FIELDS)
     }
     locked = locked_field_errors(stored, proposed)
+    document, billing = document_errors(stored, proposed)
+    for field, value in billing.items():
+        setattr(candidate, field, value)
     return {
         **{
             field: [ValidationError(m, code=ORDER_FIELD_LOCKED) for m in found]
@@ -158,7 +176,7 @@ def model_errors(candidate: Order) -> dict[str, list[ValidationError]]:
         },
         **{
             field: [ValidationError(m) for m in found]
-            for field, found in document_errors(stored, proposed).items()
+            for field, found in document.items()
             if field not in locked
         },
     }

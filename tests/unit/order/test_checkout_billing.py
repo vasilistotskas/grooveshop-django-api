@@ -6,7 +6,11 @@ from unittest.mock import patch
 
 import pytest
 
-from order.checkout.billing import InvoiceDetailsRefused, billing_fields
+from order.checkout.billing import (
+    InvoiceDetailsRefused,
+    billing_fields,
+    invoice_details,
+)
 from order.models.order import Order
 
 _DELIVERY = {
@@ -81,3 +85,46 @@ def test_invoice_with_feature_off_raises_invoicing_disabled():
 
     assert exc_info.value.code == "invoicing_disabled"
     assert set(exc_info.value.errors) == {"document_type"}
+
+
+def test_invoice_details_need_no_feature_gate():
+    """The gate is checkout's: an edit of a placed invoice is judged on its
+    details alone."""
+    with patch(
+        "order.checkout.billing.features.feature_on", return_value=False
+    ):
+        result = invoice_details(_INVOICE_BASE, pickup=False)
+
+    assert result["billing_vat_id"] == "123456783"
+
+
+def test_invoice_details_store_the_vat_id_without_its_prefix():
+    result = invoice_details(
+        {**_INVOICE_BASE, "billing_vat_id": "EL123456783"}, pickup=False
+    )
+
+    assert result["billing_vat_id"] == "123456783"
+
+
+def test_invoice_details_refuse_an_invalid_vat_id_alone_with_its_code():
+    with pytest.raises(InvoiceDetailsRefused) as exc_info:
+        invoice_details(
+            {**_INVOICE_BASE, "billing_vat_id": "123456789"}
+            | {"billing_company_name": ""},
+            pickup=False,
+        )
+
+    assert exc_info.value.code == "vat_id_invalid"
+    assert set(exc_info.value.errors) == {"billing_vat_id"}
+
+
+def test_invoice_details_refuse_a_missing_vat_id_alone():
+    with pytest.raises(InvoiceDetailsRefused) as exc_info:
+        invoice_details(
+            {**_INVOICE_BASE, "billing_vat_id": ""}
+            | {"billing_company_name": ""},
+            pickup=False,
+        )
+
+    assert exc_info.value.code == "vat_id_required"
+    assert set(exc_info.value.errors) == {"billing_vat_id"}

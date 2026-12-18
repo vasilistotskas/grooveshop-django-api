@@ -59,6 +59,9 @@ WAIT = 10
 #: and the form would then refuse the phone instead of the address.
 PHONE = "+302101234567"
 
+#: A Greek ΑΦΜ whose check digit is right.
+VAT_ID = "094014201"
+
 #: Every field of the delivery address a voucher locks, as the admin form
 #: names it and a value that differs from what the factory writes.
 ADDRESS_CHANGES = {
@@ -475,26 +478,54 @@ class TestTheDocument:
     def _invoicing_on(self):
         switch_store_settings(B2B_INVOICING_ENABLED=True)
 
-    def test_an_invoice_must_name_the_buyers_tax_identity(self):
+    def test_an_invoice_must_name_the_vat_id_first_and_alone(self):
         order = _order(None, None)
 
         form = admin_change_form(order, document_type="INVOICE")
+
+        assert not form.is_valid()
+        assert list(form.errors) == ["billing_vat_id"]
+
+    def test_an_invoice_must_then_name_the_rest_of_the_identity(self):
+        order = _order(None, None)
+
+        form = admin_change_form(
+            order, document_type="INVOICE", billing_vat_id=VAT_ID
+        )
 
         assert not form.is_valid()
         assert sorted(form.errors) == [
             "billing_activity",
             "billing_company_name",
             "billing_tax_office",
-            "billing_vat_id",
         ]
 
-    def test_an_invoice_with_its_identity_saves(self):
+    def test_an_invoice_needs_a_valid_greek_vat_id(self):
         order = _order(None, None)
 
         form = admin_change_form(
             order,
             document_type="INVOICE",
-            billing_vat_id="094014201",
+            billing_vat_id="094014202",
+            billing_company_name="Acme ΑΕ",
+            billing_tax_office="Α' Θεσσαλονίκης",
+            billing_activity="Εμπόριο",
+        )
+
+        assert not form.is_valid()
+        assert [
+            str(e.message) for e in form.errors.as_data()["billing_vat_id"]
+        ] == [_en("Enter a valid Greek VAT number (ΑΦΜ).")]
+
+    def test_an_invoice_with_its_identity_saves_with_checkouts_values(self):
+        """The ΑΦΜ without its prefix and the delivery address as the
+        billing address, as checkout stores them."""
+        order = _order(None, None)
+
+        form = admin_change_form(
+            order,
+            document_type="INVOICE",
+            billing_vat_id=f"EL{VAT_ID}",
             billing_company_name="Acme ΑΕ",
             billing_tax_office="Α' Θεσσαλονίκης",
             billing_activity="Εμπόριο",
@@ -503,10 +534,29 @@ class TestTheDocument:
         assert form.is_valid(), form.errors
         form.save()
         order.refresh_from_db()
-        assert (order.document_type, order.billing_vat_id) == (
-            "INVOICE",
-            "094014201",
+        assert (
+            order.document_type,
+            order.billing_vat_id,
+            order.billing_street,
+            order.billing_street_number,
+            order.billing_city,
+            order.billing_zipcode,
+        ) == ("INVOICE", VAT_ID, "Εγνατίας", "7", "Θεσσαλονίκη", "54622")
+
+    def test_a_pickup_point_invoice_names_the_companys_own_address(self):
+        order = _order(None, None, shipping_kind=ShippingKind.PICKUP_POINT)
+
+        form = admin_change_form(
+            order,
+            document_type="INVOICE",
+            billing_vat_id=VAT_ID,
+            billing_company_name="Acme ΑΕ",
+            billing_tax_office="Α' Θεσσαλονίκης",
+            billing_activity="Εμπόριο",
         )
+
+        assert not form.is_valid()
+        assert list(form.errors) == ["billing_street"]
 
     def test_a_receipt_carries_no_tax_identity(self):
         order = _order(None, None)

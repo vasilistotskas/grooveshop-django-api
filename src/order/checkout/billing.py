@@ -11,11 +11,14 @@ for a pickup-point order). A retail receipt blanks all nine
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from django.utils.translation import gettext_lazy as _
+from rest_framework.exceptions import ErrorDetail
+from rest_framework.exceptions import ValidationError as DRFValidationError
 lazy from django_stubs_ext import StrOrPromise
 
+from b2b.validators import normalise_greek_vat
 from order.models.order import Order
 from tenant import features
 
@@ -34,8 +37,7 @@ def missing_invoice_identity(
 ) -> dict[str, StrOrPromise]:
     """What an invoice must name and ``values`` leaves blank: the ΑΦΜ and,
     as a Greek invoice must name the counterparty, the company, the tax
-    office and the activity. One rule for a checkout and for an edit of a
-    placed order (``order.edit_rules``)."""
+    office and the activity. A step of :func:`invoice_details`."""
     missing: dict[str, StrOrPromise] = {}
     if not values.get("billing_vat_id"):
         missing["billing_vat_id"] = _(
@@ -69,16 +71,38 @@ def billing_fields(attrs: Mapping[str, Any], *, pickup: bool) -> dict[str, str]:
             code="invoicing_disabled",
         )
 
+    return invoice_details(attrs, pickup=pickup)
+
+
+def invoice_details(
+    attrs: Mapping[str, Any], *, pickup: bool
+) -> dict[str, str]:
+    """Judge the buyer's identity and billing address of an invoice and
+    return the nine :attr:`Order.BILLING_FIELDS` values to store.
+
+    The one rule for a checkout (:func:`billing_fields`, after its feature
+    gate) and for an edit of a placed order (``order.edit_rules``): the ΑΦΜ
+    is named and a valid Greek one, the company, tax office and activity
+    are named, and the billing address is either named in full or, for an
+    order delivered to the buyer, copied from the delivery address.
+    """
     missing = missing_invoice_identity(attrs)
-    # The ΑΦΜ first, alone: without it the rest is not asked for.
+    # The ΑΦΜ first, alone: without a valid one the rest is not asked for.
     if "billing_vat_id" in missing:
         raise InvoiceDetailsRefused(
             {"billing_vat_id": missing["billing_vat_id"]},
             code="vat_id_required",
         )
+    try:
+        billing_vat_id = normalise_greek_vat(attrs["billing_vat_id"])
+    except DRFValidationError as exc:
+        # ``normalise_greek_vat`` raises one error, with its code.
+        refusal = cast(list[ErrorDetail], exc.detail)[0]
+        raise InvoiceDetailsRefused(
+            {"billing_vat_id": str(refusal)}, code=str(refusal.code)
+        ) from exc
     if missing:
         raise InvoiceDetailsRefused(missing, code="required")
-    billing_vat_id = attrs["billing_vat_id"]
 
     # Blank billing address ⇒ the buyer said "same as delivery". Copy
     # EXPLICITLY so the Order row snapshots the invoice address instead of

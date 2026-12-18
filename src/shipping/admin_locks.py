@@ -18,6 +18,7 @@ from django.db import transaction
 
 from order import edit_rules
 from shipping.locks import lock_order_and_shipments
+from shipping.services import ShippingService
 
 
 class OrderRowLockedAdmin(admin.ModelAdmin):
@@ -74,6 +75,18 @@ class OrderRowLockedAdmin(admin.ModelAdmin):
             obj.save(update_fields=changed_columns(obj, form.changed_data))
             return
         super().save_model(request, obj, form, change)
+
+    def has_delete_permission(self, request: Any, obj: Any = None) -> bool:
+        """A shipment holding a live voucher, or one in flight, is not
+        deleted: the order's delivery lock is read from it
+        (``order.edit_rules``)."""
+        if (
+            obj is not None
+            and self.order_field is not None
+            and ShippingService.shipment_has_live_voucher(obj)
+        ):
+            return False
+        return super().has_delete_permission(request, obj)
 
     def _order_pk(self, object_id: str) -> Any:
         pk = unquote(object_id)

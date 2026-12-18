@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from django.db.models import ProtectedError, QuerySet
 from django.db.models.signals import m2m_changed
 from django.dispatch import receiver
 
 from core.cache.invalidation import mark_model_stale
 from shipping.models import ShippingZone, ShippingZoneRegion
+lazy from shipping.services import ShippingService
 
 _CHANGES = frozenset({"post_add", "post_remove", "post_clear"})
 
@@ -26,3 +28,28 @@ def zone_regions_changed(sender, instance, action, **kwargs) -> None:
     """
     if action in _CHANGES:
         mark_model_stale(ShippingZoneRegion)
+
+
+def refuse_deleting_a_live_shipment(
+    sender, instance, origin=None, **kwargs
+) -> None:
+    """Refuse to delete a carrier shipment that holds a live voucher or has
+    a request in flight (``ShippingService.shipment_has_live_voucher``): the
+    order's delivery lock is read from that row, so deleting it would unlock
+    the address while the courier still holds the parcel.
+
+    Connected by each carrier app, for its shipment model, to ``pre_delete``:
+    a ``delete()`` of the row and a queryset's ``delete()`` (the admin's
+    bulk action) are refused. A deletion that reaches the row from its order
+    (``origin`` is the order) is not this guard's to judge.
+    """
+    direct = origin is instance or (
+        isinstance(origin, QuerySet) and origin.model is sender
+    )
+    if direct and ShippingService.shipment_has_live_voucher(instance):
+        raise ProtectedError(
+            "A shipment with a live voucher or a request in flight cannot be "
+            "deleted: it keeps the order's delivery locked. Cancel the "
+            "voucher first.",
+            {instance},
+        )

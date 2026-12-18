@@ -16,7 +16,7 @@ from unittest.mock import patch
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import OperationalError, connection, transaction
-from django.test import Client, RequestFactory
+from django.test import RequestFactory
 from django.urls import reverse
 from django_tenants.utils import schema_context
 
@@ -37,18 +37,6 @@ WAIT = 10
 
 #: PostgreSQL's ``lock_not_available``: what ``NOWAIT`` answers.
 LOCK_NOT_AVAILABLE = "55P03"
-
-
-@pytest.fixture
-def staff_client():
-    user = get_user_model().objects.create_superuser(
-        username="boss", email="boss@example.com", password="x"
-    )
-    client = Client()
-    client.force_login(
-        user, backend="tenant.auth_backends.PlatformStaffBackend"
-    )
-    return client
 
 
 def _order_page(order):

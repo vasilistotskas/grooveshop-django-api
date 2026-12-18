@@ -540,6 +540,21 @@ class ShippingService:
         return False
 
     @classmethod
+    def shipment_has_live_voucher(cls, shipment: Any) -> bool:
+        """:meth:`has_live_voucher` for one carrier shipment row, as stored:
+        the row's own carrier answers. ``False`` for a row no registered
+        carrier owns."""
+        for adapter in registered_providers():
+            if adapter.shipment_relation is None:
+                continue
+            owned = Order._meta.get_field(adapter.shipment_relation)
+            if owned.related_model is type(shipment):
+                return adapter.has_live_voucher(
+                    type(shipment)._default_manager.get(pk=shipment.pk)
+                )
+        return False
+
+    @classmethod
     def _stored_shipment(cls, order: Order):
         """The order's carrier adapter and its shipment row as stored, or
         ``None`` when the order has no carrier or shipment.

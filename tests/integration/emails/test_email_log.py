@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import json
 import logging
+import traceback
 from datetime import timedelta
 from smtplib import (
     SMTPAuthenticationError,
+    SMTPDataError,
     SMTPRecipientsRefused,
+    SMTPSenderRefused,
     SMTPServerDisconnected,
 )
 from unittest import mock
@@ -22,8 +25,10 @@ from django.core import mail
 from django.db import OperationalError, connection, transaction
 from django.test import override_settings
 from django.utils import timezone
+from django_celery_results.models import TaskResult
 from extra_settings.models import Setting
 
+from core.retry import is_permanent_failure, is_recipient_refused, smtp_codes
 from emails import optout
 from emails.gates import FeatureGate
 from emails.log import (
@@ -36,6 +41,8 @@ from emails.recipients import Recipient
 from emails.send import Status, send_email
 from emails.tasks import purge_expired_email_logs
 from emails.types import Kind
+from tests.utils import email_tasks
+from tests.utils.dispatch import trace_attempt
 from tests.utils.emails import probe, probe_object
 
 pytestmark = pytest.mark.django_db
@@ -324,6 +331,95 @@ class TestFailureLogs:
             self._send_failing(requests.ConnectionError, caplog)
 
         self._assert_clean(caplog, "ConnectionError")
+
+
+class TestSmtpFailuresHoldNoAddress:
+    """The SMTP transport raises its failure again as the same ``smtplib``
+    class, codes kept, addresses masked and the server's text dropped, so
+    nothing downstream of the send sees an address (django#1137)."""
+
+    def _raised(self, error: Exception) -> Exception:
+        with (
+            mock.patch(
+                "emails.transport.EmailMultiAlternatives.send",
+                side_effect=error,
+            ),
+            pytest.raises(type(error)) as raised,
+        ):
+            send_email("probe.notice", probe_object())
+        return raised.value
+
+    def _text(self, error: BaseException) -> str:
+        return " ".join(
+            [str(error), repr(error), repr(vars(error))]
+            + traceback.format_exception(error)
+        )
+
+    @pytest.mark.parametrize(("code", "permanent"), [(550, True), (450, False)])
+    def test_a_refused_recipient_keeps_its_code_and_loses_its_address(
+        self, catalogue, code, permanent
+    ):
+        catalogue(probe())
+
+        error = self._raised(
+            SMTPRecipientsRefused(
+                {ADDRESS: (code, f"<{ADDRESS}>: user unknown".encode())}
+            )
+        )
+
+        assert error.recipients == {"c***@e***.test": (code, b"")}
+        assert ADDRESS not in self._text(error)
+        assert smtp_codes(error) == [code]
+        assert is_recipient_refused(error) is permanent
+        assert is_permanent_failure(error) is permanent
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            SMTPDataError(554, f"5.7.1 <{ADDRESS}> rejected".encode()),
+            SMTPSenderRefused(553, f"for {ADDRESS}".encode(), ADDRESS),
+        ],
+        ids=["data", "sender"],
+    )
+    def test_a_servers_reply_is_dropped_and_its_code_kept(
+        self, catalogue, error
+    ):
+        catalogue(probe())
+
+        raised = self._raised(error)
+
+        assert type(raised) is type(error)
+        assert raised.smtp_code == error.smtp_code
+        assert raised.smtp_error == b""
+        assert ADDRESS not in self._text(raised)
+
+    def test_the_tasks_failure_log_and_stored_row_hold_no_address(
+        self, tenant, catalogue, caplog
+    ):
+        """Run as a worker runs it: ``MonitoredTask.on_failure`` logs the
+        failure and the result backend stores its row and traceback."""
+        catalogue(probe())
+        refused = SMTPRecipientsRefused(
+            {ADDRESS: (550, f"<{ADDRESS}>: user unknown".encode())}
+        )
+
+        with (
+            mock.patch(
+                "emails.transport.EmailMultiAlternatives.send",
+                side_effect=refused,
+            ),
+            caplog.at_level(logging.DEBUG),
+        ):
+            trace_attempt(tenant, email_tasks.send_monitored, (), retries=0)
+
+        row = TaskResult.objects.get(task_id="attempt-id")
+        assert row.status == "FAILURE"
+        assert "SMTPRecipientsRefused" in row.traceback
+        stored = " ".join(str(value) for value in vars(row).values())
+        assert ADDRESS not in stored
+        failed = [r for r in caplog.records if r.name == "core.monitored_task"]
+        assert [r.levelname for r in failed] == ["ERROR"]
+        assert [r.name for r in caplog.records if _quotes_the_address(r)] == []
 
 
 class TestHelpers:

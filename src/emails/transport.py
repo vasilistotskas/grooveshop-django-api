@@ -12,11 +12,21 @@ one transport ``settings.EMAIL_TRANSPORT`` names:
 A failure (SMTP or HTTP) propagates, so the calling task's own
 ``autoretry_for=MAIL_TRANSIENT_ERRORS`` still applies. A demo store's own
 mailboxes are dropped on both transports.
+
+No failure that leaves here holds an address: it reaches the task's
+failure log (``MonitoredTask.on_failure``), the stored failure row
+(``django_celery_results``) and every caller's own log line. Resend's are
+worded by ``emails.resend``. An SMTP server's reply can quote the recipient,
+and ``SMTPRecipientsRefused`` is keyed by it, so :func:`_without_addresses`
+raises the same ``smtplib`` class again with each code kept (``core.retry``
+decides a retry by them, and ``is_recipient_refused`` by the class), the
+recipients masked and the server's text left out.
 """
 
 from __future__ import annotations
 
 import base64
+import smtplib
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -27,6 +37,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.db import connection
 
 from core.mail import without_demo_mailboxes
+from emails import log as email_log
 from emails import resend
 from emails.models import EmailProvider
 from emails.render import RenderedEmail
@@ -110,8 +121,34 @@ def _deliver_smtp(
         message.attach(
             attachment.filename, attachment.content, attachment.mimetype
         )
-    message.send()
+    try:
+        message.send()
+    except smtplib.SMTPException as error:
+        raise _without_addresses(error) from None
     return Receipt(provider=EmailProvider.SMTP)
+
+
+def _without_addresses(error: smtplib.SMTPException) -> smtplib.SMTPException:
+    """*error* as the same ``smtplib`` class with every code it carries and
+    no address: a refused recipient or sender is masked
+    (``email_log.mask_address``) and a server's reply, which can quote one,
+    is dropped. An exception
+    with no reply (a dropped connection) is library text and is returned
+    as it is."""
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        return smtplib.SMTPRecipientsRefused(
+            {
+                email_log.mask_address(address): (code, b"")
+                for address, (code, _reply) in error.recipients.items()
+            }
+        )
+    if isinstance(error, smtplib.SMTPSenderRefused):
+        return smtplib.SMTPSenderRefused(
+            error.smtp_code, b"", email_log.mask_address(str(error.sender))
+        )
+    if isinstance(error, smtplib.SMTPResponseException):
+        return type(error)(error.smtp_code, b"")
+    return error
 
 
 def _deliver_resend(

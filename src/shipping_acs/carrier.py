@@ -140,18 +140,24 @@ class AcsCarrier(ShippingCarrierInterface):
         return bool(shipment.voucher_no)
 
     def has_live_voucher(self, shipment: Any) -> bool:
-        """A voucher ACS minted (or staff adopted), or a request for one
-        that may have reached ACS (a mint claim is out, or its outcome is
-        unknown, ``AcsMintClaims``), and nobody canceled: a cancel leaves
-        ``voucher_no`` on the row. A request the voucher hold keeps from
-        ACS holds no claim and was never sent."""
-        if shipment.shipment_state == AcsShipmentState.CANCELED:
-            return False
-        return (
-            bool(shipment.voucher_no)
-            or shipment.voucher_request_unknown_at is not None
+        """A voucher ACS minted (or staff adopted) that nobody canceled, or
+        a request for one that may have reached ACS: a mint claim is out, or
+        its outcome is unknown (``AcsMintClaims``). A request the voucher
+        hold keeps from ACS holds no claim and was never sent.
+
+        A cancel leaves ``voucher_no`` on the row, so it ends the voucher
+        and not a request: canceled before staff resolved a lost request,
+        the shipment still has ACS holding a voucher, or about to mint one
+        for the address it was sent with (a late answer saves it), until
+        staff adopt it, request again or close the check
+        (``AcsVoucherRepairs``)."""
+        request_outstanding = (
+            shipment.voucher_request_unknown_at is not None
             or (shipment.metadata or {}).get("mint_started_at") is not None
         )
+        if shipment.shipment_state == AcsShipmentState.CANCELED:
+            return request_outstanding
+        return bool(shipment.voucher_no) or request_outstanding
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The station's address, only from the catalogue row of the exact

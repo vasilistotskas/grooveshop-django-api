@@ -10,6 +10,7 @@ priced for them), and the invoice or receipt stays what checkout accepts.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -95,21 +96,29 @@ CARRIERS = ["acs", "boxnow"]
 EVERY_STATUS = list(OrderStatus)
 
 
-#: Stands for the moment the test runs, in the form its column holds.
+#: Stand for the moment the test runs and for an hour before it (a claim a
+#: stopped worker left), in the form each column holds.
 NOW = "now"
+LONG_AGO = "long ago"
+MOMENTS = {NOW: timedelta(0), LONG_AGO: timedelta(hours=1)}
 
 
 def _row(spec: dict) -> dict:
-    """``spec`` with ``NOW`` made the current time: a timestamp column takes
-    a datetime, a key of the shipment's metadata its ISO string."""
+    """``spec`` with each moment made a time: a timestamp column takes a
+    datetime, a key of the shipment's metadata its ISO string."""
     now = timezone.now()
+
+    def at(value, *, iso: bool):
+        if value not in MOMENTS:
+            return value
+        moment = now - MOMENTS[value]
+        return moment.isoformat() if iso else moment
+
     return {
         key: (
-            {k: now.isoformat() if v == NOW else v for k, v in value.items()}
+            {k: at(v, iso=True) for k, v in value.items()}
             if key == "metadata"
-            else now
-            if value == NOW
-            else value
+            else at(value, iso=False)
         )
         for key, value in spec.items()
     }
@@ -126,7 +135,19 @@ ACS_SHIPMENTS = {
         "shipment_state": AcsShipmentState.CANCELED,
     },
     "claim": {"metadata": {"mint_started_at": NOW}},
+    # Left by a worker that stopped after the request may have left.
+    "expired_claim": {"metadata": {"mint_started_at": LONG_AGO}},
     "unknown": {"voucher_request_unknown_at": NOW},
+    # Canceled locally while ACS may still mint (staff cancel the shipment
+    # before they resolve the request): no voucher number to be canceled.
+    "canceled_claim": {
+        "shipment_state": AcsShipmentState.CANCELED,
+        "metadata": {"mint_started_at": NOW},
+    },
+    "canceled_unknown": {
+        "shipment_state": AcsShipmentState.CANCELED,
+        "voucher_request_unknown_at": NOW,
+    },
     # Kept from ACS by the voucher hold: never sent.
     "held": {"voucher_request_held_at": NOW},
 }
@@ -138,6 +159,7 @@ BOXNOW_SHIPMENTS = {
         "parcel_state": BoxNowParcelState.CANCELED,
     },
     "claim": {"metadata": {"mint_started_at": NOW}},
+    "expired_claim": {"metadata": {"mint_started_at": LONG_AGO}},
     "uncertain": {"metadata": {"creation_uncertain_at": NOW}},
     # The outcome is known: both are cleared.
     "cleared": {
@@ -524,8 +546,12 @@ class TestTheDocument:
 #: already on its way.
 IN_FLIGHT = [
     ("acs", "claim"),
+    ("acs", "expired_claim"),
     ("acs", "unknown"),
+    ("acs", "canceled_claim"),
+    ("acs", "canceled_unknown"),
     ("boxnow", "claim"),
+    ("boxnow", "expired_claim"),
     ("boxnow", "uncertain"),
 ]
 #: Nothing was sent: ACS's hold keeps a request back, and a BOX NOW creation

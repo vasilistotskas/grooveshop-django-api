@@ -6,8 +6,14 @@ a failure's text never reaches the row.
 
 from __future__ import annotations
 
+import json
+import logging
 from datetime import timedelta
-from smtplib import SMTPAuthenticationError, SMTPServerDisconnected
+from smtplib import (
+    SMTPAuthenticationError,
+    SMTPRecipientsRefused,
+    SMTPServerDisconnected,
+)
 from unittest import mock
 
 import pytest
@@ -240,6 +246,84 @@ class TestPrivacy:
         for row in rows:
             for column, value in row.items():
                 assert "customer@" not in str(value), column
+
+
+def _quotes_the_address(record: logging.LogRecord) -> bool:
+    """Whether any part of *record*, its extras and traceback included,
+    holds the address."""
+    text = " ".join(
+        [record.getMessage(), logging.Formatter().format(record)]
+        + [str(value) for value in vars(record).values()]
+    )
+    return ADDRESS in text
+
+
+class TestFailureLogs:
+    """A failed send is logged and recorded by class and code only: the
+    transport's own text can quote the recipient (django#1137)."""
+
+    def _send_failing(self, error_class, caplog) -> None:
+        with caplog.at_level(logging.DEBUG), pytest.raises(error_class):
+            send_email("probe.notice", probe_object())
+
+    def _assert_clean(self, caplog, error: str) -> None:
+        assert [
+            r.getMessage() for r in caplog.records if r.name == "emails.send"
+        ] == [f"Email probe.notice failed: {error}"]
+        assert [r.name for r in caplog.records if _quotes_the_address(r)] == []
+        [row] = EmailLog.objects.all()
+        assert (row.status, row.error) == (Status.FAILED, error)
+
+    def test_an_smtp_refusal_naming_the_recipient(self, catalogue, caplog):
+        catalogue(probe())
+        refused = SMTPRecipientsRefused(
+            {ADDRESS: (550, f"5.1.1 <{ADDRESS}>: user unknown".encode())}
+        )
+
+        with mock.patch(
+            "emails.transport.EmailMultiAlternatives.send",
+            side_effect=refused,
+        ):
+            self._send_failing(SMTPRecipientsRefused, caplog)
+
+        self._assert_clean(caplog, "SMTPRecipientsRefused")
+
+    def test_a_resend_refusal_quoting_the_recipient(
+        self, catalogue, caplog, settings
+    ):
+        catalogue(probe())
+        settings.EMAIL_TRANSPORT = "resend"
+        settings.RESEND_API_KEY = "re_platform_key"
+        answer = requests.Response()
+        answer.status_code = 422
+        answer._content = json.dumps(
+            {
+                "name": "validation_error",
+                "message": f"Invalid `to` field: {ADDRESS}",
+            }
+        ).encode()
+
+        with mock.patch("emails.resend.requests.post", return_value=answer):
+            self._send_failing(requests.HTTPError, caplog)
+
+        self._assert_clean(caplog, "HTTPError http 422")
+
+    def test_a_resend_connection_error_quoting_the_recipient(
+        self, catalogue, caplog, settings
+    ):
+        catalogue(probe())
+        settings.EMAIL_TRANSPORT = "resend"
+        settings.RESEND_API_KEY = "re_platform_key"
+
+        with mock.patch(
+            "emails.resend.requests.post",
+            side_effect=requests.ConnectionError(
+                f"reset while sending {ADDRESS}"
+            ),
+        ):
+            self._send_failing(requests.ConnectionError, caplog)
+
+        self._assert_clean(caplog, "ConnectionError")
 
 
 class TestHelpers:

@@ -144,7 +144,10 @@ keyed hash of the address (`optout.address_hash`) and a masked form
 (`j***@e***.com`). **It holds no address and no body**: a body is
 re-rendered from the type and its object, and `error` is the failure's class
 and SMTP or HTTP code, never its message (a relay's text can quote the
-recipient). `tests/integration/emails/test_email_log.py` scans every column.
+recipient). The warning `Email <type> failed: <class and code>` that
+`send.deliver_to` logs carries the same text and no traceback.
+`tests/integration/emails/test_email_log.py` scans every column, and every
+captured log record of a failed SMTP and Resend send.
 **The log never stops or changes a send.** A write that fails (the insert
 before the send, the update after it, a skip) is reported as `Email <type> is
 not logged` and swallowed: raising would keep an alert about a failing

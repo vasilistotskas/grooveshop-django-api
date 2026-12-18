@@ -309,7 +309,10 @@ platform's `public` rows have no store to tell.
   refuses it, the provider's event suppresses it again and the warning
   returns.
 - **`suppression.removed`** (`events.removed`): an address taken off Resend's
-  list (in its dashboard, or by the lift) clears our row for it. The event has
+  list (in its dashboard, or by the lift) clears our row for it. The receiver
+  queues it as `emails.tasks.apply_suppression_removal` with the address's
+  hash and the event's time (`events.removal_of`), never the address, since a
+  task's arguments reach its failure log and stored row. The event has
   no tags, so it speaks for every schema the team sends for: on a store's own
   endpoint that store, on the platform's endpoint `public` and every store
   without its own sender (`setup.platform_team_schemas`). Only rows written before the
@@ -317,8 +320,8 @@ platform's `public` rows have no store to tell.
   suppression written after it (the lift's test bouncing). Each schema is
   cleared in its own savepoint: a database error in one is logged (schema and
   error class, never the address) and the others are still cleared, then
-  `events.RemovalIncomplete` makes `process_provider_event` retry the event
-  (every schema cleared again; the same `max_retries` as a missing row), and
+  `events.RemovalIncomplete` makes the task retry it (every schema cleared
+  again, `max_retries` 4), and
   a schema that keeps failing ends as a recorded task failure. An event
   without an address or a time is dropped. Every endpoint must be subscribed to it.
 

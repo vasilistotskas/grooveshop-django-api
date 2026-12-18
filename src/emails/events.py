@@ -10,7 +10,8 @@ late ``delayed`` must not undo ``delivered``.
 
 ``suppression.removed`` is about an address, not a message: it carries no
 tags, and clears our row for that address wherever the team that removed it
-sends (``removed``).
+sends (``removed``). The receiver queues it as its own task with the
+address's hash (``removal_of``), never through ``route``.
 """
 
 from __future__ import annotations
@@ -141,8 +142,6 @@ def route(svix_id: str, payload: dict[str, Any]) -> bool:
     task runs in ``public``) routes by the tag, to ``public`` or to a store
     that exists.
     """
-    if payload.get("type") == SUPPRESSION_REMOVED:
-        return removed(payload)
     tags = (payload.get("data") or {}).get("tags") or {}
     schema = tags.get(SCHEMA_TAG)
     here = connection.schema_name
@@ -167,9 +166,23 @@ def route(svix_id: str, payload: dict[str, Any]) -> bool:
         return process(svix_id, payload)
 
 
-def removed(payload: dict[str, Any]) -> bool:
-    """Clear our suppression of the address Resend let go; ``False`` when
-    the event names no address or no time and is dropped.
+def removal_of(payload: dict[str, Any]) -> tuple[str, str] | None:
+    """``(address hash, time)`` of a ``suppression.removed`` event, the
+    only parts of it :func:`removed` needs, or ``None`` when it names no
+    address or no time and is dropped. The receiver queues these, never the
+    address: a task's arguments reach its failure log and stored row."""
+    data = payload.get("data") or {}
+    address = data.get("email")
+    removed_at = parse_datetime(str(payload.get("created_at", "")))
+    if not isinstance(address, str) or not address or removed_at is None:
+        logger.warning("Suppression removal dropped: no address or no time")
+        return None
+    return optout.address_hash(address), removed_at.isoformat()
+
+
+def removed(key: str, removed_at: datetime) -> None:
+    """Clear our suppression of the address (by its hash, *key*) that
+    Resend let go at *removed_at*.
 
     Resend's list belongs to a team, so the removal speaks for every schema
     that team sends for: on a store's own endpoint that store alone, on the
@@ -180,19 +193,11 @@ def removed(payload: dict[str, Any]) -> bool:
     cannot undo it.
 
     Each schema is cleared in its own savepoint, so a database error in one
-    is logged (the schema and the error's class, never the address) and the
-    others are still cleared; then :class:`RemovalIncomplete` names the
-    schemas that failed, for the task to retry. A retry clears every schema
-    again, which is safe: the delete is the same, and rows written since
-    the removal are kept.
+    is logged (the schema and the error's class) and the others are still
+    cleared; then :class:`RemovalIncomplete` names the schemas that failed,
+    for the task to retry. A retry clears every schema again, which is safe:
+    the delete is the same, and rows written since the removal are kept.
     """
-    data = payload.get("data") or {}
-    address = data.get("email")
-    removed_at = parse_datetime(str(payload.get("created_at", "")))
-    if not isinstance(address, str) or not address or removed_at is None:
-        logger.warning("Suppression removal dropped: no address or no time")
-        return False
-    key = optout.address_hash(address)
     schemas = (
         setup.platform_team_schemas()
         if connection.schema_name == get_public_schema_name()
@@ -212,7 +217,6 @@ def removed(payload: dict[str, Any]) -> bool:
             failed.append(schema)
     if failed:
         raise RemovalIncomplete(failed)
-    return True
 
 
 def _clear(address_hash: str, removed_at: datetime) -> None:

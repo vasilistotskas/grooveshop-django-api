@@ -4,7 +4,7 @@ notice about a suppressed inbox."""
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.utils import timezone
 
@@ -13,7 +13,7 @@ from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
 from core.retry import MAIL_TRANSIENT_ERRORS, TRANSIENT_DB_ERRORS
 from core.store_settings import store_setting
-from emails import inboxes
+from emails import events, inboxes
 from emails import send as email_send
 from emails.emails import SUPPRESSED_KEY
 from emails.events import EmailLogNotFound, RemovalIncomplete, route
@@ -53,7 +53,7 @@ def purge_expired_email_logs() -> dict[str, int]:
 @celery_app.task(
     base=MonitoredTask,
     max_retries=4,
-    autoretry_for=(EmailLogNotFound, RemovalIncomplete, *TRANSIENT_DB_ERRORS),
+    autoretry_for=(EmailLogNotFound, *TRANSIENT_DB_ERRORS),
     retry_backoff=5,
     retry_jitter=True,
 )
@@ -63,12 +63,29 @@ def process_provider_event(svix_id: str, payload: dict) -> bool:
     Runs in the schema of the host that received it. A row that is not there
     yet is retried a few times, because a fast event can beat the send's
     write of the provider id; one that never appears (purged, or foreign)
-    ends as a recorded task failure. A ``suppression.removed`` that some
-    schemas could not apply (``RemovalIncomplete``) is retried the same way,
+    ends as a recorded task failure.
+    """
+    return route(svix_id, payload)
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=4,
+    autoretry_for=(RemovalIncomplete, *TRANSIENT_DB_ERRORS),
+    retry_backoff=5,
+    retry_jitter=True,
+)
+def apply_suppression_removal(address_hash: str, removed_at: str) -> None:
+    """Apply a verified ``suppression.removed`` (``emails.events.removed``)
+    for the address with this hash, removed at *removed_at* (ISO 8601).
+
+    Runs in the schema of the host that received it, which says whose team
+    removed it. Its arguments hold the hash, never the address. A removal
+    that some schemas could not apply (``RemovalIncomplete``) is retried,
     every schema cleared again, and ends as a recorded failure naming those
     schemas if they keep failing.
     """
-    return route(svix_id, payload)
+    events.removed(address_hash, datetime.fromisoformat(removed_at))
 
 
 @celery_app.task(

@@ -27,7 +27,7 @@ from emails.models import (
     EmailSuppression,
 )
 from emails.send import Status, send_email
-from emails.tasks import process_provider_event
+from emails.tasks import apply_suppression_removal, process_provider_event
 from emails.types import Kind
 from tests.utils.emails import probe, probe_object
 
@@ -111,6 +111,40 @@ class TestVerification:
 
         assert response.status_code == 200
         delay.assert_called_once_with("msg_1", payload)
+
+    def test_a_removal_is_queued_as_the_hash_and_the_time(self, tenant):
+        """A task's arguments reach its failure log and stored row, so the
+        receiver queues the address's hash, never the address."""
+        payload = {
+            "type": "suppression.removed",
+            "created_at": "2026-11-17T19:32:00.000Z",
+            "data": {"id": "s_1", "email": ADDRESS, "origin": "bounce"},
+        }
+
+        with (
+            mock.patch.object(process_provider_event, "delay") as routed,
+            mock.patch.object(apply_suppression_removal, "delay") as removal,
+        ):
+            response = _post(payload)
+
+        assert response.status_code == 200
+        routed.assert_not_called()
+        removal.assert_called_once_with(
+            optout.address_hash(ADDRESS), "2026-11-17T19:32:00+00:00"
+        )
+
+    def test_a_removal_without_an_address_queues_nothing(self, tenant):
+        payload = {"type": "suppression.removed", "created_at": "2026-11-17"}
+
+        with (
+            mock.patch.object(process_provider_event, "delay") as routed,
+            mock.patch.object(apply_suppression_removal, "delay") as removal,
+        ):
+            response = _post(payload)
+
+        assert response.status_code == 200
+        routed.assert_not_called()
+        removal.assert_not_called()
 
     def test_one_changed_byte_is_a_400_and_queues_nothing(self, tenant):
         payload = _event(_log(), "email.delivered", tenant.schema_name)

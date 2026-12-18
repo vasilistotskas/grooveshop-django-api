@@ -186,6 +186,15 @@ def _still_suppressed(schema: str, address_hash: str) -> bool:
         ).exists()
 
 
+def _remove(schema: str, address: str) -> None:
+    """Deliver a ``suppression.removed`` to *schema*'s endpoint: the
+    receiver queues the hash and the time, run here in that schema."""
+    removal = events.removal_of(_removed(address))
+    assert removal is not None
+    with schema_context(schema):
+        email_tasks.apply_suppression_removal.run(*removal)
+
+
 def _removed(address: str) -> dict:
     return {
         "type": "suppression.removed",
@@ -221,8 +230,7 @@ def test_a_removal_on_the_platform_team_clears_every_schema_it_sends_for(
     for schema in (PUBLIC, mt_tenant.schema_name, mt_tenant_b.schema_name):
         _suppressed(schema, key)
 
-    with schema_context(PUBLIC):
-        assert events.route("m1", _removed(ADDRESS)) is True
+    _remove(PUBLIC, ADDRESS)
 
     assert not _still_suppressed(PUBLIC, key)
     assert not _still_suppressed(mt_tenant.schema_name, key)
@@ -237,8 +245,7 @@ def test_a_removal_on_a_stores_own_team_clears_that_store_only(
     for schema in (PUBLIC, mt_tenant.schema_name, mt_tenant_b.schema_name):
         _suppressed(schema, key)
 
-    with schema_context(mt_tenant_b.schema_name):
-        assert events.route("m1", _removed(ADDRESS)) is True
+    _remove(mt_tenant_b.schema_name, ADDRESS)
 
     assert _still_suppressed(PUBLIC, key)
     assert _still_suppressed(mt_tenant.schema_name, key)
@@ -267,11 +274,8 @@ def test_a_schema_that_fails_does_not_stop_the_others(
     for schema in (PUBLIC, mt_tenant.schema_name, mt_tenant_b.schema_name):
         _suppressed(schema, key)
 
-    with (
-        schema_context(PUBLIC),
-        pytest.raises(events.RemovalIncomplete) as raised,
-    ):
-        events.route("m1", _removed(ADDRESS))
+    with pytest.raises(events.RemovalIncomplete) as raised:
+        _remove(PUBLIC, ADDRESS)
 
     assert raised.value.schemas == [mt_tenant.schema_name]
     assert not _still_suppressed(PUBLIC, key)
@@ -291,5 +295,7 @@ def test_a_schema_that_fails_does_not_stop_the_others(
 def test_the_task_retries_a_removal_some_schemas_missed(
     mt_tenant, a_failing_schema
 ):
+    removal = events.removal_of(_removed(ADDRESS))
+    assert removal is not None
     with schema_context(PUBLIC), pytest.raises(Retry):
-        email_tasks.process_provider_event.delay("m1", _removed(ADDRESS))
+        email_tasks.apply_suppression_removal.delay(*removal)

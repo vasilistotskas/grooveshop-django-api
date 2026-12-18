@@ -749,11 +749,19 @@ class TestSuppressionRemoved:
             },
         }
 
+    def _apply(self, payload: dict) -> bool:
+        """What the receiver and the task do: ``False`` when dropped."""
+        removal = events.removal_of(payload)
+        if removal is None:
+            return False
+        email_tasks.apply_suppression_removal.run(*removal)
+        return True
+
     def test_a_removal_at_resend_clears_our_row(self):
         row = _suppressed()
         later = (row.created_at + timedelta(seconds=1)).isoformat()
 
-        assert events.route("m1", self._removed(STORE_INBOX, later)) is True
+        assert self._apply(self._removed(STORE_INBOX, later)) is True
 
         assert not EmailSuppression.objects.exists()
 
@@ -763,7 +771,7 @@ class TestSuppressionRemoved:
         row = _suppressed()
         earlier = (row.created_at - timedelta(seconds=1)).isoformat()
 
-        assert events.route("m1", self._removed(STORE_INBOX, earlier)) is True
+        assert self._apply(self._removed(STORE_INBOX, earlier)) is True
 
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
 
@@ -771,7 +779,7 @@ class TestSuppressionRemoved:
         row = _suppressed()
         later = (row.created_at + timedelta(seconds=1)).isoformat()
 
-        events.route("m1", self._removed(SHOPPER, later))
+        self._apply(self._removed(SHOPPER, later))
 
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
 
@@ -789,7 +797,7 @@ class TestSuppressionRemoved:
     def test_an_event_without_an_address_or_a_time_is_dropped(self, payload):
         row = _suppressed()
 
-        assert events.route("m1", payload) is False
+        assert self._apply(payload) is False
 
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
 

@@ -204,19 +204,26 @@ address it cannot place (prod order #316: street "1", street number
     locked. A change is a value that differs from the stored one: sending
     the stored value back changes nothing. Everything else on the order
     (name, phone, notes) stays editable.
-  - **BOX NOW staff check.** Some paths end a creation without knowing
-    whether BOX NOW holds a parcel: the settling sweep that finds parcels it
-    cannot take over (`not_taken_over`) or whose lookup BOX NOW refuses with a
-    non-retryable answer, and a parcel minted after the order was canceled
-    whose remote cancel failed. They stamp `metadata.staff_check_at`
-    (`BoxNowMintClaims`, `shipping_boxnow.services.claims`) instead of
-    clearing the markers into silence, and the lock stays. Staff release it
-    in the admin with the shipment's **Release the delivery lock** action
-    (after checking BOX NOW's portal), or by **Create BoxNow parcel now**,
-    which clears the stamp before it mints; a parcel that is then persisted
-    clears it too. Not covered: a worker that dies between persisting a
-    parcel minted after a cancel and its cancel call leaves nothing to stamp;
-    that parcel is the one the existing orphan reports list.
+  - **BOX NOW staff check and unresolved parcels.** Two things keep the
+    lock on a BOX NOW shipment, canceled or not, until staff release it.
+    (1) Paths that end a creation without knowing whether BOX NOW holds a
+    parcel (the settling sweep that finds parcels it cannot take over,
+    `not_taken_over`, or whose lookup BOX NOW refuses with a non-retryable
+    answer) stamp `metadata.staff_check_at` (`BoxNowMintClaims`,
+    `shipping_boxnow.services.claims`) instead of clearing their markers into
+    silence. (2) A parcel the metadata names and nothing has dealt with
+    (`BoxNowMintClaims.holds_an_unresolved_parcel`): an entry of
+    `minted_after_cancel` (a parcel created after the shipment was canceled)
+    with no `canceled_at_boxnow`, from the moment it is recorded, so the
+    interval while the cancel call runs, a failed cancel and a worker that
+    stopped before it are all locked; and any `orphan_delivery_requests`
+    entry (a second parcel a race minted), so canceling the saved parcel
+    does not unlock the order. Staff release it in the admin with the
+    shipment's **Release the delivery lock** action (after checking BOX NOW's
+    portal): it clears the stamp and marks those entries `staff_resolved_at`
+    (`BoxNowMintClaims.release_delivery_lock`). **Create BoxNow parcel now**
+    does the same before it mints; a parcel that is then persisted clears the
+    stamp too.
   - **One row lock for the check and the write.** The carrier paths write a
     voucher (and stamp a claim) under the order row's lock
     (`shipping.locks`). The API's `PUT`/`PATCH` holds it from before the
@@ -224,8 +231,13 @@ address it cannot place (prod order #316: street "1", street number
     way (`shipping.admin_locks.OrderRowLockedAdmin`): the order's change form
     and the ACS and BOX NOW shipment change forms (the shipment's own order)
     open **their own outer transaction** on a POST, take the order row's
-    `FOR NO KEY UPDATE` lock, and only then let Django open its nested
-    transaction and read the object; the lock lasts to the outer commit. A
+    `FOR NO KEY UPDATE` lock and then the order's carrier shipment rows
+    (`shipping.locks.lock_order_and_shipments`, the order first), and only
+    then let Django open its nested transaction and read the object; the
+    locks last to the outer commit. A shipment form (its page and its inline)
+    saves only the columns it changed, so what a carrier path wrote on the
+    row meanwhile (a staff check, an orphan parcel, a claim) is never written
+    back stale. A
     request that stamps its claim waits for the save, and one that stamped it
     first is seen by the form. The carrier paths build their request from the
     order they read **under** that lock (the minting phase rebinds
@@ -239,13 +251,20 @@ address it cannot place (prod order #316: street "1", street number
     model's `DESTINATION_FIELDS`) are locked by the same rule as the order's
     address (`edit_rules.shipment_destination_errors`, `order_field_locked`,
     same message), on the shipment page and in the order's inline alike
-    (`shipping.admin_locks.DestinationLockedForm`).
+    (`shipping.admin_locks.DestinationLockedForm`). A shipment that locks the
+    delivery is **not deleted**: a `pre_delete` receiver on both shipment
+    models (`shipping.signals.refuse_deleting_a_live_shipment`) refuses a
+    `delete()` and a queryset's `delete()`, and the shipment admins withdraw
+    the delete permission for such a row, which also stops the bulk action. A
+    deletion that reaches the row from its order is not judged there.
   - **The lock wins over a required-field error.** Clearing a required
     delivery field (`street`, `city`, `zipcode`) of a locked order answers
     `order_field_locked`, not the field's own `required`/`blank`: the admin
     form (`OrderChangeForm`) and `OrderWriteSerializer.to_internal_value`
-    replace that error with the lock's. Without a voucher the field keeps its
-    own error.
+    replace that error with the refusal `validate()` gives (the lock's, and a
+    pickup-point order's own reason over it, `edit_rules.delivery_errors`).
+    Without a voucher the field of an order delivered to the buyer keeps its own error, and
+    a pickup-point order's cleared address answers the point's reason.
   - `pickup_point_address_errors`: the delivery address of a pickup-point
     order is its point's, so the API refuses a write over it (the admin does
     not: a change of point is staff work, and the voucher lock still
@@ -258,8 +277,11 @@ address it cannot place (prod order #316: street "1", street number
     its billing address is copied from the delivery address, or, for a pickup
     point, must be named on its own (`billing_*`). A receipt carries none of
     it. Checkout alone also applies the `b2b_invoicing` feature gate; an edit
-    of a placed order does not. A save that leaves these fields alone is not
-    judged. The owner's API cannot write them at all.
+    of a placed order does not. The billing country is normalised as checkout does
+    (uppercase, two letters), and a billing address copied from a delivery
+    address longer than the billing field it lands in (city 100, street
+    number 50, postcode 20) is a field error. A save that leaves these fields
+    alone is not judged. The owner's API cannot write them at all.
   - Outside these rules by design: GDPR erasure and the staging anonymiser
     rewrite the address.
 - Carrier code calls `normalize_postcode(value)` and

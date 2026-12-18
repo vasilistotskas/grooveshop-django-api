@@ -246,16 +246,20 @@ and says which file holds each § number used here.
     the settle (claim and stamp cleared) are one locked step
     (`_settle_unless_canceled`), so no cancel lands between them: one
     canceled while BoxNow answered goes to the canceled-order branch.
-  - **A creation ended without knowing whether BoxNow holds a parcel keeps the
-    order's delivery locked.** A take-over refused (`not_taken_over`), a
-    lookup BoxNow refuses, and a parcel minted after a cancel whose remote
-    cancel failed clear their claim and uncertain stamp but stamp
-    `metadata["staff_check_at"]` (`BoxNowMintClaims`), which
-    `has_live_voucher` honours even on a canceled shipment (§3.3 of
-    `creation-address.md`). Staff release it with the shipment's **Release
-    the delivery lock** action once they have checked BoxNow, or by "Create
-    BoxNow parcel now" (clears it before the mint); persisting a parcel
-    clears it too.
+  - **A parcel BoxNow may hold keeps the order's delivery locked.** A
+    take-over refused (`not_taken_over`) and a lookup BoxNow refuses clear
+    their claim and uncertain stamp but stamp `metadata["staff_check_at"]`
+    (`BoxNowMintClaims`). A parcel minted after a cancel is locked from the
+    moment `_persist_parcel` records its `minted_after_cancel` entry until
+    BoxNow accepts the cancel (`canceled_at_boxnow`), whether the cancel
+    fails, is still running or its worker stopped; a parcel a race minted
+    beside the saved one (`orphan_delivery_requests`) stays locked after the
+    saved one is canceled (`BoxNowMintClaims.holds_an_unresolved_parcel`).
+    `has_live_voucher` honours all of them even on a canceled shipment (§3.3
+    of `creation-address.md`). Staff release them with the shipment's
+    **Release the delivery lock** action once they have checked BoxNow (it
+    marks the entries `staff_resolved_at`), or by "Create BoxNow parcel now"
+    (does the same before the mint); persisting a parcel clears the stamp.
   The creation task names a canceled order's outcome as a cancel: status
   `order_canceled` (or `shipment_canceled`) instead of "created", and a
   refused cancel (`BoxNowCancelRefusedError`) is reported as the cancel it

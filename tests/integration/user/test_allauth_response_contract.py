@@ -23,6 +23,7 @@ from allauth.core.internal import ratelimit
 from allauth.mfa.models import Authenticator
 from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
 from allauth.mfa.totp.internal import auth as totp_auth
+from allauth.socialaccount.providers.google.provider import GoogleProvider
 from django.core import mail
 from django.test import Client
 from rest_framework import status
@@ -275,6 +276,55 @@ def test_the_first_signed_in_answer_after_a_signup_says_so_once(document):
         "get",
         "/auth/session",
         token=body["meta"]["session_token"],
+    )
+    assert again.status_code == status.HTTP_200_OK
+    assert "signed_up" not in again.json()["meta"]
+
+
+def test_a_provider_signup_says_so_on_its_own_answer(
+    document, settings, monkeypatch
+):
+    """The storefront signs a shopper in with a provider through
+    ``provider/token`` (app mode): the account is made and signed in by
+    that one request, so its answer is the session's first signed-in one."""
+    settings.SOCIALACCOUNT_PROVIDERS = {
+        **settings.SOCIALACCOUNT_PROVIDERS,
+        "google": {
+            **settings.SOCIALACCOUNT_PROVIDERS["google"],
+            "APP": {"client_id": "test-client", "secret": "test-secret"},
+        },
+    }
+
+    def verified_by_google(provider, request, token):
+        return provider.sociallogin_from_response(
+            request,
+            {
+                "sub": "google-user-1",
+                "email": "provider@example.com",
+                "email_verified": True,
+                "given_name": "Ada",
+                "family_name": "Lovelace",
+            },
+        )
+
+    monkeypatch.setattr(GoogleProvider, "verify_token", verified_by_google)
+
+    response = _call(
+        Client(),
+        "post",
+        "/auth/provider/token",
+        {
+            "provider": "google",
+            "process": "login",
+            "token": {"client_id": "test-client", "id_token": "signed"},
+        },
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.json()
+    body = assert_documented(document, "/auth/provider/token", "post", response)
+    assert body["meta"]["signed_up"] is True
+    again = _call(
+        Client(), "get", "/auth/session", token=body["meta"]["session_token"]
     )
     assert again.status_code == status.HTTP_200_OK
     assert "signed_up" not in again.json()["meta"]

@@ -108,4 +108,9 @@ so the code is always a way.
 
 `AuthenticationMethod` keeps the titles its two code entries had before 65.22
 (`keep_the_code_methods_titles`): a consumer's contract check pairs the entries
-of a `oneOf` by title, and a renamed one reads as removed and added.
+of a `oneOf` by title, and a renamed one reads as removed and added. Its
+provider entry does not require `reauthenticated`
+(`free_the_provider_method_of_reauthenticated`): allauth records a provider
+sign-in and a provider sign-up with `method`, `at`, `provider` and `uid` only
+(`socialaccount/internal/flows/login.py`), so every answer after one broke the
+document as allauth wrote it.

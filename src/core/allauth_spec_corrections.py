@@ -82,6 +82,20 @@ def declare_flow_providers(document: Document) -> None:
     }
 
 
+def free_the_provider_method_of_reauthenticated(document: Document) -> None:
+    """``AuthenticationMethod``: the provider entry requires
+    ``reauthenticated``, a key it never declares and allauth never writes
+    for it. ``socialaccount/internal/flows/login.py``
+    (``record_authentication``) records only ``method``, ``at``,
+    ``provider`` and ``uid``, on a sign-in and a provider sign-up
+    alike, so every answer after one was outside the document."""
+    for entry in _schemas(document)["AuthenticationMethod"]["oneOf"]:
+        if entry["properties"]["method"].get("enum") == ["socialaccount"]:
+            entry["required"] = [
+                key for key in entry["required"] if key != "reauthenticated"
+            ]
+
+
 def make_is_authenticated_nullable(document: Document) -> None:
     """``meta.is_authenticated`` is ``None`` when there is no user at all
     (an expired or unknown session): ``headless/base/response.py`` sets it to
@@ -380,6 +394,7 @@ CORRECTIONS: tuple[Callable[[Document], None], ...] = (
     declare_every_flow,
     keep_the_code_methods_titles,
     declare_flow_providers,
+    free_the_provider_method_of_reauthenticated,
     make_is_authenticated_nullable,
     declare_signed_up,
     make_optional_timestamp_nullable,

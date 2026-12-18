@@ -112,6 +112,11 @@ class BoxNowShipmentCreation:
                     "Create a BoxNowShipment at order-creation time."
                 ) from exc
 
+            # The order the caller read before this lock can predate an
+            # edit that committed while it waited. The request and its
+            # amounts use the locked one.
+            order = shipment.order
+
             if shipment.has_parcel:
                 logger.info(
                     "create_shipment_for_order: order=%s already has "

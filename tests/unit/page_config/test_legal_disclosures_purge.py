@@ -8,6 +8,7 @@ cookie table or recipients until something else did.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import call, patch
 
 import pytest
@@ -32,6 +33,13 @@ def _write(name: str, value: str) -> None:
     )
 
 
+@pytest.fixture
+def in_a_store(bind_tenant_and_schema):
+    """The connection on a store's schema, where its settings live."""
+    bind_tenant_and_schema(SimpleNamespace(schema_name="shop_one"))
+
+
+@pytest.mark.usefixtures("in_a_store")
 @pytest.mark.parametrize(
     "name", ["INVOICE_SELLER_NAME", "DATA_PROTECTION_OFFICER_CONTACT"]
 )
@@ -42,6 +50,7 @@ def test_a_setting_the_pages_state_purges_them(name):
     assert stale.call_args_list == [call(ContentPage)]
 
 
+@pytest.mark.usefixtures("in_a_store")
 def test_the_chat_assistants_switch_purges_them():
     with patch(STALE) as stale:
         switch_store_settings(CHAT_WIDGET_ENABLED=True)
@@ -49,9 +58,19 @@ def test_the_chat_assistants_switch_purges_them():
     assert stale.call_args_list == [call(ContentPage)]
 
 
+@pytest.mark.usefixtures("in_a_store")
 def test_another_setting_purges_nothing():
     with patch(STALE) as stale:
-        switch_store_settings(LOYALTY_ENABLED=True)
+        _write("RETURN_FEES", "free")
+
+    stale.assert_not_called()
+
+
+def test_the_platforms_own_row_purges_nothing():
+    """A row in the public schema is the platform's: a purge from there
+    would reach every store (``tests_mt`` runs the whole chain)."""
+    with patch(STALE) as stale:
+        _write("INVOICE_SELLER_NAME", "Platform")
 
     stale.assert_not_called()
 

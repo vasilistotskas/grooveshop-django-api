@@ -4,8 +4,8 @@ and the purge the queued task runs in the store.
 
 The main suite has no store schemas and patches the marker, so what it
 cannot see is where each step writes: the commit may come after the block
-that chose the store has ended, and one transaction may write to two
-stores.
+that chose the store has ended, one transaction may write to two stores,
+and a row in ``public`` is the platform's own.
 """
 
 from __future__ import annotations
@@ -77,3 +77,15 @@ def test_two_stores_in_one_transaction_each_get_their_purge(
         for schema in (mt_tenant.schema_name, mt_tenant_b.schema_name)
     ] == [PAGES, PAGES]
 
+
+def test_the_platforms_own_row_purges_no_store(
+    mt_tenant, django_capture_on_commit_callbacks
+):
+    """A public row (a ``migrate`` seeding a new setting's default writes
+    one) changes no storefront; a purge from ``public`` would reach every
+    store."""
+    with django_capture_on_commit_callbacks(execute=True):
+        with schema_context("public"):
+            _seller("Platform")
+
+    assert (_purged("public"), _purged(mt_tenant.schema_name)) == ([], [])

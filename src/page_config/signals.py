@@ -3,9 +3,11 @@ pages when a fact their generated blocks state changes."""
 
 from __future__ import annotations
 
+from django import db
 from django.conf import settings
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
+from django_tenants.utils import get_public_schema_name
 
 from core.cache.invalidation import mark_model_stale
 from core.publication import went_live
@@ -48,8 +50,16 @@ _DISCLOSURE_SETTINGS = frozenset(
 def purge_legal_disclosures_on_setting(sender, instance, **kwargs):
     """A setting a legal page states (the seller, the data protection
     officer, myDATA, the chat assistant's switch) was saved: purge the
-    content pages after the commit."""
+    content pages after the commit.
+
+    Only a store's own row: ``Setting`` is both shared and per store, and
+    a row in the public schema is the platform's (one ``migrate`` writes
+    there when it seeds a new setting's default), which no storefront
+    reads, while a purge from ``public`` reaches every store.
+    """
     if kwargs.get("raw") or instance.name not in _DISCLOSURE_SETTINGS:
+        return
+    if db.connection.schema_name == get_public_schema_name():
         return
     mark_model_stale(ContentPage)
 

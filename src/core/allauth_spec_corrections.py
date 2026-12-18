@@ -92,6 +92,21 @@ def make_is_authenticated_nullable(document: Document) -> None:
             properties["is_authenticated"]["nullable"] = True
 
 
+def declare_signed_up(document: Document) -> None:
+    """``meta.signed_up`` is ours: ``TenantHeadlessAdapter
+    .populate_response_meta`` (``src/tenant/allauth_adapter.py``) sets it
+    to ``true`` on the answer to the request that created the account,
+    and leaves it out everywhere else."""
+    for part in _schemas(document)["AuthenticationMeta"]["allOf"]:
+        properties = part.get("properties", {})
+        if "is_authenticated" in properties:
+            properties["signed_up"] = {
+                "type": "boolean",
+                "enum": [True],
+                "description": "Present when this request created the account.",
+            }
+
+
 def make_optional_timestamp_nullable(document: Document) -> None:
     """``OptionalTimestamp`` is ``null`` for an authenticator never used
     (``headless/mfa/response.py``: ``last_used_at`` is ``None``). The
@@ -362,6 +377,7 @@ CORRECTIONS: tuple[Callable[[Document], None], ...] = (
     keep_the_code_methods_titles,
     declare_flow_providers,
     make_is_authenticated_nullable,
+    declare_signed_up,
     make_optional_timestamp_nullable,
     declare_passkey_login_enabled,
     declare_authentication_method,

@@ -197,6 +197,7 @@ def test_a_login(document, user):
     assert response.status_code == status.HTTP_200_OK
     body = assert_documented(document, "/auth/login", "post", response)
     assert body["data"]["user"]["email"] == user.email
+    assert "signed_up" not in body["meta"]
 
 
 def test_a_session_once_logged_in(document, token):
@@ -218,7 +219,8 @@ def test_a_signup_that_awaits_email_verification(document):
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert_documented(document, "/auth/signup", "post", response)
+    body = assert_documented(document, "/auth/signup", "post", response)
+    assert body["meta"]["signed_up"] is True
 
 
 def test_a_signup_the_form_refuses(document):

@@ -713,6 +713,96 @@ class TestLiftAndTest:
         ]
         assert [r.exc_info for r in admin_records] == [None]
 
+    def test_a_test_refused_for_good_puts_the_row_back(
+        self, tenant, owner, resend, settings
+    ):
+        """An SMTP 5xx at send time: no provider event will suppress the
+        address again, so the row comes back, a hold of ours alone, and
+        the owner, told before, is not told again."""
+        settings.EMAIL_TRANSPORT = "smtp"
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = _suppressed()
+        told = timezone.now() - timedelta(hours=1)
+        EmailSuppression.objects.filter(pk=row.pk).update(
+            owner_notified_at=told
+        )
+        row.refresh_from_db()
+
+        with mock.patch(
+            "emails.transport.EmailMultiAlternatives.send",
+            side_effect=smtplib.SMTPRecipientsRefused(
+                {STORE_INBOX: (550, b"no such user")}
+            ),
+        ):
+            response = _lift(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_changelist"
+        )
+        back = EmailSuppression.objects.get()
+        assert (
+            back.address_hash,
+            back.recipient_masked,
+            back.reason,
+            back.scope,
+            back.team,
+            back.held_since,
+            back.owner_notified_at,
+        ) == (
+            row.address_hash,
+            row.recipient_masked,
+            row.reason,
+            row.scope,
+            "",
+            None,
+            told,
+        )
+        refused = (
+            f"{INBOX_MASKED} refused the test email, so it is suppressed "
+            "again. The email log has the reason."
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            refused
+        ]
+        assert _notices() == []
+
+    def test_a_test_resend_rejects_puts_the_row_back(
+        self, tenant, owner, resend
+    ):
+        """A Resend 422 at send time: the message never reaches the list,
+        so no ``email.suppressed`` follows."""
+        _delete, post = resend
+        post.return_value = _response(422, {"name": "validation_error"})
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = _suppressed()
+
+        _lift(client, row)
+
+        back = EmailSuppression.objects.get()
+        assert (back.address_hash, back.team) == (row.address_hash, "")
+
+    def test_a_test_that_fails_for_now_leaves_it_lifted(
+        self, tenant, owner, resend, settings
+    ):
+        settings.EMAIL_TRANSPORT = "smtp"
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = _suppressed()
+
+        with mock.patch(
+            "emails.transport.EmailMultiAlternatives.send",
+            side_effect=smtplib.SMTPRecipientsRefused(
+                {STORE_INBOX: (451, b"try again later")}
+            ),
+        ):
+            response = _lift(client, row)
+
+        assert not EmailSuppression.objects.exists()
+        failed = (
+            f"{INBOX_MASKED} was lifted, but the test email could not be "
+            "sent. The email log has the reason."
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [failed]
+
     def test_a_lift_keeps_the_time_it_was_removed_at_resend(
         self, tenant, owner, resend
     ):

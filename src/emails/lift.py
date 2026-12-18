@@ -33,7 +33,8 @@ row between the check and the delete:
    alerts use, as a test of the staff member's (``deliver_to`` with
    ``test_by``): its ``EmailLog`` row records who lifted it. If the address
    bounces later, the provider's event suppresses it again and the warning
-   returns.
+   returns. If the transport refuses it at once for good (an SMTP 5xx, a
+   Resend 4xx), no event will follow, so :func:`restore` puts the row back.
 """
 
 from __future__ import annotations
@@ -135,6 +136,27 @@ def _sending_team() -> str:
     if sender.own_sender():
         return suppression.Team.OWN
     return suppression.Team.PLATFORM
+
+
+def restore(row: EmailSuppression) -> None:
+    """Put back *row*, which :func:`lift` deleted, after the address
+    refused its test for good at send time. No provider holds it (no event
+    follows such a refusal), so it is a suppression of ours alone: no team
+    and no hold time, and no removal at the provider lifts it. When an
+    event has suppressed the address again meanwhile, that row stays. The
+    owner's last notice is kept, so they are not told again at once."""
+    with suppression.lock(row.address_hash):
+        EmailSuppression.objects.get_or_create(
+            address_hash=row.address_hash,
+            defaults={
+                "recipient_masked": row.recipient_masked,
+                "reason": row.reason,
+                "scope": row.scope,
+                "source_log_id": row.source_log_id,
+                "created_by_staff_id": row.created_by_staff_id,
+                "owner_notified_at": row.owner_notified_at,
+            },
+        )
 
 
 def test(user: Any, inbox: inboxes.SuppressedInbox) -> None:

@@ -55,6 +55,7 @@ from admin.base import BaseModelAdmin
 from admin.displays import label_cell, relative_time
 from admin.responses import hx_redirect
 from core.db.locks import LockWaitRanOut
+from core.retry import is_permanent_failure
 from core.utils.i18n import active_language_code
 from core.utils.ids import parse_id
 from emails import figures, inboxes, lift, resend, switches, testsend
@@ -901,6 +902,19 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
                 type(error).__name__,
                 extra={"email_type": CHECK_KEY},
             )
+            if is_permanent_failure(error):
+                # Refused for good at send time: no provider event follows
+                # to suppress it again, so the row is put back here.
+                lift.restore(row)
+                messages.error(
+                    request,
+                    gettext(
+                        "%(address)s refused the test email, so it is "
+                        "suppressed again. The email log has the reason."
+                    )
+                    % {"address": row.recipient_masked},
+                )
+                return hx_redirect(back)
             messages.warning(
                 request,
                 gettext(

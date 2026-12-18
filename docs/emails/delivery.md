@@ -249,7 +249,8 @@ list: `team` is the team whose endpoint verified the event
 team, a store's own endpoint for that store's team), and `held_since` the
 time of the latest event that suppressed the address, by Resend's clock. A
 newer event moves both to itself; an older one leaves them. A row added by
-hand and one written before these fields existed have no team: no removal at Resend lifts them, only the admin.
+hand, one put back after a refused test, and one written before these
+fields existed have no team: no removal at Resend lifts them, only the admin.
 When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own
 team's in that store), and a suppression event of that team older than it,
@@ -337,7 +338,13 @@ platform's `public` rows have no store to tell.
   `team.inbox_check` is sent to the inbox as the staff member's test
   (`deliver_to` with `test_by`: `is_test` and `triggered_by_staff` on its log
   row record who lifted it). If the address bounces later, the provider's
-  event suppresses it again and the warning returns.
+  event suppresses it again and the warning returns. If the transport refuses
+  the test for good at once (`core.retry.is_permanent_failure`: an SMTP 5xx, a
+  Resend 4xx other than 408 and 429), no event follows, so `lift.restore` puts
+  the row back as a hold of ours alone (no team, no `held_since`, the owner's
+  last notice kept so they are not told again at once) and the warning
+  returns; a failure that may pass (an SMTP 4xx, a timeout, a Resend 5xx)
+  leaves the address lifted and says the test could not be sent.
 - **`suppression.removed`** (`events.removed`): an address taken off Resend's
   list (in its dashboard, or by the lift) lifts the holds of the team whose
   endpoint verified it (`events.endpoint_team`), fixed when the event was
@@ -407,7 +414,8 @@ tables (`src/devtools/anonymise/rules.py`).
   the dashboard and store-profile alerts, Lift and test with Resend
   mocked at `requests` (the exact request, every answer that keeps the row,
   the store's own key, SMTP, a shopper's row, STAFF, the allowance, a hold
-  that changed, the removal time kept), `suppression.removed`
+  that changed, the removal time kept, a test refused for good putting the
+  row back and one that may pass leaving it lifted), `suppression.removed`
   (only the endpoint team's older holds, a late older event writing nothing,
   a newer hold surviving a delayed removal) and the address's lock taken by
   each writer. `tests_mt/test_email_webhook_routing.py` proves the team each

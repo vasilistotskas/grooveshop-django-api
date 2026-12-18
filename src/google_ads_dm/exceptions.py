@@ -6,7 +6,7 @@ lazy from google_ads_dm.client import IngestAnswer
 class GoogleAdsDmError(Exception):
     """Base error for a Data Manager send.
 
-    The messages never carry the access token or the service account key.
+    The messages never carry a token.
     """
 
 
@@ -34,6 +34,7 @@ class GoogleAdsDmTransientError(GoogleAdsDmError):
 
 
 class GoogleAdsDmRequestError(GoogleAdsDmError):
-    """The request could not be made at all (the platform's key is not a
-    service account key, the token endpoint refused it for good, an invalid
-    URL): the same request fails the same way, so it is not retried."""
+    """The request could not be made at all (the platform's credential
+    configuration is unusable, the token request was refused for good, an
+    invalid URL): the same request fails the same way, so it is not
+    retried."""

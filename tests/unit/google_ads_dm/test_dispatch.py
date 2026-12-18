@@ -2,7 +2,7 @@
 
 Covers ``src/google_ads_dm/tasks.py``, ``client.py`` and ``signals.py`` up to
 the request: each reason a paid order sends nothing, the request made, the
-access token and key never in a log or an error, and one send per order
+access token and the projected token never in a log or an error, and one send per order
 however often the task runs. What a send leaves behind (retries, a run-out
 send, Google's answer) is in ``test_send_outcomes.py``. Mocked: the HTTP call
 under ``AuthorizedSession`` (``requests.Session.request``, the ``post``
@@ -31,7 +31,6 @@ from tests.unit.google_ads_dm.conftest import (
     CUSTOMER_ID,
     EMAIL,
     GCLID,
-    PRIVATE_KEY,
     ads_context,
     ads_order,
     answer,
@@ -39,6 +38,7 @@ from tests.unit.google_ads_dm.conftest import (
     set_switch,
     store_stand_in,
 )
+from tests.utils.google_ads import SUBJECT_TOKEN
 from tests.utils.orders import pay_way_for, switch_pay_way
 
 pytestmark = pytest.mark.django_db
@@ -57,10 +57,10 @@ class TestNothingIsSent:
         post.assert_not_called()
         assert not GoogleAdsDmEventLog.objects.exists()
 
-    def test_a_platform_without_its_service_account_key(
+    def test_a_platform_without_its_credential_configuration(
         self, bind_tenant, post, settings
     ):
-        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = ""
+        settings.GOOGLE_DATA_MANAGER_CREDENTIALS_FILE = ""
         bind_tenant(store_stand_in())
         set_switch(True)
         order = ads_order()
@@ -312,7 +312,7 @@ class TestTheToken:
         order = ads_order()
         credentials.refresh_attempts.side_effect = (
             google_auth_exceptions.TransportError(
-                f"down {ACCESS_TOKEN} {PRIVATE_KEY}"
+                f"down {ACCESS_TOKEN} {SUBJECT_TOKEN}"
             )
         )
 
@@ -322,7 +322,7 @@ class TestTheToken:
         post.assert_not_called()
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.PENDING
-        for secret in (ACCESS_TOKEN, PRIVATE_KEY):
+        for secret in (ACCESS_TOKEN, SUBJECT_TOKEN):
             assert secret not in row.error_message
             assert secret not in str(raised.value)
         assert raised.value.__cause__ is None
@@ -333,7 +333,9 @@ class TestTheToken:
     ):
         order = ads_order()
         credentials.refresh_attempts.side_effect = (
-            google_auth_exceptions.RefreshError(f"invalid_grant {PRIVATE_KEY}")
+            google_auth_exceptions.RefreshError(
+                f"invalid_grant {SUBJECT_TOKEN}"
+            )
         )
 
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
@@ -341,17 +343,21 @@ class TestTheToken:
         post.assert_not_called()
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.FAILED
-        assert PRIVATE_KEY not in row.error_message
+        assert row.error_message == (
+            "No access token for the platform's service account: Google "
+            "refused the token request, or the pod has no projected token to "
+            "exchange"
+        )
 
     def test_a_token_refusal_google_auth_would_retry_is_retried(
         self, ads_store, credentials, post
     ):
         order = ads_order()
-        # As ``google.oauth2._client`` raises it for a token endpoint that
-        # answered 500 or ``temporarily_unavailable``.
+        # As ``client._TokenRequest`` raises it for a token call answered
+        # with a status to retry.
         credentials.refresh_attempts.side_effect = (
             google_auth_exceptions.RefreshError(
-                f"server_error {PRIVATE_KEY}", retryable=True
+                f"server_error {SUBJECT_TOKEN}", retryable=True
             )
         )
 
@@ -367,12 +373,10 @@ class TestTheToken:
         assert raised.value.answer is None
         assert raised.value.__suppress_context__
 
-    @pytest.mark.parametrize("key", ["not json", "[1, 2]", "{}"])
-    def test_a_key_that_is_not_a_service_account_key_fails_without_a_retry(
-        self, bind_tenant, db, post, settings, key
+    def test_an_unusable_credential_configuration_fails_without_a_retry(
+        self, bind_tenant, db, post, configuration_file
     ):
-        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = key
-        client._session.cache_clear()
+        configuration_file("not json")
         bind_tenant(store_stand_in())
         set_switch(True)
         order = ads_order()
@@ -383,14 +387,11 @@ class TestTheToken:
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.FAILED
         assert row.error_message == (
-            "GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON is not a service "
-            "account key"
+            "GOOGLE_DATA_MANAGER_CREDENTIALS_FILE is not an external_account "
+            "credential configuration"
         )
-        client._session.cache_clear()
 
-    def test_neither_the_token_nor_the_key_reaches_a_log_or_the_row(
-        self, ads_store, post, caplog
-    ):
+    def test_no_token_reaches_a_log_or_the_row(self, ads_store, post, caplog):
         order = ads_order()
         post.return_value = answer(403)
 
@@ -399,7 +400,7 @@ class TestTheToken:
 
         row = GoogleAdsDmEventLog.objects.get(order=order)
         everything = caplog.text + row.error_message + str(row.payload)
-        for secret in (ACCESS_TOKEN, PRIVATE_KEY, EMAIL):
+        for secret in (ACCESS_TOKEN, SUBJECT_TOKEN, EMAIL):
             assert secret not in everything
         assert "refused with HTTP 403" in caplog.text
 

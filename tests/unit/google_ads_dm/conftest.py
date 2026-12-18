@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -15,16 +16,15 @@ from google.auth._helpers import utcnow
 from google_ads_dm import client
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from tests.utils.google_ads import (
+    SERVICE_ACCOUNT_EMAIL,
+    write_credential_configuration,
+)
 
 CUSTOMER_ID = "1234567890"
 MANAGER_ID = "0987654321"
 ACTION_ID = "987654321"
 ACCESS_TOKEN = "ya29.a0-not-a-real-access-token"
-PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----not-a-real-key"
-KEY_JSON = (
-    '{"type": "service_account", "client_email": "dm@project.iam", '
-    f'"private_key": "{PRIVATE_KEY}"}}'
-)
 GCLID = "Cj0KCQiA-click_id-123"
 EMAIL = "Maria@Example.com"
 PHONE = "+306912345678"
@@ -82,11 +82,34 @@ def ads_order(*, metadata=None, **fields):
     )
 
 
+@pytest.fixture
+def configuration_file(tmp_path, settings):
+    """A writer of the platform's credential configuration file, at the
+    path the setting names: ``write()`` writes the real configuration,
+    ``write(text)`` writes *text*; each returns the path. The projected
+    token is a file beside it, as the pod mounts it."""
+    path = write_credential_configuration(tmp_path)
+    settings.GOOGLE_DATA_MANAGER_CREDENTIALS_FILE = path
+    real = Path(path).read_text(encoding="utf-8")
+    client._credentials.cache_clear()
+    client._session.cache_clear()
+
+    def write(text: str | None = None) -> str:
+        Path(path).write_text(real if text is None else text, encoding="utf-8")
+        return path
+
+    yield write
+    client._credentials.cache_clear()
+    client._session.cache_clear()
+
+
 class FakeCredentials(google_credentials.Credentials):
-    """``service_account.Credentials`` without Google: no token until its
+    """``identity_pool.Credentials`` without Google: no token until its
     first refresh. ``google.auth``'s own ``before_request`` and
     ``AuthorizedSession`` run for real on top of it, so what reaches
     ``requests`` is what production sends."""
+
+    service_account_email = SERVICE_ACCOUNT_EMAIL
 
     def __init__(self) -> None:
         super().__init__()
@@ -105,24 +128,23 @@ class FakeCredentials(google_credentials.Credentials):
 
 
 @pytest.fixture
-def credentials(settings):
-    """The platform's key is set and ``google.auth`` is a fake."""
-    settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = KEY_JSON
+def credentials(configuration_file):
+    """The platform's credential configuration is set and
+    ``google.auth``'s credentials are a fake."""
+    configuration_file()
     fake = FakeCredentials()
-    client._session.cache_clear()
     with patch(
-        "google_ads_dm.client.service_account.Credentials"
-        ".from_service_account_info",
+        "google_ads_dm.client.identity_pool.Credentials.from_info",
         return_value=fake,
     ) as build:
         fake.build = build
         yield fake
-    client._session.cache_clear()
 
 
 @pytest.fixture
 def ads_store(bind_tenant, db, credentials):
-    """A store with its ids, the switch on and the platform's key set."""
+    """A store with its ids, the switch on and the platform's credential
+    configuration set."""
     bind_tenant(store_stand_in())
     set_switch(True)
 

@@ -670,8 +670,8 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
     # Google Ads server-side purchases (``google_ads_dm``,
     # ``docs/google-ads-data-manager.md``): where the Data Manager API
     # ingests the order. Not secrets: the account and conversion action ids
-    # are in the Google Ads UI and in its URLs. The one credential, the
-    # platform's service account, is ``GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON``.
+    # are in the Google Ads UI and in its URLs. The platform's service
+    # account is reached keylessly (``GOOGLE_DATA_MANAGER_CREDENTIALS_FILE``).
     # Set by platform staff only (``tenant.role_scopes``).
     google_ads_customer_id = models.CharField(
         _("Google Ads Customer ID"),

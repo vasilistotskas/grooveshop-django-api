@@ -151,7 +151,9 @@ failure log (`MonitoredTask.on_failure`), its stored failure row
 (`django_celery_results`) or a caller's own log line: the SMTP transport
 raises a failure again as the same `smtplib` class with its codes kept (the
 retry rules in `core.retry` read them), refused recipients and senders
-masked, and the server's reply dropped (`transport._without_addresses`).
+masked, and the server's reply dropped; any other `smtplib` error keeps its
+class with the class name as its text, since the library writes a reply into
+some of those too (`transport._without_addresses`).
 `tests/integration/emails/test_email_log.py` scans every column, every
 captured log record of a failed SMTP and Resend send, and a task's stored
 failure row.

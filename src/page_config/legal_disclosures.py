@@ -369,9 +369,12 @@ def recipients(tenant: object) -> list[Recipient]:
     if settings.EMAIL_TRANSPORT == "resend":
         found.append(RESEND)
     # A payment provider takes the money online; a transfer, cash or a
-    # carrier's terminal discloses nothing to one.
+    # carrier's terminal discloses nothing to one. ``order_by()`` drops
+    # the model's ordering, which DISTINCT would otherwise select too, so
+    # two pay ways of one provider would name it twice.
     codes = (
         PayWay.objects.filter(active=True, settlement=PaySettlement.ONLINE)
+        .order_by()
         .values_list("provider_code", flat=True)
         .distinct()
     )

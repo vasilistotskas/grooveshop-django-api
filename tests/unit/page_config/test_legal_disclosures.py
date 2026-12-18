@@ -330,3 +330,12 @@ def test_an_order_records_the_text_as_the_shopper_read_it(store):
     assert before.pk != after.pk
     assert "not use cookies" in before.body
     assert "<td>_fbp: 90 days<br>_fbc: 90 days</td>" in after.body
+
+
+@override_settings(EMAIL_TRANSPORT="smtp")
+def test_a_provider_with_two_pay_ways_is_named_once(store):
+    first = PayWayFactory.create_online_payment(provider_code="stripe")
+    second = PayWayFactory.create_online_payment(provider_code="stripe")
+    assert first.sort_order != second.sort_order
+
+    assert _names(recipients(store)) == [*PLATFORM, "Stripe"]

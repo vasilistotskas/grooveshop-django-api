@@ -237,8 +237,11 @@ catalogue can no longer change.
 
 ## 3.6 Legal acceptance (`OrderLegalAcceptance`, `LegalDocumentVersion`)
 
-The buyer accepts the store's terms of use and privacy policy by
-ordering (`CHECKOUT_CONSENT_SLUGS` in `src/page_config/legal_documents.py`).
+An order records the version of the store's terms of use and privacy
+policy in force when it was placed (`CHECKOUT_CONSENT_SLUGS` in
+`src/page_config/legal_documents.py`): placing it accepts the terms, and
+the privacy policy is the information GDPR art. 13 requires at
+collection, recorded so the order shows what its buyer was told.
 `OrderCreateFromCartSerializer.terms_accepted` (write-only boolean) says
 so; `false` is refused with `terms_not_accepted`. With it, the view
 resolves the acceptance (`OrderLegalAcceptanceService.accept`) before it
@@ -252,10 +255,13 @@ the attribution, inside the creation transaction: one
   order's language (`active_language_code`, what `Order.language_code`
   stores), exactly that language and only while the page is `published()`
   (a page scheduled for later is hidden), as the storefront's legal routes
-  render it. A version is the title and body keyed by `legal_text_hash`
+  render it, its generated blocks filled in with the store's facts of
+  that moment (`src/page_config/legal_disclosures.py`), so the version
+  holds the services and recipients the buyer was shown. A version is
+  the title and body keyed by `legal_text_hash`
   (SHA-256 of the JSON pair, so no separator can move between them):
   reused while the text stays the same, a new row once the merchant edits
-  the page, and never changed or deleted (`PROTECT` from both the
+  the page or the store's setup changes a generated block, and never changed or deleted (`PROTECT` from both the
   acceptance and the page). The admin shows the order's acceptances inline,
   and every version read-only under Content → Accepted legal texts.
 - **How.** `source` is `agent_checkout` when the request carries the

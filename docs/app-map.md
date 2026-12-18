@@ -395,12 +395,17 @@ lists the imports that still break that rule.
 
 Translatable `ContentPage` (policies, FAQ, information pages; indexed in
 Meilisearch via `ContentPageTranslation`) and the
-legal documents: the platform's texts and their rollout
-(`src/page_config/legal_documents.py`, `src/page_config/legal_guard.py`)
-and the version each order accepted (`LegalDocumentVersion`). Pages and
-menus are the page builder's. Read `docs/order/creation-records.md`
-(section 3.6) for the acceptance an order records; the content pages have
-no doc of their own.
+legal documents: the platform's texts in Greek and English
+(`src/page_config/legal_texts.py`), their rollout to existing stores
+(`LEGAL_TEXT_UPDATES` in `src/page_config/legal_documents.py`, which never
+overwrites a merchant's edit: a rewrite is offered in the store's update
+review), the guard (`src/page_config/legal_guard.py`), the generated blocks
+that state the store's own setup (the seller, the cookie table, the data
+recipients; `src/page_config/legal_disclosures.py`, filled in when a page
+is read and when an order records it) and the version each order accepted
+(`LegalDocumentVersion`). Pages and menus are the page builder's. Read
+`docs/order/creation-records.md` (section 3.6) for the acceptance an order
+records; the content pages have no doc of their own.
 
 ### `texts/`
 

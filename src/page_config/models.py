@@ -27,6 +27,7 @@ from core.models import (
 )
 from core.utils.html_text import visible_text
 from meili.models import IndexMixin
+from page_config import legal_disclosures
 from page_config.legal_guard import body_error, publication_error, rename_error
 from search.transliteration import (
     greeklish_shadow,
@@ -298,7 +299,13 @@ class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
         if translation is None or not (translation.body or "").strip():
             raise LegalDocumentUnavailableError(slug, language_code)
         title = translation.title
-        body = translation.body
+        # The text as the shopper reads it: its generated blocks filled in
+        # with the store's facts of now (``legal_disclosures``), so a store
+        # that switches a service on makes the next acceptance a new
+        # version.
+        body = legal_disclosures.expand_generated_blocks(
+            translation.body, language=language_code
+        )
         version, _created = self.get_or_create(
             page=translation.master,
             language_code=language_code,

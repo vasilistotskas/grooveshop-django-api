@@ -75,6 +75,11 @@ def purge():
         yield purge_mock
 
 
+#: A pay way's own surface, and the content pages, whose legal texts name
+#: the store's payment providers (``page_config.legal_disclosures``).
+PAY_WAY_PURGES = ["page_config", "pay_way"]
+
+
 def _codes(purge_mock) -> list[str]:
     assert purge_mock.call_count == 1, (
         f"expected exactly one purge, got {purge_mock.call_count}"
@@ -89,7 +94,7 @@ class TestWritesInvalidate:
             pay_way = PayWay.objects.create(provider_code="test_provider")
             assert purge.call_count == 0, "must wait for commit"
 
-        assert _codes(purge) == ["pay_way"]
+        assert _codes(purge) == PAY_WAY_PURGES
         assert pay_way.pk is not None
 
     def test_editing_only_a_translation_purges_too(self, purge):
@@ -153,7 +158,7 @@ class TestWritesInvalidate:
         with transaction.atomic():
             pay_way.delete()
 
-        assert _codes(purge) == ["pay_way"]
+        assert _codes(purge) == PAY_WAY_PURGES
 
 
 @real_commits
@@ -171,7 +176,7 @@ class TestCoalescing:
                 pay_way.description = text
                 pay_way.save()
 
-        assert _codes(purge) == ["pay_way"]
+        assert _codes(purge) == PAY_WAY_PURGES
 
     def test_a_rolled_back_edit_purges_nothing(self, purge):
         """Purging inside the transaction would evict a still-valid
@@ -200,7 +205,7 @@ class TestCoalescing:
         with transaction.atomic():
             PayWay.objects.create(provider_code="committed")
 
-        assert _codes(purge) == ["pay_way"]
+        assert _codes(purge) == PAY_WAY_PURGES
 
 
 @pytest.mark.django_db
@@ -301,8 +306,8 @@ class TestBatching:
         )
         assert purge.call_count == 0, "nothing purges until the task runs"
 
-        assert invalidation.run_queued_purge() == ["pay_way"]
-        assert _codes(purge) == ["pay_way"]
+        assert invalidation.run_queued_purge() == PAY_WAY_PURGES
+        assert _codes(purge) == PAY_WAY_PURGES
 
     def test_the_task_takes_the_whole_set_once(self, purge):
         with mock.patch(
@@ -311,7 +316,7 @@ class TestBatching:
             with transaction.atomic():
                 PayWay.objects.create(provider_code="once")
 
-        assert invalidation.run_queued_purge() == ["pay_way"]
+        assert invalidation.run_queued_purge() == PAY_WAY_PURGES
         assert invalidation.run_queued_purge() == []
         assert purge.call_count == 1
 
@@ -328,7 +333,7 @@ class TestBatching:
                 PayWay.objects.create(provider_code="during")
 
         assert queue.call_count == 2
-        assert invalidation.run_queued_purge() == ["pay_way"]
+        assert invalidation.run_queued_purge() == PAY_WAY_PURGES
 
     def test_a_queueing_failure_does_not_break_the_write(self):
         with mock.patch(
@@ -579,7 +584,7 @@ class TestClaimedSurfacesSurviveCancellation:
         purge.return_value = mock.Mock(
             failed_surfaces=[], django_headline=0, nuxt_headline=0
         )
-        assert invalidation.run_queued_purge() == ["pay_way"]
+        assert invalidation.run_queued_purge() == PAY_WAY_PURGES
         assert invalidation.run_queued_purge() == []
 
     def test_an_edit_during_the_purge_is_not_lost(self, purge):
@@ -595,6 +600,6 @@ class TestClaimedSurfacesSurviveCancellation:
             )
 
         purge.side_effect = edit_meanwhile
-        assert invalidation.run_queued_purge() == ["pay_way"]
-        assert invalidation.run_queued_purge() == ["pay_way"]
+        assert invalidation.run_queued_purge() == PAY_WAY_PURGES
+        assert invalidation.run_queued_purge() == PAY_WAY_PURGES
         assert invalidation.run_queued_purge() == []

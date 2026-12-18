@@ -43182,6 +43182,9 @@ components:
       description: |-
         The detail tier: every translated field, the body and the SEO
         copy included.
+
+        A legal page's body is served with its generated blocks filled in
+        with the store's facts of now (``page_config.legal_disclosures``).
       properties:
         id:
           type: integer

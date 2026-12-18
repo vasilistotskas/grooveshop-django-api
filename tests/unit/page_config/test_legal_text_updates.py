@@ -28,10 +28,10 @@ from page_config.legal_documents import (
     LEGAL_DOCUMENTS,
     LEGAL_TEXT_REVISION,
     LEGAL_TEXT_UPDATES,
-    PRIVACY_SERVER_LOGS_SECTION,
     pending_legal_updates,
     render_legal_document,
 )
+from page_config.legal_texts import PRIVACY_SERVER_LOGS_SECTION
 from page_config.models import ContentPage, ContentPageTranslation
 
 User = get_user_model()
@@ -110,16 +110,21 @@ class TestPendingLegalUpdates:
             u.revision for u in LEGAL_TEXT_UPDATES
         )
 
-    def test_an_unstamped_page_has_every_update_to_its_slug(self):
+    def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
+        """Revision 3 rewrote the whole privacy policy, the server-log
+        section of revision 1 included, so it is the one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
-            u.revision for u in LEGAL_TEXT_UPDATES if u.slug == "privacy"
+            3
         ]
+
+    def test_a_page_before_the_rewrite_is_shown_the_rewrite(self):
+        assert [u.revision for u in pending_legal_updates("privacy", 1)] == [3]
 
     def test_a_current_page_has_none(self):
         assert pending_legal_updates("privacy", LEGAL_TEXT_REVISION) == []
 
     def test_a_slug_nobody_updated_has_none(self):
-        assert pending_legal_updates("terms", None) == []
+        assert pending_legal_updates("faq", None) == []
 
     def test_updates_name_only_legal_documents(self):
         for update in LEGAL_TEXT_UPDATES:
@@ -173,9 +178,7 @@ class TestSeedAndReview(TestCase):
 
         pending = pending_legal_reviews()
 
-        assert [(p.pk, u.revision) for p, u in pending] == [
-            (page.pk, LEGAL_TEXT_REVISION)
-        ]
+        assert [(p.pk, u.revision) for p, u in pending] == [(page.pk, 3)]
 
     def test_admin_shows_the_text_to_add_on_a_pending_page(self):
         page = _privacy("<p>Δική μας.</p>")

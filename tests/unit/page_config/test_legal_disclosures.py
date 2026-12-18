@@ -1,0 +1,332 @@
+"""What the legal pages state about the store is generated from its setup.
+
+``page_config.legal_disclosures`` turns the store's configuration into
+the cookie table, the recipients table, the seller and the data
+protection officer, each time a legal page is read, so a store that
+switches a service on or off is described as it is.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from django.test import override_settings
+from django.utils import translation
+from extra_settings.models import Setting
+from rest_framework.test import APIClient
+
+from order.payments.payment import registered_provider_codes
+from page_config import legal_disclosures
+from page_config.legal_disclosures import (
+    AI_PROVIDER_TRANSFERS,
+    CARRIER_TRANSFERS,
+    GENERATED_BLOCKS,
+    GOOGLE_ANALYTICS,
+    PAYMENT_RECIPIENTS,
+    TIKTOK_PIXEL,
+    browser_services,
+    expand_generated_blocks,
+    recipients,
+)
+from page_config.legal_texts import COOKIES, PRIVACY, TERMS
+from page_config.models import ContentPage, LegalDocumentVersion
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
+from shipping.interfaces import registered_providers
+from shipping.models import ShippingProvider
+from tenant.enum import AIProvider
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_tenant,
+    unbind_store_tenant,
+)
+from tests.utils.store_settings import switch_store_settings
+
+pytestmark = pytest.mark.django_db
+
+PLATFORM = [
+    "The provider of the GrooveShop platform the store runs on",
+    "Hetzner Online GmbH",
+    "Cloudflare, Inc.",
+]
+
+
+@pytest.fixture
+def store():
+    tenant = store_tenant("acme", default_locale="en")
+    previous = bind_store_tenant(tenant)
+    yield tenant
+    unbind_store_tenant(previous)
+
+
+def _names(found) -> list[str]:
+    with translation.override("en"):
+        return [str(recipient.name) for recipient in found]
+
+
+def _write(**values: str) -> None:
+    for name, value in values.items():
+        Setting.objects.update_or_create(
+            name=name,
+            defaults={"value_type": Setting.TYPE_STRING, "value_string": value},
+        )
+
+
+class TestEveryProviderIsDescribed:
+    """A provider the platform can use with no entry here would make the
+    store's privacy policy fail to render: each list is complete."""
+
+    def test_every_payment_provider(self):
+        assert set(PAYMENT_RECIPIENTS) == set(registered_provider_codes())
+
+    def test_every_carrier(self):
+        assert {carrier.code for carrier in registered_providers()} <= set(
+            CARRIER_TRANSFERS
+        )
+        assert set(CARRIER_TRANSFERS) == {"acs", "boxnow", "flat_rate"}
+
+    def test_every_ai_provider(self):
+        assert set(AI_PROVIDER_TRANSFERS) == set(AIProvider)
+
+
+class TestBrowserServices:
+    def test_a_store_with_nothing_switched_on_has_none(self, store):
+        assert browser_services(store) == []
+
+    def test_the_services_the_store_switched_on(self, store):
+        store.ga_tracking_id = "G-ABC123"
+        store.tiktok_pixel_id = "C0ABCDEFGH123"
+
+        assert browser_services(store) == [GOOGLE_ANALYTICS, TIKTOK_PIXEL]
+
+
+class TestRecipients:
+    @override_settings(EMAIL_TRANSPORT="smtp")
+    def test_a_bare_store_discloses_to_the_platform_alone(self, store):
+        assert _names(recipients(store)) == PLATFORM
+
+    @override_settings(EMAIL_TRANSPORT="resend")
+    def test_the_providers_the_store_uses_now(self, store):
+        PayWayFactory.create_online_payment(provider_code="stripe")
+        PayWayFactory.create_online_payment(
+            provider_code="viva_wallet", active=False
+        )
+        PayWayFactory.create_offline_payment()
+        # Every carrier is seeded switched off; the store switches ACS on
+        # and its own delivery, which hands the parcel to no one.
+        ShippingProvider.objects.filter(code__in=("acs", "flat_rate")).update(
+            is_active=True
+        )
+        store.meta_capi_access_token = "token"
+        switch_store_settings(MYDATA_ENABLED=True)
+
+        assert _names(recipients(store)) == [
+            *PLATFORM,
+            "Resend",
+            "Stripe",
+            "ACS Courier",
+            "Meta (Facebook, Instagram)",
+            "Independent Authority for Public Revenue (ΑΑΔΕ)",
+        ]
+
+    @override_settings(EMAIL_TRANSPORT="smtp")
+    def test_the_ai_provider_only_while_the_chat_assistant_is_on(self, store):
+        store.ai_provider = AIProvider.MISTRAL
+        store.agent_commerce_enabled = True
+        switch_store_settings(
+            AGENT_COMMERCE_ENABLED=True, CHAT_WIDGET_ENABLED=False
+        )
+        assert _names(recipients(store)) == PLATFORM
+
+        switch_store_settings(CHAT_WIDGET_ENABLED=True)
+        found = recipients(store)
+
+        assert _names(found) == [*PLATFORM, "Mistral AI"]
+        with translation.override("en"):
+            assert str(found[-1].outside_eu) == "No"
+
+
+class TestExpandGeneratedBlocks:
+    def test_a_body_without_markers_is_returned_as_it_is(self, store):
+        body = "<p>Our own terms.</p>"
+
+        assert expand_generated_blocks(body, language="en") is body
+
+    def test_the_markers_are_replaced_with_the_store_facts(self, store):
+        _write(
+            INVOICE_SELLER_NAME="Acme Gadgets",
+            INVOICE_SELLER_VAT_ID="EL123456789",
+            DATA_PROTECTION_OFFICER_CONTACT="dpo@acme.test",
+        )
+        body = (
+            '<h2>Who</h2><div id="store-identity"><p>note</p></div>'
+            '<div id="data-protection-officer"><p>note</p></div>'
+            '<div id="cookie-services"><p>note</p></div>'
+        )
+
+        expanded = expand_generated_blocks(body, language="en")
+
+        assert expanded == (
+            "<h2>Who</h2>"
+            "<p>Acme Gadgets<br>VAT number (ΑΦΜ): EL123456789</p>\n"
+            "<p>The store has appointed a data protection officer, whom "
+            "you can reach at: dpo@acme.test</p>\n"
+            "<p>The store does not use cookies or similar technologies of "
+            "third parties at the moment.</p>\n"
+        )
+
+    def test_blank_facts_state_nothing(self, store):
+        body = (
+            '<div id="store-identity"><p>note</p></div>'
+            '<div id="data-protection-officer"><p>note</p></div>'
+        )
+
+        assert expand_generated_blocks(body, language="en") == "\n\n"
+
+    def test_in_the_language_of_the_page(self, store):
+        store.clarity_project_id = "a1b2c3d4e5"
+        store.save()
+
+        expanded = expand_generated_blocks(
+            '<div id="cookie-services"><p>note</p></div>', language="el"
+        )
+
+        assert (
+            "<td>_clck: δεν δημοσιεύεται από τον πάροχο<br>"
+            "_clsk: δεν δημοσιεύεται από τον πάροχο<br>"
+            "CLID: δεν δημοσιεύεται από τον πάροχο<br>"
+            "MUID: δεν δημοσιεύεται από τον πάροχο</td>"
+            "<td>Ναι (ΗΠΑ)</td>"
+        ) in expanded
+
+
+class TestTheSeededTexts:
+    """Every block the documents mark is one the module fills in, in both
+    languages alike, and the review's findings are gone."""
+
+    @pytest.mark.parametrize(
+        "texts", [TERMS, PRIVACY, COOKIES], ids=["terms", "privacy", "cookies"]
+    )
+    def test_both_languages_mark_the_same_known_blocks(self, texts):
+        blocks = {
+            language: re.findall(r'<div id="([a-z-]+)">', text)
+            for language, text in texts.items()
+        }
+        sections = {
+            language: re.findall(r'<section id="([a-z0-9-]+)">', text)
+            for language, text in texts.items()
+        }
+
+        assert blocks["el"] == blocks["en"]
+        assert set(blocks["el"]) <= set(GENERATED_BLOCKS)
+        assert sections["el"] == sections["en"]
+
+    def test_which_blocks_each_document_marks(self):
+        def blocks(text: str) -> list[str]:
+            return re.findall(r'<div id="([a-z-]+)">', text)
+
+        assert blocks(TERMS["el"]) == ["store-identity"]
+        assert blocks(PRIVACY["el"]) == [
+            "store-identity",
+            "data-protection-officer",
+            "data-recipients",
+        ]
+        assert blocks(COOKIES["el"]) == ["cookie-services"]
+
+    @pytest.mark.parametrize(
+        "phrase",
+        [
+            # Consent and acceptance by browsing (C-673/17; ν. 2251/1994).
+            "Χρησιμοποιώντας την ιστοσελίδα μας συμφωνείς",
+            "αποτελεί τεκμήριο ότι ο επισκέπτης",
+            # A unilateral change without notice.
+            "χωρίς προειδοποίηση",
+            # Statistics-only and anonymous claims.
+            "αποκλειστικά στατιστικούς σκοπούς",
+            "συλλέγοντας και αναφέροντας ανώνυμα",
+            # Consent given to the third party (C-40/17).
+            "απευθείας στον κάτοχο του εν λόγω cookie",
+            # Data the platform does not collect, and the typo.
+            "ημερομηνία γέννησης",
+            "FAX",
+            "μπομπορείς",
+        ],
+    )
+    def test_the_review_findings_are_gone(self, phrase):
+        for texts in (TERMS, PRIVACY, COOKIES):
+            assert phrase not in texts["el"]
+
+
+def test_the_module_reads_the_bound_store(store, monkeypatch):
+    """The page is expanded for the store serving the request."""
+    seen = []
+    monkeypatch.setitem(
+        legal_disclosures.GENERATED_BLOCKS,
+        "cookie-services",
+        lambda tenant: seen.append(tenant) or "",
+    )
+
+    expand_generated_blocks(
+        '<div id="cookie-services"><p>note</p></div>', language="en"
+    )
+
+    assert seen == [store]
+
+
+def test_offline_pay_ways_name_no_payment_provider(store):
+    PayWayFactory.create_offline_payment(
+        provider_code="boxnow_pay_on_the_go",
+        settlement=PaySettlement.CARRIER_TERMINAL,
+    )
+
+    with override_settings(EMAIL_TRANSPORT="smtp"):
+        assert _names(recipients(store)) == PLATFORM
+
+
+def _cookie_policy() -> None:
+    page = ContentPage.objects.create(slug="cookies", is_published=True)
+    page.set_current_language("en")
+    page.title = "Cookie Policy"
+    page.body = '<h2>Services</h2><div id="cookie-services"><p>note</p></div>'
+    page.save()
+
+
+def test_the_page_is_served_with_the_services_switched_on_now(store):
+    """The text is stored once; the table follows the store's setup."""
+    _cookie_policy()
+
+    def table() -> str:
+        return (
+            APIClient()
+            .get("/api/v1/content-page/cookies")
+            .json()["translations"]["en"]["body"]
+        )
+
+    assert table() == (
+        "<h2>Services</h2><p>The store does not use cookies or similar "
+        "technologies of third parties at the moment.</p>\n"
+    )
+
+    store.openai_pixel_id = "8MktrqpXN1MRdD2NUfkXmU"
+    store.save()
+
+    assert "<td>__oppref: 30 days<br>__obref: 365 days</td>" in table()
+    assert ContentPage.objects.get(slug="cookies").translations.get().body == (
+        '<h2>Services</h2><div id="cookie-services"><p>note</p></div>'
+    )
+
+
+def test_an_order_records_the_text_as_the_shopper_read_it(store):
+    """A store that switches a service on makes the next acceptance a new
+    version, holding the table the shopper saw."""
+    _cookie_policy()
+    before = LegalDocumentVersion.objects.in_force("cookies", "en")
+
+    store.meta_pixel_id = "123456789012345"
+    store.save()
+    after = LegalDocumentVersion.objects.in_force("cookies", "en")
+
+    assert before.pk != after.pk
+    assert "not use cookies" in before.body
+    assert "<td>_fbp: 90 days<br>_fbc: 90 days</td>" in after.body

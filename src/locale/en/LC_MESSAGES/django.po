@@ -761,20 +761,32 @@ msgstr "10-digit BoxNow voucher/parcel number"
 msgid "12 months"
 msgstr "12 months"
 
+msgid "13 months"
+msgstr "13 months"
+
 msgid "13 weeks"
 msgstr "13 weeks"
 
 msgid "15-digit registration number assigned by AADE. This is the legally-authoritative identifier — printed on the PDF."
 msgstr "15-digit registration number assigned by AADE. This is the legally-authoritative identifier — printed on the PDF."
 
+msgid "2 years"
+msgstr "2 years"
+
 msgid "30 days"
 msgstr "30 days"
+
+msgid "365 days"
+msgstr "365 days"
 
 msgid "7 days"
 msgstr "7 days"
 
 msgid "9-series MARK returned by a successful ``CancelInvoice`` call — proves the cancellation registered."
 msgstr "9-series MARK returned by a successful ``CancelInvoice`` call — proves the cancellation registered."
+
+msgid "90 days"
+msgstr "90 days"
 
 #, python-format
 msgid "A %(provider)s payment collected a different amount than the order is for. The order was not marked paid and will not be canceled automatically."
@@ -1965,6 +1977,9 @@ msgstr "Another refund of this order is waiting for %(blockers)s to be settled, 
 
 msgid "Another zone already covers the whole of this country. Choose the regions this zone covers instead."
 msgstr "Another zone already covers the whole of this country. Choose the regions this zone covers instead."
+
+msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
+msgstr "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 
 msgid "Anthropic"
 msgstr "Anthropic"
@@ -3936,6 +3951,9 @@ msgstr "Conversion label for starting the checkout."
 msgid "Conversion label for the shopper submitting payment details at checkout. Sent with the cart value and currency."
 msgstr "Conversion label for the shopper submitting payment details at checkout. Sent with the cart value and currency."
 
+msgid "Cookies and how long they are kept"
+msgstr "Cookies and how long they are kept"
+
 msgid "Copied"
 msgstr "Copied"
 
@@ -4517,6 +4535,15 @@ msgstr "Delivered COD never paid out by ACS"
 
 msgid "Delivered, and ACS reports no payout"
 msgstr "Delivered, and ACS reports no payout"
+
+msgid "Delivers the site and protects it from attacks: every request passes through its network."
+msgstr "Delivers the site and protects it from attacks: every request passes through its network."
+
+msgid "Delivers the store's emails: your email address and the message."
+msgstr "Delivers the store's emails: your email address and the message."
+
+msgid "Delivers your order: receives your name, address, phone and email."
+msgstr "Delivers your order: receives your name, address, phone and email."
 
 msgid "Delivery"
 msgstr "Delivery"
@@ -7797,6 +7824,9 @@ msgstr "Home delivery"
 msgid "Home page sections"
 msgstr "Home page sections"
 
+msgid "Hosts the platform's servers, in Germany."
+msgstr "Hosts the platform's servers, in Germany."
+
 msgid "How and when the money arrived (bank transfer reference, hand delivery, ...), as written by the operator."
 msgstr "How and when the money arrived (bank transfer reference, hand delivery, ...), as written by the operator."
 
@@ -8155,6 +8185,9 @@ msgstr "Increment the view count for a blog post."
 
 msgid "Increment the view count for a product."
 msgstr "Increment the view count for a product."
+
+msgid "Independent Authority for Public Revenue (ΑΑΔΕ)"
+msgstr "Independent Authority for Public Revenue (ΑΑΔΕ)"
 
 msgid "Index Name"
 msgstr "Index Name"
@@ -9258,6 +9291,18 @@ msgstr "Maximum values per facet (maxValuesPerFacet)"
 #, python-format
 msgid "May be at most %(limit)s characters."
 msgstr "May be at most %(limit)s characters."
+
+msgid "Measuring which ChatGPT ads lead to a visit or a purchase."
+msgstr "Measuring which ChatGPT ads lead to a visit or a purchase."
+
+msgid "Measuring which Google ads lead to a visit or a purchase, and showing you ads."
+msgstr "Measuring which Google ads lead to a visit or a purchase, and showing you ads."
+
+msgid "Measuring which Meta ads lead to a visit or a purchase, and showing you ads."
+msgstr "Measuring which Meta ads lead to a visit or a purchase, and showing you ads."
+
+msgid "Measuring which TikTok ads lead to a visit or a purchase, and showing you ads."
+msgstr "Measuring which TikTok ads lead to a visit or a purchase, and showing you ads."
 
 msgid "Media"
 msgstr "Media"
@@ -11658,6 +11703,9 @@ msgstr "Platform storefront"
 msgid "Platform superusers"
 msgstr "Platform superusers"
 
+msgid "Platform text"
+msgstr "Platform text"
+
 msgid "Platform update to review"
 msgstr "Platform update to review"
 
@@ -11980,6 +12028,9 @@ msgstr "Problematic (Returned / Expired / Canceled / Lost)"
 
 msgid "Processed"
 msgstr "Processed"
+
+msgid "Processes all the data above on the store's behalf and only on its instructions, as its processor: it runs the store's website, its database and its emails."
+msgstr "Processes all the data above on the store's behalf and only on its instructions, as its processor: it runs the store's website, its database and its emails."
 
 msgid "Processing"
 msgstr "Processing"
@@ -12326,6 +12377,9 @@ msgstr "Purged %(d)s Django + %(n)s Nuxt keys across %(s)s surface(s)."
 msgid "Purged At"
 msgstr "Purged At"
 
+msgid "Purpose"
+msgstr "Purpose"
+
 msgid "Purpose of movement"
 msgstr "Purpose of movement"
 
@@ -12575,6 +12629,9 @@ msgstr "Received At"
 msgid "Received at"
 msgstr "Received at"
 
+msgid "Receives the receipts the store issues (myDATA), as tax law requires."
+msgstr "Receives the receipts the store issues (myDATA), as tax law requires."
+
 msgid "Recent (Last 7 days)"
 msgstr "Recent (Last 7 days)"
 
@@ -12604,6 +12661,9 @@ msgstr "Recipient Name"
 
 msgid "Recipient hash"
 msgstr "Recipient hash"
+
+msgid "Recipient of the data"
+msgstr "Recipient of the data"
 
 msgid "Recipients"
 msgstr "Recipients"
@@ -12679,6 +12739,9 @@ msgstr "Recording a renewal auto-reactivates billing suspensions only — a manu
 
 msgid "Recording payment"
 msgstr "Recording payment"
+
+msgid "Recordings of how visitors use the pages (clicks, scrolling, movements) and maps of where they click, to improve the pages."
+msgstr "Recordings of how visitors use the pages (clicks, scrolling, movements) and maps of where they click, to improve the pages."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
@@ -15187,6 +15250,9 @@ msgstr "Tagged Items"
 msgid "Tags"
 msgstr "Tags"
 
+msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
+msgstr "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
+
 msgid "Target"
 msgstr "Target"
 
@@ -15372,9 +15438,6 @@ msgstr "Text overrides"
 
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
-
-msgid "Text to add"
-msgstr "Text to add"
 
 msgid "Thank You for Your Purchase!"
 msgstr "Thank You for Your Purchase!"
@@ -16099,6 +16162,9 @@ msgstr "The platform manages this text (legal, consent, cookie or error wording)
 msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 msgstr "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 
+msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
+msgstr "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
+
 msgid "The platform's emails are failing"
 msgstr "The platform's emails are failing"
 
@@ -16140,6 +16206,9 @@ msgstr "The promotion has ended"
 
 msgid "The promotion has not started yet"
 msgstr "The promotion has not started yet"
+
+msgid "The provider of the GrooveShop platform the store runs on"
+msgstr "The provider of the GrooveShop platform the store runs on"
 
 msgid "The provider report the fee was read from."
 msgstr "The provider report the fee was read from."
@@ -16328,6 +16397,13 @@ msgstr "The statement has only %(left)s unit(s) of this line left to restock."
 
 msgid "The statements the signed-in owner sent for an order."
 msgstr "The statements the signed-in owner sent for an order."
+
+msgid "The store does not use cookies or similar technologies of third parties at the moment."
+msgstr "The store does not use cookies or similar technologies of third parties at the moment."
+
+#, python-format
+msgid "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
+msgstr "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
 
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
@@ -17150,6 +17226,9 @@ msgstr "Transaction Type"
 msgid "Transactions"
 msgstr "Transactions"
 
+msgid "Transfer outside the EU"
+msgstr "Transfer outside the EU"
+
 #, python-format
 msgid "Translate these legal documents before serving the locale — the storefront 404s each of them in a language it has no body for: %(details)s"
 msgstr "Translate these legal documents before serving the locale — the storefront 404s each of them in a language it has no body for: %(details)s"
@@ -17950,6 +18029,9 @@ msgstr "View your orders and their status"
 msgid "Visit our website"
 msgstr "Visit our website"
 
+msgid "Visit statistics: which pages are viewed and how the store is used, measured with an identifier of your device."
+msgstr "Visit statistics: which pages are viewed and how the store is used, measured with an identifier of your device."
+
 msgid "Viva Smart Checkout URL to redirect the buyer to (viva_wallet only)"
 msgstr "Viva Smart Checkout URL to redirect the buyer to (viva_wallet only)"
 
@@ -18257,6 +18339,9 @@ msgstr "What is enforced"
 
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
+
+msgid "What it receives and why"
+msgstr "What it receives and why"
 
 msgid "What live promotions and the applied coupon take off."
 msgstr "What live promotions and the applied coupon take off."
@@ -18615,6 +18700,24 @@ msgstr "Wishlist"
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 
+msgid "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."
+msgstr "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."
+
+msgid "With your consent: the ChatGPT ad you came from, an identifier of your browser and, for a purchase, the order's value."
+msgstr "With your consent: the ChatGPT ad you came from, an identifier of your browser and, for a purchase, the order's value."
+
+msgid "With your consent: the ad you came from, an identifier of your device and, for a purchase, the order's value and your email address and phone in a hashed form."
+msgstr "With your consent: the ad you came from, an identifier of your device and, for a purchase, the order's value and your email address and phone in a hashed form."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value and products."
+msgstr "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value and products."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value, your contact and address details in a hashed form, your IP address and your browser's identification."
+msgstr "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value, your contact and address details in a hashed form, your IP address and your browser's identification."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
+msgstr "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
+
 msgid "Withdraw from an order"
 msgstr "Withdraw from an order"
 
@@ -18727,6 +18830,9 @@ msgstr "Year"
 
 msgid "Yes"
 msgstr "Yes"
+
+msgid "Yes (USA)"
+msgstr "Yes (USA)"
 
 msgid "Yes, permanently destroy"
 msgstr "Yes, permanently destroy"
@@ -19501,6 +19607,9 @@ msgstr "no expiry"
 
 msgid "none yet"
 msgstr "none yet"
+
+msgid "not published by the provider"
+msgstr "not published by the provider"
 
 msgid "not stated"
 msgstr "not stated"
@@ -20601,6 +20710,9 @@ msgstr "…and {count} more lines with errors."
 # Email Template Translations
 #~ msgid "Testimonials"
 #~ msgstr "Testimonials"
+
+#~ msgid "Text to add"
+#~ msgstr "Text to add"
 
 #, python-format
 #~ msgid "Thank you for staying connected with %(site_name)s!"

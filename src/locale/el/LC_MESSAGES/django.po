@@ -766,20 +766,32 @@ msgstr "10ψήφιος αριθμός voucher/δέματος BoxNow"
 msgid "12 months"
 msgstr "12 μήνες"
 
+msgid "13 months"
+msgstr "13 μήνες"
+
 msgid "13 weeks"
 msgstr "13 εβδομάδες"
 
 msgid "15-digit registration number assigned by AADE. This is the legally-authoritative identifier — printed on the PDF."
 msgstr "15ψήφιος αριθμός καταχώρισης που αποδίδεται από την ΑΑΔΕ. Αυτό είναι το νομικά έγκυρο αναγνωριστικό — εκτυπώνεται στο PDF."
 
+msgid "2 years"
+msgstr "2 έτη"
+
 msgid "30 days"
 msgstr "30 ημέρες"
+
+msgid "365 days"
+msgstr "365 ημέρες"
 
 msgid "7 days"
 msgstr "7 ημέρες"
 
 msgid "9-series MARK returned by a successful ``CancelInvoice`` call — proves the cancellation registered."
 msgstr "MARK σειράς 9 που επιστρέφεται από επιτυχή κλήση ``CancelInvoice`` — αποδεικνύει ότι η ακύρωση καταχωρίστηκε."
+
+msgid "90 days"
+msgstr "90 ημέρες"
 
 #, python-format
 msgid "A %(provider)s payment collected a different amount than the order is for. The order was not marked paid and will not be canceled automatically."
@@ -1970,6 +1982,9 @@ msgstr "Μια άλλη επιστροφή αυτής της παραγγελί�
 
 msgid "Another zone already covers the whole of this country. Choose the regions this zone covers instead."
 msgstr "Μια άλλη ζώνη καλύπτει ήδη ολόκληρη τη χώρα. Επιλέξτε αντί γι' αυτό τις περιφέρειες που καλύπτει αυτή η ζώνη."
+
+msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
+msgstr "Απαντά στις ερωτήσεις που γράφετε στον βοηθό αγορών του καταστήματος: λαμβάνει τα μηνύματα που γράφετε σε αυτόν."
 
 msgid "Anthropic"
 msgstr "Anthropic"
@@ -3940,6 +3955,9 @@ msgstr "Ετικέτα μετατροπής για την έναρξη της ο
 msgid "Conversion label for the shopper submitting payment details at checkout. Sent with the cart value and currency."
 msgstr "Ετικέτα μετατροπής για την υποβολή των στοιχείων πληρωμής από τον πελάτη στην ολοκλήρωση αγοράς. Στέλνεται με την αξία του καλαθιού και το νόμισμα."
 
+msgid "Cookies and how long they are kept"
+msgstr "Cookies και διάρκεια τήρησής τους"
+
 msgid "Copied"
 msgstr "Αντιγράφηκε"
 
@@ -4522,6 +4540,15 @@ msgstr "Παραδόθηκαν με αντικαταβολή και η ACS δε�
 
 msgid "Delivered, and ACS reports no payout"
 msgstr "Παραδόθηκαν και η ACS δεν δηλώνει απόδοση"
+
+msgid "Delivers the site and protects it from attacks: every request passes through its network."
+msgstr "Παραδίδει τον ιστότοπο και τον προστατεύει από επιθέσεις: κάθε αίτημα διέρχεται από το δίκτυό της."
+
+msgid "Delivers the store's emails: your email address and the message."
+msgstr "Αποστέλλει τα email του καταστήματος: λαμβάνει τη διεύθυνση email σας και το μήνυμα."
+
+msgid "Delivers your order: receives your name, address, phone and email."
+msgstr "Παραδίδει την παραγγελία σας: λαμβάνει το ονοματεπώνυμο, τη διεύθυνση, το τηλέφωνο και το email σας."
 
 msgid "Delivery"
 msgstr "Παράδοση"
@@ -7805,6 +7832,9 @@ msgstr "Κατ' οίκον παράδοση"
 msgid "Home page sections"
 msgstr "Ενότητες αρχικής σελίδας"
 
+msgid "Hosts the platform's servers, in Germany."
+msgstr "Φιλοξενεί τους διακομιστές της πλατφόρμας, στη Γερμανία."
+
 msgid "How and when the money arrived (bank transfer reference, hand delivery, ...), as written by the operator."
 msgstr "Πώς και πότε εισπράχθηκαν τα χρήματα (αριθμός τραπεζικής μεταφοράς, χειροκίνητη παράδοση, ...), όπως τα έγραψε ο χειριστής."
 
@@ -8163,6 +8193,9 @@ msgstr "Αύξηση του μετρητή προβολών ενός άρθρο�
 
 msgid "Increment the view count for a product."
 msgstr "Αύξηση του μετρητή προβολών ενός προϊόντος."
+
+msgid "Independent Authority for Public Revenue (ΑΑΔΕ)"
+msgstr "Ανεξάρτητη Αρχή Δημοσίων Εσόδων (ΑΑΔΕ)"
 
 msgid "Index Name"
 msgstr "Όνομα Index"
@@ -9267,6 +9300,18 @@ msgstr "Μέγιστες τιμές ανά facet (maxValuesPerFacet)"
 #, python-format
 msgid "May be at most %(limit)s characters."
 msgstr "Μπορεί να έχει το πολύ %(limit)s χαρακτήρες."
+
+msgid "Measuring which ChatGPT ads lead to a visit or a purchase."
+msgstr "Μέτρηση των διαφημίσεων του ChatGPT που οδηγούν σε επίσκεψη ή αγορά."
+
+msgid "Measuring which Google ads lead to a visit or a purchase, and showing you ads."
+msgstr "Μέτρηση των διαφημίσεων της Google που οδηγούν σε επίσκεψη ή αγορά και προβολή διαφημίσεων σε εσάς."
+
+msgid "Measuring which Meta ads lead to a visit or a purchase, and showing you ads."
+msgstr "Μέτρηση των διαφημίσεων της Meta που οδηγούν σε επίσκεψη ή αγορά και προβολή διαφημίσεων σε εσάς."
+
+msgid "Measuring which TikTok ads lead to a visit or a purchase, and showing you ads."
+msgstr "Μέτρηση των διαφημίσεων του TikTok που οδηγούν σε επίσκεψη ή αγορά και προβολή διαφημίσεων σε εσάς."
 
 msgid "Media"
 msgstr "Πολυμέσα"
@@ -11666,6 +11711,9 @@ msgstr "Storefront πλατφόρμας"
 msgid "Platform superusers"
 msgstr "Υπερχρήστες πλατφόρμας"
 
+msgid "Platform text"
+msgstr "Κείμενο της πλατφόρμας"
+
 msgid "Platform update to review"
 msgstr "Ενημέρωση της πλατφόρμας προς έλεγχο"
 
@@ -11988,6 +12036,9 @@ msgstr "Προβληματικές (Επιστραφείσες / Ληγμένε�
 
 msgid "Processed"
 msgstr "Επεξεργάστηκε"
+
+msgid "Processes all the data above on the store's behalf and only on its instructions, as its processor: it runs the store's website, its database and its emails."
+msgstr "Επεξεργάζεται όλα τα παραπάνω δεδομένα για λογαριασμό του καταστήματος και μόνο σύμφωνα με τις εντολές του, ως εκτελών την επεξεργασία: λειτουργεί τον ιστότοπο, τη βάση δεδομένων και τα email του καταστήματος."
 
 msgid "Processing"
 msgstr "Σε επεξεργασία"
@@ -12334,6 +12385,9 @@ msgstr "Καθαρίστηκαν %(d)s κλειδιά Django + %(n)s κλειδ�
 msgid "Purged At"
 msgstr "Εκκαθαρίστηκε στις"
 
+msgid "Purpose"
+msgstr "Σκοπός"
+
 msgid "Purpose of movement"
 msgstr "Σκοπός διακίνησης"
 
@@ -12583,6 +12637,9 @@ msgstr "Παραλήφθηκε στις"
 msgid "Received at"
 msgstr "Παραλήφθηκε στις"
 
+msgid "Receives the receipts the store issues (myDATA), as tax law requires."
+msgstr "Λαμβάνει τις αποδείξεις που εκδίδει το κατάστημα (myDATA), όπως επιβάλλει η φορολογική νομοθεσία."
+
 msgid "Recent (Last 7 days)"
 msgstr "Πρόσφατα (Τελευταίες 7 ημέρες)"
 
@@ -12612,6 +12669,9 @@ msgstr "Όνομα παραλήπτη"
 
 msgid "Recipient hash"
 msgstr "Αποτύπωμα παραλήπτη"
+
+msgid "Recipient of the data"
+msgstr "Αποδέκτης"
 
 msgid "Recipients"
 msgstr "Παραλήπτες"
@@ -12687,6 +12747,9 @@ msgstr "Η καταχώρηση ανανέωσης επανενεργοποιε�
 
 msgid "Recording payment"
 msgstr "Καταχώρηση πληρωμής"
+
+msgid "Recordings of how visitors use the pages (clicks, scrolling, movements) and maps of where they click, to improve the pages."
+msgstr "Καταγραφές του τρόπου με τον οποίο οι επισκέπτες χρησιμοποιούν τις σελίδες (κλικ, κύλιση, κινήσεις) και χάρτες των σημείων όπου κάνουν κλικ, για τη βελτίωση των σελίδων."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Καταγράφει τη μεταφορά στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος την επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Μόνο για παραγγελία τραπεζικής μεταφοράς που περιμένει ακόμη την πληρωμή της."
@@ -15190,6 +15253,9 @@ msgstr "Αντικείμενα με ετικέτες"
 msgid "Tags"
 msgstr "Ετικέτες"
 
+msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
+msgstr "Εκτελεί την πληρωμή σας με κάρτα: λαμβάνει τα στοιχεία της κάρτας που καταχωρίζετε στη φόρμα του (το κατάστημα δεν τα βλέπει ποτέ), το ποσό και τα στοιχεία της παραγγελίας."
+
 msgid "Target"
 msgstr "Στόχος"
 
@@ -15375,9 +15441,6 @@ msgstr "Αντικαταστάσεις κειμένων"
 
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Κείμενο που εμφανίζεται κάτω από τα προϊόντα της κατηγορίας, όπως συμβουλές αγοράς ή συχνές ερωτήσεις. Η περιγραφή παραμένει πάνω από τα προϊόντα."
-
-msgid "Text to add"
-msgstr "Κείμενο προς προσθήκη"
 
 msgid "Thank You for Your Purchase!"
 msgstr "Ευχαριστούμε για την Αγορά σας!"
@@ -16102,6 +16165,9 @@ msgstr "Αυτό το κείμενο διαχειρίζεται η πλατφό�
 msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 msgstr "Η πλατφόρμα μπορεί να εκδίδει αποδείξεις λιανικής μόνο για επιχείρηση που απαλλάσσεται από τον φορολογικό ηλεκτρονικό μηχανισμό (ΦΗΜ). Καταχωρίστε τη νομική βάση στο MYDATA_FHM_EXEMPTION_GROUND ή απενεργοποιήστε το MYDATA_ENABLED και εκδίδετε τις αποδείξεις από τον ΦΗΜ ή τον πάροχο ηλεκτρονικής τιμολόγησής σας."
 
+msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
+msgstr "Η πλατφόρμα ξαναέγραψε τη δική της μορφή αυτού του κειμένου· το νέο κείμενο βρίσκεται παρακάτω. Η σελίδα σας δεν άλλαξε αυτόματα, γιατί το κείμενό της (ή μια μετάφρασή του) είναι δικό σας. Αντικαταστήστε το κείμενό σας με αυτό σε κάθε γλώσσα που εξυπηρετεί το κατάστημά σας ή προσαρμόστε το δικό σας ώστε να συμφωνεί με αυτό, κρατώντας τα πλαίσια που αναφέρουν ότι συμπληρώνονται αυτόματα: εκεί εμφανίζονται τα στοιχεία του καταστήματος και οι κατάλογοι των υπηρεσιών όταν προβάλλεται η σελίδα. Έπειτα επιλέξτε τη σελίδα στη λίστα και εκτελέστε την ενέργεια «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
+
 msgid "The platform's emails are failing"
 msgstr "Τα email της πλατφόρμας αποτυγχάνουν"
 
@@ -16143,6 +16209,9 @@ msgstr "Η προσφορά έχει λήξει"
 
 msgid "The promotion has not started yet"
 msgstr "Η προσφορά δεν έχει ξεκινήσει ακόμα"
+
+msgid "The provider of the GrooveShop platform the store runs on"
+msgstr "Ο πάροχος της πλατφόρμας GrooveShop, στην οποία λειτουργεί το κατάστημα"
 
 msgid "The provider report the fee was read from."
 msgstr "Η αναφορά του παρόχου από την οποία διαβάστηκε η προμήθεια."
@@ -16331,6 +16400,13 @@ msgstr "Η δήλωση έχει μόνο %(left)s τεμάχια αυτής τ�
 
 msgid "The statements the signed-in owner sent for an order."
 msgstr "Οι δηλώσεις που έστειλε ο συνδεδεμένος κάτοχος για μια παραγγελία."
+
+msgid "The store does not use cookies or similar technologies of third parties at the moment."
+msgstr "Το κατάστημα δεν χρησιμοποιεί αυτή τη στιγμή cookies ή παρόμοιες τεχνολογίες τρίτων."
+
+#, python-format
+msgid "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
+msgstr "Το κατάστημα έχει ορίσει υπεύθυνο προστασίας δεδομένων, με τον οποίο μπορείτε να επικοινωνείτε στα εξής στοιχεία: %(contact)s"
 
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "Η γραμμή του καταστήματος στις υπόλοιπες γλώσσες του storefront, ανά γλώσσα, π.χ. {\"en\": \"...\"}. Η γραμμή της προεπιλεγμένης γλώσσας είναι η Περιγραφή Καταστήματος· μια γλώσσα που λείπει χρησιμοποιεί αυτήν."
@@ -17153,6 +17229,9 @@ msgstr "Τύπος συναλλαγής"
 msgid "Transactions"
 msgstr "Κινήσεις"
 
+msgid "Transfer outside the EU"
+msgstr "Διαβίβαση εκτός ΕΕ"
+
 #, python-format
 msgid "Translate these legal documents before serving the locale — the storefront 404s each of them in a language it has no body for: %(details)s"
 msgstr "Μεταφράστε αυτά τα νομικά έγγραφα πριν ενεργοποιήσετε τη γλώσσα — το storefront επιστρέφει 404 για καθένα από αυτά σε γλώσσα για την οποία δεν υπάρχει κείμενο: %(details)s"
@@ -17953,6 +18032,9 @@ msgstr "Προβολή των παραγγελιών σας και της κατ
 msgid "Visit our website"
 msgstr "Επισκεφτείτε την ιστοσελίδα μας"
 
+msgid "Visit statistics: which pages are viewed and how the store is used, measured with an identifier of your device."
+msgstr "Στατιστικά επισκεψιμότητας: ποιες σελίδες προβάλλονται και πώς χρησιμοποιείται το κατάστημα, με μέτρηση μέσω ενός αναγνωριστικού της συσκευής σας."
+
 msgid "Viva Smart Checkout URL to redirect the buyer to (viva_wallet only)"
 msgstr "URL του Viva Smart Checkout για ανακατεύθυνση του αγοραστή (μόνο για viva_wallet)"
 
@@ -18260,6 +18342,9 @@ msgstr "Τι επιβάλλεται αυτόματα"
 
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "Ό,τι απομένει προς πληρωμή μετά την έκπτωση πόντων και τις δωροκάρτες: το ποσό που αποθηκεύει μια παραγγελία με αυτές τις επιλογές και για το οποίο πληρώνεται."
+
+msgid "What it receives and why"
+msgstr "Τι λαμβάνει και για ποιον σκοπό"
 
 msgid "What live promotions and the applied coupon take off."
 msgstr "Ό,τι αφαιρούν οι ενεργές προσφορές και το εφαρμοσμένο κουπόνι."
@@ -18618,6 +18703,24 @@ msgstr "Λίστα επιθυμιών"
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "Με το ``reauthentication_required``: οι τρόποι με τους οποίους αυτός ο πελάτης μπορεί να επιβεβαιώσει ότι είναι ο ίδιος, στη συνεδρία allauth που ορίζει το αίτημα (``X-Session-Token``)."
 
+msgid "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."
+msgstr "Με τη συγκατάθεσή σας: τον τρόπο που χρησιμοποιείτε τις σελίδες (κλικ, κύλιση, κινήσεις) και ένα αναγνωριστικό της συσκευής σας."
+
+msgid "With your consent: the ChatGPT ad you came from, an identifier of your browser and, for a purchase, the order's value."
+msgstr "Με τη συγκατάθεσή σας: τη διαφήμιση του ChatGPT από την οποία ήρθατε, ένα αναγνωριστικό του προγράμματος περιήγησής σας και, για μια αγορά, την αξία της παραγγελίας."
+
+msgid "With your consent: the ad you came from, an identifier of your device and, for a purchase, the order's value and your email address and phone in a hashed form."
+msgstr "Με τη συγκατάθεσή σας: τη διαφήμιση από την οποία ήρθατε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία της παραγγελίας και τη διεύθυνση email και το τηλέφωνό σας σε κατακερματισμένη (hashed) μορφή."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value and products."
+msgstr "Με τη συγκατάθεσή σας: τις σελίδες που προβάλλετε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία και τα προϊόντα της παραγγελίας."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value, your contact and address details in a hashed form, your IP address and your browser's identification."
+msgstr "Με τη συγκατάθεσή σας: τις σελίδες που προβάλλετε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία της παραγγελίας, τα στοιχεία επικοινωνίας και διεύθυνσής σας σε κατακερματισμένη (hashed) μορφή, τη διεύθυνση IP σας και την ταυτότητα του προγράμματος περιήγησής σας."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
+msgstr "Με τη συγκατάθεσή σας: τις σελίδες που προβάλλετε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία της παραγγελίας."
+
 msgid "Withdraw from an order"
 msgstr "Υπαναχώρηση από παραγγελία"
 
@@ -18730,6 +18833,9 @@ msgstr "Έτος"
 
 msgid "Yes"
 msgstr "Ναι"
+
+msgid "Yes (USA)"
+msgstr "Ναι (ΗΠΑ)"
 
 msgid "Yes, permanently destroy"
 msgstr "Ναι, οριστική διαγραφή"
@@ -19505,6 +19611,9 @@ msgstr "χωρίς λήξη"
 msgid "none yet"
 msgstr "κανένα ακόμη"
 
+msgid "not published by the provider"
+msgstr "δεν δημοσιεύεται από τον πάροχο"
+
 msgid "not stated"
 msgstr "δεν έχει οριστεί"
 
@@ -19745,17 +19854,11 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "180 days"
 #~ msgstr "180 ημέρες"
 
-#~ msgid "365 days"
-#~ msgstr "365 ημέρες"
-
 #~ msgid "3D Secure verification was not completed"
 #~ msgstr "Η επαλήθευση 3D Secure δεν ολοκληρώθηκε"
 
 #~ msgid "60 days"
 #~ msgstr "60 ημέρες"
-
-#~ msgid "90 days"
-#~ msgstr "90 ημέρες"
 
 #~ msgid "A courier or locker order's receipt names the place its parcel leaves from, and is refused until it is set. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street), then send the refused receipts again from their orders."
 #~ msgstr "Η απόδειξη μιας παραγγελίας με courier ή locker αναγράφει τον τόπο από τον οποίο φεύγει το δέμα και απορρίπτεται μέχρι να οριστεί. Συμπληρώστε τα MYDATA_LOADING_POSTAL_CODE και MYDATA_LOADING_CITY (και την οδό) και στείλτε ξανά τις απορριφθείσες αποδείξεις από τις παραγγελίες τους."
@@ -21302,6 +21405,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 # Email Template Translations
 #~ msgid "Testimonials"
 #~ msgstr "Μαρτυρίες πελατών"
+
+#~ msgid "Text to add"
+#~ msgstr "Κείμενο προς προσθήκη"
 
 #, python-format
 #~ msgid "Thank you for being part of the %(site_name)s community!"

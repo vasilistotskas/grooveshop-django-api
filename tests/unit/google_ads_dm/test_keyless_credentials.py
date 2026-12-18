@@ -475,6 +475,77 @@ class TestTheSendThroughTheTokenExchange:
         assert row.error_message == NO_ACCESS_TOKEN
 
     @pytest.mark.parametrize("url", [STS_URL, IMPERSONATION_URL])
+    def test_a_token_call_answered_502_fails_without_a_retry(self, google, url):
+        # google-auth retries 408, 429, 500, 503 and 504 for a token
+        # endpoint, not 502 (``DEFAULT_RETRYABLE_STATUS_CODES``).
+        google.answers[url] = _answer(502, {"error": "bad_gateway"})
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        assert INGEST_URL not in [c.args[1] for c in google.call_args_list]
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.error_message == NO_ACCESS_TOKEN
+
+    @pytest.mark.parametrize(
+        ("refusal", "message"),
+        [
+            (_answer(400, {"error": "invalid_grant"}), NO_ACCESS_TOKEN),
+            (_answer(200, {}), _token_unusable("TypeError")),
+        ],
+        ids=["refused", "an answer of the wrong shape"],
+    )
+    def test_the_cached_session_failing_at_its_next_refresh_fails_that_send(
+        self, google, refusal, message
+    ):
+        # Tokens that expire at once: every send refreshes both.
+        google.answers[STS_URL] = _answer(
+            200,
+            {
+                "access_token": FEDERATED_TOKEN,
+                "issued_token_type": (
+                    "urn:ietf:params:oauth:token-type:access_token"
+                ),
+                "token_type": "Bearer",
+                "expires_in": 0,
+            },
+        )
+        google.answers[IMPERSONATION_URL] = _answer(
+            200,
+            {"accessToken": ACCESS_TOKEN, "expireTime": "2000-01-01T00:00:00Z"},
+        )
+        sent_first = ads_order()
+        dispatch_purchase_event.run(sent_first.pk, micros_ago(minutes=3))
+        working = google.answers[STS_URL]
+        google.answers[STS_URL] = refusal
+        failed = ads_order()
+
+        dispatch_purchase_event.run(failed.pk, micros_ago(minutes=2))
+        google.answers[STS_URL] = working
+        sent_after = ads_order()
+        dispatch_purchase_event.run(sent_after.pk, micros_ago(minutes=1))
+
+        assert [call.args[1] for call in google.call_args_list] == [
+            STS_URL,
+            IMPERSONATION_URL,
+            INGEST_URL,
+            STS_URL,
+            STS_URL,
+            IMPERSONATION_URL,
+            INGEST_URL,
+        ]
+        rows = {
+            row.order_id: (row.status, row.error_message)
+            for row in GoogleAdsDmEventLog.objects.all()
+        }
+        assert rows == {
+            sent_first.pk: (EventStatus.SENT, ""),
+            failed.pk: (EventStatus.FAILED, message),
+            sent_after.pk: (EventStatus.SENT, ""),
+        }
+
+    @pytest.mark.parametrize("url", [STS_URL, IMPERSONATION_URL])
     @pytest.mark.parametrize("status", [408, 429, 500, 503, 504])
     def test_a_token_call_answered_with_a_status_to_retry_is_retried(
         self, google, url, status

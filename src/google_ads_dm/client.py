@@ -139,6 +139,47 @@ class _TokenRequest(google_auth_requests.Request):
         return response
 
 
+class _PlatformCredentials(identity_pool.Credentials):
+    """google-auth's identity-pool credentials whose refresh raises only
+    google-auth's token errors, never what reading the projected token or
+    an answer raised.
+
+    A refresh reads the projected token (``identity_pool``'s file supplier
+    opens it after an existence check, so an unreadable or undecodable file
+    raises ``OSError`` or ``ValueError``) and parses the exchange's and the
+    impersonation's answers without checking their shape (``{}`` from the
+    exchange raises ``TypeError``, ``[]`` from either ``TypeError`` or
+    ``AttributeError``). Those, and any other error that is not
+    ``TransportError``, ``RefreshError`` or ``OAuthError`` (which ``send``
+    tells apart), become ``_token_unusable``: its text is fixed and names
+    the error's type only, so no token or answer reaches the event log.
+    The impersonation's source credentials are built with this class too
+    (``external_account._initialize_impersonated_credentials`` calls
+    ``self.__class__``), so the exchange is covered as well.
+
+    Such an error is permanent: kubelet swaps a projected token in
+    atomically (a new ``..data`` link), so a token that cannot be read is
+    the pod's volume or permissions, and an answer of the wrong shape is
+    not one google-auth retries either; a retry within minutes meets the
+    same pod and the same endpoint.
+    """
+
+    def refresh(self, request: google_auth_transport.Request) -> None:
+        try:
+            super().refresh(request)
+        except (
+            google_auth_exceptions.TransportError,
+            google_auth_exceptions.RefreshError,
+            google_auth_exceptions.OAuthError,
+            # The source credentials' own refresh, inside the
+            # impersonation's.
+            GoogleAdsDmRequestError,
+        ):
+            raise
+        except Exception as exc:
+            raise _token_unusable(exc) from None
+
+
 @functools.cache
 def _credentials(path: str) -> identity_pool.Credentials:
     """The identity-pool credentials of the credential configuration at
@@ -165,7 +206,7 @@ def _credentials(path: str) -> identity_pool.Credentials:
         raise _not_a_configuration() from None
     if not _is_platform_configuration(info):
         raise _not_a_configuration()
-    return identity_pool.Credentials.from_info(
+    return _PlatformCredentials.from_info(
         info, scopes=[settings.GOOGLE_DATA_MANAGER_SCOPE]
     )
 
@@ -236,6 +277,14 @@ def service_account_email() -> str:
         return _credentials(path).service_account_email
     except GoogleAdsDmRequestError:
         return ""
+
+
+def _token_unusable(exc: Exception) -> GoogleAdsDmRequestError:
+    return GoogleAdsDmRequestError(
+        "No access token for the platform's service account: the projected "
+        f"token could not be read or a token answer could not be used "
+        f"({type(exc).__name__})"
+    )
 
 
 def _token_refused() -> GoogleAdsDmRequestError:
@@ -340,8 +389,9 @@ def send(body: dict[str, Any], *, validate_only: bool = False) -> IngestAnswer:
             (``_TokenRequest``), or Google answered with a status it says to
             retry (see the module docstring; the error carries that answer)
         GoogleAdsDmRequestError: the request could not be made at all (the
-            credential configuration is unusable, or the token request was
-            refused for good)
+            credential configuration is unusable, the token request was
+            refused for good, or the projected token or a token answer
+            could not be used: ``_PlatformCredentials``)
     """
     session = _session(settings.GOOGLE_DATA_MANAGER_CREDENTIALS_FILE)
     try:

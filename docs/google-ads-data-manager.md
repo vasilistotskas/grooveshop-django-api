@@ -152,7 +152,12 @@ whose status is not `PENDING` ends the task.
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never
   retried. A credential configuration that cannot be read or is not the
   platform's kind (see "Turning it on"), a token request Google refuses for
-  good, or a pod without its projected token is `FAILED` without a retry.
+  good, a pod without its projected token, a projected token that cannot be
+  read, and a token answer that cannot be used (not JSON, or not the shape
+  google-auth reads) are `FAILED` without a retry. The last two name only
+  the error's type (`google_ads_dm.client._PlatformCredentials`): kubelet
+  swaps a projected token in atomically, so a token that cannot be read is
+  the pod's mount or permissions, which a retry meets again.
 - **Google's answer is kept on the row.** `SENT` is "Google accepted the
   request": the row's `request_id` is the `requestId` of the response, to
   look the request's status up with. `error_message` of a `FAILED` row is

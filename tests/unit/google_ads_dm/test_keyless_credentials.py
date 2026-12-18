@@ -328,15 +328,23 @@ class TestTheServiceAccountEmail:
         assert client.service_account_email() == ""
 
 
-def _answer(status: int, body: dict) -> Mock:
+def _answer(status: int, body: object) -> Mock:
     """A ``requests.Response`` stand-in google-auth's transport reads
     (``status_code``, ``content``, ``headers``) and the client reads
-    (``json``)."""
+    (``json``): *body* as JSON, or as it is when it is bytes."""
     return Mock(
         status_code=status,
-        content=json.dumps(body).encode(),
+        content=body if isinstance(body, bytes) else json.dumps(body).encode(),
         headers={},
         json=Mock(return_value=body),
+    )
+
+
+def _token_unusable(error_type: str) -> str:
+    return (
+        "No access token for the platform's service account: the projected "
+        f"token could not be read or a token answer could not be used "
+        f"({error_type})"
     )
 
 
@@ -492,6 +500,64 @@ class TestTheSendThroughTheTokenExchange:
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.FAILED
         assert row.error_message == NO_ACCESS_TOKEN
+
+    @pytest.mark.parametrize(
+        ("url", "answer", "error_type"),
+        [
+            (STS_URL, _answer(200, {}), "TypeError"),
+            (STS_URL, _answer(200, []), "AttributeError"),
+            (STS_URL, _answer(200, b"<html>"), "JSONDecodeError"),
+            (STS_URL, _answer(403, []), "TypeError"),
+            (IMPERSONATION_URL, _answer(200, []), "TypeError"),
+        ],
+        ids=[
+            "an exchange answer without a token",
+            "an exchange answer that is a list",
+            "an exchange answer that is not JSON",
+            "an exchange refusal that is a list",
+            "an impersonation answer that is a list",
+        ],
+    )
+    def test_a_token_answer_of_the_wrong_shape_fails_without_a_retry(
+        self, google, url, answer, error_type
+    ):
+        google.answers[url] = answer
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        assert INGEST_URL not in [c.args[1] for c in google.call_args_list]
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.error_message == _token_unusable(error_type)
+
+    @pytest.mark.parametrize(
+        ("spoil", "error_type"),
+        [
+            (lambda token: token.chmod(0), "PermissionError"),
+            (
+                lambda token: token.write_bytes(b"\xff\xfe"),
+                "UnicodeDecodeError",
+            ),
+            (
+                lambda token: (token.unlink(), token.mkdir()),
+                "IsADirectoryError",
+            ),
+        ],
+        ids=["unreadable", "not UTF-8", "a directory"],
+    )
+    def test_a_projected_token_that_cannot_be_read_fails_without_a_retry(
+        self, google, tmp_path, spoil, error_type
+    ):
+        spoil(tmp_path / "token")
+        order = ads_order()
+
+        dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
+
+        google.assert_not_called()
+        row = GoogleAdsDmEventLog.objects.get(order=order)
+        assert row.status == EventStatus.FAILED
+        assert row.error_message == _token_unusable(error_type)
 
     @pytest.mark.parametrize(
         "text",

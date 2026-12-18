@@ -487,11 +487,9 @@ class TestEnglishLegalDocuments(TestCase):
             return re.findall(r'<section id="([a-z0-9-]+)"', html)
 
         for slug, document in demo_legal.DOCUMENTS.items():
-            # The demo's own notice comes first, then the platform's
-            # sections, in the Greek document's order.
             assert ids(document["body"]) == ids(
-                demo_legal.DEMO_NOTICES[slug]
-            ) + ids(LEGAL_DOCUMENTS[slug]["body"]), slug
+                LEGAL_DOCUMENTS[slug]["body"]
+            ), slug
 
     def test_substitutions_are_resolved(self):
 

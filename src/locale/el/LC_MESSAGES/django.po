@@ -11717,9 +11717,6 @@ msgstr "Storefront πλατφόρμας"
 msgid "Platform superusers"
 msgstr "Υπερχρήστες πλατφόρμας"
 
-msgid "Platform text"
-msgstr "Κείμενο της πλατφόρμας"
-
 msgid "Platform update to review"
 msgstr "Ενημέρωση της πλατφόρμας προς έλεγχο"
 
@@ -15451,6 +15448,9 @@ msgstr "Αντικαταστάσεις κειμένων"
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Κείμενο που εμφανίζεται κάτω από τα προϊόντα της κατηγορίας, όπως συμβουλές αγοράς ή συχνές ερωτήσεις. Η περιγραφή παραμένει πάνω από τα προϊόντα."
 
+msgid "Text to add"
+msgstr "Κείμενο προς προσθήκη"
+
 msgid "Thank You for Your Purchase!"
 msgstr "Ευχαριστούμε για την Αγορά σας!"
 
@@ -16173,9 +16173,6 @@ msgstr "Αυτό το κείμενο διαχειρίζεται η πλατφό�
 
 msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 msgstr "Η πλατφόρμα μπορεί να εκδίδει αποδείξεις λιανικής μόνο για επιχείρηση που απαλλάσσεται από τον φορολογικό ηλεκτρονικό μηχανισμό (ΦΗΜ). Καταχωρίστε τη νομική βάση στο MYDATA_FHM_EXEMPTION_GROUND ή απενεργοποιήστε το MYDATA_ENABLED και εκδίδετε τις αποδείξεις από τον ΦΗΜ ή τον πάροχο ηλεκτρονικής τιμολόγησής σας."
-
-msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
-msgstr "Η πλατφόρμα ξαναέγραψε τη δική της μορφή αυτού του κειμένου· το νέο κείμενο βρίσκεται παρακάτω. Η σελίδα σας δεν άλλαξε αυτόματα, γιατί το κείμενό της (ή μια μετάφρασή του) είναι δικό σας. Αντικαταστήστε το κείμενό σας με αυτό σε κάθε γλώσσα που εξυπηρετεί το κατάστημά σας ή προσαρμόστε το δικό σας ώστε να συμφωνεί με αυτό, κρατώντας τα πλαίσια που αναφέρουν ότι συμπληρώνονται αυτόματα: εκεί εμφανίζονται τα στοιχεία του καταστήματος και οι κατάλογοι των υπηρεσιών όταν προβάλλεται η σελίδα. Έπειτα επιλέξτε τη σελίδα στη λίστα και εκτελέστε την ενέργεια «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
 
 msgid "The platform's emails are failing"
 msgstr "Τα email της πλατφόρμας αποτυγχάνουν"
@@ -21045,6 +21042,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Place or district (optional)"
 #~ msgstr "Τόπος ή περιοχή (προαιρετικό)"
 
+#~ msgid "Platform text"
+#~ msgstr "Κείμενο της πλατφόρμας"
+
 #~ msgid "Please provide a valid email address"
 #~ msgstr "Παρακαλούμε δώστε μια έγκυρη διεύθυνση email"
 
@@ -21418,9 +21418,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Testimonials"
 #~ msgstr "Μαρτυρίες πελατών"
 
-#~ msgid "Text to add"
-#~ msgstr "Κείμενο προς προσθήκη"
-
 #, python-format
 #~ msgid "Thank you for being part of the %(site_name)s community!"
 #~ msgstr "Ευχαριστούμε που είστε μέλος της κοινότητας %(site_name)s!"
@@ -21435,6 +21432,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "Οι εφαρμοσμένες εκπτώσεις και δωροκάρτες καλύπτουν ολόκληρο το σύνολο· δεν απαιτείται payment intent."
+
+#~ msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
+#~ msgstr "Η πλατφόρμα ξαναέγραψε τη δική της μορφή αυτού του κειμένου· το νέο κείμενο βρίσκεται παρακάτω. Η σελίδα σας δεν άλλαξε αυτόματα, γιατί το κείμενό της (ή μια μετάφρασή του) είναι δικό σας. Αντικαταστήστε το κείμενό σας με αυτό σε κάθε γλώσσα που εξυπηρετεί το κατάστημά σας ή προσαρμόστε το δικό σας ώστε να συμφωνεί με αυτό, κρατώντας τα πλαίσια που αναφέρουν ότι συμπληρώνονται αυτόματα: εκεί εμφανίζονται τα στοιχεία του καταστήματος και οι κατάλογοι των υπηρεσιών όταν προβάλλεται η σελίδα. Έπειτα επιλέξτε τη σελίδα στη λίστα και εκτελέστε την ενέργεια «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
 
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "Η προηγούμενη πληρωμή δεν μπόρεσε να κλείσει."

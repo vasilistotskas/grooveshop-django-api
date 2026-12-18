@@ -8,13 +8,10 @@ switches a service on or off is described as it is.
 
 from __future__ import annotations
 
-import re
-
 import pytest
 from django.test import override_settings
 from django.utils import translation
 from extra_settings.models import Setting
-from page_config.legal_texts import COOKIES, PRIVACY, TERMS
 from rest_framework.test import APIClient
 
 from order.checkout.legal_acceptance import (
@@ -29,7 +26,6 @@ from page_config import legal_disclosures
 from page_config.legal_disclosures import (
     AI_PROVIDER_TRANSFERS,
     CARRIER_TRANSFERS,
-    GENERATED_BLOCKS,
     GOOGLE_ANALYTICS,
     PAYMENT_RECIPIENTS,
     TIKTOK_PIXEL,
@@ -210,63 +206,6 @@ class TestExpandGeneratedBlocks:
             "MUID: δεν δημοσιεύεται από τον πάροχο</td>"
             "<td>Ναι (ΗΠΑ)</td>"
         ) in expanded
-
-
-class TestTheSeededTexts:
-    """Every block the documents mark is one the module fills in, in both
-    languages alike, and the review's findings are gone."""
-
-    @pytest.mark.parametrize(
-        "texts", [TERMS, PRIVACY, COOKIES], ids=["terms", "privacy", "cookies"]
-    )
-    def test_both_languages_mark_the_same_known_blocks(self, texts):
-        blocks = {
-            language: re.findall(r'<div id="([a-z-]+)">', text)
-            for language, text in texts.items()
-        }
-        sections = {
-            language: re.findall(r'<section id="([a-z0-9-]+)">', text)
-            for language, text in texts.items()
-        }
-
-        assert blocks["el"] == blocks["en"]
-        assert set(blocks["el"]) <= set(GENERATED_BLOCKS)
-        assert sections["el"] == sections["en"]
-
-    def test_which_blocks_each_document_marks(self):
-        def blocks(text: str) -> list[str]:
-            return re.findall(r'<div id="([a-z-]+)">', text)
-
-        assert blocks(TERMS["el"]) == ["store-identity"]
-        assert blocks(PRIVACY["el"]) == [
-            "store-identity",
-            "data-protection-officer",
-            "data-recipients",
-        ]
-        assert blocks(COOKIES["el"]) == ["cookie-services"]
-
-    @pytest.mark.parametrize(
-        "phrase",
-        [
-            # Consent and acceptance by browsing (C-673/17; ν. 2251/1994).
-            "Χρησιμοποιώντας την ιστοσελίδα μας συμφωνείς",
-            "αποτελεί τεκμήριο ότι ο επισκέπτης",
-            # A unilateral change without notice.
-            "χωρίς προειδοποίηση",
-            # Statistics-only and anonymous claims.
-            "αποκλειστικά στατιστικούς σκοπούς",
-            "συλλέγοντας και αναφέροντας ανώνυμα",
-            # Consent given to the third party (C-40/17).
-            "απευθείας στον κάτοχο του εν λόγω cookie",
-            # Data the platform does not collect, and the typo.
-            "ημερομηνία γέννησης",
-            "FAX",
-            "μπομπορείς",
-        ],
-    )
-    def test_the_review_findings_are_gone(self, phrase):
-        for texts in (TERMS, PRIVACY, COOKIES):
-            assert phrase not in texts["el"]
 
 
 def test_the_module_reads_the_bound_store(store, monkeypatch):

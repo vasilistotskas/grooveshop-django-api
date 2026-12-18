@@ -16609,6 +16609,9 @@ msgstr "This address (%(settings)s) was on the suppression list, so your store s
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "This address has unsubscribed from these emails, so the alert could not be delivered."
 
+msgid "This address is also suppressed for another store or for the platform, which share the email provider's suppression list with your store, so only the platform's staff can lift it. Contact support."
+msgstr "This address is also suppressed for another store or for the platform, which share the email provider's suppression list with your store, so only the platform's staff can lift it. Contact support."
+
 msgid "This app did not name a store you can connect it to."
 msgstr "This app did not name a store you can connect it to."
 

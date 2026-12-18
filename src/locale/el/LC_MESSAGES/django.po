@@ -16611,6 +16611,9 @@ msgstr "Αυτή η διεύθυνση (%(settings)s) ήταν στη λίστα
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "Αυτή η διεύθυνση έχει απεγγραφεί από αυτά τα email, επομένως η ειδοποίηση δεν μπορεί να παραδοθεί."
 
+msgid "This address is also suppressed for another store or for the platform, which share the email provider's suppression list with your store, so only the platform's staff can lift it. Contact support."
+msgstr "Αυτή η διεύθυνση είναι αποκλεισμένη και για άλλο κατάστημα ή για την πλατφόρμα, που μοιράζονται με το κατάστημά σας τη λίστα αποκλεισμών του παρόχου email, οπότε μόνο το προσωπικό της πλατφόρμας μπορεί να άρει τον αποκλεισμό της. Επικοινωνήστε με την υποστήριξη."
+
 msgid "This app did not name a store you can connect it to."
 msgstr "Η εφαρμογή δεν όρισε κατάστημα στο οποίο μπορείτε να τη συνδέσετε."
 

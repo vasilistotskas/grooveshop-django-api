@@ -837,6 +837,17 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
                 ),
             )
             return hx_redirect(here)
+        except lift.HeldElsewhere:
+            messages.error(
+                request,
+                gettext(
+                    "This address is also suppressed for another store or "
+                    "for the platform, which share the email provider's "
+                    "suppression list with your store, so only the "
+                    "platform's staff can lift it. Contact support."
+                ),
+            )
+            return hx_redirect(here)
         except testsend.Throttled:
             messages.error(
                 request,

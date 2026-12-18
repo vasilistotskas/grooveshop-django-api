@@ -20,6 +20,7 @@ import pytest
 import requests
 from celery.exceptions import Retry
 from django.contrib.admin.models import DELETION, LogEntry
+from django.contrib.messages import get_messages
 from django.core import mail
 from django.core.cache import cache
 from django.urls import reverse
@@ -431,7 +432,19 @@ class TestTheAdminShowsIt:
 
 
 @pytest.fixture
-def resend(settings):
+def held_elsewhere():
+    """Whether another schema on the platform's team suppresses the address.
+    This suite has one physical schema, where every "other" schema reads
+    the row being lifted, so the answer is set here; ``tests_mt`` proves
+    the rule on real schemas."""
+    with mock.patch(
+        "emails.lift.held_elsewhere", return_value=False
+    ) as patched:
+        yield patched
+
+
+@pytest.fixture
+def resend(settings, held_elsewhere):
     settings.EMAIL_TRANSPORT = "resend"
     settings.RESEND_API_KEY = PLATFORM_KEY
     with (
@@ -578,6 +591,58 @@ class TestLiftAndTest:
             "Test of a lifted store inbox failed: SMTPRecipientsRefused"
         ]
         assert [r.exc_info for r in admin_records] == [None]
+
+    def test_an_address_another_schema_suppresses_is_refused(
+        self, tenant, owner, resend, held_elsewhere, settings
+    ):
+        delete, post = resend
+        settings.EMAIL_TEST_SENDS_PER_HOUR = 1
+        held_elsewhere.return_value = True
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = _suppressed()
+
+        response = _lift(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_change", args=[row.pk]
+        )
+        held_elsewhere.assert_called_once_with(row.address_hash)
+        delete.assert_not_called()
+        post.assert_not_called()
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+        refusal = (
+            "This address is also suppressed for another store or for the "
+            "platform, which share the email provider's suppression list "
+            "with your store, so only the platform's staff can lift it. "
+            "Contact support."
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            refusal
+        ]
+
+        # The refusal spent none of the hour's one test: once nothing else
+        # holds the address, the same staff member can lift it.
+        held_elsewhere.return_value = False
+        _lift(client, row)
+        delete.assert_called_once()
+        assert not EmailSuppression.objects.exists()
+
+    def test_a_store_on_its_own_team_does_not_ask_the_other_schemas(
+        self, tenant, owner, resend, held_elsewhere
+    ):
+        delete, _post = resend
+        held_elsewhere.return_value = True
+        tenant.from_email = "orders@brand.test"
+        tenant.from_email_verified = True
+        tenant.resend_api_key = "re_store_key"
+        tenant.save()
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+
+        _lift(client, _suppressed())
+
+        held_elsewhere.assert_not_called()
+        delete.assert_called_once()
+        assert not EmailSuppression.objects.exists()
 
     def test_a_store_on_its_own_team_lifts_with_its_own_key(
         self, tenant, owner, resend

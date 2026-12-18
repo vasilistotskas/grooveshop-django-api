@@ -11,6 +11,7 @@ dashboards, so none of them can disagree.
 from __future__ import annotations
 
 from django.conf import settings
+from django_tenants.utils import get_public_schema_name
 
 from emails.models import EmailProvider
 from tenant.models import Tenant
@@ -27,6 +28,21 @@ def has_own_sender(tenant: Tenant) -> bool:
     return bool((getattr(tenant, "from_email", "") or "").strip()) and bool(
         getattr(tenant, "from_email_verified", False)
     )
+
+
+def platform_team_schemas() -> list[str]:
+    """The schemas whose mail the platform's Resend team carries, and so
+    whose suppressions share its one list: ``public`` and every store
+    without its own sender (:func:`has_own_sender`), suspended ones
+    included."""
+    stores = (
+        Tenant.objects.stores()
+        .only("schema_name", "from_email", "from_email_verified")
+        .order_by("schema_name")
+    )
+    return [get_public_schema_name()] + [
+        store.schema_name for store in stores if not has_own_sender(store)
+    ]
 
 
 def lacks_resend_key(tenant: Tenant) -> bool:

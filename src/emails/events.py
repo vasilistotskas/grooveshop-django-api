@@ -164,9 +164,10 @@ def removed(payload: dict[str, Any]) -> bool:
     Resend's list belongs to a team, so the removal speaks for every schema
     that team sends for: on a store's own endpoint that store alone, on the
     platform's endpoint ``public`` and every store without its own sender
-    (``setup.has_own_sender``). A row written after the removal (the address
-    bounced again, the lift's test among them) is a new suppression and is
-    kept, so a late or retried delivery of the event cannot undo it.
+    (``setup.platform_team_schemas``). A row written after the removal
+    (the address bounced again, the lift's test among them) is a new
+    suppression and is kept, so a late or retried delivery of the event
+    cannot undo it.
     """
     data = payload.get("data") or {}
     address = data.get("email")
@@ -175,17 +176,11 @@ def removed(payload: dict[str, Any]) -> bool:
         logger.warning("Suppression removal dropped: no address or no time")
         return False
     key = optout.address_hash(address)
-    _clear(key, removed_at)
     if connection.schema_name != get_public_schema_name():
+        _clear(key, removed_at)
         return True
-    for tenant in (
-        Tenant.objects.stores()
-        .only("schema_name", "from_email", "from_email_verified")
-        .order_by("schema_name")
-    ):
-        if setup.has_own_sender(tenant):
-            continue
-        with schema_context(tenant.schema_name):
+    for schema in setup.platform_team_schemas():
+        with schema_context(schema):
             _clear(key, removed_at)
     return True
 

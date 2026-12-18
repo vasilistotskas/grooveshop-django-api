@@ -272,7 +272,13 @@ platform's `public` rows have no store to tell.
   whoever may remove a row, offered only on an inbox's row). In order, each step
   only once the one before held: the row must be an inbox's (its address is
   the one the store's settings name: a row holds only a hash, so no other
-  address can be sent to Resend); one test of the staff member's
+  address can be sent to Resend); on the platform's Resend team (a store
+  without its own sender), no other schema that shares the team's list
+  (`setup.platform_team_schemas`: `public` and the other such stores) may
+  hold a suppression of the address, of any scope, since the removal's
+  `suppression.removed` clears it in all of them (`lift.held_elsewhere`;
+  otherwise the action refuses and names the platform's staff, and nothing
+  is spent); one test of the staff member's
   `EMAIL_TEST_SENDS_PER_HOUR`; over Resend, `resend.remove_suppression`
   (`DELETE https://api.resend.com/suppressions/{email}` with the key of the
   team that sends the store's mail, `resend.api_key`), which returns only when
@@ -293,7 +299,7 @@ platform's `public` rows have no store to tell.
   list (in its dashboard, or by the lift) clears our row for it. The event has
   no tags, so it speaks for every schema the team sends for: on a store's own
   endpoint that store, on the platform's endpoint `public` and every store
-  without its own sender (`setup.has_own_sender`). Only rows written before the
+  without its own sender (`setup.platform_team_schemas`). Only rows written before the
   event's `created_at` are deleted, so a late or retried delivery cannot undo a
   suppression written after it (the lift's test bouncing). An event without an
   address or a time is dropped. Every endpoint must be subscribed to it.

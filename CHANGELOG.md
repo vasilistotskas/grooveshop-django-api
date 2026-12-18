@@ -3,6 +3,51 @@
 
 
 
+## v3.308.0 (2026-12-18)
+
+### Bug fixes
+
+* fix(auth): say signed_up on the first signed-in answer, never on the sign-up answer
+
+With enumeration protection a sign-up with a taken address answers like a
+new one, so a marker on the sign-up answer told the two apart. The
+user_signed_up receiver now keeps the new account in the session, and the
+first answer of that session in which the account is signed in (address
+verified, provider sign-in, the redirect flow's next answer) says so once. ([`b9ab8f4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9ab8f40c3c5d98298654187dceccb32069e1ea7))
+
+* fix(user): a provider sign-in answer matches the allauth document
+
+allauth's document requires reauthenticated on the provider entry of
+AuthenticationMethod, a key it never declares and never writes for it, so
+every answer after a provider sign-in or sign-up broke it. The new contract
+test signs up through POST auth/provider/token and holds signed_up to that
+answer and off the next one. ([`b9ab8f4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9ab8f40c3c5d98298654187dceccb32069e1ea7))
+
+### Chores
+
+* chore(deps): hypothesis 6.177.1 ([`b9ab8f4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9ab8f40c3c5d98298654187dceccb32069e1ea7))
+
+### Continuous integration
+
+* ci(docker): set up Buildx after the registry logins
+
+Setting up Buildx pulls moby/buildkit from Docker Hub; before our login
+that pull used the runner's own login, which Docker Hub refused on
+2026-12-16. ([`b9ab8f4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9ab8f40c3c5d98298654187dceccb32069e1ea7))
+
+### Features
+
+* feat(auth): say on the sign-in answer when it created the account (#1127) ([`b9ab8f4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9ab8f40c3c5d98298654187dceccb32069e1ea7))
+
+* feat(auth): say on the sign-in answer when it created the account
+
+allauth's headless answer to a sign-in that created the account (an
+automatic Google signup, a finished provider signup, a passkey or email
+signup) looked like any sign-in, so the storefront could not send a GA4
+sign_up for them. The user_signed_up receiver now marks the request, and
+TenantHeadlessAdapter.populate_response_meta answers meta.signed_up on
+it; allauth-schema.yml declares the field. ([`b9ab8f4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9ab8f40c3c5d98298654187dceccb32069e1ea7))
+
 ## v3.307.10 (2026-12-17)
 
 ### Bug fixes

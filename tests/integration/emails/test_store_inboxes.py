@@ -311,6 +311,73 @@ class TestLaterSkips:
         assert row.owner_notified_at is None
 
 
+class TestTheNoticeTask:
+    """``tell_owners_inbox_suppressed`` re-reads the row and claims the
+    notice before it sends, so copies of the task send it once."""
+
+    def _run(self, row: EmailSuppression) -> str:
+        return email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+
+    def test_two_runs_for_one_row_send_one_notice(self, owner):
+        row = _suppressed()
+
+        assert self._run(row) == "sent"
+        assert self._run(row) == "told_recently"
+
+        assert [m.to for m in _notices()] == [[OWNER_ACCOUNT]]
+
+    def test_a_stamp_inside_the_interval_sends_nothing(self, owner):
+        row = _suppressed()
+        told = timezone.now() - timedelta(hours=23)
+        EmailSuppression.objects.filter(pk=row.pk).update(
+            owner_notified_at=told
+        )
+
+        assert self._run(row) == "told_recently"
+
+        assert _notices() == []
+        row.refresh_from_db()
+        assert row.owner_notified_at == told
+
+    def test_a_lifted_row_sends_nothing(self, owner):
+        row = _suppressed()
+        EmailSuppression.objects.filter(pk=row.pk).delete()
+
+        assert self._run(row) == "lifted"
+
+        assert mail.outbox == []
+
+    def test_a_row_that_is_not_an_inbox_sends_nothing(self, owner):
+        row = _suppressed(SHOPPER)
+
+        assert self._run(row) == "not_an_inbox"
+
+        assert mail.outbox == []
+        row.refresh_from_db()
+        assert row.owner_notified_at is None
+
+    def test_a_failed_send_puts_the_earlier_stamp_back(self, owner):
+        """A notice due again (the last one is older than the interval)
+        whose send fails leaves the last notice's time, not a blank."""
+        row = _suppressed()
+        told = timezone.now() - timedelta(hours=25)
+        EmailSuppression.objects.filter(pk=row.pk).update(
+            owner_notified_at=told
+        )
+
+        with (
+            mock.patch(
+                "emails.transport.EmailMultiAlternatives.send",
+                side_effect=ConnectionError("relay down"),
+            ),
+            pytest.raises(ConnectionError),
+        ):
+            email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+
+        row.refresh_from_db()
+        assert row.owner_notified_at == told
+
+
 class TestTheAdminShowsIt:
     def test_the_dashboard_names_the_setting_and_the_skips(self, tenant, owner):
         client, _ = staff_client(tenant)

@@ -257,10 +257,10 @@ class OrderCreateUpdateSerializerTestCase(TestCase):
         }
 
         serializer = OrderWriteSerializer(self.order(), data=data_with_paid)
-        # amount_due is read_only, so it should be ignored (not cause error)
-        # and not appear in validated_data if serializer is valid
-        if serializer.is_valid():
-            self.assertNotIn("amount_due", serializer.validated_data)
+        # amount_due is read_only, so it is ignored: no error, and not in
+        # validated_data.
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertNotIn("amount_due", serializer.validated_data)
 
     def test_phone_number_validation(self):
         invalid_data = self.valid_data.copy()

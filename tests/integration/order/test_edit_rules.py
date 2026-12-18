@@ -31,6 +31,8 @@ from order.serializers.order_write import OrderWriteSerializer
 from region.models import Region
 from shipping.enum import ShippingKind
 from shipping.models import ShippingProvider
+from shipping_acs.enum.shipment_state import AcsShipmentState
+from shipping_acs.models import AcsShipment
 from tests.utils.orders import admin_change_form
 from tests.utils.store_settings import switch_store_settings
 from tests.utils.voucher_states import (
@@ -565,18 +567,48 @@ class TestTheCarrier:
         assert order.shipping_provider_id == other.pk
 
     def test_clearing_the_provider_in_one_save_cannot_open_the_address(self):
-        """The two-save sequence: the first save is refused, so the second,
-        which would have found no carrier, still meets the voucher."""
+        """The two-save sequence a lock that finds the voucher through the
+        provider would lose: one save clears the provider, the next edits
+        the address. The first is refused, so the second, opened on the
+        stored order, still meets the voucher."""
         order = order_with_voucher("acs", "live")
 
         first = admin_change_form(order, shipping_provider="")
-        second = admin_change_form(order, city="Πάτρα")
-
         assert not first.is_valid()
-        order.refresh_from_db()
-        assert order.shipping_provider.code == "acs"
+        assert list(first.errors) == ["shipping_provider"]
+        stored = Order.objects.get(pk=order.pk)
+        assert stored.shipping_provider.code == "acs"
+
+        second = admin_change_form(stored, city="Πάτρα")
+
         assert not second.is_valid()
-        assert list(second.errors) == ["city"]
+        assert [
+            (e.message, e.code) for e in second.errors.as_data()["city"]
+        ] == [(VOUCHER_DELIVERY_LOCKED, ORDER_FIELD_LOCKED)]
+        assert _stored(order) == STORED_ADDRESS
+
+    def test_a_voucher_minted_after_the_provider_was_cleared_still_locks(self):
+        """The two saves that do happen: the provider is cleared while the
+        order has no voucher, then the carrier mints one, then the address
+        is edited. The order has no provider left to find the shipment
+        through, and the voucher binds it all the same."""
+        order = order_with_voucher("acs", None)
+        first = admin_change_form(order, shipping_provider="")
+        assert first.is_valid(), first.errors
+        first.save()
+        stored = Order.objects.get(pk=order.pk)
+        assert stored.shipping_provider is None
+        AcsShipment.objects.filter(order=order).update(
+            voucher_no="7227891234", shipment_state=AcsShipmentState.NEW
+        )
+
+        second = admin_change_form(stored, city="Πάτρα")
+
+        assert not second.is_valid()
+        assert [
+            (e.message, e.code) for e in second.errors.as_data()["city"]
+        ] == [(VOUCHER_DELIVERY_LOCKED, ORDER_FIELD_LOCKED)]
+        assert _stored(order) == STORED_ADDRESS
 
     @pytest.mark.parametrize("carrier", CARRIERS)
     def test_the_voucher_binds_the_order_without_a_provider(self, carrier):

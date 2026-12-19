@@ -35,9 +35,11 @@ from __future__ import annotations
 
 import importlib
 
+from django.apps import apps as live_apps
 from django.conf import settings
 from django.db import migrations
 
+from core.cache.invalidation import mark_model_stale
 from core.utils.sanitize import sanitize_html
 
 _SEED = importlib.import_module(
@@ -98,6 +100,7 @@ def rewrite_legal_texts(apps, schema_editor):
         for name in (store_name, fallback_name)
     }
     render = _SERVER_LOGS._render
+    changed = False
 
     for slug, (revision, current) in REWRITES.items():
         page = ContentPage.objects.filter(slug=slug).first()
@@ -136,6 +139,13 @@ def rewrite_legal_texts(apps, schema_editor):
             update_fields.append("updated_at")
         if update_fields:
             page.save(update_fields=update_fields)
+            changed = True
+
+    # Saved through the historical models, which no cache receiver hears:
+    # without this the storefront keeps serving the previous text until its
+    # caches expire, while checkout already records the new version.
+    if changed:
+        mark_model_stale(live_apps.get_model("page_config", "ContentPage"))
 
 
 class Migration(migrations.Migration):

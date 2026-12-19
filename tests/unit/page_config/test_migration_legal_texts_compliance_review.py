@@ -12,6 +12,7 @@ migration must still recognise as the platform's text.
 """
 
 import importlib
+from unittest import mock
 
 import pytest
 from django.apps import apps as live_apps
@@ -247,6 +248,30 @@ class TestLegalTextsRewrite(TestCase):
         assert {
             s: (_body(s), _page(s).legal_text_revision) for s in SLUGS
         } == once
+
+
+class TestLegalTextsRewritePurgesTheStorefront(TestCase):
+    """The migration saves through the historical models, which no cache
+    receiver hears, so it marks the content surface stale itself."""
+
+    def setUp(self):
+        _make_tenant()
+
+    def test_a_rewrite_marks_the_content_pages_stale(self):
+        _seed("terms", _previous("terms"))
+
+        with mock.patch.object(migration_module, "mark_model_stale") as mark:
+            _run()
+
+        assert mark.call_args_list == [mock.call(ContentPage)]
+
+    def test_a_store_whose_pages_did_not_change_purges_nothing(self):
+        _seed("terms", "<p>The merchant's own terms.</p>")
+
+        with mock.patch.object(migration_module, "mark_model_stale") as mark:
+            _run()
+
+        assert mark.call_args_list == []
 
 
 @pytest.mark.parametrize("slug", SLUGS)

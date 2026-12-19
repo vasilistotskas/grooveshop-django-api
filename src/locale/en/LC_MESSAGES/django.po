@@ -12623,8 +12623,8 @@ msgstr "Re-poll tracking for selected shipments"
 msgid "Read a blog post"
 msgstr "Read a blog post"
 
-msgid "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then remove the address on the provider's suppressions page. The provider reports the removal back, and the store's warning goes."
-msgstr "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then remove the address on the provider's suppressions page. The provider reports the removal back, and the store's warning goes."
+msgid "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes."
+msgstr "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes."
 
 msgid "Read the guide"
 msgstr "Read the guide"
@@ -16308,6 +16308,9 @@ msgstr "The platform's"
 msgid "The platform's emails are failing"
 msgstr "The platform's emails are failing"
 
+msgid "The platform's team at the email provider"
+msgstr "The platform's team at the email provider"
+
 msgid "The points the signed-in customer would earn per product, for every listed product that exists. A product that does not exist is left out."
 msgstr "The points the signed-in customer would earn per product, for every listed product that exists. A product that does not exist is left out."
 
@@ -16608,6 +16611,9 @@ msgstr "The storefront's catalogue is not valid, so the change cannot be checked
 
 msgid "The stores on this platform, their plans and the health of background work."
 msgstr "The stores on this platform, their plans and the health of background work."
+
+msgid "The team at the email provider of the store's own sending key"
+msgstr "The team at the email provider of the store's own sending key"
 
 msgid "The team member whose AI app asked for this can no longer make this change through it."
 msgstr "The team member whose AI app asked for this can no longer make this change through it."

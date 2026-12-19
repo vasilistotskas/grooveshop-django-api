@@ -284,9 +284,8 @@ event of the same team and scope moves the hold to itself (its time, reason
 and source log); an older one leaves it. A complaint and a bounce are two
 holds from the next release on, so a removal between them lifts the older
 one only, in whatever order the three arrive, and one team's removal never
-lifts another team's hold. A row added by hand and one written before holds
-had teams have no team: no removal at Resend lifts them, only a deletion in
-the store's admin.
+lifts another team's hold. A row written before holds had teams has no
+team: no removal at Resend lifts it, only a deletion in the store's admin.
 When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own
 team's in that store), and a suppression event of that team older than it,
@@ -300,13 +299,17 @@ every schema, so none reads a row another is changing.
 are restricted to sending, and Resend refuses them anything else (`401
 restricted_api_key`), so no full-access key is kept anywhere and nothing
 calls `DELETE /suppressions`
-(https://resend.com/docs/dashboard/api-keys/permissions). Every store sends
-through the one Resend team the platform's operators own, and they remove
-an address on its dashboard's suppressions page
+(https://resend.com/docs/dashboard/api-keys/permissions). Every Resend team
+a store sends through is the platform's operators': the platform's own, or
+the team of a store's own sending key (`resend.api_key`). Each team has its
+own suppression list, and the dashboard's suppressions page
 (`resend.DASHBOARD_SUPPRESSIONS_URL`,
-https://resend.com/docs/dashboard/emails/email-suppressions). Resend then
-sends `suppression.removed`, which deletes the holds from the next release
-on (below).
+https://resend.com/docs/dashboard/emails/email-suppressions) shows the team
+chosen in its team switcher, so the operators choose each team that holds
+the address, as their notice names it (`tenant.emails._team_label`), and
+remove it there. Resend then sends `suppression.removed` to that team's
+endpoint, which deletes that team's holds from the next release on
+(below).
 
 ### Store inboxes on the suppression list (`inboxes.py`, `emails.py`)
 
@@ -341,8 +344,10 @@ warnings and the store's test of an inbox. The consumers:
   `platform.store_inbox_suppressed` from `public` to `settings.ADMINS`, in
   the platform's language. It names the store, the masked address, the
   setting, the reason, the date of the oldest hold and every team that
-  holds the address, and links to the store's page in the platform admin,
-  to the hold in the store's admin and to Resend's suppressions page. No
+  holds the address (`_team_label`: the platform's team, or the team of
+  the store's own sending key), and links to the store's page in the
+  platform admin, to the hold in the store's admin and to Resend's
+  suppressions page, which opens on the team chosen in the dashboard. No
   link carries the address.
 - **`emails.tasks.tell_owners_inbox_suppressed`** (by the inbox's hash)
   holds an advisory lock on the inbox (`core.db.locks.held_across_calls`),

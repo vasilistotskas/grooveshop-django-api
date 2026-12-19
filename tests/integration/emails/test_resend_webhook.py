@@ -20,7 +20,7 @@ from django_celery_results.models import TaskResult
 from rest_framework.test import APIClient
 from standardwebhooks.webhooks import Webhook
 
-from emails import events, optout
+from emails import events, optout, suppression
 from emails.models import (
     EVERY_MARKETING_TYPE,
     EmailEvent,
@@ -269,8 +269,10 @@ class TestVerification:
         }
 
         with (
-            mock.patch.object(process_provider_event, "delay") as routed,
-            mock.patch.object(apply_suppression_removal, "delay") as removal,
+            mock.patch.object(process_provider_event, "apply_async") as routed,
+            mock.patch.object(
+                apply_suppression_removal, "apply_async"
+            ) as removal,
         ):
             response = _post(payload)
 
@@ -546,6 +548,37 @@ class TestStatusMapping:
         log.refresh_from_db()
         assert log.status == Status.COMPLAINED
         assert log.events.count() == 4
+
+    def test_an_event_reads_its_row_again_under_the_lock(self):
+        """Two events of one message race: the delivery reads the row, then
+        the complaint commits before the delivery takes the address's lock.
+        The delivery is applied to the row as the complaint left it."""
+        log = _log()
+        raced = []
+        take = suppression.lock
+
+        def complaint_first(key):
+            if not raced:
+                raced.append(key)
+                events.process(
+                    "m_a", _event(log, "email.complained", "s"), team=TEAM
+                )
+            return take(key)
+
+        with mock.patch.object(
+            suppression, "lock", side_effect=complaint_first
+        ):
+            events.process(
+                "m_b", _event(log, "email.delivered", "s"), team=TEAM
+            )
+
+        log.refresh_from_db()
+        assert raced == [log.recipient_hash]
+        assert log.status == Status.COMPLAINED
+        assert sorted(log.events.values_list("provider_event_id", "type")) == [
+            ("m_a", "email.complained"),
+            ("m_b", "email.delivered"),
+        ]
 
 
 class TestDedupe:

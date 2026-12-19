@@ -73,7 +73,7 @@ class TestTheOperatorsAreTold:
                 "{address}"
             )
             setting = str(Tenant._meta.get_field("contact_email").verbose_name)
-            team = str(EmailSuppression.Team.PLATFORM.label)
+            team = gettext("The platform's team at the email provider")
         assert notice.subject.endswith(
             subject.split("] ", 1)[1].format(
                 store="Acme Gadgets", address="o***@s***.test"
@@ -97,6 +97,38 @@ class TestTheOperatorsAreTold:
             assert escape(team) in part or team in part
         for part in (notice.subject, notice.body, html):
             assert STORE_INBOX not in part
+
+    @pytest.mark.parametrize(
+        ("team", "named"),
+        [
+            (
+                EmailSuppression.Team.PLATFORM,
+                "The platform's team at the email provider",
+            ),
+            (
+                EmailSuppression.Team.OWN,
+                "The team at the email provider of the store's own sending key",
+            ),
+            ("", "No provider: delete the hold in the store's admin"),
+        ],
+        ids=["platform", "own", "ours-alone"],
+    )
+    def test_the_notice_names_the_team_whose_page_lifts_the_hold(
+        self, tenant, team, named
+    ):
+        """The provider's suppressions page opens on the team chosen in its
+        dashboard, so the notice names the team that holds the address: a
+        store's own team is the one its own sending key is in."""
+        suppressed_row(team=team)
+
+        email_tasks.tell_platform_inbox_suppressed.run(
+            optout.address_hash(STORE_INBOX)
+        )
+
+        [notice] = platform_notices()
+        with translation.override(settings.LANGUAGE_CODE):
+            line = f"{gettext('Held by')}: {gettext(named)}"
+        assert line in notice.body.splitlines()
 
 
 class TestTheTask:

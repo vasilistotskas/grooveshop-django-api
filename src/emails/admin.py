@@ -788,9 +788,13 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
 
     def delete_queryset(self, request, queryset) -> None:
         """Under every selected address's lock, taken in hash order, so two
-        bulk deletions never wait on each other's locks in turn."""
+        bulk deletions never wait on each other's locks in turn. Only the
+        addresses locked are deleted: a row of another address written
+        while the locks are taken is not."""
         keys = sorted(set(queryset.values_list("address_hash", flat=True)))
         with ExitStack() as held:
             for key in keys:
                 held.enter_context(suppression.lock(key))
-            super().delete_queryset(request, queryset)
+            super().delete_queryset(
+                request, queryset.filter(address_hash__in=keys)
+            )

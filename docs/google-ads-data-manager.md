@@ -222,7 +222,8 @@ celery worker reaches it through Workload Identity Federation instead
    `principal://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/subject/system:serviceaccount:<namespace>:<service account>`).
 4. The credential configuration (`gcloud iam workload-identity-pools
    create-cred-config <provider> --service-account=<email>
-   --credential-source-file=<token path> --credential-source-type=text`): an
+   --credential-source-file=<token path> --credential-source-type=text
+   --output-file=<file>`; `--output-file` is required): an
    `external_account` file that holds no secret, only the provider, the token
    endpoint, the path of the projected token and the service account to
    impersonate. Django loads it with google-auth's identity-pool credentials

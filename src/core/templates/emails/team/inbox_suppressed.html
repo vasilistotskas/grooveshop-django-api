@@ -15,7 +15,7 @@
     <p><strong>{% trans "Alerts not sent since then" %}:</strong> {{ skipped }}</p>
 </div>
 
-<p class="mt-3">{% trans "Check that the mailbox exists and accepts mail, or change the address in the store profile. Then open the suppression list in the admin and use Lift and test: it removes the address from the provider's list and sends it a test." %}</p>
+<p class="mt-3">{% trans "The platform has been told and unblocks the address at the email provider. Check that the mailbox exists and accepts mail, or change the address in the store profile. Once the address is unblocked, you can send it a test from the store profile." %}</p>
 
 <div class="text-center mt-3 mb-3">
     <a href="{{ admin_url }}" class="email-button">{% trans "Open it in the admin" %}</a>

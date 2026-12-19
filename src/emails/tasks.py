@@ -1,5 +1,5 @@
-"""The email log's retention sweep, the provider events and the owners'
-notice about a suppressed inbox."""
+"""The email log's retention sweep, the provider events, and the owners'
+and the platform operators' notices about a suppressed inbox."""
 
 from __future__ import annotations
 
@@ -19,12 +19,15 @@ from core.retry import (
     is_permanent_failure,
 )
 from core.store_settings import store_setting
+from core.utils.tenant_urls import get_tenant_api_base_url
 from emails import events, inboxes, optout
 from emails import send as email_send
 from emails.emails import SUPPRESSED_KEY
 from emails.events import EmailLogNotFound, RemovalIncomplete, route
-from emails.models import EmailLog
+from emails.models import EmailLog, EmailSuppression
 from emails.status import Status
+from tenant.emails import StoreInboxSuppressed
+from tenant.membership import bound_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -135,6 +138,61 @@ def tell_owners_inbox_suppressed(address_hash: str) -> str:
     if transient is not None:
         raise transient
     return ", ".join(str(outcome) for outcome in outcomes)
+
+
+#: The platform operators' notice (``tenant.emails``).
+PLATFORM_NOTICE_KEY = "platform.store_inbox_suppressed"
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=5,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def tell_platform_inbox_suppressed(address_hash: str) -> str:
+    """Email the platform's operators that one of the store's inboxes (by
+    its hash) is suppressed for every email (``emails.inboxes``), so they
+    take it off the provider's list. Queued once per hold, when it is
+    written (``inboxes.report_new_hold``). Returns each operator's outcome.
+
+    Runs in the store's schema, where the holds are: they are read again
+    (the address may have been removed meanwhile, or the store may have
+    changed it, and nothing is sent), and the notice is built here, with
+    every team that holds the address, since it is sent from ``public``.
+    A copy of the task (a retry, a message delivered twice) sends each
+    operator one mail (``emails.log.delivering``).
+    """
+    row = inboxes.oldest_hold(address_hash)
+    if row is None:
+        return "lifted"
+    inbox = inboxes.inbox_of(row)
+    tenant = bound_tenant()
+    if inbox is None or tenant is None:
+        return "not_an_inbox"
+    notice = StoreInboxSuppressed(
+        tenant=tenant,
+        address_masked=row.recipient_masked,
+        fields=inbox.fields,
+        reason=row.reason,
+        teams=tuple(
+            EmailSuppression.objects.filter(
+                address_hash=address_hash,
+                scope=EmailSuppression.Scope.ALL,
+            )
+            .order_by("team")
+            .values_list("team", flat=True)
+            .distinct()
+        ),
+        since=row.created_at,
+        hold_id=row.pk,
+        store_api_url=get_tenant_api_base_url(),
+    )
+    return ", ".join(
+        str(each.status)
+        for each in email_send.send_email(PLATFORM_NOTICE_KEY, notice)
+    )
 
 
 #: An owner told within the interval, not sent the notice again.

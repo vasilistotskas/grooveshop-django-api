@@ -174,3 +174,18 @@ def is_recipient_refused(exc: BaseException) -> bool:
 def is_permanent_failure(exc: BaseException) -> bool:
     """Whether ``exc`` carries a verdict that a retry cannot change."""
     return is_permanent_smtp_failure(exc) or is_permanent_http_failure(exc)
+
+
+def is_sending_credentials_refused(exc: BaseException) -> bool:
+    """Whether the mail server or the provider refused OUR credentials:
+    an SMTP authentication failure, or an HTTP 401 or 403 (a missing,
+    wrong or restricted key). Permanent, but about the sender's setup,
+    never the recipient's address."""
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return True
+    return (
+        isinstance(exc, requests.HTTPError)
+        and exc.response is not None
+        and exc.response.status_code
+        in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
+    )

@@ -196,8 +196,8 @@ its app (`src/order/emails.py`, `src/user/emails.py` and the other
 off), `EmailOptOut`, `EmailLog`, `EmailEvent` and `EmailSuppression`.
 Also the admin preview (`src/emails/preview.py`), the Resend webhook
 (`src/emails/webhooks.py`) and the store's own inboxes on the suppression
-list (`src/emails/inboxes.py`, `src/emails/lift.py`, its two types in
-`src/emails/emails.py`). Read `docs/emails/index.md`.
+list (`src/emails/inboxes.py`, `src/emails/inbox_check.py`, its two types
+in `src/emails/emails.py`, the operators' notice in `src/tenant/emails.py`). Read `docs/emails/index.md`.
 
 ### `admin/`
 

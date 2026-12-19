@@ -37,8 +37,8 @@ class NoAddress(Exception):
 def spend(user: Any) -> None:
     """One test send of the hour's allowance, raising :class:`Throttled`
     when it is spent. Counts the attempt, not the outcome, so a failing send
-    cannot be retried in a loop. The admin's "Lift and test" spends from the
-    same allowance (``emails.lift``)."""
+    cannot be retried in a loop. The store's test of its alert addresses
+    spends from the same allowance (``emails.inbox_check``)."""
     key = THROTTLE_KEY.format(staff=user.pk)
     if cache.count_in_window(key, THROTTLE_SECONDS) > (
         settings.EMAIL_TEST_SENDS_PER_HOUR

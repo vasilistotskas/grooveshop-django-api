@@ -10,7 +10,7 @@
 {% trans "Suppressed since" %}: {{ since }}
 {% trans "Alerts not sent since then" %}: {{ skipped }}
 
-{% trans "Check that the mailbox exists and accepts mail, or change the address in the store profile. Then open the suppression list in the admin and use Lift and test: it removes the address from the provider's list and sends it a test." %}
+{% trans "The platform has been told and unblocks the address at the email provider. Check that the mailbox exists and accepts mail, or change the address in the store profile. Once the address is unblocked, you can send it a test from the store profile." %}
 
 {% trans "Open it in the admin" %}
 --------------------------------------------------------------------------------

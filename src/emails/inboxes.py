@@ -13,7 +13,16 @@ losing its own order alerts, so it is never silent:
   suppressed one is skipped like any other), when the row is written and on
   a later skip, each owner at most once per
   ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS`` per inbox (``report``,
-  ``emails.tasks.tell_owners_inbox_suppressed``, ``EmailInboxNotice``).
+  ``emails.tasks.tell_owners_inbox_suppressed``, ``EmailInboxNotice``);
+* the platform's operators are emailed once per hold, when it is written
+  (``report_new_hold``, ``emails.tasks.tell_platform_inbox_suppressed``):
+  they take the address off the provider's list in its dashboard, whose
+  ``suppression.removed`` lifts the hold (``emails.events.removed``). A store
+  cannot lift it itself: the provider's list is shared, and removing from it
+  takes a key the stores' sending keys are not.
+
+Once an inbox has no hold for every email, the store can send it a test
+(``emails.inbox_check``).
 
 Whether an address is an inbox is decided by the address, not by the mail
 that bounced: an owner who once ordered from the store with the same address
@@ -35,6 +44,7 @@ from django_tenants import utils as tenant_utils
 
 from core.utils.i18n import store_language
 from emails import optout
+from emails.log import mask_address
 from emails.models import EmailInboxNotice, EmailLog, EmailSuppression
 from emails.recipients import STORE_INBOX_FIELDS, Recipient
 from emails.registry import registry
@@ -48,22 +58,33 @@ lazy from emails import tasks as email_tasks
 Scope = EmailSuppression.Scope
 
 
-@dataclass(frozen=True, slots=True)
-class SuppressedInbox:
-    """One of the store's inboxes that its alerts can no longer reach."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StoreInbox:
+    """An address the store's alerts go to."""
 
-    suppression: EmailSuppression
-    #: The address, for the lift and its test only: never shown or logged.
+    #: The address, for sending to it only: never shown or logged.
     address: str
     #: The ``Tenant`` fields that name it (one address can be both).
     fields: tuple[str, ...]
-    #: The store's alerts to it skipped since it was suppressed.
-    skipped: int
 
     @property
     def labels(self) -> list[StrOrPromise]:
         """The names of those settings, as the store profile shows them."""
         return labels(self.fields)
+
+    @property
+    def masked(self) -> str:
+        """The address as staff are shown it (``emails.log.mask_address``)."""
+        return mask_address(self.address)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SuppressedInbox(StoreInbox):
+    """One of the store's inboxes that its alerts can no longer reach."""
+
+    suppression: EmailSuppression
+    #: The store's alerts to it skipped since it was suppressed.
+    skipped: int
 
 
 def labels(fields: Sequence[str]) -> list[StrOrPromise]:
@@ -96,6 +117,23 @@ def _skipped_since(suppression: EmailSuppression) -> int:
         ],
         created_at__gte=suppression.created_at,
     ).count()
+
+
+def unheld(tenant: Tenant) -> list[StoreInbox]:
+    """*tenant*'s inboxes that no hold for every email suppresses (read in
+    the store's schema): the ones its alerts reach, and the only ones it
+    can send a test to (``emails.inbox_check``)."""
+    inboxes = _inboxes(tenant)
+    held = set(
+        EmailSuppression.objects.filter(
+            address_hash__in=inboxes, scope=Scope.ALL
+        ).values_list("address_hash", flat=True)
+    )
+    return [
+        StoreInbox(address=address, fields=fields)
+        for key, (address, fields) in inboxes.items()
+        if key not in held
+    ]
 
 
 def suppressed(tenant: Tenant) -> list[SuppressedInbox]:
@@ -194,27 +232,41 @@ def mark_told(address_hash: str, recipient_hash: str, now: datetime) -> None:
     )
 
 
+def report_new_hold(suppression: EmailSuppression) -> None:
+    """A hold for every email was just written (``suppression.suppress``):
+    when it suppresses one of the bound store's inboxes, queue the platform
+    operators' notice, once per hold, since they are the ones who take the
+    address off the provider's list, and the owners' (:func:`report`)."""
+    if not named_by(suppression):
+        return
+    tenant_celery.dispatch_on_commit(
+        email_tasks.tell_platform_inbox_suppressed, [suppression.address_hash]
+    )
+    report(suppression)
+
+
 def report(suppression: EmailSuppression) -> None:
     """Queue the owners' notice for the inbox *suppression* holds, when it
-    is one of the bound store's inboxes and no owner was told about it
-    within the interval, so a skip inside the interval queues no task.
-    Called when a hold for every email is written (``suppression.suppress``)
+    is one of the bound store's inboxes and an owner is due: one not told
+    about it within the interval (a new owner, or one an earlier task did
+    not reach), so a skip with every owner told queues no task. A store
+    with no owner queues it all the same, and its task logs the skip.
+    Called when a hold for every email is written (:func:`report_new_hold`)
     and on every skip because of one (``send_email``); the task checks
     each owner again under its lock, so copies tell each owner once."""
     if not named_by(suppression):
         return
-    if told_recently(suppression.address_hash, timezone.now()):
+    current = {optout.address_hash(each) for each in _owner_addresses()}
+    told = told_recently(suppression.address_hash, timezone.now())
+    if current and current <= told:
         return
     tenant_celery.dispatch_on_commit(
         email_tasks.tell_owners_inbox_suppressed, [suppression.address_hash]
     )
 
 
-def owners(inbox: SuppressedInbox) -> Sequence[Recipient]:
-    """The bound store's active owners, at their own account addresses, in
-    the store's language. One the store has suppressed (the inbox itself,
-    when it is an owner's account address too) is skipped by ``send_email``
-    as any suppressed address is, and its skip is logged.
+def _owner_addresses() -> list[str]:
+    """The bound store's active owners' own account addresses, once each.
 
     Memberships and accounts are platform identities: read in ``public``,
     where ``user_useraccount`` is the platform's table, not the store's
@@ -233,8 +285,16 @@ def owners(inbox: SuppressedInbox) -> Sequence[Recipient]:
             .order_by("pk")
             .values_list("user__email", flat=True)
         )
+    return list(dict.fromkeys(addresses))
+
+
+def owners(inbox: SuppressedInbox) -> Sequence[Recipient]:
+    """The bound store's active owners, at their own account addresses, in
+    the store's language. One the store has suppressed (the inbox itself,
+    when it is an owner's account address too) is skipped by ``send_email``
+    as any suppressed address is, and its skip is logged."""
     language = store_language()
     return [
         Recipient(address=address, language=language)
-        for address in dict.fromkeys(addresses)
+        for address in _owner_addresses()
     ]

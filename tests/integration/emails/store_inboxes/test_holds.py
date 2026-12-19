@@ -16,7 +16,7 @@ from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
 from core.db.locks import LockWaitRanOut
-from emails import events, lift, optout, suppression
+from emails import events, optout, suppression
 from emails import tasks as email_tasks
 from emails.admin import EmailSuppressionAdmin
 from emails.models import (
@@ -70,7 +70,7 @@ class TestSuppressionRemoved:
         assert not EmailSuppression.objects.exists()
 
     def test_a_row_written_after_the_removal_is_kept(self):
-        """The address bounced again after Resend let it go (the lift's own
+        """The address bounced again after Resend let it go (a store's own
         test): a late delivery of the removal must not undo it."""
         row = suppressed_row()
         earlier = (row.held_since - timedelta(seconds=1)).isoformat()
@@ -261,8 +261,29 @@ class TestSuppressionRemoved:
                 "type": "suppression.removed",
                 "data": {"email": STORE_INBOX},
             },
+            {
+                "type": "suppression.removed",
+                "created_at": "2026-11-17T19:32Z",
+                "data": [{"email": STORE_INBOX}],
+            },
+            {
+                "type": "suppression.removed",
+                "created_at": "2026-02-31T12:00:00Z",
+                "data": {"email": STORE_INBOX},
+            },
+            {
+                "type": "suppression.removed",
+                "created_at": "2026-11-17T19:32:00",
+                "data": {"email": STORE_INBOX},
+            },
         ],
-        ids=["no-address", "no-time"],
+        ids=[
+            "no-address",
+            "no-time",
+            "data-not-an-object",
+            "impossible-time",
+            "time-without-a-zone",
+        ],
     )
     def test_an_event_without_an_address_or_a_time_is_dropped(self, payload):
         row = suppressed_row()
@@ -388,22 +409,6 @@ class TestOneWriterOfAnAddressAtATime:
             (key,) for key in sorted(map(optout.address_hash, addresses))
         ]
         assert not EmailSuppression.objects.exists()
-
-    @pytest.mark.django_db(transaction=True)
-    def test_the_lift_waits(self, tenant, resend):
-        delete, _post = resend
-        row = suppressed_row()
-
-        with lock_held_elsewhere(self._lock()), pytest.raises(LockWaitRanOut):
-            lift.lift(
-                object(),
-                row,
-                version=lift.holds_version(row.address_hash),
-                record=lambda rows: None,
-            )
-
-        delete.assert_not_called()
-        assert EmailSuppression.objects.filter(pk=row.pk).exists()
 
 
 def _admin() -> EmailSuppressionAdmin:

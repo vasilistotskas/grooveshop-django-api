@@ -27,14 +27,15 @@ from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.dispatch import apply_in
 from tests.utils.staff import store_staff
 from tests.utils.store_inboxes import (
-    NOTICE_SUBJECT,
     OWNER_ACCOUNT,
+    PLATFORM_OPERATOR,
     SECOND_OWNER,
     SHOPPER,
     TEAM,
     alert_log,
     hold_now,
     notices,
+    platform_notices,
     provider_event,
     send_staff_alert,
     suppressed_row,
@@ -80,11 +81,12 @@ class TestTheOwnersAreTold:
             team=TEAM,
         )
 
-        [notice] = mail.outbox
-        assert notice.subject == NOTICE_SUBJECT
+        [notice] = notices()
         assert notice.to == [OWNER_ACCOUNT]
         assert "Contact Email" in notice.body
         assert set(_marks()) == {OWNER_ACCOUNT}
+        # The platform's operators are told too (test_platform_notice.py).
+        assert [m.to for m in platform_notices()] == [[PLATFORM_OPERATOR]]
 
     def test_a_marketing_only_row_on_an_inbox_tells_nobody(self, tenant, owner):
         log = alert_log()
@@ -350,6 +352,33 @@ class TestEachOwnerIsToldOnItsOwn:
             args or [optout.address_hash(STORE_INBOX)],
             task_id=task_id,
         )
+
+    def test_a_skip_queues_the_notice_for_an_owner_not_told_yet(self, second):
+        """One owner told inside the interval is no reason to queue nothing:
+        the other (an earlier task never reached them, or they were added
+        since) is due, and the skip tells them alone."""
+        row = suppressed_row()
+        _told(hours_ago=1)
+
+        with mock.patch.object(
+            email_tasks.tell_owners_inbox_suppressed, "apply_async"
+        ) as queued:
+            inboxes.report(row)
+            assert queued.call_count == 1
+
+            _told(SECOND_OWNER, hours_ago=1)
+            inboxes.report(row)
+
+        assert queued.call_count == 1
+
+    def test_the_skip_tells_the_owner_not_told_yet_alone(self, second):
+        suppressed_row()
+        _told(hours_ago=1)
+
+        send_staff_alert()
+
+        assert [m.to for m in notices()] == [[SECOND_OWNER]]
+        assert set(_marks()) == {OWNER_ACCOUNT, SECOND_OWNER}
 
     def test_a_refused_owner_does_not_keep_it_from_the_next(self, second):
         suppressed_row()

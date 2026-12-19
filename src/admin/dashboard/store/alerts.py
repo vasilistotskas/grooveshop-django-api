@@ -98,14 +98,11 @@ class StoreAlerts(DashboardWidget):
 
     def _suppressed_inboxes(self) -> list[dict[str, Any]]:
         """The store's inboxes on the suppression list: its alerts to them
-        are skipped until someone lifts them."""
+        are skipped until the platform unblocks them."""
         tenant = bound_tenant()
         if tenant is None:
             return []
-        return inbox_alerts(
-            inboxes.suppressed(tenant),
-            lambda pk: self.change_url("emails.EmailSuppression", pk),
-        )
+        return inbox_alerts(inboxes.suppressed(tenant))
 
     def _email_setup(self) -> list[dict[str, Any]]:
         """A store on its own domain whose email service connection the

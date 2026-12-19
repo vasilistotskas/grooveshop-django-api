@@ -5,7 +5,7 @@ feature: null
 guide: /admin/settings/emails
 el:
   title: Μαθαίνετε όταν οι ειδοποιήσεις του καταστήματος δεν φτάνουν σε μια διεύθυνση
-  body: Αν ο πάροχος email αποκλείσει μια διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματος, ο Πίνακας ελέγχου και το προφίλ του καταστήματος το δείχνουν και ο ιδιοκτήτης λαμβάνει email. Στη λίστα αποκλεισμών, η Άρση και δοκιμή αίρει τον αποκλεισμό και της στέλνει δοκιμή.
+  body: Αν ο πάροχος email αποκλείσει μια διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματος, ο Πίνακας ελέγχου και το προφίλ του καταστήματος το δείχνουν, ο ιδιοκτήτης λαμβάνει email και η πλατφόρμα την ξεμπλοκάρει. Μετά, από το προφίλ στέλνετε μια δοκιμή.
 en:
   title: You are told when your store's notifications stop reaching an address
-  body: If the email provider blocks an address your store's notifications go to, the dashboard and the store profile say so and the owner gets an email. In the suppression list, Lift and test lifts the block and sends the address a test.
+  body: If the email provider blocks an address your store's notifications go to, the dashboard and the store profile say so, the owner gets an email, and the platform unblocks it. Once it is unblocked, you can send it a test from the store profile.

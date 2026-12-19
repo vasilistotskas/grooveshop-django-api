@@ -4,11 +4,9 @@
 from __future__ import annotations
 
 import json
-import re
 
 import requests
 from django.core import mail
-from django.urls import reverse
 from django.utils import timezone
 
 from emails import optout
@@ -22,6 +20,7 @@ from tests.integration.emails.conftest import STORE_INBOX
 OWNER_ACCOUNT = "boss@owner.test"
 SECOND_OWNER = "partner@owner.test"
 SHOPPER = "customer@example.test"
+PLATFORM_OPERATOR = "ops@platform.test"
 #: The team an event's endpoint speaks for (``events.endpoint_team``).
 TEAM = EmailSuppression.Team.PLATFORM
 STAFF_ALERT = "ops.builder_schedule_failed"
@@ -31,7 +30,6 @@ INBOX_MASKED = "o***@s***.test"
 NOTICE_SUBJECT = (
     "[Acme Gadgets] Your store's alerts are not reaching o***@s***.test"
 )
-DIALOG = {"_form_submitted": "true"}
 
 
 def resend_answer(
@@ -96,7 +94,14 @@ def suppressed_row(
 
 
 def notices() -> list[mail.EmailMessage]:
+    """The owners' notices sent."""
     return [m for m in mail.outbox if m.subject == NOTICE_SUBJECT]
+
+
+def platform_notices() -> list[mail.EmailMessage]:
+    """The platform operators' notices sent: the only mail to them here,
+    in the platform's language."""
+    return [m for m in mail.outbox if m.to == [PLATFORM_OPERATOR]]
 
 
 def send_staff_alert():
@@ -105,25 +110,3 @@ def send_staff_alert():
         RenderEnv(language="en", recipient=Recipient(STORE_INBOX, "en"))
     )
     return send_email(STAFF_ALERT, sample)
-
-
-def lift_dialog(client, row) -> dict[str, str]:
-    """Open "Lift and test" on *row* as staff do, and return what its
-    dialog posts: the submit marker and the holds' version it shows."""
-    html = client.get(_lift_url(row)).content.decode()
-    shown = re.search(r'name="version" value="([0-9a-f]+)"', html)
-    assert shown is not None, html
-    return {**DIALOG, "version": shown.group(1)}
-
-
-def lift_via_admin(client, row, dialog: dict[str, str] | None = None):
-    """Confirm "Lift and test" on *row*: the *dialog* staff opened, or one
-    opened now."""
-    return client.post(
-        _lift_url(row),
-        dialog if dialog is not None else lift_dialog(client, row),
-    )
-
-
-def _lift_url(row) -> str:
-    return reverse("admin:emails_emailsuppression_lift_and_test", args=[row.pk])

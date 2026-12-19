@@ -5,6 +5,6 @@
 
 {% block email_content %}
 <h1>{% trans "Your store's alerts reach this address" %}</h1>
-<p>{% blocktrans %}This address ({{ settings }}) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts.{% endblocktrans %}</p>
-<p>{% trans "If you are reading this, the alerts reach this address again. If the address refuses this email too, it is suppressed again and the warning returns in the admin." %}</p>
+<p>{% blocktrans %}This is a test of an address your store's alerts go to ({{ settings }}). A member of your team sent it from the store profile, through the same path as your alerts.{% endblocktrans %}</p>
+<p>{% trans "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told." %}</p>
 {% endblock %}

@@ -15,13 +15,15 @@ holds, and a store's own team and the platform's team hold the address
 apart. Each keeps the time of its team's latest event of that scope
 (``held_since``). The address is blocked while any hold whose scope covers
 the email is there (:func:`blocking`). A removal at the provider
-(``emails.events.removed``, the admin's lift) lifts only its own team's
-holds made before it, and leaves its time (``EmailSuppressionRemoval``) so
-a suppression event older than the removal, delivered late, cannot
-suppress the address again. A hold of ours alone (added by hand, put back
-after a refused test, or written before holds had teams) has no team, and
-no removal at the provider lifts it. Every writer of an address's holds
-takes :func:`lock`.
+(``emails.events.removed``: the platform's operators remove the address in
+Resend's dashboard; nothing here calls Resend to remove one) lifts only its
+own team's holds made before it, and leaves its time
+(``EmailSuppressionRemoval``) so a suppression event older than the
+removal, delivered late, cannot suppress the address again. A hold of ours
+alone (added by hand, written when the mail server refused a store's test
+for good, or written before holds had teams) has no team, no removal at the
+provider lifts it, and it is deleted in the admin. Every writer of an
+address's holds takes :func:`lock`.
 """
 
 from __future__ import annotations
@@ -63,8 +65,8 @@ def blocking(address: str, email_type: EmailType) -> EmailSuppression | None:
 
 def lock(address_hash: str) -> AbstractContextManager[None]:
     """Hold the lock every writer of this address's suppressions takes:
-    an event that suppresses it, a removal and the lift each read, decide
-    and write in turn, so none acts on what another is changing. One key
+    an event that suppresses it, a removal and the admin's deletion each
+    read, decide and write in turn, so none acts on what another is changing. One key
     for every schema, since the platform's team spans them."""
     return locks.held_across_calls(f"emails:suppression:{address_hash}")
 
@@ -118,44 +120,70 @@ def suppress(
     team: str,
     occurred_at: datetime,
 ) -> None:
-    """Hold the recipient of *log*, from an event of *team*'s that happened
-    at *occurred_at*, in *scope*. A row without a recipient (a skip) has no
-    address to suppress.
+    """Hold the recipient of *log* (:func:`hold`), *log* being the message
+    the event is about. A row without a recipient (a skip) has no address
+    to suppress."""
+    if not log.recipient_hash:
+        return
+    hold(
+        log.recipient_hash,
+        log.recipient_masked,
+        source_log=log,
+        reason=reason,
+        scope=scope,
+        team=team,
+        occurred_at=occurred_at,
+    )
+
+
+def hold(
+    address_hash: str,
+    recipient_masked: str,
+    *,
+    source_log: EmailLog | None,
+    reason: str,
+    scope: str,
+    team: str,
+    occurred_at: datetime,
+) -> None:
+    """Hold the address, from an event of *team*'s (``""``: ours alone)
+    that happened at *occurred_at*, in *scope*; *source_log* is the message
+    it is about.
 
     An event older than *team*'s last removal of the address is about a
     hold that is gone and changes nothing. Otherwise it writes *team*'s
     hold of this scope, or, when there is one, moves it to this event when
     the event is newer (an older one, delivered late, leaves it), so the
     hold's time is always its team's latest event of the scope. Holds of
-    other teams and scopes are left as they are.
+    other teams and scopes are left as they are. A hold it writes is
+    reported to the store when it is one of its inboxes
+    (``inboxes.report_new_hold``).
     """
-    if not log.recipient_hash:
-        return
-    with lock(log.recipient_hash):
-        if _removed_after(log.recipient_hash, team, occurred_at):
+    with lock(address_hash):
+        if _removed_after(address_hash, team, occurred_at):
             logger.info(
                 "Suppression event dropped: the provider removed the "
                 "address after it",
-                extra={"email_log_id": log.pk},
+                extra={"email_log_id": source_log.pk if source_log else None},
             )
             return
         row, created = EmailSuppression.objects.get_or_create(
-            address_hash=log.recipient_hash,
+            address_hash=address_hash,
             team=team,
             scope=scope,
             defaults={
-                "recipient_masked": log.recipient_masked,
+                "recipient_masked": recipient_masked,
                 "reason": reason,
-                "source_log": log,
+                "source_log": source_log,
                 "held_since": occurred_at,
             },
         )
         if created:
-            inboxes.report(row)
+            inboxes.report_new_hold(row)
             return
         if row.held_since is None or occurred_at > row.held_since:
             row.reason = reason
-            row.source_log = log
+            row.source_log = source_log
             row.held_since = occurred_at
             row.save(
                 update_fields=[

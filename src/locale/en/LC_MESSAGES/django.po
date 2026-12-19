@@ -34,16 +34,8 @@ msgid "%(active)d/%(total)d active"
 msgstr "%(active)d/%(total)d active"
 
 #, python-format
-msgid "%(address)s refused the test email, so it is suppressed again. The email log has the reason."
-msgstr "%(address)s refused the test email, so it is suppressed again. The email log has the reason."
-
-#, python-format
-msgid "%(address)s was lifted and a test email was sent to it. If it refuses the test, it is suppressed again."
-msgstr "%(address)s was lifted and a test email was sent to it. If it refuses the test, it is suppressed again."
-
-#, python-format
-msgid "%(address)s was lifted, but the test email could not be sent. The email log has the reason."
-msgstr "%(address)s was lifted, but the test email could not be sent. The email log has the reason."
+msgid "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
+msgstr "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
 
 #, python-format
 msgid "%(ago)s ago"
@@ -1098,6 +1090,9 @@ msgstr "A store can have at most %(limit)s pages."
 msgid "A store must keep at least one active owner."
 msgstr "A store must keep at least one active owner."
 
+msgid "A store's alerts are not reaching its address"
+msgstr "A store's alerts are not reaching its address"
+
 msgid "A storefront path cannot contain whitespace."
 msgstr "A storefront path cannot contain whitespace."
 
@@ -1106,6 +1101,10 @@ msgstr "A storefront path cannot start with a locale prefix."
 
 msgid "A subscription topic with this slug already exists."
 msgstr "A subscription topic with this slug already exists."
+
+#, python-format
+msgid "A test email was sent to %(address)s. If it does not arrive, check the mailbox's spam folder and the email log."
+msgstr "A test email was sent to %(address)s. If it does not arrive, check the mailbox's spam folder and the email log."
 
 #, python-format
 msgid "A test of “%(title)s” was sent to %(address)s."
@@ -3475,9 +3474,6 @@ msgstr "Check bulk like status"
 
 msgid "Check each voucher with ACS (wrong address, parcel waiting at a station, or a voucher that was never handed over). A “Pending creation” row means the voucher mint failed — fix the order's address/destination and use the admin action “Issue ACS voucher now”. If a voucher is dead, use “Retire selected shipments” to stop polling it."
 msgstr "Check each voucher with ACS (wrong address, parcel waiting at a station, or a voucher that was never handed over). A “Pending creation” row means the voucher mint failed — fix the order's address/destination and use the admin action “Issue ACS voucher now”. If a voucher is dead, use “Retire selected shipments” to stop polling it."
-
-msgid "Check that the mailbox exists and accepts mail, or change the address in the store profile. Then open the suppression list in the admin and use Lift and test: it removes the address from the provider's list and sends it a test."
-msgstr "Check that the mailbox exists and accepts mail, or change the address in the store profile. Then open the suppression list in the admin and use Lift and test: it removes the address from the provider's list and sends it a test."
 
 msgid "Check the ACS voucher of an order"
 msgstr "Check the ACS voucher of an order"
@@ -8097,8 +8093,8 @@ msgstr "If this was not you, ignore this email: your password stays as it is. Re
 msgid "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 msgstr "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 
-msgid "If you are reading this, the alerts reach this address again. If the address refuses this email too, it is suppressed again and the warning returns in the admin."
-msgstr "If you are reading this, the alerts reach this address again. If the address refuses this email too, it is suppressed again and the warning returns in the admin."
+msgid "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
+msgstr "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
 
 msgid "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 msgstr "If you did not request this cancellation or have any questions, please contact our customer service immediately."
@@ -8772,12 +8768,6 @@ msgstr "Level %(level)s"
 
 msgid "Lifecycle state of the document's AADE myDATA submission. NOT_SENT is the resting state before it is submitted."
 msgstr "Lifecycle state of the document's AADE myDATA submission. NOT_SENT is the resting state before it is submitted."
-
-msgid "Lift and test"
-msgstr "Lift and test"
-
-msgid "Lift this address and send it a test"
-msgstr "Lift this address and send it a test"
 
 msgid "Like or unlike a blog post. Toggles the like status."
 msgstr "Like or unlike a blog post. Toggles the like status."
@@ -10021,6 +10011,9 @@ msgstr "No profit in the same period last year"
 msgid "No provider"
 msgstr "No provider"
 
+msgid "No provider: delete the hold in the store's admin"
+msgstr "No provider: delete the hold in the store's admin"
+
 msgid "No readable voucher"
 msgstr "No readable voucher"
 
@@ -10455,8 +10448,6 @@ msgstr "Only after you have checked with BOX NOW that it holds no parcel for thi
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 
-msgid "Only an address your store's alerts go to can be lifted here."
-msgstr "Only an address your store's alerts go to can be lifted here."
 msgid "Only for a page an order records the acceptance of (the terms of use and the privacy policy), else null: the version of the text served in each language, keyed by language code, a language with no text left out. Send the one of the order's language as legalDocuments[].contentHash when placing an order after showing this text."
 msgstr "Only for a page an order records the acceptance of (the terms of use and the privacy policy), else null: the version of the text served in each language, keyed by language code, a language with no text left out. Send the one of the order's language as legalDocuments[].contentHash when placing an order after showing this text."
 
@@ -12642,6 +12633,9 @@ msgstr "Re-poll tracking for selected shipments"
 msgid "Read a blog post"
 msgstr "Read a blog post"
 
+msgid "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then remove the address on the provider's suppressions page. The provider reports the removal back, and the store's warning goes."
+msgstr "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then remove the address on the provider's suppressions page. The provider reports the removal back, and the store's warning goes."
+
 msgid "Read the guide"
 msgstr "Read the guide"
 
@@ -13151,9 +13145,6 @@ msgstr "Removed"
 
 msgid "Removed at"
 msgstr "Removed at"
-
-msgid "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
-msgstr "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
 
 msgid "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
 msgstr "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
@@ -13992,6 +13983,12 @@ msgstr "Seller name / VAT ID / address captured at issue time."
 msgid "Send a contact message to the site administrators."
 msgstr "Send a contact message to the site administrators."
 
+msgid "Send a test to the alert addresses"
+msgstr "Send a test to the alert addresses"
+
+msgid "Send a test to your alert addresses"
+msgstr "Send a test to your alert addresses"
+
 msgid "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 msgstr "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 
@@ -14027,6 +14024,9 @@ msgstr "Send the version of both the terms of use and the privacy policy."
 
 msgid "Sender Name"
 msgstr "Sender Name"
+
+msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
+msgstr "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 
 msgid "Sends the gift card's delivery email to its recipient again."
 msgstr "Sends the gift card's delivery email to its recipient again."
@@ -15429,6 +15429,9 @@ msgstr "Tells the platform's operators that a store reached the expired or the s
 msgid "Tells the platform's operators that the database, the cache or the media storage failed its health check."
 msgstr "Tells the platform's operators that the database, the cache or the media storage failed its health check."
 
+msgid "Tells the platform's operators that the email provider suppressed an address a store's alerts go to, so they can take it off the provider's suppression list once the mailbox accepts mail."
+msgstr "Tells the platform's operators that the email provider suppressed an address a store's alerts go to, so they can take it off the provider's suppression list once the mailbox accepts mail."
+
 msgid "Tells the platform's operators that the scheduled database backup failed."
 msgstr "Tells the platform's operators that the scheduled database backup failed."
 
@@ -15914,16 +15917,17 @@ msgstr "The document is larger than %(limit)s KB."
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 
-msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
-msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
-
 #, python-format
-msgid "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. Check that the mailbox accepts mail, then lift it and send it a test."
-msgstr "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. Check that the mailbox accepts mail, then lift it and send it a test."
+msgid "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. The platform has been told and unblocks the address at the provider; check that the mailbox exists and accepts mail, or change the address in the store profile."
+msgstr "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. The platform has been told and unblocks the address at the provider; check that the mailbox exists and accepts mail, or change the address in the store profile."
 
 #, python-format
 msgid "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
 msgstr "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
+
+#, python-format
+msgid "The email provider suppressed %(address)s, an address the alerts of %(store)s go to, so the store's alerts to it are not sent. The store sees a warning in its admin and its owners are emailed; only the platform can take the address off the provider's suppression list."
+msgstr "The email provider suppressed %(address)s, an address the alerts of %(store)s go to, so the store's alerts to it are not sent. The store sees a warning in its admin and its owners are emailed; only the platform can take the address off the provider's suppression list."
 
 msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty for a suppression of ours alone, which no removal at the provider lifts."
 msgstr "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty for a suppression of ours alone, which no removal at the provider lifts."
@@ -16007,6 +16011,9 @@ msgstr "The gift for this code is not available right now"
 
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
+
+msgid "The hold in the store's admin"
+msgstr "The hold in the store's admin"
 
 msgid "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
 msgstr "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
@@ -16142,6 +16149,10 @@ msgstr "The lowest products subtotal, after discounts, from which a carrier that
 
 msgid "The loyalty tier ladder and the pages that show it. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
 msgstr "The loyalty tier ladder and the pages that show it. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
+
+#, python-format
+msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
+msgstr "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 
 msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
 msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
@@ -16303,6 +16314,9 @@ msgstr "The platform added the text below to its own version of this document. Y
 msgid "The platform has added new text to its legal documents. These pages were not changed automatically because their text is yours. Open each one to see the text to add."
 msgstr "The platform has added new text to its legal documents. These pages were not changed automatically because their text is yours. Open each one to see the text to add."
 
+msgid "The platform has been told and unblocks the address at the email provider. Check that the mailbox exists and accepts mail, or change the address in the store profile. Once the address is unblocked, you can send it a test from the store profile."
+msgstr "The platform has been told and unblocks the address at the email provider. Check that the mailbox exists and accepts mail, or change the address in the store profile. Once the address is unblocked, you can send it a test from the store profile."
+
 msgid "The platform has updated its legal text, and these pages were not changed automatically because their text is yours:"
 msgstr "The platform has updated its legal text, and these pages were not changed automatically because their text is yours:"
 
@@ -16312,10 +16326,11 @@ msgstr "The platform manages this text (legal, consent, cookie or error wording)
 msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 msgstr "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 
-msgid "The platform's"
-msgstr "The platform's"
 msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
+
+msgid "The platform's"
+msgstr "The platform's"
 
 msgid "The platform's emails are failing"
 msgstr "The platform's emails are failing"
@@ -16378,6 +16393,9 @@ msgstr "The provider's own id for the movement the fee is for."
 
 msgid "The provider's own id for this movement (a Stripe PaymentIntent or refund id, a Viva transaction id, a courier voucher)."
 msgstr "The provider's own id for this movement (a Stripe PaymentIntent or refund id, a Viva transaction id, a courier voucher)."
+
+msgid "The provider's suppressions page"
+msgstr "The provider's suppressions page"
 
 msgid "The public offers listing and the per-product offer panel. An offer is a commercial commitment with an end date, so a stale entry advertises a discount the cart will refuse — purge after editing a promotion, its codes, its scope or its schedule."
 msgstr "The public offers listing and the per-product offer panel. An offer is a commercial commitment with an end date, so a stale entry advertises a discount the cart will refuse — purge after editing a promotion, its codes, its scope or its schedule."
@@ -16557,6 +16575,9 @@ msgstr "The store does not use cookies or similar technologies of third parties 
 msgid "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
 msgstr "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
 
+msgid "The store in the platform admin"
+msgstr "The store in the platform admin"
+
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 
@@ -16625,11 +16646,19 @@ msgstr "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted
 msgid "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
 msgstr "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
 
+msgid "The test a member of the store's team sends, from the store profile, to an address the store's alerts go to."
+msgstr "The test a member of the store's team sends, from the store profile, to an address the store's alerts go to."
+
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "The test email could not be sent. The email log has the reason."
 
-msgid "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
-msgstr "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
+#, python-format
+msgid "The test to %(address)s could not be sent. The email log has the reason; try again later."
+msgstr "The test to %(address)s could not be sent. The email log has the reason; try again later."
+
+#, python-format
+msgid "The test to %(address)s was not sent: the platform's email service refused its own sending setup, which says nothing about the address. Contact support."
+msgstr "The test to %(address)s was not sent: the platform's email service refused its own sending setup, which says nothing about the address. Contact support."
 
 msgid "The text is not valid. Check the braces { }, the | separators and the @ references."
 msgstr "The text is not valid. Check the braces { }, the | separators and the @ references."
@@ -16824,18 +16853,8 @@ msgstr "This Week"
 msgid "This action is temporarily unavailable. Try again shortly."
 msgstr "This action is temporarily unavailable. Try again shortly."
 
-#, python-format
-msgid "This address (%(settings)s) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts."
-msgstr "This address (%(settings)s) was on the suppression list, so your store stopped sending its alerts to it. A member of your team has lifted it, and this test was sent through the same path as your alerts."
-
-msgid "This address changed while you were lifting it, so nothing was lifted. Reload the page and try again."
-msgstr "This address changed while you were lifting it, so nothing was lifted. Reload the page and try again."
-
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "This address has unsubscribed from these emails, so the alert could not be delivered."
-
-msgid "This address is also suppressed for another store or for the platform, which share the email provider's suppression list with your store, so only the platform's staff can lift it. Contact support."
-msgstr "This address is also suppressed for another store or for the platform, which share the email provider's suppression list with your store, so only the platform's staff can lift it. Contact support."
 
 msgid "This app did not name a store you can connect it to."
 msgstr "This app did not name a store you can connect it to."
@@ -16913,6 +16932,10 @@ msgstr "This image is used by a published page."
 
 msgid "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
 msgstr "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
+
+#, python-format
+msgid "This is a test of an address your store's alerts go to (%(settings)s). A member of your team sent it from the store profile, through the same path as your alerts."
+msgstr "This is a test of an address your store's alerts go to (%(settings)s). A member of your team sent it from the store profile, through the same path as your alerts."
 
 msgid "This is above the limit a staff member can put on gift cards in one step. The store's owner can do it."
 msgstr "This is above the limit a staff member can put on gift cards in one step. The store's owner can do it."
@@ -19631,6 +19654,10 @@ msgstr "[{site}] {provider} dispute lost — Order #{order_id}"
 msgid "[{site}] {provider} dispute opened — Order #{order_id}"
 msgstr "[{site}] {provider} dispute opened — Order #{order_id}"
 
+#, python-brace-format
+msgid "[{site}] {store}: the store's alerts are not reaching {address}"
+msgstr "[{site}] {store}: the store's alerts are not reaching {address}"
+
 msgid "``insufficient_stock`` / ``cart_invalid`` from the cart check: one message per problem, for display."
 msgstr "``insufficient_stock`` / ``cart_invalid`` from the cart check: one message per problem, for display."
 
@@ -19987,6 +20014,14 @@ msgstr "Small"
 #, python-brace-format
 msgid "…and {count} more lines with errors."
 msgstr "…and {count} more lines with errors."
+
+#, python-format
+#~ msgid "%(address)s was lifted and a test email was sent to it. If it refuses the test, it is suppressed again."
+#~ msgstr "%(address)s was lifted and a test email was sent to it. If it refuses the test, it is suppressed again."
+
+#, python-format
+#~ msgid "%(address)s was lifted, but the test email could not be sent. The email log has the reason."
+#~ msgstr "%(address)s was lifted, but the test email could not be sent. The email log has the reason."
 
 #, python-format
 #~ msgid "%(count)s receipt was issued under AADE's loss-of-connection procedure and is not registered yet. Its parcel ships as usual; it is sent again automatically once myDATA answers."
@@ -20471,6 +20506,12 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Legacy chat-only LLM API key. Superseded by the AI tab (AI Provider, AI Model, AI API Key). Empty disables the legacy path."
 #~ msgstr "Legacy chat-only LLM API key. Superseded by the AI tab (AI Provider, AI Model, AI API Key). Empty disables the legacy path."
 
+#~ msgid "Lift and test"
+#~ msgstr "Lift and test"
+
+#~ msgid "Lift this address and send it a test"
+#~ msgstr "Lift this address and send it a test"
+
 #, python-format
 #~ msgid "Link #%(id)s"
 #~ msgstr "Link #%(id)s"
@@ -20598,6 +20639,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Old (7+ days)"
 #~ msgstr "Old (7+ days)"
+
+#~ msgid "Only an address your store's alerts go to can be lifted here."
+#~ msgstr "Only an address your store's alerts go to can be lifted here."
 
 #~ msgid "Only records it. Refund the money first, with \"Return and refund\" on the order."
 #~ msgstr "Only records it. Refund the money first, with \"Return and refund\" on the order."
@@ -20801,6 +20845,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Reminder: Complete Your Order #{order_id}"
 #~ msgstr "Reminder: Complete Your Order #{order_id}"
 
+#~ msgid "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
+#~ msgstr "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
+
 #~ msgid "Required compartment size: 1=Small, 2=Medium, 3=Large"
 #~ msgstr "Required compartment size: 1=Small, 2=Medium, 3=Large"
 
@@ -20954,6 +21001,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "The applied discounts and gift cards cover the full total; no payment intent is needed."
 
+#~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
+#~ msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
+
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "The previous payment could not be closed."
 
@@ -20968,6 +21018,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."
 #~ msgstr "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."
+
+#~ msgid "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
+#~ msgstr "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
 
 #~ msgid "The wholesale group that priced this order no longer exists, so a new line cannot be priced for it."
 #~ msgstr "The wholesale group that priced this order no longer exists, so a new line cannot be priced for it."
@@ -20987,6 +21040,12 @@ msgstr "…and {count} more lines with errors."
 #, python-format
 #~ msgid "These keys are reserved and cannot be sent: %(keys)s"
 #~ msgstr "These keys are reserved and cannot be sent: %(keys)s"
+
+#~ msgid "This address changed while you were lifting it, so nothing was lifted. Reload the page and try again."
+#~ msgstr "This address changed while you were lifting it, so nothing was lifted. Reload the page and try again."
+
+#~ msgid "This address is also suppressed for another store or for the platform, which share the email provider's suppression list with your store, so only the platform's staff can lift it. Contact support."
+#~ msgstr "This address is also suppressed for another store or for the platform, which share the email provider's suppression list with your store, so only the platform's staff can lift it. Contact support."
 
 #~ msgid "This download link has expired."
 #~ msgstr "This download link has expired."

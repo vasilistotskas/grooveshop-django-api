@@ -278,21 +278,30 @@ event of the same team and scope moves the hold to itself (its time, reason
 and source log); an older one leaves it. A complaint and a bounce are two
 holds, so a removal between them lifts the older one only, in whatever order
 the three arrive, and one team's removal never lifts another team's hold. A
-row added by hand, one put back after a refused test, and one written before
-holds had teams have no team: no removal at Resend lifts them, only the
-admin.
+row added by hand, one written when a store's test was refused (below), and
+one written before holds had teams have no team: no removal at Resend lifts
+them, only a deletion in the store's admin.
 When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own
 team's in that store), and a suppression event of that team older than it,
 delivered late, writes nothing. Every writer of an address's rows (an event,
-a removal, the lift, an admin deletion: a bulk one takes every selected
+a removal, a refused test, an admin deletion: a bulk one takes every selected
 address's lock in hash order) holds one advisory lock on its hash
 (`suppression.lock`, `core.db.locks.held_across_calls`), the same key in
-every schema, so none reads a row another is changing. Removing a row is the
-admin's (PR 3.4), and must also remove the address in Resend's own list; for
-one of the store's own inboxes, "Lift and test" does both (next section).
+every schema, so none reads a row another is changing.
 
-### Store inboxes on the suppression list (`inboxes.py`, `lift.py`, `emails.py`)
+**Nothing here removes an address from Resend's list.** The sending keys
+are restricted to sending, and Resend refuses them anything else (`401
+restricted_api_key`), so no full-access key is kept anywhere and nothing
+calls `DELETE /suppressions`
+(https://resend.com/docs/dashboard/api-keys/permissions). Every store sends
+through the one Resend team the platform's operators own, and they remove
+an address on its dashboard's suppressions page
+(`resend.DASHBOARD_SUPPRESSIONS_URL`,
+https://resend.com/docs/dashboard/emails/email-suppressions). Resend then
+sends `suppression.removed`, which deletes the holds (below).
+
+### Store inboxes on the suppression list (`inboxes.py`, `inbox_check.py`, `emails.py`)
 
 A store's alerts to its staff (`EmailType.to_store_inboxes`, every
 `staff_email` type: `team.*`, `ops.*`) go to the addresses its `Tenant` row
@@ -301,121 +310,105 @@ one of them is suppressed for every email, its alerts are skipped as for any
 address (the provider would drop them, and writing to a dead mailbox again
 hurts the shared sending domain). A per-store allow-list that bypassed the
 list would not help: Resend's list covers the whole team and drops the mail
-on its side. What differs is that the store is told. Whether a row is an
-inbox's is decided by the address (its hash against the store's current
-inbox addresses), not by the mail that bounced, and only for rows of scope
-`all` in a store's schema: a complaint (marketing) blocks no alert, and the
-platform's `public` rows have no store to tell, even where the platform's
-own `Tenant` row is bound (a request to the platform's host: its addresses
-are no store's inboxes).
+on its side. What differs is that the store and the platform are told.
+Whether a row is an inbox's is decided by the address (its hash against the
+store's current inbox addresses), not by the mail that bounced, and only for
+rows of scope `all` in a store's schema: a complaint (marketing) blocks no
+alert, and the platform's `public` rows have no store to tell, even where
+the platform's own `Tenant` row is bound (a request to the platform's host:
+its addresses are no store's inboxes).
 
-- **The owners' email.** When a hold for every email is written on such an
-  address (`suppression.suppress`, from `email.bounced` Permanent and
-  `email.suppressed`) and on every skip of an inbox alert because of one
-  (`send_email`), `inboxes.report` queues
+- **The platform operators' email.** When a hold for every email is written
+  on such an address (`suppression.hold`, from `email.bounced` Permanent,
+  `email.suppressed` or a refused test), `inboxes.report_new_hold` queues
+  `emails.tasks.tell_platform_inbox_suppressed` with the inbox's hash, once
+  per new hold (a renewed hold and a skip queue nothing). The task runs in
+  the store's schema and reads the holds again (lifted, a marketing hold
+  only, or the store changed its address: nothing is sent), then sends
+  `platform.store_inbox_suppressed` from `public` to `settings.ADMINS`, in
+  the platform's language. It names the store, the masked address, the
+  setting, the reason, the date of the oldest hold and every team that
+  holds the address, and links to the store's page in the platform admin,
+  to the hold in the store's admin and to Resend's suppressions page. No
+  link carries the address.
+- **The owners' email.** On the same new hold, and on every skip of an inbox
+  alert because of one (`send_email`), `inboxes.report` queues
   `emails.tasks.tell_owners_inbox_suppressed` with the inbox's hash, unless
-  an owner was told about that inbox within
-  `EMAIL_INBOX_NOTICE_INTERVAL_HOURS` (env, default 24). The task holds an
-  advisory lock on the inbox (`core.db.locks.held_across_calls`), so tasks
-  queued by two skips, and a task's retries, run one after the other, and
-  reads the inbox's holds again (lifted, or the store changed its address:
-  nothing is sent). It then sends `team.inbox_suppressed` to each of the
-  store's active OWNER memberships on its own, at their own account
-  addresses (read in `public`, where the platform's accounts are), skipping
-  an owner told about this inbox within the interval: a failure for one
-  owner is logged on that owner's row and the others are still told. Each
-  owner's outcome is kept in `EmailInboxNotice` (inbox hash, owner hash,
-  time) as soon as it is final: sent, skipped, or refused for good
-  (`core.retry.is_permanent_failure`), which another attempt inside the
-  interval would not change. A transient failure is left unmarked and
-  raised after the other owners are tried, so the retry sends it to that
-  owner alone, and a worker stopped mid-run leaves the rest due for the next
-  event or skip. The marks belong to the inbox, not to a hold: a lift, a
-  restored hold or another team's hold does not tell an owner again inside
-  the interval. One the store has suppressed (the inbox itself, when it is
-  also an owner's account address) is skipped and logged by `send_email`
-  like any suppressed address, and a store with nobody to tell logs a
-  `skipped_no_recipient` row and marks nobody. It names the masked address,
-  the setting, the reason, the date and the alerts skipped since, and links
-  to the row.
+  every current owner was told about that inbox within
+  `EMAIL_INBOX_NOTICE_INTERVAL_HOURS` (env, default 24): a new owner, or one
+  an earlier task did not reach, is still due. The task holds an advisory
+  lock on the inbox (`core.db.locks.held_across_calls`), so tasks queued by
+  two skips, and a task's retries, run one after the other, and reads the
+  inbox's holds again (lifted, or the store changed its address: nothing is
+  sent). It then sends `team.inbox_suppressed` to each of the store's active
+  OWNER memberships on its own, at their own account addresses (read in
+  `public`, where the platform's accounts are), skipping an owner told about
+  this inbox within the interval: a failure for one owner is logged on that
+  owner's row and the others are still told. Each owner's outcome is kept in
+  `EmailInboxNotice` (inbox hash, owner hash, time) as soon as it is final:
+  sent, skipped, or refused for good (`core.retry.is_permanent_failure`),
+  which another attempt inside the interval would not change. A transient
+  failure is left unmarked and raised after the other owners are tried, so
+  the retry sends it to that owner alone, and a worker stopped mid-run
+  leaves the rest due for the next event or skip. The marks belong to the
+  inbox, not to a hold: a removal, a refused test or another team's hold
+  does not tell an owner again inside the interval. One the store has
+  suppressed (the inbox itself, when it is also an owner's account address)
+  is skipped and logged by `send_email` like any suppressed address, and a
+  store with nobody to tell logs a `skipped_no_recipient` row and marks
+  nobody. It names the masked address, the setting, the reason, the date and
+  the alerts skipped since, says that the platform has been told and
+  unblocks the address, and has no button: the store cannot lift a hold.
 - **The admin.** The store dashboard (`StoreAlerts`, for whoever may view the
   suppression list) and the store profile (`TenantAdmin`, above the tabs, on
   the store's own admin) show one alert per suppressed inbox, built once in
-  `admin.dashboard.alert.inbox_alerts`, linked to the row. The suppression list
-  shows which setting names the address.
-- **Lift and test** (`EmailSuppressionAdmin.lift_and_test`, a detail action for
-  whoever may remove a row, offered only on an inbox's row). In order, each step
-  only once the one before held: the row must be an inbox's (its address is
-  the one the store's settings name: a row holds only a hash, so no other
-  address can be sent to Resend). The next steps hold the address's lock
-  (`suppression.lock`): the address's holds in the store must still be the
-  ones the staff member confirmed. The dialog (`LiftDialogForm`) carries
-  their fingerprint (`lift.holds_version`: each hold's id, team, scope and
-  `held_since`), taken when it opened, and the lift compares it under the
-  lock (a hold renewed, written or lifted since: `lift.HoldChanged`, and a
-  lock wait that runs out, refuse with "changed, reload", and nothing is
-  spent); on the platform's Resend team (a store
-  without its own sender), no other schema (`public` or any store,
-  `suppression.every_schema`) may hold a platform-team row of the address, of
-  any scope, since the removal's `suppression.removed` lifts those too
-  (`lift.held_elsewhere`; otherwise the action refuses and names the
-  platform's staff, and nothing is spent); one test of the staff member's
-  `EMAIL_TEST_SENDS_PER_HOUR`; over Resend, `resend.remove_suppression`
-  (`DELETE https://api.resend.com/suppressions/{email}` with the key of the
-  team that sends the store's mail, `resend.api_key`), which returns when
-  Resend answers `"deleted": true` or 404 with its `not_found` error body
-  (its list holds no suppression of the address, so only ours is left): any
-  other answer (a 5xx, another 4xx, a 404 without that body, such as a
-  proxy's page or an empty answer, a timeout, a 2xx without the
-  confirmation) leaves the row and shows an error. Every failure is a
-  `resend.SuppressionNotRemoved` worded with its kind and status only: the
-  address is in the request's URL, which `requests` quotes in its connection
-  errors, so those are replaced (`from None`), and the admin logs no traceback
-  of it or of a failed test send. Once Resend confirms, the time taken just
-  before the request is kept as that team's removal
-  (`suppression.record_removal`), so a suppression event from before the
-  lift, delivered late, cannot suppress the address again. Over SMTP there is
-  no provider list and that step does not apply. Then every hold of the
-  address in the store is deleted, whichever team wrote it, since the
-  store's mail goes through one team, whose list the address just left (the
-  admin log names the actor), and
-  `team.inbox_check` is sent to the inbox as the staff member's test
-  (`deliver_to` with `test_by`: `is_test` and `triggered_by_staff` on its log
-  row record who lifted it). If the address bounces later, the provider's
-  event suppresses it again and the warning returns. If the mail server
-  refuses the address itself for good at once (`core.retry.is_recipient_refused`:
-  an SMTP 5xx for the recipient), no event follows, so `lift.restore` puts
-  back a hold for every email of ours alone (no team, no `held_since`; a
-  marketing-only hold a complaint wrote meanwhile stays beside it; the
-  owners' notices are the inbox's, so they are not told again at once) and
-  the warning returns. Any other failure leaves the address lifted and says
-  the test could not be sent: one that may pass (an SMTP 4xx, a timeout, a
-  Resend 5xx), and one that is permanent but not about the address (the
-  relay's credentials, a refused sender, any Resend 4xx: Resend's errors
-  are about the request, never the recipient, since it accepts a suppressed
-  address and reports it by event; https://resend.com/docs/api-reference/errors).
-- **`suppression.removed`** (`events.removed`): an address taken off Resend's
-  list (in its dashboard, or by the lift) lifts the holds of the team whose
-  endpoint verified it (`events.endpoint_team`), fixed when the event was
-  received, never worked out again from which stores send through that team
-  now. The receiver queues it as `emails.tasks.apply_suppression_removal`
-  with the address's hash and the event's time (`events.removal_of`), never
-  the address, since a task's arguments reach its failure log and stored row;
+  `admin.dashboard.alert.inbox_alerts`: the address, the setting, the alerts
+  skipped since, and that the platform has been told. The suppression list
+  shows which setting names the address. A row of ours alone (no team) is
+  removed by deleting it there, under the address's lock.
+- **The send test** (`tenant.admin.inbox_test.InboxTestMixin.send_inbox_test`,
+  a detail action of the store profile, for whoever may change it, offered
+  while one of its inboxes has no hold for every email: `inboxes.unheld`).
+  It spends one test of the staff member's `EMAIL_TEST_SENDS_PER_HOUR`
+  (`testsend.spend`) and sends `team.inbox_check` to each such inbox
+  through the transport its alerts use (`inbox_check.send`: `deliver_to`
+  with `test_by`, so `is_test` and `triggered_by_staff` on its log row
+  record who sent it). An inbox held meanwhile is not sent to. If the
+  address bounces later, the provider's event suppresses it as any bounce
+  does. If the mail server refuses the address itself for good at once
+  (`core.retry.is_recipient_refused`: an SMTP 5xx for the recipient), no
+  event follows, so the hold is written there, for every email and of ours
+  alone (no team; `suppression.hold`, as an event writes it), and the store
+  and the platform are told as for any new hold. A refusal of our own
+  credentials (`core.retry.is_sending_credentials_refused`: SMTP
+  authentication, an HTTP 401 or 403) or a provider that is not set up is
+  reported as the platform's sending setup and holds nothing, and so does
+  any other failure: Resend's errors are about the request, never the
+  recipient, since it accepts a suppressed address and reports it by event
+  (https://resend.com/docs/api-reference/errors).
+- **`suppression.removed`** (`events.removed`): an address the operators
+  took off Resend's list lifts the holds of the team whose endpoint verified
+  it (`events.endpoint_team`), fixed when the event was received, never
+  worked out again from which stores send through that team now. The
+  receiver queues it as `emails.tasks.apply_suppression_removal` with the
+  address's hash and the event's time (`events.removal_of`), never the
+  address, since a task's arguments reach its failure log and stored row;
   the task runs in the receiving host's schema, which names the team. The
   event has no tags. On a store's own endpoint it deletes that store's
   own-team rows; on the platform's endpoint the platform team's rows in
   `public` and in every store (`suppression.every_schema`), a store that has
   its own sender now included, since its rows from before were the platform
   team's. Only rows held since before the event's `created_at` are deleted,
-  so a late or retried delivery cannot undo a hold that is newer (the lift's
-  test bouncing), and the removal's time is kept
-  (`suppression.record_removal`). It runs under the address's lock. The
-  removal's time and each schema are written in their own savepoints: a
-  database error in one is logged (schema and error class, never the
-  address) and the others are still written, then `events.RemovalIncomplete`
-  makes the task retry it (everything written again, `max_retries` 4), and
-  a schema that keeps failing ends as a recorded task failure. An event
-  without an address or a time is dropped. Every endpoint must be subscribed to it.
+  so a late or retried delivery cannot undo a hold that is newer, and the
+  removal's time is kept (`suppression.record_removal`). It runs under the
+  address's lock. The removal's time and each schema are written in their
+  own savepoints: a database error in one is logged (schema and error class,
+  never the address) and the others are still written, then
+  `events.RemovalIncomplete` makes the task retry it (everything written
+  again, `max_retries` 4), and a schema that keeps failing ends as a
+  recorded task failure. An event whose `data` is not an object, without an
+  address, or without a real time with its zone is dropped. Every endpoint
+  must be subscribed to it.
 
 A shopper's address keeps the strict behaviour: skipped, logged, nobody told.
 
@@ -463,21 +456,20 @@ included (`src/devtools/anonymise/rules.py`).
   the interval and the task it does not queue, a suppressed owner address
   skipped, each owner told on their own and marked once final, two tasks
   for one inbox and a transient failure's retry telling each owner once),
-  the dashboard and store-profile alerts, Lift and test with Resend
-  mocked at `requests` (the exact request, every answer that keeps the row,
-  the store's own key, SMTP, a shopper's row, STAFF, the allowance, holds
-  that changed between the dialog and its confirmation, the removal time
-  kept, a test the address refused putting a hold for every email back
-  beside a complaint's, and the failures that leave it lifted), `suppression.removed`
-  (only the endpoint team's older holds, a late older event writing nothing,
-  a newer hold surviving a delayed removal, each team's hold of each scope
-  apart, a complaint and a bounce around a removal in any order) and the
-  address's lock taken by each writer (an event that waits too long applied
-  by its retry, the admin's single and bulk deletions, the latter in hash
-  order). `tests_mt/test_email_webhook_routing.py` proves the team each
-  endpoint records and that a removal reaches only its team's rows, in every
-  schema; `tests_mt/test_email_lift_shared_team.py` which other schemas'
-  rows hold a lift back.
+  the dashboard and store-profile alerts, the platform operators' notice
+  (sent once per new hold, its links and no address in it, every team
+  named, nobody told for a skip, a complaint or a shopper, the task reading
+  the holds again), the send test (offered only while an address is
+  unheld, STAFF refused, the allowance, a refused address held and everyone
+  told, failures not about the address holding nothing),
+  `suppression.removed` (only the endpoint team's older holds, a late older
+  event writing nothing, a newer hold surviving a delayed removal, each
+  team's hold of each scope apart, a complaint and a bounce around a
+  removal in any order, malformed events dropped) and the address's lock
+  taken by each writer (an event that waits too long applied by its retry,
+  the admin's single and bulk deletions, the latter in hash order).
+  `tests_mt/test_email_webhook_routing.py` proves the team each endpoint
+  records and that a removal reaches only its team's rows, in every schema.
 - `tests/integration/emails/test_resend_transport.py`: the request (key,
   idempotency key, tags, attachments, headers), which key a store uses, the
   retry verdict of each failure, demo suppression. HTTP is mocked at

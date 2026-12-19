@@ -9,7 +9,6 @@ own imports (orders, accounting).
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 from django.utils import timezone
@@ -39,13 +38,12 @@ def alert(
     }
 
 
-def inbox_alerts(
-    found: list[inboxes.SuppressedInbox], row_url: Callable[[Any], str]
-) -> list[dict[str, Any]]:
+def inbox_alerts(found: list[inboxes.SuppressedInbox]) -> list[dict[str, Any]]:
     """One alert per inbox of the store that its alerts cannot reach
-    (``emails.inboxes.suppressed``), linked to the row's page where it is
-    lifted; ``row_url(pk)`` builds that link on the site in use. The store
-    dashboard and the store profile both show these."""
+    (``emails.inboxes.suppressed``). The store dashboard and the store
+    profile both show these. The platform's operators are told of each
+    (``emails.tasks.tell_platform_inbox_suppressed``) and take the address
+    off the provider's list, so the store has nothing to lift."""
     return [
         alert(
             "danger",
@@ -55,8 +53,10 @@ def inbox_alerts(
             _(
                 "The email provider refuses this address (%(settings)s), so "
                 "the alerts for your team sent to it are skipped: "
-                "%(skipped)s since %(since)s. Check that the mailbox accepts "
-                "mail, then lift it and send it a test."
+                "%(skipped)s since %(since)s. The platform has been told and "
+                "unblocks the address at the provider; check that the mailbox "
+                "exists and accepts mail, or change the address in the store "
+                "profile."
             )
             % {
                 "settings": ", ".join(str(label) for label in inbox.labels),
@@ -65,7 +65,6 @@ def inbox_alerts(
                     timezone.localtime(inbox.suppression.created_at)
                 ),
             },
-            link=(row_url(inbox.suppression.pk), _("Lift and test")),
         )
         for inbox in found
     ]

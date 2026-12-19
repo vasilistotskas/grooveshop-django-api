@@ -3,6 +3,36 @@
 
 
 
+## v3.310.1 (2026-12-19)
+
+### Bug fixes
+
+* fix(api): refuse a huge form list index with a coded 400, and search blog posts by what readers see (#1149) ([`ad680e6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ad680e642248836b622170cd306428f2c2288b6a))
+
+* fix(api): a urlencoded body with a huge list index answers a coded 400
+
+DRF reads a list from keys such as items[0]name through parse_html_list,
+which calls int() on the index. Python refuses an integer string over
+4,300 digits, so a 5,000-digit index answered 500 on every endpoint.
+The default form parser now refuses an index over six digits with a
+ParseError coded list_index_too_long. A multipart body cannot reach the
+limit: Django refuses a part whose headers pass 1,024 bytes first.
+
+Refs #1148 ([`ad680e6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ad680e642248836b622170cd306428f2c2288b6a))
+
+* fix(blog): the post list search matches the text readers see, not the stored HTML
+
+The list's search ran icontains over the body's stored HTML, so a markup
+word (div, href, an image file name) found posts that show none of it. It
+now searches the title, subtitle, category and tag names. Shoppers' body
+search is Meilisearch, which indexes the body's visible text.
+
+Refs #1147 ([`ad680e6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ad680e642248836b622170cd306428f2c2288b6a))
+
+### Testing
+
+* test(blog): set the searched fields in every translation, so a factory title cannot match by chance ([`ad680e6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ad680e642248836b622170cd306428f2c2288b6a))
+
 ## v3.310.0 (2026-12-19)
 
 ### Bug fixes

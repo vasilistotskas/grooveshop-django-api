@@ -32,6 +32,7 @@ from typing import Any
 
 from django import db
 from django.db import DatabaseError, IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -287,7 +288,8 @@ def removed(key: str, removed_at: datetime) -> None:
     team's rows are in that store alone; the platform's team's can be in
     ``public`` and in any store (one that has its own sender now keeps the
     rows the platform's team wrote before), so every schema is cleared of
-    that team's rows. A row whose hold is newer than the removal (the
+    that team's rows, and of the rows of unknown team written before it
+    (``_clear``). A row whose hold is newer than the removal (the
     address bounced again, a store's test among them) is kept, so a late
     or retried delivery of the event cannot undo it, and the removal's time
     is kept (``suppression.record_removal``) so an older suppression event
@@ -335,8 +337,16 @@ def removed(key: str, removed_at: datetime) -> None:
 
 
 def _clear(address_hash: str, team: str, removed_at: datetime) -> None:
+    """Delete *team*'s holds of the address made before *removed_at*, and
+    those of unknown team written before it. An unknown team's hold came
+    from the provider before holds had teams and keeps only when it was
+    written (``created_at``), so a removal there by either team is the best
+    evidence there is: a team that still holds the address reports it again
+    on the next send. A hold no provider holds (``Team.NONE``) is left."""
     EmailSuppression.objects.filter(
-        address_hash=address_hash, team=team, held_since__lt=removed_at
+        Q(team=team, held_since__lt=removed_at)
+        | Q(team="", created_at__lt=removed_at),
+        address_hash=address_hash,
     ).delete()
 
 

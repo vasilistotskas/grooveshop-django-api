@@ -20,8 +20,9 @@ Resend's dashboard; nothing here calls Resend to remove one) lifts only its
 own team's holds made before it, and leaves its time
 (``EmailSuppressionRemoval``) so a suppression event older than the
 removal, delivered late, cannot suppress the address again. A hold written
-before holds had teams has no team (``""``: unknown). No removal lifts it,
-since none can say it was its team's; the next event about the address whose
+before holds had teams has no team (``""``: unknown): a removal at the
+provider by either team lifts it when it was written before the removal
+(``emails.events._clear``), and the next event about the address whose
 scope covers it gives it that event's team (``_widen_the_one_row``). Every
 writer of an address's holds takes :func:`lock`.
 """

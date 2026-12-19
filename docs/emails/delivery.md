@@ -285,17 +285,22 @@ and source log); an older one leaves it. A complaint and a bounce are two
 holds from the next release on, so a removal between them lifts the older
 one only, in whatever order the three arrive, and one team's removal never
 lifts another team's hold. A row written before holds had teams has no
-team (`""`, unknown), and no removal at Resend lifts it, since none can say
-it was that team's. The next suppression event about the address whose
+team (`""`, unknown) and keeps only when it was written (`created_at`;
+`held_since` is empty). It came from Resend, so a removal there by either
+team lifts it when the row is older than the removal (`events._clear`):
+the operators' notice tells them to remove the address on either team's
+suppressions page (`tenant.emails._team_label`), and the store's warning
+goes. A team that still holds the address reports it again on the next
+send, which writes that team's hold: one dropped message, then the right
+state. When an event comes first, the next suppression event about the address whose
 scope covers the row's (one for every email, or a marketing one for a
 marketing row) gives the row that event's team, time, reason and source log
 (`suppression._widen_the_one_row`), so that team's removal lifts it; a
-marketing event leaves a row for every email as it is. Until then the
-operators' notice tells them to look the address up in each team's list
-(`tenant.emails._team_label`). A hold of `EmailSuppression.Team.NONE` (no
+marketing event leaves a row for every email as it is. A hold of `EmailSuppression.Team.NONE` (no
 provider) is ours alone, the hold the next release writes when the mail
-server refuses a store's test: no removal at Resend lifts it and no event
-takes it, only a deletion in the store's admin, as the notice says. This
+server refuses a store's test: no removal at Resend lifts it, not even
+as a row of unknown team, and no event takes it, only a deletion in the
+store's admin, as the notice says. This
 release declares it, so its workers read the rows the next one writes.
 When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own

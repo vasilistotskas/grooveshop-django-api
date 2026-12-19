@@ -53,7 +53,7 @@ class Migration(migrations.Migration):
                 ],
                 db_default="",
                 default="",
-                help_text="The email provider's team whose suppression list holds the address, from the endpoint that reported it. No provider: a hold of ours alone, written when the mail server refused a store's test, which only a deletion here lifts. Empty: the team is unknown, a hold written before holds had teams. No removal at the provider lifts it; the next event about the address that covers its scope gives it that event's team.",
+                help_text="The email provider's team whose suppression list holds the address, from the endpoint that reported it. No provider: a hold of ours alone, written when the mail server refused a store's test, which only a deletion here lifts. Empty: the team is unknown, a hold written before holds had teams. A removal at the provider by either team lifts it, and the next event about the address whose scope covers it gives it that event's team.",
                 max_length=16,
                 verbose_name="Held by",
             ),

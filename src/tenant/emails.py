@@ -334,7 +334,7 @@ def _team_label(team: str) -> StrOrPromise:
     match team:
         case "":
             return _(
-                "Unknown team: look the address up on each team's "
+                "Unknown team: remove the address on either team's "
                 "suppressions page at the email provider"
             )
         case EmailSuppression.Team.PLATFORM:

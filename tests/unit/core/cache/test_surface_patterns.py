@@ -19,6 +19,9 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from django.apps import apps
+
+from core.cache.invalidation import surfaces_invalidated_by
 from core.cache.registry import get_surface, iter_surfaces
 from core.cache.surfaces import (
     _escaped_pathname,
@@ -517,18 +520,33 @@ class TestProductsSurfaceBrandAndVariantReads:
         }
 
     def test_the_patterns_match_the_keys_nitro_stores(self):
+        # ``tenantCacheKey`` of the handlers' ``getKey`` (``product-brands-all``
+        # and ``product-variants:<id>``) through ``escapeKey``.
         patterns = get_surface("products").nuxt_patterns
         for key in (
-            "nitro:handlers:ProductBrandAll:shopexamplegr__el__productbrands__e3_1abc2def.json",
-            "nitro:handlers:ProductVariantsViewSet:shopexamplegr__el__variants42__e3_1abc2def.json",
+            "nitro:handlers:ProductBrandAll:shopexamplegr__el__productbrandsall__e3_1abc2def.json",
+            "nitro:handlers:ProductVariantsViewSet:shopexamplegr__el__productvariants42__e3_1abc2def.json",
         ):
             assert any(
                 _purge_endpoint_matches(pattern, key) for pattern in patterns
             ), key
 
-    def test_the_surface_is_stale_when_a_brand_or_a_variant_group_changes(self):
-        assert {
-            "product.Brand",
-            "product.ProductVariantGroup",
-            "product.ProductVariantGroupTranslation",
-        } <= set(get_surface("products").invalidated_by)
+    def test_a_brand_or_variant_edit_purges_what_the_storefront_caches_of_it(
+        self,
+    ):
+        """The surface a model marks stale is the one that purges the
+        handler reading it."""
+        for label, handler in (
+            ("product.Brand", "ProductBrandAll"),
+            ("product.ProductVariantGroup", "ProductVariantsViewSet"),
+            (
+                "product.ProductVariantGroupTranslation",
+                "ProductVariantsViewSet",
+            ),
+        ):
+            codes = surfaces_invalidated_by(apps.get_model(label))
+            assert codes == ["products"], label
+            assert (
+                f"cache:nitro:handlers:{handler}*"
+                in get_surface(codes[0]).nuxt_patterns
+            ), label

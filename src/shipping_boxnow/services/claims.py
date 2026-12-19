@@ -129,9 +129,11 @@ class BoxNowMintClaims:
         unresolved (:meth:`holds_an_unresolved_parcel`) :data:`RESOLVED_KEY`,
         except a ``minted_after_cancel`` one whose cancel is still running
         (:meth:`cancel_in_flight`): it is left, and counted, so that a reissue
-        still waits for it. Says what it released; whether the order's
-        delivery is unlocked is the order-wide
-        ``ShippingService.has_live_voucher``, which the caller asks."""
+        still waits for it. A failed remote cancel records one parcel in both
+        lists, so parcels are counted by their ``parcel_id``, once each. Says
+        what it released; whether the order's delivery is unlocked is the
+        order-wide ``ShippingService.has_live_voucher``, which the caller
+        asks."""
         with transaction.atomic():
             shipment = BoxNowShipment.objects.select_for_update().get(
                 pk=shipment_pk
@@ -139,7 +141,7 @@ class BoxNowMintClaims:
             metadata = dict(shipment.metadata or {})
             now = timezone.now().isoformat()
             staff_check = bool(metadata.get(cls.STAFF_CHECK_KEY))
-            resolved = 0
+            resolved: set[str | None] = set()
             in_flight = 0
             for key in ("minted_after_cancel", "orphan_delivery_requests"):
                 entries = []
@@ -155,12 +157,14 @@ class BoxNowMintClaims:
                         in_flight += 1
                         entries.append(entry)
                     else:
-                        resolved += 1
+                        resolved.add(entry.get("parcel_id"))
                         entries.append({**entry, cls.RESOLVED_KEY: now})
                 if key in metadata:
                     metadata[key] = entries
             released = Release(
-                staff_check=staff_check, parcels=resolved, in_flight=in_flight
+                staff_check=staff_check,
+                parcels=len(resolved),
+                in_flight=in_flight,
             )
             if released.staff_check or released.parcels:
                 metadata[cls.STAFF_CHECK_KEY] = None

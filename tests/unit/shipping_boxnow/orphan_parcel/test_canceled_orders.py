@@ -231,8 +231,9 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
         # delivery stays locked until staff have cancelled it there.
         assert ShippingService.has_live_voucher(order)
 
+        # One parcel, recorded in both lists: released and counted once.
         assert BoxNowMintClaims.release_delivery_lock(shipment.pk) == Release(
-            False, 2, 0
+            False, 1, 0
         )
 
         shipment.refresh_from_db()

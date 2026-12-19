@@ -19527,8 +19527,8 @@ msgstr "ημέρα"
 msgid "days ago"
 msgstr "ημέρες πριν"
 
-msgid "django-extra-settings cache (extra_settings_*) and the admin dashboard summary. Touches the Nuxt /api/settings proxy and the published seller identity."
-msgstr "Cache django-extra-settings (extra_settings_*) και η σύνοψη του admin dashboard. Επηρεάζει τον proxy Nuxt /api/settings και τη δημοσιευμένη ταυτότητα πωλητή."
+msgid "django-extra-settings cache (extra_settings_*) and the admin dashboard summary. Touches the Nuxt /api/settings/public proxy and the published seller identity."
+msgstr "Cache django-extra-settings (extra_settings_*) και η σύνοψη του admin dashboard. Επηρεάζει τον proxy Nuxt /api/settings/public και τη δημοσιευμένη ταυτότητα πωλητή."
 
 msgid "expired"
 msgstr "έληξε"

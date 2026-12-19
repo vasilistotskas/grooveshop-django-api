@@ -46,6 +46,10 @@ SURFACES = (
             "ProductViewSet",
             "ProductDetailViewSet",
             "ProductImagesViewSet",
+            # The brand list (``product.Brand``) and a product's variants
+            # (``product.ProductVariantGroup`` and its translations).
+            "ProductBrandAll",
+            "ProductVariantsViewSet",
             "ProductReviewsViewSet",
             # Keyed by tenant + product id; every spell is written by
             # ``product.pricing.service`` through a Product save (a

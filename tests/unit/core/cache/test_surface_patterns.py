@@ -498,3 +498,41 @@ class TestNoPurgeNamesThatMatchNothing:
         }
 
         assert purged == set()
+
+
+class TestProductsSurfaceBrandAndVariantReads:
+    """Two cached storefront handlers hold data the ``products`` surface is
+    already marked stale by, and no surface purged them: the brand list
+    (``server/api/products/brands/all.get.ts``) and a product's variants
+    (``server/api/products/[id]/variants.get.ts``), each a
+    ``defineCachedRoute``, so stored under ``nitro:handlers:``."""
+
+    def test_purges_the_brand_list_and_the_variants_as_handlers(self):
+        patterns = get_surface("products").nuxt_patterns
+
+        assert {
+            pattern
+            for pattern in patterns
+            if "ProductBrandAll" in pattern
+            or "ProductVariantsViewSet" in pattern
+        } == {
+            "cache:nitro:handlers:ProductBrandAll*",
+            "cache:nitro:handlers:ProductVariantsViewSet*",
+        }
+
+    def test_the_patterns_match_the_keys_nitro_stores(self):
+        patterns = get_surface("products").nuxt_patterns
+        for key in (
+            "nitro:handlers:ProductBrandAll:shopexamplegr__el__productbrands__e3_1abc2def.json",
+            "nitro:handlers:ProductVariantsViewSet:shopexamplegr__el__variants42__e3_1abc2def.json",
+        ):
+            assert any(
+                _purge_endpoint_matches(pattern, key) for pattern in patterns
+            ), key
+
+    def test_the_surface_is_stale_when_a_brand_or_a_variant_group_changes(self):
+        assert {
+            "product.Brand",
+            "product.ProductVariantGroup",
+            "product.ProductVariantGroupTranslation",
+        } <= set(get_surface("products").invalidated_by)

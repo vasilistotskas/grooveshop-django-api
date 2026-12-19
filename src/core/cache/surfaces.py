@@ -135,7 +135,7 @@ CORE_SURFACES = (
         description=_(
             "django-extra-settings cache (extra_settings_*) and the"
             " admin dashboard summary. Touches the Nuxt"
-            " /api/settings proxy and the published seller identity."
+            " /api/settings/public proxy and the published seller identity."
         ),
         django_patterns=(
             # django-extra-settings' own cache: cache.py builds its

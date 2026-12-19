@@ -38,7 +38,8 @@ def submit_change_page(
 ) -> HttpResponseBase:
     """Open the change page at *url* and save it with *changes*: the main
     form, every inline's forms and their management forms, as shown.
-    *inline_changes* sets a field of each inline form that has it."""
+    *inline_changes* sets a field of each inline form that has it (a tuple
+    for a composite field, one part per widget)."""
     page = client.get(url)
     assert page.status_code == 200, page.status_code
     data = form_data(page.context["adminform"].form)
@@ -48,7 +49,16 @@ def submit_change_page(
         for form in formset.forms:
             data.update(form_data(form))
             for name, value in (inline_changes or {}).items():
-                if name in form.fields:
+                if name not in form.fields:
+                    continue
+                if isinstance(value, tuple):
+                    # A composite field (a money field: amount, currency).
+                    widget = form.fields[name].widget
+                    for suffix, part in zip(
+                        widget.widgets_names, value, strict=True
+                    ):
+                        data[f"{form.add_prefix(name)}{suffix}"] = part
+                else:
                     data[form.add_prefix(name)] = value
     data.update(changes)
     return client.post(url, data)

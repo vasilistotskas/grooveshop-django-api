@@ -19,6 +19,7 @@ from django.db import OperationalError, connection, transaction
 from django.test import RequestFactory
 from django.urls import reverse
 from django_tenants.utils import schema_context
+from djmoney.money import Money
 
 from order.admin.order import OrderAdmin
 from order.factories.order import OrderFactory
@@ -216,6 +217,63 @@ def test_a_shipment_inline_saves_only_the_columns_it_changed(
     shipment = model.objects.get(order=order)
     assert shipment.weight_grams == 700
     assert shipment.metadata == {"staff_check_at": "2026-12-18T10:00:00+00:00"}
+
+
+#: The money field each carrier's shipment forms show.
+MONEY = {"acs": "cod_amount", "boxnow": "amount_to_be_collected"}
+#: What a form can change about 10 EUR: both, or only the currency.
+MONEY_CHANGES = [("20", "USD"), ("10", "USD")]
+
+
+def _ten_euros(carrier):
+    model = AcsShipment if carrier == "acs" else BoxNowShipment
+    order = order_with_voucher(carrier, None)
+    model.objects.filter(order=order).update(
+        **{MONEY[carrier]: Money(10, "EUR")}
+    )
+    return model, order
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("amount", "currency"), MONEY_CHANGES)
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_a_shipment_page_saves_a_money_field_with_its_currency(
+    carrier, amount, currency, staff_client
+):
+    field = MONEY[carrier]
+    model, order = _ten_euros(carrier)
+    _admin, _carrier, page = SAVES[carrier]
+    url, _changes = page(order)
+
+    response = submit_change_page(
+        staff_client,
+        url,
+        **{f"{field}_0": amount, f"{field}_1": currency},
+    )
+
+    assert response.status_code == 302, response.status_code
+    saved = getattr(model.objects.get(order=order), field)
+    assert saved == Money(amount, currency)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("amount", "currency"), MONEY_CHANGES)
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_a_shipment_inline_saves_a_money_field_with_its_currency(
+    carrier, amount, currency, staff_client
+):
+    field = MONEY[carrier]
+    model, order = _ten_euros(carrier)
+
+    response = submit_change_page(
+        staff_client,
+        reverse("admin:order_order_change", args=[order.pk]),
+        inline_changes={field: (amount, currency)},
+    )
+
+    assert response.status_code == 302, response.status_code
+    saved = getattr(model.objects.get(order=order), field)
+    assert saved == Money(amount, currency)
 
 
 @pytest.mark.django_db

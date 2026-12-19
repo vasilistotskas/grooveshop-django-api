@@ -15,6 +15,8 @@ from django.contrib import admin
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from djmoney.models.fields import MoneyField
+from djmoney.utils import get_currency_field_name
 
 from order import edit_rules
 from shipping.locks import lock_order_and_shipments
@@ -101,14 +103,24 @@ class OrderRowLockedAdmin(admin.ModelAdmin):
 
 def changed_columns(instance: Any, changed_data: list[str]) -> list[str]:
     """The columns of *instance* a form changed, with the ``auto_now`` ones,
-    for ``save(update_fields=...)``; none when it changed nothing."""
+    for ``save(update_fields=...)``; none when it changed nothing.
+
+    A money field is two columns, its amount and its currency; the form
+    reports the one field, so a changed money field names both.
+    """
     fields = instance._meta.concrete_fields
     names = {field.name for field in fields}
     changed = [name for name in changed_data if name in names]
     if not changed:
         return []
+    currencies = [
+        get_currency_field_name(field.name, field)
+        for field in fields
+        if isinstance(field, MoneyField) and field.name in changed
+    ]
     return [
         *changed,
+        *currencies,
         *(f.name for f in fields if getattr(f, "auto_now", False)),
     ]
 

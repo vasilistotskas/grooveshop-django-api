@@ -31,6 +31,7 @@ from typing import Any
 
 from django import db
 from django.db import DatabaseError, IntegrityError, transaction
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django_tenants.utils import get_public_schema_name, schema_context
 
@@ -58,6 +59,29 @@ PERMANENT = "Permanent"
 #: by the admin's "Lift and test"
 #: (https://resend.com/docs/webhooks/suppressions/removed).
 SUPPRESSION_REMOVED = "suppression.removed"
+
+#: The events about a message we sent, the only ones applied
+#: (https://resend.com/docs/webhooks/event-types). ``email.received`` is
+#: inbound mail, and the other families are about the account.
+MESSAGE_EVENTS = frozenset(
+    {
+        "email.sent",
+        "email.scheduled",
+        "email.delivered",
+        "email.delivery_delayed",
+        "email.bounced",
+        "email.complained",
+        "email.opened",
+        "email.clicked",
+        "email.failed",
+        "email.suppressed",
+    }
+)
+
+#: Our ``schema`` tag: a schema name (at most 63 bytes) in the characters a
+#: Resend tag value can hold, ASCII letters, digits, ``_`` and ``-``
+#: (https://resend.com/docs/api-reference/emails/send-email).
+_SCHEMA_NAME = re.compile(r"[A-Za-z0-9_-]{1,63}")
 
 #: How far along a message is; a lower status never replaces a higher one.
 RANK = {
@@ -124,7 +148,7 @@ def queued_form(payload: dict[str, Any]) -> dict[str, Any] | None:
     our ``schema`` and ``log`` tags, and the detail tokens (``_detail``).
     ``None`` when the event is not one to apply, which the receiver drops:
     a type that is not about a message we sent (:data:`MESSAGE_EVENTS`), a
-    time that does not parse, or an id or a tag of another shape (the
+    time that is not a real one, or an id or a tag of another shape (the
     provider's message id and our ``log`` tag are uuids, the ``schema`` tag
     a schema name in the characters a tag can hold).
 
@@ -138,7 +162,7 @@ def queued_form(payload: dict[str, Any]) -> dict[str, Any] | None:
     outcome for this form as for the whole event.
     """
     kind = payload.get("type")
-    if kind not in MESSAGE_EVENTS:
+    if not isinstance(kind, str) or kind not in MESSAGE_EVENTS:
         logger.info("Email event not queued: not about a message we sent")
         return None
     data = payload.get("data")
@@ -150,8 +174,7 @@ def queued_form(payload: dict[str, Any]) -> dict[str, Any] | None:
     log = tags.get(LOG_TAG)
     schema = tags.get(SCHEMA_TAG)
     if (
-        not isinstance(created_at, str)
-        or parse_datetime(created_at) is None
+        not _is_time(created_at)
         or not _is_uuid(email_id)
         or not _is_uuid(log)
         or not isinstance(schema, str)
@@ -170,6 +193,22 @@ def queued_form(payload: dict[str, Any]) -> dict[str, Any] | None:
     if section is not None:
         queued[section] = _detail(kind, payload)
     return {"type": kind, "created_at": created_at, "data": queued}
+
+
+def _is_time(value: Any) -> bool:
+    """An ISO 8601 time with a zone that names a real moment:
+    ``parse_datetime`` answers ``None`` for another format (a bare date
+    included) and raises ``ValueError`` for a well-formed impossible one
+    (``2026-02-31T12:00:00Z``). A time without a zone, a bare date included
+    (``parse_datetime`` reads it as midnight), is refused: it would be stored
+    as a moment the provider never named."""
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = parse_datetime(value)
+    except ValueError:
+        return False
+    return parsed is not None and timezone.is_aware(parsed)
 
 
 def _is_uuid(value: Any) -> bool:
@@ -210,7 +249,7 @@ def _target_status(kind: str, detail: dict[str, str]) -> Status | None:
             return Status.FAILED
         case "email.suppressed":
             return Status.PROVIDER_SUPPRESSED
-    return None  # email.sent, and anything not subscribed: recorded only
+    return None  # sent, scheduled, opened, clicked: recorded only
 
 
 def _uuid_or_none(value: Any) -> uuid.UUID | None:

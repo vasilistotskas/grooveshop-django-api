@@ -367,7 +367,7 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "tenant.credentials.stripe_credentials",
     ): ("order.payments.payment_fees",),
     (
-        "tests/integration/order/test_pickup_order_address.py",
+        "tests/integration/order/test_pickup_point_resync.py",
         "django.core.cache.cache",
     ): (
         "admin.dashboard.cache",

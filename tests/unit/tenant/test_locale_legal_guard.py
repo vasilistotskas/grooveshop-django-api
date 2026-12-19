@@ -18,6 +18,7 @@ from unittest import mock
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import translation
 
 from page_config.legal_documents import LEGAL_DOCUMENT_SLUGS
 from tenant.models import Tenant
@@ -104,6 +105,33 @@ class TestLegalDocumentGuard:
 
         assert "privacy" in str(excinfo.value)
         assert "terms" not in str(excinfo.value)
+
+    def test_a_missing_cookie_policy_is_not_said_to_refuse_orders(
+        self, tenant: Tenant
+    ) -> None:
+        """Checkout refuses orders only without the terms of use or the
+        privacy policy (``CHECKOUT_CONSENT_SLUGS``); the message says so
+        rather than blame the cookie policy for it."""
+        coverage = {**BOTH, "cookies": {"el"}}
+        tenant.available_locales = ["el", "en"]
+
+        with (
+            translation.override("en"),
+            pytest.raises(ValidationError) as excinfo,
+        ):
+            _run_clean(tenant, coverage)
+
+        assert excinfo.value.message_dict == {
+            "available_locales": [
+                (
+                    "Translate these legal documents before serving the "
+                    "locale: the storefront shows them in another language "
+                    "and, while the terms of use or the privacy policy have "
+                    "no text in it, checkout refuses every order there: "
+                    "cookies (en)"
+                )
+            ]
+        }
 
     def test_leaves_an_already_inconsistent_tenant_editable(
         self, tenant: Tenant

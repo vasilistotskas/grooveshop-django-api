@@ -18,6 +18,13 @@ TOTAL_CHANGED_CODE = "total_changed"
 # production lists it (as ``TOTAL_CHANGED_CODE``, #755).
 CART_CHANGED_CODE = "cart_changed"
 
+# The ``code`` of an order create refused because a ``legalDocuments``
+# hash is not the version of that text in force now (409): the buyer was
+# shown another text than the one the order would record. Sent under
+# ``error.type`` ``invalid_order_data`` until the storefront and the agent
+# gateway in production list it (as ``CART_CHANGED_CODE``, #1140).
+LEGAL_DOCUMENT_CHANGED_CODE = "legal_document_changed"
+
 
 class OrderCreateErrorType(models.TextChoices):
     """``error.type`` of a refused order create (``POST /order``).

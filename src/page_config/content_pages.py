@@ -13,6 +13,7 @@ import logging
 from django.conf import settings
 from django.db import connection
 
+from page_config.legal_disclosures import is_text, served_body
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_DOCUMENTS,
@@ -182,10 +183,11 @@ def legal_translation_coverage() -> dict[str, set[str]]:
     """Which locales each legal document is actually usable in, here.
 
     Reads the CURRENT schema, so callers switch tenant first. A
-    translation row that exists with an empty body counts as missing:
-    the legal routes 404 on an empty body, so a blank row is exactly as
-    unreachable as no row at all — and parler will not fall back past a
-    row that exists, so nothing rescues it.
+    translation counts only when its body shows something once served
+    (``legal_disclosures.is_text``): an emptied editor body
+    (``<p>&nbsp;</p>``) is as unusable as no row. The storefront shows
+    such a language another language's text and, for the terms of use and
+    the privacy policy, checkout refuses every order placed in it.
     """
     coverage: dict[str, set[str]] = {}
     rows = ContentPageTranslation.objects.filter(
@@ -193,7 +195,7 @@ def legal_translation_coverage() -> dict[str, set[str]]:
         master__is_published=True,
     ).values_list("master__slug", "language_code", "body")
     for slug, language_code, body in rows:
-        if body and body.strip():
+        if is_text(served_body(body, language=language_code)):
             coverage.setdefault(slug, set()).add(language_code)
     return coverage
 

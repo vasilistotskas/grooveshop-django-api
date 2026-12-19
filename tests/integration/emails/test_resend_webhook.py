@@ -180,9 +180,14 @@ class TestVerification:
         [
             ("type", "contact.created"),
             ("type", "email.received"),
+            ("type", ["email.delivered"]),
             ("type", None),
             ("created_at", "yesterday"),
+            ("created_at", "2026-02-31T12:00:00Z"),
+            ("created_at", "2026-11-02T10:00:00"),
+            ("created_at", "2026-11-02"),
             ("created_at", None),
+            ("data", [{"email_id": "x"}]),
             ("email_id", ADDRESS),
             ("email_id", None),
             ("log", ADDRESS),
@@ -197,16 +202,16 @@ class TestVerification:
     def test_an_event_not_ours_or_of_another_shape_is_not_queued(
         self, tenant, caplog, change, value
     ):
-        """Only an event about a message we sent, with a time that parses,
-        uuids for the provider's id and our log tag and a schema name for
-        our schema tag, is queued: no value of another shape (an address
-        where an id belongs) reaches a task's arguments. Answered 200, as
-        a retry would bring the same."""
+        """Only an event about a message we sent, with a time that names a
+        real moment, uuids for the provider's id and our log tag and a
+        schema name for our schema tag, is queued: no value of another
+        shape (an address where an id belongs) reaches a task's arguments.
+        Answered 200, as a retry would bring the same."""
         payload = _event(_log(), "email.delivered", tenant.schema_name)
         data = payload["data"]
         target = (
             payload
-            if change in ("type", "created_at")
+            if change in ("type", "created_at", "data")
             else data
             if change in ("email_id", "tags")
             else data["tags"]

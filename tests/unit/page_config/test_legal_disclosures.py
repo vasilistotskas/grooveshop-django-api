@@ -8,14 +8,17 @@ switches a service on or off is described as it is.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from django.test import override_settings
 from django.utils import translation
 from extra_settings.models import Setting
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APIRequestFactory
 
 from order.checkout.legal_acceptance import (
     LegalAcceptance,
+    LegalDocumentChangedError,
     OrderLegalAcceptanceService,
 )
 from order.enum.legal_acceptance import LegalAcceptanceSource
@@ -26,6 +29,7 @@ from page_config import legal_disclosures
 from page_config.legal_disclosures import (
     AI_PROVIDER_TRANSFERS,
     CARRIER_TRANSFERS,
+    GENERATED_BLOCKS,
     GOOGLE_ANALYTICS,
     PAYMENT_RECIPIENTS,
     TIKTOK_PIXEL,
@@ -33,6 +37,7 @@ from page_config.legal_disclosures import (
     expand_generated_blocks,
     recipients,
 )
+from page_config.legal_texts import COOKIES, PRIVACY, TERMS
 from page_config.models import (
     ContentPage,
     ContentPageTranslation,
@@ -263,6 +268,63 @@ class TestExpandGeneratedBlocks:
         ) in expanded
 
 
+class TestTheSeededTexts:
+    """Every block the documents mark is one the module fills in, in both
+    languages alike, and the review's findings are gone."""
+
+    @pytest.mark.parametrize(
+        "texts", [TERMS, PRIVACY, COOKIES], ids=["terms", "privacy", "cookies"]
+    )
+    def test_both_languages_mark_the_same_known_blocks(self, texts):
+        blocks = {
+            language: re.findall(r'<div id="([a-z-]+)">', text)
+            for language, text in texts.items()
+        }
+        sections = {
+            language: re.findall(r'<section id="([a-z0-9-]+)">', text)
+            for language, text in texts.items()
+        }
+
+        assert blocks["el"] == blocks["en"]
+        assert set(blocks["el"]) <= set(GENERATED_BLOCKS)
+        assert sections["el"] == sections["en"]
+
+    def test_which_blocks_each_document_marks(self):
+        def blocks(text: str) -> list[str]:
+            return re.findall(r'<div id="([a-z-]+)">', text)
+
+        assert blocks(TERMS["el"]) == ["store-identity"]
+        assert blocks(PRIVACY["el"]) == [
+            "store-identity",
+            "data-protection-officer",
+            "data-recipients",
+        ]
+        assert blocks(COOKIES["el"]) == ["cookie-services"]
+
+    @pytest.mark.parametrize(
+        "phrase",
+        [
+            # Consent and acceptance by browsing (C-673/17; ν. 2251/1994).
+            "Χρησιμοποιώντας την ιστοσελίδα μας συμφωνείς",
+            "αποτελεί τεκμήριο ότι ο επισκέπτης",
+            # A unilateral change without notice.
+            "χωρίς προειδοποίηση",
+            # Statistics-only and anonymous claims.
+            "αποκλειστικά στατιστικούς σκοπούς",
+            "συλλέγοντας και αναφέροντας ανώνυμα",
+            # Consent given to the third party (C-40/17).
+            "απευθείας στον κάτοχο του εν λόγω cookie",
+            # Data the platform does not collect, and the typo.
+            "ημερομηνία γέννησης",
+            "FAX",
+            "μπομπορείς",
+        ],
+    )
+    def test_the_review_findings_are_gone(self, phrase):
+        for texts in (TERMS, PRIVACY, COOKIES):
+            assert phrase not in texts["el"]
+
+
 def test_the_module_reads_the_bound_store(store, monkeypatch):
     """The page is expanded for the store serving the request."""
     seen = []
@@ -362,6 +424,50 @@ def test_an_order_records_the_policy_the_shopper_was_served(store):
     assert "<td>Stripe</td>" not in read_first
     assert "<td>Stripe</td>" in read_second
     assert (recorded(first), recorded(second)) == (read_first, read_second)
+
+
+@override_settings(EMAIL_TRANSPORT="smtp")
+def test_the_version_served_follows_the_store_and_is_the_one_checkout_compares(
+    store,
+):
+    """The hash a legal page is served with is the version checkout
+    records, generated blocks included: a store change that rewrites one
+    moves the hash with the text, and an order that sends the hash shown
+    before is refused, naming that text alone (#1140)."""
+    publish_checkout_legal_documents()
+    ContentPageTranslation.objects.filter(
+        master__slug="privacy", language_code="en"
+    ).update(body='<div id="data-recipients"><p>note</p></div>')
+
+    def shown() -> dict[str, str]:
+        return {
+            slug: APIClient()
+            .get(f"/api/v1/content-page/{slug}")
+            .json()["contentHashes"]["en"]
+            for slug in ("terms", "privacy")
+        }
+
+    def in_force() -> dict[str, str]:
+        documents = OrderLegalAcceptanceService.documents_in_force("en")
+        return {
+            document.page.slug: document.content_hash for document in documents
+        }
+
+    first = shown()
+    assert first == in_force()
+    PayWayFactory.create_online_payment(provider_code="stripe")
+    second = shown()
+
+    assert second == in_force()
+    assert second["terms"] == first["terms"]
+    assert second["privacy"] != first["privacy"]
+    request = APIRequestFactory().post("/api/v1/order")
+    with (
+        translation.override("en"),
+        pytest.raises(LegalDocumentChangedError) as refused,
+    ):
+        OrderLegalAcceptanceService.accept(request, shown=first)
+    assert refused.value.documents == ("privacy",)
 
 
 @override_settings(EMAIL_TRANSPORT="smtp")

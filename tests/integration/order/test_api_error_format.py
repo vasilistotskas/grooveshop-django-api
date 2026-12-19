@@ -74,8 +74,11 @@ def test_unknown_uuid_is_a_404_for_a_guest():
 
 
 def test_validation_errors_are_per_field_lists_under_camel_case_keys(
-    customer_client,
+    customer_client, checkout_legal_documents
 ):
+    """The store has its legal texts, as every store that takes orders
+    does: without them order creation refuses first, 409
+    ``legal_document_unavailable``."""
     response = customer_client.post("/api/v1/order", {}, format="json")
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST

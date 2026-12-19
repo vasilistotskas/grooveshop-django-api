@@ -283,7 +283,11 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
 
     if shipment.parcel_state == BoxNowParcelState.CANCELED:
         # Canceled instead of created: the order was canceled (its cancel
-        # finished here), or the shipment was while BoxNow answered.
+        # finished here), or the shipment was: while BoxNow answered, or
+        # before this dispatch ran (a delayed task, a retry; the creation
+        # asked BoxNow for nothing). A no-op, with no retry and no alert:
+        # staff canceled it, and the reissue resets it to PENDING_CREATION
+        # before it dispatches.
         order_canceled = Order.objects.filter(
             pk=order_id, status=OrderStatus.CANCELED
         ).exists()

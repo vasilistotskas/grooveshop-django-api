@@ -8,8 +8,9 @@ seller is. A sentence typed once goes stale the day a store switches
 TikTok on, so those parts are a marker in the text,
 ``<div id="cookie-services">`` and its siblings in ``GENERATED_BLOCKS``,
 which :func:`expand_generated_blocks` replaces with the store's current
-facts when the page is read (``ContentPageDetailSerializer``) and when an
-order records the text it was placed under
+facts in the one reading of a page's text (``page_config.models.served_text``)
+that serves the page (``ContentPageDetailSerializer``) and that an order
+records the text it was placed under by
 (``LegalDocumentVersion.objects.in_force``). The marker's own content is
 a note for the merchant, shown in the admin's editor and never served.
 
@@ -41,6 +42,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
 from core.store_settings import store_settings
+from core.utils.sanitize import has_visible_content
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from shipping.carriers.flat_rate import FlatRateCarrier
@@ -542,6 +544,33 @@ def marker(block: str, note: str) -> str:
     if block not in GENERATED_BLOCKS:
         raise KeyError(block)
     return f'<div id="{block}"><p>{note}</p></div>'
+
+
+def served_body(body: str | None, *, language: str) -> str:
+    """*body* as a shopper reads it in *language*: its markers filled in
+    with the bound store's facts of now, empty for no body. The only body
+    a page serves, whether or not it shows anything, so a marker's note
+    never reaches a shopper.
+    """
+    if not body:
+        return ""
+    return expand_generated_blocks(body, language=language)
+
+
+def is_text(served: str) -> bool:
+    """Whether a served body (``served_body``) is a text: it shows
+    something (``has_visible_content``; an editor saves an emptied body
+    as ``<p>&nbsp;</p>``, and a marker whose block renders nothing leaves
+    nothing). A language whose body is not has no text: the storefront
+    shows another language's there, and checkout refuses an order in it.
+
+    The one judgement of whether a page has a text in a language: the
+    languages a page is written in, the texts served and accepted
+    (``page_config.models.LegalText``), the write guard
+    (``legal_guard.body_error``) and the languages a store may serve
+    (``content_pages.legal_translation_coverage``) all read it.
+    """
+    return has_visible_content(served)
 
 
 def expand_generated_blocks(body: str, *, language: str) -> str:

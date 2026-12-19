@@ -19,6 +19,9 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from django.apps import apps
+
+from core.cache.invalidation import surfaces_invalidated_by
 from core.cache.registry import get_surface, iter_surfaces
 from core.cache.surfaces import (
     _escaped_pathname,
@@ -385,3 +388,165 @@ class TestPrefixedLocalePages:
         assert self._matches(
             "blog", "cache:nitro:routes:_:enblogpost42mnh.a:host.b.json"
         )
+
+
+def _purge_endpoint_matches(pattern: str, key: str) -> bool:
+    """Does the purge endpoint (``purge.post.ts``) claim ``key``?
+
+    ``patternToMatcher`` strips the ``cache:`` mount, takes what precedes
+    the first ``*`` as the prefix and, for a star anywhere but the end,
+    keeps a regex post-filter. The endpoint lists the keys under
+    unstorage's ``normalizeBaseKey(prefix)``, which ends the prefix with
+    ``:``, so a trailing star only matches on a whole segment boundary.
+    ``key`` is relative to the ``cache`` mount, as ``getKeys()`` returns it.
+    """
+    stripped = pattern.removeprefix("cache:")
+    star = stripped.find("*")
+    if star == -1:
+        return key.startswith(stripped.strip(":") + ":")
+    base = stripped[:star].strip(":")
+    if base and not key.startswith(base + ":"):
+        return False
+    if star == len(stripped) - 1:
+        return True
+    return bool(_endpoint_regex(stripped).match(key))
+
+
+class TestLoyaltySurface:
+    """The storefront's one cached loyalty read, by the kind it caches it as.
+
+    ``loyalty-tiers`` is a ``defineCachedRoute`` (stored under
+    ``nitro:handlers:``) and the one public loyalty endpoint
+    (``LoyaltyViewSet.get_permissions``); a signed-in shopper's summary is
+    never cached, so there is nothing else to purge.
+    """
+
+    def _purges(self, key: str) -> bool:
+        return any(
+            _purge_endpoint_matches(pattern, key)
+            for pattern in get_surface("loyalty").nuxt_patterns
+        )
+
+    def test_purges_exactly_the_tier_ladder_and_every_page(self):
+        assert get_surface("loyalty").nuxt_patterns == (
+            "cache:nitro:handlers:loyalty-tiers*",
+            "cache:nitro:routes:_:*",
+        )
+
+    def test_purges_any_page_a_loyalty_section_can_sit_on(self):
+        """The ``loyalty_hero`` section is placed by the page builder on
+        any page, so the home page and a merchant's own page go with the
+        programme page."""
+        for key in (
+            "nitro:routes:_:index.a1:host.b2:xdeviceclass.c3.json",
+            "nitro:routes:_:loyaltyprogram.a1:host.b2:xdeviceclass.c3.json",
+            "nitro:routes:_:mycustomlandingpa.a1:host.b2:xdeviceclass.c3.json",
+        ):
+            assert self._purges(key), key
+
+    def test_purges_the_tier_ladder_in_the_shape_nitro_stores_it(self):
+        # A handler key is ``tenantCacheKey`` (host, locale, key, epoch and a
+        # hash) through ``escapeKey``: every non-word character removed
+        # but ``_`` (``server/utils/cacheKey.ts``).
+        key = "nitro:handlers:loyalty-tiers:shopexamplegr__el__loyaltytiers__e3_1abc2def.json"
+
+        assert self._purges(key)
+
+
+class TestNoPurgeNamesThatMatchNothing:
+    """Handler names the storefront no longer declares.
+
+    Each was a cached handler in the storefront's ``server/`` and was
+    deleted there (``git log -S<name> -- server/``); a purge of it
+    reports success and clears nothing.
+    """
+
+    REMOVED = {
+        # Product image list and detail proxies: deleted in the 2026-08
+        # dead-code sweep; ``ProductImagesViewSet`` (plural,
+        # ``/products/[id]/images``) is the one that remains.
+        "ProductImageViewSet",
+        "ProductImageDetail",
+        # Product tag list: deleted in the same sweep.
+        "ProductTagsViewSet",
+        # The programme's figures are read from the one public settings
+        # payload (``settingsPublic``).
+        "loyalty-settings",
+        # The ACS station list proxy was deleted in the 2026-08 sweep and
+        # the nearest-station proxy with the pickup-point search.
+        "shipping.acs.stations",
+        "shipping.acs.nearest",
+        # The anonymous loyalty summary: ``/loyalty/summary`` answers 401 to
+        # an anonymous caller (``IsAuthenticated``), a cached function
+        # rethrows that without storing it, so no entry ever existed.
+        "LoyaltySummaryAnon",
+    }
+
+    def test_no_surface_purges_a_removed_name(self):
+        purged = {
+            (surface.code, name)
+            for surface in iter_surfaces()
+            for pattern in surface.nuxt_patterns
+            for name in self.REMOVED
+            if pattern
+            in (
+                *nuxt_handlers(name),
+                *nuxt_functions(name),
+                *nuxt_handlers_matching(name),
+            )
+        }
+
+        assert purged == set()
+
+
+class TestProductsSurfaceBrandAndVariantReads:
+    """Two cached storefront handlers hold data the ``products`` surface is
+    already marked stale by, and no surface purged them: the brand list
+    (``server/api/products/brands/all.get.ts``) and a product's variants
+    (``server/api/products/[id]/variants.get.ts``), each a
+    ``defineCachedRoute``, so stored under ``nitro:handlers:``."""
+
+    def test_purges_the_brand_list_and_the_variants_as_handlers(self):
+        patterns = get_surface("products").nuxt_patterns
+
+        assert {
+            pattern
+            for pattern in patterns
+            if "ProductBrandAll" in pattern
+            or "ProductVariantsViewSet" in pattern
+        } == {
+            "cache:nitro:handlers:ProductBrandAll*",
+            "cache:nitro:handlers:ProductVariantsViewSet*",
+        }
+
+    def test_the_patterns_match_the_keys_nitro_stores(self):
+        # ``tenantCacheKey`` of the handlers' ``getKey`` (``product-brands-all``
+        # and ``product-variants:<id>``) through ``escapeKey``.
+        patterns = get_surface("products").nuxt_patterns
+        for key in (
+            "nitro:handlers:ProductBrandAll:shopexamplegr__el__productbrandsall__e3_1abc2def.json",
+            "nitro:handlers:ProductVariantsViewSet:shopexamplegr__el__productvariants42__e3_1abc2def.json",
+        ):
+            assert any(
+                _purge_endpoint_matches(pattern, key) for pattern in patterns
+            ), key
+
+    def test_a_brand_or_variant_edit_purges_what_the_storefront_caches_of_it(
+        self,
+    ):
+        """The surface a model marks stale is the one that purges the
+        handler reading it."""
+        for label, handler in (
+            ("product.Brand", "ProductBrandAll"),
+            ("product.ProductVariantGroup", "ProductVariantsViewSet"),
+            (
+                "product.ProductVariantGroupTranslation",
+                "ProductVariantsViewSet",
+            ),
+        ):
+            codes = surfaces_invalidated_by(apps.get_model(label))
+            assert codes == ["products"], label
+            assert (
+                f"cache:nitro:handlers:{handler}*"
+                in get_surface(codes[0]).nuxt_patterns
+            ), label

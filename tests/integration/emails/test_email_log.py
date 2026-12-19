@@ -257,14 +257,20 @@ class TestPrivacy:
                 assert "customer@" not in str(value), column
 
 
-def _quotes_the_address(record: logging.LogRecord) -> bool:
+def _spellings(address: str) -> tuple[str, str]:
+    """*address* as written and as ``repr`` writes it (``Invalid address
+    '...'``: a control character shows as ``\\x01``)."""
+    return address, repr(address)[1:-1]
+
+
+def _quotes_the_address(record: logging.LogRecord, address: str) -> bool:
     """Whether any part of *record*, its extras and traceback included,
-    holds the address."""
+    holds *address*."""
     text = " ".join(
         [record.getMessage(), logging.Formatter().format(record)]
         + [str(value) for value in vars(record).values()]
     )
-    return ADDRESS in text
+    return any(spelling in text for spelling in _spellings(address))
 
 
 class TestFailureLogs:
@@ -279,7 +285,9 @@ class TestFailureLogs:
         assert [
             r.getMessage() for r in caplog.records if r.name == "emails.send"
         ] == [f"Email probe.notice failed: {error}"]
-        assert [r.name for r in caplog.records if _quotes_the_address(r)] == []
+        assert [
+            r.name for r in caplog.records if _quotes_the_address(r, ADDRESS)
+        ] == []
         [row] = EmailLog.objects.all()
         assert (row.status, row.error) == (Status.FAILED, error)
 
@@ -324,6 +332,8 @@ class TestFailureLogs:
         settings.EMAIL_TRANSPORT = "resend"
         settings.RESEND_API_KEY = "re_platform_key"
 
+        # A real connection error never carries the body (it names the host
+        # and URL); the message here is worst-case input for the scan.
         with mock.patch(
             "emails.resend.requests.post",
             side_effect=requests.ConnectionError(
@@ -447,7 +457,46 @@ class TestSmtpFailuresHoldNoAddress:
         assert ADDRESS not in stored
         failed = [r for r in caplog.records if r.name == "core.monitored_task"]
         assert [r.levelname for r in failed] == ["ERROR"]
-        assert [r.name for r in caplog.records if _quotes_the_address(r)] == []
+        assert [
+            r.name for r in caplog.records if _quotes_the_address(r, ADDRESS)
+        ] == []
+
+    def test_an_address_the_smtp_backend_cannot_encode_is_not_quoted(
+        self, tenant, catalogue, caplog, settings
+    ):
+        """``"a\\x01b"@example.com`` passes ``validate_email`` and makes the
+        real ``EmailBackend.prep_address`` raise a ``ValueError`` that quotes
+        it. It reaches the task's failure log and stored row without an
+        address, and as a failure no retry repeats."""
+        unencodable = '"a\x01b"@example.com'
+        catalogue(probe(recipients=lambda obj: [Recipient(unencodable, "el")]))
+        # Django's test runner swaps every mailer for locmem; the SMTP
+        # backend is what raises for an address it cannot encode.
+        settings.MAILERS = {
+            "default": {
+                "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+                "OPTIONS": {"host": "relay.invalid", "port": 25},
+            }
+        }
+
+        with (
+            mock.patch("django.core.mail.backends.smtp.smtplib.SMTP"),
+            caplog.at_level(logging.DEBUG),
+        ):
+            trace_attempt(tenant, email_tasks.send_monitored, (), retries=0)
+
+        row = TaskResult.objects.get(task_id="attempt-id")
+        assert row.status == "FAILURE"
+        assert "ValueError" in row.traceback
+        stored = " ".join(str(value) for value in vars(row).values())
+        assert [s for s in _spellings(unencodable) if s in stored] == []
+        failed = [r for r in caplog.records if r.name == "core.monitored_task"]
+        assert [r.levelname for r in failed] == ["ERROR"]
+        assert [
+            r.name
+            for r in caplog.records
+            if _quotes_the_address(r, unencodable)
+        ] == []
 
 
 class TestHelpers:

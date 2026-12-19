@@ -1,9 +1,10 @@
 """A store's legal pages stay servable.
 
 The storefront 404s a legal page (``LEGAL_DOCUMENT_SLUGS``) that is not
-published or has no body in the page's language, and checkout refuses
-every order, and every card payment, while the terms of use or the
-privacy policy cannot be shown (``OrderLegalAcceptanceService``). So
+published, shows another language's text where the page's language has
+none, and checkout refuses every order, and every card payment, in a
+language whose terms of use or privacy policy has no text
+(``OrderLegalAcceptanceService``). So
 one edit in the admin or the staff API could silently stop a store's
 sales. These rules refuse that edit instead, as ``Tenant`` refuses to
 serve a language its legal pages lack.
@@ -24,6 +25,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
+from page_config.legal_disclosures import is_text, served_body
 from page_config.legal_documents import LEGAL_DOCUMENT_SLUGS
 from tenant.membership import bound_tenant
 
@@ -43,17 +45,18 @@ UNPUBLISHED = _(
 )
 SCHEDULED = _(
     "A legal page must be published now, not scheduled for later: the "
-    "storefront hides it until then, and checkout refuses every order "
-    "meanwhile."
+    "storefront hides it until then and, if it is the terms of use or "
+    "the privacy policy, checkout refuses every order meanwhile."
 )
 RENAMED = _(
     "A legal page keeps its slug: the storefront serves it at a fixed "
     "address, and checkout records it by that slug."
 )
 EMPTY = _(
-    "A legal page needs a body in every language the store serves: the "
-    "storefront shows nothing in that language, and checkout refuses "
-    "every order there."
+    "A legal page needs a text in every language the store serves: the "
+    "storefront shows that language's visitors another language's text "
+    "and, if it is the terms of use or the privacy policy, checkout "
+    "refuses every order there."
 )
 NOT_DELETABLE = _(
     "A legal page cannot be deleted: the storefront serves it, and "
@@ -99,7 +102,7 @@ def body_error(
     if (
         is_legal_page(slug)
         and language_code in served_locales()
-        and not (body or "").strip()
+        and not is_text(served_body(body, language=language_code))
     ):
         return LegalPageError("legal_page_empty", EMPTY)
     return None

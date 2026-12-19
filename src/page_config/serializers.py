@@ -10,9 +10,8 @@ from rest_framework import serializers
 
 from core.api.schema import generate_schema_multi_lang
 from core.api.serializers import RequiredDefaultTranslationMixin
-from core.utils.sanitize import has_visible_content
 from core.utils.serializers import TranslatedFieldExtended
-from page_config.legal_disclosures import expand_generated_blocks
+from page_config.legal_documents import CHECKOUT_CONSENT_SLUGS
 from page_config.legal_guard import (
     body_error,
     is_legal_page,
@@ -78,15 +77,18 @@ class ContentPageSerializer(
         )
 
     def get_translated_locales(self, obj: ContentPage) -> list[str]:
-        """The languages the page is written in: its body shows something.
+        """The languages the page is written in: its body, as served,
+        shows something (``LegalText.is_text``).
 
         A translation row is no evidence of a document (an emptied body
-        is still a row), so this is what hreflang and the sitemap read.
+        is still a row, and a generated block's marker holds the
+        merchant's note while its block may render nothing), so this is
+        what hreflang and the sitemap read.
         """
         return sorted(
-            translation.language_code
-            for translation in obj.translations.all()
-            if has_visible_content(translation.body)
+            language
+            for language, text in obj.served_texts.items()
+            if text.is_text
         )
 
 
@@ -95,18 +97,41 @@ class ContentPageDetailSerializer(ContentPageSerializer):
     copy included.
 
     A legal page's body is served with its generated blocks filled in
-    with the store's facts of now (``page_config.legal_disclosures``).
+    with the store's facts of now (``page_config.legal_disclosures``),
+    and a checkout legal page with the version of each language's text,
+    which the order placed after reading it sends back
+    (``ShownLegalDocumentsSerializer``).
     """
 
     translations = ContentPageTranslatedFieldsField(shared_model=ContentPage)
+    content_hashes = serializers.SerializerMethodField(
+        help_text=_(
+            "Only for a page an order records the acceptance of (the terms "
+            "of use and the privacy policy), else null: the version of the "
+            "text served in each language, keyed by language code, a "
+            "language with no text left out. Send the one of the order's "
+            "language as legalDocuments[].contentHash when placing an "
+            "order after showing this text."
+        )
+    )
+
+    class Meta(ContentPageSerializer.Meta):
+        fields = (*ContentPageSerializer.Meta.fields, "content_hashes")
+
+    def get_content_hashes(self, obj: ContentPage) -> dict[str, str] | None:
+        if obj.slug not in CHECKOUT_CONSENT_SLUGS:
+            return None
+        return {
+            language: text.content_hash
+            for language, text in obj.served_texts.items()
+            if text.is_text
+        }
 
     def to_representation(self, instance: ContentPage) -> dict[str, Any]:
         data = super().to_representation(instance)
         for language, fields in data["translations"].items():
             if fields.get("body"):
-                fields["body"] = expand_generated_blocks(
-                    fields["body"], language=language
-                )
+                fields["body"] = instance.served_texts[language].body
         return data
 
 

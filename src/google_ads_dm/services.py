@@ -57,7 +57,7 @@ _PERSONAL_EVENT_KEYS = ("adIdentifiers", "userData")
 
 def is_google_ads_dm_enabled() -> bool:
     """The store sends its paid orders to Google Ads: the switch is on, the
-    platform has its service account key, and the store has its customer ID
+    platform has its credential configuration, and the store has its customer ID
     and its purchase conversion action ID.
 
     The store's ids are tenant-only with no platform fallback: an
@@ -68,7 +68,7 @@ def is_google_ads_dm_enabled() -> bool:
     """
     if not store_settings.store_setting(ENABLED_SETTING):
         return False
-    if not settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON:
+    if not settings.GOOGLE_DATA_MANAGER_CREDENTIALS_FILE:
         return False
     if not (
         tenant_google_ads_customer_id()

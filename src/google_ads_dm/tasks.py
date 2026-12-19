@@ -10,8 +10,8 @@ sweep's copy of a publish (``docs/deferred-dispatch.md``) sends nothing.
 Google deduplicates on ``transactionId`` within the conversion action, which
 covers the one case a lock cannot: a send whose answer was lost.
 
-Retry: when no HTTP answer came back, google-auth marks a token refusal
-retryable, or Google answered with a status its error guide says to retry
+Retry: when no HTTP answer came back, a token call was answered 408, 429 or
+any 5xx, or Google answered with a status its error guide says to retry
 (``GoogleAdsDmTransientError``, raised by ``google_ads_dm.client``). The Data Manager API fails a whole request that
 does not validate, so any other answer ends the task: 2xx is ``SENT`` and
 any other is ``FAILED``. The recording rules are ``core.order_event_log``'s.

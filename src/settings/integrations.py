@@ -382,15 +382,17 @@ GA4_MP_TIMEOUT_SECONDS = float(getenv("GA4_MP_TIMEOUT_SECONDS", "10"))
 GA4_MP_MAX_EVENT_AGE_HOURS = int(getenv("GA4_MP_MAX_EVENT_AGE_HOURS", "72"))
 
 # ---------- Google Ads Data Manager API (server-side purchases) ----------
-# The platform's one Google Cloud service account, as the JSON key file's
-# text. Each store adds the account's email as a user of its own Google Ads
-# account (``docs/google-ads-data-manager.md``). Empty (the default) turns
-# the feature off for every store. A platform credential, not a store's: the
-# stores' own ids are on ``Tenant``. Never logged.
-GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = getenv(
-    "GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON", ""
+# The path of the platform's credential configuration (Google's
+# ``external_account`` format, not a secret): Workload Identity Federation
+# from the cluster to the platform's one Google Cloud service account, which
+# has no key. Each store adds the account's email as a user of its own
+# Google Ads account (``docs/google-ads-data-manager.md``). Empty (the
+# default) turns the feature off for every store. A platform setting, not a
+# store's: the stores' own ids are on ``Tenant``.
+GOOGLE_DATA_MANAGER_CREDENTIALS_FILE = getenv(
+    "GOOGLE_DATA_MANAGER_CREDENTIALS_FILE", ""
 )
-# The OAuth scope the key is authorised for. Fixed by Google
+# The OAuth scope the access token is requested for. Fixed by Google
 # (https://developers.google.com/data-manager/api/devguides/events/google-ads/online/send-events).
 GOOGLE_DATA_MANAGER_SCOPE = "https://www.googleapis.com/auth/datamanager"
 GOOGLE_DATA_MANAGER_INGEST_ENDPOINT = getenv(

@@ -4,20 +4,24 @@ account to add as a user in Google Ads, and only while the platform has one
 
 from __future__ import annotations
 
-import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 
+from google_ads_dm import client as google_ads_dm_client
+from tests.utils.google_ads import (
+    SERVICE_ACCOUNT_EMAIL,
+    SUBJECT_TOKEN,
+    write_credential_configuration,
+)
 from tests.utils.staff import store_tenant
 from user.factories import UserAccountFactory
 
-EMAIL = "data-manager@project.iam.gserviceaccount.com"
 #: The admin renders in the store language, Greek by default.
 LABEL = "Προσθέστε αυτό το email ως χρήστη στο Google Ads"
-PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----not-a-real-key"
-KEY_JSON = json.dumps({"client_email": EMAIL, "private_key": PRIVATE_KEY})
 
 
 @override_settings(ROOT_URLCONF="tenant.urls_public")
@@ -26,6 +30,15 @@ class TestTheTenantPageShowsTheServiceAccount(TestCase):
     def setUpTestData(cls):
         cls.user = UserAccountFactory(is_staff=True, is_superuser=True)
         cls.store = store_tenant("gads_account_page")
+
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.configuration = write_credential_configuration(
+            Path(directory.name)
+        )
+        google_ads_dm_client._credentials.cache_clear()
+        self.addCleanup(google_ads_dm_client._credentials.cache_clear)
 
     def _page(self) -> str:
         client = Client()
@@ -38,16 +51,18 @@ class TestTheTenantPageShowsTheServiceAccount(TestCase):
         assert response.status_code == status.HTTP_200_OK
         return response.content.decode()
 
-    def test_the_email_is_on_the_page_and_the_key_is_not(self):
-        with self.settings(GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON=KEY_JSON):
+    def test_the_email_is_on_the_page_and_the_token_is_not(self):
+        with self.settings(
+            GOOGLE_DATA_MANAGER_CREDENTIALS_FILE=self.configuration
+        ):
             html = self._page()
 
-        assert EMAIL in html
+        assert SERVICE_ACCOUNT_EMAIL in html
         assert LABEL in html
-        assert PRIVATE_KEY not in html
+        assert SUBJECT_TOKEN not in html
 
-    def test_without_a_key_the_row_is_absent(self):
-        with self.settings(GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON=""):
+    def test_without_a_configuration_the_row_is_absent(self):
+        with self.settings(GOOGLE_DATA_MANAGER_CREDENTIALS_FILE=""):
             html = self._page()
 
         assert LABEL not in html

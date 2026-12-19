@@ -39,6 +39,7 @@ from tests.utils.store_inboxes import (
     provider_event,
     send_staff_alert,
     suppressed_row,
+    unknown_hold,
 )
 
 pytestmark = pytest.mark.django_db
@@ -482,3 +483,36 @@ def test_suppress_widening_to_all_reports_and_a_repeat_does_not(tenant, owner):
         log, reason=reason.PROVIDER, scope=scope.ALL, **hold_now()
     )
     assert len(notices()) == 1
+
+
+@pytest.mark.parametrize(
+    ("held", "told"),
+    [
+        (
+            suppression.Scope.MARKETING,
+            ([[PLATFORM_OPERATOR]], [[OWNER_ACCOUNT]]),
+        ),
+        (suppression.Scope.ALL, ([], [])),
+    ],
+    ids=["marketing-widened", "every-email-renewed"],
+)
+def test_a_hold_of_unknown_team_widened_to_all_reports(
+    tenant, owner, held, told
+):
+    """A hold written before holds had teams, for marketing, taken by a hard
+    bounce: the inbox's alerts stop now, so the operators and the owner are
+    told, as for a new hold. One already for every email blocked them
+    before: taking it is no news."""
+    unknown_hold(held)
+
+    suppression.suppress(
+        alert_log(),
+        reason=suppression.Reason.HARD_BOUNCE,
+        scope=suppression.Scope.ALL,
+        **hold_now(),
+    )
+
+    assert (
+        [m.to for m in platform_notices()],
+        [m.to for m in notices()],
+    ) == told

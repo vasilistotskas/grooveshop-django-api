@@ -297,7 +297,11 @@ scope covers the row's (one for every email, or a marketing one for a
 marketing row) makes the row that team's hold of the event's scope, with its
 time, reason and source log, instead of writing a second row
 (`suppression.hold`), so that team's removal lifts it; a marketing event
-leaves a row for every email as it is and writes its own.
+leaves a row for every email as it is and writes its own. A marketing row
+an event for every email takes stops the address's alerts there and then,
+so it is reported as a new hold (`inboxes.report_new_hold`, after the
+event's time, reason and source log are saved); a row already for every
+email blocked them before, and taking it reports nothing.
 When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own
 team's in that store), and a suppression event of that team older than it,

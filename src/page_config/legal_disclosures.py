@@ -480,10 +480,12 @@ GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "data-recipients": _data_recipients,
 }
 
-#: A marker: the ``<div>`` with one of the ids above and whatever note it
-#: holds for the merchant (paragraphs, never another ``<div>``).
+#: A marker: the ``<div>`` with one of the ids above, wherever the id
+#: stands among its attributes (an editor may add others before it), and
+#: whatever note it holds for the merchant (paragraphs, never another
+#: ``<div>``).
 _MARKER = re.compile(
-    r'<div id="(?P<block>{ids})"[^>]*>.*?</div>'.format(
+    r'<div\b[^>]*?\sid="(?P<block>{ids})"[^>]*>.*?</div>'.format(
         ids="|".join(map(re.escape, GENERATED_BLOCKS))
     ),
     re.DOTALL,

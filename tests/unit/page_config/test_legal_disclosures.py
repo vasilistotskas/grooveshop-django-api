@@ -201,6 +201,18 @@ class TestExpandGeneratedBlocks:
             "third parties at the moment.</p>\n"
         )
 
+    def test_a_marker_whose_id_follows_other_attributes(self, store):
+        body = (
+            '<div class="note" id="cookie-services"><p>note</p></div>'
+            '<div data-id="store-identity"><p>kept</p></div>'
+        )
+
+        assert expand_generated_blocks(body, language="en") == (
+            "<p>The store does not use cookies or similar technologies of "
+            "third parties at the moment.</p>\n"
+            '<div data-id="store-identity"><p>kept</p></div>'
+        )
+
     def test_blank_facts_state_nothing(self, store):
         body = (
             '<div id="store-identity"><p>note</p></div>'

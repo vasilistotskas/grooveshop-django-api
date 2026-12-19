@@ -111,11 +111,13 @@ default 3000). Without it the only bound was the session's 30 s
   statement due to lock timeout`, and the migration rolls back. The PreSync
   Job runs the hook again after a pause (its `backoffLimit`), and the next
   attempt resumes after the last migration that committed. The preflight runs
-  again too, and takes what the failed attempt committed for the release that
-  serves: a later migration that constrains a table or a column of the same
-  deploy is then refused, although nothing that serves writes to it. Nothing
-  breaks meanwhile; ship the commit again with `accepted_downtime` on that
-  migration, saying so. When every
+  again too. In a schema with a record of the release that serves, it judges
+  the whole deploy from that release, as on the first attempt: what that
+  attempt committed is not the serving release's. In a schema without one
+  (before the first PostSync hook, or a store created since the last), it
+  judges from what the schema has applied, so it can refuse a migration that
+  builds on what the failed attempt committed; the way on is under "What it
+  judges against" below. When every
   attempt fails the sync stops, the old pods keep serving, and Argo CD does
   not retry the same commit: find what holds the lock (`pg_blocking_pids`,
   a long report or a dump) and sync again.
@@ -208,18 +210,85 @@ constraint forbids", which no tool can check, so check it in review.
 
 `manage.py migration_preflight` (`src/core/db/migration_safety.py`) checks
 every schema `migrate_schemas` would touch — `public` and every tenant
-row — against the migrations already applied to it. `makemigrations
---check` keeps each release's models equal to its migration state, so
-that applied state IS the serving release's model state. A pending
-operation blocks when its database effect removes, renames or tightens a
-(table, column) that exists there, or adds a constraint to such a table. It
-runs:
+row — against the migrations of the release that serves it (below).
+`makemigrations --check` keeps each release's models equal to its migration
+state, so the state of those migrations IS the serving release's model
+state. A pending operation blocks when its database effect removes, renames
+or tightens a (table, column) that exists there, or adds a constraint to such
+a table. It runs:
 
 - **in CI** (the `Migration Check` job): the database is migrated at the
   base commit, then the head's preflight judges the pending migrations,
   then the head migrates on top;
 - **as step 0 of the PreSync hook**, before `migrate_schemas`. A failure
   stops the sync before any DDL runs, and the old pods keep serving.
+
+**What it judges against.** A deploy migrates before its pods roll, so what a
+schema has applied is the serving release's only while no deploy is half done.
+An attempt that stopped after committing some migrations (a lock timeout) or a
+hook that failed after `migrate_schemas` (`check_store_settings`,
+`collectstatic`) leaves migrations applied that no pod has: the release before
+still serves. A hook that passed starts a rolling update, which can stall with
+new pods serving beside old ones, or finish while another resource keeps the
+sync from becoming healthy; a rollback of the image leaves the newer release's
+migrations applied while the older one serves. So each schema keeps two
+records, in tables of its own kept out of the migration state like
+`django_migrations` (`src/core/db/serving_migrations.py`):
+
+- **the record** (`serving_migrations`): `manage.py record_serving_migrations`
+  runs as the Argo CD PostSync hook, which runs only once every resource of
+  the sync is healthy, and writes what its own migration files name of what
+  the schema has applied (the rows of `django_migrations`, a squash's
+  originals included). It also clears the markers below: the release that
+  serves is confirmed, and no older pod is left.
+- **the markers** (`serving_migrations_unconfirmed`): `manage.py
+  mark_migrations_may_serve` runs as the PreSync hook's last step, after
+  every migration step finished, and adds a marker with the same content for
+  its own files. From then on its pods may serve, beside the old ones or
+  alone, until a PostSync hook confirms a release. A hook that stopped part
+  way writes none.
+
+Both writers hold one advisory lock and write every schema in one
+transaction, each schema in a savepoint, and a schema whose store was
+deleted meanwhile, before or during its write, is skipped. The preflight
+holds the writers' lock shared for the whole read, at session level and
+outside any transaction, so no write commits meanwhile (the first record of
+a schema, its tables included, is seen whole or not at all).
+It judges the whole plan once from the record (the schema's rows, less every
+migration it has a file for that the record lacks, with Django's squash
+rules run on the rest, so a squash of migrations the record names counts as
+applied) and once from each pending marker, and blocks on every finding of any of them.
+So in a schema with a record, a retry after a half-done attempt is judged
+from the release that serves, as the first attempt was: before, it took the first attempt's column for one
+the serving release writes and refused the unique constraint built on it in
+the next migration (`notification` 0021 and 0022, `order` 0107 and 0108). A
+release whose hook passed counts as serving until confirmed or replaced: a
+plain drop, a NOT NULL or a constraint on a column it added is refused, and
+so is a contract naming an expand that only a failed deploy applied. A schema
+without a record (none written yet, a store provisioned since) is judged
+against what it has applied, as before the record existed, and so is a retry
+there: a migration that builds on what the failed attempt committed is
+refused (`notification` 0021 then 0022), although nothing that serves writes
+to it. The old pods keep serving meanwhile. If the release that serves has
+`record_serving_migrations` (a store provisioned since the last PostSync
+hook), run it in a pod of that release, as the PostSync runbook in
+`grooveshop-infrastructure/docs/deploying.md` does, then sync again: the
+retry is then judged from that release. If it has not (the first deploy with
+the hooks), read the refused migration: when it builds only on what the
+failed attempt committed, ship the commit again with `accepted_downtime` on
+it, saying so. The preflight itself writes nothing. Each
+schema's line counts what it has applied that the release of its record does
+not have, and the markers it was judged from as well: `public: 2 pending, 1
+applied that the serving release does not have; judged too from 1 release(s)
+that may serve, unconfirmed`.
+
+Until a PostSync hook records the release that serves, every later deploy is
+judged from its marker too: a contract naming an expand of the release that
+serves reads as pending in the same deploy. After the PostSync hook failed,
+or a sync that failed on another resource's health, run `manage.py
+record_serving_migrations` in a pod of the release that serves (once its
+rollout finished) before any further deploy; the runbook is in
+`grooveshop-infrastructure/docs/deploying.md`.
 
 Because it compares against the database rather than the git history,
 it also catches a deploy that skips a release: pinning production from
@@ -228,7 +297,7 @@ contract, and `contract_of` refuses that. Deploy N first.
 
 What it decides:
 
-- tables and columns the applied state does not have are always safe,
+- tables and columns the serving state does not have are always safe,
   so a fresh schema (`tenant_create`, CI, the test database) passes;
 - `SeparateDatabaseAndState` is judged by its `database_operations`;
 - operations the router keeps out of a schema are ignored there (a
@@ -246,8 +315,8 @@ What it decides:
   gets no such reading;
 - `RunSQL` that drops, renames or sets NOT NULL needs `contract_of` as well.
   Every migration a `contract_of` names must have been applied by an EARLIER
-  deploy. A table or column it drops or renames must also be out of the applied state:
-  an expand that dual-writes the old column keeps it in the state, so its
+  deploy. A table or column it drops or renames must also be out of the
+  serving state: an expand that dual-writes the old column keeps it in the state, so its
   contract is one release further away (`shipping` 0025, 0027);
 - `RunPython`, column type changes and SQL a `DO` block builds as a string
   (`EXECUTE '...'`) are not classified: review them.
@@ -331,7 +400,16 @@ clients read the new name, removes it together with the old columns (the
 After a contract migration runs, the image can roll back to N, not to
 N-1: N-1 still reads the dropped columns.
 
-The preflight takes the applied migrations for the release that serves. A
-rollback breaks that: after N+1 -> N, N+1's migrations stay applied while N's
-pods serve. Deploy N+1 again before N+2, or a contract N+2 carries passes the
-preflight while N still names its column.
+After N+1 -> N, N+1's migrations stay applied while N's pods serve. The
+rollback's PreSync hook marks N's files, and its PostSync hook records it, so
+the next deploy judges N+1's migrations again from N, and a contract N+2
+carries that names an expand of N+1 is refused until N+1 serves again. When
+the rollback's PostSync hook fails, the record still names N+1, but N's
+marker stays pending and refuses that contract the same way.
+
+A release older than the first one that ships `record_serving_migrations`
+and `mark_migrations_may_serve` (grooveshop-django-api #1150) writes neither:
+rolled back to it, the record and markers still describe the newer release,
+and the next deploy would be judged from that. After rolling back past it,
+deploy the current release again, so its hooks record what serves, before
+any deploy that carries a contract.

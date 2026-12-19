@@ -3,9 +3,23 @@
 Runs as step 0 of the Argo CD PreSync hook, before ``migrate_schemas``,
 and in CI after migrating a database to the base commit. Every schema
 ``migrate_schemas`` would touch is checked — ``public`` and every tenant
-row, active or not — against the migrations already applied to it, which
-are the serving release's models. Nothing is written. The rules are in
-``src/core/db/migration_safety.py`` and ``docs/migrations.md``.
+row, active or not — against the serving release's migrations, and nothing
+is written. The rules are in ``src/core/db/migration_safety.py`` and
+``docs/migrations.md``.
+
+A schema's serving release is judged from its record
+(``core.db.serving_migrations``): the rows of ``django_migrations``, less
+the migrations this image has a file for that the record lacks, with
+Django's squash rules run on the rest. The PostSync
+hook's ``record_serving_migrations`` writes it, so a retry after an attempt
+that stopped half way, and a deploy after one that failed before its
+rollout, are judged from the release that serves. A release whose PreSync
+hook finished may serve beside it, or instead of it, until a PostSync hook
+confirms one (a stalled rollout, an unhealthy sync, a rollback whose
+PostSync failed): ``mark_migrations_may_serve`` left a marker for each, and
+the deploy is judged from every marker as well, blocking on the findings of
+all of them. A schema without a record (none written yet, a store
+provisioned since) is judged against what it has applied.
 
 Exit status 1 names each blocking finding and the schemas it applies to;
 the sync stops and the old pods keep serving. A finding on a migration
@@ -15,38 +29,98 @@ that declares ``accepted_downtime`` is printed and does not block.
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import dataclass
 
 from django.core.checks import Tags
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS, connection, router
+from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.migrations.executor import MigrationExecutor
-from django_tenants.utils import get_public_schema_name, get_tenant_model
+from django.db.migrations.loader import MigrationLoader
+from django.db.migrations.recorder import MigrationRecorder
+from django_tenants.utils import get_public_schema_name
 
-from core.db.migration_safety import Finding, MigrationKey, classify
+from core.db.migration_safety import Finding, classify
+from core.db.serving_migrations import (
+    Keys,
+    migration_files,
+    read_serving,
+    reading_lock,
+    schema_names,
+    use_schema,
+)
 
 
-def check_schema(
-    schema_name: str,
-    cache: dict[
-        tuple[bool, frozenset[MigrationKey]], tuple[int, list[Finding]]
-    ],
-) -> tuple[int, list[Finding]]:
-    """Pending-migration count and findings for one schema.
+@dataclass(frozen=True)
+class Verdict:
+    pending: int
+    # What the loader counts as applied for these rows, squashes included.
+    serving: Keys
+    findings: list[Finding]
 
-    The search path is the schema alone, as django-tenants'
-    ``run_migrations`` does while it ensures the recorder table, so a
-    schema without ``django_migrations`` reads as fresh instead of
-    falling through to ``public``'s. Tenant schemas usually share one
-    applied set, so the result is cached per (public?, applied set) —
-    the router's verdict depends only on which of the two it is.
-    """
-    connection.set_schema(schema_name, include_public=False)
-    executor = MigrationExecutor(connection)
-    applied = frozenset(executor.loader.applied_migrations)
-    key = (schema_name == get_public_schema_name(), applied)
+
+@dataclass(frozen=True)
+class SchemaVerdict:
+    pending: int
+    not_serving: int
+    unconfirmed: int
+    findings: list[Finding]
+
+
+class _ServingLoader(MigrationLoader):
+    """A loader that reads, of the schema's ``django_migrations``, only the
+    rows in ``served``.
+
+    ``build_graph`` assigns the recorder's rows to ``applied_migrations``
+    and then applies its squash rules, consistency check (with its own
+    wording for a partly applied squash) and cycle check to them, so Django
+    itself decides from the rows of one release that may serve: a squash
+    counts as applied when everything it replaces is, and its originals
+    stand in the graph when only part of them is."""
+
+    def __init__(self, connection: BaseDatabaseWrapper, served: Keys) -> None:
+        self._served = served
+        super().__init__(connection)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        # The recorder's rows arrive here; the squash rules then add and
+        # remove entries of the kept dict itself.
+        if name == "applied_migrations" and isinstance(value, dict):
+            value = {
+                key: row for key, row in value.items() if key in self._served
+            }
+        super().__setattr__(name, value)
+
+
+def _served(applied: Keys, known: Keys, release: Keys | None) -> Keys:
+    """The rows of one release that may serve: what the schema applied,
+    less every migration this image has a file for that ``release`` lacks
+    (none less without one). A row this image has no file for stays."""
+    if release is None:
+        return applied
+    return frozenset(
+        key for key in applied if key in release or key not in known
+    )
+
+
+def _judge(
+    is_public: bool,
+    executor: MigrationExecutor,
+    served: Keys,
+    cache: dict[tuple[bool, Keys], Verdict],
+) -> Verdict:
+    """The deploy's plan and findings from one release's rows. Tenant
+    schemas usually share them, so the verdict is cached per (public?,
+    rows): the router's verdict depends only on which of the two it is."""
+    key = (is_public, served)
     if key not in cache:
+        # The executor plans and builds its state from its loader alone.
+        loader = _ServingLoader(connection, served)
+        executor.loader = loader
+        graph = loader.graph
         # commands/migrate.py: no targets means every leaf node.
-        plan = executor.migration_plan(executor.loader.graph.leaf_nodes())
+        plan = executor.migration_plan(graph.leaf_nodes())
+        serving = frozenset(loader.applied_migrations)
         findings: list[Finding] = []
         if plan:
             findings = classify(
@@ -56,29 +130,42 @@ def check_schema(
                 allow=lambda app_label, **hints: router.allow_migrate(
                     connection.alias, app_label, **hints
                 ),
-                applied=applied,
+                applied=serving,
                 max_length=connection.ops.max_name_length(),
             )
-        cache[key] = (len(plan), findings)
+        cache[key] = Verdict(
+            pending=len(plan), serving=serving, findings=findings
+        )
     return cache[key]
 
 
-def schema_names() -> list[str]:
-    """``public`` first, then every tenant row — ``migrate_schemas``'s set."""
-    public = get_public_schema_name()
-    connection.set_schema_to_public()
-    tenant_model = get_tenant_model()
-    if (
-        tenant_model._meta.db_table
-        not in connection.introspection.table_names()
-    ):
-        return [public]  # a fresh bring-up: no tenant table yet
-    tenants = (
-        tenant_model.objects.exclude(schema_name=public)
-        .order_by("schema_name")
-        .values_list("schema_name", flat=True)
+def check_schema(
+    schema_name: str,
+    known: Keys,
+    executor: MigrationExecutor,
+    cache: dict[tuple[bool, Keys], Verdict],
+) -> SchemaVerdict:
+    """The deploy judged from the record and from every pending marker of
+    one schema: the pending count and what is applied beyond the release
+    from the record, the findings of all of them."""
+    use_schema(connection, schema_name)
+    record, unconfirmed = read_serving(connection)
+    applied = frozenset(MigrationRecorder(connection).applied_migrations())
+    is_public = schema_name == get_public_schema_name()
+    served = _served(applied, known, record)
+    verdict = _judge(is_public, executor, served, cache)
+    findings = list(verdict.findings)
+    for release in unconfirmed:
+        other = _judge(
+            is_public, executor, _served(applied, known, release), cache
+        )
+        findings.extend(f for f in other.findings if f not in findings)
+    return SchemaVerdict(
+        pending=verdict.pending,
+        not_serving=len(applied - verdict.serving),
+        unconfirmed=len(unconfirmed),
+        findings=findings,
     )
-    return [public, *tenants]
 
 
 class Command(BaseCommand):
@@ -93,14 +180,31 @@ class Command(BaseCommand):
         # here too, by the same exit status.
         # Only those: ``execute`` already ran the rest.
         self.check(databases=[DEFAULT_DB_ALIAS], tags=[Tags.database])
-        cache: dict = {}
+        cache: dict[tuple[bool, Keys], Verdict] = {}
+        known = migration_files()
+        executor = MigrationExecutor(connection)
         by_finding: dict[Finding, list[str]] = defaultdict(list)
         try:
-            for schema_name in schema_names():
-                pending, findings = check_schema(schema_name, cache)
-                self.stdout.write(f"{schema_name}: {pending} pending")
-                for finding in findings:
-                    by_finding[finding].append(schema_name)
+            # The writers' lock, held shared for the whole read: no record or
+            # marker commits meanwhile. No transaction: a slow loader build
+            # would meet the idle-in-transaction timeout.
+            with reading_lock(connection):
+                for schema_name in schema_names(connection):
+                    verdict = check_schema(schema_name, known, executor, cache)
+                    line = f"{schema_name}: {verdict.pending} pending"
+                    if verdict.not_serving:
+                        line += (
+                            f", {verdict.not_serving} applied that the "
+                            "serving release does not have"
+                        )
+                    if verdict.unconfirmed:
+                        line += (
+                            f"; judged too from {verdict.unconfirmed} "
+                            "release(s) that may serve, unconfirmed"
+                        )
+                    self.stdout.write(line)
+                    for finding in verdict.findings:
+                        by_finding[finding].append(schema_name)
         finally:
             connection.set_schema_to_public()
 

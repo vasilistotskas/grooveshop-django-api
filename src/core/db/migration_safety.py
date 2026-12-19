@@ -3,10 +3,12 @@
 The Argo CD PreSync hook migrates BEFORE the new image rolls out, so the
 previous release keeps querying the new schema until its last pod exits.
 ``makemigrations --check`` keeps every release's models equal to its
-migration state, which makes the state of the migrations already applied
-to a schema the model state of the release serving it. A pending
+migration state, which makes the state of the migrations a release has
+applied to a schema the model state of that release. ``migration_preflight``
+works out which applied migrations the releases that may serve have
+(``core.db.serving_migrations``) and passes their state here. A pending
 operation is therefore unsafe when its DATABASE effect removes, renames
-or tightens a (table, column) that exists in that applied state:
+or tightens a (table, column) that exists in that serving state:
 
 * a table or column disappears (``RemoveField``, ``DeleteModel``,
   ``RenameField``, ``RenameModel``, ``AlterModelTable``, an ``AlterField``
@@ -25,14 +27,14 @@ or tightens a (table, column) that exists in that applied state:
   A unique constraint over a new nullable column without a default needs
   none: the old code leaves the column NULL, and NULLs never collide.
 
-Operations on tables the applied state does not have are always safe, so
+Operations on tables the serving state does not have are always safe, so
 a fresh schema (``tenant_create``, CI, the test database) passes by
 construction. ``SeparateDatabaseAndState`` is judged by its
 ``database_operations`` only. ``RunSQL`` is opaque: SQL that drops,
 renames, sets NOT NULL or constrains a table that exists is allowed only in
 a migration that declares ``contract_of``, and only once every migration it
 names was applied by an earlier deploy; a table or column it drops or
-renames must also be out of the applied state, whatever it declares.
+renames must also be out of the serving state, whatever it declares.
 ``RunPython`` is not classified.
 
 ``accepted_downtime = "<reason>"`` on a migration reports its findings
@@ -717,8 +719,8 @@ def classify(
 ) -> list[Finding]:
     """Findings for ``plan`` (forwards, in order) on top of ``state``.
 
-    ``state`` is the applied state — the serving release's models. It is
-    left untouched; the walk runs on a clone.
+    ``state`` is the state of the serving release's migrations — its
+    models. It is left untouched; the walk runs on a clone.
     """
     plan = list(plan)
     state = state.clone()

@@ -85,10 +85,8 @@ BOXNOW_STAGE_LOCATION_API_BASE_URL = getenv(
 # therefore refuses to talk to the production BoxNow API at all: a stale
 # flag fails loudly instead of booking a real parcel.
 BOXNOW_LIVE_MODE_ALLOWED = SYSTEM_ENV != "staging"
-# Shipping price + free-shipping threshold are NOT mirrored as Django
-# settings: they live in `extra_settings.Setting` rows (BOXNOW_SHIPPING_PRICE
-# / BOXNOW_FREE_SHIPPING_THRESHOLD). Both Django (calculate_shipping_cost)
-# and Nuxt (`/api/settings/public`) read from there so an admin can retune the
+# Shipping price + free-shipping threshold are NOT Django settings: they are
+# `ShippingRate` rows (`shipping.models.rate`), so an admin can retune the
 # rate without a redeploy.
 BOXNOW_HTTP_TIMEOUT = int(getenv("BOXNOW_HTTP_TIMEOUT", "10"))
 

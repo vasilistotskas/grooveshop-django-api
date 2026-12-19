@@ -1,28 +1,40 @@
-"""Ends a server worker whose connection pool hands out nothing while the
-database answers.
+"""Ends a server worker whose connection pool has leaked every connection.
 
-Each worker process has its own pool. When every connection of a pool is
-held and never given back (15 December 2026: connections lost by requests
-the client dropped), each request waits ``DB_POOL_TIMEOUT`` and fails, and
-the worker stays in service: the readiness probe needs no database on
-purpose, so a database restart cannot take every pod out at once. The probe
-cannot tell this worker apart either: a pod runs several workers on one
-socket, and the kubelet's request reaches whichever accepts it.
+Each worker process has its own pool. When requests take connections and
+never give them back (15 December 2026: connections lost by requests the
+client dropped), the pool ends up with every connection out and none
+coming back, each request waits ``DB_POOL_TIMEOUT`` and fails, and the
+worker stays in service: the readiness probe needs no database on purpose,
+so a database restart cannot take every pod out at once. The probe cannot
+tell this worker apart either: a pod runs several workers on one socket,
+and the kubelet's request reaches whichever accepts it.
 
-So the worker decides for itself. A wait that ran out is followed by a new
-connection made beside the pool, the way the pool makes one. When the
-database refuses it, the database is what is missing, every worker is in
-the same state, and a new process would fare no better: nothing happens.
-When it accepts, the worker waits for one more full wait to run out that
-began after that moment, with no connection handed out in between, checks
-the database once more, and ends itself with SIGTERM. Gunicorn starts a new
-worker with a new pool, and the requests already running finish first.
+So the worker decides for itself, and it looks for a leak, not for an empty
+pool: a pool can be empty because it is busy (a pile-up behind a lock,
+requests holding a connection across a slow call to another service), and
+ending busy workers would end every worker of every pod at once. The
+backend records when each connection is handed out and forgets it when it
+is given back (``core.db.backend``). A connection out longer than
+``DB_POOL_LEAK_SECONDS`` is taken for leaked: the settings refuse a bound
+that a running statement could reach (``statement_timeout``). When a wait
+for a connection runs out, the pool has no connection free, and every
+connection it may open has been out longer than the bound, the worker opens
+one connection beside the pool, the way the pool makes one. When the
+database accepts it and the pool is still in that state, the worker logs
+an ERROR and sends itself SIGTERM; gunicorn starts a new worker with a new
+pool. When the database refuses it, the database is what is missing and a
+new process would fare no better: nothing happens.
 
-After a database restart the pool connects again within seconds
-(``settings.database``, ``DB_POOL_RECONNECT_TIMEOUT``), far inside one wait,
-and the first connection it hands out clears what was seen. Only a gunicorn
-worker ends itself (``gunicorn.conf.py``): a Celery process or a command has
-no server to replace it, and the watch does nothing there.
+The SIGTERM does not wait for every running request. Uvicorn stops taking
+new ones at once and waits for those running, but it sends the gunicorn
+master no heartbeat while it waits, so the master aborts the worker
+(SIGABRT) once its ``timeout`` has passed since the last heartbeat: 30 to
+60 seconds after the SIGTERM, ending whatever still runs.
+
+After a database restart the pool's connections are new, so none is near
+the bound. Only a gunicorn worker ends itself (``gunicorn.conf.py``): a
+Celery process or a command has no server to replace it, and the watch
+does nothing there.
 """
 
 from __future__ import annotations
@@ -32,7 +44,10 @@ import os
 import signal
 import threading
 import time
+from collections import defaultdict
 from collections.abc import Callable
+
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
@@ -41,12 +56,8 @@ class PoolWatch:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._ends_worker = False
-        # When the database last accepted a connection made beside the
-        # pool, while the pool handed out none since.
-        self._answered_at: float | None = None
-        # Connections the pool has handed out. A check whose count moved
-        # while it ran is stale and records nothing.
-        self._handed_out = 0
+        # Per pool, each connection that is out and when it was handed out.
+        self._out: defaultdict[object, dict[object, float]] = defaultdict(dict)
         self._checking = False
         self._ending = False
 
@@ -54,76 +65,58 @@ class PoolWatch:
         """Called once in each gunicorn worker, after it loaded the app."""
         self._ends_worker = True
 
-    def handed_out(self) -> None:
+    def handed_out(self, pool: object, connection: object) -> None:
         with self._lock:
-            self._handed_out += 1
-            self._answered_at = None
+            self._out[pool][connection] = time.monotonic()
+
+    def given_back(self, pool: object, connection: object) -> None:
+        with self._lock:
+            self._out[pool].pop(connection, None)
 
     def wait_ran_out(
         self,
-        waited_from: float,
+        pool: object,
+        pool_stats: Callable[[], dict[str, int]],
         database_answers: Callable[[], bool],
-        pool_stats: dict[str, int],
     ) -> None:
-        """A request waited from ``waited_from`` (``time.monotonic``) for a
-        connection and got none."""
+        """A request waited for a connection of ``pool`` and got none."""
         with self._lock:
             if not self._ends_worker or self._checking or self._ending:
                 return
-            answered_at = self._answered_at
-            # A wait that began before the database was seen answering
-            # says nothing the first check did not.
-            if answered_at is not None and waited_from < answered_at:
+            if not self._leaked(pool, pool_stats()):
                 return
             self._checking = True
-            handed_out = self._handed_out
         answers = False
         try:
             answers = database_answers()
         finally:
             with self._lock:
                 self._checking = False
-                ends = self._decide(
-                    answers, answered_at, handed_out, pool_stats
-                )
-        if ends:
-            os.kill(os.getpid(), signal.SIGTERM)
-
-    def _decide(
-        self,
-        answers: bool,
-        answered_at: float | None,
-        handed_out: int,
-        pool_stats: dict[str, int],
-    ) -> bool:
-        """What one check found, under the lock; True ends the worker."""
-        if self._handed_out != handed_out:
-            return False
-        if not answers:
-            self._answered_at = None
-            return False
-        now = time.monotonic()
-        if answered_at is None:
-            self._answered_at = now
-            logger.warning(
-                "The database answers, but this worker's connection pool "
-                "handed out no connection within its timeout.",
-                extra={"fields": {"pool": pool_stats}},
-            )
-            return False
-        self._ending = True
+                stats = pool_stats()
+                # Checked again: a connection given back or handed out
+                # while the check ran means the pool is not stuck.
+                ends = answers and self._leaked(pool, stats)
+                if ends:
+                    self._ending = True
+        if not ends:
+            return
         logger.error(
-            "Ending this worker: its connection pool handed out no "
-            "connection for a whole wait after the database was seen "
-            "answering.",
-            extra={
-                "fields": {
-                    "pool": pool_stats,
-                    "stuck_seconds": now - answered_at,
-                }
-            },
+            "Ending this worker: every connection of its pool has been out "
+            "longer than DB_POOL_LEAK_SECONDS while the database answers.",
+            extra={"fields": {"pool": stats}},
         )
-        return True
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    def _leaked(self, pool: object, stats: dict[str, int]) -> bool:
+        """No connection free, and as many connections out longer than the
+        bound as the pool may open: the pool cannot hand out anything until
+        one of them comes back."""
+        oldest_allowed = time.monotonic() - settings.DB_POOL_LEAK_SECONDS
+        leaked = sum(
+            handed_out_at < oldest_allowed
+            for handed_out_at in self._out[pool].values()
+        )
+        return stats["pool_available"] == 0 and leaked >= stats["pool_max"]
 
 
 watch = PoolWatch()

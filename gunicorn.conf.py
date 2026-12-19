@@ -53,7 +53,7 @@ accesslog = None
 
 
 def post_worker_init(worker):
-    """A worker whose connection pool hands out nothing while the database
-    answers ends itself, and the master starts a new one
+    """A worker whose connection pool leaked every connection while the
+    database answers ends itself, and the master starts a new one
     (``core.db.pool_watch``)."""
     pool_watch.watch.end_worker_when_stuck()

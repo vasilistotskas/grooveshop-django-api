@@ -56,11 +56,27 @@ DB_TCP_KEEPALIVES_IDLE = int(getenv("DB_TCP_KEEPALIVES_IDLE", "30"))
 DB_TCP_KEEPALIVES_INTERVAL = int(getenv("DB_TCP_KEEPALIVES_INTERVAL", "10"))
 DB_TCP_KEEPALIVES_COUNT = int(getenv("DB_TCP_KEEPALIVES_COUNT", "3"))
 
+# How long a statement may run before the server cancels it.
+DB_STATEMENT_TIMEOUT_MS = 30000
+
+# How long a connection may be out of the pool before it counts as leaked
+# (``core.db.pool_watch``): a worker whose every connection has been out
+# that long, with the database answering, ends itself. A running statement
+# must never reach it, or a pile-up of slow queries would read as a leak and
+# end every busy worker at once.
+DB_POOL_LEAK_SECONDS = float(getenv("DB_POOL_LEAK_SECONDS", "120"))
+if DB_POOL_LEAK_SECONDS * 1000 <= DB_STATEMENT_TIMEOUT_MS:
+    raise ImproperlyConfigured(
+        f"DB_POOL_LEAK_SECONDS={DB_POOL_LEAK_SECONDS:g} must be longer than "
+        f"the statement timeout ({DB_STATEMENT_TIMEOUT_MS / 1000:g} s): a "
+        "connection running a statement would count as leaked."
+    )
+
 # How long one statement of ``migrate`` waits for a lock before it fails
 # (``core.db.migrate_command``). While an ``ALTER TABLE`` waits for the pods
 # still serving to end a transaction on its table, every later query on that
 # table queues behind it, so this bounds how long a deploy can hold a store's
-# requests. ``statement_timeout`` below is the only bound without it.
+# requests. ``DB_STATEMENT_TIMEOUT_MS`` is the only bound without it.
 DB_MIGRATION_LOCK_TIMEOUT_MS = int(
     getenv("DB_MIGRATION_LOCK_TIMEOUT_MS", "3000")
 )
@@ -68,7 +84,8 @@ DB_MIGRATION_LOCK_TIMEOUT_MS = int(
 _db_options: dict = {
     "connect_timeout": 5,
     "options": (
-        "-c statement_timeout=30000 -c idle_in_transaction_session_timeout=10000"
+        f"-c statement_timeout={DB_STATEMENT_TIMEOUT_MS}"
+        " -c idle_in_transaction_session_timeout=10000"
         f" -c tcp_keepalives_idle={DB_TCP_KEEPALIVES_IDLE}"
         f" -c tcp_keepalives_interval={DB_TCP_KEEPALIVES_INTERVAL}"
         f" -c tcp_keepalives_count={DB_TCP_KEEPALIVES_COUNT}"

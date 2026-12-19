@@ -30,6 +30,14 @@ SURFACES = (
         + nuxt_functions("LoyaltySummaryAnon")
         # The cached programme page renders them.
         + nuxt_routes("/loyalty-program"),
+        # What those reads show: the ladder, and its names, which parler
+        # keeps in their own rows (the summary's next tier reads them too).
+        # ``LoyaltyPause`` is not listed: it only bounds when points expire,
+        # which no cached read shows.
+        invalidated_by=(
+            "loyalty.LoyaltyTier",
+            "loyalty.LoyaltyTierTranslation",
+        ),
         icon="loyalty",
         group="commerce",
     ),

@@ -11,6 +11,7 @@ from extra_settings.models import Setting
 
 from order.serializers.order_create import OrderCreateFromCartSerializer
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
+from tests.utils.legal import shown_legal_documents
 
 BUYER = {
     "first_name": "Eleni",
@@ -35,6 +36,7 @@ def locker_order_body(checkout, **body) -> dict:
             "country_id": checkout.country.alpha_2,
             "pay_way_id": checkout.pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             "shipping_kind": "pickup_point",
             "shipping_provider_code": "boxnow",
             "boxnow_locker_id": "4",
@@ -74,6 +76,7 @@ def order_serializer(**body) -> OrderCreateFromCartSerializer:
             "country_id": country.alpha_2,
             "pay_way_id": 1,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             # The serializer checks the shape alone; no quote is compared.
             "expected_total": UNQUOTED,
             "expected_cart_digest": UNQUOTED_DIGEST,

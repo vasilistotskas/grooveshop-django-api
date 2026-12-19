@@ -6,10 +6,12 @@ from extra_settings.models import Setting
 from country.factories import CountryFactory
 from order.serializers.order_create import OrderCreateFromCartSerializer
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
+from tests.utils.legal import UNJUDGED_LEGAL_DOCUMENTS
 
 BASE_PAYLOAD = {
     "pay_way_id": 1,
     "terms_accepted": True,
+    "legal_documents": UNJUDGED_LEGAL_DOCUMENTS,
     # The serializer checks the shape alone; no quote is compared here.
     "expected_total": UNQUOTED,
     "expected_cart_digest": UNQUOTED_DIGEST,

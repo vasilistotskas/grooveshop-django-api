@@ -15,6 +15,7 @@ from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -57,6 +58,7 @@ class CheckoutAPITestCase(APITestCase):
             "region_id": self.region.alpha,
             "pay_way_id": self.pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             "shipping_kind": "home_delivery",
         }
         data.update(overrides)

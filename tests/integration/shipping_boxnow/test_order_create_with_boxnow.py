@@ -40,6 +40,7 @@ from shipping_boxnow.factories import BoxNowLockerFactory
 from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -125,6 +126,7 @@ class TestOrderCreateWithBoxNow(APITestCase):
         payload = {
             "pay_way_id": pay_way_id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             "first_name": "BoxNow",
             "last_name": "Tester",
             "email": "boxnow@test.com",

@@ -171,7 +171,7 @@ class OrderCreateMixin:
         shown = ShownLegalDocumentsSerializer(data=request.data)
         shown.is_valid(raise_exception=True)
         return OrderLegalAcceptanceService.accept(
-            request, shown=shown.validated_data.get("legal_documents")
+            request, shown=shown.validated_data["legal_documents"]
         )
 
     def _validate_and_create(

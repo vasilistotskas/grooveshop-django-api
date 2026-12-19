@@ -48,7 +48,7 @@ from product.factories import ProductFactory
 from region.factories import RegionFactory
 from tests.utils.checkout import priced, quoted_body
 from tests.utils.concurrency import race
-from tests.utils.legal import checkout_acceptance
+from tests.utils.legal import checkout_acceptance, shown_legal_documents
 from tests.utils.shipping import enable_rate
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -312,6 +312,7 @@ class TestThroughTheEndpoint:
         request = {
             "payWayId": pay_way.id,
             "termsAccepted": True,
+            "legalDocuments": shown_legal_documents("en"),
             "firstName": address["first_name"],
             "lastName": address["last_name"],
             "email": address["email"],

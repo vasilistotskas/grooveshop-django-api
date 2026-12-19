@@ -14,6 +14,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from order.factories import OrderFactory
+from tests.utils.legal import shown_legal_documents
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -79,7 +80,11 @@ def test_validation_errors_are_per_field_lists_under_camel_case_keys(
     """The store has its legal texts, as every store that takes orders
     does: without them order creation refuses first, 409
     ``legal_document_unavailable``."""
-    response = customer_client.post("/api/v1/order", {}, format="json")
+    response = customer_client.post(
+        "/api/v1/order",
+        {"legal_documents": shown_legal_documents()},
+        format="json",
+    )
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     body = response.json()

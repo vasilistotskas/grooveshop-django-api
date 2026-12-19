@@ -42,6 +42,7 @@ from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.checkout import quoted_body
 from tests.utils.fake_stripe import fake_stripe
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -151,6 +152,7 @@ class TestOneIntentCannotBuyTwoThings:
         body = {
             "paymentIntentId": purchase.payment_id,
             "termsAccepted": True,
+            "legalDocuments": shown_legal_documents(),
             "payWayId": pay_way.id,
             "countryId": country.alpha_2,
             "shippingKind": "home_delivery",

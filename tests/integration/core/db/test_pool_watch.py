@@ -1,5 +1,6 @@
-"""A worker whose pool leaked every connection ends itself; a busy pool or a
-database that is away ends no worker (``core.db.pool_watch``).
+"""A busy connection counts as leaked only past the bound. The worker ends
+itself only if every connection counts as leaked and the database answers
+(``core.db.pool_watch``).
 
 The test database runs without the pool (``tests/conftest.py``), so each
 test opens a backend of its own with a pool of one connection and a short

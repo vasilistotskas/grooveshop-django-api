@@ -59,11 +59,9 @@ DB_TCP_KEEPALIVES_COUNT = int(getenv("DB_TCP_KEEPALIVES_COUNT", "3"))
 # How long a statement may run before the server cancels it.
 DB_STATEMENT_TIMEOUT_MS = 30000
 
-# How long a connection may be out of the pool before it counts as leaked
-# (``core.db.pool_watch``): a worker whose every connection has been out
-# that long, with the database answering, ends itself. A running statement
-# must never reach it, or a pile-up of slow queries would read as a leak and
-# end every busy worker at once.
+# The watch can tell a busy pool from a leak only for requests shorter
+# than this bound (``core.db.pool_watch``). A connection held longer counts
+# as leaked. The statement timeout limits one query. A request can run many.
 DB_POOL_LEAK_SECONDS = float(getenv("DB_POOL_LEAK_SECONDS", "120"))
 if DB_POOL_LEAK_SECONDS * 1000 <= DB_STATEMENT_TIMEOUT_MS:
     raise ImproperlyConfigured(

@@ -9,21 +9,21 @@ so a database restart cannot take every pod out at once. The probe cannot
 tell this worker apart either: a pod runs several workers on one socket,
 and the kubelet's request reaches whichever accepts it.
 
-So the worker decides for itself, and it looks for a leak, not for an empty
-pool: a pool can be empty because it is busy (a pile-up behind a lock,
-requests holding a connection across a slow call to another service), and
-ending busy workers would end every worker of every pod at once. The
-backend records when each connection is handed out and forgets it when it
-is given back (``core.db.backend``). A connection out longer than
-``DB_POOL_LEAK_SECONDS`` is taken for leaked: the settings refuse a bound
-that a running statement could reach (``statement_timeout``). When a wait
-for a connection runs out, the pool has no connection free, and every
-connection it may open has been out longer than the bound, the worker opens
-one connection beside the pool, the way the pool makes one. When the
-database accepts it and the pool is still in that state, the worker logs
-an ERROR and sends itself SIGTERM; gunicorn starts a new worker with a new
-pool. When the database refuses it, the database is what is missing and a
-new process would fare no better: nothing happens.
+The backend records when each connection is handed out and forgets it
+when it goes back (``core.db.backend``). The watch can tell a busy pool
+from a leak only while requests hold connections for less than
+``DB_POOL_LEAK_SECONDS``. A request that holds one longer counts as a leak,
+even across many short queries or a slow call to another service. The
+settings keep the bound above ``statement_timeout``. That timeout limits
+one statement. A request can take longer.
+
+When a wait runs out, the worker checks that the pool has no connection
+free and that every connection it may open has been out longer than the
+bound. If so, it opens one connection beside the pool, the way the pool
+makes one. If the database accepts it and the pool is still in that state,
+the worker logs an ERROR and sends itself SIGTERM. Gunicorn starts a new
+worker with a new pool. If the database refuses the connection, a new
+process would fare no better. The worker stays in service.
 
 The SIGTERM does not wait for every running request. Uvicorn stops taking
 new ones at once and waits for those running, but it sends the gunicorn

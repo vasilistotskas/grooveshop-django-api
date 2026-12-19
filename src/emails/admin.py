@@ -20,6 +20,7 @@ says which setting names it and has "Lift and test" (``emails.lift``).
 from __future__ import annotations
 
 import logging
+from contextlib import ExitStack
 from urllib.parse import urlencode
 
 from django import forms
@@ -59,7 +60,15 @@ from core.db.locks import LockWaitRanOut
 from core.retry import is_permanent_failure
 from core.utils.i18n import active_language_code
 from core.utils.ids import parse_id
-from emails import figures, inboxes, lift, resend, switches, testsend
+from emails import (
+    figures,
+    inboxes,
+    lift,
+    resend,
+    suppression,
+    switches,
+    testsend,
+)
 from emails.emails import CHECK_KEY
 from emails.models import (
     EmailEvent,
@@ -806,6 +815,22 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
 
     def has_delete_permission(self, request, obj=None) -> bool:
         return request.user.has_perm("emails.delete_emailsuppression")
+
+    def delete_model(self, request, obj) -> None:
+        """Under the address's lock, like every writer of its holds
+        (``suppression.lock``), so a deletion never lands between an
+        event's read of a hold and its write."""
+        with suppression.lock(obj.address_hash):
+            super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset) -> None:
+        """Under every selected address's lock, taken in hash order, so two
+        bulk deletions never wait on each other's locks in turn."""
+        keys = sorted(set(queryset.values_list("address_hash", flat=True)))
+        with ExitStack() as held:
+            for key in keys:
+                held.enter_context(suppression.lock(key))
+            super().delete_queryset(request, queryset)
 
     def has_lift_and_test_permission(self, request, object_id=None) -> bool:
         """Who may remove a row may lift one, and only a row of one of the

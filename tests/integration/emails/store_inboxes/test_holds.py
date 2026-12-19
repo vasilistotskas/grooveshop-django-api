@@ -7,14 +7,18 @@ lock."""
 from __future__ import annotations
 
 from datetime import timedelta
+from unittest import mock
 
 import pytest
+from django.contrib import admin
+from django.test import RequestFactory
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
 from core.db.locks import LockWaitRanOut
 from emails import events, lift, optout, suppression
 from emails import tasks as email_tasks
+from emails.admin import EmailSuppressionAdmin
 from emails.models import (
     EmailEvent,
     EmailSuppression,
@@ -341,6 +345,51 @@ class TestOneWriterOfAnAddressAtATime:
         assert not EmailSuppressionRemoval.objects.exists()
 
     @pytest.mark.django_db(transaction=True)
+    def test_an_admin_deletion_waits(self):
+        row = suppressed_row()
+
+        with lock_held_elsewhere(self._lock()), pytest.raises(LockWaitRanOut):
+            _admin().delete_model(RequestFactory().post("/"), row)
+
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+
+    @pytest.mark.django_db(transaction=True)
+    def test_a_bulk_deletion_waits(self):
+        suppressed_row(SHOPPER)
+        suppressed_row()
+
+        with lock_held_elsewhere(self._lock()), pytest.raises(LockWaitRanOut):
+            _admin().delete_queryset(
+                RequestFactory().post("/"), EmailSuppression.objects.all()
+            )
+
+        assert EmailSuppression.objects.count() == 2
+
+    def test_a_bulk_deletion_locks_in_hash_order(self):
+        """Every bulk deletion takes the same locks in the same order, so
+        two of them never hold one each while waiting on the other's."""
+        addresses = sorted(
+            [SHOPPER, STORE_INBOX, "third@example.test"],
+            key=optout.address_hash,
+            reverse=True,
+        )
+        for address in addresses:
+            suppressed_row(address)
+            suppressed_row(address, team=EmailSuppression.Team.OWN)
+
+        with mock.patch.object(
+            suppression, "lock", wraps=suppression.lock
+        ) as lock:
+            _admin().delete_queryset(
+                RequestFactory().post("/"), EmailSuppression.objects.all()
+            )
+
+        assert [each.args for each in lock.call_args_list] == [
+            (key,) for key in sorted(map(optout.address_hash, addresses))
+        ]
+        assert not EmailSuppression.objects.exists()
+
+    @pytest.mark.django_db(transaction=True)
     def test_the_lift_waits(self, tenant, resend):
         delete, _post = resend
         row = suppressed_row()
@@ -355,3 +404,9 @@ class TestOneWriterOfAnAddressAtATime:
 
         delete.assert_not_called()
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
+
+
+def _admin() -> EmailSuppressionAdmin:
+    model_admin = admin.site._registry[EmailSuppression]
+    assert isinstance(model_admin, EmailSuppressionAdmin)
+    return model_admin

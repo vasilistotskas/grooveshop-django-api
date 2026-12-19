@@ -272,7 +272,8 @@ When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own
 team's in that store), and a suppression event of that team older than it,
 delivered late, writes nothing. Every writer of an address's rows (an event,
-a removal, the lift) holds one advisory lock on its hash
+a removal, the lift, an admin deletion: a bulk one takes every selected
+address's lock in hash order) holds one advisory lock on its hash
 (`suppression.lock`, `core.db.locks.held_across_calls`), the same key in
 every schema, so none reads a row another is changing. Removing a row is the
 admin's (PR 3.4), and must also remove the address in Resend's own list; for
@@ -444,7 +445,8 @@ tables (`src/devtools/anonymise/rules.py`).
   a newer hold surviving a delayed removal, each team's hold of each scope
   apart, a complaint and a bounce around a removal in any order) and the
   address's lock taken by each writer (an event that waits too long applied
-  by its retry). `tests_mt/test_email_webhook_routing.py` proves the team each
+  by its retry, the admin's single and bulk deletions, the latter in hash
+  order). `tests_mt/test_email_webhook_routing.py` proves the team each
   endpoint records and that a removal reaches only its team's rows, in every
   schema; `tests_mt/test_email_lift_shared_team.py` which other schemas'
   rows hold a lift back.

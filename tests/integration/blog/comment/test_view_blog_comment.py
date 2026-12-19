@@ -1,14 +1,31 @@
+import threading
+from unittest.mock import patch
+
+import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import (
+    DEFAULT_DB_ALIAS,
+    OperationalError,
+    connection,
+    connections,
+    transaction,
+)
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.comment import BlogCommentFactory
 from blog.factories.post import BlogPostFactory
 from blog.models.comment import BlogComment
+from blog.models.post import BlogPost
+from blog.tasks import notify_comment_liked_task
+from blog.views.comment import BlogCommentViewSet
 from tests.utils import TestURLFixerMixin
+from tests.utils.concurrency import in_thread
+from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 
 languages = [
@@ -377,6 +394,138 @@ class BlogCommentViewSetTestCase(TestURLFixerMixin, APITestCase):
         self.assertIn("results", response.data)
         self.assertIn("count", response.data)
 
+    def _like_url(self):
+        return reverse("blog-comment-like", args=[self.comment.pk])
+
+    def _assert_likes(self, response, liked, *users):
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            {"likesCount": len(users), "userHasLiked": liked},
+        )
+        self.assertCountEqual(
+            self.comment.likes.values_list("pk", flat=True),
+            [user.pk for user in users],
+        )
+
+    def test_explicit_like_and_unlike(self):
+        reader = UserAccountFactory()
+        self.client.force_authenticate(user=reader)
+        url = self._like_url()
+
+        with patch("blog.signals.dispatch_on_commit") as dispatch:
+            self._assert_likes(self.client.put(url), True, reader)
+            dispatch.assert_called_once_with(
+                notify_comment_liked_task,
+                kwargs={
+                    "comment_id": self.comment.pk,
+                    "liker_user_ids": [reader.pk],
+                    "blog_post_url": f"{self.post.storefront_path}#blog-post-comments",
+                    "comment_owner_id": self.user.pk,
+                },
+            )
+            dispatch.reset_mock()
+            self._assert_likes(self.client.delete(url), False)
+            dispatch.assert_not_called()
+
+    def test_explicit_like_replays_write_nothing(self):
+        self.client.force_authenticate(user=self.user)
+        url = self._like_url()
+        self.comment.likes.add(self.user)
+        # A replayed add writes no row and its signal carries no pk, so the
+        # hook the like guard skips is what tells a replay from a change.
+        with (
+            patch("blog.signals.dispatch_on_commit") as effect,
+            patch.object(BlogCommentViewSet, "like_changed") as changed,
+        ):
+            with CaptureQueriesContext(connection) as queries:
+                self._assert_likes(self.client.put(url), True, self.user)
+            self._assert_no_like_writes(queries)
+            changed.assert_not_called()
+            self.comment.likes.remove(self.user)
+            with CaptureQueriesContext(connection) as queries:
+                self._assert_likes(self.client.delete(url), False)
+            self._assert_no_like_writes(queries)
+            changed.assert_not_called()
+            effect.assert_not_called()
+
+    def _assert_no_like_writes(self, queries):
+        self.assertEqual(
+            [
+                q["sql"]
+                for q in queries
+                if q["sql"].startswith(("INSERT", "UPDATE", "DELETE"))
+                and self.comment._meta.db_table in q["sql"]
+            ],
+            [],
+        )
+
+    def test_explicit_like_preserves_another_account(self):
+        reader = UserAccountFactory()
+        self.comment.likes.add(self.user)
+        self.client.force_authenticate(user=reader)
+        url = self._like_url()
+        self._assert_likes(self.client.put(url), True, reader, self.user)
+        self._assert_likes(self.client.delete(url), False, self.user)
+
+    def _assert_like_refused(self, expected_status, code, detail):
+        url = self._like_url()
+        for method in (self.client.put, self.client.delete):
+            with self.subTest(method=method.__name__):
+                with CaptureQueriesContext(connection) as queries:
+                    response = method(url, HTTP_ACCEPT_LANGUAGE="en")
+                self._assert_no_like_writes(queries)
+                self.assertEqual(response.status_code, expected_status)
+                self.assertEqual(
+                    response.json(), {"detail": detail, "code": code}
+                )
+                self.assertEqual(list(self.comment.likes.all()), [])
+
+    def test_explicit_like_requires_authentication(self):
+        self._assert_like_refused(
+            status.HTTP_401_UNAUTHORIZED,
+            "not_authenticated",
+            "Authentication credentials were not provided.",
+        )
+
+    def test_explicit_like_hides_draft(self):
+        self.client.force_authenticate(user=self.user)
+        BlogPost.objects.filter(pk=self.post.pk).update(is_published=False)
+        self._assert_like_refused(
+            status.HTTP_404_NOT_FOUND,
+            "not_found",
+            "No BlogComment matches the given query.",
+        )
+
+    def test_explicit_like_blog_disabled(self):
+        self.client.force_authenticate(user=self.user)
+        tenant = store_tenant("likes_off", blog_enabled=False)
+        with patch.object(connections[DEFAULT_DB_ALIAS], "tenant", tenant):
+            self._assert_like_refused(
+                status.HTTP_404_NOT_FOUND, "not_found", "Not found."
+            )
+
+    def test_explicit_like_unapproved(self):
+        self.client.force_authenticate(user=self.user)
+        BlogComment.objects.filter(pk=self.comment.pk).update(approved=False)
+        self._assert_like_refused(
+            status.HTTP_404_NOT_FOUND,
+            "not_found",
+            "No BlogComment matches the given query.",
+        )
+
+    def test_explicit_like_comments_disabled(self):
+        self.client.force_authenticate(user=self.user)
+        with patch(
+            "extra_settings.models.Setting.get",
+            side_effect=lambda key, default=None: (
+                False if key == "BLOG_COMMENTS_ENABLED" else default
+            ),
+        ):
+            self._assert_like_refused(
+                status.HTTP_404_NOT_FOUND, "not_found", "Not found."
+            )
+
     def test_update_likes_action_authenticated(self):
         self.client.force_authenticate(user=self.user)
         url = reverse("blog-comment-update_likes", args=[self.comment.id])
@@ -501,3 +650,151 @@ class BlogCommentViewSetTestCase(TestURLFixerMixin, APITestCase):
         url = self.get_comment_list_url()
         response = self.client.post(url, payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_comment_puts_notify_once():
+    owner = UserAccountFactory()
+    reader = UserAccountFactory()
+    post = BlogPostFactory(num_tags=0, num_comments=0)
+    comment = BlogCommentFactory(approved=True, user=owner, post=post)
+    url = reverse("blog-comment-like", args=[comment.pk])
+    failures = []
+
+    def put():
+        client = APIClient()
+        client.force_authenticate(user=reader)
+        response = client.put(url)
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == {"likesCount": 1, "userHasLiked": True}
+
+    with patch("blog.signals.dispatch_on_commit") as dispatch:
+        # Keep the first insert uncommitted until the second PUT is waiting.
+        with transaction.atomic():
+            put()
+            second = in_thread(put, failures)
+            blocked = second.blocked_within(timeout=10)
+        second.finish(timeout=10)
+        assert failures == []
+        assert blocked
+        dispatch.assert_called_once_with(
+            notify_comment_liked_task,
+            kwargs={
+                "comment_id": comment.pk,
+                "liker_user_ids": [reader.pk],
+                "blog_post_url": f"{post.storefront_path}#blog-post-comments",
+                "comment_owner_id": owner.pk,
+            },
+        )
+    assert list(comment.likes.all()) == [reader]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_toggle_waits_for_a_like_of_the_same_comment():
+    owner = UserAccountFactory()
+    reader = UserAccountFactory()
+    post = BlogPostFactory(num_tags=0, num_comments=0)
+    comment = BlogCommentFactory(approved=True, user=owner, post=post)
+    failures = []
+
+    def client():
+        api = APIClient()
+        api.force_authenticate(user=reader)
+        return api
+
+    def toggle():
+        response = client().post(
+            reverse("blog-comment-update_likes", args=[comment.pk])
+        )
+        assert response.status_code == status.HTTP_200_OK
+
+    with patch("blog.signals.dispatch_on_commit") as dispatch:
+        # The like stays uncommitted until the toggle is waiting on it.
+        with transaction.atomic():
+            response = client().put(
+                reverse("blog-comment-like", args=[comment.pk])
+            )
+            assert response.status_code == status.HTTP_200_OK
+            second = in_thread(toggle, failures)
+            blocked = second.blocked_within(timeout=10)
+        second.finish(timeout=10)
+        assert failures == []
+        assert blocked
+        dispatch.assert_called_once_with(
+            notify_comment_liked_task,
+            kwargs={
+                "comment_id": comment.pk,
+                "liker_user_ids": [reader.pk],
+                "blog_post_url": f"{post.storefront_path}#blog-post-comments",
+                "comment_owner_id": owner.pk,
+            },
+        )
+    assert list(comment.likes.all()) == []
+
+
+#: PostgreSQL's ``lock_not_available``: what ``NOWAIT`` answers.
+LOCK_NOT_AVAILABLE = "55P03"
+WAIT = 10
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_comment_committed_after_the_lock_query_is_locked_when_liked():
+    # The like's lock query runs while the comment is still uncommitted, so
+    # it matches no row; the comment commits before the like reads it. The
+    # like must still hold the comment's row lock while it changes it, or a
+    # second like in the same window adds it and notifies the owner again.
+    owner = UserAccountFactory()
+    reader = UserAccountFactory()
+    post = BlogPostFactory(num_tags=0, num_comments=0)
+    created, commit, committed = (threading.Event() for _ in range(3))
+    comments: list[BlogComment] = []
+    writer_failures: list[BaseException] = []
+    probes: list[BaseException] = []
+
+    def write_the_comment() -> None:
+        with transaction.atomic():
+            comments.append(
+                BlogCommentFactory(approved=True, user=owner, post=post)
+            )
+            created.set()
+            commit.wait(WAIT)
+        committed.set()
+
+    read = BlogCommentViewSet.get_object
+
+    def read_once_it_committed(self):
+        if not commit.is_set():
+            commit.set()
+            assert committed.wait(WAIT)
+        return read(self)
+
+    def take_the_row() -> None:
+        with transaction.atomic():
+            rows = BlogComment._base_manager.select_for_update(
+                no_key=True, nowait=True
+            ).filter(pk=comments[0].pk)
+            list(rows.values_list("pk", flat=True))
+
+    def probe_the_lock(self, target) -> None:
+        in_thread(take_the_row, probes).finish(WAIT)
+
+    writer = in_thread(write_the_comment, writer_failures)
+    assert created.wait(WAIT)
+    client = APIClient()
+    client.force_authenticate(user=reader)
+    with (
+        patch("blog.signals.dispatch_on_commit"),
+        patch.object(BlogCommentViewSet, "get_object", read_once_it_committed),
+        patch.object(BlogCommentViewSet, "like_changed", probe_the_lock),
+    ):
+        response = client.put(
+            reverse("blog-comment-like", args=[comments[0].pk])
+        )
+    commit.set()
+    writer.finish(WAIT)
+
+    assert writer_failures == []
+    assert response.status_code == status.HTTP_200_OK
+    assert [type(probe) for probe in probes] == [OperationalError]
+    assert probes[0].__cause__.sqlstate == LOCK_NOT_AVAILABLE
+    assert list(comments[0].likes.all()) == [reader]

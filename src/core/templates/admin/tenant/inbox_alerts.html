@@ -1,7 +1,0 @@
-{% comment %}
-The store's inboxes its alerts cannot reach (``TenantAdmin.render_change_form``),
-in the dashboard's alert style.
-{% endcomment %}
-{% if inbox_alerts %}
-    <div class="mb-6">{% include "admin/dashboard/components/alerts.html" with alerts=inbox_alerts %}</div>
-{% endif %}

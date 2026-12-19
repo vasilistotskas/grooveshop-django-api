@@ -35,7 +35,7 @@ from standardwebhooks.exceptions import WebhookVerificationError
 from standardwebhooks.webhooks import EmptyWebhookSecretError, Webhook
 
 from emails import events
-from emails import tasks as email_tasks
+from emails.tasks import process_provider_event
 from tenant.credentials import in_tenant_schema, tenant_resend_webhook_secret
 
 logger = logging.getLogger(__name__)
@@ -124,12 +124,7 @@ class ResendWebhookView(APIView):
             return Response(status=status.HTTP_400_BAD_REQUEST)
         if not isinstance(payload, dict):
             return Response(status=status.HTTP_400_BAD_REQUEST)
-        if payload.get("type") == events.SUPPRESSION_REMOVED:
-            removal = events.removal_of(payload)
-            if removal is not None:
-                email_tasks.apply_suppression_removal.delay(*removal)
-            return Response(status=status.HTTP_200_OK)
         queued = events.queued_form(payload)
         if queued is not None:
-            email_tasks.process_provider_event.delay(svix_id, queued)
+            process_provider_event.delay(svix_id, queued)
         return Response(status=status.HTTP_200_OK)

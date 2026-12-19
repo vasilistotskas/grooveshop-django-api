@@ -4,16 +4,16 @@ to again.
 A hold is written from a provider event (``emails.events``): a hard bounce
 suppresses every email, a spam complaint only marketing (owner decision D7:
 a complaint about a newsletter is no reason to withhold a receipt). Rows
-hold a hash and a masked form only, and are kept until removed. A hold that
-suppresses one of the store's own inboxes is reported to the store
-(``emails.inboxes``).
+hold a hash and a masked form only, and are kept until removed.
 
-An address can have several holds, and each is lifted on its own: one per
-provider team that suppressed it (``team``, the team whose endpoint
-reported the event) and per scope, so a complaint and a bounce are two
-holds, and a store's own team and the platform's team hold the address
-apart. Each keeps the time of its team's latest event of that scope
-(``held_since``). The address is blocked while any hold whose scope covers
+A hold is keyed by the address, the provider team that suppressed it
+(``team``, the team whose endpoint reported the event) and its scope, and
+keeps the time of its team's latest event of that scope (``held_since``).
+In this release an address still has one row (``address_hash`` is unique
+until the release before stops writing by it): a hold of another team or
+scope widens a marketing one to every email and leaves one for every email
+as it is (``_widen_the_one_row``). The next release keeps each team's hold
+of each scope on its own row, each lifted on its own. The address is blocked while any hold whose scope covers
 the email is there (:func:`blocking`). A removal at the provider
 (``emails.events.removed``: the platform's operators remove the address in
 Resend's dashboard; nothing here calls Resend to remove one) lifts only its
@@ -36,7 +36,7 @@ from django.db import IntegrityError
 from django_tenants import utils as tenant_utils
 
 from core.db import locks
-from emails import inboxes, optout
+from emails import optout
 from emails.models import EmailLog, EmailSuppression, EmailSuppressionRemoval
 from emails.types import EmailType
 from tenant.models import Tenant
@@ -190,10 +190,9 @@ def hold(
     hold that is gone and changes nothing. Otherwise it writes *team*'s
     hold of this scope, or, when there is one, moves it to this event when
     the event is newer (an older one, delivered late, leaves it), so the
-    hold's time is always its team's latest event of the scope. Holds of
-    other teams and scopes are left as they are. A hold it writes is
-    reported to the store when it is one of its inboxes
-    (``inboxes.report_new_hold``).
+    hold's time is always its team's latest event of the scope. A hold of
+    another team or scope keeps the address's one row
+    (``_widen_the_one_row``).
     """
     with lock(address_hash):
         if _removed_after(address_hash, team, occurred_at):
@@ -226,7 +225,6 @@ def hold(
             )
             return
         if created:
-            inboxes.report_new_hold(row)
             return
         if row.held_since is None or occurred_at > row.held_since:
             row.reason = reason

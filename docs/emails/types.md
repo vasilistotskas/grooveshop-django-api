@@ -25,7 +25,7 @@
 | `admin.py`, `switches.py`, `throttles.py` | The store's and the platform's email pages, the grouping of types on them, and the throttles of the emails endpoints. |
 | `preferences.py` | `offered_types`: the marketing types a customer can choose to receive. |
 | `events.py`, `webhooks.py`, `suppression.py` | The Resend webhook, the application of a provider event to its log row, and the suppression list (see [`delivery.md`](delivery.md)). |
-| `inboxes.py`, `inbox_check.py`, `emails.py` | The store's own inboxes on the suppression list: the store admin's warnings, the owners' and the platform operators' notices, the store profile's send test, and the two store types they send (see Store inboxes on the suppression list in [`delivery.md`](delivery.md)). |
+| `inboxes.py`, `emails.py` | The store's own inboxes on the suppression list: the owners' and the platform operators' notices, and the store type the owners' sends (see Store inboxes on the suppression list in [`delivery.md`](delivery.md)). |
 | `checks.py`, `setup.py` | The deploy guard and the check that a store's email setup is complete for the transport in use. |
 
 `emails` is in both `SHARED_APPS` and `TENANT_APPS`: a store's switches and
@@ -146,7 +146,6 @@ of the store's own inboxes on the suppression list (`inboxes.SuppressedInbox`):
 | Key | About | Requirement |
 |---|---|---|
 | `team.inbox_suppressed` | the inbox, to the store's active owners at their own account addresses (one the store suppressed is skipped and logged) | required |
-| `team.inbox_check` | the inbox, to that inbox, sent only by the store profile's "Send a test to the alert addresses" as the staff member's test | required |
 
 Declared in `src/user/emails.py` and `src/cart/emails.py`:
 
@@ -276,7 +275,7 @@ an alert to the operators must not be mutable. None carries list headers
 | `platform.staff_password_reset` | `src/tenant/emails.py` | a `StaffPasswordReset` (the link, built by `tenant.tasks.send_staff_password_reset_email`) | the staff member's address, in the asked store's language |
 | `platform.health_alert` | `src/tenant/emails.py` | a `HealthAlert` (the failed components and their errors), from `monitor_system_health` (`src/tenant/tasks.py`) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
 | `platform.backup_failed` | `src/tenant/emails.py` | a `BackupFailed` (the error), from `scheduled_database_backup` (`src/tenant/tasks.py`) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
-| `platform.store_inbox_suppressed` | `src/tenant/emails.py` | a `StoreInboxSuppressed` (the store, its masked inbox, the settings that name it, the holds; built in the store's schema by `emails.tasks.tell_platform_inbox_suppressed`), once per new hold for every email on a store's alert address | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
+| `platform.store_inbox_suppressed` | `src/tenant/emails.py` | a `StoreInboxSuppressed` (the store, its masked inbox, the settings that name it, the holds; built in the store's schema by `emails.tasks.tell_platform_inbox_suppressed`), once per new hold for every email on a store's alert address (queued from the next release) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
 
 The staff reset is built under `public`, which knows only the platform, so
 the task reads the store's name in the store's schema first and carries it

@@ -1,9 +1,11 @@
 """The platform operators' notice about a store's suppressed inbox
-(django#1130): sent once per hold, from ``public``, to ``settings.ADMINS``,
-naming the store and linking to its platform page, its hold and the
-provider's suppressions page, never with the address."""
+(django#1130): sent from ``public`` to ``settings.ADMINS``, naming the store
+and linking to its platform page, its hold and the provider's suppressions
+page, never with the address."""
 
 from __future__ import annotations
+
+from unittest import mock
 
 import pytest
 from django.conf import settings
@@ -17,13 +19,13 @@ from emails import events, optout
 from emails import tasks as email_tasks
 from emails.models import EmailLog, EmailSuppression
 from emails.resend import DASHBOARD_SUPPRESSIONS_URL
+from emails.status import Status
 from settings.application import ROOT_URLCONF
 from settings.database import PUBLIC_SCHEMA_URLCONF
 from tenant.models import Tenant, TenantDomain
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.store_inboxes import (
     PLATFORM_OPERATOR,
-    SHOPPER,
     TEAM,
     alert_log,
     platform_notices,
@@ -51,14 +53,17 @@ def _bounce(tenant, log: EmailLog, svix_id: str, *, at: str) -> None:
 
 
 class TestTheOperatorsAreTold:
-    def test_a_suppressed_inbox_tells_the_operators_once(self, tenant):
+    def test_the_notice_names_the_store_and_links_without_the_address(
+        self, tenant
+    ):
         TenantDomain.objects.create(
             tenant=tenant, domain="acme.example", is_primary=True
         )
-        log = alert_log()
+        _bounce(tenant, alert_log(), "m1", at="2026-11-02T10:00:00.000Z")
 
-        _bounce(tenant, log, "m1", at="2026-11-02T10:00:00.000Z")
-        _bounce(tenant, log, "m2", at="2026-11-02T11:00:00.000Z")
+        email_tasks.tell_platform_inbox_suppressed.run(
+            optout.address_hash(STORE_INBOX)
+        )
 
         [notice] = platform_notices()
         assert notice.to == [PLATFORM_OPERATOR]
@@ -93,30 +98,6 @@ class TestTheOperatorsAreTold:
         for part in (notice.subject, notice.body, html):
             assert STORE_INBOX not in part
 
-    def test_a_skip_does_not_tell_them_again(self, tenant):
-        suppressed_row()
-
-        send_staff_alert()
-
-        assert platform_notices() == []
-
-    def test_a_complaint_tells_nobody(self, tenant):
-        log = alert_log()
-
-        events.process(
-            "m1",
-            provider_event(log, "email.complained", tenant.schema_name),
-            team=TEAM,
-        )
-
-        assert platform_notices() == []
-
-    def test_a_shoppers_bounce_tells_nobody(self, tenant):
-        _bounce(tenant, alert_log(SHOPPER), "m1", at="2026-11-02T10:00:00.000Z")
-
-        assert EmailSuppression.objects.count() == 1
-        assert mail.outbox == []
-
 
 class TestTheTask:
     """It reads the holds again in the store's schema."""
@@ -145,3 +126,37 @@ class TestTheTask:
 
         assert self._run() == "not_an_inbox"
         assert mail.outbox == []
+
+
+class TestThisReleaseQueuesNoNotice:
+    """The notices' tasks are registered and nothing queues them yet: a
+    worker of the release before drops a task name it does not know while
+    the two roll side by side (``emails.inboxes``)."""
+
+    @pytest.fixture
+    def queued(self):
+        with (
+            mock.patch.object(
+                email_tasks.tell_owners_inbox_suppressed, "apply_async"
+            ) as owners,
+            mock.patch.object(
+                email_tasks.tell_platform_inbox_suppressed, "apply_async"
+            ) as platform,
+        ):
+            yield owners, platform
+
+    def test_a_suppressed_inbox_queues_no_task(self, tenant, owner, queued):
+        _bounce(tenant, alert_log(), "m1", at="2026-11-02T10:00:00.000Z")
+
+        assert EmailSuppression.objects.filter(
+            scope=EmailSuppression.Scope.ALL
+        ).exists()
+        assert [each.call_count for each in queued] == [0, 0]
+
+    def test_a_skipped_alert_queues_no_task(self, tenant, owner, queued):
+        suppressed_row()
+
+        deliveries = send_staff_alert()
+
+        assert Status.SKIPPED_SUPPRESSED in [d.status for d in deliveries]
+        assert [each.call_count for each in queued] == [0, 0]

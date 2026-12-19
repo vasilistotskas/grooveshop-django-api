@@ -34,11 +34,9 @@ class NoAddress(Exception):
     """The staff member has no email address to send the test to."""
 
 
-def spend(user: Any) -> None:
-    """One test send of the hour's allowance, raising :class:`Throttled`
-    when it is spent. Counts the attempt, not the outcome, so a failing send
-    cannot be retried in a loop. The store's test of its alert addresses
-    spends from the same allowance (``emails.inbox_check``)."""
+def _spend(user: Any) -> None:
+    """One test send of the hour's allowance. Counts the attempt, not the
+    outcome, so a failing send cannot be retried in a loop."""
     key = THROTTLE_KEY.format(staff=user.pk)
     if cache.count_in_window(key, THROTTLE_SECONDS) > (
         settings.EMAIL_TEST_SENDS_PER_HOUR
@@ -58,7 +56,7 @@ def send_test(
     with no record this email is about."""
     if not user.email:
         raise NoAddress
-    spend(user)
+    _spend(user)
     # A platform email is read, logged and sent from ``public``, as
     # ``send_email`` does it, whichever schema the admin request is in.
     with owner_schema(email_type), translation.override(language):

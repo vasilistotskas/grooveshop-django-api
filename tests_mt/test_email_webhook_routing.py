@@ -214,26 +214,19 @@ def _still_suppressed(schema: str, address_hash: str) -> bool:
 
 
 def _remove(schema: str, address: str) -> None:
-    """Deliver a ``suppression.removed`` to *schema*'s endpoint: the
-    receiver queues the hash and the time, run here in that schema."""
-    removal = events.removal_of(_removed(address))
-    assert removal is not None
+    """Apply a ``suppression.removed`` of *schema*'s endpoint, as its task
+    runs in that schema (the receiver queues it from the next release)."""
     with schema_context(schema):
-        email_tasks.apply_suppression_removal.run(*removal)
+        email_tasks.apply_suppression_removal.run(*_removal(address))
 
 
-def _removed(address: str) -> dict:
-    return {
-        "type": "suppression.removed",
-        "created_at": (timezone.now() + timedelta(seconds=1)).isoformat(),
-        "data": {
-            "id": "e169aa45-1ecf-4183-9955-b1499d5701d3",
-            "email": address,
-            "origin": "bounce",
-            "source_id": None,
-            "created_at": "2026-11-15T08:12:45.120Z",
-        },
-    }
+def _removal(address: str) -> tuple[str, str]:
+    """The task's arguments: the address's hash and a removal time later
+    than every hold written so far."""
+    return (
+        optout.address_hash(address),
+        (timezone.now() + timedelta(seconds=1)).isoformat(),
+    )
 
 
 @pytest.fixture
@@ -359,7 +352,5 @@ def test_a_schema_that_fails_does_not_stop_the_others(
 def test_the_task_retries_a_removal_some_schemas_missed(
     mt_tenant, a_failing_schema
 ):
-    removal = events.removal_of(_removed(ADDRESS))
-    assert removal is not None
     with schema_context(PUBLIC), pytest.raises(Retry):
-        email_tasks.apply_suppression_removal.delay(*removal)
+        email_tasks.apply_suppression_removal.delay(*_removal(ADDRESS))

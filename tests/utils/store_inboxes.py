@@ -3,9 +3,6 @@
 
 from __future__ import annotations
 
-import json
-
-import requests
 from django.core import mail
 from django.utils import timezone
 
@@ -30,21 +27,6 @@ INBOX_MASKED = "o***@s***.test"
 NOTICE_SUBJECT = (
     "[Acme Gadgets] Your store's alerts are not reaching o***@s***.test"
 )
-
-
-def resend_answer(
-    status: int, body: dict | bytes | None = None
-) -> requests.Response:
-    """An answer of Resend's: *body* as JSON, or as it is when bytes (a
-    page that is not Resend's)."""
-    response = requests.Response()
-    response.status_code = status
-    response._content = (
-        body
-        if isinstance(body, bytes)
-        else json.dumps(body if body is not None else {}).encode()
-    )
-    return response
 
 
 def hold_now() -> dict[str, object]:

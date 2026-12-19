@@ -53,19 +53,19 @@ class TestSuppressionRemoved:
             },
         }
 
-    def _apply(self, payload: dict) -> bool:
-        """What the receiver and the task do: ``False`` when dropped."""
-        removal = events.removal_of(payload)
-        if removal is None:
-            return False
-        email_tasks.apply_suppression_removal.run(*removal)
-        return True
+    def _apply(self, payload: dict) -> None:
+        """What the task does with the removal, by the address's hash and
+        the event's time (the receiver queues it from the next release)."""
+        email_tasks.apply_suppression_removal.run(
+            optout.address_hash(payload["data"]["email"]),
+            payload["created_at"],
+        )
 
     def test_a_removal_at_resend_clears_our_row(self):
         row = suppressed_row()
         later = (row.held_since + timedelta(seconds=1)).isoformat()
 
-        assert self._apply(self._removed(STORE_INBOX, later)) is True
+        self._apply(self._removed(STORE_INBOX, later))
 
         assert not EmailSuppression.objects.exists()
 
@@ -75,7 +75,7 @@ class TestSuppressionRemoved:
         row = suppressed_row()
         earlier = (row.held_since - timedelta(seconds=1)).isoformat()
 
-        assert self._apply(self._removed(STORE_INBOX, earlier)) is True
+        self._apply(self._removed(STORE_INBOX, earlier))
 
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
 
@@ -99,7 +99,7 @@ class TestSuppressionRemoved:
         row = suppressed_row(team=team)
         later = (row.held_since + timedelta(seconds=1)).isoformat()
 
-        assert self._apply(self._removed(STORE_INBOX, later)) is True
+        self._apply(self._removed(STORE_INBOX, later))
 
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
 
@@ -210,45 +210,6 @@ class TestSuppressionRemoved:
                 "team", "scope"
             )
         )
-
-    @pytest.mark.parametrize(
-        "payload",
-        [
-            {"type": "suppression.removed", "created_at": "2026-11-17T19:32Z"},
-            {
-                "type": "suppression.removed",
-                "data": {"email": STORE_INBOX},
-            },
-            {
-                "type": "suppression.removed",
-                "created_at": "2026-11-17T19:32Z",
-                "data": [{"email": STORE_INBOX}],
-            },
-            {
-                "type": "suppression.removed",
-                "created_at": "2026-02-31T12:00:00Z",
-                "data": {"email": STORE_INBOX},
-            },
-            {
-                "type": "suppression.removed",
-                "created_at": "2026-11-17T19:32:00",
-                "data": {"email": STORE_INBOX},
-            },
-        ],
-        ids=[
-            "no-address",
-            "no-time",
-            "data-not-an-object",
-            "impossible-time",
-            "time-without-a-zone",
-        ],
-    )
-    def test_an_event_without_an_address_or_a_time_is_dropped(self, payload):
-        row = suppressed_row()
-
-        assert self._apply(payload) is False
-
-        assert EmailSuppression.objects.filter(pk=row.pk).exists()
 
 
 class TestOneRowPerAddressThisRelease:

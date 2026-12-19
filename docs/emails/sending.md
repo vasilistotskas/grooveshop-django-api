@@ -173,8 +173,7 @@ keeps its own list, and a row holds only a hash, so a plain removal cannot
 name the address to Resend); the admin log names the actor. A row of one of
 the store's own inboxes says which setting names it (the "Your store's
 alerts" column). Removing a store inbox from Resend's list is the platform
-operators' work, in Resend's dashboard, and the store profile offers a test
-of an address once it is unblocked (see Store inboxes on the suppression
+operators' work, in Resend's dashboard (see Store inboxes on the suppression
 list in [`delivery.md`](delivery.md)).
 
 Permissions (`src/tenant/role_scopes.py`): `emails` is in `STORE_SETTINGS_APP_LABELS`,

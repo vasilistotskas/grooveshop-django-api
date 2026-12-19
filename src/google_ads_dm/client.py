@@ -157,27 +157,43 @@ class _PlatformCredentials(identity_pool.Credentials):
     (``external_account._initialize_impersonated_credentials`` calls
     ``self.__class__``), so the exchange is covered as well.
 
+    A refresh that ends without a non-empty text token is unusable too:
+    google-auth stores whatever the answer's ``access_token`` or
+    ``accessToken`` holds, and only ``apply``, after the refresh, turns it
+    into a header (``_helpers.from_bytes`` raises ``InvalidValue`` quoting
+    a value that is not text; an empty one is sent as an empty bearer).
+
     Such an error is permanent: kubelet swaps a projected token in
     atomically (a new ``..data`` link), so a token that cannot be read is
     the pod's volume or permissions, and an answer of the wrong shape is
     not one google-auth retries either; a retry within minutes meets the
-    same pod and the same endpoint.
+    same pod and the same endpoint. A refresh that fails, for any reason,
+    leaves no token behind (google-auth may have stored one before
+    failing), so the next send refreshes again.
     """
 
     def refresh(self, request: google_auth_transport.Request) -> None:
         try:
             super().refresh(request)
+            if not isinstance(self.token, str) or not self.token:
+                raise _token_unusable("no token in the answer")
         except (
             google_auth_exceptions.TransportError,
             google_auth_exceptions.RefreshError,
             google_auth_exceptions.OAuthError,
             # The source credentials' own refresh, inside the
-            # impersonation's.
+            # impersonation's, and the check above.
             GoogleAdsDmRequestError,
         ):
+            self._forget_token()
             raise
         except Exception as exc:
-            raise _token_unusable(exc) from None
+            self._forget_token()
+            raise _token_unusable(type(exc).__name__) from None
+
+    def _forget_token(self) -> None:
+        self.token = None
+        self.expiry = None
 
 
 @functools.cache
@@ -279,11 +295,12 @@ def service_account_email() -> str:
         return ""
 
 
-def _token_unusable(exc: Exception) -> GoogleAdsDmRequestError:
+def _token_unusable(cause: str) -> GoogleAdsDmRequestError:
+    """*cause* is an error's type name or a fixed phrase, never a value."""
     return GoogleAdsDmRequestError(
         "No access token for the platform's service account: the projected "
         f"token could not be read or a token answer could not be used "
-        f"({type(exc).__name__})"
+        f"({cause})"
     )
 
 

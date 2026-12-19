@@ -351,6 +351,29 @@ def _token_unusable(error_type: str) -> str:
     )
 
 
+#: A value no log line, row or error may carry.
+MARKER = "marker-of-a-token-answer-value"
+MARKER_NUMBER = 918273645
+
+
+def _sts_answer(token: object) -> Mock:
+    return _answer(
+        200,
+        {
+            "access_token": token,
+            "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+            "token_type": "Bearer",
+            "expires_in": 3600,
+        },
+    )
+
+
+def _iam_answer(token: object) -> Mock:
+    return _answer(
+        200, {"accessToken": token, "expireTime": "2099-01-01T00:00:00Z"}
+    )
+
+
 STS_OK = _answer(
     200,
     {
@@ -473,6 +496,59 @@ class TestTheSendThroughTheTokenExchange:
         row = GoogleAdsDmEventLog.objects.get(order=order)
         assert row.status == EventStatus.FAILED
         assert row.error_message == NO_ACCESS_TOKEN
+
+    @pytest.mark.parametrize(
+        "token",
+        [None, MARKER_NUMBER, {"marker": MARKER}, ""],
+        ids=["null", "a number", "an object", "empty"],
+    )
+    @pytest.mark.parametrize(
+        ("url", "unusable", "usable", "calls"),
+        [
+            (
+                STS_URL,
+                _sts_answer,
+                STS_OK,
+                [STS_URL, STS_URL, IMPERSONATION_URL, INGEST_URL],
+            ),
+            (
+                IMPERSONATION_URL,
+                _iam_answer,
+                IAM_OK,
+                # The federated token is still valid: no second exchange.
+                [STS_URL, IMPERSONATION_URL, IMPERSONATION_URL, INGEST_URL],
+            ),
+        ],
+        ids=["from the exchange", "from the impersonation"],
+    )
+    def test_an_answer_without_a_text_token_fails_and_is_not_kept(
+        self, google, caplog, url, unusable, usable, calls, token
+    ):
+        google.answers[url] = unusable(token)
+        failed = ads_order()
+
+        with caplog.at_level(logging.DEBUG):
+            dispatch_purchase_event.run(failed.pk, micros_ago(minutes=2))
+        google.answers[url] = usable
+        sent = ads_order()
+        dispatch_purchase_event.run(sent.pk, micros_ago(minutes=1))
+
+        assert [call.args[1] for call in google.call_args_list] == calls
+        rows = {
+            row.order_id: (row.status, row.error_message)
+            for row in GoogleAdsDmEventLog.objects.all()
+        }
+        assert rows == {
+            failed.pk: (
+                EventStatus.FAILED,
+                _token_unusable("no token in the answer"),
+            ),
+            sent.pk: (EventStatus.SENT, ""),
+        }
+        written = [repr(vars(record)) for record in caplog.records]
+        written += [text for pair in rows.values() for text in pair]
+        for marker in (MARKER, str(MARKER_NUMBER)):
+            assert [text for text in written if marker in text] == []
 
     @pytest.mark.parametrize("url", [STS_URL, IMPERSONATION_URL])
     def test_a_token_call_answered_502_fails_without_a_retry(self, google, url):

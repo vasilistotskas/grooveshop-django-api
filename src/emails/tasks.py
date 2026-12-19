@@ -54,7 +54,9 @@ def purge_expired_email_logs() -> dict[str, int]:
     retry_jitter=True,
 )
 def process_provider_event(svix_id: str, payload: dict) -> bool:
-    """Apply one verified provider event (``emails.events.route``).
+    """Apply one verified provider event (``emails.events.route``), in the
+    form the receiver queues (``emails.events.queued_form``): no address,
+    since a task's arguments reach its failure log and stored result.
 
     Runs in the schema of the host that received it. A row that is not there
     yet is retried a few times, because a fast event can beat the send's

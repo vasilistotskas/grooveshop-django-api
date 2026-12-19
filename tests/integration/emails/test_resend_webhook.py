@@ -8,6 +8,7 @@ the real task body (``route``), so a signed payload goes the whole way.
 from __future__ import annotations
 
 import json
+import logging
 import time
 import uuid
 from datetime import UTC, datetime
@@ -15,6 +16,7 @@ from unittest import mock
 
 import pytest
 from django.core import mail
+from django_celery_results.models import TaskResult
 from rest_framework.test import APIClient
 from standardwebhooks.webhooks import Webhook
 
@@ -29,6 +31,7 @@ from emails.models import (
 from emails.send import Status, send_email
 from emails.tasks import process_provider_event
 from emails.types import Kind
+from tests.utils.dispatch import trace_attempt
 from tests.utils.emails import probe, probe_object
 
 pytestmark = pytest.mark.django_db
@@ -86,6 +89,25 @@ def _event(log: EmailLog, kind: str, schema: str, **data) -> dict:
     }
 
 
+def _bounce(log: EmailLog, schema: str) -> dict:
+    """A hard bounce as Resend sends it, with the address in every field
+    that can hold one."""
+    payload = _event(
+        log,
+        "email.bounced",
+        schema,
+        bounce={
+            "type": "Permanent",
+            "subType": "General",
+            "message": f"550 5.1.1 <{ADDRESS}>: user unknown",
+        },
+    )
+    payload["data"].update(
+        {"from": f"Shop <{ADDRESS}>", "subject": f"For {ADDRESS}"}
+    )
+    return payload
+
+
 def _post(
     payload, *, secret=SECRET, timestamp=None, message_id="msg_1", body=None
 ):
@@ -110,7 +132,129 @@ class TestVerification:
             response = _post(payload)
 
         assert response.status_code == 200
-        delay.assert_called_once_with("msg_1", payload)
+        delay.assert_called_once_with(
+            "msg_1",
+            {
+                "type": "email.delivered",
+                "created_at": "2026-11-02T10:00:00.000Z",
+                "data": {
+                    "email_id": log.provider_message_id,
+                    "tags": {
+                        "schema": tenant.schema_name,
+                        "log": str(log.uuid),
+                    },
+                },
+            },
+        )
+
+    def test_a_bounce_is_queued_without_any_address(self, tenant):
+        """Only what ``events.process`` reads is queued: the recipients,
+        the sender, the subject and the provider's message stay out of the
+        task's arguments."""
+        log = _log()
+        payload = _bounce(log, tenant.schema_name)
+
+        with mock.patch.object(process_provider_event, "delay") as delay:
+            assert _post(payload).status_code == 200
+
+        delay.assert_called_once_with(
+            "msg_1",
+            {
+                "type": "email.bounced",
+                "created_at": "2026-11-02T10:00:00.000Z",
+                "data": {
+                    "email_id": log.provider_message_id,
+                    "tags": {
+                        "schema": tenant.schema_name,
+                        "log": str(log.uuid),
+                    },
+                    "bounce": {"type": "Permanent", "subType": "General"},
+                },
+            },
+        )
+
+    @pytest.mark.parametrize(
+        ("change", "value"),
+        [
+            ("type", "contact.created"),
+            ("type", "email.received"),
+            ("type", ["email.delivered"]),
+            ("type", None),
+            ("created_at", "yesterday"),
+            ("created_at", "2026-02-31T12:00:00Z"),
+            ("created_at", "2026-11-02T10:00:00"),
+            ("created_at", "2026-11-02"),
+            ("created_at", None),
+            ("data", [{"email_id": "x"}]),
+            ("email_id", ADDRESS),
+            ("email_id", None),
+            ("log", ADDRESS),
+            ("log", None),
+            ("schema", ADDRESS),
+            ("schema", "x" * 64),
+            ("schema", None),
+            ("tags", [{"name": "log", "value": "x"}]),
+        ],
+        ids=lambda value: str(value)[:24],
+    )
+    def test_an_event_not_ours_or_of_another_shape_is_not_queued(
+        self, tenant, caplog, change, value
+    ):
+        """Only an event about a message we sent, with a time that names a
+        real moment, uuids for the provider's id and our log tag and a
+        schema name for our schema tag, is queued: no value of another
+        shape (an address where an id belongs) reaches a task's arguments.
+        Answered 200, as a retry would bring the same."""
+        payload = _event(_log(), "email.delivered", tenant.schema_name)
+        data = payload["data"]
+        target = (
+            payload
+            if change in ("type", "created_at", "data")
+            else data
+            if change in ("email_id", "tags")
+            else data["tags"]
+        )
+        if value is None:
+            del target[change]
+        else:
+            target[change] = value
+
+        with mock.patch.object(process_provider_event, "delay") as delay:
+            response = _post(payload)
+
+        assert response.status_code == 200
+        delay.assert_not_called()
+        assert ADDRESS not in caplog.text
+
+    def test_a_failed_event_task_logs_and_stores_no_address(
+        self, tenant, caplog
+    ):
+        """Run as a worker runs its last attempt, for an event whose row is
+        not there: ``MonitoredTask.on_failure`` logs the arguments and the
+        result backend stores them."""
+        log = _log()
+        payload = _bounce(log, tenant.schema_name)
+        payload["data"]["email_id"] = str(uuid.uuid4())
+        with mock.patch.object(process_provider_event, "delay") as delay:
+            _post(payload)
+        [queued] = delay.call_args_list
+
+        with caplog.at_level(logging.DEBUG):
+            trace_attempt(
+                tenant,
+                process_provider_event,
+                queued.args,
+                retries=process_provider_event.max_retries,
+            )
+
+        row = TaskResult.objects.get(task_id="attempt-id")
+        assert row.status == "FAILURE"
+        assert "EmailLogNotFound" in row.traceback
+        stored = " ".join(str(value) for value in vars(row).values())
+        assert ADDRESS not in stored
+        failed = [r for r in caplog.records if r.name == "core.monitored_task"]
+        assert [r.levelname for r in failed] == ["ERROR"]
+        assert ADDRESS not in caplog.text
 
     def test_one_changed_byte_is_a_400_and_queues_nothing(self, tenant):
         payload = _event(_log(), "email.delivered", tenant.schema_name)
@@ -398,7 +542,7 @@ class TestMatching:
     def test_another_rows_provider_id_updates_nothing(self):
         log = _log()
         payload = _event(log, "email.delivered", "s")
-        payload["data"]["email_id"] = "someone-elses-id"
+        payload["data"]["email_id"] = str(uuid.uuid4())
 
         with pytest.raises(events.EmailLogNotFound):
             events.process("msg_x", payload)
@@ -430,7 +574,7 @@ class TestMatching:
         """A fast event can beat the send's write of the provider id."""
         log = _log()
         payload = _event(log, "email.delivered", "s")
-        payload["data"]["email_id"] = "not-written-yet"
+        payload["data"]["email_id"] = str(uuid.uuid4())
 
         with pytest.raises(events.EmailLogNotFound):
             events.process("msg_x", payload)

@@ -187,11 +187,14 @@ def deliver_to(
             )
         except Exception as error:
             log.mark_failed(entry, error)
+            # Class and code only, like the row (``log.describe_failure``),
+            # and no traceback: a relay's or provider's text can quote the
+            # recipient (``SMTPRecipientsRefused`` lists it).
             logger.warning(
-                "Email %s failed",
+                "Email %s failed: %s",
                 email_type.key,
+                log.describe_failure(error),
                 extra={"email_type": email_type.key},
-                exc_info=True,
             )
             raise
         log.mark_sent(

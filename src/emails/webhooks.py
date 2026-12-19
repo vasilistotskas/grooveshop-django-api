@@ -34,6 +34,7 @@ from rest_framework.views import APIView
 from standardwebhooks.exceptions import WebhookVerificationError
 from standardwebhooks.webhooks import EmptyWebhookSecretError, Webhook
 
+from emails import events
 from emails.tasks import process_provider_event
 from tenant.credentials import in_tenant_schema, tenant_resend_webhook_secret
 
@@ -89,7 +90,9 @@ def webhook_secret() -> str:
 class ResendWebhookView(APIView):
     """Verify a Resend delivery and queue its event.
 
-    * 200: verified and queued (also for an event type nothing acts on).
+    * 200: verified, and queued when it is an event about a message we
+      sent in the shape the provider sends (``events.queued_form``); any
+      other is dropped, since a retry would bring the same.
     * 400: not a fresh, correctly signed delivery, or not a JSON object.
     * 413: the body is larger than ``RESEND_WEBHOOK_MAX_BODY_BYTES``.
     * 503: this host has no webhook secret, so it cannot tell a real
@@ -121,5 +124,7 @@ class ResendWebhookView(APIView):
             return Response(status=status.HTTP_400_BAD_REQUEST)
         if not isinstance(payload, dict):
             return Response(status=status.HTTP_400_BAD_REQUEST)
-        process_provider_event.delay(svix_id, payload)
+        queued = events.queued_form(payload)
+        if queued is not None:
+            process_provider_event.delay(svix_id, queued)
         return Response(status=status.HTTP_200_OK)

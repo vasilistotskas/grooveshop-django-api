@@ -86,9 +86,11 @@ All three are inert while `EMAIL_TRANSPORT=smtp`.
 Every failure is a `requests` exception, so `core.retry` decides as for any
 HTTP call. A timeout, a dropped connection, a 5xx and a 429 are retried by
 the calling task (`MAIL_TRANSIENT_ERRORS`); any other 4xx is permanent
-(`is_permanent_http_failure`). The exception text is `Resend answered 422
+(`is_permanent_http_failure`). An `HTTPError`'s text is `Resend answered 422
 validation_error`: the status and Resend's error name, never its message
-(which can quote the address) or the request. The key is never logged.
+(which can quote the address) or the request. A connection error or a timeout
+keeps `requests`' own text, which names the host and URL and never the body.
+The key is never logged.
 
 The idempotency key is the delivery's uuid (see Delivery identity across
 retries), so a task retry after a lost response sends the same key and Resend
@@ -144,7 +146,23 @@ keyed hash of the address (`optout.address_hash`) and a masked form
 (`j***@e***.com`). **It holds no address and no body**: a body is
 re-rendered from the type and its object, and `error` is the failure's class
 and SMTP or HTTP code, never its message (a relay's text can quote the
-recipient). `tests/integration/emails/test_email_log.py` scans every column.
+recipient). The warning `Email <type> failed: <class and code>` that
+`send.deliver_to` logs carries the same text and no traceback.
+The error itself holds no address either, so neither does the task's
+failure log (`MonitoredTask.on_failure`), its stored failure row
+(`django_celery_results`) or a caller's own log line: the SMTP transport
+raises a failure again as the same `smtplib` class with its codes kept (the
+retry rules in `core.retry` read them), refused recipients and senders
+masked, and the server's reply dropped; any other `smtplib` error keeps its
+class with the class name as its text, since the library writes a reply into
+some of those too (`transport._without_addresses`). Django's SMTP backend
+refuses an address or header value it cannot encode (`"a\x01b"@example.com`
+passes `validate_email`) with a `ValueError` that can quote it;
+`_deliver_smtp` raises that again as "The mail backend refused the message"
+without the text.
+`tests/integration/emails/test_email_log.py` scans every column, every
+captured log record of a failed SMTP and Resend send, and a task's stored
+failure row.
 **The log never stops or changes a send.** A write that fails (the insert
 before the send, the update after it, a skip) is reported as `Email <type> is
 not logged` and swallowed: raising would keep an alert about a failing
@@ -190,7 +208,20 @@ There is no fallback between the two secrets, and a host with none answers
    for anything else, with no payload in the log.
 2. **Queue.** The view answers 200 at once and queues
    `emails.tasks.process_provider_event(svix_id, payload)`, which runs in the
-   schema of the host that received it.
+   schema of the host that received it. `payload` is `events.queued_form` of
+   the event, only what the steps below read: its type and time,
+   `data.email_id`, the `schema` and `log` tags and the detail tokens. The
+   recipients, the sender, the subject and the provider's bounce message,
+   any of which can hold an address, are not queued: a task's arguments
+   reach its failure log (`MonitoredTask.on_failure`) and its stored result
+   (`CELERY_RESULT_EXTENDED`). What is queued is checked to have its shape,
+   so no value of another shape (an address where an id belongs) is queued
+   either: the type must be one about a message we sent
+   (`events.MESSAGE_EVENTS`: not `email.received` or an account event), the
+   time must name a real moment with a zone (no bare date or zoneless time), `data.email_id` and the `log` tag must be
+   uuids and the `schema` tag a schema name in the characters a Resend tag
+   holds. Any other event, a malformed one included, is answered 200 and
+   dropped, since a retry would bring the same.
 3. **Routing** (`events.route`): a store's endpoint speaks only for that
    store (a tag naming another schema is dropped), the platform's routes by
    the tag to `public` or an existing store, an unknown store is dropped with
@@ -258,7 +289,8 @@ tables (`src/devtools/anonymise/rules.py`).
   production code. A test that runs a store email (an order task) needs a
   store bound: `tests.utils.staff.store_tenant` + `bind_store_tenant`.
 - `tests/unit/emails/test_webhook_signature.py`, `tests/integration/emails/test_resend_webhook.py`
-  and `tests_mt/test_email_webhook_routing.py`: verification (changed byte,
+  and `tests_mt/test_email_webhook_routing.py`: the queued form (an event not ours or of another shape dropped, no address
+  in the arguments, the failure log or the stored result), verification (changed byte,
   stale timestamp, other secret, no fallback between the two secrets, 503,
   413), every event's effect, the forward-only status, dedupe, matching on
   both ids, suppression scopes, `send_email` honouring the list, and the

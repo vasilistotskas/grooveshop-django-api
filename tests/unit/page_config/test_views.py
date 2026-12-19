@@ -117,6 +117,27 @@ class TestContentPageViewSet(TestCase):
                     "el": legal_text_hash("Όροι Χρήσης", "<p>Body</p>")
                 }
 
+    def test_a_marker_whose_block_renders_nothing_is_no_text(self):
+        """A body holding only a generated block's marker is served as the
+        block renders it, never as the merchant's note in the marker; with
+        no data protection officer set, that is nothing, so the page is not
+        written in that language and has no English version (#1140)."""
+        ContentPageTranslation.objects.create(
+            master=self.published,
+            language_code="en",
+            title="Terms",
+            body='<div id="data-protection-officer"><p>editor note</p></div>',
+        )
+
+        data = self.client.get("/api/v1/content-page/terms").json()
+
+        assert data["translations"]["en"]["body"] == "\n"
+        assert data["translatedLocales"] == ["el"]
+        assert data["contentHashes"] == {
+            "el": legal_text_hash("Όροι Χρήσης", "<p>Body</p>")
+        }
+        assert self._terms_in_list()["translatedLocales"] == ["el"]
+
     def test_another_page_carries_no_version(self):
         for slug in ("cookies", "about"):
             _make_content_page(slug, slug, is_published=True)

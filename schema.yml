@@ -43152,10 +43152,13 @@ components:
           items:
             type: string
           description: |-
-            The languages the page is written in: its body shows something.
+            The languages the page is written in: its body, as served,
+            shows something (``LegalText.is_text``).
 
             A translation row is no evidence of a document (an emptied body
-            is still a row), so this is what hreflang and the sitemap read.
+            is still a row, and a generated block's marker holds the
+            merchant's note while its block may render nothing), so this is
+            what hreflang and the sitemap read.
           readOnly: true
         isPublished:
           type: boolean
@@ -43242,10 +43245,13 @@ components:
           items:
             type: string
           description: |-
-            The languages the page is written in: its body shows something.
+            The languages the page is written in: its body, as served,
+            shows something (``LegalText.is_text``).
 
             A translation row is no evidence of a document (an emptied body
-            is still a row), so this is what hreflang and the sitemap read.
+            is still a row, and a generated block's marker holds the
+            merchant's note while its block may render nothing), so this is
+            what hreflang and the sitemap read.
           readOnly: true
         isPublished:
           type: boolean

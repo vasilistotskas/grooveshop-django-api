@@ -10,7 +10,6 @@ from rest_framework import serializers
 
 from core.api.schema import generate_schema_multi_lang
 from core.api.serializers import RequiredDefaultTranslationMixin
-from core.utils.sanitize import has_visible_content
 from core.utils.serializers import TranslatedFieldExtended
 from page_config.legal_documents import CHECKOUT_CONSENT_SLUGS
 from page_config.legal_guard import (
@@ -78,15 +77,18 @@ class ContentPageSerializer(
         )
 
     def get_translated_locales(self, obj: ContentPage) -> list[str]:
-        """The languages the page is written in: its body shows something.
+        """The languages the page is written in: its body, as served,
+        shows something (``LegalText.is_text``).
 
         A translation row is no evidence of a document (an emptied body
-        is still a row), so this is what hreflang and the sitemap read.
+        is still a row, and a generated block's marker holds the
+        merchant's note while its block may render nothing), so this is
+        what hreflang and the sitemap read.
         """
         return sorted(
-            translation.language_code
-            for translation in obj.translations.all()
-            if has_visible_content(translation.body)
+            language
+            for language, text in obj.served_texts.items()
+            if text.is_text
         )
 
 
@@ -122,14 +124,14 @@ class ContentPageDetailSerializer(ContentPageSerializer):
         return {
             language: text.content_hash
             for language, text in obj.served_texts.items()
+            if text.is_text
         }
 
     def to_representation(self, instance: ContentPage) -> dict[str, Any]:
         data = super().to_representation(instance)
         for language, fields in data["translations"].items():
-            text = instance.served_texts.get(language)
-            if text is not None:
-                fields["body"] = text.body
+            if fields.get("body"):
+                fields["body"] = instance.served_texts[language].body
         return data
 
 

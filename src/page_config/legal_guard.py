@@ -25,7 +25,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
-from page_config.legal_disclosures import served_body
+from page_config.legal_disclosures import is_text, served_body
 from page_config.legal_documents import LEGAL_DOCUMENT_SLUGS
 from tenant.membership import bound_tenant
 
@@ -101,7 +101,7 @@ def body_error(
     if (
         is_legal_page(slug)
         and language_code in served_locales()
-        and served_body(body, language=language_code) is None
+        and not is_text(served_body(body, language=language_code))
     ):
         return LegalPageError("legal_page_empty", EMPTY)
     return None

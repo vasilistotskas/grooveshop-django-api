@@ -127,14 +127,15 @@ class ContentPage(
 
     @cached_property
     def served_texts(self) -> dict[str, LegalText]:
-        """The page's text in each language it has one, as a shopper
-        reads it (``served_text``), read once per instance: the content
-        page's response serves each body and, for a checkout legal page,
-        the hash of each (``ContentPageDetailSerializer``)."""
+        """The page's title and body in each of its languages, as a shopper
+        reads them (``served_text``), read once per instance: the content
+        page's response serves each body, names the languages whose body is
+        a text (``LegalText.is_text``) and, for a checkout legal page,
+        carries the hash of each of those (``ContentPageSerializer`` and
+        ``ContentPageDetailSerializer``)."""
         return {
-            translation.language_code: text
+            translation.language_code: served_text(translation)
             for translation in self.translations.all()
-            if (text := served_text(translation)) is not None
         }
 
     def clean(self) -> None:
@@ -298,15 +299,23 @@ class LegalText:
     body: str
 
     @property
+    def is_text(self) -> bool:
+        """Whether the body shows something (``legal_disclosures.is_text``):
+        one that does not is no text in its language, so it has no version
+        to accept and the page is not written in that language."""
+        return legal_disclosures.is_text(self.body)
+
+    @property
     def content_hash(self) -> str:
         """The version of the text: the ``LegalDocumentVersion`` an
         acceptance of it records has this ``content_hash``."""
         return legal_text_hash(self.title, self.body)
 
 
-def served_text(translation: ContentPageTranslation) -> LegalText | None:
-    """*translation*'s text as the shopper reads it, or None when its body
-    shows nothing once served (``legal_disclosures.served_body``).
+def served_text(translation: ContentPageTranslation) -> LegalText:
+    """*translation*'s title and body as the shopper reads it
+    (``legal_disclosures.served_body``), whether or not the body shows
+    anything (``LegalText.is_text``).
 
     Its generated blocks are filled in with the bound store's facts of
     now (``legal_disclosures``), so a store that switches a service on
@@ -315,12 +324,12 @@ def served_text(translation: ContentPageTranslation) -> LegalText | None:
     order's acceptance share, so the hash a shopper is served is the hash
     checkout compares (``OrderLegalAcceptanceService.accept``).
     """
-    body = legal_disclosures.served_body(
-        translation.body, language=translation.language_code
+    return LegalText(
+        title=translation.title,
+        body=legal_disclosures.served_body(
+            translation.body, language=translation.language_code
+        ),
     )
-    if body is None:
-        return None
-    return LegalText(title=translation.title, body=body)
 
 
 class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
@@ -349,7 +358,7 @@ class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
             .first()
         )
         text = served_text(translation) if translation is not None else None
-        if text is None:
+        if text is None or not text.is_text:
             raise LegalDocumentUnavailableError(slug, language_code)
         version, _created = self.get_or_create(
             page=translation.master,

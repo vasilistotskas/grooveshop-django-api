@@ -546,22 +546,31 @@ def marker(block: str, note: str) -> str:
     return f'<div id="{block}"><p>{note}</p></div>'
 
 
-def served_body(body: str | None, *, language: str) -> str | None:
+def served_body(body: str | None, *, language: str) -> str:
     """*body* as a shopper reads it in *language*: its markers filled in
-    with the bound store's facts of now. None when that shows nothing
-    (``has_visible_content``: an editor saves an emptied body as
-    ``<p>&nbsp;</p>``), which the storefront treats as no text in that
-    language and shows another language's instead.
-
-    The one judgement of whether a legal text exists in a language: the
-    text served and accepted (``page_config.models.served_text``), the
-    write guard (``legal_guard.body_error``) and the languages a store may
-    serve (``content_pages.legal_translation_coverage``) all read it.
+    with the bound store's facts of now, empty for no body. The only body
+    a page serves, whether or not it shows anything, so a marker's note
+    never reaches a shopper.
     """
     if not body:
-        return None
-    expanded = expand_generated_blocks(body, language=language)
-    return expanded if has_visible_content(expanded) else None
+        return ""
+    return expand_generated_blocks(body, language=language)
+
+
+def is_text(served: str) -> bool:
+    """Whether a served body (``served_body``) is a text: it shows
+    something (``has_visible_content``; an editor saves an emptied body
+    as ``<p>&nbsp;</p>``, and a marker whose block renders nothing leaves
+    nothing). A language whose body is not has no text: the storefront
+    shows another language's there, and checkout refuses an order in it.
+
+    The one judgement of whether a page has a text in a language: the
+    languages a page is written in, the texts served and accepted
+    (``page_config.models.LegalText``), the write guard
+    (``legal_guard.body_error``) and the languages a store may serve
+    (``content_pages.legal_translation_coverage``) all read it.
+    """
+    return has_visible_content(served)
 
 
 def expand_generated_blocks(body: str, *, language: str) -> str:

@@ -287,8 +287,12 @@ at the terms of this placement.
   `contentHashes`) carries, for a page in `CHECKOUT_CONSENT_SLUGS`, the
   `legal_text_hash` of the text it serves in each language, keyed by
   language code; any other page has `null`. A language whose served body
-  shows nothing (`has_visible_content`: an emptied editor body is
-  `<p>&nbsp;</p>`) is left out: it has no text to accept. The request
+  shows nothing (`legal_disclosures.is_text`: an emptied editor body is
+  `<p>&nbsp;</p>`, and a body holding only a marker whose block renders
+  nothing is empty once served) is left out: it has no text to accept, and
+  `translatedLocales` (detail and list) does not name it either. The body
+  served is always the served one, text or not, so a marker's note for the
+  merchant never reaches a shopper. The request
   sends back what it showed: `legalDocuments: [{slug, contentHash}]`
   (`ShownLegalDocumentsSerializer`,
   `src/order/serializers/shown_legal_documents.py`), the hash of the
@@ -334,7 +338,7 @@ at the terms of this placement.
   shopper placed the order with the storefront's terms notice, which links
   both documents, shown beside the order button.
 - **No text, no order, no payment.** A document with no published text
-  that shows something in the language (`served_body`) raises
+  that shows something in the language (`is_text`) raises
   `LegalDocumentUnavailableError`. The storefront's legal route shows
   such a language another language's text, the store's default first
   (`useLegalPage`), or 404s a page with no text in any: either way the

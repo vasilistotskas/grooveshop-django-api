@@ -13,7 +13,7 @@ import logging
 from django.conf import settings
 from django.db import connection
 
-from page_config.legal_disclosures import served_body
+from page_config.legal_disclosures import is_text, served_body
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_DOCUMENTS,
@@ -184,7 +184,7 @@ def legal_translation_coverage() -> dict[str, set[str]]:
 
     Reads the CURRENT schema, so callers switch tenant first. A
     translation counts only when its body shows something once served
-    (``legal_disclosures.served_body``): an emptied editor body
+    (``legal_disclosures.is_text``): an emptied editor body
     (``<p>&nbsp;</p>``) is as unusable as no row. The storefront shows
     such a language another language's text, and checkout refuses every
     order placed in it.
@@ -195,7 +195,7 @@ def legal_translation_coverage() -> dict[str, set[str]]:
         master__is_published=True,
     ).values_list("master__slug", "language_code", "body")
     for slug, language_code, body in rows:
-        if served_body(body, language=language_code) is not None:
+        if is_text(served_body(body, language=language_code)):
             coverage.setdefault(slug, set()).add(language_code)
     return coverage
 

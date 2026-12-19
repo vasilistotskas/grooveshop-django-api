@@ -432,14 +432,21 @@ class BlogCommentViewSetTestCase(TestURLFixerMixin, APITestCase):
         self.client.force_authenticate(user=self.user)
         url = self._like_url()
         self.comment.likes.add(self.user)
-        with patch("blog.signals.dispatch_on_commit") as effect:
+        # A replayed add writes no row and its signal carries no pk, so the
+        # hook the like guard skips is what tells a replay from a change.
+        with (
+            patch("blog.signals.dispatch_on_commit") as effect,
+            patch.object(BlogCommentViewSet, "like_changed") as changed,
+        ):
             with CaptureQueriesContext(connection) as queries:
                 self._assert_likes(self.client.put(url), True, self.user)
             self._assert_no_like_writes(queries)
+            changed.assert_not_called()
             self.comment.likes.remove(self.user)
             with CaptureQueriesContext(connection) as queries:
                 self._assert_likes(self.client.delete(url), False)
             self._assert_no_like_writes(queries)
+            changed.assert_not_called()
             effect.assert_not_called()
 
     def _assert_no_like_writes(self, queries):

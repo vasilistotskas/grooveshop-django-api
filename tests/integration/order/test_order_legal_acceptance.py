@@ -660,7 +660,7 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
                 {"contentHash": ["invalid", "null_characters_not_allowed"]},
             ),
             "lone surrogate in the hash": (
-                {"slug": "terms", "contentHash": "a" * 63 + "\ud800"},
+                {"slug": "terms", "contentHash": "a" * 63 + chr(0xD800)},
                 {
                     "contentHash": [
                         "invalid",

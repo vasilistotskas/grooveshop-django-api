@@ -3,6 +3,426 @@
 
 
 
+## v3.310.0 (2026-12-19)
+
+### Bug fixes
+
+* fix(legal): a legal text exists in a language only when its served body shows something
+
+`served_text`, the legal page write guard and the store's locale coverage
+judged a legal text by `body.strip()`, so an editor's emptied body
+(`<p>&nbsp;</p>`) counted as a text: it got a content hash, could be
+recorded as accepted, while the storefront showed that language's
+visitors another language's text. One predicate now decides,
+`legal_disclosures.served_body`: the body with its generated blocks
+filled in, judged by `has_visible_content`, so a block the store's setup
+fills with nothing counts as nothing too.
+
+The docstrings, the guard and locale messages and creation-records §3.6
+said the storefront 404s a legal page with no text in the language; it
+shows another language's text (the store's default first). Checkout keeps
+its exact-language rule: an order in such a language is refused, and the
+page has no hash for it.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* fix(order): compare the legal texts shown before any other work on an order request
+
+The version check ran after the body was validated and the cart loaded, so a
+stale request could merge a guest cart, touch reservations and last activity,
+or start a pickup-point catalogue resync before it was refused. The view now
+validates legalDocuments on its own and compares them first, right after the
+agent replay lookup.
+
+The pickup-point resync tests move to their own module, with the locker
+order helpers shared from tests/utils/locker_orders.py, so the pickup
+address tests stay under the module size limit.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* fix(order): refuse a form body's legalDocuments that is not indexed
+
+DRF reads a list of objects from a form or multipart body only as indexed
+keys and treats a bare legalDocuments, legalDocuments[] or a dotted key as an
+absent field, so such a request skipped the version check. Those keys now
+reach validation as sent and are refused 400 not_a_list.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* fix(order): compare a shown legal text version as the exact string sent
+
+RegexField trimmed whitespace and turned a number into its digits, so a
+wrapped hash matched the version in force and a 64-digit integer was read as
+a hash. The field now refuses anything but a string of 64 lowercase hex
+digits with 400 invalid.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* fix(legal): serve every legal body with its markers filled in, text or not
+
+A translation whose served body showed nothing kept its stored body in the
+response, so a body holding only a marker whose block renders nothing (the
+data protection officer block with no contact set) served the merchant's note
+from the marker, and translatedLocales, judged on the stored body, named the
+language. The response now always serves the filled-in body, and the
+languages a page is written in, its content hashes and order acceptance all
+judge that served body (legal_disclosures.is_text).
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* fix(page-config): search content pages by what they serve, not their stored HTML
+
+The list's search ran over the stored body, so a word in a generated block's
+marker, a note for the merchant that is never served, or a tag name found
+pages that show none of it. No client searches page bodies; the search now
+reads the title and slug.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* fix(legal): say checkout refuses orders only without the terms or privacy policy
+
+The locale refusal, the empty-body and the scheduled-page messages said a
+missing legal text makes checkout refuse every order, but only the terms of
+use and the privacy policy do; a missing cookie policy refuses none. The
+messages and the coverage docstrings now say which, and the helper that
+named a 404 says the storefront shows another language's text.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* fix(order): fill the terms pointer of earlier orders and read it alone
+
+No release that leaves Order.terms_version empty serves any more, so
+migration 0135 fills it for the orders placed before it from their
+acceptance rows: the terms row in the order's language (that of its
+last placement), then the latest by time and id. The confirmation's
+transition read of those rows goes, and it reads the pointer alone. ([`50f2a27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50f2a27e715173acd99f2e10b2d259353d2e9a2b))
+
+* fix(page_config): the legal text rewrite purges the storefront's cached pages ([`50f2a27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50f2a27e715173acd99f2e10b2d259353d2e9a2b))
+
+* fix(cache): purge the storefront caches by the names they really have (#1146) ([`a9c3c21`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a9c3c21cc9d19d9bf95348df5b8061790eda1889))
+
+* fix(cache): purge the anonymous loyalty summary as a cached function, and drop purge names that match nothing
+
+The storefront caches the anonymous loyalty summary with
+defineCachedFunction, stored under cache:nitro:functions:, but the loyalty
+surface purged it as a handler, so a change to the programme left it served
+until its cache expired. It is now purged as a function, and the tier
+ladder (a cached handler, `loyalty-tiers`) that no surface purged joins it.
+
+The handler names the storefront deleted (ProductImageViewSet,
+ProductImageDetail, ProductTagsViewSet, loyalty-settings,
+shipping.acs.nearest, shipping.acs.stations) are removed from the product,
+loyalty and shipping surfaces: a purge of them reported success and cleared
+nothing. nuxt-ai-ready stays, documented as a module's own cache.
+
+Tests pin the new patterns against the key shapes Nitro stores, through a
+mirror of the purge endpoint's matcher, and that no surface names a deleted
+handler.
+
+Closes #1144
+
+What's new: none
+Internal cache purge names only. ([`a9c3c21`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a9c3c21cc9d19d9bf95348df5b8061790eda1889))
+
+* fix(loyalty): a tier edit purges the storefront's cached loyalty reads
+
+The loyalty cache surface declared no invalidated_by, so an edited tier or
+tier name stayed behind the storefront's cached ladder, anonymous summary
+and programme page until each expired. The surface is now marked stale by
+LoyaltyTier and LoyaltyTierTranslation.
+
+Refs #1144
+
+What's new: none
+Internal cache invalidation only. ([`a9c3c21`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a9c3c21cc9d19d9bf95348df5b8061790eda1889))
+
+* fix(cache): purge the brand list and a product's variants, and name the settings route that exists
+
+The storefront's ProductBrandAll (the brand list) and ProductVariantsViewSet
+(a product's variants) are cached handlers whose data the products surface
+is already marked stale by, but no surface purged them. Both join the
+products surface.
+
+The settings surface description and a comment in the integrations settings
+named /api/settings and /api/settings/get, routes the storefront does not
+have; they now name /api/settings/public, in the Greek and English
+catalogues too.
+
+Refs #1144
+
+What's new: none
+Internal cache purge names and texts only. ([`a9c3c21`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a9c3c21cc9d19d9bf95348df5b8061790eda1889))
+
+* fix(cache): stop purging the anonymous loyalty summary, which is never cached
+
+/loyalty/summary answers 401 to an anonymous caller, and the storefront's
+cached function rethrows without storing it, so a purge of LoyaltySummaryAnon
+matched nothing. The loyalty surface keeps the tier ladder and the programme
+page, and the tests pin the exact list.
+
+Refs #1144
+
+What's new: none
+Internal cache purge names only. ([`a9c3c21`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a9c3c21cc9d19d9bf95348df5b8061790eda1889))
+
+* fix(cache): a tier edit purges every page, not only the loyalty programme page
+
+The loyalty_hero section reads the tier ladder and the page builder places it
+on any page, so a purge of /loyalty-program alone left the ladder on the home
+page and on a merchant's own pages for up to 600 s. The surface now purges
+every cached page of the store, as the content pages do.
+
+Refs #1144
+
+What's new: none
+Internal cache purge only. ([`a9c3c21`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a9c3c21cc9d19d9bf95348df5b8061790eda1889))
+
+* fix(cache): the loyalty and products surface descriptions name what they purge
+
+The loyalty description named settings and summaries, which it no longer
+purges; the products description now lists the variants and brands it does.
+
+Refs #1144
+
+What's new: none
+Admin surface descriptions only. ([`a9c3c21`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a9c3c21cc9d19d9bf95348df5b8061790eda1889))
+
+* fix(emails): keep recipients' addresses out of failure logs, stored task results and queued webhook events (#1143) ([`f11d248`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f11d2483807eec098d9028429d33297e7af7e098))
+
+* fix(emails): log a failed send by its class and code only
+
+deliver_to logged every failed send with its traceback, and a transport's
+error can quote the recipient (smtplib.SMTPRecipientsRefused lists it). The
+warning now carries log.describe_failure, the same class and SMTP or HTTP
+code the EmailLog row stores, and no traceback. Tests raise an SMTP refusal,
+a Resend 422 and a Resend connection error that quote the address and check
+every captured record, extras and traceback included, and the row.
+
+Closes #1137 ([`f11d248`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f11d2483807eec098d9028429d33297e7af7e098))
+
+* fix(emails): raise SMTP failures again without the recipient's address
+
+The SMTP transport now raises a failure as the same smtplib class with its
+codes kept, refused recipients and senders masked and the server's reply
+dropped, and without the original as its context. Nothing after the send
+sees an address: MonitoredTask's failure log, the django_celery_results
+row and its traceback, and callers' own log lines. core.retry still reads
+the codes and is_recipient_refused the class, so retries and bounces work
+as before.
+
+Closes #1137 ([`f11d248`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f11d2483807eec098d9028429d33297e7af7e098))
+
+* fix(emails): raise any other SMTP error again with its class name as its text
+
+smtplib writes a server's reply into some exceptions that carry no code: a
+plain SMTPException from SMTP.auth past its challenge limit quotes the last
+reply. Every smtplib error the sanitiser does not rebuild from its code is
+now raised again as its own class with the class name as its text, so the
+retry rules are unchanged.
+
+Closes #1137 ([`f11d248`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f11d2483807eec098d9028429d33297e7af7e098))
+
+* fix(emails): queue a provider event's own fields, in the shape Resend sends
+
+The receiver queued Resend's whole payload, whose recipients, sender,
+subject and bounce message can hold an address; a task's arguments reach
+its failure log and its stored result. It now queues only what
+events.process reads (type, time, the provider's id, our schema and log
+tags, the detail tokens), and only for an event about a message we sent
+whose time names a real moment, whose ids are uuids and whose schema tag
+is a schema name. Any other event, a malformed one included (a list
+type, an impossible date, a list data), is answered 200 and dropped, as
+a retry would bring the same. events.process no longer falls back to
+the current time for an event without one.
+
+Closes #1138 ([`f11d248`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f11d2483807eec098d9028429d33297e7af7e098))
+
+* fix(emails): keep a backend's address error, a zoneless event time and a transport's own text out of the record
+
+- _deliver_smtp raises again, without the text, the ValueError Django's SMTP
+  backend raises for an address or header it cannot encode (prep_address
+  quotes the address, so it reached the failure log and the stored row)
+- events._is_time requires a time zone: a zoneless time and a bare date are
+  dropped like any other malformed event
+- the transport docstring and docs/emails/delivery.md say that only
+  Resend's HTTPError is worded by emails.resend; connection errors and
+  timeouts keep requests' own text ([`f11d248`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f11d2483807eec098d9028429d33297e7af7e098))
+
+* fix(shipping_boxnow): a creation dispatched before a shipment was canceled asks BOX NOW for nothing (#1141) ([`5157e66`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5157e6645eb3fa6fc05399de8b1f02c0b9344282))
+
+* fix(shipping_boxnow): a creation dispatched before a shipment was canceled asks BOX NOW for nothing
+
+The creation phase read the order's status but never the shipment's own
+canceled state, so a delayed, retried or redelivered creation task stamped
+mint_started_at and asked BOX NOW for a parcel against a shipment staff had
+canceled while the order stayed active. On the locked row, a CANCELED
+shipment with no parcel is now returned unchanged: no claim, no credential
+check, no BOX NOW call. The task answers shipment_canceled with no retry and
+no alert. The reissue resets the row to PENDING_CREATION before it
+dispatches, so it still creates a parcel. The guard reads after the
+unresolved-parcel refusal, which still reaches staff.
+
+What's new: none
+
+Closes #1139 ([`5157e66`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5157e6645eb3fa6fc05399de8b1f02c0b9344282))
+
+* fix(shipping_boxnow): "Create BoxNow parcel now" resets a canceled shipment of an unpaid order
+
+On an order still awaiting its online payment the button returned before the
+reset and said the parcel is created automatically after the payment. Since a
+canceled shipment is no longer created for, the payment's dispatch would have
+created nothing. The button now resets the canceled shipment to
+pending_creation, as it does for a paid order, and says the parcel is created
+once the payment is confirmed. A canceled order is refused as before.
+
+What's new: none
+
+Closes #1139 ([`5157e66`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5157e6645eb3fa6fc05399de8b1f02c0b9344282))
+
+* fix(shipping_boxnow): a cancel clears a mint claim nobody holds
+
+A claim whose TTL had expired stayed stamped on a canceled shipment for good:
+the creation now returns a canceled shipment unchanged and the sweeps skip it.
+Recording a cancel clears such a claim (the key stays, set to None, as
+creation_attempted reads it); a claim inside the TTL is a creation in flight
+and is left to its phase 3.
+
+What's new: none
+
+Closes #1139 ([`5157e66`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5157e6645eb3fa6fc05399de8b1f02c0b9344282))
+
+* fix(shipping_boxnow): a canceled order awaiting its payment gets the canceled-order message
+
+"Create BoxNow parcel now" on a canceled order whose online payment was
+still pending answered that the parcel is created once the payment is
+confirmed, though the creation refuses an order that ships nothing. Such
+an order now gets the canceled-or-refunded refusal. ([`5157e66`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5157e6645eb3fa6fc05399de8b1f02c0b9344282))
+
+* fix(shipping_boxnow): reissue for an unpaid order decides under the order lock
+
+"Create BoxNow parcel now" read the order as unpaid without a lock, then
+reset the canceled shipment for the payment's own dispatch to create. A
+payment that committed in between, and whose creation ran first, found the
+shipment still canceled and did nothing; the reset then left a shipment
+nothing would create. The action now locks the order and then the
+shipment (shipping.locks.lock_with_order) and decides and resets under
+that lock, which every payment settlement holds: a payment that landed
+first reads as paid and the button dispatches the creation itself, one
+that lands meanwhile waits for the reset and dispatches a creation that
+finds it. ([`5157e66`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5157e6645eb3fa6fc05399de8b1f02c0b9344282))
+
+### Documentation
+
+* docs(order): say which order refusals send a code other than error.type
+
+The order-create error body described code as always equal to error.type,
+which is false for total_changed, cart_changed and legal_document_changed.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* docs(order): list every code a malformed legalDocuments entry is refused with
+
+The order records doc gave invalid for every malformed hash; an empty hash
+is blank, a null one null and a missing one required. The error contract now
+also names legal_document_unavailable beside legal_document_changed. A test
+pins each documented code.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* docs(order): give the codes a null legalDocuments entry and a NUL hash get
+
+A null entry is refused null at its index, not invalid under nonFieldErrors,
+and a hash holding a NUL character or a lone surrogate gets DRF's
+null_characters_not_allowed or surrogate_characters_not_allowed beside
+invalid. The test pins each.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* docs(whats-new): the rewritten terms, privacy and cookie texts and where an edited page shows them ([`50f2a27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50f2a27e715173acd99f2e10b2d259353d2e9a2b))
+
+* docs(settings): say where the BoxNow shipping price lives
+
+The comment named two settings that a migration dropped and a function that
+no longer exists; the price is a ShippingRate row.
+
+Refs #1144
+
+What's new: none
+Comment only. ([`a9c3c21`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a9c3c21cc9d19d9bf95348df5b8061790eda1889))
+
+### Features
+
+* feat(legal): an order can name the legal text versions its buyer was shown (#1142) ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* feat(legal): an order can name the legal text versions its buyer was shown
+
+The content page of each checkout legal text (terms, privacy) now carries
+`contentHashes`, the version of the text it serves in each language, read
+through the one function order acceptance uses (`served_text`), so the hash
+a page is served with is the hash checkout records.
+
+Order creation takes an optional `legalDocuments: [{slug, contentHash}]`.
+When given, each version is compared with the one in force in the order's
+language before anything is created (resumed orders included): a
+difference answers 409 `legal_document_changed` with `error.documents`,
+under `error.type` `invalid_order_data` until clients list the code. A slug
+outside the checkout texts, a malformed hash, a text left out or named
+twice answer 400 with their codes. Without the field, today's behaviour.
+The field becomes required once the storefront and the gateway send it.
+
+Also declares `error.document`, which `legal_document_unavailable` already
+sent, in the order create error schema.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* feat(page_config): rewrite the platform's legal texts and fill the terms pointer of earlier orders (#1145) ([`50f2a27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50f2a27e715173acd99f2e10b2d259353d2e9a2b))
+
+* feat(page_config): the platform's legal texts are rewritten after the 2026-12-18 compliance review
+
+The terms of use, the privacy policy and the cookie policy are rewritten
+in Greek and English, with the store's own facts (the seller, the data
+protection officer, the data recipients, the cookie table) in generated
+blocks the release before this one already fills in. Migration 0042
+brings every store still on the platform's text forward and stamps it;
+a page whose text is the merchant's is left as it is and shown the
+rewrite in its update review.
+
+Refs #1131 ([`50f2a27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50f2a27e715173acd99f2e10b2d259353d2e9a2b))
+
+### Performance improvements
+
+* perf(order): the terms pointer backfill writes only orders with a terms row ([`50f2a27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50f2a27e715173acd99f2e10b2d259353d2e9a2b))
+
+### Testing
+
+* test(order): give the order-create error tests their store's legal texts
+
+Order creation judges the legal texts before the body since the shown
+versions are compared first, so a store without its terms and privacy
+policy answers 409 legal_document_unavailable before any field error. Every
+store that takes orders has them; these tests now do too, and again test
+the field errors and the access log's code.
+
+Refs #1140 ([`ed40e1e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed40e1e313cf488cbc2f8ad267905e1a4fb9d388))
+
+* test(page_config): the rewrite leaves a reviewed page on the previous platform text
+
+The revision guard was only shown keeping a merchant's own text, which no
+platform text matches, so the guard was never what kept it. ([`50f2a27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/50f2a27e715173acd99f2e10b2d259353d2e9a2b))
+
+* test(cache): key the brand and variant samples as the storefront does, and fail without the purge
+
+Refs #1144
+
+What's new: none
+Test only. ([`a9c3c21`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a9c3c21cc9d19d9bf95348df5b8061790eda1889))
+
+* test(shipping_boxnow): a canceled shipment with an unresolved parcel still refuses with the staff alert
+
+Pins the guard's place after the unresolved-parcel refusal: a stale creation
+for a canceled shipment whose parcel BoxNow may hold still raises
+BoxNowUnresolvedParcelError, and the task alerts staff to release the lock. ([`5157e66`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5157e6645eb3fa6fc05399de8b1f02c0b9344282))
+
 ## v3.309.0 (2026-12-19)
 
 ### Bug fixes

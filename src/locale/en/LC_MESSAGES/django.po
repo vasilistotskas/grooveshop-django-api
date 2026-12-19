@@ -892,14 +892,14 @@ msgstr "A legal page cannot be deleted: the storefront serves it, and checkout r
 msgid "A legal page keeps its slug: the storefront serves it at a fixed address, and checkout records it by that slug."
 msgstr "A legal page keeps its slug: the storefront serves it at a fixed address, and checkout records it by that slug."
 
-msgid "A legal page must be published now, not scheduled for later: the storefront hides it until then, and checkout refuses every order meanwhile."
-msgstr "A legal page must be published now, not scheduled for later: the storefront hides it until then, and checkout refuses every order meanwhile."
+msgid "A legal page must be published now, not scheduled for later: the storefront hides it until then and, if it is the terms of use or the privacy policy, checkout refuses every order meanwhile."
+msgstr "A legal page must be published now, not scheduled for later: the storefront hides it until then and, if it is the terms of use or the privacy policy, checkout refuses every order meanwhile."
 
 msgid "A legal page must stay published: the storefront hides it, and checkout refuses every order while the terms of use or privacy policy cannot be shown. Edit its text instead."
 msgstr "A legal page must stay published: the storefront hides it, and checkout refuses every order while the terms of use or privacy policy cannot be shown. Edit its text instead."
 
-msgid "A legal page needs a body in every language the store serves: the storefront shows nothing in that language, and checkout refuses every order there."
-msgstr "A legal page needs a body in every language the store serves: the storefront shows nothing in that language, and checkout refuses every order there."
+msgid "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text and, if it is the terms of use or the privacy policy, checkout refuses every order there."
+msgstr "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text and, if it is the terms of use or the privacy policy, checkout refuses every order there."
 
 msgid "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
 msgstr "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
@@ -9608,6 +9608,9 @@ msgstr "Name between 1 and %(limit)s asset ids."
 msgid "Name each item only once."
 msgstr "Name each item only once."
 
+msgid "Name each legal document once."
+msgstr "Name each legal document once."
+
 #, python-format
 msgid "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s — Sort position: %(sort)s"
 msgstr "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s — Sort position: %(sort)s"
@@ -10403,6 +10406,9 @@ msgstr "Only after you have checked with BOX NOW that it holds no parcel for thi
 #, python-format
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
+
+msgid "Only for a page an order records the acceptance of (the terms of use and the privacy policy), else null: the version of the text served in each language, keyed by language code, a language with no text left out. Send the one of the order's language as legalDocuments[].contentHash when placing an order after showing this text."
+msgstr "Only for a page an order records the acceptance of (the terms of use and the privacy policy), else null: the version of the text served in each language, keyed by language code, a language with no text left out. Send the one of the order's language as legalDocuments[].contentHash when placing an order after showing this text."
 
 msgid "Only for goods that are fit to sell again. Recorded on the stock log with your name."
 msgstr "Only for goods that are fit to sell again. Recorded on the stock log with your name."
@@ -13954,6 +13960,9 @@ msgstr "Send the receipt to myDATA"
 msgid "Send the revision you are changing in If-Match."
 msgstr "Send the revision you are changing in If-Match."
 
+msgid "Send the version of both the terms of use and the privacy policy."
+msgstr "Send the version of both the terms of use and the privacy policy."
+
 msgid "Sender Name"
 msgstr "Sender Name"
 
@@ -16014,6 +16023,9 @@ msgstr "The ledger refund this document credits. One document per refund; empty 
 msgid "The legal obligation the retention rests on."
 msgstr "The legal obligation the retention rests on."
 
+msgid "The legal page's slug."
+msgstr "The legal page's slug."
+
 msgid "The line a goods row was taken from; empty otherwise."
 msgstr "The line a goods row was taken from; empty otherwise."
 
@@ -16130,6 +16142,9 @@ msgstr "The order's delivery stays locked: it still has a live voucher or parcel
 
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
+
+msgid "The page's contentHashes entry for the order's language, as served with the text shown."
+msgstr "The page's contentHashes entry for the order's language, as served with the text shown."
 
 msgid "The pages, theme and sections a store published with the page builder, and every page rendered with them. Purges itself when a release is published or rolled back; saving a draft purges nothing."
 msgstr "The pages, theme and sections a store published with the page builder, and every page rendered with them. Purges itself when a release is published or rolled back; saving a draft purges nothing."
@@ -16467,6 +16482,9 @@ msgstr "The store's owner received the matching notice."
 msgid "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
 msgstr "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
 
+msgid "The store's terms of use or privacy policy changed after you read them. Read them again and place the order."
+msgstr "The store's terms of use or privacy policy changed after you read them. Read them again and place the order."
+
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 
@@ -16564,6 +16582,9 @@ msgstr "The value free shipping and a free payment fee are judged on: the produc
 
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
+
+msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed. Optional for now; it will be required."
+msgstr "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed. Optional for now; it will be required."
 
 msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
 msgstr "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
@@ -17285,8 +17306,8 @@ msgid "Transfer outside the EU"
 msgstr "Transfer outside the EU"
 
 #, python-format
-msgid "Translate these legal documents before serving the locale — the storefront 404s each of them in a language it has no body for: %(details)s"
-msgstr "Translate these legal documents before serving the locale — the storefront 404s each of them in a language it has no body for: %(details)s"
+msgid "Translate these legal documents before serving the locale: the storefront shows them in another language and, while the terms of use or the privacy policy have no text in it, checkout refuses every order there: %(details)s"
+msgstr "Translate these legal documents before serving the locale: the storefront shows them in another language and, while the terms of use or the privacy policy have no text in it, checkout refuses every order there: %(details)s"
 
 msgid "Translation"
 msgstr "Translation"
@@ -18410,6 +18431,9 @@ msgstr "What made the statement refunded: its settled refunds, or staff confirmi
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 
+msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed`` and ``legal_document_changed``, whose ``error.type`` is ``invalid_order_data``."
+msgstr "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed`` and ``legal_document_changed``, whose ``error.type`` is ``invalid_order_data``."
+
 msgid "What shoppers look for most."
 msgstr "What shoppers look for most."
 
@@ -19484,6 +19508,12 @@ msgstr "``invalid_coupon`` / ``invalid_gift_card`` only."
 
 msgid "``invalid_coupon`` only."
 msgstr "``invalid_coupon`` only."
+
+msgid "``legal_document_changed`` only: the slug of each legal page whose version shown is no longer the one in force."
+msgstr "``legal_document_changed`` only: the slug of each legal page whose version shown is no longer the one in force."
+
+msgid "``legal_document_unavailable`` only: the slug of the legal page the store cannot show."
+msgstr "``legal_document_unavailable`` only: the slug of the legal page the store cannot show."
 
 msgid "``pending_confirmation`` for every visitor: an email may follow, never promised. ``already_subscribed`` only when the signed-in account submitted one of its own verified addresses and the account's subscription to the newsletter is already confirmed; no email is sent then."
 msgstr "``pending_confirmation`` for every visitor: an email may follow, never promised. ``already_subscribed`` only when the signed-in account submitted one of its own verified addresses and the account's subscription to the newsletter is already confirmed; no email is sent then."

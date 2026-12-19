@@ -1,7 +1,11 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from page_config.models import ContentPage
+from page_config.models import (
+    ContentPage,
+    ContentPageTranslation,
+    legal_text_hash,
+)
 from user.factories.account import UserAccountFactory
 
 
@@ -70,6 +74,25 @@ class TestContentPageViewSet(TestCase):
             if item["slug"] == "terms"
         )
 
+    def test_search_reads_what_a_page_serves(self):
+        """A word only in a generated block's marker (the merchant's note,
+        never served) or in the markup finds nothing; the title does."""
+        page = _make_content_page(
+            "about",
+            "Σχετικά με εμάς",
+            is_published=True,
+            body='<div id="data-protection-officer"><p>zebranote</p></div>'
+            "<p>Λίγα λόγια</p>",
+        )
+
+        def found(term):
+            response = self.client.get("/api/v1/content-page", {"search": term})
+            return [item["slug"] for item in response.json()["results"]]
+
+        assert found("zebranote") == []
+        assert found("div") == []
+        assert found("Σχετικά") == [page.slug]
+
     def test_list_carries_the_title_and_not_the_document(self):
         self.published.set_current_language("el")
         self.published.seo_title = "Όροι Χρήσης | Κατάστημα"
@@ -92,6 +115,55 @@ class TestContentPageViewSet(TestCase):
 
         assert data["translations"]["el"]["body"] == "<p>Body</p>"
         assert data["translatedLocales"] == ["el"]
+
+    def test_a_checkout_legal_page_carries_the_version_of_each_text(self):
+        """Keyed by language; a language whose body shows nothing (an
+        editor's emptied body included) has no text to accept and is left
+        out, as the storefront shows another language there (#1140)."""
+        english = ContentPageTranslation.objects.create(
+            master=self.published, language_code="en", title="Terms", body=""
+        )
+
+        for empty in (" ", "<p></p>", "<p>&nbsp;</p>"):
+            with self.subTest(body=empty):
+                ContentPageTranslation.objects.filter(pk=english.pk).update(
+                    body=empty
+                )
+
+                data = self.client.get("/api/v1/content-page/terms").json()
+
+                assert data["contentHashes"] == {
+                    "el": legal_text_hash("Όροι Χρήσης", "<p>Body</p>")
+                }
+
+    def test_a_marker_whose_block_renders_nothing_is_no_text(self):
+        """A body holding only a generated block's marker is served as the
+        block renders it, never as the merchant's note in the marker; with
+        no data protection officer set, that is nothing, so the page is not
+        written in that language and has no English version (#1140)."""
+        ContentPageTranslation.objects.create(
+            master=self.published,
+            language_code="en",
+            title="Terms",
+            body='<div id="data-protection-officer"><p>editor note</p></div>',
+        )
+
+        data = self.client.get("/api/v1/content-page/terms").json()
+
+        assert data["translations"]["en"]["body"] == "\n"
+        assert data["translatedLocales"] == ["el"]
+        assert data["contentHashes"] == {
+            "el": legal_text_hash("Όροι Χρήσης", "<p>Body</p>")
+        }
+        assert self._terms_in_list()["translatedLocales"] == ["el"]
+
+    def test_another_page_carries_no_version(self):
+        for slug in ("cookies", "about"):
+            _make_content_page(slug, slug, is_published=True)
+
+            data = self.client.get(f"/api/v1/content-page/{slug}").json()
+
+            assert data["contentHashes"] is None
 
     def test_staff_sees_unpublished_in_list(self):
         staff = UserAccountFactory(is_staff=True, is_superuser=True)

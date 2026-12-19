@@ -248,6 +248,9 @@ SPECTACULAR_SETTINGS = {
         "AgentActionTierEnum": "agent.enum.Tier",
         "AgentChangeStateEnum": "agent.enum.ChangeState",
         "OrderCreateErrorType": "order.enum.create_error.OrderCreateErrorType",
+        # ``legalDocuments[].slug`` of order creation: named for what it
+        # holds, not a bare ``SlugEnum`` the next slug choice set would take.
+        "CheckoutLegalDocumentEnum": "page_config.legal_documents.CHECKOUT_CONSENT_SLUGS",
         "OrderCancelErrorType": "order.enum.cancel_error.OrderCancelErrorType",
         "ReviewStatus": "product.enum.review.ReviewStatus",
         # ``ProductAlert.kind`` and the alert confirmation's ``kind``

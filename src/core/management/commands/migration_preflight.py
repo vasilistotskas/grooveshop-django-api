@@ -33,7 +33,7 @@ from dataclasses import dataclass
 
 from django.core.checks import Tags
 from django.core.management.base import BaseCommand, CommandError
-from django.db import DEFAULT_DB_ALIAS, connection, router
+from django.db import DEFAULT_DB_ALIAS, connection, router, transaction
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
@@ -43,6 +43,7 @@ from django_tenants.utils import get_public_schema_name
 from core.db.migration_safety import Finding, classify
 from core.db.serving_migrations import (
     Keys,
+    hold_shared_lock,
     migration_files,
     read_serving,
     schema_names,
@@ -184,22 +185,26 @@ class Command(BaseCommand):
         executor = MigrationExecutor(connection)
         by_finding: dict[Finding, list[str]] = defaultdict(list)
         try:
-            for schema_name in schema_names(connection):
-                verdict = check_schema(schema_name, known, executor, cache)
-                line = f"{schema_name}: {verdict.pending} pending"
-                if verdict.not_serving:
-                    line += (
-                        f", {verdict.not_serving} applied that the serving "
-                        "release does not have"
-                    )
-                if verdict.unconfirmed:
-                    line += (
-                        f"; judged too from {verdict.unconfirmed} release(s) "
-                        "that may serve, unconfirmed"
-                    )
-                self.stdout.write(line)
-                for finding in verdict.findings:
-                    by_finding[finding].append(schema_name)
+            # Under the writers' lock, shared: a record or a marker written
+            # meanwhile, its tables included, is seen whole or not at all.
+            with transaction.atomic(using=connection.alias):
+                hold_shared_lock(connection)
+                for schema_name in schema_names(connection):
+                    verdict = check_schema(schema_name, known, executor, cache)
+                    line = f"{schema_name}: {verdict.pending} pending"
+                    if verdict.not_serving:
+                        line += (
+                            f", {verdict.not_serving} applied that the "
+                            "serving release does not have"
+                        )
+                    if verdict.unconfirmed:
+                        line += (
+                            f"; judged too from {verdict.unconfirmed} "
+                            "release(s) that may serve, unconfirmed"
+                        )
+                    self.stdout.write(line)
+                    for finding in verdict.findings:
+                        by_finding[finding].append(schema_name)
         finally:
             connection.set_schema_to_public()
 

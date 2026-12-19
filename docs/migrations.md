@@ -251,7 +251,9 @@ records, in tables of its own kept out of the migration state like
 Both writers hold one advisory lock and write every schema in one
 transaction, each schema in a savepoint, and a schema whose store was
 deleted meanwhile, before or during its write, is skipped. The preflight
-judges the whole plan once from the record (the schema's rows, less every
+reads under the same lock, held shared, so a write that runs meanwhile (the
+first record of a schema, its tables included) is seen whole or not at all.
+It judges the whole plan once from the record (the schema's rows, less every
 migration it has a file for that the record lacks, with Django's squash
 rules run on the rest, so a squash of migrations the record names counts as
 applied) and once from each pending marker, and blocks on every finding of any of them.

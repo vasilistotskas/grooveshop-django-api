@@ -22,6 +22,7 @@ migration added later to these apps keeps the cases true.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from io import StringIO
 
@@ -49,12 +50,16 @@ from core.db.serving_migrations import (
     LOCK_KEY,
     Keys,
     ServingMigration,
+    UnconfirmedMigration,
+    hold_lock,
     read_serving,
     release_keys,
     use_schema,
     write_record,
+    write_unconfirmed,
 )
 from tenant.models import Tenant
+from tests.utils.concurrency import in_thread
 from tests.utils.migrations import migrate
 
 NOTIFICATION_SERVES = (
@@ -378,6 +383,64 @@ class TestTheMarkTakesTheLock(TestCase):
         _mark()
 
         assert _holds_the_lock()
+
+
+WAIT = 30
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_preflight_waits_for_a_first_record_and_sees_it_whole():
+    # The runbook's ``record_serving_migrations`` run by hand can overlap a
+    # PreSync preflight, and the first record of a schema creates its
+    # tables. The writer below holds the lock, creates the record of a
+    # release without 0022 and a marker beside it in one transaction, and
+    # waits. The preflight must wait for it, then judge from both: read
+    # meanwhile, it would see no table, or one without the other, and judge
+    # from what the schema applied.
+    public = get_public_schema_name()
+    graph = MigrationLoader(None).graph
+    newer = set(graph.backwards_plan(NOTIFICATION_UNIQUE))
+    applied = _in_public(release_keys)
+    record = applied - newer
+    assert _in_public(read_serving) == (None, [])
+    written, waited = threading.Event(), threading.Event()
+    writer_failures: list[BaseException] = []
+    refusals: list[BaseException] = []
+    out, err = StringIO(), StringIO()
+
+    def first_record() -> None:
+        with transaction.atomic():
+            hold_lock(connection)
+            use_schema(connection, public)
+            write_record(connection, record)
+            write_unconfirmed(connection, applied)
+            written.set()
+            waited.wait(WAIT)
+
+    def preflight() -> None:
+        call_command("migration_preflight", stdout=out, stderr=err)
+
+    try:
+        writer = in_thread(first_record, writer_failures)
+        assert written.wait(WAIT)
+        reader = in_thread(preflight, refusals)
+        blocked = reader.blocked_within(WAIT)
+        waited.set()
+        writer.finish(WAIT)
+        reader.finish(WAIT)
+    finally:
+        waited.set()
+        with connection.cursor() as cursor:
+            for model in (ServingMigration, UnconfirmedMigration):
+                cursor.execute(
+                    f'DROP TABLE IF EXISTS "{public}"."{model._meta.db_table}"'
+                )
+
+    assert blocked
+    assert writer_failures == []
+    assert [type(refusal) for refusal in refusals] == [CommandError]
+    assert out.getvalue().splitlines()[0] == _line(record, unconfirmed=1)
+    assert _blocks(err.getvalue().splitlines()) == [UNIQUE_BLOCK]
 
 
 class TestJudgedFromTheServingRelease(TestCase):

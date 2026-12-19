@@ -26,8 +26,10 @@ its store takes them along:
 
 ``migration_preflight`` judges a deploy from the record, and from each
 pending marker as well (``docs/migrations.md``). Both writers hold one
-transaction-level advisory lock. Every function takes the connection and
-works on the schema it is set to.
+transaction-level advisory lock, and the preflight holds it shared while it
+reads, so it sees a writer's transaction, the tables it creates included,
+whole or not at all. Every function takes the connection and works on the
+schema it is set to.
 """
 
 from __future__ import annotations
@@ -50,8 +52,21 @@ type Keys = frozenset[MigrationKey]
 
 _apps = Apps()
 
-# pg_advisory_xact_lock's key: a stable number of this module's own.
+# The advisory lock's key: a stable number of this module's own.
 LOCK_KEY = zlib.crc32(b"serving_migrations")
+
+
+def hold_lock(connection: BaseDatabaseWrapper) -> None:
+    """Hold the lock alone until the transaction ends: a writer's."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [LOCK_KEY])
+
+
+def hold_shared_lock(connection: BaseDatabaseWrapper) -> None:
+    """Hold the lock beside other readers until the transaction ends: it
+    waits for a writer's transaction to end, and a writer waits for it."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock_shared(%s)", [LOCK_KEY])
 
 
 class ServingMigration(models.Model):
@@ -166,12 +181,10 @@ def read_serving(
     """The record (``None`` when the schema has none) and every pending
     marker, in a stable order.
 
-    Read in one statement: ``record_serving_migrations`` replaces the record
-    and clears the markers in one transaction, and READ COMMITTED gives one
-    statement one snapshot, so that write is seen whole or not at all. Read
-    apart, a write landing between the two would show the record before and
-    no marker. A table created after the check below reads as absent, which
-    judges the schema from what it has applied."""
+    A reader holds the lock shared (``hold_shared_lock``), so a writer's
+    transaction, the tables it creates included, is seen whole or not at
+    all. Read in one statement too: READ COMMITTED gives one statement one
+    snapshot, so the record and the markers are read as one state."""
     has_record = _has_table(connection, ServingMigration)
     has_markers = _has_table(connection, UnconfirmedMigration)
     record_rows = ServingMigration.objects.using(connection.alias).values_list(
@@ -247,8 +260,7 @@ def write_every_schema(
     written: list[tuple[str, int | None]] = []
     try:
         with transaction.atomic(using=connection.alias):
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_xact_lock(%s)", [LOCK_KEY])
+            hold_lock(connection)
             for schema_name in schema_names(connection):
                 try:
                     with transaction.atomic(using=connection.alias):

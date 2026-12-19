@@ -111,11 +111,9 @@ default 3000). Without it the only bound was the session's 30 s
   statement due to lock timeout`, and the migration rolls back. The PreSync
   Job runs the hook again after a pause (its `backoffLimit`), and the next
   attempt resumes after the last migration that committed. The preflight runs
-  again too, and takes what the failed attempt committed for the release that
-  serves: a later migration that constrains a table or a column of the same
-  deploy is then refused, although nothing that serves writes to it. Nothing
-  breaks meanwhile; ship the commit again with `accepted_downtime` on that
-  migration, saying so. When every
+  again too, and judges the whole deploy from the release that serves, as on
+  the first attempt: what that attempt committed is not taken for the serving
+  release's (see "What it judges against" below). When every
   attempt fails the sync stops, the old pods keep serving, and Argo CD does
   not retry the same commit: find what holds the lock (`pg_blocking_pids`,
   a long report or a dump) and sync again.
@@ -208,7 +206,7 @@ constraint forbids", which no tool can check, so check it in review.
 
 `manage.py migration_preflight` (`src/core/db/migration_safety.py`) checks
 every schema `migrate_schemas` would touch — `public` and every tenant
-row — against the migrations already applied to it. `makemigrations
+row — against the migrations of the release that serves it. `makemigrations
 --check` keeps each release's models equal to its migration state, so
 that applied state IS the serving release's model state. A pending
 operation blocks when its database effect removes, renames or tightens a
@@ -220,6 +218,26 @@ runs:
   then the head migrates on top;
 - **as step 0 of the PreSync hook**, before `migrate_schemas`. A failure
   stops the sync before any DDL runs, and the old pods keep serving.
+
+**What it judges against.** The serving release's migrations are the ones
+applied to the schema, less the ones a deploy that has not finished applied.
+When the preflight lets a deploy start, it records in each schema the
+migrations that deploy applies there (the table `migration_preflight_planned`,
+kept out of the migration state like `django_migrations`); a refusal records
+nothing. The deploy is finished once every schema holds all of its record:
+`migrate_schemas` takes the schemas one after another and the pods roll only
+once the hook passed, so until then no pod of it serves, in any schema. While
+it is unfinished, the next run (the Job's retry, or the next commit when the
+sync failed) leaves its record out of every schema's serving set and judges
+the whole deploy again. Without that, the retry took the first attempt's
+column for one the serving release writes and refused the unique constraint
+built on it in the next migration (`notification` 0021 and 0022, `order` 0107
+and 0108), and a contract naming that attempt's expand passed while the
+release before it still served. A schema with no record (a store provisioned
+since the last deploy) is judged against what it holds, which is the serving
+release's. Each schema's line says how many of its pending migrations an
+unfinished attempt already applied: `public: 2 pending, 1 applied by an
+attempt that did not finish`.
 
 Because it compares against the database rather than the git history,
 it also catches a deploy that skips a release: pinning production from
@@ -331,7 +349,7 @@ clients read the new name, removes it together with the old columns (the
 After a contract migration runs, the image can roll back to N, not to
 N-1: N-1 still reads the dropped columns.
 
-The preflight takes the applied migrations for the release that serves. A
-rollback breaks that: after N+1 -> N, N+1's migrations stay applied while N's
-pods serve. Deploy N+1 again before N+2, or a contract N+2 carries passes the
+The preflight takes the applied migrations of a finished deploy for the
+release that serves. A rollback breaks that: after N+1 -> N, N+1's migrations
+stay applied while N's pods serve, and its record says that deploy finished. Deploy N+1 again before N+2, or a contract N+2 carries passes the
 preflight while N still names its column.

@@ -23,6 +23,7 @@ migration added later to these apps keeps the cases true.
 from __future__ import annotations
 
 import threading
+import time
 from collections.abc import Callable
 from io import StringIO
 
@@ -55,6 +56,7 @@ from core.db.serving_migrations import (
     read_serving,
     reading_lock,
     release_keys,
+    schema_names,
     use_schema,
     write_record,
     write_unconfirmed,
@@ -73,6 +75,7 @@ SHIPPING_SERVES = ("shipping", "0026_shipping_rate_zone_rerun")
 SHIPPING_EXPAND = ("shipping", "0027_shipping_rate_country_out_of_state")
 SHIPPING_CONTRACT = ("shipping", "0028_shipping_rate_drop_country_column")
 LOADER = "core.db.serving_migrations.MigrationLoader"
+PREFLIGHT = "core.management.commands.migration_preflight"
 WAIT = 30
 
 UNIQUE_BLOCK = (
@@ -427,6 +430,76 @@ def test_no_hold_of_the_lock_outlives_the_preflight():
     _preflight()
 
     assert _locks_held() == 0
+
+
+# A few hundred milliseconds, and a loader build that sleeps three times
+# as long: production's ``idle_in_transaction_session_timeout`` (10 s,
+# ``settings.database``) met by a slow PreSync pod.
+IDLE_TIMEOUT = "200ms"
+SLOW_BUILD_SECONDS = 0.6
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_preflight_outlasts_the_idle_transaction_timeout():
+    # The loader builds run between the read's statements. Inside one
+    # transaction, a build slower than the timeout would end the
+    # transaction and fail the preflight, and with it every deploy.
+    def slow_build(self: MigrationLoader) -> None:
+        time.sleep(SLOW_BUILD_SECONDS)
+        MigrationLoader.build_graph(self)
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SET idle_in_transaction_session_timeout = '{IDLE_TIMEOUT}'"
+        )
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(f"{PREFLIGHT}._ServingLoader.build_graph", slow_build)
+            lines = _preflight()
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("RESET idle_in_transaction_session_timeout")
+
+    assert lines[-1] == "migration preflight: safe"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_writer_waits_for_the_whole_read():
+    # The preflight pauses inside its read of public; a PostSync hook's
+    # record must wait until the read ends, not only until the lock was
+    # taken.
+    schemas = schema_names(connection)
+    read = read_serving
+    reading, resume = threading.Event(), threading.Event()
+    reader_failures: list[BaseException] = []
+    writer_failures: list[BaseException] = []
+
+    def paused_read(
+        connection: BaseDatabaseWrapper,
+    ) -> tuple[Keys | None, list[Keys]]:
+        reading.set()
+        resume.wait(WAIT)
+        return read(connection)
+
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(f"{PREFLIGHT}.read_serving", paused_read)
+            reader = in_thread(_preflight, reader_failures)
+            assert reading.wait(WAIT)
+            writer = in_thread(_record, writer_failures)
+            blocked = writer.blocked_within(WAIT)
+            resume.set()
+            reader.finish(WAIT)
+            writer.finish(WAIT)
+        recorded = _in_public(read_record)
+    finally:
+        resume.set()
+        _drop_serving_tables(schemas)
+
+    assert blocked
+    assert reader_failures == []
+    assert writer_failures == []
+    assert recorded == _applied_in_the_graph()
 
 
 @pytest.mark.django_db(transaction=True)

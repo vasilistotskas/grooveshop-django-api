@@ -26,10 +26,11 @@ its store takes them along:
 
 ``migration_preflight`` judges a deploy from the record, and from each
 pending marker as well (``docs/migrations.md``). Both writers hold one
-transaction-level advisory lock, and the preflight holds it shared while it
-reads, so it sees a writer's transaction, the tables it creates included,
-whole or not at all. Every function takes the connection and works on the
-schema it is set to.
+transaction-level advisory lock, and the preflight holds it shared, at
+session level, for its whole read (``reading_lock``). While it holds the
+lock no writer can commit, so every read it makes sees one state, the tables
+a writer creates included, even with a snapshot per statement. Every
+function takes the connection and works on the schema it is set to.
 """
 
 from __future__ import annotations
@@ -37,7 +38,8 @@ from __future__ import annotations
 import hashlib
 import zlib
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 
 from django.apps.registry import Apps
 from django.db import DatabaseError, models, transaction
@@ -62,11 +64,22 @@ def hold_lock(connection: BaseDatabaseWrapper) -> None:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [LOCK_KEY])
 
 
-def hold_shared_lock(connection: BaseDatabaseWrapper) -> None:
-    """Hold the lock beside other readers until the transaction ends: it
-    waits for a writer's transaction to end, and a writer waits for it."""
+@contextmanager
+def reading_lock(connection: BaseDatabaseWrapper) -> Generator[None]:
+    """Hold the lock shared, at session level, for the block: no
+    transaction is open while it is held, so no idle-in-transaction timeout
+    can end it. Session-level and transaction-level requests for one key
+    block each other (PostgreSQL, "Advisory Locks", 13.3.5): it waits for a
+    writer's open transaction, and a writer's ``pg_advisory_xact_lock``
+    waits for it. A session never waits on its own locks, so a writer in the
+    same session still runs."""
     with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock_shared(%s)", [LOCK_KEY])
+        cursor.execute("SELECT pg_advisory_lock_shared(%s)", [LOCK_KEY])
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock_shared(%s)", [LOCK_KEY])
 
 
 class ServingMigration(models.Model):
@@ -181,10 +194,10 @@ def read_serving(
     """The record (``None`` when the schema has none) and every pending
     marker, in a stable order.
 
-    A reader holds the lock shared (``hold_shared_lock``), so a writer's
-    transaction, the tables it creates included, is seen whole or not at
-    all. Read in one statement too: READ COMMITTED gives one statement one
-    snapshot, so the record and the markers are read as one state."""
+    The preflight reads under ``reading_lock``: while it holds the lock no
+    writer can commit, so the table checks and the rows below see one state,
+    a writer's tables included, though each statement takes a snapshot of
+    its own. The rows are read in one statement all the same."""
     has_record = _has_table(connection, ServingMigration)
     has_markers = _has_table(connection, UnconfirmedMigration)
     record_rows = ServingMigration.objects.using(connection.alias).values_list(

@@ -33,7 +33,7 @@ from dataclasses import dataclass
 
 from django.core.checks import Tags
 from django.core.management.base import BaseCommand, CommandError
-from django.db import DEFAULT_DB_ALIAS, connection, router, transaction
+from django.db import DEFAULT_DB_ALIAS, connection, router
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
@@ -43,9 +43,9 @@ from django_tenants.utils import get_public_schema_name
 from core.db.migration_safety import Finding, classify
 from core.db.serving_migrations import (
     Keys,
-    hold_shared_lock,
     migration_files,
     read_serving,
+    reading_lock,
     schema_names,
     use_schema,
 )
@@ -185,10 +185,10 @@ class Command(BaseCommand):
         executor = MigrationExecutor(connection)
         by_finding: dict[Finding, list[str]] = defaultdict(list)
         try:
-            # Under the writers' lock, shared: a record or a marker written
-            # meanwhile, its tables included, is seen whole or not at all.
-            with transaction.atomic(using=connection.alias):
-                hold_shared_lock(connection)
+            # The writers' lock, held shared for the whole read: no record or
+            # marker commits meanwhile. No transaction: a slow loader build
+            # would meet the idle-in-transaction timeout.
+            with reading_lock(connection):
                 for schema_name in schema_names(connection):
                     verdict = check_schema(schema_name, known, executor, cache)
                     line = f"{schema_name}: {verdict.pending} pending"

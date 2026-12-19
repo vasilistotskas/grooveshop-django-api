@@ -355,14 +355,19 @@ def _drop_schema(session: BaseDatabaseWrapper, schema_name: str) -> None:
         cursor.execute(f'DROP SCHEMA IF EXISTS "{schema_name}" CASCADE')
 
 
-def _holds_the_lock() -> bool:
+def _locks_held() -> int:
+    """How many holds of the lock this session has, of either level."""
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' "
             "AND pid = pg_backend_pid() AND objid = %s",
             [LOCK_KEY],
         )
-        return cursor.fetchone() == (1,)
+        return cursor.fetchone()[0]
+
+
+def _holds_the_lock() -> bool:
+    return _locks_held() == 1
 
 
 # A transaction-level lock lasts until the class's transaction ends, so each
@@ -383,6 +388,16 @@ class TestTheMarkTakesTheLock(TestCase):
         _mark()
 
         assert _holds_the_lock()
+
+
+class TestThePreflightReleasesTheLock(TestCase):
+    def test_no_hold_of_the_lock_outlives_the_preflight(self):
+        # The preflight holds the lock at session level, so only its own
+        # unlock ends the hold: a hold left behind would keep every writer
+        # waiting until the PreSync pod's session ends.
+        _preflight()
+
+        assert _locks_held() == 0
 
 
 WAIT = 30

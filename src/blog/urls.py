@@ -50,6 +50,11 @@ urlpatterns = [
         name="blog-post-detail",
     ),
     path(
+        "blog/post/<int:pk>/like",
+        BlogPostViewSet.as_view({"put": "like", "delete": "unlike"}),
+        name="blog-post-like",
+    ),
+    path(
         "blog/post/<int:pk>/update_likes",
         BlogPostViewSet.as_view({"post": "update_likes"}),
         name="blog-post-update_likes",
@@ -169,6 +174,11 @@ urlpatterns = [
         "blog/comment/<int:pk>/thread",
         BlogCommentViewSet.as_view({"get": "thread"}),
         name="blog-comment-thread",
+    ),
+    path(
+        "blog/comment/<int:pk>/like",
+        BlogCommentViewSet.as_view({"put": "like", "delete": "unlike"}),
+        name="blog-comment-like",
     ),
     path(
         "blog/comment/<int:pk>/update_likes",

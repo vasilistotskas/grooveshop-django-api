@@ -18,9 +18,11 @@ from blog.serializers.comment import (
     BlogCommentSerializer,
     BlogCommentWriteSerializer,
 )
+from blog.serializers.like import BlogLikeResponseSerializer
 from blog.serializers.post import (
     BlogPostDetailSerializer,
 )
+from blog.views.like import BlogLikeViewSet
 from core.api.action_config import (
     ActionConfig,
     SerializersConfig,
@@ -29,7 +31,6 @@ from core.api.action_config import (
 )
 from core.api.permissions import IsOwnerOrAdmin
 from core.api.serializers import ErrorResponseSerializer
-from core.api.views import BaseModelViewSet
 from tenant.features import feature_gates
 from tenant.membership import is_store_staff
 
@@ -56,6 +57,28 @@ serializers_config: SerializersConfig = {
         summary=_("Get comment thread"),
         description=_(
             "Get the complete thread (all ancestors and descendants) of this comment."
+        ),
+        tags=["Blog Comments"],
+    ),
+    "like": ActionConfig(
+        response=BlogLikeResponseSerializer,
+        operation_id="likeBlogComment",
+        summary=_("Like a comment"),
+        description=_(
+            "Adds the signed-in account's like to the comment. "
+            "If the comment is already liked, the call succeeds "
+            "and changes nothing."
+        ),
+        tags=["Blog Comments"],
+    ),
+    "unlike": ActionConfig(
+        response=BlogLikeResponseSerializer,
+        operation_id="unlikeBlogComment",
+        summary=_("Unlike a comment"),
+        description=_(
+            "Removes the signed-in account's like from the comment. "
+            "If the comment is not liked, the call succeeds "
+            "and changes nothing."
         ),
         tags=["Blog Comments"],
     ),
@@ -106,7 +129,7 @@ serializers_config: SerializersConfig = {
         error_serializer=ErrorResponseSerializer,
     )
 )
-class BlogCommentViewSet(BaseModelViewSet):
+class BlogCommentViewSet(BlogLikeViewSet):
     queryset = BlogComment.objects.all()
     serializers_config = serializers_config
 
@@ -134,6 +157,8 @@ class BlogCommentViewSet(BaseModelViewSet):
     def get_queryset(self):
         if self.action == "list":
             queryset = BlogComment.objects.for_list()
+        elif self.action in ("like", "unlike"):
+            queryset = BlogComment.objects.all()
         else:
             queryset = BlogComment.objects.for_detail()
 
@@ -175,7 +200,7 @@ class BlogCommentViewSet(BaseModelViewSet):
             "my_comments",
         ]:
             base.append(IsOwnerOrAdmin())
-        elif self.action == "update_likes":
+        elif self.action in ("update_likes", "like", "unlike"):
             # Liking is meant for OTHER users' comments, so it must not
             # require comment ownership — any authenticated user may toggle
             # a like on any comment (IsOwnerOrAdmin here made likes

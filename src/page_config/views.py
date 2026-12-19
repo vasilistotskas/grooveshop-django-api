@@ -52,7 +52,11 @@ class ContentPageViewSet(BaseModelViewSet):
 
     ordering_fields = ["slug", "created_at", "updated_at", "published_at"]
     ordering = ["slug"]
-    search_fields = ["translations__title", "translations__body", "slug"]
+    # What a page serves, as stored: its title and slug. Its body is
+    # stored HTML whose generated blocks' markers hold notes for the
+    # merchant that are never served (page_config.legal_disclosures), so
+    # a search over it matched text no shopper can read.
+    search_fields = ["translations__title", "slug"]
 
     def get_permissions(self):
         if self.action in (

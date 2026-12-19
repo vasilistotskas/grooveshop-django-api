@@ -74,6 +74,25 @@ class TestContentPageViewSet(TestCase):
             if item["slug"] == "terms"
         )
 
+    def test_search_reads_what_a_page_serves(self):
+        """A word only in a generated block's marker (the merchant's note,
+        never served) or in the markup finds nothing; the title does."""
+        page = _make_content_page(
+            "about",
+            "Σχετικά με εμάς",
+            is_published=True,
+            body='<div id="data-protection-officer"><p>zebranote</p></div>'
+            "<p>Λίγα λόγια</p>",
+        )
+
+        def found(term):
+            response = self.client.get("/api/v1/content-page", {"search": term})
+            return [item["slug"] for item in response.json()["results"]]
+
+        assert found("zebranote") == []
+        assert found("div") == []
+        assert found("Σχετικά") == [page.slug]
+
     def test_list_carries_the_title_and_not_the_document(self):
         self.published.set_current_language("el")
         self.published.seo_title = "Όροι Χρήσης | Κατάστημα"

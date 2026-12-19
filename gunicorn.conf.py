@@ -14,6 +14,10 @@ stays the single source of truth for per-pod capacity.
 import os
 from pathlib import Path
 
+# Resolved on first use, in a worker after it loaded the app: the master
+# never loads Django (``gunicorn_worker``).
+lazy from core.db import pool_watch
+
 # ``asgi:application`` and everything it imports live in ``src/``.
 # Gunicorn adds these directories to ``sys.path`` before it loads the
 # app, so this file does not depend on the image's ``PYTHONPATH``.
@@ -46,3 +50,10 @@ control_socket_disable = True
 # off — Django logging owns the request trail.
 errorlog = "-"
 accesslog = None
+
+
+def post_worker_init(worker):
+    """A worker whose connection pool hands out nothing while the database
+    answers ends itself, and the master starts a new one
+    (``core.db.pool_watch``)."""
+    pool_watch.watch.end_worker_when_stuck()

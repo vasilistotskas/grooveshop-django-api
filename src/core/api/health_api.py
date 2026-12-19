@@ -122,6 +122,8 @@ def health_live(request):
     and is suited to the *startup* gate), this touches no backing
     service, so a slow or unavailable dependency can never fail the
     Kubernetes readiness/liveness probes and de-register or restart
-    healthy workers.
+    healthy workers. A worker whose own connection pool hands out nothing
+    while the database answers is not the probe's to find: it ends itself
+    and gunicorn starts a new one (``core.db.pool_watch``).
     """
     return Response({"status": "ok"})

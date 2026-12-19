@@ -121,7 +121,7 @@ DATABASES = {
         # mode (raises ImproperlyConfigured otherwise).
         "CONN_MAX_AGE": 0 if DB_POOL_ENABLED else 600,
         "TIME_ZONE": getenv("TIME_ZONE", "Europe/Athens"),
-        "ENGINE": "django_tenants.postgresql_backend",
+        "ENGINE": "core.db.backend",
         "HOST": getenv("DB_HOST", "db"),
         "NAME": getenv("DB_NAME", "postgres"),
         "USER": getenv("DB_USER", "postgres"),
@@ -151,7 +151,7 @@ TENANT_LIMIT_SET_CALLS = True
 if SYSTEM_ENV == "ci":
     DATABASES = {
         "default": {
-            "ENGINE": "django_tenants.postgresql_backend",
+            "ENGINE": "core.db.backend",
             "NAME": getenv("DB_NAME", "postgres"),
             "USER": getenv("DB_USER", "postgres"),
             "PASSWORD": DB_PASSWORD,

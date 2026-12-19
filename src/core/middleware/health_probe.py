@@ -12,7 +12,9 @@ backing service (no DB tenant lookup, no Redis) — the same contract as
 ``core.api.health_api.health_live``, which stays mounted for documentation
 and any probe that DOES send a real tenant host. The root ``/health/``
 liveness probe is answered even earlier, at the ASGI layer
-(``asgi.health_check``).
+(``asgi.health_check``). A worker that can no longer get a database
+connection while the database answers ends itself instead
+(``core.db.pool_watch``).
 """
 
 from __future__ import annotations

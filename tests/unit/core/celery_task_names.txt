@@ -40,8 +40,11 @@ core.tasks.send_inactive_user_notifications
 core.tasks.sync_meilisearch_indexes
 delete_user_account
 devtools.tasks.reset_demo_store_task
+emails.tasks.apply_suppression_removal
 emails.tasks.process_provider_event
 emails.tasks.purge_expired_email_logs
+emails.tasks.tell_owners_inbox_suppressed
+emails.tasks.tell_platform_inbox_suppressed
 export_user_data
 ga4_mp.tasks.dispatch_purchase_event
 ga4_mp.tasks.purge_expired_ga4_mp_event_logs

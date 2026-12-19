@@ -53,6 +53,32 @@ class TestInvariants:
     def test_a_platform_type_may_write_to_staff_and_operators(self, audience):
         assert probe(owner=Owner.PLATFORM, audience=audience)
 
+    @pytest.mark.parametrize(
+        ("owner", "audience"),
+        [
+            (Owner.STORE, Audience.CUSTOMER),
+            (Owner.PLATFORM, Audience.STORE_STAFF),
+            (Owner.PLATFORM, Audience.PLATFORM_OPERATOR),
+        ],
+    )
+    def test_only_a_stores_mail_to_its_staff_goes_to_its_inboxes(
+        self, owner, audience
+    ):
+        with pytest.raises(
+            ImproperlyConfigured,
+            match="only a store's mail to its own staff goes to its inboxes",
+        ):
+            probe(owner=owner, audience=audience, to_store_inboxes=True)
+
+    def test_a_stores_mail_to_its_staff_may_go_to_its_inboxes(self):
+        email_type = probe(
+            owner=Owner.STORE,
+            audience=Audience.STORE_STAFF,
+            to_store_inboxes=True,
+        )
+
+        assert email_type.to_store_inboxes is True
+
     def test_every_broken_rule_is_named_at_once(self):
         with pytest.raises(ImproperlyConfigured) as raised:
             probe("Bad Key", kind=Kind.MARKETING, required=True)

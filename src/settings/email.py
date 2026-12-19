@@ -38,6 +38,12 @@ RESEND_API_KEY = getenv("RESEND_API_KEY", "")
 RESEND_WEBHOOK_SECRET = getenv("RESEND_WEBHOOK_SECRET", "")
 # How many times a staff member may use the admin's Send test per hour.
 EMAIL_TEST_SENDS_PER_HOUR = int(getenv("EMAIL_TEST_SENDS_PER_HOUR", "10"))
+# How often, at most, a store's owners are emailed that an address the
+# store's alerts go to is suppressed (``emails.inboxes``): once when it is
+# suppressed, then again on a later skip once this many hours have passed.
+EMAIL_INBOX_NOTICE_INTERVAL_HOURS = int(
+    getenv("EMAIL_INBOX_NOTICE_INTERVAL_HOURS", "24")
+)
 RESEND_WEBHOOK_MAX_BODY_BYTES = int(
     getenv("RESEND_WEBHOOK_MAX_BODY_BYTES", str(256 * 1024))
 )

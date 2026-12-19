@@ -8,7 +8,7 @@
 | `declare.py` | `customer_email`, `marketing_email`, `staff_email`, `platform_email`, `operator_alert`: the shapes a domain declares its types with. |
 | `registry.py` | `registry`: `register`, `freeze`, `get`, `all_types`, `types_for`. |
 | `gates.py` | The four gates a type can list. |
-| `recipients.py` | `Recipient(address, language)`, the resolvers `customer_of`, `store_operators`, `platform_operators`, and `store_operator_addresses`, the store's own inbox list. |
+| `recipients.py` | `Recipient(address, language)`, the resolvers `customer_of`, `store_operators`, `platform_operators`, and `store_operator_addresses`, the store's own inbox list (the `Tenant` fields in `STORE_INBOX_FIELDS`). |
 | `sender.py` | The `From` (`from_address`) and `Reply-To` (`reply_to`, `store_reply_to`). |
 | `headers.py` | `build_headers`: the list headers by kind, and the two builders under it. |
 | `optout.py` | The address hash, `is_opted_out`, `opt_out`, the signed unsubscribe token. |
@@ -17,7 +17,7 @@
 | `figures.py`, `testsend.py` | The per-type sent and failed counts of the admin pages and the dashboard; the admin's Send test. |
 | `render.py` | `render`: subject and both bodies in one language; `clean_header_text`; `owner_schema`, the schema a type is read and sent under. |
 | `transport.py` | The pipeline's only sender: builds the message and hands it to the transport `EMAIL_TRANSPORT` names (SMTP through Django, or Resend), returning a `Receipt` (provider and its message id). |
-| `resend.py` | The Resend HTTP client: which team's key, one `POST`, the error text. |
+| `resend.py` | The Resend HTTP client: which team's key, one `POST` per message, the error text, and the link to the team's suppressions page in Resend's dashboard (`DASHBOARD_SUPPRESSIONS_URL`): nothing removes an address from Resend's list. |
 | `send.py` | `send_email`: the whole envelope. |
 | `status.py` | `Status`: what became of one recipient's send, shared by `Delivery` and `EmailLog`. |
 | `log.py`, `tasks.py` | The `EmailLog` writes of `send_email`, and the retention sweep. |
@@ -25,6 +25,7 @@
 | `admin.py`, `switches.py`, `throttles.py` | The store's and the platform's email pages, the grouping of types on them, and the throttles of the emails endpoints. |
 | `preferences.py` | `offered_types`: the marketing types a customer can choose to receive. |
 | `events.py`, `webhooks.py`, `suppression.py` | The Resend webhook, the application of a provider event to its log row, and the suppression list (see [`delivery.md`](delivery.md)). |
+| `inboxes.py`, `emails.py` | The store's own inboxes on the suppression list: the owners' and the platform operators' notices, and the store type the owners' sends (see Store inboxes on the suppression list in [`delivery.md`](delivery.md)). |
 | `checks.py`, `setup.py` | The deploy guard and the check that a store's email setup is complete for the transport in use. |
 
 `emails` is in both `SHARED_APPS` and `TENANT_APPS`: a store's switches and
@@ -62,12 +63,19 @@ module (`autodiscover_modules`), then freezes the registry.
   not the store's contact address. Only the contact and feedback alerts set
   it: a store's mail to its own staff about a submission is answered to the
   submitter.
+- `to_store_inboxes`: the recipients are the store's own inboxes (the
+  addresses its `Tenant` row names), not a person the mail is about.
+  `staff_email` sets it on every type it declares; only a store type to
+  `store_staff` may set it. A skip of such a mail because the inbox is
+  suppressed is reported to the store (see Store inboxes on the suppression
+  list in [`delivery.md`](delivery.md)).
 
 `switchable` is `not required`; `opt_out_applies` is `kind is MARKETING`.
 
 A type that breaks a rule is not constructed (`ImproperlyConfigured`, every
 broken rule named): a bad key, a required marketing type, a platform type
-for customers. The registry refuses at `register` a duplicate key, and at
+for customers, a type to the store's inboxes that is not a store's mail to
+its staff. The registry refuses at `register` a duplicate key, and at
 `freeze` a missing `.html` or `.txt`, and a template file that sits in a
 directory some type uses while no type names it. Only directories the
 catalogue already uses are scanned, so the templates of mail that has not
@@ -131,6 +139,13 @@ Declared in `src/contact/emails.py` (the submitter is `Reply-To`):
 |---|---|---|
 | `team.contact_message` | the `Contact` | switchable, store staff |
 | `team.feedback` | the `Feedback` | switchable, store staff; `FeatureGate("feedback")` |
+
+Declared in `src/emails/emails.py` (templates in `emails/team/`), about one
+of the store's own inboxes on the suppression list (`inboxes.SuppressedInbox`):
+
+| Key | About | Requirement |
+|---|---|---|
+| `team.inbox_suppressed` | the inbox, to the store's active owners at their own account addresses (one the store suppressed is skipped and logged) | required |
 
 Declared in `src/user/emails.py` and `src/cart/emails.py`:
 
@@ -242,7 +257,7 @@ customer can lift an opt-out, through their own preferences (below).
 
 ### The platform's own mail (`platform.*`)
 
-Seven types with `owner=Owner.PLATFORM`, declared with `platform_email` or
+Eight types with `owner=Owner.PLATFORM`, declared with `platform_email` or
 `operator_alert`. They are sent from `public` whatever store is bound
 (`render.owner_schema`, entered by `send_email` and by `render`, so the
 admin preview shows the mail that is sent): the platform's name, logo,
@@ -260,6 +275,7 @@ an alert to the operators must not be mutable. None carries list headers
 | `platform.staff_password_reset` | `src/tenant/emails.py` | a `StaffPasswordReset` (the link, built by `tenant.tasks.send_staff_password_reset_email`) | the staff member's address, in the asked store's language |
 | `platform.health_alert` | `src/tenant/emails.py` | a `HealthAlert` (the failed components and their errors), from `monitor_system_health` (`src/tenant/tasks.py`) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
 | `platform.backup_failed` | `src/tenant/emails.py` | a `BackupFailed` (the error), from `scheduled_database_backup` (`src/tenant/tasks.py`) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
+| `platform.store_inbox_suppressed` | `src/tenant/emails.py` | a `StoreInboxSuppressed` (the store, its masked inbox, the settings that name it, the holds; built in the store's schema by `emails.tasks.tell_platform_inbox_suppressed`), once per new hold for every email on a store's alert address (queued from the next release) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
 
 The staff reset is built under `public`, which knows only the platform, so
 the task reads the store's name in the store's schema first and carries it

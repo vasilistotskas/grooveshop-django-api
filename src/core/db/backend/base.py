@@ -45,11 +45,10 @@ class DatabaseWrapper(base.DatabaseWrapper):
     def _close(self):
         connection = self.connection
         pool = self.pool
-        try:
-            return super()._close()
-        finally:
-            if pool is not None and connection is not None:
-                pool_watch.watch.given_back(pool, connection)
+        # putconn can hand this connection to a waiter before it returns.
+        if pool is not None and connection is not None:
+            pool_watch.watch.given_back(pool, connection)
+        return super()._close()
 
 
 def _database_answers(

@@ -214,6 +214,25 @@ def test_a_database_that_is_away_ends_no_worker(backend, server, kill):
     assert kill.call_args_list == []
 
 
+def test_close_keeps_the_next_holders_record(backend, watch):
+    backend.ensure_connection()
+    connection = backend.connection
+    pool = backend.pool
+    putconn = pool.putconn
+
+    with backend_of(backend.settings_dict) as waiter:
+        # Let the waiter take the connection before putconn returns.
+        def hand_over(conn):
+            putconn(conn)
+            waiter.ensure_connection()
+
+        with mock.patch.object(pool, "putconn", hand_over):
+            backend.close()
+
+        assert waiter.connection is connection
+        assert watch._out[pool] == {connection: mock.ANY}
+
+
 @pytest.mark.usefixtures("watch")
 def test_a_connection_given_back_no_longer_counts(backend, kill, settings):
     settings.DB_POOL_LEAK_SECONDS = 0.8

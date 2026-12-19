@@ -9,13 +9,17 @@ so a database restart cannot take every pod out at once. The probe cannot
 tell this worker apart either: a pod runs several workers on one socket,
 and the kubelet's request reaches whichever accepts it.
 
-The backend records when each connection is handed out and forgets it
-when it goes back (``core.db.backend``). The watch can tell a busy pool
-from a leak only while requests hold connections for less than
-``DB_POOL_LEAK_SECONDS``. A request that holds one longer counts as a leak,
-even across many short queries or a slow call to another service. The
-settings keep the bound above ``statement_timeout``. That timeout limits
-one statement. A request can take longer.
+So the worker decides for itself, and it looks for a leak, not for an empty
+pool: a pool can be empty because it is busy (a pile-up behind a lock),
+and ending busy workers would end every worker of every pod at once. The
+backend records when each connection is handed out and forgets it when it
+goes back (``core.db.backend``), and a connection out longer than
+``DB_POOL_LEAK_SECONDS`` is taken for leaked. The settings keep the bound
+above ``statement_timeout``, so one running statement never reaches it.
+That timeout limits one statement, not a request: a request that holds
+one connection longer than the bound, across many short queries or a slow
+call to another service, counts as a leak. So the watch tells a busy pool
+from a leak only while requests hold a connection for less than the bound.
 
 When a wait runs out, the worker checks that the pool has no connection
 free and that every connection it may open has been out longer than the

@@ -276,9 +276,15 @@ def test_the_check_gives_up_on_a_lost_network_as_the_server_does(
     }
 
 
-@pytest.mark.usefixtures("leaked", "short_bound")
+@pytest.mark.usefixtures("short_bound")
 def test_a_process_that_is_not_a_server_worker_is_never_ended(backend, kill):
-    with mock.patch.object(pool_watch, "watch", pool_watch.PoolWatch()):
+    # The same leak as elsewhere, seen by a watch that was never switched
+    # on: only the switch keeps this process alive.
+    with (
+        mock.patch.object(pool_watch, "watch", pool_watch.PoolWatch()),
+        backend_of(backend.settings_dict) as leaker,
+    ):
+        leaker.ensure_connection()
         for _ in range(3):
             wait_runs_out(backend)
 

@@ -258,8 +258,10 @@ and says which file holds each § number used here.
     `has_live_voucher` honours all of them even on a canceled shipment (§3.3
     of `creation-address.md`). Staff release them with the shipment's
     **Release the delivery lock** action once they have checked BoxNow (it
-    marks the entries `staff_resolved_at`), or by "Create BoxNow parcel now"
-    (does the same before the mint); persisting a parcel clears the stamp.
+    marks the entries `staff_resolved_at`, except a parcel whose cancel is
+    still running, which keeps the reissue guard above). "Create BoxNow
+    parcel now" is refused while such a parcel is unresolved and clears only
+    the staff check; persisting a parcel clears the stamp.
   The creation task names a canceled order's outcome as a cancel: status
   `order_canceled` (or `shipment_canceled`) instead of "created", and a
   refused cancel (`BoxNowCancelRefusedError`) is reported as the cancel it

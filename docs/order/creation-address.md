@@ -221,9 +221,14 @@ address it cannot place (prod order #316: street "1", street number
     does not unlock the order. Staff release it in the admin with the
     shipment's **Release the delivery lock** action (after checking BOX NOW's
     portal): it clears the stamp and marks those entries `staff_resolved_at`
-    (`BoxNowMintClaims.release_delivery_lock`). **Create BoxNow parcel now**
-    does the same before it mints; a parcel that is then persisted clears the
-    stamp too.
+    (`BoxNowMintClaims.release_delivery_lock`), except a `minted_after_cancel`
+    entry whose cancel is still running (younger than the mint-claim TTL, the
+    one `BoxNowCancellation` waits on before a reissue), which it leaves and
+    says so. It reports how many parcels it resolved and whether the order is
+    still locked (the order-wide `has_live_voucher`: a live parcel or another
+    carrier's voucher still locks it). **Create BoxNow parcel now** is refused
+    while any such parcel is unresolved, pointing to the release; it clears the
+    staff check alone, and a parcel that is then persisted clears it too.
   - **One row lock for the check and the write.** The carrier paths write a
     voucher (and stamp a claim) under the order row's lock
     (`shipping.locks`). The API's `PUT`/`PATCH` holds it from before the
@@ -237,7 +242,7 @@ address it cannot place (prod order #316: street "1", street number
     locks last to the outer commit. A shipment form (its page and its inline)
     saves only the columns it changed, so what a carrier path wrote on the
     row meanwhile (a staff check, an orphan parcel, a claim) is never written
-    back stale. A
+    back stale (a money field is saved with its currency column). A
     request that stamps its claim waits for the save, and one that stamped it
     first is seen by the form. The carrier paths build their request from the
     order they read **under** that lock (the minting phase rebinds
@@ -256,7 +261,10 @@ address it cannot place (prod order #316: street "1", street number
     models (`shipping.signals.refuse_deleting_a_live_shipment`) refuses a
     `delete()` and a queryset's `delete()`, and the shipment admins withdraw
     the delete permission for such a row, which also stops the bulk action. A
-    deletion that reaches the row from its order is not judged there.
+    deletion that reaches the row from its order is not judged there. The
+    receiver judges under the order's and its shipments' row locks, the order
+    first (`lock_order_and_shipments`), so a claim cannot commit between its
+    check and the DELETE.
   - **The lock wins over a required-field error.** Clearing a required
     delivery field (`street`, `city`, `zipcode`) of a locked order answers
     `order_field_locked`, not the field's own `required`/`blank`: the admin

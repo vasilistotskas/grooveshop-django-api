@@ -93,7 +93,12 @@ and says which file holds each § number used here.
   still reaches staff with its release remedy. The way to ship the order
   again is the reissue above: "Create BoxNow parcel now" resets the
   CANCELED row to `pending_creation` first (`reset_shipment_for_reissue`),
-  so the creation it dispatches passes the guard.
+  so the creation it dispatches passes the guard. On an order still
+  awaiting its online payment the button resets the CANCELED row and
+  dispatches nothing: the payment's own dispatch creates the parcel, and
+  the message says so. Without the reset that dispatch would meet the
+  guard and create nothing. A canceled order, or one whose payment went
+  back, is refused as before.
 - **Environment is per tenant.** `Tenant.box_now_live_mode` says whether
   the tenant's keys are BoxNow production keys (on) or stage keys (off,
   the default). `BoxNowClient` maps it to the platform's

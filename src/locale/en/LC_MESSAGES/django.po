@@ -3057,6 +3057,10 @@ msgstr "Cancelled but still paid"
 msgid "Cancelled parcel reset — creating a new one."
 msgstr "Cancelled parcel reset — creating a new one."
 
+#, python-format
+msgid "Cancelled parcel reset. Order #%(order)s has not been paid yet — a new parcel is created automatically once the online payment is confirmed."
+msgstr "Cancelled parcel reset. Order #%(order)s has not been paid yet — a new parcel is created automatically once the online payment is confirmed."
+
 msgid "Cancelled shipment reset — minting a fresh voucher."
 msgstr "Cancelled shipment reset — minting a fresh voucher."
 

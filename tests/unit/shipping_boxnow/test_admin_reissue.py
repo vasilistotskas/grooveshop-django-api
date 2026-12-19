@@ -20,6 +20,7 @@ from kombu.exceptions import OperationalError
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from pay_way.factories import PayWayFactory
 from shipping.services import ShippingService
 from shipping_boxnow.admin.shipment import BoxNowShipmentAdmin
 from shipping_boxnow.enum import BoxNowParcelState
@@ -94,6 +95,85 @@ def test_a_cancelled_parcel_is_reset_and_a_new_one_requested():
     assert shipment.metadata["previous_parcels"][0]["delivery_request_id"] == (
         old_request
     )
+
+
+def _awaiting_payment_order(status=OrderStatus.PENDING):
+    order = OrderFactory(
+        status=status,
+        payment_status=PaymentStatus.PENDING,
+        pay_way=PayWayFactory.create_online_payment(),
+    )
+    assert order.awaits_online_payment
+    return order
+
+
+def test_a_cancelled_parcel_of_an_unpaid_order_is_reset_for_the_payment():
+    """The payment's own dispatch creates the parcel, and the creation
+    refuses a shipment that is still canceled: the button resets it now."""
+    shipment = BoxNowShipmentFactory(
+        order=_awaiting_payment_order(),
+        with_parcel=True,
+        parcel_state=BoxNowParcelState.CANCELED,
+    )
+    old_parcel = shipment.parcel_id
+
+    with patch(TASK) as task:
+        _response, messages = _press(shipment)
+
+    task.assert_not_called()
+    shipment.refresh_from_db()
+    assert shipment.parcel_state == BoxNowParcelState.PENDING_CREATION
+    assert shipment.parcel_id is None
+    assert shipment.metadata["previous_parcels"][0]["parcel_id"] == old_parcel
+    assert messages == [
+        (
+            f"Cancelled parcel reset. Order #{shipment.order_id} has not "
+            "been paid yet — a new parcel is created automatically once the "
+            "online payment is confirmed."
+        )
+    ]
+
+
+def test_an_unpaid_order_whose_shipment_is_waiting_is_only_told_so():
+    shipment = BoxNowShipmentFactory(
+        order=_awaiting_payment_order(),
+        parcel_state=BoxNowParcelState.PENDING_CREATION,
+    )
+
+    with patch(TASK) as task:
+        _response, messages = _press(shipment)
+
+    task.assert_not_called()
+    shipment.refresh_from_db()
+    assert shipment.parcel_state == BoxNowParcelState.PENDING_CREATION
+    assert messages == [
+        (
+            f"Order #{shipment.order_id} has not been paid yet — the parcel "
+            "is created automatically once the online payment is confirmed."
+        )
+    ]
+
+
+def test_a_cancelled_parcel_of_a_cancelled_unpaid_order_is_left_alone():
+    shipment = BoxNowShipmentFactory(
+        order=_awaiting_payment_order(status=OrderStatus.CANCELED),
+        with_parcel=True,
+        parcel_state=BoxNowParcelState.CANCELED,
+    )
+
+    with patch(TASK) as task:
+        _response, messages = _press(shipment)
+
+    task.assert_not_called()
+    shipment.refresh_from_db()
+    assert shipment.parcel_state == BoxNowParcelState.CANCELED
+    assert shipment.parcel_id is not None
+    assert messages == [
+        (
+            f"Order #{shipment.order_id} has not been paid yet — the parcel "
+            "is created automatically once the online payment is confirmed."
+        )
+    ]
 
 
 def test_a_cancelled_order_is_not_shipped_again():

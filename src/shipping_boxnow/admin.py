@@ -754,9 +754,10 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             title=_("Release the order's delivery lock"),
             description=_(
                 "Only after you have checked with BOX NOW that it holds no "
-                "parcel for this order, or cancelled the one it holds. The "
-                "order's address, carrier and delivery method can then be "
-                "changed."
+                "parcel for this order, or cancelled the one it holds. This "
+                "only ends the check: the order's address and delivery "
+                "method stay locked while a shipment still has a live "
+                "voucher or a parcel is still being cancelled."
             ),
         ),
     )

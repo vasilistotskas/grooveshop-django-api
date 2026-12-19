@@ -10324,8 +10324,8 @@ msgstr "Only a page can be deleted."
 msgid "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 msgstr "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 
-msgid "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. The order's address, carrier and delivery method can then be changed."
-msgstr "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. The order's address, carrier and delivery method can then be changed."
+msgid "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. This only ends the check: the order's address and delivery method stay locked while a shipment still has a live voucher or a parcel is still being cancelled."
+msgstr "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. This only ends the check: the order's address and delivery method stay locked while a shipment still has a live voucher or a parcel is still being cancelled."
 
 #, python-format
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."

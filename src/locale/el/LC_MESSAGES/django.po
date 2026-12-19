@@ -10331,8 +10331,8 @@ msgstr "Μόνο μια σελίδα μπορεί να διαγραφεί."
 msgid "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 msgstr "Μόνο μια αποστολή της οποίας το αίτημα voucher έχει άγνωστη έκβαση μπορεί να διευθετηθεί με αυτόν τον τρόπο."
 
-msgid "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. The order's address, carrier and delivery method can then be changed."
-msgstr "Μόνο αφού έχετε ελέγξει με το BOX NOW ότι δεν έχει δέμα για αυτή την παραγγελία ή αφού έχετε ακυρώσει αυτό που έχει. Μετά μπορείτε να αλλάξετε τη διεύθυνση, τον μεταφορέα και τον τρόπο παράδοσης της παραγγελίας."
+msgid "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. This only ends the check: the order's address and delivery method stay locked while a shipment still has a live voucher or a parcel is still being cancelled."
+msgstr "Μόνο αφού έχετε ελέγξει με το BOX NOW ότι δεν έχει δέμα για αυτή την παραγγελία ή αφού έχετε ακυρώσει αυτό που έχει. Αυτό τερματίζει μόνο τον έλεγχο: η διεύθυνση και ο τρόπος παράδοσης της παραγγελίας παραμένουν κλειδωμένα όσο μια αποστολή έχει ακόμη ενεργό voucher ή ένα δέμα ακυρώνεται ακόμη."
 
 #, python-format
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."

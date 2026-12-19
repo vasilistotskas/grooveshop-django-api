@@ -191,8 +191,19 @@ class TestLiftAndTest:
             resend_answer(422, {"name": "validation_error"}),
             resend_answer(200, {"object": "suppression", "id": "s_1"}),
             resend_answer(200, {"deleted": False}),
+            resend_answer(404, b"<html><h1>404 Not Found</h1></html>"),
+            resend_answer(404, b""),
+            resend_answer(404, {"name": "method_not_allowed"}),
         ],
-        ids=["500", "422", "no-confirmation", "deleted-false"],
+        ids=[
+            "500",
+            "422",
+            "no-confirmation",
+            "deleted-false",
+            "404-a-page",
+            "404-empty",
+            "404-another-error",
+        ],
     )
     def test_anything_but_resends_confirmation_keeps_the_row(
         self, tenant, owner, resend, answer

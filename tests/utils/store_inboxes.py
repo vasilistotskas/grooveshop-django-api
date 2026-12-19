@@ -34,10 +34,18 @@ NOTICE_SUBJECT = (
 DIALOG = {"_form_submitted": "true"}
 
 
-def resend_answer(status: int, body: dict | None = None) -> requests.Response:
+def resend_answer(
+    status: int, body: dict | bytes | None = None
+) -> requests.Response:
+    """An answer of Resend's: *body* as JSON, or as it is when bytes (a
+    page that is not Resend's)."""
     response = requests.Response()
     response.status_code = status
-    response._content = json.dumps(body if body is not None else {}).encode()
+    response._content = (
+        body
+        if isinstance(body, bytes)
+        else json.dumps(body if body is not None else {}).encode()
+    )
     return response
 
 

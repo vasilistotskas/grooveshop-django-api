@@ -348,10 +348,11 @@ platform's `public` rows have no store to tell.
   `EMAIL_TEST_SENDS_PER_HOUR`; over Resend, `resend.remove_suppression`
   (`DELETE https://api.resend.com/suppressions/{email}` with the key of the
   team that sends the store's mail, `resend.api_key`), which returns when
-  Resend answers `"deleted": true` or 404 `not_found` (its list holds no
-  suppression of the address, so only ours is left): any other answer (a
-  5xx, another 4xx, a timeout, a 2xx without the confirmation) leaves the row
-  and shows an error. Every failure is a
+  Resend answers `"deleted": true` or 404 with its `not_found` error body
+  (its list holds no suppression of the address, so only ours is left): any
+  other answer (a 5xx, another 4xx, a 404 without that body, such as a
+  proxy's page or an empty answer, a timeout, a 2xx without the
+  confirmation) leaves the row and shows an error. Every failure is a
   `resend.SuppressionNotRemoved` worded with its kind and status only: the
   address is in the request's URL, which `requests` quotes in its connection
   errors, so those are replaced (`from None`), and the admin logs no traceback

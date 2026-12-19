@@ -43,6 +43,9 @@ LOG_TAG = "log"
 #: Resend's own error ``name`` (``validation_error``, ...): a fixed token,
 #: safe to log, unlike the message that can quote a field.
 _ERROR_NAME = re.compile(r"[a-z_]{1,64}")
+#: The error a removal of an address the list does not hold answers, with
+#: 404 (https://resend.com/docs/api-reference/errors).
+NOT_FOUND = "not_found"
 
 
 class ResendNotConfigured(ImproperlyConfigured):
@@ -103,11 +106,12 @@ def remove_suppression(address: str) -> None:
     store's mail (the same key as :func:`send`).
 
     Returns when Resend confirms the removal (``"deleted": true``) or
-    answers 404 ``not_found``: its list holds no suppression of the address
-    (it was never there, or was already removed), which is the state the
-    caller needs. Anything else raises :class:`SuppressionNotRemoved`, so a
-    caller deletes its own record only once the provider's list no longer
-    holds the address.
+    answers 404 with its ``not_found`` error: its list holds no suppression
+    of the address (it was never there, or was already removed), which is
+    the state the caller needs. Anything else raises
+    :class:`SuppressionNotRemoved`, a 404 without Resend's error body (a
+    proxy's page, an empty answer) included, so a caller deletes its own
+    record only once the provider's list no longer holds the address.
 
     The address is part of the request's URL, and ``requests`` quotes the
     URL in its connection and timeout errors, so such an error is replaced
@@ -124,7 +128,10 @@ def remove_suppression(address: str) -> None:
         raise SuppressionNotRemoved(
             f"Resend could not be reached ({type(error).__name__})"
         ) from None
-    if response.status_code == HTTPStatus.NOT_FOUND:
+    if (
+        response.status_code == HTTPStatus.NOT_FOUND
+        and _error_name(response) == NOT_FOUND
+    ):
         return
     if not response.ok:
         raise SuppressionNotRemoved(_failure_text(response))
@@ -136,14 +143,20 @@ def remove_suppression(address: str) -> None:
         raise SuppressionNotRemoved(f"Resend answered {response.status_code}")
 
 
-def _failure_text(response: requests.Response) -> str:
-    """``Resend answered 422 validation_error``: the status and Resend's
-    error name, never the message or the request."""
-    name = ""
+def _error_name(response: requests.Response) -> str:
+    """Resend's error ``name`` in *response*'s body, or ``""`` when the
+    body is not Resend's error (not JSON, no name, not a token)."""
     try:
         candidate = response.json().get("name", "")
     except ValueError, AttributeError:
-        candidate = ""
+        return ""
     if isinstance(candidate, str) and _ERROR_NAME.fullmatch(candidate):
-        name = f" {candidate}"
-    return f"Resend answered {response.status_code}{name}"
+        return candidate
+    return ""
+
+
+def _failure_text(response: requests.Response) -> str:
+    """``Resend answered 422 validation_error``: the status and Resend's
+    error name, never the message or the request."""
+    name = _error_name(response)
+    return f"Resend answered {response.status_code}{f' {name}' if name else ''}"

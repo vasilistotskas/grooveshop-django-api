@@ -410,17 +410,13 @@ def _purge_endpoint_matches(pattern: str, key: str) -> bool:
 
 
 class TestLoyaltySurface:
-    """The storefront's two cached loyalty reads, by the kind it caches them as.
+    """The storefront's one cached loyalty read, by the kind it caches it as.
 
     ``loyalty-tiers`` is a ``defineCachedRoute`` (stored under
-    ``nitro:handlers:``); ``LoyaltySummaryAnon`` is a ``defineCachedFunction``
-    (stored under ``nitro:functions:``) in
-    ``server/api/loyalty/summary.get.ts``. Purged as a handler it matched
-    nothing, so a change to the programme left the anonymous summary served
-    until its cache expired.
+    ``nitro:handlers:``) and the one public loyalty endpoint
+    (``LoyaltyViewSet.get_permissions``); a signed-in shopper's summary is
+    never cached, so there is nothing else to purge.
     """
-
-    HOST = "shop.example.gr"
 
     def _purges(self, key: str) -> bool:
         return any(
@@ -428,15 +424,11 @@ class TestLoyaltySurface:
             for pattern in get_surface("loyalty").nuxt_patterns
         )
 
-    def test_purges_the_anonymous_summary_in_the_shape_nitro_stores_it(self):
-        # ``defineCachedFunction`` builds ``<group>:<name>:<getKey()>.json``
-        # and does not escape a function's key (``escapeKey`` is applied
-        # to handler keys only), so the storefront's
-        # ``loyalty:summary:anon:<host>:<locale>`` stays a run of ``:``
-        # segments (nitropack ``dist/runtime/internal/cache.mjs``).
-        key = f"nitro:functions:LoyaltySummaryAnon:loyalty:summary:anon:{self.HOST}:el.json"
-
-        assert self._purges(key)
+    def test_purges_exactly_the_tier_ladder_and_the_programme_page(self):
+        assert get_surface("loyalty").nuxt_patterns == (
+            "cache:nitro:handlers:loyalty-tiers*",
+            "cache:nitro:routes:_:*loyaltyprogram*",
+        )
 
     def test_purges_the_tier_ladder_in_the_shape_nitro_stores_it(self):
         # A handler key is ``tenantCacheKey`` (host, locale, key, epoch and a
@@ -445,17 +437,6 @@ class TestLoyaltySurface:
         key = "nitro:handlers:loyalty-tiers:shopexamplegr__el__loyaltytiers__e3_1abc2def.json"
 
         assert self._purges(key)
-
-    def test_does_not_purge_the_summary_as_a_handler(self):
-        patterns = get_surface("loyalty").nuxt_patterns
-
-        assert "cache:nitro:handlers:LoyaltySummaryAnon*" not in patterns
-        assert "cache:nitro:functions:LoyaltySummaryAnon*" in patterns
-
-    def test_the_summary_pattern_claims_no_other_function(self):
-        assert not self._purges(
-            f"nitro:functions:LoyaltySummaryAnonymous:x:{self.HOST}:el.json"
-        )
 
 
 class TestNoPurgeNamesThatMatchNothing:
@@ -481,6 +462,10 @@ class TestNoPurgeNamesThatMatchNothing:
         # the nearest-station proxy with the pickup-point search.
         "shipping.acs.stations",
         "shipping.acs.nearest",
+        # The anonymous loyalty summary: ``/loyalty/summary`` answers 401 to
+        # an anonymous caller (``IsAuthenticated``), a cached function
+        # rethrows that without storing it, so no entry ever existed.
+        "LoyaltySummaryAnon",
     }
 
     def test_no_surface_purges_a_removed_name(self):

@@ -1,9 +1,8 @@
 """A tier edit must not stay invisible behind the storefront's cache.
 
-The ladder (``loyalty-tiers``), the anonymous summary
-(``LoyaltySummaryAnon``) and the ``/loyalty-program`` page are cached by the
-storefront; ``loyalty`` had no ``invalidated_by``, so an edited tier was
-served as it was until each cache expired.
+The ladder (``loyalty-tiers``) and the ``/loyalty-program`` page are cached
+by the storefront; ``loyalty`` had no ``invalidated_by``, so an edited tier
+was served as it was until each cache expired.
 
 The classes are ``transaction=True``: the purge is queued on commit, which
 the suite's autouse fixture otherwise runs at once.

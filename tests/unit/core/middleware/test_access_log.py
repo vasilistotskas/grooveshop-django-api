@@ -255,10 +255,12 @@ class TestErrorCode:
 
     @pytest.mark.django_db
     def test_a_raised_validation_error_is_logged_with_its_code(
-        self, client, access_lines
+        self, client, access_lines, checkout_legal_documents
     ):
         """Through the real stack: the exception handler adds the code to
-        the body, and the line repeats it with the tenant schema."""
+        the body, and the line repeats it with the tenant schema. The store
+        has its legal texts, without which order creation refuses before
+        it validates the body."""
         response = client.post(
             "/api/v1/order", data={}, content_type="application/json"
         )

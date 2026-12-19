@@ -233,21 +233,24 @@ records, in tables of its own kept out of the migration state like
 
 - **the record** (`serving_migrations`): `manage.py record_serving_migrations`
   runs as the Argo CD PostSync hook, which runs only once every resource of
-  the sync is healthy, and writes what its own migration graph holds of what
-  the schema has applied. It also clears the markers below: the release that
+  the sync is healthy, and writes what its own migration files name of what
+  the schema has applied (the rows of `django_migrations`, a squash's
+  originals included). It also clears the markers below: the release that
   serves is confirmed, and no older pod is left.
 - **the markers** (`serving_migrations_unconfirmed`): `manage.py
   mark_migrations_may_serve` runs as the PreSync hook's last step, after
   every migration step finished, and adds a marker with the same content for
-  its own graph. From then on its pods may serve, beside the old ones or
+  its own files. From then on its pods may serve, beside the old ones or
   alone, until a PostSync hook confirms a release. A hook that stopped part
   way writes none.
 
 Both writers hold one advisory lock and write every schema in one
-transaction, and a schema whose store was deleted meanwhile is skipped. The
-preflight judges the whole plan once from the record (what the schema has
-applied, less every migration of its own graph that the record lacks) and
-once from each pending marker, and blocks on every finding of any of them.
+transaction, each schema in a savepoint, and a schema whose store was
+deleted meanwhile, before or during its write, is skipped. The preflight
+judges the whole plan once from the record (the schema's rows, less every
+migration it has a file for that the record lacks, with Django's squash
+rules run on the rest, so a squash of migrations the record names counts as
+applied) and once from each pending marker, and blocks on every finding of any of them.
 So a retry after a half-done attempt is judged from the release that serves,
 as the first attempt was: before, it took the first attempt's column for one
 the serving release writes and refused the unique constraint built on it in

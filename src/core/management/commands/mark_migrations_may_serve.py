@@ -4,7 +4,7 @@ Runs as the last step of the Argo CD PreSync hook, after every migration
 step of the deploy finished: from here on the rollout can put this image's
 pods beside the old ones, or in their place, before any PostSync hook
 confirms it. In ``public`` and every tenant row it adds a marker of what
-this image's migration graph holds of what the schema has applied, in one
+this image's migration files name of what the schema has applied, in one
 transaction. ``migration_preflight`` judges a deploy from the record and
 from every pending marker; ``record_serving_migrations`` clears them
 (``core.db.serving_migrations``, ``docs/migrations.md``).

@@ -38,7 +38,7 @@ from collections import defaultdict
 from collections.abc import Callable
 
 from django.apps.registry import Apps
-from django.db import models, transaction
+from django.db import DatabaseError, models, transaction
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.migrations.loader import MigrationLoader
 from django_tenants import utils as tenant_utils
@@ -125,9 +125,12 @@ def use_schema(connection: BaseDatabaseWrapper, schema_name: str) -> None:
 
 
 def release_keys(connection: BaseDatabaseWrapper) -> Keys:
-    """What this image's graph holds of the applied migrations of the
-    schema the connection is set to."""
-    loader = MigrationLoader(connection)
+    """What this image's migration files name of the migrations the schema
+    the connection is set to has applied, as ``django_migrations`` lists
+    them. Without the replacements, a squash's originals stay named, so a
+    later image that squashes them reads them as its squash, by Django's
+    own rules (``migration_preflight``)."""
+    loader = MigrationLoader(connection, replace_migrations=False)
     return frozenset(loader.applied_migrations) & frozenset(loader.graph.nodes)
 
 
@@ -185,8 +188,8 @@ def write_record(connection: BaseDatabaseWrapper, keys: Keys) -> None:
 
 
 def write_unconfirmed(connection: BaseDatabaseWrapper, keys: Keys) -> None:
-    """Add the marker of a release whose graph holds ``keys`` of what the
-    schema has applied, unless it is pending already."""
+    """Add the marker of a release whose migration files name ``keys`` of
+    what the schema has applied, unless it is pending already."""
     _ensure_table(connection, UnconfirmedMigration)
     release = hashlib.sha256(
         "\n".join(f"{app}.{name}" for app, name in sorted(keys)).encode()
@@ -207,21 +210,31 @@ def write_every_schema(
     """``write`` this image's keys in every schema, in one transaction
     under the advisory lock. Returns each schema with the number of keys
     written, or ``None`` for one whose store was deleted after the tenant
-    rows were read."""
+    rows were read.
+
+    ``destroy_tenant`` drops a store's schema under locks of its own, so a
+    schema can go at any point of its write. Each schema is written in a
+    savepoint: one that fails and is gone afterwards is skipped, with only
+    its own work undone; a failure in a schema that still exists stops the
+    whole write."""
     written: list[tuple[str, int | None]] = []
     try:
         with transaction.atomic(using=connection.alias):
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_xact_lock(%s)", [LOCK_KEY])
             for schema_name in schema_names(connection):
-                if not tenant_utils.schema_exists(
-                    schema_name, connection.alias
-                ):
+                try:
+                    with transaction.atomic(using=connection.alias):
+                        use_schema(connection, schema_name)
+                        keys = release_keys(connection)
+                        write(connection, keys)
+                except DatabaseError:
+                    if tenant_utils.schema_exists(
+                        schema_name, connection.alias
+                    ):
+                        raise
                     written.append((schema_name, None))
                     continue
-                use_schema(connection, schema_name)
-                keys = release_keys(connection)
-                write(connection, keys)
                 written.append((schema_name, len(keys)))
     finally:
         connection.set_schema_to_public()

@@ -28,7 +28,14 @@ from io import StringIO
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import IntegrityError, connection, transaction
+from django.db import (
+    DEFAULT_DB_ALIAS,
+    IntegrityError,
+    connection,
+    connections,
+    migrations,
+    transaction,
+)
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.migrations.loader import MigrationLoader
 from django.test import TestCase
@@ -223,6 +230,37 @@ class TestTheRecords(TestCase):
         assert "gone_store: gone, skipped" in lines
         assert _in_public(read_record) == _applied_in_the_graph()
 
+    def test_a_store_dropped_during_its_write_is_skipped(self):
+        # destroy_tenant, on a connection of its own, commits its DROP
+        # SCHEMA after the writer listed the store and before it wrote there.
+        destroyer = connections.create_connection(DEFAULT_DB_ALIAS)
+        self.addCleanup(destroyer.close)
+        self.addCleanup(_drop_schema, destroyer, "dropped_store")
+        with destroyer.cursor() as cursor:
+            cursor.execute("CREATE SCHEMA dropped_store")
+        store = Tenant(
+            schema_name="dropped_store",
+            name="Dropped",
+            slug="dropped",
+            owner_email="dropped@example.com",
+        )
+        store.auto_create_schema = False
+        store.save()
+        load = MigrationLoader
+
+        class LoaderDuringTheDestroy(load):
+            def __init__(self, connection, *args, **kwargs):
+                if connection.schema_name == "dropped_store":
+                    _drop_schema(destroyer, "dropped_store")
+                super().__init__(connection, *args, **kwargs)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(LOADER, LoaderDuringTheDestroy)
+            lines = _record().splitlines()
+
+        assert "dropped_store: gone, skipped" in lines
+        assert _in_public(read_record) == _applied_in_the_graph()
+
     def test_a_migration_is_recorded_once(self):
         _record()
         app, name = NOTIFICATION_COLUMN
@@ -233,6 +271,11 @@ class TestTheRecords(TestCase):
                 ServingMigration.objects.create(app=app, name=name)
         finally:
             connection.set_schema_to_public()
+
+
+def _drop_schema(session: BaseDatabaseWrapper, schema_name: str) -> None:
+    with session.cursor() as cursor:
+        cursor.execute(f'DROP SCHEMA IF EXISTS "{schema_name}" CASCADE')
 
 
 def _holds_the_lock() -> bool:
@@ -377,6 +420,73 @@ class TestJudgedFromTheServingRelease(TestCase):
         assert NOTIFICATION_COLUMN not in record
         assert _public_and_verdict(lines) == [
             _line(record),
+            "migration preflight: safe",
+        ]
+
+
+SQUASH = ("notification", "0021_squashed_0022_test")
+DROP_AFTER_SQUASH = ("notification", "0023_remove_pushed_at_test")
+DROP_BLOCK = (
+    "BLOCK notification.0023_remove_pushed_at_test: Remove field pushed_at "
+    "from notificationuser"
+)
+
+
+def _squashed_image(*, drop: bool) -> Callable[[MigrationLoader], None]:
+    """``load_disk`` of an image whose ``notification`` 0021 and 0022 are
+    squashed into one migration, followed, with ``drop``, by a plain drop of
+    the column 0021 added."""
+    load_disk = MigrationLoader.load_disk
+
+    def load(self: MigrationLoader) -> None:
+        load_disk(self)
+        squash = migrations.Migration(SQUASH[1], SQUASH[0])
+        squash.replaces = [NOTIFICATION_COLUMN, NOTIFICATION_UNIQUE]
+        squash.dependencies = [NOTIFICATION_SERVES]
+        squash.operations = [
+            *self.disk_migrations[NOTIFICATION_COLUMN].operations,
+            *self.disk_migrations[NOTIFICATION_UNIQUE].operations,
+        ]
+        self.disk_migrations[SQUASH] = squash
+        if drop:
+            removal = migrations.Migration(
+                DROP_AFTER_SQUASH[1], DROP_AFTER_SQUASH[0]
+            )
+            removal.dependencies = [SQUASH]
+            removal.operations = [
+                migrations.RemoveField("notificationuser", "pushed_at")
+            ]
+            self.disk_migrations[DROP_AFTER_SQUASH] = removal
+
+    return load
+
+
+class TestASquashedRelease(TestCase):
+    """The deploy squashes migrations the record names one by one."""
+
+    def test_a_drop_of_a_column_the_squash_replaced_blocks(self):
+        # The release that serves has 0021 and 0022 and recorded them; the
+        # deploy squashes them and drops the column 0021 added.
+        _record()
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                MigrationLoader, "load_disk", _squashed_image(drop=True)
+            )
+            _out, err = _refusal()
+
+        assert _blocks(err) == [DROP_BLOCK]
+
+    def test_a_squash_the_record_holds_passes(self):
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                MigrationLoader, "load_disk", _squashed_image(drop=False)
+            )
+            _record()
+            lines = _preflight()
+
+        assert _public_and_verdict(lines) == [
+            f"{get_public_schema_name()}: 0 pending",
             "migration preflight: safe",
         ]
 

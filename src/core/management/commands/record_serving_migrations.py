@@ -3,7 +3,7 @@
 Runs as the Argo CD PostSync hook, which runs only once the sync's resources
 are healthy, so this image is the one that serves and no older pod is left.
 In ``public`` and every tenant row (``migrate_schemas``'s set) it records
-what this image's migration graph holds of what the schema has applied,
+what this image's migration files name of what the schema has applied,
 replacing the record before and clearing the markers of the releases that
 may have served (``mark_migrations_may_serve``), in one transaction.
 ``migration_preflight`` judges the next deploy from it

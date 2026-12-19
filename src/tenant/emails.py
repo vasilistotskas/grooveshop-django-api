@@ -343,6 +343,8 @@ def _team_label(team: str) -> StrOrPromise:
             return _(
                 "The team at the email provider of the store's own sending key"
             )
+        case EmailSuppression.Team.NONE:
+            return _("No provider: delete the hold in the store's admin")
     raise ValueError(f"Unknown provider team: {team!r}")
 
 

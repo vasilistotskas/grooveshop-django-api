@@ -116,8 +116,12 @@ class TestTheOperatorsAreTold:
                     "suppressions page at the email provider"
                 ),
             ),
+            (
+                EmailSuppression.Team.NONE,
+                "No provider: delete the hold in the store's admin",
+            ),
         ],
-        ids=["platform", "own", "unknown"],
+        ids=["platform", "own", "unknown", "no-provider"],
     )
     def test_the_notice_names_the_team_whose_page_lifts_the_hold(
         self, tenant, team, named

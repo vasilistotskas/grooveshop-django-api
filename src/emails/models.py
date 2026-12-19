@@ -281,6 +281,10 @@ class EmailSuppression(TimeStampMixinModel):
     class Team(models.TextChoices):
         PLATFORM = "platform", _("The platform's")
         OWN = "own", _("The store's own")
+        #: Ours alone: the mail server refused a store's test of the address
+        #: for good (``emails.inbox_check``, the next release), and no
+        #: provider holds it.
+        NONE = "none", _("No provider")
 
     #: Unique for one more release: the release before this one writes an
     #: address's hold with ``get_or_create(address_hash=...)``, which a
@@ -322,7 +326,9 @@ class EmailSuppression(TimeStampMixinModel):
         db_default="",
         help_text=_(
             "The email provider's team whose suppression list holds the "
-            "address, from the endpoint that reported it. Empty: the team is "
+            "address, from the endpoint that reported it. No provider: a hold "
+            "of ours alone, written when the mail server refused a store's "
+            "test, which only a deletion here lifts. Empty: the team is "
             "unknown, a hold written before holds had teams. No removal at "
             "the provider lifts it; the next event about the address that "
             "covers its scope gives it that event's team."
@@ -365,8 +371,18 @@ class EmailSuppressionRemoval(models.Model):
     """
 
     address_hash = models.CharField(_("Address hash"), max_length=64)
+    #: A provider team's removal: never ``Team.NONE``, which no provider
+    #: holds.
     team = models.CharField(
-        _("Team"), max_length=16, choices=EmailSuppression.Team.choices
+        _("Team"),
+        max_length=16,
+        choices=[
+            (team.value, team.label)
+            for team in (
+                EmailSuppression.Team.PLATFORM,
+                EmailSuppression.Team.OWN,
+            )
+        ],
     )
     removed_at = models.DateTimeField(_("Removed at"))
 

@@ -292,7 +292,11 @@ marketing row) gives the row that event's team, time, reason and source log
 (`suppression._widen_the_one_row`), so that team's removal lifts it; a
 marketing event leaves a row for every email as it is. Until then the
 operators' notice tells them to look the address up in each team's list
-(`tenant.emails._team_label`).
+(`tenant.emails._team_label`). A hold of `EmailSuppression.Team.NONE` (no
+provider) is ours alone, the hold the next release writes when the mail
+server refuses a store's test: no removal at Resend lifts it and no event
+takes it, only a deletion in the store's admin, as the notice says. This
+release declares it, so its workers read the rows the next one writes.
 When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own
 team's in that store), and a suppression event of that team older than it,

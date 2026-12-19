@@ -11,7 +11,7 @@ from core.utils.i18n import active_language_code
 from order.enum.legal_acceptance import LegalAcceptanceSource
 from order.models.legal_acceptance import OrderLegalAcceptance
 from order.models.order import Order
-from page_config.legal_documents import CHECKOUT_CONSENT_SLUGS
+from page_config.legal_documents import CHECKOUT_CONSENT_SLUGS, TERMS_SLUG
 from page_config.models import LegalDocumentVersion
 from tenant.internal import is_internal_caller
 
@@ -19,10 +19,16 @@ from tenant.internal import is_internal_caller
 @dataclass(frozen=True, slots=True)
 class LegalAcceptance:
     """What the buyer of an order accepted, resolved before it is placed:
-    how, and the version of each checkout legal document in force."""
+    how, and the version of each checkout legal document in force, one per
+    ``CHECKOUT_CONSENT_SLUGS`` in its order."""
 
     source: LegalAcceptanceSource
     documents: tuple[LegalDocumentVersion, ...]
+
+    @property
+    def terms(self) -> LegalDocumentVersion:
+        """The version of the terms of use among the documents."""
+        return self.documents[CHECKOUT_CONSENT_SLUGS.index(TERMS_SLUG)]
 
 
 LEGAL_DOCUMENT_UNAVAILABLE_DETAIL = _(
@@ -85,8 +91,9 @@ class OrderLegalAcceptanceService:
     ) -> list[OrderLegalAcceptance]:
         """Store *acceptance* on *order*, in its creation transaction, or
         in the one that resumes it: a text already recorded stays as it was
-        first accepted."""
-        return [
+        first accepted, and the order points at the terms of this
+        placement (``Order.terms_version``)."""
+        recorded = [
             OrderLegalAcceptance.objects.get_or_create(
                 order=order,
                 document=document,
@@ -94,3 +101,6 @@ class OrderLegalAcceptanceService:
             )[0]
             for document in acceptance.documents
         ]
+        order.terms_version = acceptance.terms
+        order.save(update_fields=["terms_version"])
+        return recorded

@@ -11,9 +11,9 @@ Services). So the confirmation (``order.received`` or
 - the model withdrawal form of Annex I(B), the Directive's own words in the
   email's language (``order.withdrawals.model_form``), with the store's
   legal identity where the form leaves the trader's details;
-- the terms of use the order was placed under: the ``LegalDocumentVersion``
-  it recorded (``order.OrderLegalAcceptance``), the exact text, not the
-  page as it reads today. An order that recorded none (one staff created)
+- the terms of use the order was last placed under: the
+  ``LegalDocumentVersion`` it points at (``Order.terms_version``), the exact
+  text it recorded, not the page as it reads today. An order that recorded none (one staff created)
   has no terms to send, and gets the form alone.
 
 PDFs rather than more body text: the form is printed and filled in by
@@ -44,34 +44,12 @@ from core.utils.tenant_urls import get_tenant_base_url
 from emails.transport import Attachment
 from order.models import Order
 from order.withdrawals.model_form import MODEL_WITHDRAWAL_FORMS
-from page_config.legal_documents import TERMS_SLUG
 from page_config.models import LegalDocumentVersion
 from tenant import legal_identity
 
 logger = logging.getLogger(__name__)
 
 PDF_MIMETYPE = "application/pdf"
-
-
-def recorded_terms(order: Order) -> LegalDocumentVersion | None:
-    """The terms of use *order* was placed under, as it recorded them, or
-    ``None`` for an order that recorded none (and for a preview sample,
-    which was never placed).
-
-    An order resumed at checkout records the terms again when their text
-    changed, or when the shopper came back in another language
-    (``order.checkout.same_checkout``): the latest acceptance is the one
-    the order was finally placed under.
-    """
-    if order._state.adding:
-        return None
-    acceptance = (
-        order.legal_acceptances.select_related("document")
-        .filter(document__page__slug=TERMS_SLUG)
-        .order_by("-accepted_at", "-id")
-        .first()
-    )
-    return acceptance.document if acceptance else None
 
 
 def _pdf(template: str, context: dict[str, object]) -> bytes:
@@ -162,7 +140,7 @@ def confirmation_attachments(order: Order) -> list[Attachment]:
             lambda: withdrawal_form_attachment(order, language=language),
         )
     ]
-    terms = recorded_terms(order)
+    terms = order.terms_version
     if terms is not None:
         documents.append(
             (

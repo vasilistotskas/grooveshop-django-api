@@ -105,12 +105,12 @@ PDFs, rendered with WeasyPrint with no network access
 (`order.confirmation_documents.confirmation_attachments`): the model
 withdrawal form of Annex I(B) in the email's language
 (`order.withdrawals.model_form`, the Directive's own words, addressed to the
-seller), and the terms of use the order recorded
-(`OrderLegalAcceptance` → `LegalDocumentVersion`), word for word, its
-relative links made absolute on the store (`resolve_relative_urls`; the
-recorded text is not touched): the latest acceptance, by its time, when a resumed order recorded the terms
-again (`order.confirmation_documents.recorded_terms`); an order that
-recorded none (staff created it) gets the form alone. Each PDF is rendered
+seller), and the terms of use the order was last placed under
+(`Order.terms_version`, set by `OrderLegalAcceptanceService.record` at every
+placement, a resumed checkout's included), word for word, its relative
+links made absolute on the store (`resolve_relative_urls`; the recorded text
+is not touched); an order that recorded none (staff created it) gets the
+form alone. Each PDF is rendered
 on its own, and one that fails is logged and left out: the confirmation
 always goes, and its body names only the documents it carries. The admin
 preview renders the body as it goes with both documents, but not the

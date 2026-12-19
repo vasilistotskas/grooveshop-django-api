@@ -12,7 +12,6 @@ test outbox.
 
 from __future__ import annotations
 
-from datetime import timedelta
 from io import BytesIO
 from unittest.mock import patch
 
@@ -278,7 +277,8 @@ def test_a_link_in_the_terms_leads_to_the_store():
     assert _links(message.attachments[1][1]) == [
         "https://shop.example/pages/returns"
     ]
-    assert confirmation_documents.recorded_terms(order).body == body
+    order.refresh_from_db()
+    assert order.terms_version.body == body
 
 
 FORM_SENTENCE = (
@@ -377,16 +377,15 @@ def test_a_resumed_order_carries_the_terms_it_was_finally_placed_under():
     assert _pdf_text(message.attachments[1][1]).startswith("terms (en)")
 
 
-def test_the_latest_acceptance_is_read_by_its_time_before_its_id():
-    """The Greek acceptance is the older row but the later acceptance."""
+def test_a_resumed_order_back_in_its_first_language_carries_that_terms():
+    """English, Greek, then English again: the third placement reuses the
+    first English row, so the rows' times say Greek; the order points at
+    the English terms it was finally placed under."""
     order = _order()
-    OrderLegalAcceptanceService.record(order, checkout_acceptance("el"))
-    OrderLegalAcceptanceService.record(order, checkout_acceptance("en"))
-    english = order.legal_acceptances.get(
-        document__page__slug="terms", document__language_code="en"
-    )
-    order.legal_acceptances.filter(
-        document__page__slug="terms", document__language_code="el"
-    ).update(accepted_at=english.accepted_at + timedelta(seconds=1))
+    for language in ("en", "el", "en"):
+        OrderLegalAcceptanceService.record(order, checkout_acceptance(language))
+    assert order.legal_acceptances.count() == 4
 
-    assert confirmation_documents.recorded_terms(order).language_code == "el"
+    message, _text, _html = _send(order)
+
+    assert _pdf_text(message.attachments[1][1]).startswith("terms (en)")

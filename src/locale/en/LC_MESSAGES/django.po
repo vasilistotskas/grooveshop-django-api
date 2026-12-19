@@ -15430,6 +15430,9 @@ msgstr "Term ended"
 msgid "Terms (brand names, product lines) kept verbatim across languages."
 msgstr "Terms (brand names, product lines) kept verbatim across languages."
 
+msgid "Terms of use version"
+msgstr "Terms of use version"
+
 msgid "Test send"
 msgstr "Test send"
 
@@ -16521,6 +16524,9 @@ msgstr "The value free shipping and a free payment fee are judged on: the produc
 
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
+
+msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
+msgstr "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
 
 msgid "The visitor ticked the consent box. Must be true."
 msgstr "The visitor ticked the consent box. Must be true."

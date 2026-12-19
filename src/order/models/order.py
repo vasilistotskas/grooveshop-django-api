@@ -661,6 +661,28 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         ),
     )
 
+    # The terms of use the order was last placed under, set by
+    # ``OrderLegalAcceptanceService.record`` at every placement, a resumed
+    # checkout's included: the acceptance rows keep every text the buyer
+    # accepted, and a row is reused when the same text comes back (English,
+    # Greek, then English again), so their times cannot tell which one the
+    # order was finally placed under. No index: nothing looks orders up by
+    # it, and a version is never deleted (its acceptances protect it).
+    terms_version = models.ForeignKey(
+        "page_config.LegalDocumentVersion",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_index=False,
+        editable=False,
+        related_name="+",
+        verbose_name=_("Terms of use version"),
+        help_text=_(
+            "The version of the store's terms of use the order was last "
+            "placed under. Empty for an order that recorded none."
+        ),
+    )
+
     objects: OrderManager = OrderManager()
 
     def snapshot_placement_terms(self) -> None:

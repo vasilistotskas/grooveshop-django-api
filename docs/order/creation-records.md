@@ -248,7 +248,17 @@ resolves the acceptance (`OrderLegalAcceptanceService.accept`) before it
 creates anything, and order creation stores it
 (`OrderLegalAcceptanceService.record`, `src/order/checkout/legal_acceptance.py`) right after
 the attribution, inside the creation transaction: one
-`OrderLegalAcceptance` row per document.
+`OrderLegalAcceptance` row per document, and `Order.terms_version` pointing
+at the terms of this placement.
+
+- **A resumed order.** Resuming the unpaid order of the same checkout
+  (`src/order/checkout/same_checkout.py`) records the acceptance again: a text
+  the order already recorded keeps its row, a new text (an edit, or another
+  language) gets one, and `Order.terms_version` moves to this placement's
+  terms. The rows are every text the buyer accepted for the order; a row is
+  reused when the same text comes back (English, Greek, then English again),
+  so their times cannot tell which one the order was finally placed under,
+  and the confirmation's terms PDF reads `Order.terms_version`.
 
 - **Which text.** `LegalDocumentVersion.objects.in_force(slug, language)`
   (`src/page_config/models.py`) snapshots the `ContentPage` translation in the
@@ -284,7 +294,9 @@ the attribution, inside the creation transaction: one
   `create_order_from_cart` takes the resolved `LegalAcceptance` as a
   required argument, so
   no order is created without both rows. Orders placed before the field
-  existed (`0092_legal_acceptance`, no backfill) have none.
+  existed (`0092_legal_acceptance`, no backfill) have none, and orders
+  placed before `Order.terms_version` existed (`0134`, no backfill) have
+  rows but no `terms_version`.
 
 ## 3.7 A placed order's lines are a record (`OrderItem.product_name`, `OrderItem.sku`)
 

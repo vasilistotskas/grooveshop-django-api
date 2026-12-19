@@ -90,12 +90,12 @@ class TestSuppressionRemoved:
     @pytest.mark.parametrize(
         "team",
         [EmailSuppression.Team.OWN, ""],
-        ids=["another-team", "ours-alone"],
+        ids=["another-team", "unknown-team"],
     )
     def test_only_the_endpoints_teams_holds_are_lifted(self, team):
         """This suite runs in ``public``: the removal came through the
-        platform's endpoint, so a store's own team's hold, or one no
-        provider holds, is not its to lift."""
+        platform's endpoint, so a store's own team's hold, or one whose
+        team is unknown, is not its to lift."""
         row = suppressed_row(team=team)
         later = (row.held_since + timedelta(seconds=1)).isoformat()
 

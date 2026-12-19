@@ -262,7 +262,8 @@ class EmailSuppression(TimeStampMixinModel):
     Kept until removed: a protective record, holding only the hash and the
     masked form. ``scope`` says how much it blocks. An address can have
     several holds, each lifted on its own: one per provider team that
-    suppressed it (``team``) and per scope, and one of ours alone (no team).
+    suppressed it (``team``) and per scope; one written before holds had
+    teams has no team (unknown).
     The address is blocked while any hold whose scope covers the email is
     there (``emails.suppression.blocking``).
     """
@@ -280,6 +281,9 @@ class EmailSuppression(TimeStampMixinModel):
     class Team(models.TextChoices):
         PLATFORM = "platform", _("The platform's")
         OWN = "own", _("The store's own")
+        #: Ours alone: the mail server refused a store's test of the address
+        #: for good (``emails.inbox_check``), and no provider holds it.
+        NONE = "none", _("No provider")
 
     address_hash = models.CharField(_("Address hash"), max_length=64)
     recipient_masked = models.CharField(_("Address"), max_length=120)
@@ -315,9 +319,12 @@ class EmailSuppression(TimeStampMixinModel):
         db_default="",
         help_text=_(
             "The email provider's team whose suppression list holds the "
-            "address, from the endpoint that reported it. Empty for a "
-            "suppression of ours alone, which no removal at the provider "
-            "lifts."
+            "address, from the endpoint that reported it. No provider: a hold "
+            "of ours alone, written when the mail server refused a store's "
+            "test, which only a deletion here lifts. Empty: the team is "
+            "unknown, a hold written before holds had teams. No removal at "
+            "the provider lifts it; the next event about the address that "
+            "covers its scope gives it that event's team."
         ),
     )
     held_since = models.DateTimeField(
@@ -357,8 +364,18 @@ class EmailSuppressionRemoval(models.Model):
     """
 
     address_hash = models.CharField(_("Address hash"), max_length=64)
+    #: A provider team's removal: never ``Team.NONE``, which no provider
+    #: holds.
     team = models.CharField(
-        _("Team"), max_length=16, choices=EmailSuppression.Team.choices
+        _("Team"),
+        max_length=16,
+        choices=[
+            (team.value, team.label)
+            for team in (
+                EmailSuppression.Team.PLATFORM,
+                EmailSuppression.Team.OWN,
+            )
+        ],
     )
     removed_at = models.DateTimeField(_("Removed at"))
 

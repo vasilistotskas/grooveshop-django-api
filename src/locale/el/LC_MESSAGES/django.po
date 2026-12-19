@@ -10024,7 +10024,7 @@ msgid "No provider"
 msgstr "Χωρίς πάροχο"
 
 msgid "No provider: delete the hold in the store's admin"
-msgstr "Κανένας πάροχος: διαγράψτε τον αποκλεισμό στο admin του καταστήματος"
+msgstr "Χωρίς πάροχο: διαγράψτε τον αποκλεισμό στο admin του καταστήματος"
 
 msgid "No readable voucher"
 msgstr "Χωρίς αναγνώσιμο voucher"
@@ -15935,8 +15935,8 @@ msgstr "Ο πάροχος email αρνείται να παραδώσει στο 
 msgid "The email provider suppressed %(address)s, an address the alerts of %(store)s go to, so the store's alerts to it are not sent. The store sees a warning in its admin and its owners are emailed; only the platform can take the address off the provider's suppression list."
 msgstr "Ο πάροχος email απέκλεισε το %(address)s, μια διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του %(store)s, οπότε οι ειδοποιήσεις του καταστήματος προς αυτήν δεν στέλνονται. Το κατάστημα βλέπει μια προειδοποίηση στο admin του και οι ιδιοκτήτες του λαμβάνουν email· μόνο η πλατφόρμα μπορεί να αφαιρέσει τη διεύθυνση από τη λίστα αποκλεισμών του παρόχου."
 
-msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty for a suppression of ours alone, which no removal at the provider lifts."
-msgstr "Η ομάδα του παρόχου email στη λίστα αποκλεισμών της οποίας βρίσκεται η διεύθυνση, όπως τη δήλωσε το endpoint που ανέφερε τον αποκλεισμό. Κενό για αποκλεισμό που κρατάμε μόνο εμείς, τον οποίο καμία αφαίρεση στον πάροχο δεν αίρει."
+msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. No provider: a hold of ours alone, written when the mail server refused a store's test, which only a deletion here lifts. Empty: the team is unknown, a hold written before holds had teams. No removal at the provider lifts it; the next event about the address that covers its scope gives it that event's team."
+msgstr "Η ομάδα του παρόχου email στη λίστα αποκλεισμών της οποίας βρίσκεται η διεύθυνση, όπως τη δήλωσε το endpoint που ανέφερε τον αποκλεισμό. Χωρίς πάροχο: αποκλεισμός μόνο δικός μας, που γράφτηκε όταν ο διακομιστής email απέρριψε τη δοκιμή ενός καταστήματος, και τον αίρει μόνο η διαγραφή του εδώ. Κενό: η ομάδα είναι άγνωστη, ένας αποκλεισμός που γράφτηκε πριν οι αποκλεισμοί αποκτήσουν ομάδα. Καμία αφαίρεση στον πάροχο δεν τον αίρει· παίρνει την ομάδα του επόμενου συμβάντος για τη διεύθυνση που καλύπτει το εύρος του."
 
 msgid "The email the order was placed with."
 msgstr "Το email με το οποίο έγινε η παραγγελία."
@@ -17678,6 +17678,9 @@ msgstr "Άγνωστη ιδιότητα."
 
 msgid "Unknown shipping provider."
 msgstr "Άγνωστος πάροχος αποστολής."
+
+msgid "Unknown team: look the address up on each team's suppressions page at the email provider"
+msgstr "Άγνωστη ομάδα: αναζητήστε τη διεύθυνση στη σελίδα αποκλεισμών κάθε ομάδας στον πάροχο email"
 
 msgid "Unknown voucher"
 msgstr "Άγνωστο voucher"

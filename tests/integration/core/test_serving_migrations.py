@@ -632,6 +632,24 @@ class TestASquashedRelease(TestCase):
 
         assert _in_public(read_record) == recorded
 
+    def test_a_squash_whose_originals_are_deleted_is_judged(self):
+        # The record names the originals; the image keeps their squash, has
+        # deleted them, and adds a migration that still names one. Django
+        # remaps that dependency to the squash, and the preflight judges the
+        # new migration alone.
+        _record()
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                MigrationLoader, "load_disk", _squash_without_its_originals
+            )
+            lines = _preflight()
+
+        assert _public_and_verdict(lines) == [
+            f"{get_public_schema_name()}: 1 pending",
+            "migration preflight: safe",
+        ]
+
     def test_a_squash_the_record_holds_passes(self):
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(

@@ -70,30 +70,25 @@ class _ServingLoader(MigrationLoader):
     """A loader that reads, of the schema's ``django_migrations``, only the
     rows in ``served``.
 
-    The graph is built without the squash rules, then ``build_graph``'s
-    replacement step (``loader.py``) runs on those rows, so Django itself
-    decides from the rows of one release that may serve: a squash counts as
-    applied when everything it replaces is, and its originals stand in the
-    graph when only part of them is."""
+    ``build_graph`` assigns the recorder's rows to ``applied_migrations``
+    and then applies its squash rules, consistency check (with its own
+    wording for a partly applied squash) and cycle check to them, so Django
+    itself decides from the rows of one release that may serve: a squash
+    counts as applied when everything it replaces is, and its originals
+    stand in the graph when only part of them is."""
 
     def __init__(self, connection: BaseDatabaseWrapper, served: Keys) -> None:
-        super().__init__(connection, replace_migrations=False)
-        self.applied_migrations = {
-            key: row
-            for key, row in self.applied_migrations.items()
-            if key in served
-        }
-        self.replace_migrations = True
-        self.replacements_progress = {}
-        for key in self.replacements:
-            self.replace_migration(key)
-        # build_graph rewords a NodeNotFoundError for a partly applied squash
-        # inline, where no caller can reach it; the error still names the
-        # missing node and stops the preflight.
-        self.graph.validate_consistency()
-        # These rows can replace what the schema's own rows do not, so the
-        # cycle check runs again on the graph they give.
-        self.graph.ensure_not_cyclic()
+        self._served = served
+        super().__init__(connection)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        # The recorder's rows arrive here; the squash rules then add and
+        # remove entries of the kept dict itself.
+        if name == "applied_migrations" and isinstance(value, dict):
+            value = {
+                key: row for key, row in value.items() if key in self._served
+            }
+        super().__setattr__(name, value)
 
 
 def _served(applied: Keys, known: Keys, release: Keys | None) -> Keys:

@@ -28,6 +28,7 @@ from emails.status import Status
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.concurrency import lock_held_elsewhere
 from tests.utils.store_inboxes import (
+    INBOX_MASKED,
     SHOPPER,
     TEAM,
     alert_log,
@@ -90,12 +91,12 @@ class TestSuppressionRemoved:
     @pytest.mark.parametrize(
         "team",
         [EmailSuppression.Team.OWN, ""],
-        ids=["another-team", "ours-alone"],
+        ids=["another-team", "unknown-team"],
     )
     def test_only_the_endpoints_teams_holds_are_lifted(self, team):
         """This suite runs in ``public``: the removal came through the
-        platform's endpoint, so a store's own team's hold, or one no
-        provider holds, is not its to lift."""
+        platform's endpoint, so a store's own team's hold, or one whose
+        team is unknown, is not its to lift."""
         row = suppressed_row(team=team)
         later = (row.held_since + timedelta(seconds=1)).isoformat()
 
@@ -250,8 +251,9 @@ class TestSuppressionRemoved:
 class TestOneRowPerAddressThisRelease:
     """``address_hash`` stays unique for one more release
     (``0009_suppression_holds``), so a hold of another team or scope keeps
-    the address's one row, as the release before did: a hold for every
-    email replaces a marketing one, and nothing else changes it."""
+    the address's one row: a hold for every email replaces a marketing one,
+    a hold of unknown team takes the team of an event whose scope covers
+    it, and nothing else changes it."""
 
     def _suppress(self, scope, team, occurred_at):
         log = alert_log()
@@ -305,6 +307,68 @@ class TestOneRowPerAddressThisRelease:
             EmailSuppression.Team.OWN,
             row.held_since + timedelta(seconds=1),
         )
+
+        assert list(EmailSuppression.objects.values()) == held
+
+    def _unknown(self, scope) -> EmailSuppression:
+        """A hold written before holds had teams: its team unknown, its
+        time not kept."""
+        return EmailSuppression.objects.create(
+            address_hash=optout.address_hash(STORE_INBOX),
+            recipient_masked=INBOX_MASKED,
+            reason=EmailSuppression.Reason.PROVIDER,
+            scope=scope,
+            team="",
+            held_since=None,
+        )
+
+    @pytest.mark.parametrize(
+        ("held", "event"),
+        [
+            (suppression.Scope.ALL, suppression.Scope.ALL),
+            (suppression.Scope.MARKETING, suppression.Scope.MARKETING),
+            (suppression.Scope.MARKETING, suppression.Scope.ALL),
+        ],
+        ids=["all-by-all", "marketing-by-marketing", "marketing-by-all"],
+    )
+    def test_a_hold_of_unknown_team_takes_the_team_of_an_event_that_covers_it(
+        self, held, event
+    ):
+        """The event is the provider's: its team holds the address for
+        that scope, so the row becomes that team's hold and a removal by
+        that team lifts it."""
+        row = self._unknown(held)
+        at = timezone.now()
+
+        log = self._suppress(event, TEAM, at)
+
+        assert list(
+            EmailSuppression.objects.values_list(
+                "pk", "scope", "reason", "team", "held_since", "source_log"
+            )
+        ) == [
+            (
+                row.pk,
+                event,
+                (
+                    suppression.Reason.HARD_BOUNCE
+                    if event == suppression.Scope.ALL
+                    else suppression.Reason.COMPLAINT
+                ),
+                TEAM,
+                at,
+                log.pk,
+            )
+        ]
+
+    def test_a_marketing_event_leaves_a_hold_of_unknown_team_for_every_email(
+        self,
+    ):
+        """A complaint says nothing about every email."""
+        self._unknown(suppression.Scope.ALL)
+        held = list(EmailSuppression.objects.values())
+
+        self._suppress(suppression.Scope.MARKETING, TEAM, timezone.now())
 
         assert list(EmailSuppression.objects.values()) == held
 

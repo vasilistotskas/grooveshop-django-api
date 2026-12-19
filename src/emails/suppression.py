@@ -19,10 +19,11 @@ the email is there (:func:`blocking`). A removal at the provider
 Resend's dashboard; nothing here calls Resend to remove one) lifts only its
 own team's holds made before it, and leaves its time
 (``EmailSuppressionRemoval``) so a suppression event older than the
-removal, delivered late, cannot suppress the address again. A hold of ours
-alone (one written before holds had teams) has no team, no removal at the
-provider lifts it, and it is deleted in the admin. Every writer of an
-address's holds takes :func:`lock`.
+removal, delivered late, cannot suppress the address again. A hold written
+before holds had teams has no team (``""``: unknown). No removal lifts it,
+since none can say it was its team's; the next event about the address whose
+scope covers it gives it that event's team (``_widen_the_one_row``). Every
+writer of an address's holds takes :func:`lock`.
 """
 
 from __future__ import annotations
@@ -147,13 +148,17 @@ def _widen_the_one_row(
 ) -> None:
     """The address already has a hold of another team or scope, and
     ``address_hash`` is still unique (``0009_suppression_holds``): keep the
-    one row, as the release before this one does, a hold for every email
-    replacing a marketing one and never the reverse. The next release, with
-    the unique dropped, keeps each hold on its own row instead."""
+    one row. A hold for every email replaces a marketing one, never the
+    reverse, and a hold of unknown team (written before holds had teams)
+    becomes this event's team's when the event's scope covers it: the
+    provider holds the address for that team, so that team's removal lifts
+    it. The next release, with the unique dropped, keeps each hold on its
+    own row instead."""
     row = EmailSuppression.objects.get(address_hash=address_hash)
-    if row.scope == EmailSuppression.Scope.MARKETING and (
-        scope == EmailSuppression.Scope.ALL
-    ):
+    every_email = scope == EmailSuppression.Scope.ALL
+    widens = row.scope == EmailSuppression.Scope.MARKETING and every_email
+    adopts = not row.team and (every_email or scope == row.scope)
+    if widens or adopts:
         row.scope = scope
         row.reason = reason
         row.source_log = source_log
@@ -181,17 +186,16 @@ def hold(
     team: str,
     occurred_at: datetime,
 ) -> None:
-    """Hold the address, from an event of *team*'s (``""``: ours alone)
-    that happened at *occurred_at*, in *scope*; *source_log* is the message
-    it is about.
+    """Hold the address, from an event of *team*'s that happened at
+    *occurred_at*, in *scope*; *source_log* is the message it is about.
 
     An event older than *team*'s last removal of the address is about a
     hold that is gone and changes nothing. Otherwise it writes *team*'s
     hold of this scope, or, when there is one, moves it to this event when
     the event is newer (an older one, delivered late, leaves it), so the
     hold's time is always its team's latest event of the scope. A hold of
-    another team or scope keeps the address's one row
-    (``_widen_the_one_row``).
+    another or an unknown team, or of another scope, keeps the address's one
+    row (``_widen_the_one_row``).
     """
     with lock(address_hash):
         if _removed_after(address_hash, team, occurred_at):

@@ -109,9 +109,15 @@ class TestTheOperatorsAreTold:
                 EmailSuppression.Team.OWN,
                 "The team at the email provider of the store's own sending key",
             ),
-            ("", "No provider: delete the hold in the store's admin"),
+            (
+                "",
+                (
+                    "Unknown team: look the address up on each team's "
+                    "suppressions page at the email provider"
+                ),
+            ),
         ],
-        ids=["platform", "own", "ours-alone"],
+        ids=["platform", "own", "unknown"],
     )
     def test_the_notice_names_the_team_whose_page_lifts_the_hold(
         self, tenant, team, named

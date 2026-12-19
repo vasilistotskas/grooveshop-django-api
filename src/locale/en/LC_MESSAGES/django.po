@@ -10001,9 +10001,6 @@ msgstr "No profit in the same period last year"
 msgid "No provider"
 msgstr "No provider"
 
-msgid "No provider: delete the hold in the store's admin"
-msgstr "No provider: delete the hold in the store's admin"
-
 msgid "No readable voucher"
 msgstr "No readable voucher"
 
@@ -15906,8 +15903,8 @@ msgstr "The email provider refuses to deliver to %(address)s, so your store has 
 msgid "The email provider suppressed %(address)s, an address the alerts of %(store)s go to, so the store's alerts to it are not sent. The store sees a warning in its admin and its owners are emailed; only the platform can take the address off the provider's suppression list."
 msgstr "The email provider suppressed %(address)s, an address the alerts of %(store)s go to, so the store's alerts to it are not sent. The store sees a warning in its admin and its owners are emailed; only the platform can take the address off the provider's suppression list."
 
-msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty for a suppression of ours alone, which no removal at the provider lifts."
-msgstr "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty for a suppression of ours alone, which no removal at the provider lifts."
+msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty: the team is unknown, a hold written before holds had teams. No removal at the provider lifts it; the next event about the address that covers its scope gives it that event's team."
+msgstr "The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty: the team is unknown, a hold written before holds had teams. No removal at the provider lifts it; the next event about the address that covers its scope gives it that event's team."
 
 msgid "The email the order was placed with."
 msgstr "The email the order was placed with."
@@ -17630,6 +17627,9 @@ msgstr "Unknown property."
 
 msgid "Unknown shipping provider."
 msgstr "Unknown shipping provider."
+
+msgid "Unknown team: look the address up on each team's suppressions page at the email provider"
+msgstr "Unknown team: look the address up on each team's suppressions page at the email provider"
 
 msgid "Unknown voucher"
 msgstr "Unknown voucher"
@@ -20591,6 +20591,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "No payment ID found for order"
 #~ msgstr "No payment ID found for order"
+
+#~ msgid "No provider: delete the hold in the store's admin"
+#~ msgstr "No provider: delete the hold in the store's admin"
 
 #~ msgid "Nothing was charged. Your order is registered unpaid — contact us to complete the payment."
 #~ msgstr "Nothing was charged. Your order is registered unpaid — contact us to complete the payment."

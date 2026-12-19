@@ -52,7 +52,7 @@ class Migration(migrations.Migration):
                 ],
                 db_default="",
                 default="",
-                help_text="The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty for a suppression of ours alone, which no removal at the provider lifts.",
+                help_text="The email provider's team whose suppression list holds the address, from the endpoint that reported it. Empty: the team is unknown, a hold written before holds had teams. No removal at the provider lifts it; the next event about the address that covers its scope gives it that event's team.",
                 max_length=16,
                 verbose_name="Held by",
             ),

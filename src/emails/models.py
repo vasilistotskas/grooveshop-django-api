@@ -262,7 +262,8 @@ class EmailSuppression(TimeStampMixinModel):
     Kept until removed: a protective record, holding only the hash and the
     masked form. ``scope`` says how much it blocks. An address can have
     several holds, each lifted on its own: one per provider team that
-    suppressed it (``team``) and per scope, and one of ours alone (no team).
+    suppressed it (``team``) and per scope; one written before holds had
+    teams has no team (unknown).
     The address is blocked while any hold whose scope covers the email is
     there (``emails.suppression.blocking``).
     """
@@ -321,9 +322,10 @@ class EmailSuppression(TimeStampMixinModel):
         db_default="",
         help_text=_(
             "The email provider's team whose suppression list holds the "
-            "address, from the endpoint that reported it. Empty for a "
-            "suppression of ours alone, which no removal at the provider "
-            "lifts."
+            "address, from the endpoint that reported it. Empty: the team is "
+            "unknown, a hold written before holds had teams. No removal at "
+            "the provider lifts it; the next event about the address that "
+            "covers its scope gives it that event's team."
         ),
     )
     held_since = models.DateTimeField(

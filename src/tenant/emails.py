@@ -316,7 +316,7 @@ class StoreInboxSuppressed:
     fields: tuple[str, ...]
     reason: str
     #: Each provider team that holds it (``EmailSuppression.Team``), ``""``
-    #: for a hold of ours alone.
+    #: for a hold whose team is unknown (written before holds had teams).
     teams: tuple[str, ...]
     since: datetime
     #: The oldest hold, linked to in the store's own admin.
@@ -333,7 +333,10 @@ def _team_label(team: str) -> StrOrPromise:
     sending key is in (``emails.resend.api_key``)."""
     match team:
         case "":
-            return _("No provider: delete the hold in the store's admin")
+            return _(
+                "Unknown team: look the address up on each team's "
+                "suppressions page at the email provider"
+            )
         case EmailSuppression.Team.PLATFORM:
             return _("The platform's team at the email provider")
         case EmailSuppression.Team.OWN:

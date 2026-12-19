@@ -285,7 +285,14 @@ and source log); an older one leaves it. A complaint and a bounce are two
 holds from the next release on, so a removal between them lifts the older
 one only, in whatever order the three arrive, and one team's removal never
 lifts another team's hold. A row written before holds had teams has no
-team: no removal at Resend lifts it, only a deletion in the store's admin.
+team (`""`, unknown), and no removal at Resend lifts it, since none can say
+it was that team's. The next suppression event about the address whose
+scope covers the row's (one for every email, or a marketing one for a
+marketing row) gives the row that event's team, time, reason and source log
+(`suppression._widen_the_one_row`), so that team's removal lifts it; a
+marketing event leaves a row for every email as it is. Until then the
+operators' notice tells them to look the address up in each team's list
+(`tenant.emails._team_label`).
 When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own
 team's in that store), and a suppression event of that team older than it,
@@ -326,9 +333,8 @@ and only for rows of scope `all` in a store's schema: a complaint
 (marketing) blocks no alert, and the platform's `public` rows have no store
 to tell, even where the platform's own `Tenant` row is bound (a request to
 the platform's host: its addresses are no store's inboxes). The suppression
-list shows which setting names the address (`inboxes.named_by`). A row of
-ours alone (no team) is removed by deleting it there, under the address's
-lock.
+list shows which setting names the address (`inboxes.named_by`). A row is
+deleted there under the address's lock.
 
 **This release registers the tasks, and nothing queues them yet**
 (django#1130). A worker of the release before answers a task name it does

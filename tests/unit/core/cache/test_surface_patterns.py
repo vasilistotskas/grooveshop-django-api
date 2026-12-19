@@ -424,11 +424,22 @@ class TestLoyaltySurface:
             for pattern in get_surface("loyalty").nuxt_patterns
         )
 
-    def test_purges_exactly_the_tier_ladder_and_the_programme_page(self):
+    def test_purges_exactly_the_tier_ladder_and_every_page(self):
         assert get_surface("loyalty").nuxt_patterns == (
             "cache:nitro:handlers:loyalty-tiers*",
-            "cache:nitro:routes:_:*loyaltyprogram*",
+            "cache:nitro:routes:_:*",
         )
+
+    def test_purges_any_page_a_loyalty_section_can_sit_on(self):
+        """The ``loyalty_hero`` section is placed by the page builder on
+        any page, so the home page and a merchant's own page go with the
+        programme page."""
+        for key in (
+            "nitro:routes:_:index.a1:host.b2:xdeviceclass.c3.json",
+            "nitro:routes:_:loyaltyprogram.a1:host.b2:xdeviceclass.c3.json",
+            "nitro:routes:_:mycustomlandingpa.a1:host.b2:xdeviceclass.c3.json",
+        ):
+            assert self._purges(key), key
 
     def test_purges_the_tier_ladder_in_the_shape_nitro_stores_it(self):
         # A handler key is ``tenantCacheKey`` (host, locale, key, epoch and a

@@ -1,6 +1,6 @@
 """A tier edit must not stay invisible behind the storefront's cache.
 
-The ladder (``loyalty-tiers``) and the ``/loyalty-program`` page are cached
+The ladder (``loyalty-tiers``) and the pages that show it are cached
 by the storefront; ``loyalty`` had no ``invalidated_by``, so an edited tier
 was served as it was until each cache expired.
 

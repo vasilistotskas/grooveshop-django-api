@@ -23,8 +23,8 @@ SURFACES = (
         code="products",
         label=_("Products"),
         description=_(
-            "Product list/detail, images, attributes, related"
-            " products, and the search endpoint."
+            "Product list/detail, images, variants, brands, attributes,"
+            " related products, and the search endpoint."
         ),
         # Django ViewSet class names (used by ``cache_methods``):
         # ``AttributeViewSet`` and ``AttributeValueViewSet`` are

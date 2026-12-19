@@ -9104,9 +9104,6 @@ msgstr "Η εξαργύρωση πόντων απέτυχε."
 msgid "Loyalty redemption requires a signed-in customer."
 msgstr "Η εξαργύρωση πόντων απαιτεί συνδεδεμένο πελάτη."
 
-msgid "Loyalty settings, tiers, and summaries surfaced on the storefront. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
-msgstr "Ρυθμίσεις Loyalty, βαθμίδες και συνόψεις που εμφανίζονται στο κατάστημα. Τα backend Loyalty ViewSets δεν φέρουν τον διακοσμητή ``@cache_methods``, άρα η εκκαθάριση αυτή αφορά μόνο την cache του Nuxt SSR."
-
 msgid "Loyalty system is currently disabled."
 msgstr "Το σύστημα Loyalty είναι προσωρινά απενεργοποιημένο."
 
@@ -12178,8 +12175,8 @@ msgstr "Το προϊόν είναι υποχρεωτικό για τα είδη
 msgid "Product list"
 msgstr "Λίστα προϊόντων"
 
-msgid "Product list/detail, images, attributes, related products, and the search endpoint."
-msgstr "Λίστα/λεπτομέρειες προϊόντων, εικόνες, χαρακτηριστικά, σχετικά προϊόντα και το endpoint αναζήτησης."
+msgid "Product list/detail, images, variants, brands, attributes, related products, and the search endpoint."
+msgstr "Λίστα/λεπτομέρειες προϊόντων, εικόνες, παραλλαγές, μάρκες, χαρακτηριστικά, σχετικά προϊόντα και το endpoint αναζήτησης."
 
 msgid "Product markdown"
 msgstr "Έκπτωση προϊόντος"
@@ -16043,6 +16040,9 @@ msgstr "Ο κωδικός BOX NOW του locker, ακριβώς."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "Το χαμηλότερο υποσύνολο προϊόντων, μετά τις εκπτώσεις, από το οποίο μια μεταφορική που μπορεί να πάρει αυτό το προϊόν το αποστέλλει δωρεάν. Null όταν καμία δεν το κάνει ποτέ."
+
+msgid "The loyalty tier ladder and the pages that show it. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
+msgstr "Η κλίμακα βαθμίδων loyalty και οι σελίδες που την εμφανίζουν. Τα backend Loyalty ViewSets δεν φέρουν τον διακοσμητή ``@cache_methods``, άρα η εκκαθάριση αυτή αφορά μόνο την cache του Nuxt SSR."
 
 msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
 msgstr "Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει."

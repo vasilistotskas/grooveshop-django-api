@@ -9095,9 +9095,6 @@ msgstr "Loyalty redemption failed."
 msgid "Loyalty redemption requires a signed-in customer."
 msgstr "Loyalty redemption requires a signed-in customer."
 
-msgid "Loyalty settings, tiers, and summaries surfaced on the storefront. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
-msgstr "Loyalty settings, tiers, and summaries surfaced on the storefront. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
-
 msgid "Loyalty system is currently disabled."
 msgstr "Loyalty system is currently disabled."
 
@@ -12170,8 +12167,8 @@ msgstr "Product is required for order items"
 msgid "Product list"
 msgstr "Product list"
 
-msgid "Product list/detail, images, attributes, related products, and the search endpoint."
-msgstr "Product list/detail, images, attributes, related products, and the search endpoint."
+msgid "Product list/detail, images, variants, brands, attributes, related products, and the search endpoint."
+msgstr "Product list/detail, images, variants, brands, attributes, related products, and the search endpoint."
 
 msgid "Product markdown"
 msgstr "Product markdown"
@@ -16040,6 +16037,9 @@ msgstr "The locker's BOX NOW id, exactly."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
+
+msgid "The loyalty tier ladder and the pages that show it. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
+msgstr "The loyalty tier ladder and the pages that show it. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
 
 msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
 msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."

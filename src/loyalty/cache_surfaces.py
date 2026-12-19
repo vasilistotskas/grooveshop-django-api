@@ -13,8 +13,8 @@ SURFACES = (
         code="loyalty",
         label=_("Loyalty"),
         description=_(
-            "Loyalty settings, tiers, and summaries surfaced on"
-            " the storefront. Backend Loyalty ViewSets are not"
+            "The loyalty tier ladder and the pages that show it."
+            " Backend Loyalty ViewSets are not"
             " ``@cache_methods``-decorated so this purge only hits"
             " the Nuxt SSR cache."
         ),

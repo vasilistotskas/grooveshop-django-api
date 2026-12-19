@@ -43,8 +43,7 @@ from django_tenants.utils import get_public_schema_name
 from core.db.migration_safety import Finding, classify
 from core.db.serving_migrations import (
     Keys,
-    read_record,
-    read_unconfirmed,
+    read_serving,
     schema_names,
     use_schema,
 )
@@ -153,8 +152,7 @@ def check_schema(
     one schema: the pending count and what is applied beyond the release
     from the record, the findings of all of them."""
     use_schema(connection, schema_name)
-    record = read_record(connection)
-    unconfirmed = read_unconfirmed(connection)
+    record, unconfirmed = read_serving(connection)
     applied = frozenset(MigrationRecorder(connection).applied_migrations())
     is_public = schema_name == get_public_schema_name()
     served = _served(applied, known, record)

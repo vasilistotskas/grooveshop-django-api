@@ -42,14 +42,15 @@ from django.db.migrations.exceptions import CircularDependencyError
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.recorder import MigrationRecorder
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django_tenants.utils import get_public_schema_name
 
 from core.db.serving_migrations import (
     LOCK_KEY,
     Keys,
     ServingMigration,
-    read_record,
-    read_unconfirmed,
+    read_serving,
+    release_keys,
     use_schema,
     write_record,
 )
@@ -80,6 +81,14 @@ CONTRACT_PENDING = (
     "      contract_of shipping.0027_shipping_rate_country_out_of_state is "
     "pending in this same deploy; deploy the release that contains it first"
 )
+
+
+def read_record(connection: BaseDatabaseWrapper) -> Keys | None:
+    return read_serving(connection)[0]
+
+
+def read_unconfirmed(connection: BaseDatabaseWrapper) -> list[Keys]:
+    return read_serving(connection)[1]
 
 
 def _migrate_to_the_end() -> None:
@@ -200,6 +209,26 @@ class TestTheRecords(TestCase):
         assert out.splitlines()[0] == (
             f"{get_public_schema_name()}: {len(_applied_in_the_graph())} marked"
         )
+
+    def test_the_record_and_the_markers_are_read_in_one_statement(self):
+        migrate(NOTIFICATION_SERVES)
+        _record()
+        recorded = _applied_in_the_graph()
+        migrate(NOTIFICATION_COLUMN)
+        _mark()
+
+        with CaptureQueriesContext(connection) as queries:
+            record, markers = _in_public(read_serving)
+
+        reads = [
+            query["sql"]
+            for query in queries.captured_queries
+            if "serving_migrations" in query["sql"]
+        ]
+        assert len(reads) == 1
+        assert " UNION ALL " in reads[0]
+        assert record == recorded
+        assert markers == [_applied_in_the_graph()]
 
     def test_marking_the_same_release_twice_keeps_one_marker(self):
         _mark()
@@ -384,6 +413,39 @@ class TestJudgedFromTheServingRelease(TestCase):
         out, err = _refusal()
 
         assert out[0] == _line(_in_public(read_record), unconfirmed=1)
+        assert _blocks(err) == [UNIQUE_BLOCK]
+
+    def test_a_record_written_while_the_preflight_reads_is_seen_whole(self):
+        # The release with 0021 marked itself; its PostSync hook commits the
+        # record of it, clearing the marker, while the preflight reads. The
+        # preflight judges from the record before and that marker, or from
+        # the new record: from a set with 0021 either way, never from the
+        # record before alone.
+        migrate(NOTIFICATION_SERVES)
+        _record()
+        migrate(NOTIFICATION_COLUMN)
+        _mark(NOTIFICATION_UNIQUE)
+        read = read_serving
+        written: list[str] = []
+
+        def postsync_meanwhile(
+            connection: BaseDatabaseWrapper,
+        ) -> tuple[Keys | None, list[Keys]]:
+            seen = read(connection)
+            if not written:
+                written.append(connection.schema_name)
+                write_record(connection, release_keys(connection))
+            return seen
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                "core.management.commands.migration_preflight.read_serving",
+                postsync_meanwhile,
+            )
+            _out, err = _refusal()
+
+        assert written == [get_public_schema_name()]
+        assert _in_public(read_unconfirmed) == []
         assert _blocks(err) == [UNIQUE_BLOCK]
 
     def test_a_confirmed_rollback_judges_from_the_record_alone(self):

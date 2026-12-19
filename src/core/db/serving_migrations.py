@@ -150,28 +150,45 @@ def _ensure_table(
             editor.create_model(model)
 
 
-def read_record(connection: BaseDatabaseWrapper) -> Keys | None:
-    """The record; ``None`` when the schema has none."""
-    if not _has_table(connection, ServingMigration):
-        return None
-    return frozenset(
-        ServingMigration.objects.using(connection.alias).values_list(
-            "app", "name"
-        )
+def read_serving(
+    connection: BaseDatabaseWrapper,
+) -> tuple[Keys | None, list[Keys]]:
+    """The record (``None`` when the schema has none) and every pending
+    marker, in a stable order.
+
+    Read in one statement: ``record_serving_migrations`` replaces the record
+    and clears the markers in one transaction, and READ COMMITTED gives one
+    statement one snapshot, so that write is seen whole or not at all. Read
+    apart, a write landing between the two would show the record before and
+    no marker. A table created after the check below reads as absent, which
+    judges the schema from what it has applied."""
+    has_record = _has_table(connection, ServingMigration)
+    has_markers = _has_table(connection, UnconfirmedMigration)
+    record_rows = ServingMigration.objects.using(connection.alias).values_list(
+        models.Value(None, output_field=models.CharField()), "app", "name"
     )
-
-
-def read_unconfirmed(connection: BaseDatabaseWrapper) -> list[Keys]:
-    """Every pending marker, in a stable order."""
-    if not _has_table(connection, UnconfirmedMigration):
-        return []
+    marker_rows = UnconfirmedMigration.objects.using(
+        connection.alias
+    ).values_list("release", "app", "name")
+    if has_record and has_markers:
+        rows = list(record_rows.union(marker_rows, all=True))
+    elif has_record:
+        rows = list(record_rows)
+    elif has_markers:
+        rows = list(marker_rows)
+    else:
+        rows = []
+    record: set[MigrationKey] = set()
     releases: dict[str, set[MigrationKey]] = defaultdict(set)
-    rows = UnconfirmedMigration.objects.using(connection.alias).values_list(
-        "release", "app", "name"
-    )
     for release, app, name in rows:
-        releases[release].add((app, name))
-    return [frozenset(releases[release]) for release in sorted(releases)]
+        if release is None:
+            record.add((app, name))
+        else:
+            releases[release].add((app, name))
+    return (
+        frozenset(record) if has_record else None,
+        [frozenset(releases[release]) for release in sorted(releases)],
+    )
 
 
 def write_record(connection: BaseDatabaseWrapper, keys: Keys) -> None:

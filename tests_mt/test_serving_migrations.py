@@ -22,7 +22,7 @@ from django.db import connection
 from django.db.migrations.loader import MigrationLoader
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from core.db.serving_migrations import read_record, schema_names, use_schema
+from core.db.serving_migrations import read_serving, schema_names, use_schema
 from tests.utils.migrations import migrate
 
 NOTIFICATION_SERVES = (
@@ -62,7 +62,7 @@ def _line(schema_name: str) -> str:
     of the graph outside what the record and the schema share is pending."""
     with schema_context(schema_name):
         use_schema(connection, schema_name)
-        record = read_record(connection)
+        record, _unconfirmed = read_serving(connection)
         loader = MigrationLoader(connection)
     assert record is not None
     graph = frozenset(loader.graph.nodes)

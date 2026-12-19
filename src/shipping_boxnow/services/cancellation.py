@@ -496,7 +496,15 @@ class BoxNowCancellation:
     def _record_cancel(
         locked: BoxNowShipment, *, reason: str, note: str = ""
     ) -> None:
-        """Mark a row CANCELED and log the cancellation; the caller locks."""
+        """Mark a row CANCELED and log the cancellation; the caller locks.
+
+        A mint claim older than the TTL (a worker that stopped) is cleared:
+        a canceled shipment is never created for (``create_shipment_for_order``
+        returns it unchanged) and no sweep reads it, so nothing else would.
+        The key stays, set to None, as everywhere a claim ends
+        (``creation_attempted`` reads that it was there). A claim still
+        inside the TTL is a creation in flight, which its phase 3 settles.
+        """
         locked.cancel_requested_at = timezone.now()
         locked.parcel_state = BoxNowParcelState.CANCELED
         entry: dict[str, str] = {
@@ -505,13 +513,14 @@ class BoxNowCancellation:
         }
         if note:
             entry["note"] = note
-        locked.metadata = {
-            **locked.metadata,
-            "cancellations": [
-                *locked.metadata.get("cancellations", []),
-                entry,
-            ],
-        }
+        metadata = {**locked.metadata}
+        if BoxNowMintClaims._claim_expired(metadata):
+            metadata["mint_started_at"] = None
+        metadata["cancellations"] = [
+            *metadata.get("cancellations", []),
+            entry,
+        ]
+        locked.metadata = metadata
         locked.save(
             update_fields=[
                 "parcel_id",

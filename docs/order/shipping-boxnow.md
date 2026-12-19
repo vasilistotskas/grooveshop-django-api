@@ -98,7 +98,11 @@ and says which file holds each § number used here.
   dispatches nothing: the payment's own dispatch creates the parcel, and
   the message says so. Without the reset that dispatch would meet the
   guard and create nothing. A canceled order, or one whose payment went
-  back, is refused as before.
+  back, is refused as before. Recording the cancel (`_record_cancel`) also
+  clears a mint claim older than `_MINT_CLAIM_TTL_SECONDS` (a worker that
+  stopped; the key stays, set to `None`): nothing else would, since the
+  shipment is never created for again and no sweep reads it. A younger claim
+  is a creation in flight, which its phase 3 settles.
 - **Environment is per tenant.** `Tenant.box_now_live_mode` says whether
   the tenant's keys are BoxNow production keys (on) or stage keys (off,
   the default). `BoxNowClient` maps it to the platform's

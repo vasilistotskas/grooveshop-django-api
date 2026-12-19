@@ -45,8 +45,8 @@ UNPUBLISHED = _(
 )
 SCHEDULED = _(
     "A legal page must be published now, not scheduled for later: the "
-    "storefront hides it until then, and checkout refuses every order "
-    "meanwhile."
+    "storefront hides it until then and, if it is the terms of use or "
+    "the privacy policy, checkout refuses every order meanwhile."
 )
 RENAMED = _(
     "A legal page keeps its slug: the storefront serves it at a fixed "
@@ -54,8 +54,9 @@ RENAMED = _(
 )
 EMPTY = _(
     "A legal page needs a text in every language the store serves: the "
-    "storefront shows that language's visitors another language's text, "
-    "and checkout refuses every order there."
+    "storefront shows that language's visitors another language's text "
+    "and, if it is the terms of use or the privacy policy, checkout "
+    "refuses every order there."
 )
 NOT_DELETABLE = _(
     "A legal page cannot be deleted: the storefront serves it, and "

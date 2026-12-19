@@ -897,14 +897,14 @@ msgstr "Μια νομική σελίδα δεν διαγράφεται: το κ�
 msgid "A legal page keeps its slug: the storefront serves it at a fixed address, and checkout records it by that slug."
 msgstr "Μια νομική σελίδα κρατά το slug της: το κατάστημα την εμφανίζει σε σταθερή διεύθυνση, και το ταμείο την καταγράφει με αυτό."
 
-msgid "A legal page must be published now, not scheduled for later: the storefront hides it until then, and checkout refuses every order meanwhile."
-msgstr "Μια νομική σελίδα πρέπει να είναι δημοσιευμένη τώρα, όχι προγραμματισμένη για αργότερα: το κατάστημα την κρύβει ως τότε, και το ταμείο αρνείται κάθε παραγγελία στο μεταξύ."
+msgid "A legal page must be published now, not scheduled for later: the storefront hides it until then and, if it is the terms of use or the privacy policy, checkout refuses every order meanwhile."
+msgstr "Μια νομική σελίδα πρέπει να είναι δημοσιευμένη τώρα, όχι προγραμματισμένη για αργότερα: το κατάστημα την κρύβει ως τότε και, αν πρόκειται για τους όρους χρήσης ή την πολιτική απορρήτου, το ταμείο αρνείται κάθε παραγγελία στο μεταξύ."
 
 msgid "A legal page must stay published: the storefront hides it, and checkout refuses every order while the terms of use or privacy policy cannot be shown. Edit its text instead."
 msgstr "Μια νομική σελίδα πρέπει να μένει δημοσιευμένη: το κατάστημα την κρύβει, και το ταμείο αρνείται κάθε παραγγελία όσο οι όροι χρήσης ή η πολιτική απορρήτου δεν εμφανίζονται. Επεξεργαστείτε το κείμενό της."
 
-msgid "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text, and checkout refuses every order there."
-msgstr "Μια νομική σελίδα χρειάζεται κείμενο σε κάθε γλώσσα που εξυπηρετεί το κατάστημα: το κατάστημα δείχνει στους επισκέπτες αυτής της γλώσσας το κείμενο άλλης γλώσσας, και το ταμείο απορρίπτει κάθε παραγγελία σε αυτή."
+msgid "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text and, if it is the terms of use or the privacy policy, checkout refuses every order there."
+msgstr "Μια νομική σελίδα χρειάζεται κείμενο σε κάθε γλώσσα που εξυπηρετεί το κατάστημα: το κατάστημα δείχνει στους επισκέπτες αυτής της γλώσσας το κείμενο άλλης γλώσσας και, αν πρόκειται για τους όρους χρήσης ή την πολιτική απορρήτου, το ταμείο απορρίπτει κάθε παραγγελία σε αυτή."
 
 msgid "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
 msgstr "Μια γραμμή που επιλέξατε δεν προσφέρεται πλέον όπως όταν άνοιξε το παράθυρο. Ανοίξτε ξανά το παράθυρο."
@@ -17302,8 +17302,8 @@ msgid "Transfer outside the EU"
 msgstr "Διαβίβαση εκτός ΕΕ"
 
 #, python-format
-msgid "Translate these legal documents before serving the locale: the storefront shows them in another language and checkout refuses every order in a language they have no text in: %(details)s"
-msgstr "Μεταφράστε αυτά τα νομικά έγγραφα πριν ενεργοποιήσετε τη γλώσσα: το κατάστημα τα δείχνει σε άλλη γλώσσα και το ταμείο απορρίπτει κάθε παραγγελία σε γλώσσα στην οποία δεν έχουν κείμενο: %(details)s"
+msgid "Translate these legal documents before serving the locale: the storefront shows them in another language and, while the terms of use or the privacy policy have no text in it, checkout refuses every order there: %(details)s"
+msgstr "Μεταφράστε αυτά τα νομικά έγγραφα πριν ενεργοποιήσετε τη γλώσσα: το κατάστημα τα δείχνει σε άλλη γλώσσα και, όσο οι όροι χρήσης ή η πολιτική απορρήτου δεν έχουν κείμενο σε αυτή, το ταμείο απορρίπτει κάθε παραγγελία σε αυτή: %(details)s"
 
 msgid "Translation"
 msgstr "Μετάφραση"

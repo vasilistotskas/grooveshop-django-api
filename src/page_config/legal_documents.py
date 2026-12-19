@@ -263,7 +263,8 @@ def missing_legal_translations(
     coverage: Mapping[str, Collection[str]],
     locales: Iterable[str],
 ) -> list[tuple[str, str]]:
-    """Which ``(slug, locale)`` pairs a store would serve as a 404.
+    """Which ``(slug, locale)`` pairs a store would serve without a text
+    of their own, in another language's.
 
     ``coverage`` maps a slug to the locales whose translation carries a
     usable body; ``locales`` is the set the store intends to serve.
@@ -276,8 +277,10 @@ def missing_legal_translations(
     store's default first; ``useLegalPage`` on the storefront). So
     enabling a locale without translating these documents publishes a
     store whose terms, privacy policy and cookie policy its visitors
-    cannot read in their language, and whose checkout refuses every
-    order in it (``OrderLegalAcceptanceService``).
+    cannot read in their language and, without the terms or the privacy
+    policy (``CHECKOUT_CONSENT_SLUGS``), whose checkout refuses every
+    order in it (``OrderLegalAcceptanceService``). The cookie policy
+    refuses no order.
     """
     return [
         (slug, locale)

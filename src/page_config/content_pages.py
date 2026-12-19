@@ -186,8 +186,8 @@ def legal_translation_coverage() -> dict[str, set[str]]:
     translation counts only when its body shows something once served
     (``legal_disclosures.is_text``): an emptied editor body
     (``<p>&nbsp;</p>``) is as unusable as no row. The storefront shows
-    such a language another language's text, and checkout refuses every
-    order placed in it.
+    such a language another language's text and, for the terms of use and
+    the privacy policy, checkout refuses every order placed in it.
     """
     coverage: dict[str, set[str]] = {}
     rows = ContentPageTranslation.objects.filter(

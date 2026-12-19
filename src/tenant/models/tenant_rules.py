@@ -149,8 +149,9 @@ def validate_legal_documents_for_new_locales(tenant: Tenant) -> None:
             "available_locales": _(
                 "Translate these legal documents before serving the "
                 "locale: the storefront shows them in another language "
-                "and checkout refuses every order in a language they "
-                "have no text in: %(details)s"
+                "and, while the terms of use or the privacy policy have "
+                "no text in it, checkout refuses every order there: "
+                "%(details)s"
             )
             % {"details": details}
         }

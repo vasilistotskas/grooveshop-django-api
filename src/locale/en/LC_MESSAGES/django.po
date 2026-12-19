@@ -892,14 +892,14 @@ msgstr "A legal page cannot be deleted: the storefront serves it, and checkout r
 msgid "A legal page keeps its slug: the storefront serves it at a fixed address, and checkout records it by that slug."
 msgstr "A legal page keeps its slug: the storefront serves it at a fixed address, and checkout records it by that slug."
 
-msgid "A legal page must be published now, not scheduled for later: the storefront hides it until then, and checkout refuses every order meanwhile."
-msgstr "A legal page must be published now, not scheduled for later: the storefront hides it until then, and checkout refuses every order meanwhile."
+msgid "A legal page must be published now, not scheduled for later: the storefront hides it until then and, if it is the terms of use or the privacy policy, checkout refuses every order meanwhile."
+msgstr "A legal page must be published now, not scheduled for later: the storefront hides it until then and, if it is the terms of use or the privacy policy, checkout refuses every order meanwhile."
 
 msgid "A legal page must stay published: the storefront hides it, and checkout refuses every order while the terms of use or privacy policy cannot be shown. Edit its text instead."
 msgstr "A legal page must stay published: the storefront hides it, and checkout refuses every order while the terms of use or privacy policy cannot be shown. Edit its text instead."
 
-msgid "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text, and checkout refuses every order there."
-msgstr "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text, and checkout refuses every order there."
+msgid "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text and, if it is the terms of use or the privacy policy, checkout refuses every order there."
+msgstr "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text and, if it is the terms of use or the privacy policy, checkout refuses every order there."
 
 msgid "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
 msgstr "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
@@ -17299,8 +17299,8 @@ msgid "Transfer outside the EU"
 msgstr "Transfer outside the EU"
 
 #, python-format
-msgid "Translate these legal documents before serving the locale: the storefront shows them in another language and checkout refuses every order in a language they have no text in: %(details)s"
-msgstr "Translate these legal documents before serving the locale: the storefront shows them in another language and checkout refuses every order in a language they have no text in: %(details)s"
+msgid "Translate these legal documents before serving the locale: the storefront shows them in another language and, while the terms of use or the privacy policy have no text in it, checkout refuses every order there: %(details)s"
+msgstr "Translate these legal documents before serving the locale: the storefront shows them in another language and, while the terms of use or the privacy policy have no text in it, checkout refuses every order there: %(details)s"
 
 msgid "Translation"
 msgstr "Translation"

@@ -10,7 +10,9 @@ page with no published text in that language refuses the order.
 
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
+from urllib.parse import urlencode
 from uuid import uuid4
 
 import pytest
@@ -626,3 +628,57 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
         assert [error["code"] for error in fields] == [
             "legal_document_repeated"
         ]
+
+    def _send_form(self, data, encoding):
+        if encoding == "multipart":
+            return self.client.post(
+                self.url, data, format="multipart", **self._headers()
+            )
+        return self.client.post(
+            self.url,
+            urlencode(data, doseq=True),
+            content_type="application/x-www-form-urlencoded",
+            **self._headers(),
+        )
+
+    def test_a_form_body_names_the_versions_by_index(self, *_mocks):
+        shown = self._served()
+        self._edit("terms", "<p>Νέοι όροι</p>")
+        data = {
+            f"legalDocuments[{index}]{key}": document[key]
+            for index, document in enumerate(shown)
+            for key in ("slug", "contentHash")
+        }
+
+        for encoding in ("multipart", "form"):
+            with self.subTest(encoding=encoding):
+                self._changed(self._send_form(data, encoding), ["terms"])
+
+    def test_a_form_body_that_does_not_index_them_is_refused(self, *_mocks):
+        """A form body names a list of objects only by index; any other
+        key for the field would otherwise read as no field at all, and
+        the versions would go unchecked."""
+        shown = self._served()
+        self._edit("terms", "<p>Νέοι όροι</p>")
+        sent = {
+            "legalDocuments": json.dumps(shown),
+            "legalDocuments[]": shown[0]["contentHash"],
+            "legalDocuments.0.slug": "terms",
+        }
+
+        for encoding in ("multipart", "form"):
+            for key, value in sent.items():
+                with self.subTest(encoding=encoding, key=key):
+                    response = self._send_form({key: value}, encoding)
+
+                    assert response.status_code == (
+                        status.HTTP_400_BAD_REQUEST
+                    ), response.json()
+                    fields = response.json()["fields"]
+                    assert list(fields) == ["legalDocuments"]
+                    refused = fields["legalDocuments"]
+                    assert list(refused) == ["nonFieldErrors"]
+                    assert [e["code"] for e in refused["nonFieldErrors"]] == [
+                        "not_a_list"
+                    ]
+                    assert not Order.objects.exists()

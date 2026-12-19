@@ -295,7 +295,11 @@ at the terms of this placement.
   order's language, each of `CHECKOUT_CONSENT_SLUGS` once. A slug outside
   them is refused 400 `invalid_choice`, a hash that is not 64 lowercase hex
   digits `invalid`, a slug named twice `legal_document_repeated`, one left
-  out `legal_document_missing`. `OrderLegalAcceptanceService.accept`
+  out `legal_document_missing`. A form or multipart body names them by
+  index (`legalDocuments[0]slug`, `legalDocuments[0]contentHash`); any other
+  key for the field (`legalDocuments` holding JSON, `legalDocuments[]`) is
+  refused 400 `not_a_list` instead of reading as no field
+  (`ShownLegalDocumentListSerializer`). `OrderLegalAcceptanceService.accept`
   compares each with the version in force in the order's language. It is
   the first thing order creation judges once a repeat of an agent checkout
   has been answered with its order: `legalDocuments` is validated alone,

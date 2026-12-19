@@ -314,6 +314,9 @@ def test_the_settings_refuse_a_leak_bound_a_statement_can_reach(bound, refusal):
             **os.environ,
             "PYTHONPATH": str(Path(django_settings.BASE_DIR) / "src"),
             "DB_POOL_LEAK_SECONDS": bound,
+            # CI sets FORCE_COLOR, which colours the traceback's last line;
+            # PYTHON_COLORS outranks it.
+            "PYTHON_COLORS": "0",
         },
         capture_output=True,
         text=True,

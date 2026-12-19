@@ -30,6 +30,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import (
     DEFAULT_DB_ALIAS,
+    DataError,
     IntegrityError,
     connection,
     connections,
@@ -50,6 +51,7 @@ from core.db.serving_migrations import (
     read_record,
     read_unconfirmed,
     use_schema,
+    write_record,
 )
 from tenant.models import Tenant
 from tests.utils.migrations import migrate
@@ -262,6 +264,43 @@ class TestTheRecords(TestCase):
 
         assert "dropped_store: gone, skipped" in lines
         assert _in_public(read_record) == _applied_in_the_graph()
+
+    def test_a_failure_in_a_store_that_exists_undoes_the_whole_write(self):
+        # A lock timeout or a deadlock in a live store: the store is still
+        # there, so the write fails as a whole, and public keeps the record
+        # it had rather than one the store never got.
+        with connection.cursor() as cursor:
+            cursor.execute("CREATE SCHEMA live_store")
+        store = Tenant(
+            schema_name="live_store",
+            name="Live",
+            slug="live",
+            owner_email="live@example.com",
+        )
+        store.auto_create_schema = False
+        store.save()
+        _record(NOTIFICATION_COLUMN)
+        before = _in_public(read_record)
+
+        def fails_in_the_store(
+            connection: BaseDatabaseWrapper, keys: Keys
+        ) -> None:
+            if connection.schema_name == "live_store":
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT 1 / 0")
+            write_record(connection, keys)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                "core.management.commands.record_serving_migrations."
+                "write_record",
+                fails_in_the_store,
+            )
+            with pytest.raises(DataError, match="division by zero"):
+                _record()
+
+        assert NOTIFICATION_COLUMN not in before
+        assert _in_public(read_record) == before
 
     def test_a_migration_is_recorded_once(self):
         _record()

@@ -97,6 +97,17 @@ forms is staff-facing and not judged). A raise of a bare name, an error dict
 a helper built, is trusted to code its own messages (see
 `src/country/address.py`).
 
+A body the parsers refuse is a `ParseError` with its own code, so a client
+can tell it from a malformed body (`parse_error`):
+
+- `list_index_too_long` (`core.api.parsers`, set in `DEFAULT_PARSER_CLASSES`): a
+  urlencoded form key names a list item with more than
+  `MAX_LIST_INDEX_DIGITS` digits (`legalDocuments[1…1]slug`). DRF's
+  `parse_html_list` calls `int()` on the index, which Python refuses past
+  4,300 digits, so the body used to answer 500. A multipart body cannot reach
+  that: Django refuses a part whose headers pass 1,024 bytes first
+  (`parse_error`).
+
 Not coded, on purpose: `NotFound`, `PermissionDenied`, `NotAuthenticated`
 keep their DRF code unless a client tells the cases apart, and the feature
 gate stays a bare `not_found` so a switched-off route is indistinguishable

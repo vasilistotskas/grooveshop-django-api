@@ -53,6 +53,7 @@ from core.db.serving_migrations import (
     UnconfirmedMigration,
     hold_lock,
     read_serving,
+    reading_lock,
     release_keys,
     use_schema,
     write_record,
@@ -72,6 +73,7 @@ SHIPPING_SERVES = ("shipping", "0026_shipping_rate_zone_rerun")
 SHIPPING_EXPAND = ("shipping", "0027_shipping_rate_country_out_of_state")
 SHIPPING_CONTRACT = ("shipping", "0028_shipping_rate_drop_country_column")
 LOADER = "core.db.serving_migrations.MigrationLoader"
+WAIT = 30
 
 UNIQUE_BLOCK = (
     "BLOCK notification.0022_notification_dispatch_key_unique: Create "
@@ -390,17 +392,41 @@ class TestTheMarkTakesTheLock(TestCase):
         assert _holds_the_lock()
 
 
-class TestThePreflightReleasesTheLock(TestCase):
-    def test_no_hold_of_the_lock_outlives_the_preflight(self):
-        # The preflight holds the lock at session level, so only its own
-        # unlock ends the hold: a hold left behind would keep every writer
-        # waiting until the PreSync pod's session ends.
-        _preflight()
+class TestTheReadingLockInATransaction(TestCase):
+    def test_a_failure_in_the_block_surfaces_and_leaves_no_hold(self):
+        # Inside a transaction the hold is the transaction's: a statement
+        # that fails in the block is the error raised, and the rollback
+        # takes the hold with it.
+        with (
+            pytest.raises(DataError, match="division by zero"),
+            transaction.atomic(),
+            reading_lock(connection),
+            connection.cursor() as cursor,
+        ):
+            cursor.execute("SELECT 1 / 0")
 
         assert _locks_held() == 0
 
 
-WAIT = 30
+def _drop_serving_tables(schemas: list[str]) -> None:
+    """What a test that commits leaves of the two tables, in *schemas*."""
+    with connection.cursor() as cursor:
+        for schema_name in schemas:
+            for model in (ServingMigration, UnconfirmedMigration):
+                cursor.execute(
+                    f'DROP TABLE IF EXISTS "{schema_name}".'
+                    f'"{model._meta.db_table}"'
+                )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_no_hold_of_the_lock_outlives_the_preflight():
+    # Outside a transaction the hold is the session's, so only its own
+    # unlock ends it: a hold left behind would keep every writer waiting
+    # until the PreSync pod's session ends.
+    _preflight()
+
+    assert _locks_held() == 0
 
 
 @pytest.mark.django_db(transaction=True)
@@ -445,11 +471,7 @@ def test_the_preflight_waits_for_a_first_record_and_sees_it_whole():
         reader.finish(WAIT)
     finally:
         waited.set()
-        with connection.cursor() as cursor:
-            for model in (ServingMigration, UnconfirmedMigration):
-                cursor.execute(
-                    f'DROP TABLE IF EXISTS "{public}"."{model._meta.db_table}"'
-                )
+        _drop_serving_tables([public])
 
     assert blocked
     assert writer_failures == []

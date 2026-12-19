@@ -1,4 +1,4 @@
-"""An advisory lock held across a call to another service.
+"""Advisory locks held outside a transaction where they can be.
 
 A task that sends something once (a mail, an event to an API) can have two
 copies running at the same moment, and the check of "was it sent?" and the
@@ -9,16 +9,20 @@ long. So the lock is the session's: taken outside any transaction, released
 when the block ends, and gone with the session if the process dies, which
 lets the copy that waits take over: at once when the process ends, and
 within about a minute when its node is lost without closing the socket
-(the TCP keepalives every session sets, ``settings.database``).
+(the TCP keepalives every session sets, ``settings.database``). A reader
+that must see no writer commit for a while (``migration_preflight``) holds
+a shared lock the same way (``held_shared``).
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
+from typing import NamedTuple
 
 from django.db import Error, OperationalError, connection
+from django.db.backends.base.base import BaseDatabaseWrapper
 from psycopg.errors import LockNotAvailable, QueryCanceled
 
 logger = logging.getLogger(__name__)
@@ -34,9 +38,30 @@ class LockWaitRanOut(OperationalError):
     """
 
 
-def _take(sql: str, key: str) -> None:
+class _Statements(NamedTuple):
+    """One kind of advisory lock: how it is taken inside a transaction, and
+    taken and released at session level."""
+
+    in_transaction: str
+    take: str
+    release: str
+
+
+_EXCLUSIVE_BY_NAME = _Statements(
+    "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+    "SELECT pg_advisory_lock(hashtextextended(%s, 0))",
+    "SELECT pg_advisory_unlock(hashtextextended(%s, 0))",
+)
+_SHARED_BY_NUMBER = _Statements(
+    "SELECT pg_advisory_xact_lock_shared(%s)",
+    "SELECT pg_advisory_lock_shared(%s)",
+    "SELECT pg_advisory_unlock_shared(%s)",
+)
+
+
+def _take(session: BaseDatabaseWrapper, sql: str, key: str | int) -> None:
     try:
-        with connection.cursor() as cursor:
+        with session.cursor() as cursor:
             cursor.execute(sql, [key])
     except OperationalError as error:
         if isinstance(error.__cause__, QueryCanceled | LockNotAvailable):
@@ -45,7 +70,32 @@ def _take(sql: str, key: str) -> None:
 
 
 @contextmanager
-def held_across_calls(key: str) -> Generator[None]:
+def _held(
+    session: BaseDatabaseWrapper, statements: _Statements, key: str | int
+) -> Generator[None]:
+    """Hold the lock on *key* for the block. Inside a transaction it is
+    the transaction's and ends with it, so it is never left on a pooled
+    connection, nor behind a statement that failed in the block. An unlock
+    that fails means the session broke, and the lock went with it."""
+    if session.in_atomic_block:
+        _take(session, statements.in_transaction, key)
+        yield
+        return
+    _take(session, statements.take, key)
+    try:
+        yield
+    finally:
+        try:
+            with session.cursor() as cursor:
+                cursor.execute(statements.release, [key])
+        except Error:
+            logger.warning(
+                "The session holding the lock %s broke; the lock went with it",
+                key,
+            )
+
+
+def held_across_calls(key: str) -> AbstractContextManager[None]:
     """Hold an exclusive advisory lock on *key* for the block.
 
     Another holder makes this wait, for at most the connection's
@@ -59,22 +109,17 @@ def held_across_calls(key: str) -> Generator[None]:
     pooled connection. An unlock that fails means the session broke, and
     the lock went with it.
     """
-    if connection.in_atomic_block:
-        _take("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", key)
-        yield
-        return
-    _take("SELECT pg_advisory_lock(hashtextextended(%s, 0))", key)
-    try:
-        yield
-    finally:
-        try:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT pg_advisory_unlock(hashtextextended(%s, 0))",
-                    [key],
-                )
-        except Error:
-            logger.warning(
-                "The session holding the lock %s broke; the lock went with it",
-                key,
-            )
+    return _held(connection, _EXCLUSIVE_BY_NAME, key)
+
+
+def held_shared(
+    session: BaseDatabaseWrapper, key: int
+) -> AbstractContextManager[None]:
+    """Hold a shared advisory lock on the number *key* for the block, as
+    ``held_across_calls`` holds its own: beside other shared holders, while
+    no session holds it exclusive. Session-level and transaction-level
+    requests for one key block each other (PostgreSQL, "Advisory Locks",
+    13.3.5), so a writer's ``pg_advisory_xact_lock`` waits for it, and it
+    for a writer's open transaction; a session never waits on its own
+    locks."""
+    return _held(session, _SHARED_BY_NUMBER, key)

@@ -3,6 +3,711 @@
 
 
 
+## v3.311.0 (2026-12-19)
+
+### Bug fixes
+
+* fix(emails): keep the address out of a failed suppression removal's error and the admin's logs
+
+requests quotes the request URL in its connection and timeout errors, and the
+removal's URL holds the address. remove_suppression now raises
+SuppressionNotRemoved for every failure, worded with its kind and status only
+and not chained, and the lift action logs that text without a traceback. A
+failed test send is logged by its class name only, since an SMTP refusal
+lists the recipient. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): lift a store inbox on the platform's Resend team only when no other schema on that team suppresses it
+
+The platform's Resend team keeps one suppression list for public and every
+store without its own sender, and suppression.removed clears the address in
+all of them. Lift and test from such a store now first checks those other
+schemas (setup.platform_team_schemas, shared with events.removed) and
+refuses, before spending a test or calling Resend, when any holds a
+suppression of the address; the message says the platform's staff can lift
+it. A store with its own sender has its own list and is not checked. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): treat Resend's 404 on a suppression removal as already removed
+
+DELETE /suppressions/{email} answers 404 not_found when the team's list holds
+no suppression of the address, which is the state Lift and test needs: our
+row is deleted and the test sent. Any other non-2xx still keeps the row. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): let a suppression removal clear every other schema when one fails
+
+events.removed clears each schema in its own savepoint. A database error in
+one is logged with the schema and the error's class, the others are still
+cleared, and RemovalIncomplete then names the schemas that failed.
+process_provider_event retries it like a missing row: every schema is
+cleared again, which is idempotent, and one that keeps failing ends as a
+recorded task failure. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): log a failed send by its class and code only
+
+deliver_to logged every failed send with its traceback, and a transport's
+error can quote the recipient (smtplib.SMTPRecipientsRefused lists it). The
+warning now carries log.describe_failure, the same class and SMTP or HTTP
+code the EmailLog row stores, and no traceback. Tests raise an SMTP refusal,
+a Resend 422 and a Resend connection error that quote the address and check
+every captured record, extras and traceback included, and the row.
+
+Closes #1137 ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): raise SMTP failures again without the recipient's address
+
+The SMTP transport now raises a failure as the same smtplib class with its
+codes kept, refused recipients and senders masked and the server's reply
+dropped, and without the original as its context. Nothing after the send
+sees an address: MonitoredTask's failure log, the django_celery_results
+row and its traceback, and callers' own log lines. core.retry still reads
+the codes and is_recipient_refused the class, so retries and bounces work
+as before.
+
+Closes #1137 ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): count only the store's alerts in an inbox's skipped count
+
+The dashboard warning and the owners' notice counted every email skipped
+for the inbox's address, an owner's own order email to it included. Only
+the types that go to the store's inboxes (to_store_inboxes) count now. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): raise any other SMTP error again with its class name as its text
+
+smtplib writes a server's reply into some exceptions that carry no code: a
+plain SMTPException from SMTP.auth past its challenge limit quotes the last
+reply. Every smtplib error the sanitiser does not rebuild from its code is
+now raised again as its own class with the class name as its text, so the
+retry rules are unchanged. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): queue a suppression removal with the address's hash, never the address
+
+The receiver queued suppression.removed through process_provider_event with
+the whole payload, and a task's arguments reach MonitoredTask's failure log
+and the stored failure row. It now queues apply_suppression_removal with the
+address's hash and the event's time (events.removal_of), which holds no
+address; the retry on RemovalIncomplete moves with it. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): tell each owner on their own and stamp the notice only after one is sent
+
+The inbox notice is sent to every owner separately, so a refused address
+no longer stops the others. The notice is stamped only after a send went
+out, under an advisory lock on the row, so a worker stopped mid-run leaves
+it due instead of claimed. A transient failure is raised unstamped after
+the other owners are tried; the retry skips owners already told. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): lift only the hold a removal was made for, one writer per address
+
+A suppression row now records the Resend team whose endpoint reported it
+and the time of the latest event that suppressed the address. A removal
+(the suppression.removed webhook, the admin's lift) clears only its own
+team's holds made before it, in every schema where that team's rows can
+be, so the team is the endpoint's and not worked out again from which
+stores send through it today. The removal's time is kept per team, so a
+suppression event older than it, delivered late, writes nothing, and a
+newer hold survives a delayed removal.
+
+Every writer of an address's suppressions (an event, a removal, the lift)
+holds one advisory lock on the address's hash, so the lift's check that
+no other store holds the address on the shared list, the provider call
+and the delete cannot interleave with an event. The lift refuses when the
+row changed since the staff member opened it and deletes by the hold it
+checked. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): put a lifted inbox back when it refuses its test for good
+
+A test that the transport refuses for good at send time (an SMTP 5xx, a
+Resend 4xx other than 408 and 429) is followed by no provider event, so
+the address stayed lifted while it refuses mail. The row is put back as a
+suppression of ours alone, with the owner's last notice kept, and the
+warning returns. A failure that may pass leaves the address lifted. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): queue a provider event without the addresses it names
+
+The Resend receiver queued the whole event, so a failed
+process_provider_event logged and stored the recipients, the sender, the
+subject and the bounce message among its arguments. It now queues only
+what events.process reads: the type and time, the provider's message id,
+our schema and log tags, and the detail tokens.
+
+Closes #1138 ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): keep each team's hold of an address on its own row
+
+One suppression row per address could not hold two independent holds: a
+newer complaint of one team took over a bounce's row (keeping its "all"
+scope), and that team's removal then deleted the other team's bounce. In
+one team, a bounce, a removal and a later complaint left an "all" hold when
+the removal arrived last.
+
+A row is now one hold, unique on the address hash, team and scope. A newer
+event of the same team and scope moves that hold to itself; any other
+event writes its own. A removal lifts only its team's holds made before it,
+so a complaint and a bounce around a removal end right in any order, and
+the address is blocked while any hold covers the email. The lift removes
+every hold of the address in the store (its mail goes through one team,
+whose list the address left), and the dashboard shows one warning per
+inbox. A restored row is a hold of ours alone beside any other.
+
+Migration 0009 drops the address hash's uniqueness and adds the
+(hash, team, scope) constraint, which the serving release obeys already. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): record a provider event and its effects in one transaction
+
+The event's dedupe record and the log's status committed before the
+suppression took the address's lock. When that wait ran out, the task's
+retry found the event recorded and returned, so the bounce or complaint was
+never applied and a complaint lost its marketing opt-out.
+
+The address's lock is now taken first, then the record, the status, the
+suppression and the opt-out are written in one transaction: a lock wait
+that runs out leaves nothing, and the retry applies the event in full. The
+log is read again under the lock, so a concurrent event of the same message
+cannot be overwritten. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): lift only the holds the dialog showed
+
+The lift read the row again when the staff member confirmed, so a hold
+renewed after the dialog opened passed the check and was lifted. Only the
+short gap between that read and the address's lock was covered.
+
+The dialog now carries a fingerprint of the address's holds in the store
+(each hold's id, team, scope and time), taken when it opened, and the lift
+compares it under the lock: a hold renewed, written or lifted since refuses
+with "changed, reload" and the provider is not asked. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): delete suppressions in the admin under the address's lock
+
+The admin's single and bulk deletions bypassed the lock every other writer
+of an address's holds takes, so a deletion could land between an event's
+read of a hold and its save.
+
+Both now take the address's lock; a bulk deletion takes every selected
+address's lock in hash order, so two of them never wait on each other in
+turn. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): tell each owner about a suppressed inbox once per interval
+
+The notice was stamped on the suppression row only after a run that sent
+to someone, and a retry relied on the delivery key of its own task id. Two
+tasks queued by two skips had different ids, so an owner told by the first
+was told again by the second, and an owner whose mailbox refused the notice
+for good was tried again by every later run.
+
+Each owner's last notice about an inbox is now its own row
+(EmailInboxNotice: inbox hash, owner hash, time), written as soon as that
+owner's outcome is final: sent, skipped, or refused for good. The task is
+keyed and locked on the inbox, skips an owner told within the interval,
+and leaves only a transient failure unmarked, so its retry tells that owner
+alone. A skip queues no task while an owner was told about the inbox within
+the interval. The owner_notified_at column (unreleased) is gone. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): put a lifted inbox back only when the address refused it
+
+Any permanent failure of the lift's test put the hold back and told staff
+the address refused it, including the relay's bad credentials, a refused
+sender and every Resend 4xx, none of which is about the address. Resend's
+errors are about the request: it accepts a suppressed address and reports
+it by event.
+
+Only the mail server refusing the recipient for good (an SMTP 5xx for the
+address) puts a hold back now; anything else leaves the address lifted and
+says the test could not be sent. The hold put back is always one for every
+email, beside a marketing-only hold a complaint may have written while the
+test was in flight, so the alerts stay blocked and the warning returns. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): count a 404 as removed only with Resend's not_found error
+
+Any 404 from the suppression removal let the lift delete our hold and keep
+a removal time, an empty answer or a proxy's page included, without Resend
+confirming that its list no longer holds the address.
+
+Only a 404 whose body carries Resend's not_found error counts now; any
+other 404 fails closed and keeps the hold. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): match a store's inboxes only in a store's schema
+
+On the platform's host the platform's own Tenant row is bound, and the
+bound-tenant check alone let a public suppression of one of its addresses
+pass as a store inbox: shown as one, offered the lift and reported.
+
+Inbox matching now requires a store's schema, never public, whatever
+tenant is bound. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): queue only provider events of the shape Resend sends
+
+The receiver queued every verified event. An event that is not about a
+message we sent (an inbound email, an account event), or whose time, ids
+or tags have another shape, now answers 200 and is dropped with a log
+line: a retry would bring the same, and a value of another shape (an
+address where an id belongs) never reaches a task's arguments. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): keep one suppression row per address while the release before reads it
+
+The release before this one writes an address's hold with
+get_or_create(address_hash=...), which a second row of the same address
+breaks (MultipleObjectsReturned on a committed event). So address_hash stays
+unique in 0009_suppression_holds, and the next release drops it.
+
+Until then suppression.hold keeps the address's one row as that release
+does: a hold of another team or scope that meets the unique widens a
+marketing hold to every email (the new reason, team, source and time) and
+leaves a hold for every email as it is. The tests of independent holds per
+team and scope move to the next release with the multi-row writes. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): define the provider's message events and schema tag pattern once
+
+The merge of main repeated MESSAGE_EVENTS and _SCHEMA_NAME in emails.events; the second copy is gone. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): name the team that holds a store inbox, and lock only what a bulk deletion deletes
+
+- The operators' notice names each holding team as the provider's
+  dashboard knows it (the platform's team, or the team of the store's own
+  sending key), and tells them to choose that team before removing the
+  address; delivery.md says every team a store sends through is the
+  operators', each with its own list.
+- The admin's bulk deletion deletes only the addresses it locked.
+- Tests: the later of two removals is kept in either order; an event
+  reads its row again under the address's lock; the removal test patches
+  apply_async.
+- A teamless hold is one written before holds had teams: nothing adds one
+  by hand. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): a hold written before holds had teams takes the team of the next event about it ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): declare the hold no provider holds before the next release writes it
+
+The next release writes a store's refused test as a hold of no provider.
+This release's workers run the operators' notice for those rows while the
+two roll side by side, so the choice, its label and the removal's own
+choices (a removal is always a provider team's) ship here first. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): either team's removal at the provider lifts a hold of unknown team ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(emails): say a hold no provider holds is the platform's alone ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* fix(core): the migration preflight judges a retry from the release that serves (#1150) ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): the preflight judges a retry from the release that serves
+
+After a deploy stopped half way, the migration preflight took what the
+failed attempt had committed for the serving release's migrations. The
+retry then refused a unique constraint built on a column the same deploy
+added (notification 0021 and 0022, order 0107 and 0108), and a contract
+naming an expand that only the failed attempt applied passed while the
+release before it still served.
+
+When the preflight lets a deploy start, it now records in each schema the
+migrations that deploy applies there (migration_preflight_planned, kept
+out of the migration state like django_migrations); a refusal records
+nothing. Until every schema holds its whole record, no pod of that deploy
+serves, so every schema's serving set leaves the record out and the plan
+is judged again from the release before it. A schema without a record
+reads as before. Each schema's line counts what an unfinished attempt
+already applied.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): judge the preflight from a record the serving release writes after each sync
+
+A record written when the preflight passes is not the release that
+serves: the PreSync hook can still fail after migrate_schemas, the
+rollout can fail, and a pin revert wiped it. The record now comes from
+the step where the release is live.
+
+- record_serving_migrations (new command, run as an Argo CD PostSync
+  hook once the sync is Healthy) writes, in every schema, the serving
+  image's migration graph intersected with what that schema applied, in
+  one transaction, replacing the rows before. The table
+  serving_migrations is created by the command and kept out of the
+  migration state (private Apps, like MigrationRecorder).
+- migration_preflight writes nothing again. Per schema it judges
+  against what is applied less what this graph has that the record
+  lacks; a schema with no record is judged against what it applied.
+  Its line reports "N applied that the serving release does not have".
+- A retry after a partial apply passes, an unsafe pending migration is
+  still refused, a contract naming an expand no pod serves is refused
+  after a hook that failed past migrate, and a pin revert records the
+  older graph. Covered in tests/integration/core and tests_mt.
+docs/migrations.md, AGENTS.md and the migration-check skill describe
+  the record; the old record-at-preflight tests are removed.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): judge the preflight from every release that may serve
+
+The record the PostSync hook writes lags the serving release whenever
+PostSync does not run after the backend rolled: the record Job fails,
+another resource never becomes Healthy, the rollout stalls part way, or a
+rollback's PostSync fails. Judged from that record alone, a migration the
+serving release applied re-entered the plan, so a plain drop, a NOT NULL
+or a constraint on a column it added read as new in the deploy and passed.
+
+- New `manage.py mark_migrations_may_serve`, the PreSync hook's last step:
+  after every migration step finished, it adds a marker per schema (this
+  graph of what the schema applied) in `serving_migrations_unconfirmed`.
+  A hook that stopped part way writes none, so #1113's retry still passes.
+- `record_serving_migrations` clears every marker as it records.
+- The preflight judges the plan once from the record and once from each
+  pending marker, and blocks on the union of their findings.
+- Both writers take one pg_advisory_xact_lock, list the schemas inside
+  their transaction and skip a store whose schema was dropped meanwhile;
+  both tables carry a unique constraint.
+docs/migrations.md: the record and the markers, the runbook pointer, a
+  rollback whose PostSync failed, and a rollback to a release older than
+  this one, which records nothing. migration_safety's docstrings say the
+  serving state, not the applied one.
+- Tests derive counts from the loader, and an older image drops a
+  migration with everything that depends on it.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): judge a squash by Django's own rules, and skip a store dropped mid-write
+
+The preflight dropped from the loader's applied set every graph node the
+record lacked. A squash of migrations the record names one by one is such
+a node, while its originals are not graph nodes and so build no state:
+the squash re-entered the plan on a state without its tables, and a plain
+RemoveField of a column it replaced passed.
+
+- The record and the markers now hold django_migrations' rows this image
+  has a file for (the loader without replacements), a squash's originals
+  included.
+- The preflight filters the schema's rows by each record or marker and
+  rebuilds the loader on them, running build_graph's replacement step on
+  those rows: a squash counts as applied when everything it replaces does,
+  its originals stand in the graph when only part does.
+- write_every_schema writes each schema in a savepoint. A schema that
+  fails and is gone afterwards (destroy_tenant dropped it mid-write) is
+  skipped with only its own work undone; a failure in a schema that still
+  exists stops the whole write. This replaces the check made before the
+  write, whose answer could be stale by the time of the write.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): refuse a squash that closes a cycle for the serving rows
+
+The serving loader ran build_graph's replacement step on the rows of a
+release that may serve, but not its cycle check. Those rows can let a
+squash replace what the schema's own rows do not (none served, part
+applied), so a cycle Django's own loader never sees went unrefused and the
+plan was walked on it. The graph is now checked for cycles as build_graph
+does. build_graph's rewording of a NodeNotFoundError is inline there and
+not repeated; the error still names the missing node.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): count as unserved only the rows the serving loader leaves out
+
+After a pin back to a release without a squash, the record names the
+squash's originals and not the squash's own row. The serving loader counts
+that squash as applied through its originals, yet the preflight's line
+counted its row as "applied that the serving release does not have". The
+count now compares the schema's rows with what the loader counts as
+applied for the serving rows, squashes included.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): read the serving record and the markers in one statement
+
+The preflight read the record, then the markers, in two autocommit
+statements, while record_serving_migrations replaces the record and clears
+the markers in one transaction. A record committed between the two reads
+showed the record before and no marker, so the preflight judged a store
+from the release before alone. read_serving reads both in one UNION ALL
+statement, which READ COMMITTED gives one snapshot; it replaces
+read_record and read_unconfirmed.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): take the serving keys from the migration files, not a graph
+
+release_keys built a loader without the replacements to name the rows an
+image has files for. Without them, a retained squash whose originals are
+deleted, with another app's migration still naming an original, leaves a
+dangling dependency, and validate_consistency raised NodeNotFoundError
+before any record or marker was written. migration_files() reads the
+files alone (load_disk, the same keys the graph had without replacements:
+every migrated app's migrations, no unmigrated apps); release_keys takes
+the recorder's rows against it, and the preflight's own file set comes
+from the same function.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): let Django's build_graph judge the served rows whole
+
+The serving loader built its graph without the replacements and ran the
+replacement step afterwards. A retained squash whose originals are deleted,
+with another app's migration still naming an original, failed the
+superclass's consistency check before any replacement could remap that
+dependency. The loader now filters the recorder's rows as build_graph
+assigns them, and build_graph does the rest on them: the squash rules, its
+consistency check with its own wording, and the cycle check. The hand-run
+replacement loop and the two explicit checks are gone.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): the preflight reads under the writers' lock, so a first record is seen whole
+
+migration_preflight read the record and the markers in one statement, but
+checked first whether each table exists. A record_serving_migrations run by
+hand (the infrastructure runbook) can overlap a PreSync preflight, and the
+first record of a schema creates its tables, so the preflight could read a
+write in flight as no table, or one table without the other, and judge the
+schema from what it applied.
+
+The preflight now reads every schema in one transaction holding the writers'
+advisory lock shared (hold_shared_lock, beside the writers' hold_lock in
+core.db.serving_migrations): it waits for a writer's transaction to end, and
+a writer waits for it. A race test holds a first record and its marker
+uncommitted and shows the preflight waits, then judges from both.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): the preflight holds the writers' lock at session level, outside any transaction
+
+The preflight read every schema in one transaction holding the lock
+shared. Production sets idle_in_transaction_session_timeout to 10 s, and the
+loader builds between that transaction's statements could reach it in a
+slow PreSync pod, ending the transaction and stopping every deploy.
+
+reading_lock now takes pg_advisory_lock_shared at session level and
+releases it in a finally, with no transaction open. Session-level and
+transaction-level requests for one key block each other (PostgreSQL,
+Advisory Locks), so no writer commits while the preflight reads, and every
+read sees one state with a snapshot per statement. A new test shows no hold
+of the lock outlives the preflight.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): the reading lock is the transaction's inside one, like every other advisory lock here
+
+reading_lock took a session-level lock whatever the connection was in.
+Inside a transaction, a statement that failed in the block made the unlock
+raise InFailedSqlTransaction over the real error, and the hold outlived the
+rollback.
+
+core.db.locks gets one private helper, _held, that held_across_calls and
+the new held_shared both use: inside an atomic block the lock is the
+transaction's and ends with it; outside, the session's, released in a
+finally that logs a broken session instead of raising, and a wait that runs
+out raises LockWaitRanOut. reading_lock is held_shared on LOCK_KEY; the
+writers' key and their pg_advisory_xact_lock are unchanged. The module
+docstring now claims one state for the record and the markers only: the
+tenant rows and django_migrations are written without this lock.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* fix(core): a worker whose connection pool leaked ends itself (#1154) ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* fix(core): a worker whose pool hands out nothing while the database answers ends itself
+
+A worker process whose connection pool had every connection held and
+never given back (the incident of 15 December) failed each request
+after DB_POOL_TIMEOUT and stayed in service for hours: the readiness
+probe needs no database on purpose, and it reaches whichever worker of
+the pod accepts the kubelet's request, so it cannot see one worker's
+pool at all.
+
+The database backend is now django-tenants' PostgreSQL backend with
+get_new_connection watched (core.db.backend). When a wait for a pooled
+connection runs out, the worker opens a connection beside the pool, the
+way the pool makes one. If the database refuses it, nothing happens:
+the database is what is missing and a new process would fare no better,
+so a database restart ends no worker. If it accepts, the worker waits
+for one more full wait, begun after that moment, to run out with no
+connection handed out in between, checks again, and sends itself
+SIGTERM. Uvicorn finishes the running requests and gunicorn starts a
+new worker with a new pool. Any connection handed out clears what was
+seen, so a pool recovering after a restart starts over.
+
+Only a gunicorn worker ends itself: gunicorn.conf.py enables the watch
+in post_worker_init. Celery and management commands have no server to
+replace them and the watch does nothing there.
+
+Refs #1118 ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* fix(core): end a worker only when its pool leaked, not when it is busy
+
+A connection counts as leaked once it has been out of the pool longer than
+DB_POOL_LEAK_SECONDS (default 120); the settings refuse a bound that the
+statement timeout could reach. The backend records each hand-out and forgets
+it where Django gives the connection back. The check beside the pool is
+bounded by TCP keepalives and tcp_user_timeout, and a failure of the watch
+never hides the request's PoolTimeout. Tests cover each guard, including
+gunicorn's own loading of the post_worker_init hook. ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* fix(core): forget a connection before the pool hands it to a waiter ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* fix(core): reject non-finite connection leak bounds ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* fix(core): the pool watch keeps no connection alive and records nothing unarmed ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* fix(core): the database probe of the pool watch has a deadline of its own ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* fix(core): the worker is signalled even if the watch's log line fails ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* fix(settings): CI connects to PostgreSQL with the settings every other environment uses
+
+Under SYSTEM_ENV=ci the settings replaced DATABASES with a dict of its own: no OPTIONS (connect_timeout, the session options, sslmode), no TIME_ZONE, no health checks. CI tested a connection production never makes, and the pool watch's probe, which refuses to run without connect_timeout, failed there alone. The block goes; CI sets DB_HOST, the one value it changed. ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+### Documentation
+
+* docs(emails): name the hold no provider holds and what lifts each hold in the docstrings ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* docs(core): the serving records name a release's files, not its graph
+
+Three places still said graph after the record moved to the rows a
+release has migration files for.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* docs(core): a schema without a record judges a retry from what it applied
+
+The lock-timeout note and "What it judges against" said a retry is judged
+from the release that serves. That holds in a schema with a record; one
+without (before the first PostSync hook, or a store provisioned since the
+last) is judged from what it has applied, and can refuse a migration that
+builds on what the failed attempt committed. Both places now say so, with
+the way on: record from a pod of the serving release when it has the
+command, accepted_downtime on the refused migration when it has not.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* docs(core): explain when a busy connection counts as leaked ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* docs(core): keep why the watch looks for a leak, not an empty pool ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+### Features
+
+* feat(emails): hold suppressions per provider team and register the store-inbox notices (#1134) ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* feat(emails): tell a store when its own alert address is suppressed, and let it lift and test it
+
+A store's staff alerts (every staff_email type, now declared with
+EmailType.to_store_inboxes) go to the addresses its Tenant row names
+(contact_email, owner_email). When one of them was suppressed, every
+alert to it was skipped with nothing shown to the store.
+
+The skip stays (Resend's list covers the whole team and drops the mail
+anyway), but the store is told:
+
+- emails.inboxes: a suppression of scope all that matches one of the
+  bound store's inboxes, when it is written or widened
+  (suppression.suppress) and on every later skip (send_email), queues
+  emails.tasks.tell_owners_inbox_suppressed at most once per
+  EMAIL_INBOX_NOTICE_INTERVAL_HOURS. The task claims the notice on
+  EmailSuppression.owner_notified_at (additive migration 0008), sends
+  team.inbox_suppressed to the store's active owners at their own
+  account addresses, and releases the claim when the send fails.
+- The store dashboard and the store profile show one alert per
+  suppressed inbox (admin.dashboard.alert.inbox_alerts); the
+  suppression list names the setting.
+- "Lift and test" on an inbox's row: one test send of the allowance,
+  DELETE /suppressions/{email} with the key of the team that sends the
+  store's mail, our row deleted only once Resend answers deleted: true
+  (any other answer keeps it), then team.inbox_check sent to the inbox
+  as the staff member's test.
+- suppression.removed clears our row for the address in every schema
+  the removing team sends for, keeping rows written after the event.
+
+A shopper's address keeps the strict behaviour.
+
+Closes #1130 ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* feat(emails): tell the platform when a store's alert address is suppressed, and let the store test it
+
+Sending keys may not remove an address from Resend's suppression list, and
+no full-access key is kept, so the lift is gone: src/emails/lift.py, the
+DELETE client in emails.resend, the "Lift and test" admin action and its
+dialog, and their tests. The platform's operators remove an address in
+Resend's dashboard; its suppression.removed event clears the holds.
+
+- A new hold for every email on a store's alert address queues
+  emails.tasks.tell_platform_inbox_suppressed, which sends
+  platform.store_inbox_suppressed to settings.ADMINS: the store, the masked
+  address, the setting, every team holding it, and links to the store's
+  platform admin page, the hold and Resend's suppressions page.
+- The store's warnings and the owners' notice say the platform has been
+  told and unblocks the address; no store-facing lift.
+- The store profile's "Send a test to the alert addresses" sends
+  team.inbox_check to each unheld inbox through the alerts' path. A
+  permanent refusal of the address holds it as a bounce would; a refusal of
+  our own credentials (SMTP auth, HTTP 401/403) is reported as the sending
+  setup and holds nothing (core.retry.is_sending_credentials_refused).
+- The owners' notice is queued while any current owner is not told yet,
+  not only when nobody was.
+- A suppression.removed event whose data is not an object, or whose time
+  is impossible or has no zone, is dropped. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+### Refactoring
+
+* refactor(emails): register the store-inbox tasks and queue none until the next release
+
+A worker of the release before answers a task name it does not know with
+"unregistered task" and drops the message, and the two releases' workers
+roll side by side. So this release registers apply_suppression_removal,
+tell_owners_inbox_suppressed and tell_platform_inbox_suppressed and queues
+none of them: the webhook drops suppression.removed as before, and neither
+a new hold nor a skipped alert reports the inbox.
+
+What only makes sense once they are queued waits for the next release with
+them: the store dashboard's and store profile's warnings, the store
+profile's test of its alert addresses (emails.inbox_check,
+team.inbox_check, core.retry.is_sending_credentials_refused) and its
+What's new entry. The docs describe this release. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+### Testing
+
+* test(admin): collect the routed admin actions in one order on every xdist worker ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* test(emails): cover the owners' notice task's claim, release and early returns
+
+Two runs for one row send one notice, a stamp inside the interval sends
+nothing, a lifted row and a row that is not an inbox return without sending,
+and a failed send puts the earlier notice's time back. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* test(emails): split the store-inbox tests by responsibility
+
+test_store_inboxes.py had grown past the module size limit. Its tests move
+unchanged into tests/integration/emails/store_inboxes/: the owners' notice,
+the admin alerts with Lift and test, and the suppression holds, with the
+fixtures in that package's conftest and the shared constants and helpers in
+tests/utils/store_inboxes.py. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* test(emails): the suppression list names the setting of a store inbox's row
+
+The "Your store's alerts" column had no test. docs/emails/types.md no longer names the removed remove_suppression client of emails.resend. ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* test(emails): the holds module says this release keeps one row per address ([`4ad2a54`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4ad2a54f86b8b7a1dedcf9534ae6549355c6b3b6))
+
+* test(core): judge a squash served in part and one none of which serves
+
+A squash whose originals the serving release has only in part is judged
+from those originals, as Django's loader keeps them: the constraint and
+the drop after it both block. One none of whose originals serves is new
+in the deploy and passes.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* test(core): a failure in a store that still exists undoes the whole write
+
+The savepoint branch that re-raises for a schema that still exists had no
+test: without it, a lock timeout or deadlock in a live store would read as
+"gone, skipped", the store would miss the release's marker, and the next
+preflight would judge it from the release before. The test fails a real
+statement in an existing store and asserts public keeps the record it had.
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* test(core): the preflight holds the lock for its whole read and outlasts the idle-transaction timeout
+
+Refs #1113 ([`b3cf34b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b3cf34b22a28c5544dc5b446db5e5b48dfdbb3fe))
+
+* test(core): prove the server-worker gate on a leak the same watch saw ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
+* test(core): the leak-bound settings test reads an uncoloured traceback
+
+CI sets FORCE_COLOR, so the subprocess coloured its traceback and the last stderr line never equalled the refusal. PYTHON_COLORS=0 outranks FORCE_COLOR. ([`f7cd1a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f7cd1a2efa9c99b914deb3fa02d3bf2bda75a894))
+
 ## v3.310.2 (2026-12-19)
 
 ### Bug fixes

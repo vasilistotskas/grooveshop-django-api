@@ -234,6 +234,23 @@ class TestOrderLegalAcceptanceOnCreate(_LegalCheckout):
         assert not Order.objects.exists()
         assert not OrderLegalAcceptance.objects.exists()
 
+    def test_a_text_that_shows_nothing_refuses_the_order(self, *_mocks):
+        """An emptied editor body is no text: the storefront shows the
+        Greek one to an English visitor, and an English order would
+        record a text nobody read."""
+        ContentPageTranslation.objects.filter(
+            master=self.pages["terms"], language_code="en"
+        ).update(body="<p>&nbsp;</p>")
+
+        response = self._post(self._cod(), language="en", termsAccepted=True)
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["code"] == (
+            OrderCreateErrorType.LEGAL_DOCUMENT_UNAVAILABLE
+        )
+        assert response.json()["error"]["document"] == "terms"
+        assert not Order.objects.exists()
+
     def test_a_missing_text_refuses_a_card_order_too(self, *_mocks):
         """Refused before the order exists, so no payment is ever opened
         for it."""

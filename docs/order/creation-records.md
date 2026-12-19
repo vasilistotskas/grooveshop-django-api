@@ -264,9 +264,10 @@ at the terms of this placement.
   (`src/page_config/models.py`) snapshots the `ContentPage` translation in the
   order's language (`active_language_code`, what `Order.language_code`
   stores), exactly that language and only while the page is `published()`
-  (a page scheduled for later is hidden), as the storefront's legal routes
-  render it, its generated blocks filled in with the store's facts of
-  that moment (`src/page_config/legal_disclosures.py`), so the version
+  (a page scheduled for later is hidden), its generated blocks filled in
+  with the store's facts of that moment
+  (`legal_disclosures.served_body`, `src/page_config/legal_disclosures.py`),
+  so the version
   holds the services and recipients the buyer was shown. A version is
   the title and body keyed by `legal_text_hash`
   (SHA-256 of the JSON pair, so no separator can move between them):
@@ -284,8 +285,9 @@ at the terms of this placement.
   page's response (`ContentPageDetailSerializer.content_hashes`, on the wire
   `contentHashes`) carries, for a page in `CHECKOUT_CONSENT_SLUGS`, the
   `legal_text_hash` of the text it serves in each language, keyed by
-  language code (a language whose body shows nothing is left out); any
-  other page has `null`. The request sends back what it showed:
+  language code; any other page has `null`. A language whose served body
+  shows nothing (`has_visible_content`: an emptied editor body is
+  `<p>&nbsp;</p>`) is left out: it has no text to accept. The request sends back what it showed:
   `legalDocuments: [{slug, contentHash}]`
   (`OrderCreateFromCartSerializer.legal_documents`), the hash of the
   order's language, each of `CHECKOUT_CONSENT_SLUGS` once. A slug outside
@@ -316,9 +318,14 @@ at the terms of this placement.
   the agent to present; any other caller is `checkout_consent`: the
   shopper placed the order with the storefront's terms notice, which links
   both documents, shown beside the order button.
-- **No text, no order, no payment.** A document with no published,
-  non-empty text in the language raises `LegalDocumentUnavailableError`:
-  the buyer was shown a broken link, so nothing was accepted. Order
+- **No text, no order, no payment.** A document with no published text
+  that shows something in the language (`served_body`) raises
+  `LegalDocumentUnavailableError`. The storefront's legal route shows
+  such a language another language's text, the store's default first
+  (`useLegalPage`), or 404s a page with no text in any: either way the
+  buyer read no text in the order's language, and checkout never records
+  a text in another language than the order's, so nothing was accepted.
+  `contentHashes` has no entry for that language either. Order
   creation answers 409 `legal_document_unavailable` (`error.document`
   names the slug), logs an error and creates nothing. Every order is
   created before its payment ([§3.1](creation.md)), so no money moves for

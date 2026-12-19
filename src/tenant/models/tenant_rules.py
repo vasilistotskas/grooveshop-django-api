@@ -115,10 +115,11 @@ def validate_legal_documents_for_new_locales(tenant: Tenant) -> None:
     """Refuse to serve a locale whose legal documents do not exist.
 
     The legal routes render this tenant's own ContentPage for the
-    active locale and 404 on an empty body, so enabling a locale
-    before translating them publishes a store whose terms, privacy
-    policy and cookie policy are unreachable in that language —
-    which is the one thing those pages exist to prevent.
+    active locale and show another language's text where it has none,
+    and checkout refuses every order placed in a language its terms or
+    privacy policy lack. So enabling a locale before translating them
+    publishes a store whose visitors in that language cannot read the
+    documents that bind them, nor order.
 
     Blocking rather than warning is safe here: parler's admin
     language tabs come from ``PARLER_LANGUAGES``, not from this
@@ -147,8 +148,9 @@ def validate_legal_documents_for_new_locales(tenant: Tenant) -> None:
         {
             "available_locales": _(
                 "Translate these legal documents before serving the "
-                "locale — the storefront 404s each of them in a "
-                "language it has no body for: %(details)s"
+                "locale: the storefront shows them in another language "
+                "and checkout refuses every order in a language they "
+                "have no text in: %(details)s"
             )
             % {"details": details}
         }

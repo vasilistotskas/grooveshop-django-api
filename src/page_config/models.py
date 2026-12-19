@@ -266,8 +266,10 @@ class LegalDocumentUnavailableError(Exception):
     """A legal page cannot be accepted in a language: it is unpublished,
     missing, or has no body there.
 
-    The storefront 404s such a page, so a shopper was shown a broken
-    link instead of the text. Nothing can record that as accepted.
+    The storefront shows that page in another language, the store's
+    default first, or 404s it when no language has a text. Either way the
+    buyer read no text in the order's language, so nothing can record one
+    as accepted.
     """
 
     def __init__(self, slug: str, language_code: str):
@@ -304,7 +306,7 @@ class LegalText:
 
 def served_text(translation: ContentPageTranslation) -> LegalText | None:
     """*translation*'s text as the shopper reads it, or None when its body
-    shows nothing (the storefront 404s the page in that language).
+    shows nothing once served (``legal_disclosures.served_body``).
 
     Its generated blocks are filled in with the bound store's facts of
     now (``legal_disclosures``), so a store that switches a service on
@@ -313,14 +315,12 @@ def served_text(translation: ContentPageTranslation) -> LegalText | None:
     order's acceptance share, so the hash a shopper is served is the hash
     checkout compares (``OrderLegalAcceptanceService.accept``).
     """
-    if not (translation.body or "").strip():
-        return None
-    return LegalText(
-        title=translation.title,
-        body=legal_disclosures.expand_generated_blocks(
-            translation.body, language=translation.language_code
-        ),
+    body = legal_disclosures.served_body(
+        translation.body, language=translation.language_code
     )
+    if body is None:
+        return None
+    return LegalText(title=translation.title, body=body)
 
 
 class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
@@ -328,8 +328,11 @@ class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
         """The text of legal page *slug* a shopper reads in
         *language_code* now, as a version row.
 
-        Exactly that language, as the storefront's legal routes render
-        it: no fallback to another one, and only while the page is
+        Exactly that language, the one the order is placed in: no
+        fallback to another one, although the storefront's legal routes
+        show the store's default language when this one has no text (an
+        order in a language its texts lack is refused, never recorded
+        under a text in another language). Only while the page is
         published as the storefront shows it (``published()``: a page
         scheduled for later is hidden). The row is created the first
         time a text is accepted and reused while the text stays the

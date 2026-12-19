@@ -98,17 +98,24 @@ class TestContentPageViewSet(TestCase):
         assert data["translatedLocales"] == ["el"]
 
     def test_a_checkout_legal_page_carries_the_version_of_each_text(self):
-        """Keyed by language; a language whose body shows nothing has no
-        text to accept and is left out (#1140)."""
-        ContentPageTranslation.objects.create(
-            master=self.published, language_code="en", title="Terms", body=" "
+        """Keyed by language; a language whose body shows nothing (an
+        editor's emptied body included) has no text to accept and is left
+        out, as the storefront shows another language there (#1140)."""
+        english = ContentPageTranslation.objects.create(
+            master=self.published, language_code="en", title="Terms", body=""
         )
 
-        data = self.client.get("/api/v1/content-page/terms").json()
+        for empty in (" ", "<p></p>", "<p>&nbsp;</p>"):
+            with self.subTest(body=empty):
+                ContentPageTranslation.objects.filter(pk=english.pk).update(
+                    body=empty
+                )
 
-        assert data["contentHashes"] == {
-            "el": legal_text_hash("Όροι Χρήσης", "<p>Body</p>")
-        }
+                data = self.client.get("/api/v1/content-page/terms").json()
+
+                assert data["contentHashes"] == {
+                    "el": legal_text_hash("Όροι Χρήσης", "<p>Body</p>")
+                }
 
     def test_another_page_carries_no_version(self):
         for slug in ("cookies", "about"):

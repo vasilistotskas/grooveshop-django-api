@@ -903,8 +903,8 @@ msgstr "Μια νομική σελίδα πρέπει να είναι δημοσ
 msgid "A legal page must stay published: the storefront hides it, and checkout refuses every order while the terms of use or privacy policy cannot be shown. Edit its text instead."
 msgstr "Μια νομική σελίδα πρέπει να μένει δημοσιευμένη: το κατάστημα την κρύβει, και το ταμείο αρνείται κάθε παραγγελία όσο οι όροι χρήσης ή η πολιτική απορρήτου δεν εμφανίζονται. Επεξεργαστείτε το κείμενό της."
 
-msgid "A legal page needs a body in every language the store serves: the storefront shows nothing in that language, and checkout refuses every order there."
-msgstr "Μια νομική σελίδα χρειάζεται κείμενο σε κάθε γλώσσα του καταστήματος: αλλιώς το κατάστημα δεν δείχνει τίποτα σε αυτή τη γλώσσα, και το ταμείο αρνείται κάθε παραγγελία σε αυτήν."
+msgid "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text, and checkout refuses every order there."
+msgstr "Μια νομική σελίδα χρειάζεται κείμενο σε κάθε γλώσσα που εξυπηρετεί το κατάστημα: το κατάστημα δείχνει στους επισκέπτες αυτής της γλώσσας το κείμενο άλλης γλώσσας, και το ταμείο απορρίπτει κάθε παραγγελία σε αυτή."
 
 msgid "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
 msgstr "Μια γραμμή που επιλέξατε δεν προσφέρεται πλέον όπως όταν άνοιξε το παράθυρο. Ανοίξτε ξανά το παράθυρο."
@@ -17302,8 +17302,8 @@ msgid "Transfer outside the EU"
 msgstr "Διαβίβαση εκτός ΕΕ"
 
 #, python-format
-msgid "Translate these legal documents before serving the locale — the storefront 404s each of them in a language it has no body for: %(details)s"
-msgstr "Μεταφράστε αυτά τα νομικά έγγραφα πριν ενεργοποιήσετε τη γλώσσα — το storefront επιστρέφει 404 για καθένα από αυτά σε γλώσσα για την οποία δεν υπάρχει κείμενο: %(details)s"
+msgid "Translate these legal documents before serving the locale: the storefront shows them in another language and checkout refuses every order in a language they have no text in: %(details)s"
+msgstr "Μεταφράστε αυτά τα νομικά έγγραφα πριν ενεργοποιήσετε τη γλώσσα: το κατάστημα τα δείχνει σε άλλη γλώσσα και το ταμείο απορρίπτει κάθε παραγγελία σε γλώσσα στην οποία δεν έχουν κείμενο: %(details)s"
 
 msgid "Translation"
 msgstr "Μετάφραση"

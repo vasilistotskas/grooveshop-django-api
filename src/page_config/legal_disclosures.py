@@ -42,6 +42,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
 from core.store_settings import store_settings
+from core.utils.sanitize import has_visible_content
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from shipping.carriers.flat_rate import FlatRateCarrier
@@ -543,6 +544,24 @@ def marker(block: str, note: str) -> str:
     if block not in GENERATED_BLOCKS:
         raise KeyError(block)
     return f'<div id="{block}"><p>{note}</p></div>'
+
+
+def served_body(body: str | None, *, language: str) -> str | None:
+    """*body* as a shopper reads it in *language*: its markers filled in
+    with the bound store's facts of now. None when that shows nothing
+    (``has_visible_content``: an editor saves an emptied body as
+    ``<p>&nbsp;</p>``), which the storefront treats as no text in that
+    language and shows another language's instead.
+
+    The one judgement of whether a legal text exists in a language: the
+    text served and accepted (``page_config.models.served_text``), the
+    write guard (``legal_guard.body_error``) and the languages a store may
+    serve (``content_pages.legal_translation_coverage``) all read it.
+    """
+    if not body:
+        return None
+    expanded = expand_generated_blocks(body, language=language)
+    return expanded if has_visible_content(expanded) else None
 
 
 def expand_generated_blocks(body: str, *, language: str) -> str:

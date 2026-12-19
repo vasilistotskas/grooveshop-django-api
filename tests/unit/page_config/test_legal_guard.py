@@ -94,9 +94,14 @@ class TestModelRules:
 
         page.full_clean()
 
-    def test_a_served_language_keeps_a_body(self, greek_and_english_store):
+    @pytest.mark.parametrize(
+        "empty", ["  ", "<p></p>", "<p>&nbsp;</p>", "<p><br></p>"]
+    )
+    def test_a_served_language_keeps_a_body(
+        self, greek_and_english_store, empty
+    ):
         translation = _page().translations.get(language_code="en")
-        translation.body = "  "
+        translation.body = empty
 
         with pytest.raises(ValidationError) as raised:
             translation.full_clean()

@@ -272,11 +272,12 @@ def missing_legal_translations(
     that builds ``coverage`` lives in ``page_config.content_pages``.
 
     A legal route renders the tenant's ContentPage for the ACTIVE
-    locale and throws a hard 404 on an empty body — ``extractTranslated``
-    on the storefront does not fall back the way parler does on this
-    side. So enabling a locale without translating these documents
-    publishes a store whose terms, privacy policy and cookie policy are
-    unreachable in that language.
+    locale and, where it has no text, shows another language's (the
+    store's default first; ``useLegalPage`` on the storefront). So
+    enabling a locale without translating these documents publishes a
+    store whose terms, privacy policy and cookie policy its visitors
+    cannot read in their language, and whose checkout refuses every
+    order in it (``OrderLegalAcceptanceService``).
     """
     return [
         (slug, locale)

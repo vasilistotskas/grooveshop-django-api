@@ -37,6 +37,7 @@ from django.db import (
     transaction,
 )
 from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.migrations.exceptions import CircularDependencyError
 from django.db.migrations.loader import MigrationLoader
 from django.test import TestCase
 from django_tenants.utils import get_public_schema_name
@@ -426,16 +427,21 @@ class TestJudgedFromTheServingRelease(TestCase):
 
 SQUASH = ("notification", "0021_squashed_0022_test")
 DROP_AFTER_SQUASH = ("notification", "0023_remove_pushed_at_test")
+AFTER_UNIQUE = ("notification", "0023_after_unique_test")
 DROP_BLOCK = (
     "BLOCK notification.0023_remove_pushed_at_test: Remove field pushed_at "
     "from notificationuser"
 )
 
 
-def _squashed_image(*, drop: bool) -> Callable[[MigrationLoader], None]:
+def _squashed_image(
+    *, drop: bool, cycle: bool = False
+) -> Callable[[MigrationLoader], None]:
     """``load_disk`` of an image whose ``notification`` 0021 and 0022 are
     squashed into one migration, followed, with ``drop``, by a plain drop of
-    the column 0021 added."""
+    the column 0021 added. With ``cycle``, the squash also depends on a
+    migration that depends on 0022: once the squash replaces 0022, the two
+    depend on each other."""
     load_disk = MigrationLoader.load_disk
 
     def load(self: MigrationLoader) -> None:
@@ -448,6 +454,11 @@ def _squashed_image(*, drop: bool) -> Callable[[MigrationLoader], None]:
             *self.disk_migrations[NOTIFICATION_UNIQUE].operations,
         ]
         self.disk_migrations[SQUASH] = squash
+        if cycle:
+            after = migrations.Migration(AFTER_UNIQUE[1], AFTER_UNIQUE[0])
+            after.dependencies = [NOTIFICATION_UNIQUE]
+            self.disk_migrations[AFTER_UNIQUE] = after
+            squash.dependencies = [*squash.dependencies, AFTER_UNIQUE]
         if drop:
             removal = migrations.Migration(
                 DROP_AFTER_SQUASH[1], DROP_AFTER_SQUASH[0]
@@ -489,6 +500,31 @@ class TestASquashedRelease(TestCase):
             f"{get_public_schema_name()}: 0 pending",
             "migration preflight: safe",
         ]
+
+    def test_a_squash_that_closes_a_cycle_for_the_serving_rows_is_refused(
+        self,
+    ):
+        # The schema has 0021 and not 0022, so Django's own loader keeps the
+        # originals and sees no cycle. The release that serves has neither:
+        # for its rows the squash replaces both and closes the cycle, which
+        # ``migrate`` would refuse on such a schema.
+        migrate(NOTIFICATION_COLUMN)
+        _record(NOTIFICATION_COLUMN)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                MigrationLoader,
+                "load_disk",
+                _squashed_image(drop=False, cycle=True),
+            )
+            with pytest.raises(CircularDependencyError) as refused:
+                _preflight()
+
+        # The cycle is named from wherever Django's search entered it.
+        (cycle,) = refused.value.args
+        assert sorted(cycle.split(", ")) == sorted(
+            f"{app}.{name}" for app, name in (AFTER_UNIQUE, SQUASH)
+        )
 
 
 def _loader_without(*keys: tuple[str, str]) -> type[MigrationLoader]:

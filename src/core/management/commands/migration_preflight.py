@@ -85,7 +85,13 @@ class _ServingLoader(MigrationLoader):
         self.replacements_progress = {}
         for key in self.replacements:
             self.replace_migration(key)
+        # build_graph rewords a NodeNotFoundError for a partly applied squash
+        # inline, where no caller can reach it; the error still names the
+        # missing node and stops the preflight.
         self.graph.validate_consistency()
+        # These rows can replace what the schema's own rows do not, so the
+        # cycle check runs again on the graph they give.
+        self.graph.ensure_not_cyclic()
 
 
 def _served(applied: Keys, known: Keys, release: Keys | None) -> Keys:

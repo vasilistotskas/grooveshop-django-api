@@ -3,6 +3,61 @@
 
 
 
+## v3.310.2 (2026-12-19)
+
+### Bug fixes
+
+* fix(api): close every translations object in the API document (#1153) ([`5dfde3d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5dfde3d75485ab7ea1fb9414c76acd7ecbbb2234))
+
+* fix(api): close every translations object in the API document
+
+parler serves only the configured languages and TranslatedFieldExtended
+refuses any other code on write, but the document left the map open
+(any other key, any value). oasdiff 1.43+ reads that as a widening
+against the agent gateway's typed map (17 errors), which blocks the
+oasdiff 1.46 move (#1128).
+
+Closes #1129 ([`5dfde3d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5dfde3d75485ab7ea1fb9414c76acd7ecbbb2234))
+
+* fix(api): serve translations only in the languages the document lists
+
+parler-rest returns every stored translation row, so a row in another
+code (stored before the write path checked codes, or a language since
+removed) reached the answer as a key the closed map says cannot exist.
+TranslatedFieldExtended.to_representation now keeps only the served
+languages. The schema's no-languages early return goes: the general
+shape already describes it. ([`5dfde3d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5dfde3d75485ab7ea1fb9414c76acd7ecbbb2234))
+
+## v3.310.1 (2026-12-19)
+
+### Bug fixes
+
+* fix(api): refuse a huge form list index with a coded 400, and search blog posts by what readers see (#1149) ([`ad680e6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ad680e642248836b622170cd306428f2c2288b6a))
+
+* fix(api): a urlencoded body with a huge list index answers a coded 400
+
+DRF reads a list from keys such as items[0]name through parse_html_list,
+which calls int() on the index. Python refuses an integer string over
+4,300 digits, so a 5,000-digit index answered 500 on every endpoint.
+The default form parser now refuses an index over six digits with a
+ParseError coded list_index_too_long. A multipart body cannot reach the
+limit: Django refuses a part whose headers pass 1,024 bytes first.
+
+Refs #1148 ([`ad680e6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ad680e642248836b622170cd306428f2c2288b6a))
+
+* fix(blog): the post list search matches the text readers see, not the stored HTML
+
+The list's search ran icontains over the body's stored HTML, so a markup
+word (div, href, an image file name) found posts that show none of it. It
+now searches the title, subtitle, category and tag names. Shoppers' body
+search is Meilisearch, which indexes the body's visible text.
+
+Refs #1147 ([`ad680e6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ad680e642248836b622170cd306428f2c2288b6a))
+
+### Testing
+
+* test(blog): set the searched fields in every translation, so a factory title cannot match by chance ([`ad680e6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ad680e642248836b622170cd306428f2c2288b6a))
+
 ## v3.310.0 (2026-12-19)
 
 ### Bug fixes

@@ -918,6 +918,10 @@ msgstr "Η γραμμή προς επιστροφή δεν υπάρχει στη
 msgid "A line to refund is not on this order."
 msgstr "Η γραμμή προς επιστροφή δεν ανήκει σε αυτή την παραγγελία."
 
+#, python-format
+msgid "A list index in the form body has more than %(digits)d digits."
+msgstr "Ένας δείκτης λίστας στο σώμα της φόρμας έχει περισσότερα από %(digits)d ψηφία."
+
 msgid "A lost dispute took money back; say whether the goods came back. Returned or not delivered credits the receipt (retail credit document), as a refund does. The customer keeping the goods leaves the sale as it is."
 msgstr "Μια χαμένη αμφισβήτηση επέστρεψε χρήματα στον πελάτη· δηλώστε αν τα προϊόντα επέστρεψαν. Αν επιστράφηκαν ή δεν παραδόθηκαν, πιστώνεται η απόδειξη (πιστωτικό στοιχείο λιανικής), όπως σε μια επιστροφή χρημάτων. Αν ο πελάτης κράτησε τα προϊόντα, η πώληση μένει ως έχει."
 

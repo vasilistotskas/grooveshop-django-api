@@ -21,6 +21,7 @@ class GenerateSchemaMultiLangTest(TestCase):
         expected_schema = {
             "type": "object",
             "properties": {},
+            "additionalProperties": False,
         }
 
         for lang in self._get_languages():
@@ -44,6 +45,7 @@ class GenerateSchemaMultiLangTest(TestCase):
         expected_schema = {
             "type": "object",
             "properties": {},
+            "additionalProperties": False,
         }
 
         for lang in self._get_languages():
@@ -71,6 +73,7 @@ class GenerateSchemaMultiLangTest(TestCase):
             expected_schema = {
                 "type": "object",
                 "properties": {},
+                "additionalProperties": False,
             }
 
             self.assertEqual(schema, expected_schema)

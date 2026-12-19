@@ -39,6 +39,7 @@ from django.db import (
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.migrations.exceptions import CircularDependencyError
 from django.db.migrations.loader import MigrationLoader
+from django.db.migrations.recorder import MigrationRecorder
 from django.test import TestCase
 from django_tenants.utils import get_public_schema_name
 
@@ -494,6 +495,25 @@ class TestASquashedRelease(TestCase):
                 MigrationLoader, "load_disk", _squashed_image(drop=False)
             )
             _record()
+            lines = _preflight()
+
+        assert _public_and_verdict(lines) == [
+            f"{get_public_schema_name()}: 0 pending",
+            "migration preflight: safe",
+        ]
+
+    def test_a_squash_row_the_record_lacks_still_counts_as_served(self):
+        # The squash image ran once and migrate wrote the squash's own row;
+        # the pin then went back to a release without the squash, whose
+        # record names the originals only. Pinned again, the squash serves
+        # through its originals and is not counted as applied beyond them.
+        MigrationRecorder(connection).record_applied(*SQUASH)
+        _record()
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                MigrationLoader, "load_disk", _squashed_image(drop=False)
+            )
             lines = _preflight()
 
         assert _public_and_verdict(lines) == [

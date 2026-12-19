@@ -53,6 +53,8 @@ from core.db.serving_migrations import (
 @dataclass(frozen=True)
 class Verdict:
     pending: int
+    # What the loader counts as applied for these rows, squashes included.
+    serving: Keys
     findings: list[Finding]
 
 
@@ -122,6 +124,7 @@ def _judge(
         graph = loader.graph
         # commands/migrate.py: no targets means every leaf node.
         plan = executor.migration_plan(graph.leaf_nodes())
+        serving = frozenset(loader.applied_migrations)
         findings: list[Finding] = []
         if plan:
             findings = classify(
@@ -131,10 +134,12 @@ def _judge(
                 allow=lambda app_label, **hints: router.allow_migrate(
                     connection.alias, app_label, **hints
                 ),
-                applied=frozenset(loader.applied_migrations),
+                applied=serving,
                 max_length=connection.ops.max_name_length(),
             )
-        cache[key] = Verdict(pending=len(plan), findings=findings)
+        cache[key] = Verdict(
+            pending=len(plan), serving=serving, findings=findings
+        )
     return cache[key]
 
 
@@ -162,7 +167,7 @@ def check_schema(
         findings.extend(f for f in other.findings if f not in findings)
     return SchemaVerdict(
         pending=verdict.pending,
-        not_serving=len(applied) - len(served),
+        not_serving=len(applied - verdict.serving),
         unconfirmed=len(unconfirmed),
         findings=findings,
     )

@@ -98,7 +98,7 @@ class ContentPageDetailSerializer(ContentPageSerializer):
     with the store's facts of now (``page_config.legal_disclosures``),
     and a checkout legal page with the version of each language's text,
     which the order placed after reading it sends back
-    (``OrderCreateFromCartSerializer.legal_documents``).
+    (``ShownLegalDocumentsSerializer``).
     """
 
     translations = ContentPageTranslatedFieldsField(shared_model=ContentPage)

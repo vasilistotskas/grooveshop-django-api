@@ -21,6 +21,7 @@ from core.client_ip import edge_client_ip
 from order.checkout.agent_checkout import AgentCheckout
 from order.checkout.attribution_service import OrderAttributionService
 from order.checkout.legal_acceptance import (
+    LegalAcceptance,
     OrderLegalAcceptanceService,
 )
 from order.checkout.pay_way_quote import PayWayQuote
@@ -33,6 +34,9 @@ from order.exceptions import (
     ShippingAddressRefusedError,
 )
 from order.models.order import Order
+from order.serializers.shown_legal_documents import (
+    ShownLegalDocumentsSerializer,
+)
 from order.views.order.create_errors import checkout_error_response
 from pay_way.models import PayWay
 from shipping.interfaces import registered_providers
@@ -89,6 +93,11 @@ class OrderCreateMixin:
         alone) places one order: a repeat answers 201 with the order it
         placed, before anything else is judged.
 
+        **The legal texts** come next (``_legal_acceptance``), before the
+        body is validated and the cart is looked up, which both write: a
+        request whose texts the store cannot show, or whose buyer was shown
+        another version, is refused with nothing changed.
+
         Required request data:
         - pay_way_id: Payment method ID
         - Shipping address fields (first_name, last_name, email, street, etc.)
@@ -125,6 +134,7 @@ class OrderCreateMixin:
                 return self._validate_and_create(
                     request,
                     agent_checkout=agent_checkout,
+                    legal_acceptance=self._legal_acceptance(request),
                 )
             except Exception:
                 # Another call of this checkout committed its order after
@@ -144,11 +154,32 @@ class OrderCreateMixin:
                 raise
             return response
 
+    @staticmethod
+    def _legal_acceptance(request) -> LegalAcceptance:
+        """The legal texts the buyer accepts, judged before anything else.
+
+        Needs only the request's language and store, and ``legalDocuments``
+        validated alone (``ShownLegalDocumentsSerializer``). It runs before
+        the body's validation, which can resync a carrier's pickup-point
+        catalogue, and before the cart is looked up, which merges a guest
+        cart into a signed-in buyer's, moves stock holds and records the
+        cart's activity. So a text the store cannot show
+        (``LegalDocumentUnavailableError``) or one the buyer was shown in
+        another version (``LegalDocumentChangedError``) refuses the order
+        with nothing written but the version rows of the texts in force.
+        """
+        shown = ShownLegalDocumentsSerializer(data=request.data)
+        shown.is_valid(raise_exception=True)
+        return OrderLegalAcceptanceService.accept(
+            request, shown=shown.validated_data.get("legal_documents")
+        )
+
     def _validate_and_create(
         self,
         request,
         *,
         agent_checkout: UUID | None,
+        legal_acceptance: LegalAcceptance,
     ) -> Response:
         """Validate the body, pick the pay way's flow and create the order.
 
@@ -202,6 +233,7 @@ class OrderCreateMixin:
             pay_way,
             validated_data,
             agent_checkout=agent_checkout,
+            legal_acceptance=legal_acceptance,
         )
 
     def _create_order(
@@ -211,6 +243,7 @@ class OrderCreateMixin:
         validated_data: dict,
         *,
         agent_checkout: UUID | None,
+        legal_acceptance: LegalAcceptance,
     ) -> Response:
         """
         Create the order, PENDING, for every pay way.
@@ -251,15 +284,6 @@ class OrderCreateMixin:
         # COD orders trigger the canonical Purchase event from
         # ``order_paid`` so the dispatcher needs the same fbp/fbc.
         meta_context = meta_context_from(request, validated_data.get("meta"))
-
-        # The legal texts the buyer accepts, resolved before anything is
-        # created: a text the store cannot show
-        # refuses the checkout here (``LegalDocumentUnavailableError``), and
-        # so does one the buyer was shown in another version
-        # (``LegalDocumentChangedError``).
-        legal_acceptance = OrderLegalAcceptanceService.accept(
-            request, shown=validated_data.get("legal_documents")
-        )
 
         # Step 5: Create order from cart
         order = CheckoutService.create_order_from_cart(

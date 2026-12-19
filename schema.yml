@@ -43195,7 +43195,7 @@ components:
         with the store's facts of now (``page_config.legal_disclosures``),
         and a checkout legal page with the version of each language's text,
         which the order placed after reading it sends back
-        (``OrderCreateFromCartSerializer.legal_documents``).
+        (``ShownLegalDocumentsSerializer``).
       properties:
         id:
           type: integer
@@ -46038,6 +46038,15 @@ components:
           type: string
           description: Τιμή ACS_Station_Branch_Destination.
           maxLength: 32
+        legalDocuments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShownLegalDocumentRequest'
+          writeOnly: true
+          description: Η έκδοση των όρων χρήσης και της πολιτικής απορρήτου που εμφανίστηκαν
+            στον αγοραστή, η καθεμία μία φορά. Μια έκδοση που δεν ισχύει πλέον απορρίπτει
+            την παραγγελία με 409 legal_document_changed. Προαιρετικό προς το παρόν·
+            θα γίνει υποχρεωτικό.
         payWayId:
           type: integer
           description: ID μεθόδου πληρωμής
@@ -46282,15 +46291,6 @@ components:
           writeOnly: true
           description: Ο αγοραστής αποδέχεται τους όρους χρήσης και την πολιτική απορρήτου
             του καταστήματος. Πρέπει να είναι true.
-        legalDocuments:
-          type: array
-          items:
-            $ref: '#/components/schemas/ShownLegalDocumentRequest'
-          writeOnly: true
-          description: Η έκδοση των όρων χρήσης και της πολιτικής απορρήτου που εμφανίστηκαν
-            στον αγοραστή, η καθεμία μία φορά. Μια έκδοση που δεν ισχύει πλέον απορρίπτει
-            την παραγγελία με 409 legal_document_changed. Προαιρετικό προς το παρόν·
-            θα γίνει υποχρεωτικό.
       required:
       - countryId
       - email

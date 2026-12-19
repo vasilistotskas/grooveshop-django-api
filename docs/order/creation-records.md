@@ -243,9 +243,10 @@ policy in force when it was placed (`CHECKOUT_CONSENT_SLUGS` in
 the privacy policy is the information GDPR art. 13 requires at
 collection, recorded so the order shows what its buyer was told.
 `OrderCreateFromCartSerializer.terms_accepted` (write-only boolean) says
-so; `false` is refused with `terms_not_accepted`. With it, the view
-resolves the acceptance (`OrderLegalAcceptanceService.accept`) before it
-creates anything, and order creation stores it
+so; `false` is refused with `terms_not_accepted`. The view resolves the
+acceptance (`OrderLegalAcceptanceService.accept`,
+`OrderCreateMixin._legal_acceptance`) first, before it validates the rest
+of the body or looks the cart up, and order creation stores it
 (`OrderLegalAcceptanceService.record`, `src/order/checkout/legal_acceptance.py`) right after
 the attribution, inside the creation transaction: one
 `OrderLegalAcceptance` row per document, and `Order.terms_version` pointing
@@ -287,22 +288,31 @@ at the terms of this placement.
   `legal_text_hash` of the text it serves in each language, keyed by
   language code; any other page has `null`. A language whose served body
   shows nothing (`has_visible_content`: an emptied editor body is
-  `<p>&nbsp;</p>`) is left out: it has no text to accept. The request sends back what it showed:
-  `legalDocuments: [{slug, contentHash}]`
-  (`OrderCreateFromCartSerializer.legal_documents`), the hash of the
+  `<p>&nbsp;</p>`) is left out: it has no text to accept. The request
+  sends back what it showed: `legalDocuments: [{slug, contentHash}]`
+  (`ShownLegalDocumentsSerializer`,
+  `src/order/serializers/shown_legal_documents.py`), the hash of the
   order's language, each of `CHECKOUT_CONSENT_SLUGS` once. A slug outside
   them is refused 400 `invalid_choice`, a hash that is not 64 lowercase hex
   digits `invalid`, a slug named twice `legal_document_repeated`, one left
   out `legal_document_missing`. `OrderLegalAcceptanceService.accept`
-  compares each with the version in force in the order's language, after
-  resolving it and before anything is created (a resumed order included):
-  a difference answers **409** `{detail, error: {type:
+  compares each with the version in force in the order's language. It is
+  the first thing order creation judges once a repeat of an agent checkout
+  has been answered with its order: `legalDocuments` is validated alone,
+  before the rest of the body (whose pickup point can make the carrier's
+  catalogue resync) and before the cart is looked up (which merges a guest
+  cart into a signed-in buyer's, with its stock holds, and records the
+  cart's activity), so a resumed order is judged too. A difference answers
+  **409** `{detail, error: {type:
   "invalid_order_data", documents: [slug, ...]}, code:
   "legal_document_changed"}`, naming every text that changed in
-  `CHECKOUT_CONSENT_SLUGS` order, and creates no order, no acceptance and so
-  no payment. The client shows the texts again (fetched fresh) and places
-  the order with their new hashes. The version rows the comparison resolved
-  stay: they are the texts in force, shared by every acceptance of them.
+  `CHECKOUT_CONSENT_SLUGS` order, and writes nothing else: no order, no
+  acceptance, no payment, no cart, stock hold or catalogue change. The
+  client shows the texts again (fetched fresh) and places the order with
+  their new hashes. The version rows the comparison resolved stay: they are
+  the texts in force, shared by every acceptance of them. The order-create
+  throttles run before any view code, so a refused request counts against
+  them as any other.
   - **A code, not an enum value.** As `cart_changed`,
     `legal_document_changed` is sent under `error.type`
     `invalid_order_data` (`order.enum.create_error.LEGAL_DOCUMENT_CHANGED_CODE`)

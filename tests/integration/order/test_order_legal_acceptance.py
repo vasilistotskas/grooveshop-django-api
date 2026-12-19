@@ -11,23 +11,27 @@ page with no published text in that language refuses the order.
 from __future__ import annotations
 
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from country.factories import CountryFactory
 from order.enum.create_error import OrderCreateErrorType
 from order.enum.legal_acceptance import LegalAcceptanceSource
+from order.inventory.reservations import StockReservations
 from order.models import Order, OrderLegalAcceptance
+from order.models.stock_reservation import StockReservation
 from page_config.models import ContentPage, ContentPageTranslation
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
+from product.models import Product
 from region.factories import RegionFactory
 from tests.utils.checkout import quoted_body
 from tests.utils.shipping import enable_rate
@@ -83,12 +87,15 @@ class _LegalCheckout(APITestCase):
         self.url = reverse("order-list")
         self.client.force_authenticate(user=self.user)
 
-    def _post(self, pay_way, *, language="el", gateway_secret="", **extra):
-        headers = {
-            "HTTP_X_CART_ID": str(self.cart.uuid),
+    def _headers(self, *, language="el", gateway_secret="", cart=None):
+        return {
+            "HTTP_X_CART_ID": str((cart or self.cart).uuid),
             "HTTP_X_LANGUAGE": language,
             "HTTP_X_INTERNAL_GATEWAY": gateway_secret,
         }
+
+    def _body(self, pay_way, *, language="el", gateway_secret="", **extra):
+        """The order body a client sends, at the total its quote gave."""
         body = {
             "payWayId": pay_way.id,
             "firstName": "Maria",
@@ -103,11 +110,27 @@ class _LegalCheckout(APITestCase):
             "phone": "+306900000000",
             **extra,
         }
+        return quoted_body(
+            self.client,
+            body,
+            **self._headers(language=language, gateway_secret=gateway_secret),
+        )
+
+    def _send(self, body, **headers):
         return self.client.post(
-            self.url,
-            quoted_body(self.client, body, **headers),
-            format="json",
-            **headers,
+            self.url, body, format="json", **self._headers(**headers)
+        )
+
+    def _post(self, pay_way, *, language="el", gateway_secret="", **extra):
+        return self._send(
+            self._body(
+                pay_way,
+                language=language,
+                gateway_secret=gateway_secret,
+                **extra,
+            ),
+            language=language,
+            gateway_secret=gateway_secret,
         )
 
     def _cod(self):
@@ -318,13 +341,29 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
         translation.body = body
         translation.save()
 
-    def _recorded_hashes(self, order_id) -> dict[str, str]:
-        return {
-            row.document.page.slug: row.document.content_hash
-            for row in OrderLegalAcceptance.objects.filter(
-                order_id=order_id
-            ).select_related("document__page")
-        }
+    def _recorded(self, order_id) -> list[tuple[str, str]]:
+        """Every acceptance row of the order, as (slug, hash)."""
+        return sorted(
+            OrderLegalAcceptance.objects.filter(order_id=order_id).values_list(
+                "document__page__slug", "document__content_hash"
+            )
+        )
+
+    def _cart_state(self, cart):
+        """What a checkout can write before it creates the order: the
+        cart, its lines, its stock holds and the products' stock."""
+        cart.refresh_from_db()
+        return (
+            cart.user_id,
+            cart.last_activity,
+            sorted(cart.items.values_list("product_id", "quantity")),
+            sorted(
+                StockReservation.objects.values_list(
+                    "session_id", "product_id", "quantity", "consumed"
+                )
+            ),
+            sorted(Product.objects.values_list("id", "stock")),
+        )
 
     def _changed(self, response, documents):
         assert response.status_code == status.HTTP_409_CONFLICT
@@ -336,15 +375,17 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
 
     def test_the_hash_served_is_the_version_the_order_records(self, *_mocks):
         shown = self._served()
+        body = self._body(self._cod(), termsAccepted=True)
+        another = [{**shown[0], "contentHash": "0" * 64}, shown[1]]
 
-        response = self._post(
-            self._cod(), termsAccepted=True, legalDocuments=shown
-        )
+        refused = self._send({**body, "legalDocuments": another})
+        response = self._send({**body, "legalDocuments": shown})
 
+        self._changed(refused, ["terms"])
         assert response.status_code == status.HTTP_201_CREATED, response.json()
-        assert self._recorded_hashes(response.json()["id"]) == {
-            document["slug"]: document["contentHash"] for document in shown
-        }
+        assert self._recorded(response.json()["id"]) == sorted(
+            (document["slug"], document["contentHash"]) for document in shown
+        )
 
     def test_a_text_edited_after_it_was_shown_refuses_the_order(self, *_mocks):
         shown = self._served()
@@ -371,7 +412,8 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
         assert not Order.objects.exists()
 
     def test_a_card_order_is_refused_before_it_exists(self, *_mocks):
-        """No order, so no payment is ever opened for it."""
+        """No order, so no payment is ever opened for it, and the cart,
+        its stock holds and the stock are as they were."""
         shown = self._served()
         self._edit("privacy", "<p>Νέο απόρρητο</p>")
         pay_way = PayWayFactory(
@@ -379,19 +421,83 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
             settlement=PaySettlement.ONLINE,
             active=True,
         )
+        body = self._body(pay_way, termsAccepted=True, legalDocuments=shown)
+        StockReservations.reserve_cart_stock(
+            self.cart,
+            dict(self.cart.items.values_list("product_id", "quantity")),
+        )
+        before = self._cart_state(self.cart)
 
-        response = self._post(pay_way, termsAccepted=True, legalDocuments=shown)
+        response = self._send(body)
 
         self._changed(response, ["privacy"])
         assert not Order.objects.exists()
+        assert self._cart_state(self.cart) == before
 
-    def test_the_text_shown_again_places_the_order(self, *_mocks):
+    def test_a_guest_cart_is_not_merged_for_a_refused_order(self, *_mocks):
+        """A signed-in buyer ordering from a guest cart: looking the cart
+        up merges it into theirs, its lines and stock holds with it. A
+        stale request is refused before, so both carts stay as they were."""
+        shown = self._served()
+        self._edit("terms", "<p>Νέοι όροι</p>")
+        guest = CartFactory(user=None)
+        line = CartItemFactory(
+            cart=guest,
+            product=ProductFactory(
+                active=True, stock=10, num_images=0, num_reviews=0
+            ),
+            quantity=2,
+        )
+        StockReservations.reserve_cart_stock(guest, {line.product_id: 2})
+        # Quoted as the guest it was, so the quote merges nothing.
+        headers = self._headers(cart=guest)
+        body = quoted_body(
+            APIClient(),
+            {
+                "payWayId": self._cod().id,
+                "firstName": "Maria",
+                "lastName": "Papadopoulou",
+                "email": "maria@example.com",
+                "street": "Ermou",
+                "streetNumber": "1",
+                "city": "Athens",
+                "zipcode": "10563",
+                "countryId": self.country.alpha_2,
+                "regionId": self.region.alpha,
+                "phone": "+306900000000",
+                "termsAccepted": True,
+                "legalDocuments": shown,
+            },
+            **headers,
+        )
+        before = (self._cart_state(guest), self._cart_state(self.cart))
+
+        response = self._send(body, cart=guest)
+
+        self._changed(response, ["terms"])
+        assert (self._cart_state(guest), self._cart_state(self.cart)) == before
+
+    def test_a_stale_request_is_refused_before_its_body_is_judged(
+        self, *_mocks
+    ):
+        """The body's validation can resync a carrier's catalogue for an
+        unknown pickup point; the legal texts are judged before it."""
+        shown = self._served()
         self._edit("terms", "<p>Νέοι όροι</p>")
 
-        response = self._post(
-            self._cod(), termsAccepted=True, legalDocuments=self._served()
-        )
+        response = self._send({"legalDocuments": shown})
 
+        self._changed(response, ["terms"])
+
+    def test_the_text_shown_again_places_the_order(self, *_mocks):
+        before = self._served()
+        self._edit("terms", "<p>Νέοι όροι</p>")
+        body = self._body(self._cod(), termsAccepted=True)
+
+        refused = self._send({**body, "legalDocuments": before})
+        response = self._send({**body, "legalDocuments": self._served()})
+
+        self._changed(refused, ["terms"])
         assert response.status_code == status.HTTP_201_CREATED, response.json()
         assert self._accepted(response)["terms"][2] == "<p>Νέοι όροι</p>"
 
@@ -409,19 +515,34 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
         assert placed.status_code == status.HTTP_201_CREATED, placed.json()
 
     @override_settings(AGENT_GATEWAY_INTERNAL_SECRET="gateway-secret")
-    def test_an_agent_checkout_is_refused_too(self, *_mocks):
+    def test_an_agent_checkout_is_refused_and_its_repeat_answered(
+        self, *_mocks
+    ):
+        """The gateway names its checkout. A stale version refuses it and
+        places nothing; once placed, a repeat with the same id answers the
+        order it placed before anything is judged, stale version or not."""
         shown = self._served()
         self._edit("terms", "<p>Νέοι όροι</p>")
-
-        response = self._post(
+        gateway = {"gateway_secret": "gateway-secret"}
+        body = self._body(
             self._cod(),
-            gateway_secret="gateway-secret",
             termsAccepted=True,
-            legalDocuments=shown,
+            agentCheckout=str(uuid4()),
+            **gateway,
         )
 
-        self._changed(response, ["terms"])
+        refused = self._send({**body, "legalDocuments": shown}, **gateway)
         assert not Order.objects.exists()
+        placed = self._send(
+            {**body, "legalDocuments": self._served()}, **gateway
+        )
+        repeat = self._send({**body, "legalDocuments": shown}, **gateway)
+
+        self._changed(refused, ["terms"])
+        assert placed.status_code == status.HTTP_201_CREATED, placed.json()
+        assert repeat.status_code == status.HTTP_201_CREATED, repeat.json()
+        assert repeat.json()["id"] == placed.json()["id"]
+        assert Order.objects.count() == 1
 
     def test_without_the_versions_the_texts_in_force_are_recorded(
         self, *_mocks
@@ -446,21 +567,25 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
         placed = self._post(pay_way, termsAccepted=True, legalDocuments=shown)
         assert placed.status_code == status.HTTP_201_CREATED, placed.json()
         order = Order.objects.get()
-        recorded = self._recorded_hashes(order.id)
+        recorded = self._recorded(order.id)
+        terms_version = order.terms_version_id
         self._edit("terms", "<p>Νέοι όροι</p>")
 
         refused = self._post(pay_way, termsAccepted=True, legalDocuments=shown)
-        resumed = self._post(
-            pay_way, termsAccepted=True, legalDocuments=self._served()
-        )
 
         self._changed(refused, ["terms"])
+        assert self._recorded(order.id) == recorded
+        order.refresh_from_db()
+        assert order.terms_version_id == terms_version
+
+        served = self._served()
+        resumed = self._post(pay_way, termsAccepted=True, legalDocuments=served)
+
         assert resumed.status_code == status.HTTP_201_CREATED, resumed.json()
         assert resumed.json()["id"] == order.id
         assert Order.objects.count() == 1
-        now = self._recorded_hashes(order.id)
-        assert now["privacy"] == recorded["privacy"]
-        assert now["terms"] != recorded["terms"]
+        new_terms = (served[0]["slug"], served[0]["contentHash"])
+        assert self._recorded(order.id) == sorted([*recorded, new_terms])
         order.refresh_from_db()
         assert order.terms_version.body == "<p>Νέοι όροι</p>"
 

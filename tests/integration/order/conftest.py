@@ -2,11 +2,18 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from unittest import mock
+from unittest.mock import patch
 
 import pytest
 import stripe
 
 from order.signals import order_refunded
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
+from shipping.models import ShippingProvider
+from shipping_boxnow.factories import BoxNowLockerFactory
+from tests.utils.checkout_quote import _checkout
+from tests.utils.shipping import enable_rate
 from tests.utils.stripe_refunds import (
     CREDENTIALS,
     CURRENT_REFUND_METADATA,
@@ -59,3 +66,30 @@ def refund_states():
         yield CURRENT_REFUND_STATUS
     CURRENT_REFUND_STATUS.clear()
     CURRENT_REFUND_METADATA.clear()
+
+
+@pytest.fixture
+def locker_checkout():
+    """A cart, a BOX NOW rate and locker 4 in its country, and the pay way
+    a locker takes."""
+    with patch(
+        "shipping_boxnow.services.common.is_configured", return_value=True
+    ):
+        ShippingProvider.objects.filter(code="boxnow").update(is_active=True)
+        checkout = _checkout()
+        enable_rate(
+            checkout.country, provider_code="boxnow", kind="pickup_point"
+        )
+        checkout.pay_way = PayWayFactory(
+            provider_code="boxnow_pay_on_the_go",
+            settlement=PaySettlement.CARRIER_TERMINAL,
+            active=True,
+        )
+        checkout.locker = BoxNowLockerFactory(
+            external_id="4",
+            address_line_1="Ermou 12",
+            address_line_2="Athens",
+            postal_code="105 63",
+            country_code=checkout.country.alpha_2,
+        )
+        yield checkout

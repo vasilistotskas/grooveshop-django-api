@@ -33,7 +33,9 @@ from order.serializers.quote import (
     ExpectedTotalSerializer,
     PickupPointSerializer,
 )
-from page_config.legal_documents import CHECKOUT_CONSENT_SLUGS
+from order.serializers.shown_legal_documents import (
+    ShownLegalDocumentsSerializer,
+)
 from region.models import Region
 from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
 from shipping.enum import ShippingKind
@@ -192,23 +194,9 @@ class OrderAttributionInputSerializer(serializers.Serializer):
     )
 
 
-class ShownLegalDocumentSerializer(serializers.Serializer):
-    """The version of a checkout legal text the buyer was shown."""
-
-    slug = serializers.ChoiceField(
-        choices=CHECKOUT_CONSENT_SLUGS,
-        help_text=_("The legal page's slug."),
-    )
-    content_hash = serializers.RegexField(
-        r"^[0-9a-f]{64}\Z",
-        help_text=_(
-            "The page's contentHashes entry for the order's language, as "
-            "served with the text shown."
-        ),
-    )
-
-
-class OrderCreateFromCartSerializer(PickupPointSerializer):
+class OrderCreateFromCartSerializer(
+    ShownLegalDocumentsSerializer, PickupPointSerializer
+):
     """
     Serializer for creating orders from cart.
 
@@ -568,25 +556,13 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
     # ordering: the storefront sends its checkout consent, the agent
     # gateway the completion of a checkout that linked both. Each order
     # records the version of each it was placed under
-    # (``OrderLegalAcceptanceService``).
+    # (``OrderLegalAcceptanceService``). ``legal_documents``, the version of
+    # each it was shown, comes from ``ShownLegalDocumentsSerializer``.
     terms_accepted = serializers.BooleanField(
         write_only=True,
         help_text=_(
             "The buyer accepts the store's terms of use and privacy "
             "policy. Must be true."
-        ),
-    )
-
-    legal_documents = ShownLegalDocumentSerializer(
-        many=True,
-        required=False,
-        write_only=True,
-        help_text=_(
-            "The version of each of the terms of use and the privacy "
-            "policy the buyer was shown, each named once. A version that "
-            "is no longer the one in force refuses the order with 409 "
-            "legal_document_changed. Optional for now; it will be "
-            "required."
         ),
     )
 
@@ -597,28 +573,6 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
                 code="terms_not_accepted",
             )
         return value
-
-    def validate_legal_documents(
-        self, value: list[dict[str, str]]
-    ) -> dict[str, str]:
-        """The version shown of each checkout legal text, by slug."""
-        shown = {
-            document["slug"]: document["content_hash"] for document in value
-        }
-        if len(shown) != len(value):
-            raise serializers.ValidationError(
-                _("Name each legal document once."),
-                code="legal_document_repeated",
-            )
-        if set(shown) != set(CHECKOUT_CONSENT_SLUGS):
-            raise serializers.ValidationError(
-                _(
-                    "Send the version of both the terms of use and the "
-                    "privacy policy."
-                ),
-                code="legal_document_missing",
-            )
-        return shown
 
     def validate_email(self, value: str) -> str:
         """Validate email is not from disposable domain."""

@@ -385,3 +385,116 @@ class TestPrefixedLocalePages:
         assert self._matches(
             "blog", "cache:nitro:routes:_:enblogpost42mnh.a:host.b.json"
         )
+
+
+def _purge_endpoint_matches(pattern: str, key: str) -> bool:
+    """Does the purge endpoint (``purge.post.ts``) claim ``key``?
+
+    ``patternToMatcher`` strips the ``cache:`` mount, takes what precedes
+    the first ``*`` as the prefix and, for a star anywhere but the end,
+    keeps a regex post-filter. The endpoint lists the keys under
+    unstorage's ``normalizeBaseKey(prefix)``, which ends the prefix with
+    ``:``, so a trailing star only matches on a whole segment boundary.
+    ``key`` is relative to the ``cache`` mount, as ``getKeys()`` returns it.
+    """
+    stripped = pattern.removeprefix("cache:")
+    star = stripped.find("*")
+    if star == -1:
+        return key.startswith(stripped.strip(":") + ":")
+    base = stripped[:star].strip(":")
+    if base and not key.startswith(base + ":"):
+        return False
+    if star == len(stripped) - 1:
+        return True
+    return bool(_endpoint_regex(stripped).match(key))
+
+
+class TestLoyaltySurface:
+    """The storefront's two cached loyalty reads, by the kind it caches them as.
+
+    ``loyalty-tiers`` is a ``defineCachedRoute`` (stored under
+    ``nitro:handlers:``); ``LoyaltySummaryAnon`` is a ``defineCachedFunction``
+    (stored under ``nitro:functions:``) in
+    ``server/api/loyalty/summary.get.ts``. Purged as a handler it matched
+    nothing, so a change to the programme left the anonymous summary served
+    until its cache expired.
+    """
+
+    HOST = "shop.example.gr"
+
+    def _purges(self, key: str) -> bool:
+        return any(
+            _purge_endpoint_matches(pattern, key)
+            for pattern in get_surface("loyalty").nuxt_patterns
+        )
+
+    def test_purges_the_anonymous_summary_in_the_shape_nitro_stores_it(self):
+        # ``defineCachedFunction`` builds ``<group>:<name>:<getKey()>.json``
+        # and does not escape a function's key (``escapeKey`` is applied
+        # to handler keys only), so the storefront's
+        # ``loyalty:summary:anon:<host>:<locale>`` stays a run of ``:``
+        # segments (nitropack ``dist/runtime/internal/cache.mjs``).
+        key = f"nitro:functions:LoyaltySummaryAnon:loyalty:summary:anon:{self.HOST}:el.json"
+
+        assert self._purges(key)
+
+    def test_purges_the_tier_ladder_in_the_shape_nitro_stores_it(self):
+        # A handler key is ``tenantCacheKey`` (host, locale, key, epoch and a
+        # hash) through ``escapeKey``: every non-word character removed
+        # but ``_`` (``server/utils/cacheKey.ts``).
+        key = "nitro:handlers:loyalty-tiers:shopexamplegr__el__loyaltytiers__e3_1abc2def.json"
+
+        assert self._purges(key)
+
+    def test_does_not_purge_the_summary_as_a_handler(self):
+        patterns = get_surface("loyalty").nuxt_patterns
+
+        assert "cache:nitro:handlers:LoyaltySummaryAnon*" not in patterns
+        assert "cache:nitro:functions:LoyaltySummaryAnon*" in patterns
+
+    def test_the_summary_pattern_claims_no_other_function(self):
+        assert not self._purges(
+            f"nitro:functions:LoyaltySummaryAnonymous:x:{self.HOST}:el.json"
+        )
+
+
+class TestNoPurgeNamesThatMatchNothing:
+    """Handler names the storefront no longer declares.
+
+    Each was a cached handler in the storefront's ``server/`` and was
+    deleted there (``git log -S<name> -- server/``); a purge of it
+    reports success and clears nothing.
+    """
+
+    REMOVED = {
+        # Product image list and detail proxies: deleted in the 2026-08
+        # dead-code sweep; ``ProductImagesViewSet`` (plural,
+        # ``/products/[id]/images``) is the one that remains.
+        "ProductImageViewSet",
+        "ProductImageDetail",
+        # Product tag list: deleted in the same sweep.
+        "ProductTagsViewSet",
+        # The programme's figures are read from the one public settings
+        # payload (``settingsPublic``).
+        "loyalty-settings",
+        # The ACS station list proxy was deleted in the 2026-08 sweep and
+        # the nearest-station proxy with the pickup-point search.
+        "shipping.acs.stations",
+        "shipping.acs.nearest",
+    }
+
+    def test_no_surface_purges_a_removed_name(self):
+        purged = {
+            (surface.code, name)
+            for surface in iter_surfaces()
+            for pattern in surface.nuxt_patterns
+            for name in self.REMOVED
+            if pattern
+            in (
+                *nuxt_handlers(name),
+                *nuxt_functions(name),
+                *nuxt_handlers_matching(name),
+            )
+        }
+
+        assert purged == set()

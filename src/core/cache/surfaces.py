@@ -227,6 +227,10 @@ CORE_SURFACES = (
         # from.
         nuxt_patterns=nuxt_functions("sitemap", "rss")
         + nuxt_routes("/sitemap.xml")
+        # ``nuxt-ai-ready`` is the ``nuxt-ai-ready`` module's own cache,
+        # declared in no file of the storefront's ``server/``, so the
+        # storefront's rule that pins the purged names
+        # (``purged-cache-names-exist``) leaves it out. Keep it.
         + nuxt_handlers("nuxt-ai-ready"),
         # What the sitemap and the feeds list. A row that goes live at
         # its publish date is reported by ``core.publication``.

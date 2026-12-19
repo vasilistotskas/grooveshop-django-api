@@ -6,7 +6,7 @@ from __future__ import annotations
 from django.utils.translation import gettext_lazy as _
 
 from core.cache.registry import CacheSurface
-from core.cache.surfaces import nuxt_handlers, nuxt_routes
+from core.cache.surfaces import nuxt_functions, nuxt_handlers, nuxt_routes
 
 SURFACES = (
     CacheSurface(
@@ -21,11 +21,14 @@ SURFACES = (
         # Django side: Loyalty ViewSets are not ``cache_methods``-
         # decorated. Pattern intentionally omitted.
         django_patterns=(),
-        nuxt_patterns=nuxt_handlers(
-            "loyalty-settings",
-            "LoyaltySummaryAnon",
-        )
-        # The cached programme page renders these settings.
+        # The tier ladder is a cached handler; the anonymous summary is a
+        # cached FUNCTION (``defineCachedFunction``, keyed per store and
+        # language), so ``nuxt_handlers`` never reached it. The programme's
+        # figures are read from the one public settings payload, which the
+        # ``settings`` surface purges.
+        nuxt_patterns=nuxt_handlers("loyalty-tiers")
+        + nuxt_functions("LoyaltySummaryAnon")
+        # The cached programme page renders them.
         + nuxt_routes("/loyalty-program"),
         icon="loyalty",
         group="commerce",

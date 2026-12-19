@@ -30,8 +30,8 @@ SURFACES = (
         # ``AttributeViewSet`` and ``AttributeValueViewSet`` are
         # NOT prefixed with ``Product`` even though their Nuxt
         # handler names are. ``ProductImageViewSet`` is singular
-        # in Django, plural (``ProductImagesViewSet``) in the Nuxt
-        # /products/[id]/images route. Both are listed below.
+        # in Django; the Nuxt /products/[id]/images route is the plural
+        # ``ProductImagesViewSet``, purged below.
         django_patterns=(
             "*ProductImageViewSet_*",
             "*ProductCategoryImageViewSet_*",
@@ -45,16 +45,13 @@ SURFACES = (
         nuxt_patterns=nuxt_handlers(
             "ProductViewSet",
             "ProductDetailViewSet",
-            "ProductImageViewSet",
             "ProductImagesViewSet",
-            "ProductImageDetail",
             "ProductReviewsViewSet",
             # Keyed by tenant + product id; every spell is written by
             # ``product.pricing.service`` through a Product save (a
             # ``post_save`` on ``product.Product``) or
             # ``sync_product_prices`` (``mark_surface_stale``).
             "product-price-history",
-            "ProductTagsViewSet",
             "ProductAttributeViewSet",
             "ProductAttributeValueViewSet",
             "SearchProductViewSet",

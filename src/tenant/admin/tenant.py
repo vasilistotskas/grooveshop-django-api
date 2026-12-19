@@ -5,7 +5,8 @@ Provisioning a NEW tenant (the "New Store" add form) runs the same
 ``save_related`` below — so the two entry points can never drift.
 
 The lifecycle actions (suspend, activate, destroy, export, Stripe
-provisioning) are in ``tenant.admin.tenant_actions``.
+provisioning) are in ``tenant.admin.tenant_actions``, the test of the
+store's alert addresses in ``tenant.admin.inbox_test``.
 """
 
 from __future__ import annotations
@@ -22,11 +23,14 @@ from unfold.widgets import UnfoldAdminPasswordWidget
 
 from admin.base import BaseModelAdmin
 from admin.branding import store_mark_url
+from admin.dashboard.alert import inbox_alerts
 from admin.displays import format_dt, header_two_line
 from core.db.encrypted_fields import EncryptedCharField
+from emails import inboxes
 from google_ads_dm import client as google_ads_dm_client
 from tenant import membership as tenant_membership
 from tenant import provisioning as tenant_provisioning
+from tenant.admin.inbox_test import InboxTestMixin
 from tenant.admin.tenant_actions import TenantActionsMixin
 from tenant.admin_labels import billing_badge, plan_badge, status_badge
 from tenant.ai_usage import month_tokens
@@ -149,7 +153,7 @@ class TenantAdminForm(forms.ModelForm):
 
 
 @admin.register(Tenant)
-class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
+class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
     form = TenantAdminForm
     list_display = [
         "display_store",
@@ -194,6 +198,7 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
         "provision_stripe_webhook",
         "export_tenant_data_action",
     ]
+    actions_detail = ["send_inbox_test"]
 
     @display(description=_("Store"), ordering="name", header=True)
     def display_store(self, obj):
@@ -261,6 +266,23 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
         if snapshot is None or snapshot.last_order_at is None:
             return "—"
         return format_dt(snapshot.last_order_at)
+
+    # The store's inboxes its alerts cannot reach, above the tabs, next to
+    # the settings that name them (``render_change_form``).
+    change_form_before_template = "admin/tenant/inbox_alerts.html"
+
+    def render_change_form(
+        self, request, context, add=False, change=False, form_url="", obj=None
+    ):
+        """On the store's own admin, warn about each of its inboxes on the
+        suppression list. The rows are in the store's schema, so the
+        platform's page of a store, served from ``public``, has none."""
+        bound = tenant_membership.bound_tenant()
+        if obj is not None and bound is not None and bound.pk == obj.pk:
+            context["inbox_alerts"] = inbox_alerts(inboxes.suppressed(obj))
+        return super().render_change_form(
+            request, context, add, change, form_url, obj
+        )
 
     def get_queryset(self, request):
         """A store operator sees only their own row."""

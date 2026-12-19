@@ -34,6 +34,10 @@ msgid "%(active)d/%(total)d active"
 msgstr "%(active)d/%(total)d active"
 
 #, python-format
+msgid "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
+msgstr "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
+
+#, python-format
 msgid "%(ago)s ago"
 msgstr "%(ago)s ago"
 
@@ -1103,6 +1107,10 @@ msgid "A subscription topic with this slug already exists."
 msgstr "A subscription topic with this slug already exists."
 
 #, python-format
+msgid "A test email was sent to %(address)s. If it does not arrive, check the mailbox's spam folder and the email log."
+msgstr "A test email was sent to %(address)s. If it does not arrive, check the mailbox's spam folder and the email log."
+
+#, python-format
 msgid "A test of “%(title)s” was sent to %(address)s."
 msgstr "A test of “%(title)s” was sent to %(address)s."
 
@@ -1819,6 +1827,9 @@ msgstr "Agent order event"
 
 msgid "Agent order events"
 msgstr "Agent order events"
+
+msgid "Alert address check"
+msgstr "Alert address check"
 
 msgid "Alerts not sent since then"
 msgstr "Alerts not sent since then"
@@ -8086,6 +8097,9 @@ msgstr "If this was not you, ignore this email: your password stays as it is. Re
 msgid "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 msgstr "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 
+msgid "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
+msgstr "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
+
 msgid "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 msgstr "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 
@@ -13973,6 +13987,12 @@ msgstr "Seller name / VAT ID / address captured at issue time."
 msgid "Send a contact message to the site administrators."
 msgstr "Send a contact message to the site administrators."
 
+msgid "Send a test to the alert addresses"
+msgstr "Send a test to the alert addresses"
+
+msgid "Send a test to your alert addresses"
+msgstr "Send a test to your alert addresses"
+
 msgid "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 msgstr "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 
@@ -14008,6 +14028,9 @@ msgstr "Send the version of both the terms of use and the privacy policy."
 
 msgid "Sender Name"
 msgstr "Sender Name"
+
+msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
+msgstr "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 
 msgid "Sends the gift card's delivery email to its recipient again."
 msgstr "Sends the gift card's delivery email to its recipient again."
@@ -15899,6 +15922,10 @@ msgid "The draft revision the current release carries, empty when unknown (after
 msgstr "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 
 #, python-format
+msgid "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. The platform has been told and unblocks the address at the provider; check that the mailbox exists and accepts mail, or change the address in the store profile."
+msgstr "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. The platform has been told and unblocks the address at the provider; check that the mailbox exists and accepts mail, or change the address in the store profile."
+
+#, python-format
 msgid "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
 msgstr "The email provider refuses to deliver to %(address)s, so your store has stopped sending to it. New order alerts and the other alerts for your team that go to this address are not sent."
 
@@ -16126,6 +16153,10 @@ msgstr "The lowest products subtotal, after discounts, from which a carrier that
 
 msgid "The loyalty tier ladder and the pages that show it. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
 msgstr "The loyalty tier ladder and the pages that show it. Backend Loyalty ViewSets are not ``@cache_methods``-decorated so this purge only hits the Nuxt SSR cache."
+
+#, python-format
+msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
+msgstr "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 
 msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
 msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
@@ -16619,8 +16650,19 @@ msgstr "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted
 msgid "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
 msgstr "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
 
+msgid "The test a member of the store's team sends, from the store profile, to an address the store's alerts go to."
+msgstr "The test a member of the store's team sends, from the store profile, to an address the store's alerts go to."
+
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "The test email could not be sent. The email log has the reason."
+
+#, python-format
+msgid "The test to %(address)s could not be sent. The email log has the reason; try again later."
+msgstr "The test to %(address)s could not be sent. The email log has the reason; try again later."
+
+#, python-format
+msgid "The test to %(address)s was not sent: the platform's email service refused its own sending setup, which says nothing about the address. Contact support."
+msgstr "The test to %(address)s was not sent: the platform's email service refused its own sending setup, which says nothing about the address. Contact support."
 
 msgid "The text is not valid. Check the braces { }, the | separators and the @ references."
 msgstr "The text is not valid. Check the braces { }, the | separators and the @ references."
@@ -16894,6 +16936,10 @@ msgstr "This image is used by a published page."
 
 msgid "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
 msgstr "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
+
+#, python-format
+msgid "This is a test of an address your store's alerts go to (%(settings)s). A member of your team sent it from the store profile, through the same path as your alerts."
+msgstr "This is a test of an address your store's alerts go to (%(settings)s). A member of your team sent it from the store profile, through the same path as your alerts."
 
 msgid "This is above the limit a staff member can put on gift cards in one step. The store's owner can do it."
 msgstr "This is above the limit a staff member can put on gift cards in one step. The store's owner can do it."
@@ -19432,8 +19478,15 @@ msgstr "Your store has been suspended: its term ended on %(date)s and no renewal
 msgid "Your store's alerts"
 msgstr "Your store's alerts"
 
+#, python-format
+msgid "Your store's alerts are not reaching %(address)s"
+msgstr "Your store's alerts are not reaching %(address)s"
+
 msgid "Your store's alerts are not reaching an address"
 msgstr "Your store's alerts are not reaching an address"
+
+msgid "Your store's alerts reach this address"
+msgstr "Your store's alerts reach this address"
 
 msgid "Your store's emails are not being sent"
 msgstr "Your store's emails are not being sent"
@@ -19576,6 +19629,10 @@ msgstr "[{site}] Your gift card purchase"
 #, python-brace-format
 msgid "[{site}] Your store's alerts are not reaching {address}"
 msgstr "[{site}] Your store's alerts are not reaching {address}"
+
+#, python-brace-format
+msgid "[{site}] Your store's alerts reach {address}"
+msgstr "[{site}] Your store's alerts reach {address}"
 
 #, python-brace-format
 msgid "[{site}] {carrier}: shipment creation failed for order {order_id}"
@@ -19971,10 +20028,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgstr "%(address)s was lifted, but the test email could not be sent. The email log has the reason."
 
 #, python-format
-#~ msgid "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
-#~ msgstr "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
-
-#, python-format
 #~ msgid "%(count)s receipt was issued under AADE's loss-of-connection procedure and is not registered yet. Its parcel ships as usual; it is sent again automatically once myDATA answers."
 #~ msgid_plural "%(count)s receipts were issued under AADE's loss-of-connection procedure and are not registered yet. Their parcels ship as usual; they are sent again automatically once myDATA answers."
 #~ msgstr[0] "%(count)s receipt was issued under AADE's loss-of-connection procedure and is not registered yet. Its parcel ships as usual; it is sent again automatically once myDATA answers."
@@ -20010,10 +20063,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "A release was published by a staff member."
 #~ msgstr "A release was published by a staff member."
-
-#, python-format
-#~ msgid "A test email was sent to %(address)s. If it does not arrive, check the mailbox's spam folder and the email log."
-#~ msgstr "A test email was sent to %(address)s. If it does not arrive, check the mailbox's spam folder and the email log."
 
 #~ msgid "A validation error occurred while restocking the item. Please check your input and try again."
 #~ msgstr "A validation error occurred while restocking the item. Please check your input and try again."
@@ -20079,9 +20128,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Agent-delegated payments are not enabled for this store."
 #~ msgstr "Agent-delegated payments are not enabled for this store."
-
-#~ msgid "Alert address check"
-#~ msgstr "Alert address check"
 
 #~ msgid "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
 #~ msgstr "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
@@ -20399,9 +20445,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "If the problem persists, please contact our customer service."
 #~ msgstr "If the problem persists, please contact our customer service."
-
-#~ msgid "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
-#~ msgstr "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
 
 #~ msgid "If you have any questions about your order, please contact our customer service."
 #~ msgstr "If you have any questions, please contact our customer service."
@@ -20846,15 +20889,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Select an email to preview"
 #~ msgstr "Select an email to preview"
 
-#~ msgid "Send a test to the alert addresses"
-#~ msgstr "Send a test to the alert addresses"
-
-#~ msgid "Send a test to your alert addresses"
-#~ msgstr "Send a test to your alert addresses"
-
-#~ msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
-#~ msgstr "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
-
 #~ msgid "Sent when an order's payment fails, with a link to the order."
 #~ msgstr "Sent when an order's payment fails, with a link to the order."
 
@@ -20974,14 +21008,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 
-#, python-format
-#~ msgid "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. The platform has been told and unblocks the address at the provider; check that the mailbox exists and accepts mail, or change the address in the store profile."
-#~ msgstr "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. The platform has been told and unblocks the address at the provider; check that the mailbox exists and accepts mail, or change the address in the store profile."
-
-#, python-format
-#~ msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
-#~ msgstr "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
-
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "The previous payment could not be closed."
 
@@ -20997,19 +21023,8 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."
 #~ msgstr "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."
 
-#~ msgid "The test a member of the store's team sends, from the store profile, to an address the store's alerts go to."
-#~ msgstr "The test a member of the store's team sends, from the store profile, to an address the store's alerts go to."
-
 #~ msgid "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
 #~ msgstr "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
-
-#, python-format
-#~ msgid "The test to %(address)s could not be sent. The email log has the reason; try again later."
-#~ msgstr "The test to %(address)s could not be sent. The email log has the reason; try again later."
-
-#, python-format
-#~ msgid "The test to %(address)s was not sent: the platform's email service refused its own sending setup, which says nothing about the address. Contact support."
-#~ msgstr "The test to %(address)s was not sent: the platform's email service refused its own sending setup, which says nothing about the address. Contact support."
 
 #~ msgid "The wholesale group that priced this order no longer exists, so a new line cannot be priced for it."
 #~ msgstr "The wholesale group that priced this order no longer exists, so a new line cannot be priced for it."
@@ -21038,10 +21053,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "This download link has expired."
 #~ msgstr "This download link has expired."
-
-#, python-format
-#~ msgid "This is a test of an address your store's alerts go to (%(settings)s). A member of your team sent it from the store profile, through the same path as your alerts."
-#~ msgstr "This is a test of an address your store's alerts go to (%(settings)s). A member of your team sent it from the store profile, through the same path as your alerts."
 
 #~ msgid "This order does not have a BoxNow shipment."
 #~ msgstr "This order does not have a BoxNow shipment."
@@ -21181,17 +21192,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Your payment could not be processed"
 #~ msgstr "Your payment could not be processed"
-
-#, python-format
-#~ msgid "Your store's alerts are not reaching %(address)s"
-#~ msgstr "Your store's alerts are not reaching %(address)s"
-
-#~ msgid "Your store's alerts reach this address"
-#~ msgstr "Your store's alerts reach this address"
-
-#, python-brace-format
-#~ msgid "[{site}] Your store's alerts reach {address}"
-#~ msgstr "[{site}] Your store's alerts reach {address}"
 
 #~ msgid "admin/email-templates/"
 #~ msgstr "admin/email-templates/"

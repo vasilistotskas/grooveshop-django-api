@@ -258,15 +258,29 @@ class TestVerification:
         assert [r.levelname for r in failed] == ["ERROR"]
         assert ADDRESS not in caplog.text
 
-    def test_a_removal_queues_nothing_in_this_release(self, tenant):
-        """``apply_suppression_removal`` is registered and nothing queues it
-        yet: a worker of the release before would drop its name while the
-        two roll side by side (``emails.events``)."""
+    def test_a_removal_is_queued_as_the_hash_and_the_time(self, tenant):
+        """A task's arguments reach its failure log and stored row, so the
+        receiver queues the address's hash, never the address."""
         payload = {
             "type": "suppression.removed",
             "created_at": "2026-11-17T19:32:00.000Z",
             "data": {"id": "s_1", "email": ADDRESS, "origin": "bounce"},
         }
+
+        with (
+            mock.patch.object(process_provider_event, "delay") as routed,
+            mock.patch.object(apply_suppression_removal, "delay") as removal,
+        ):
+            response = _post(payload)
+
+        assert response.status_code == 200
+        routed.assert_not_called()
+        removal.assert_called_once_with(
+            optout.address_hash(ADDRESS), "2026-11-17T19:32:00+00:00"
+        )
+
+    def test_a_removal_without_an_address_queues_nothing(self, tenant):
+        payload = {"type": "suppression.removed", "created_at": "2026-11-17"}
 
         with (
             mock.patch.object(process_provider_event, "delay") as routed,
@@ -648,23 +662,28 @@ class TestSuppression:
         assert opt_out.source == EmailOptOut.Source.COMPLAINT
         assert opt_out.address_hash == optout.address_hash(ADDRESS)
 
-    def test_a_bounce_widens_a_complaint_but_a_complaint_never_narrows(self):
-        """One row per address while ``address_hash`` is unique
-        (``0009_suppression_holds``): a bounce after a complaint widens it
-        to every email, and a complaint after a bounce leaves it."""
+    def test_a_bounce_and_a_complaint_are_two_holds(self):
+        """Each is lifted on its own (``suppression``), so a complaint
+        after a bounce never narrows it, and a bounce after a complaint
+        blocks every email."""
         log = _log()
         events.process("m1", _event(log, "email.complained", "s"), team=TEAM)
         events.process("m2", self._bounce(log), team=TEAM)
         events.process("m3", _event(log, "email.complained", "s"), team=TEAM)
 
-        assert list(
+        assert sorted(
             EmailSuppression.objects.values_list("scope", "reason", "team")
         ) == [
             (
                 EmailSuppression.Scope.ALL,
                 EmailSuppression.Reason.HARD_BOUNCE,
                 TEAM,
-            )
+            ),
+            (
+                EmailSuppression.Scope.MARKETING,
+                EmailSuppression.Reason.COMPLAINT,
+                TEAM,
+            ),
         ]
 
     def test_a_provider_suppression_is_mirrored_for_every_email(self):

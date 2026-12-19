@@ -155,8 +155,7 @@ def tell_platform_inbox_suppressed(address_hash: str) -> str:
     """Email the platform's operators that one of the store's inboxes (by
     its hash) is suppressed for every email (``emails.inboxes``), so they
     take it off the provider's list. Queued once per hold, when it is
-    written (from the next release on: this one only registers it, see
-    ``emails.inboxes``). Returns each operator's outcome.
+    written (``inboxes.report_new_hold``). Returns each operator's outcome.
 
     Runs in the store's schema, where the holds are: they are read again
     (the address may have been removed meanwhile, or the store may have

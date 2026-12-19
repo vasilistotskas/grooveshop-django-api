@@ -281,13 +281,7 @@ class EmailSuppression(TimeStampMixinModel):
         PLATFORM = "platform", _("The platform's")
         OWN = "own", _("The store's own")
 
-    #: Unique for one more release: the release before this one writes an
-    #: address's hold with ``get_or_create(address_hash=...)``, which a
-    #: second row breaks, so the unique goes once no serving release does
-    #: (django#1130, ``docs/migrations.md``).
-    address_hash = models.CharField(
-        _("Address hash"), max_length=64, unique=True
-    )
+    address_hash = models.CharField(_("Address hash"), max_length=64)
     recipient_masked = models.CharField(_("Address"), max_length=120)
     reason = models.CharField(
         _("Reason"), max_length=16, choices=Reason.choices

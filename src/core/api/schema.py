@@ -74,15 +74,6 @@ def generate_schema_multi_lang(
     languages = settings.PARLER_LANGUAGES[settings.SITE_ID]
     bounds = max_lengths or {}
 
-    # Closed, like the full answer below: with no languages the write path
-    # refuses every code, and the read path serves none.
-    if not translated_fields or not languages:
-        return {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": False,
-        }
-
     # The per-language properties are built as their own dict rather than
     # reached through `fields[code]["properties"][name]`. That chain
     # indexes back into a heterogeneous literal — `{"type": str,
@@ -105,8 +96,8 @@ def generate_schema_multi_lang(
         }
         for language in languages
     }
-    # Closed: parler serves only the configured languages, and
-    # ``TranslatedFieldExtended.to_internal_value`` refuses any other code.
+    # Closed: ``TranslatedFieldExtended`` serves only the configured
+    # languages and refuses any other code on write.
     # Left open, the document read as "any other key, any value", which a
     # consumer that types the map (the agent gateway) sees as a widening.
     return {

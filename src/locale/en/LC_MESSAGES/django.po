@@ -164,6 +164,12 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d legal page(s) marked as reviewed."
 
 #, python-format
+msgid "%(count)d parcel marked as dealt with."
+msgid_plural "%(count)d parcels marked as dealt with."
+msgstr[0] "%(count)d parcel marked as dealt with."
+msgstr[1] "%(count)d parcels marked as dealt with."
+
+#, python-format
 msgid "%(count)d parcel(s) canceled successfully."
 msgstr "%(count)d parcel(s) canceled successfully."
 
@@ -919,6 +925,9 @@ msgstr "A newsletter topic to ask about, instead of the store's default."
 
 msgid "A note is required."
 msgstr "A note is required."
+
+msgid "A parcel created after the cancel is still being cancelled at BOX NOW, so it was not released: try again in a few minutes."
+msgstr "A parcel created after the cancel is still being cancelled at BOX NOW, so it was not released: try again in a few minutes."
 
 msgid "A password was set on your account"
 msgstr "A password was set on your account"
@@ -2271,6 +2280,9 @@ msgstr "BOX NOW PAY ON THE GO!"
 
 msgid "BOX NOW carrier"
 msgstr "BOX NOW carrier"
+
+msgid "BOX NOW may still hold a parcel for this order that was created after its cancel or beside another. Check with BOX NOW, then use \"Release the order's delivery lock\" first."
+msgstr "BOX NOW may still hold a parcel for this order that was created after its cancel or beside another. Check with BOX NOW, then use \"Release the order's delivery lock\" first."
 
 msgid "BOX NOW parcel at the locker"
 msgstr "BOX NOW parcel at the locker"
@@ -15996,6 +16008,9 @@ msgstr "The order's UUID. Required when the order belongs to a guest (no account
 
 msgid "The order's delivery is unlocked."
 msgstr "The order's delivery is unlocked."
+
+msgid "The order's delivery stays locked: it still has a live voucher or parcel, or a request in flight."
+msgstr "The order's delivery stays locked: it still has a live voucher or parcel, or a request in flight."
 
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."

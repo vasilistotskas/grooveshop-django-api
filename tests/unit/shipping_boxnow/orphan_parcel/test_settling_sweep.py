@@ -22,7 +22,7 @@ from shipping_boxnow.exceptions import (
 )
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment
-from shipping_boxnow.services.claims import BoxNowMintClaims
+from shipping_boxnow.services.claims import BoxNowMintClaims, Release
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.tracking import BoxNowTracking
 from shipping_boxnow.services.uncertain import BoxNowUncertainCreation
@@ -292,7 +292,7 @@ class TestTheSweepSettlesUncertainCreations:
         released = BoxNowMintClaims.release_delivery_lock(shipment.pk)
         again = BoxNowMintClaims.release_delivery_lock(shipment.pk)
 
-        assert (released, again) == (True, False)
+        assert (released, again) == (Release(True, 0, 0), Release(False, 0, 0))
         assert not ShippingService.has_live_voucher(shipment.order)
 
     def test_a_lookup_that_fails_leaves_it_for_the_next_run(self, http):

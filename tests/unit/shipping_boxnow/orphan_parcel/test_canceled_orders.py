@@ -26,7 +26,7 @@ from shipping_boxnow.exceptions import (
     BoxNowRetryableError,
 )
 from shipping_boxnow.services.cancellation import BoxNowCancellation
-from shipping_boxnow.services.claims import BoxNowMintClaims
+from shipping_boxnow.services.claims import BoxNowMintClaims, Release
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.tasks import (
     create_boxnow_shipment_for_order,
@@ -104,9 +104,13 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
 
         assert ShippingService.has_live_voucher(order)
 
-        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) is True
+        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) == Release(
+            False, 1, 0
+        )
         assert not ShippingService.has_live_voucher(order)
-        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) is False
+        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) == Release(
+            False, 0, 0
+        )
 
     def test_a_second_parcel_keeps_the_delivery_locked_after_the_first_is_canceled(
         self, http
@@ -137,7 +141,9 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
         )
         assert ShippingService.has_live_voucher(order)
 
-        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) is True
+        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) == Release(
+            False, 1, 0
+        )
         assert not ShippingService.has_live_voucher(order)
 
     def _assert_stays_canceled(self, shipment, order):
@@ -224,7 +230,9 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
         # delivery stays locked until staff have cancelled it there.
         assert ShippingService.has_live_voucher(order)
 
-        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) is True
+        assert BoxNowMintClaims.release_delivery_lock(shipment.pk) == Release(
+            False, 2, 0
+        )
 
         shipment.refresh_from_db()
         assert all(

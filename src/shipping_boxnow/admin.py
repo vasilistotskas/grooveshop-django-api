@@ -5,6 +5,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 from unfold.admin import StackedInline, TabularInline
 from unfold.contrib.filters.admin import (
     DropdownFilter,
@@ -20,6 +21,7 @@ from admin.mixins import IsSuperuserOnlyModelAdmin
 from admin.responses import hx_redirect
 from order.models.order import Order
 from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
+from shipping.services import ShippingService
 from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.locks import writing_lockers
@@ -592,6 +594,21 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             messages.error(request, _("Shipment not found."))
             return hx_redirect(change_url)
 
+        # A parcel BoxNow may still hold (created after a cancel, or beside
+        # the saved one) is settled by the explicit release, after staff
+        # have checked: a new parcel is not a statement about those.
+        if BoxNowMintClaims.holds_an_unresolved_parcel(shipment.metadata or {}):
+            messages.error(
+                request,
+                _(
+                    "BOX NOW may still hold a parcel for this order that was "
+                    "created after its cancel or beside another. Check with "
+                    'BOX NOW, then use "Release the order\'s delivery lock" '
+                    "first."
+                ),
+            )
+            return hx_redirect(change_url)
+
         reissue = shipment.parcel_state == BoxNowParcelState.CANCELED
         if shipment.has_parcel and not reissue:
             messages.warning(
@@ -650,7 +667,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         # Pressing this says BOX NOW holds no parcel for the order (the
         # alerts that handed it to staff say to check first), so the
         # delivery lock they left is released.
-        BoxNowMintClaims.release_delivery_lock(shipment.pk)
+        BoxNowMintClaims.clear_staff_check(shipment.pk)
         tenant_celery.dispatch_on_commit(
             boxnow_tasks.create_boxnow_shipment_for_order, [shipment.order_id]
         )
@@ -759,12 +776,41 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         except BoxNowShipment.DoesNotExist:
             messages.error(request, _("Shipment not found."))
             return hx_redirect(change_url)
-        if BoxNowMintClaims.release_delivery_lock(shipment.pk):
-            messages.success(request, _("The order's delivery is unlocked."))
-        else:
-            messages.warning(
-                request, _("This shipment has no check to release.")
+        released = BoxNowMintClaims.release_delivery_lock(shipment.pk)
+        if released.parcels:
+            messages.success(
+                request,
+                ngettext(
+                    "%(count)d parcel marked as dealt with.",
+                    "%(count)d parcels marked as dealt with.",
+                    released.parcels,
+                )
+                % {"count": released.parcels},
             )
+        if released.in_flight:
+            messages.warning(
+                request,
+                _(
+                    "A parcel created after the cancel is still being "
+                    "cancelled at BOX NOW, so it was not released: try again "
+                    "in a few minutes."
+                ),
+            )
+        if not (released.staff_check or released.parcels):
+            if not released.in_flight:
+                messages.warning(
+                    request, _("This shipment has no check to release.")
+                )
+        elif ShippingService.has_live_voucher(shipment.order):
+            messages.warning(
+                request,
+                _(
+                    "The order's delivery stays locked: it still has a live "
+                    "voucher or parcel, or a request in flight."
+                ),
+            )
+        else:
+            messages.success(request, _("The order's delivery is unlocked."))
         return hx_redirect(change_url)
 
 

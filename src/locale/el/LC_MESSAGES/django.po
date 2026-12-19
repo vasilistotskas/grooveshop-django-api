@@ -169,6 +169,12 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d νομικές σελίδες σημάνθηκαν ως ελεγμένες."
 
 #, python-format
+msgid "%(count)d parcel marked as dealt with."
+msgid_plural "%(count)d parcels marked as dealt with."
+msgstr[0] "%(count)d δέμα σημάνθηκε ως διευθετημένο."
+msgstr[1] "%(count)d δέματα σημάνθηκαν ως διευθετημένα."
+
+#, python-format
 msgid "%(count)d parcel(s) canceled successfully."
 msgstr "%(count)d δέμα/τα ακυρώθηκαν επιτυχώς."
 
@@ -924,6 +930,9 @@ msgstr "Ένα θέμα newsletter για το οποίο ρωτάτε, αντί
 
 msgid "A note is required."
 msgstr "Η σημείωση είναι υποχρεωτική."
+
+msgid "A parcel created after the cancel is still being cancelled at BOX NOW, so it was not released: try again in a few minutes."
+msgstr "Ένα δέμα που δημιουργήθηκε μετά την ακύρωση ακυρώνεται ακόμη στο BOX NOW, γι' αυτό δεν αφέθηκε: δοκιμάστε ξανά σε λίγα λεπτά."
 
 msgid "A password was set on your account"
 msgstr "Ορίστηκε κωδικός πρόσβασης στον λογαριασμό σας"
@@ -2276,6 +2285,9 @@ msgstr "BOX NOW PAY ON THE GO!"
 
 msgid "BOX NOW carrier"
 msgstr "Μεταφορέας BOX NOW"
+
+msgid "BOX NOW may still hold a parcel for this order that was created after its cancel or beside another. Check with BOX NOW, then use \"Release the order's delivery lock\" first."
+msgstr "Το BOX NOW μπορεί να κρατά ακόμη ένα δέμα για αυτή την παραγγελία που δημιουργήθηκε μετά την ακύρωσή της ή δίπλα σε άλλο. Ελέγξτε με το BOX NOW και χρησιμοποιήστε πρώτα το «Άρση του κλειδώματος της παράδοσης της παραγγελίας»."
 
 msgid "BOX NOW parcel at the locker"
 msgstr "Δέμα BOX NOW στο locker"
@@ -15999,6 +16011,9 @@ msgstr "Το UUID της παραγγελίας. Απαιτείται όταν �
 
 msgid "The order's delivery is unlocked."
 msgstr "Η παράδοση της παραγγελίας ξεκλειδώθηκε."
+
+msgid "The order's delivery stays locked: it still has a live voucher or parcel, or a request in flight."
+msgstr "Η παράδοση της παραγγελίας παραμένει κλειδωμένη: έχει ακόμη ενεργό voucher ή δέμα ή αίτημα σε εξέλιξη."
 
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "Ο φιλοξενούμενος σύνδεσμος πληρωμής της παραγγελίας (Stripe ή Viva Wallet). Όσο ένας σύνδεσμος της παραγγελίας μπορεί ακόμη να πληρωθεί, επιστρέφεται ξανά, με τη δική του λήξη, και τα successUrl και cancelUrl είναι αυτά με τα οποία άνοιξε· μόνο όταν κανένας δεν μπορεί να πληρωθεί ανοίγει νέος. 409 payment_in_progress: έγινε πληρωμή και επιβεβαιώνεται, οπότε δεν ανοίγει σύνδεσμος· διαβάστε ξανά την παραγγελία μετά το Retry-After. 503 payment_provider_unavailable: ο πάροχος δεν μπορεί να πει αν ένας σύνδεσμος πληρώνεται ακόμη· δοκιμάστε ξανά μετά το Retry-After."

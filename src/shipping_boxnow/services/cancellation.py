@@ -537,17 +537,7 @@ class BoxNowCancellation:
         running, and the lookup after a P410 reads what became of it.
         """
         for entry in metadata.get("minted_after_cancel", []):
-            if (
-                "canceled_at_boxnow" in entry
-                or "cancel_error" in entry
-                or entry.get(BoxNowMintClaims.RESOLVED_KEY)
-            ):
-                continue
-            age = BoxNowMintClaims._seconds_since(entry.get("minted_at"))
-            if (
-                age is not None
-                and age < BoxNowMintClaims._MINT_CLAIM_TTL_SECONDS
-            ):
+            if (age := BoxNowMintClaims.cancel_in_flight(entry)) is not None:
                 return str(entry.get("parcel_id")), age
         return None
 

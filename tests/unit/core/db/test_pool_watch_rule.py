@@ -3,8 +3,8 @@
 while it runs keeps the worker, a worker is ended once, and gunicorn's own
 config loader switches the watch on.
 
-A connection here is any object: the watch only counts how long each one
-has been out of its pool.
+A connection here is a weak-referenceable object: the watch only counts how
+long each one has been out of its pool.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def kill() -> Iterator[mock.MagicMock]:
 def a_worker_with_a_leaked_connection() -> tuple[pool_watch.PoolWatch, object]:
     watch = pool_watch.PoolWatch()
     watch.end_worker_when_stuck()
-    connection = object()
+    connection = mock.Mock()
     watch.handed_out(POOL, connection)
     time.sleep(BOUND * 2)
     return watch, connection
@@ -107,12 +107,11 @@ class ConfigOnly(Application):
 
 def test_gunicorn_switches_the_watch_on_in_each_worker(kill):
     watch = pool_watch.PoolWatch()
-    connection = object()
-    watch.handed_out(POOL, connection)
-    time.sleep(BOUND * 2)
-
+    connection = mock.Mock()
     with mock.patch.object(pool_watch, "watch", watch):
         ConfigOnly().cfg.post_worker_init(mock.Mock())
+        watch.handed_out(POOL, connection)
+        time.sleep(BOUND * 2)
         watch.wait_ran_out(POOL, lambda: FULL, lambda: True)
 
     assert kill.call_args_list == ENDS_WORKER

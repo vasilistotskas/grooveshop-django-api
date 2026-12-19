@@ -48,6 +48,7 @@ import os
 import signal
 import threading
 import time
+import weakref
 from collections import defaultdict
 from collections.abc import Callable
 
@@ -60,8 +61,11 @@ class PoolWatch:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._ends_worker = False
-        # Per pool, each connection that is out and when it was handed out.
-        self._out: defaultdict[object, dict[object, float]] = defaultdict(dict)
+        # A collected connection frees its session, but the pool never
+        # gets its slot back. Keep the timestamp even after the ref dies.
+        self._out: defaultdict[object, dict[weakref.ref[object], float]] = (
+            defaultdict(dict)
+        )
         self._checking = False
         self._ending = False
 
@@ -70,12 +74,16 @@ class PoolWatch:
         self._ends_worker = True
 
     def handed_out(self, pool: object, connection: object) -> None:
+        if not self._ends_worker:
+            return
         with self._lock:
-            self._out[pool][connection] = time.monotonic()
+            self._out[pool][weakref.ref(connection)] = time.monotonic()
 
     def given_back(self, pool: object, connection: object) -> None:
+        if not self._ends_worker:
+            return
         with self._lock:
-            self._out[pool].pop(connection, None)
+            self._out[pool].pop(weakref.ref(connection), None)
 
     def wait_ran_out(
         self,

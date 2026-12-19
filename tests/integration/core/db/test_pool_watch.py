@@ -10,6 +10,7 @@ threads of one worker do.
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import signal
@@ -17,6 +18,7 @@ import subprocess
 import sys
 import threading
 import time
+import weakref
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -140,6 +142,37 @@ def wait_runs_out(backend: DatabaseWrapper) -> OperationalError:
     return raised.value
 
 
+def test_an_unarmed_watch_records_nothing():
+    watch = pool_watch.PoolWatch()
+    pool, connection = object(), mock.Mock()
+    watch.handed_out(pool, connection)
+    assert watch._out == {}
+    watch.given_back(pool, connection)
+    assert watch._out == {}
+
+
+def test_a_collected_connection_still_counts_as_leaked(watch, settings):
+    pool, connection = object(), mock.Mock()
+    reference = weakref.ref(connection)
+    with mock.patch.object(time, "monotonic", return_value=0):
+        watch.handed_out(pool, connection)
+    del connection
+    gc.collect()
+
+    assert reference() is None
+    settings.DB_POOL_LEAK_SECONDS = SHORT_BOUND
+    with mock.patch.object(time, "monotonic", return_value=WAIT_SECONDS):
+        assert watch._leaked(pool, {"pool_available": 0, "pool_max": 1}) is True
+
+
+def test_giving_back_a_live_connection_clears_its_record(watch):
+    pool, connection = object(), mock.Mock()
+    watch.handed_out(pool, connection)
+    assert watch._out[pool] == {weakref.ref(connection): mock.ANY}
+    watch.given_back(pool, connection)
+    assert watch._out[pool] == {}
+
+
 def test_the_settings_use_the_watched_backend():
     assert type(connections[DEFAULT_DB_ALIAS]) is DatabaseWrapper
 
@@ -231,7 +264,7 @@ def test_close_keeps_the_next_holders_record(backend, watch):
             backend.close()
 
         assert waiter.connection is connection
-        assert watch._out[pool] == {connection: mock.ANY}
+        assert watch._out[pool] == {weakref.ref(connection): mock.ANY}
 
 
 @pytest.mark.usefixtures("watch")

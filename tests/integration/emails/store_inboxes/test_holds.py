@@ -346,7 +346,12 @@ class TestOneWriterOfAnAddressAtATime:
         row = suppressed_row()
 
         with lock_held_elsewhere(self._lock()), pytest.raises(LockWaitRanOut):
-            lift.lift(object(), row, record=lambda rows: None)
+            lift.lift(
+                object(),
+                row,
+                version=lift.holds_version(row.address_hash),
+                record=lambda rows: None,
+            )
 
         delete.assert_not_called()
         assert EmailSuppression.objects.filter(pk=row.pk).exists()

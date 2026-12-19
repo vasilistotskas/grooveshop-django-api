@@ -45,6 +45,7 @@ from unfold.contrib.filters.admin import (
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
+from unfold.forms import BaseDialogForm
 from unfold.widgets import (
     UnfoldAdminSelectWidget,
     UnfoldAdminTextInputWidget,
@@ -723,6 +724,24 @@ class EmailLogAdmin(HashedAddressSearch, BaseModelAdmin):
         return False
 
 
+class LiftDialogForm(BaseDialogForm):
+    """The "Lift and test" dialog. It carries the address's holds as the
+    dialog showed them (``lift.holds_version``), so the lift refuses when
+    they changed before the staff member confirmed."""
+
+    version = forms.CharField(widget=forms.HiddenInput)
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        row = EmailSuppression.objects.filter(
+            pk=parse_id(str(self.object_id))
+        ).first()
+        if row is not None:
+            self.fields["version"].initial = lift.holds_version(
+                row.address_hash
+            )
+
+
 @admin.register(EmailSuppression)
 class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
     """The addresses the store (or the platform) will not write to again.
@@ -815,6 +834,7 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
                 "returns. The test counts towards your test emails for the "
                 "hour."
             ),
+            form_class=LiftDialogForm,
         ),
     )
     def lift_and_test(
@@ -830,6 +850,7 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
             inbox = lift.lift(
                 request.user,
                 row,
+                version=form.cleaned_data["version"],
                 record=lambda rows: self.log_deletions(request, rows),
             )
         except lift.NotAnInbox:

@@ -10,8 +10,10 @@ Steps 2 to 5 hold the address's lock (``suppression.lock``), which every
 event that suppresses or removes it takes too, so none of them changes the
 row between the check and the delete:
 
-2. the row must still hold what the staff member was shown (its time,
-   :class:`HoldChanged` otherwise);
+2. the address's holds in this store must still be the ones the staff
+   member was shown: the dialog carries their :func:`holds_version`, taken
+   when it opened, and any change since (a newer event renewed a hold or
+   wrote one, a removal lifted one) raises :class:`HoldChanged`;
 3. a store whose mail the platform's Resend team carries shares that team's
    one suppression list with ``public`` and every other store, and a
    removal there clears the platform team's rows in all of them
@@ -40,6 +42,7 @@ row between the check and the delete:
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from typing import Any
 
@@ -62,8 +65,8 @@ class NotAnInbox(Exception):
 
 
 class HoldChanged(Exception):
-    """The row changed (a newer event suppressed the address again) or went
-    since the staff member opened it: nothing was lifted."""
+    """The address's holds changed (a newer event suppressed it again) or
+    went since the staff member opened the dialog: nothing was lifted."""
 
 
 class HeldElsewhere(Exception):
@@ -87,14 +90,32 @@ def held_elsewhere(address_hash: str) -> bool:
     return False
 
 
+def holds_version(address_hash: str) -> str:
+    """A fingerprint of every hold of *address_hash* in this schema (each
+    one's id, team, scope and time): it changes when any hold is written,
+    renewed or lifted."""
+    holds = (
+        EmailSuppression.objects.filter(address_hash=address_hash)
+        .order_by("pk")
+        .values_list("pk", "team", "scope", "held_since")
+    )
+    shown = "|".join(
+        f"{pk}:{team}:{scope}:{held.isoformat() if held else ''}"
+        for pk, team, scope, held in holds
+    )
+    return hashlib.sha256(shown.encode()).hexdigest()
+
+
 def lift(
     user: Any,
     row: EmailSuppression,
     *,
+    version: str,
     record: Callable[[QuerySet[EmailSuppression]], object],
 ) -> inboxes.SuppressedInbox:
-    """Steps 1 to 5: lift the address *row* holds, as the staff member was
-    shown it, at the provider, then here: every hold of it in this store
+    """Steps 1 to 5: lift the address *row* holds, its holds as the staff
+    member was shown them (*version*, :func:`holds_version` when the dialog
+    opened), at the provider, then here: every hold of it in this store
     goes, whichever team wrote it, since the store's mail now goes through
     one team only, whose list the address left. *record* is given the rows
     just before they are deleted (the admin's log of who removed them).
@@ -110,9 +131,7 @@ def lift(
         raise NotAnInbox
     over_resend = setup.resend_is_selected()
     with suppression.lock(row.address_hash):
-        if not EmailSuppression.objects.filter(
-            pk=row.pk, held_since=row.held_since
-        ).exists():
+        if holds_version(row.address_hash) != version:
             raise HoldChanged
         rows = EmailSuppression.objects.filter(address_hash=row.address_hash)
         if (

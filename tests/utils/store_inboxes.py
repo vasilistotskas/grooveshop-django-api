@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import requests
 from django.core import mail
@@ -98,8 +99,23 @@ def send_staff_alert():
     return send_email(STAFF_ALERT, sample)
 
 
-def lift_via_admin(client, row):
+def lift_dialog(client, row) -> dict[str, str]:
+    """Open "Lift and test" on *row* as staff do, and return what its
+    dialog posts: the submit marker and the holds' version it shows."""
+    html = client.get(_lift_url(row)).content.decode()
+    shown = re.search(r'name="version" value="([0-9a-f]+)"', html)
+    assert shown is not None, html
+    return {**DIALOG, "version": shown.group(1)}
+
+
+def lift_via_admin(client, row, dialog: dict[str, str] | None = None):
+    """Confirm "Lift and test" on *row*: the *dialog* staff opened, or one
+    opened now."""
     return client.post(
-        reverse("admin:emails_emailsuppression_lift_and_test", args=[row.pk]),
-        DIALOG,
+        _lift_url(row),
+        dialog if dialog is not None else lift_dialog(client, row),
     )
+
+
+def _lift_url(row) -> str:
+    return reverse("admin:emails_emailsuppression_lift_and_test", args=[row.pk])

@@ -27,11 +27,14 @@ from tenant.enum import TenantMembershipRole
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.integration.texts.conftest import staff_client
 from tests.utils.store_inboxes import (
+    DIALOG,
     INBOX_MASKED,
     PLATFORM_KEY,
     SHOPPER,
     STAFF_ALERT,
     TEAM,
+    alert_log,
+    lift_dialog,
     lift_via_admin,
     notices,
     resend_answer,
@@ -39,6 +42,11 @@ from tests.utils.store_inboxes import (
 )
 
 pytestmark = pytest.mark.django_db
+
+CHANGED = (
+    "This address changed while you were lifting it, so nothing was lifted. "
+    "Reload the page and try again."
+)
 
 
 class TestTheAdminShowsIt:
@@ -390,25 +398,56 @@ class TestLiftAndTest:
         )
         assert not EmailSuppression.objects.exists()
 
-    def test_a_hold_that_changed_since_it_was_shown_is_not_lifted(
-        self, tenant, owner, resend
+    @pytest.mark.parametrize("change", ["renewed", "another-hold", "lifted"])
+    def test_a_hold_that_changed_since_the_dialog_opened_is_not_lifted(
+        self, tenant, owner, resend, change
     ):
-        """The address bounced again after the staff member opened the
-        row: nothing is lifted and the provider is not asked."""
+        """The address bounced again, or another team's event or a removal
+        changed its holds, after the staff member opened the dialog: the
+        confirmation is about holds that are gone, so nothing is lifted and
+        the provider is not asked."""
         delete, post = resend
-        _client, user = staff_client(tenant, TenantMembershipRole.OWNER)
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
         shown = suppressed_row()
-        EmailSuppression.objects.filter(pk=shown.pk).update(
-            held_since=shown.held_since + timedelta(seconds=1)
+        dialog = lift_dialog(client, shown)
+        match change:
+            case "renewed":
+                suppression.suppress(
+                    alert_log(),
+                    reason=suppression.Reason.HARD_BOUNCE,
+                    scope=suppression.Scope.ALL,
+                    team=TEAM,
+                    occurred_at=shown.held_since + timedelta(seconds=1),
+                )
+            case "another-hold":
+                suppressed_row(team=EmailSuppression.Team.OWN)
+            case "lifted":
+                other = suppressed_row(scope=EmailSuppression.Scope.MARKETING)
+                dialog = lift_dialog(client, shown)
+                other.delete()
+
+        response = lift_via_admin(client, shown, dialog)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_change", args=[shown.pk]
         )
-
-        with pytest.raises(lift.HoldChanged):
-            lift.lift(user, shown, record=lambda rows: None)
-
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            CHANGED
+        ]
         delete.assert_not_called()
         post.assert_not_called()
         assert EmailSuppression.objects.filter(pk=shown.pk).exists()
         assert not EmailSuppressionRemoval.objects.exists()
+
+    def test_the_dialog_shows_the_holds_it_confirms(
+        self, tenant, owner, resend
+    ):
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        assert lift_dialog(client, row)["version"] == lift.holds_version(
+            row.address_hash
+        )
 
     @pytest.mark.parametrize(
         "error",
@@ -427,12 +466,8 @@ class TestLiftAndTest:
         assert response.headers["HX-Redirect"] == reverse(
             "admin:emails_emailsuppression_change", args=[row.pk]
         )
-        changed = (
-            "This address changed while you were lifting it, so nothing "
-            "was lifted. Reload the page and try again."
-        )
         assert [str(m) for m in get_messages(response.wsgi_request)] == [
-            changed
+            CHANGED
         ]
 
     def test_an_address_another_schema_suppresses_is_refused(
@@ -522,7 +557,10 @@ class TestLiftAndTest:
         client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
         row = suppressed_row(SHOPPER)
 
-        response = lift_via_admin(client, row)
+        # The holds' current version: the confirmation itself is refused.
+        dialog = {**DIALOG, "version": lift.holds_version(row.address_hash)}
+
+        response = lift_via_admin(client, row, dialog)
 
         assert response.status_code == 403
         delete.assert_not_called()
@@ -533,7 +571,10 @@ class TestLiftAndTest:
         client, _ = staff_client(tenant, TenantMembershipRole.STAFF)
         row = suppressed_row()
 
-        response = lift_via_admin(client, row)
+        # The holds' current version: the confirmation itself is refused.
+        dialog = {**DIALOG, "version": lift.holds_version(row.address_hash)}
+
+        response = lift_via_admin(client, row, dialog)
 
         assert response.status_code == 403
         delete.assert_not_called()

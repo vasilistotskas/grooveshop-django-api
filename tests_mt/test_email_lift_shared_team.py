@@ -96,7 +96,12 @@ def _held(schema: str) -> bool:
 
 def _lift(store: Tenant, row: EmailSuppression) -> None:
     with tenant_context(Tenant.objects.get(pk=store.pk)):
-        lift.lift(STAFF, row, record=lambda rows: None)
+        lift.lift(
+            STAFF,
+            row,
+            version=lift.holds_version(row.address_hash),
+            record=lambda rows: None,
+        )
 
 
 @pytest.mark.django_db

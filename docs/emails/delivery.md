@@ -327,10 +327,13 @@ platform's `public` rows have no store to tell.
   only once the one before held: the row must be an inbox's (its address is
   the one the store's settings name: a row holds only a hash, so no other
   address can be sent to Resend). The next steps hold the address's lock
-  (`suppression.lock`): the row must still hold what the staff member was
-  shown, its team and `held_since` (a newer event changed it, or it is gone:
-  `lift.HoldChanged`, and a lock wait that runs out, refuse with "changed,
-  reload", and nothing is spent); on the platform's Resend team (a store
+  (`suppression.lock`): the address's holds in the store must still be the
+  ones the staff member confirmed. The dialog (`LiftDialogForm`) carries
+  their fingerprint (`lift.holds_version`: each hold's id, team, scope and
+  `held_since`), taken when it opened, and the lift compares it under the
+  lock (a hold renewed, written or lifted since: `lift.HoldChanged`, and a
+  lock wait that runs out, refuse with "changed, reload", and nothing is
+  spent); on the platform's Resend team (a store
   without its own sender), no other schema (`public` or any store,
   `suppression.every_schema`) may hold a platform-team row of the address, of
   any scope, since the removal's `suppression.removed` lifts those too
@@ -434,8 +437,8 @@ tables (`src/devtools/anonymise/rules.py`).
   skipped, each owner told on their own, the stamp only after a sent notice),
   the dashboard and store-profile alerts, Lift and test with Resend
   mocked at `requests` (the exact request, every answer that keeps the row,
-  the store's own key, SMTP, a shopper's row, STAFF, the allowance, a hold
-  that changed, the removal time kept, a test refused for good putting the
+  the store's own key, SMTP, a shopper's row, STAFF, the allowance, holds
+  that changed between the dialog and its confirmation, the removal time kept, a test refused for good putting the
   row back and one that may pass leaving it lifted), `suppression.removed`
   (only the endpoint team's older holds, a late older event writing nothing,
   a newer hold surviving a delayed removal, each team's hold of each scope

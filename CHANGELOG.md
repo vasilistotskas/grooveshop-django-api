@@ -3,6 +3,539 @@
 
 
 
+## v3.309.0 (2026-12-19)
+
+### Bug fixes
+
+* fix(legal): the order confirmation carries the contract terms, and legal pages disclose each store's own setup (#1136) ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(order): the confirmation carries the withdrawal terms, the model form, the terms and the seller
+
+Art. 8(7) of Directive 2011/83/EU wants the contract confirmed on a
+durable medium with the art. 6(1) information; a link is not one (CJEU
+C-49/11). Both confirmation emails (order.received and
+order.payment_confirmed) now state the right of withdrawal in the
+Directive's model wording for the period the order recorded, the
+withdrawal function's link, who pays the return (RETURN_FEES) and the
+seller from the legal identity, and attach two PDFs rendered with
+WeasyPrint with no network access: the Annex I(B) model withdrawal
+form in the email's language, addressed to the seller, and the terms of
+use version the order recorded.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(page_config): the seeded legal texts state the law and the store's own setup
+
+The terms of use, privacy policy and cookie policy are rewritten in
+Greek and English (src/page_config/legal_texts.py). The terms no longer
+bind by browsing or change without notice and name the consumer's
+withdrawal right and the courts; the privacy policy names the
+controller, the purposes with their legal bases, the retention, the
+transfers and the HDPA; the cookie policy asks consent per category and
+no longer calls continued browsing consent.
+
+What depends on the store's setup is a generated block, filled in when
+a page is read and when an order records it
+(src/page_config/legal_disclosures.py): the seller, the data protection
+officer, the cookie table of the analytics and advertising services
+switched on, and the recipients of the data (payment providers,
+carriers, advertising, the AI assistant, myDATA, the platform's own
+processors). A change to any of them purges the content pages.
+
+Migration 0042 rewrites each page the merchant left as the platform
+wrote it and stamps its revision; an edited page keeps its text and is
+offered the rewrite in its update review. The CHECKOUT_CONSENT_SLUGS
+docstring says what the order records: the terms accepted by ordering,
+and the privacy policy as the information given at collection.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(page_config): a legal page is current at its own document's newest update
+
+Revisions are numbered across the documents, but the seed, the review
+action and the demo stamped the newest revision of all on every legal
+page, while the rollout migrations stamp each page with its own
+document's revision. A freshly provisioned store, whose pages the
+migrations bring forward, so had its privacy policy at 3 where the seed
+would have written 4. current_legal_revision(slug) replaces
+LEGAL_TEXT_REVISION, and every writer stamps it.
+
+The multi-tenant test now checks every legal document of a fresh store:
+its sections are the current text's and its revision its own.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(order): a document that fails to render never holds the confirmation back
+
+The model withdrawal form and the terms PDFs were rendered before the
+send, so a renderer failure on either left the customer without the
+confirmation, and its withdrawal terms, at all. Each PDF is now rendered
+on its own; one that fails is logged and left out, and the mail goes
+with the rest. The body names only the documents the message carries:
+RenderEnv gains the attachments, and the instruction to use "the
+attached" form appears only with the form attached.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(order): the confirmation carries the terms the order was last placed under
+
+An order resumed at checkout records the terms again when their text
+changed or the shopper came back in another language, and the
+confirmation took whichever acceptance the database returned first. It
+now takes the latest, by the time of acceptance and then the row.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(page_config): the privacy policy names a payment provider once
+
+A pay way's model ordering reached the DISTINCT of the providers in use,
+so two pay ways of one provider at different positions listed it twice.
+The query drops the ordering first.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(core): a stale surface is queued in the store that changed it
+
+The after-commit flush wrote the pending set and the scheduled flag under
+whatever schema the connection was on when the callback ran, while the
+task it queued claims them in the store: a transaction that left the
+store's schema before its commit lost the purge. The pending surfaces
+were also one set per thread, so the first store's callback drained a
+second store's surfaces into its own purge. The set is now kept per
+schema, and the flush writes inside the schema it was registered for.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(page_config): the platform's own settings purge no store's legal pages
+
+Setting is both shared and per store, and a row in the public schema is
+the platform's: a migrate seeding a new setting's default writes there.
+The disclosure receiver purged the content pages for it, and a purge
+from public reaches every store. It now skips the public schema, as the
+generic invalidation receivers do.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(page_config): a provider code the disclosures do not know never breaks the privacy policy
+
+recipients() indexed the provider maps with the raw database value: a pay
+way saved as "Stripe" (the payment registry lowercases it) or a carrier
+whose editable code has no disclosure entry raised KeyError, and with it the
+privacy policy page and the checkout that records it. A pay way's code is
+now read through the payment registry, and a provider the platform has no
+entry for is listed under its own code, its transfer outside the EU left to
+the store. ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(order): a link in the attached terms leads to the store
+
+The terms PDF printed a link as it was typed, and a path such as
+/pages/returns has no address to resolve against in a PDF. The body is
+now resolved on the store's own address before it is rendered, as the
+emails do for the payment instructions; the recorded terms keep the text
+as it was accepted, and the renderer still fetches nothing. ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(page_config): the privacy policy names the AI provider while the shopping chat answers
+
+The chat at /chat answers whenever agent commerce is on (plan flag and
+the merchant's switch); the chat widget's switch only hides the widget.
+The AI recipient now follows agent commerce through one helper,
+tenant.features.agent_commerce_on, which the tenant config serializer
+uses too, and the disclosure pages are purged when either tier changes. ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(page_config): a generated block's marker is found wherever its id stands
+
+The marker matched only a <div> whose first attribute was the id, so a
+marker an editor gave a class before the id was left unexpanded. The id
+may now stand anywhere among the attributes; a data-id is not taken for
+it. ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(order): the confirmation attaches the terms the order was last placed under
+
+A resumed checkout reuses an acceptance row when the same text comes
+back, so English, Greek, then English again left the Greek row as the
+latest by time and the confirmation attached the Greek terms. The order
+now points at the terms of each placement (Order.terms_version, set by
+OrderLegalAcceptanceService.record at creation and at every resume), and
+the confirmation reads that; the acceptance rows stay as recorded. ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(page_config): a marker is replaced whole when its note holds a div
+
+The marker regex stopped at the first </div>, so a note holding a nested
+<div> (which the sanitizer keeps) left its rest on the public page and
+in the recorded text. Markers are now found with an HTML parser that
+follows the nesting to the </div> closing the marker, wherever the id
+stands among its attributes. ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(order): an order placed before the terms pointer keeps its terms in the confirmation
+
+Orders placed before Order.terms_version existed, during PreSync or by a
+pod of the release still serving during the rollout, hold acceptance rows
+but no pointer, and an online one may be paid and confirmed after the
+deploy. Its confirmation now reads the terms from those rows: the latest
+in the order's language (the language of its last placement), then by
+time and id.
+
+This read is transition code the deploy forces: the pointer cannot be
+filled while a release that leaves it empty still serves. The next
+release fills it from the same rows in a migration and removes the read
+(placed_under_terms returns to order.terms_version). ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* fix(google_ads_dm): send purchases keylessly through Workload Identity Federation (#1135) ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* fix(google_ads_dm): send purchases keylessly through Workload Identity Federation
+
+The platform's Google Cloud service account no longer has a key.
+GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON is replaced by
+GOOGLE_DATA_MANAGER_CREDENTIALS_FILE, the path of a non-secret
+external_account credential configuration: google-auth's identity-pool
+credentials exchange the pod's projected Kubernetes token at STS and
+impersonate the service account for a Data Manager token.
+
+- The configuration is read once per process and refused (FAILED, no
+  retry) when it is missing, not JSON, not a file-sourced
+  external_account configuration, or names no service account to
+  impersonate.
+- The tenant admin's read-only email is the account the configuration's
+  service_account_impersonation_url names
+  (google_ads_dm.client.service_account_email).
+- A token call answered 408/429/500/503/504 is retried; an exchange or
+  impersonation refused for good, or a pod without its projected token,
+  fails without a retry (the exchange raises OAuthError, which the
+  service-account path never did).
+docs/google-ads-data-manager.md: the keyless set-up.
+
+The feature stays off until the infrastructure sets the path. ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* fix(google_ads_dm): check the credential configuration as an allow-list
+
+google-auth checks no type or value of an external_account
+configuration: an impersonation option that is not an object, a
+universe_domain that is not text or an empty token path raised
+AttributeError/TypeError in the send and the tenant admin, and an empty
+audience or token URL, or an impersonation URL naming "12345", was
+accepted, cached and shown.
+
+The configuration must now hold exactly the seven keys
+create-cred-config writes, Google's fixed values (universe, type, JWT
+subject token type, the STS endpoint), a provider's full name as the
+audience, an absolute plain-text token path and the generateAccessToken
+URL of a user-managed service account. The "names no service account"
+branch is gone: the allow-list makes it unreachable. ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* fix(google_ads_dm): fail a send whose projected token or token answer cannot be used
+
+A projected token that cannot be read (permissions, not UTF-8, a
+directory) and an STS or IAM answer of the wrong shape raised OSError,
+ValueError, TypeError or AttributeError out of google-auth's refresh,
+past send(), and the generic Celery failure handler wrote their text to
+the event log. The platform's identity-pool credentials now turn any
+such error into a permanent GoogleAdsDmRequestError that names only the
+error's type; google-auth's own token errors keep their mapping. ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* fix(settings): hold google-auth's loggers at WARNING in every environment
+
+google-auth writes each token call and each authorised request at DEBUG
+with its headers and body in the record's httpRequest extra: the
+projected token in the exchange's form body, the federated token and
+the access token in Authorization headers. With the root at DEBUG
+(LOGGING_LEVEL, a test's caplog) those records were created. LOGGING
+now holds the google logger, with urllib3, at WARNING in every branch.
+The no-token-in-logs test runs google-auth's real exchange and reads
+each record's extras. ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* fix(google_ads_dm): refuse a token answer without a text token and keep none
+
+google-auth stores whatever a token answer's access_token or accessToken
+holds and turns it into a header only after the refresh: null, a number
+or an object raised InvalidValue quoting the value past send(), and the
+token stayed on the cached credentials; an empty string was sent as an
+empty bearer. The refresh now ends with a non-empty text token or fails
+permanently with a fixed message, and any failed refresh leaves no
+token, so the next send refreshes. ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* fix(google_ads_dm): retry a token call answered with any 5xx
+
+A 502 from STS or IAM is a failure on Google's side, not a refusal of the
+platform's identity, yet google-auth's DEFAULT_RETRYABLE_STATUS_CODES
+leaves it out, so the send failed for good. A token call answered 408,
+429 or any 5xx is now retried; any other 4xx stays a permanent refusal. ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* fix(order): lock the delivery address once the order has a courier voucher (#1133) ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(order): lock the delivery address once the order has a courier voucher
+
+A placed order's edits now answer to one module, order.edit_rules, which
+the API serializer and the admin change form (through Order.clean) both
+call. The country and region never change; every other delivery-address
+field is locked for everyone while the order has a live courier voucher
+(ACS or BOX NOW, any status), with order_field_locked and a message to
+cancel the voucher first. A canceled voucher releases the lock. The admin
+form also answers to the priced-address lock and to checkout's
+invoice/receipt identity rule, now one function.
+
+Closes #1105 ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(order): lock delivery on any carrier's voucher, in flight too, under the order row lock
+
+- Order.clean() adds its required-field errors to the edit-rule errors
+  instead of replacing them, so a cleared locked field keeps order_field_locked.
+- ShippingService.has_live_voucher asks every registered carrier's shipment
+  of the order, not only the current provider's; the carrier and the
+  delivery method are locked with the address while a voucher is live.
+- A voucher request in flight (ACS mint claim or unknown outcome, BOX NOW
+  mint claim or uncertain creation) locks like a live voucher.
+- OrderAdmin.changeform_view holds the order row lock the carrier mint
+  paths and the API PUT/PATCH take, from before the object is read to the
+  commit.
+- test_edit_rules: orders pin document_type and status so no assertion
+  depends on a random factory pick; new tests per finding.
+docs/order and the what's new entry describe the rule. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping): build the courier request from the order read under the lock
+
+The ACS and BOX NOW mint paths took the order the task read before waiting
+for the order row lock, so an edit that committed meanwhile never reached
+the request or its audit record. They use the order locked with the
+shipment. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping_acs): keep the delivery lock on a canceled shipment with a request outstanding
+
+Canceling an ACS shipment locally leaves its claim or unknown-outcome mark
+in place, and ACS may still mint a voucher for the address it was sent
+with. The shipment holds the lock until staff resolve the request. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(order): answer a locked field's reason when its required value is cleared
+
+A cleared street, city or postcode is refused by its form or serializer
+field before the order is judged, so the refusal carried the blank error
+and not the lock. The admin's change form and the API serializer consult
+order.edit_rules for those fields first. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(order): judge an invoice edit by the rule checkout applies
+
+The admin's invoice rule checked only that the identity fields were filled
+in. It now runs checkout's invoice_details: a valid Greek ΑΦΜ (stored
+without its prefix), the buyer's identity, and a billing address named in
+full or copied from the delivery address, which a pickup-point order must
+name itself. Checkout keeps its feature gate on top; an edit of a placed
+order does not. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping): hold the order row lock in a shipment's admin save and fix its order
+
+A save on a carrier shipment's admin page judges the order's voucher and
+writes the shipment without the order row lock the carrier paths take. It
+now holds it from before the shipment is read to the commit, as the order's
+own change form does, through one admin mixin they share.
+
+A booked shipment could also be reassigned to another order in the admin,
+which left the first order with no shipment for the delivery lock to find.
+The order is read-only once the shipment exists. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping): lock a shipment's destination with the order's delivery address
+
+The shipment's own admin page and its inline on the order's page could change
+an ACS station or a BOX NOW locker under a live voucher without touching the
+order, and ShippingService.delivery_address reads those fields. They are
+refused with the order's reason and code while the order has a live voucher
+or a request for one in flight. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping_boxnow): keep the delivery lock until staff resolve a parcel BoxNow may hold
+
+A sweep that ended an uncertain mint without finding or ruling out a parcel,
+and a parcel minted after a cancel whose remote cancel failed, cleared their
+markers and so unlocked the delivery address. They now stamp a staff check,
+which the lock honours, and which staff release with the Release the delivery
+lock action or by creating the parcel again. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(order): hold an admin invoice edit to checkout's billing country and column lengths
+
+The shared invoice rule now normalises and validates the billing country as
+the checkout field does, and refuses a billing address copied from a
+delivery address that is longer than the billing field it lands in, as a
+field error instead of a database one. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(order): give a cleared pickup-point address the point's own reason
+
+A blank delivery field is refused by its field before validation runs, and
+the replacement answered only the voucher lock. The API's refusal of the
+delivery fields is now one function, so a blank value gets the same
+precedence as a value sent: the pickup point's reason first, with or
+without a voucher. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping_boxnow): keep the delivery locked while a parcel minted after a cancel or beside another is unresolved
+
+A parcel created for a canceled shipment is now locked from the moment it is
+recorded until BoxNow accepts its cancel, rather than only after a cancel
+failed, and a second parcel a race minted stays locked after the saved one
+is canceled. Both are read from the metadata entries themselves
+(holds_an_unresolved_parcel); staff settle them at BoxNow and release the
+lock, which marks the entries resolved. An abandoned operation has the same
+staff path. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping): lock the shipment row with the order's in an admin save and save only the columns a form changed
+
+A shipment page or the shipment inline on the order page saved the whole
+row from what it read, so a staff check, an orphan parcel or a claim a
+carrier path wrote in between was written back stale. The admin now locks
+the order and then its shipments before it reads either, and a shipment
+form saves only the columns it changed. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(order): name the code of the refusal that replaces a cleared field's error ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping): refuse deleting a carrier shipment that locks its order's delivery
+
+The delivery lock is read from the shipment row, so deleting a shipment that
+held a live voucher, a request in flight or a parcel BoxNow may hold left the
+order's address free to change. A pre_delete receiver on both carriers'
+shipments refuses a direct delete and a queryset delete, and the shipment
+admins withdraw the delete permission for such a row, which also stops the
+bulk action. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping): decide a shipment's deletion under the locks the mint paths take
+
+The guard read the shipment without a lock, so a mint claim committing
+between its check and the DELETE was lost. It now takes the order and then
+its shipments, as every carrier path does, before it judges. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping): save a shipment form's money fields with their currency column
+
+A shipment form saves only the columns it changed, and a money field is two:
+the amount and the currency. A change of currency alone, or an amount in
+another currency, saved the amount in the old one. A changed money field now
+names both columns. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping_boxnow): release a BOX NOW delivery lock without resolving what is still running or unseen
+
+The release no longer marks a parcel created after a cancel as dealt with
+while its cancel is still running, so a reissue still waits for it, and
+reports what it resolved and whether the order is still locked. Creating a
+new parcel is refused while a parcel BoxNow may hold is unresolved, and only
+clears the staff check, rather than certifying those parcels. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping_boxnow): refuse a new parcel over an unresolved one under the shipment lock
+
+The create refusal judged the unresolved parcels on a snapshot read before the lock. The reissue reset now judges the locked row for any unresolved entry, and the creation claim refuses too, so a creation already dispatched never mints beside a parcel BOX NOW may still hold. The task reports it as unresolved_parcel to staff and does not retry. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping_boxnow): count a parcel recorded in both lists once when releasing the delivery lock
+
+A failed remote cancel records the same parcel as a minted-after-cancel entry and as an orphan request; the release resolved both and reported two parcels. It now counts parcels by their id. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* fix(shipping_boxnow): say the release only ends the check, not that the delivery becomes editable
+
+The dialog promised an editable address; the order stays locked while a shipment has a live voucher or a parcel is still being cancelled. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+### Chores
+
+* chore: re-run the code scanning that a runner network outage stopped ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+### Documentation
+
+* docs(settings): the email transport comment names where each environment sets it ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* docs(whats-new): the confirmation entry says who pays a return and when the terms travel
+
+It promised both PDFs on every confirmation and a return cost. The terms
+travel only with an order placed at checkout, which records them, and
+the email names who pays the return when the store has said so, not an
+amount. ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* docs(google_ads_dm): a refresh calls generateAccessToken alone while the federated token is valid
+
+The first refresh exchanges the projected token at STS, then calls
+generateAccessToken; later refreshes call generateAccessToken alone
+until the federated token is stale or expired (a refresh after a 401,
+for one). ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* docs(google_ads_dm): name create-cred-config's required --output-file ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* docs(order): document the shipment locks, the BoxNow staff check and the admin lock order
+
+The admin takes the order row lock in its own outer transaction, before
+Django opens its nested one. Also covers the destination lock, the read-only
+order of a booked shipment, a canceled ACS request that stays locked, the BOX
+NOW staff check and its release, the lock winning over a cleared required
+field, and the invoice rule shared with checkout. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* docs(order): document the BoxNow unresolved parcels, the shipment locks and deletion, and the billing rules ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* docs(order): document the release, the creation refusal, the money columns and the deletion locks ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* docs(order): document the creation refusal under the lock and the distinct release count ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+### Features
+
+* feat(settings): serve the withdrawal period an order placed now gets
+
+The storefront has to state the withdrawal period before the order
+(art. 6(1)(h) of Directive 2011/83/EU) and must not keep its own copy
+of max(14, RETURN_WINDOW_DAYS). The rule moves to one function,
+core.withdrawal_period.withdrawal_period_days, which
+Order.snapshot_placement_terms records the period with and
+GET /settings/public serves as withdrawalPeriodDays (additive,
+required, an integer).
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* feat(settings): a store can name its data protection officer
+
+DATA_PROTECTION_OFFICER_CONTACT holds how to reach the officer a store
+has appointed (GDPR art. 37), for its privacy policy to state (art.
+13(1)(b)). Empty states nothing, for a store that has none.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+### Refactoring
+
+* refactor(page_config): the rewritten legal texts ship in the release after the code that reads them
+
+The release that serves the generated blocks must be live before any page
+carries their markers: the PreSync migration runs while the previous
+release still serves, records and caches the pages, and it would have
+shown the markers' placeholder text in place of the store's details. This
+release keeps the code that fills the blocks in; the rewritten texts,
+their rollout migration and the review of a rewrite come in the next one.
+A store provisioned meanwhile gets the current platform text and is
+brought forward by that migration like every other store.
+
+Refs #1131 ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* refactor(shipping_boxnow): split the admin module into a package by responsibility
+
+The shipment admin, its inlines and filter, the locker admin and the parcel event admin move into shipping_boxnow/admin/, registered as before, so the module is under the size limit. No behaviour change. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+### Testing
+
+* test(page_config): an order records the policy and the withdrawal period its shopper was shown
+
+The acceptance test now compares the privacy policy the page serves with
+the version an order records, before and after the store adds a provider,
+and the withdrawal period test places an order beside the public setting
+it must match. ([`eb9ca3f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb9ca3fa1a45f926436bde04643d61c791603e58))
+
+* test(google_ads_dm): a 502 from a token call and a cached session failing at refresh
+
+A 502 from the exchange or the impersonation fails the send without a
+retry (google-auth's retryable set has no 502). A cached session whose
+next refresh is refused, or answered in the wrong shape, fails that send
+and sends the next one once Google answers again. ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* test(google_ads_dm): prove the cached session keeps its federated token
+
+The test refreshed both tokens on every send, so its call list was the
+same with no cache at all. A federated token that stays valid and an
+access token that expires at once make a cached session refresh through
+generateAccessToken alone: no second exchange. ([`f8e2535`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f8e25357aacaa61fe60c95eaa7e32ced4fe69585))
+
+* test(order): pick a different region of the order's country in the priced-field admin test ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
+* test(order): make the two-save lock test save and the serializer guard assert
+
+The two-save test built both forms before it judged the first and never
+saved one. It now opens the second form on the stored order after a refused
+first save, and a second test saves a cleared provider, mints a voucher and
+edits the address. The amount_due test judged its field only if the
+serializer was valid, so any validation failure passed it. ([`2e5c150`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2e5c1507f407b921310769d75233b79e52b423d9))
+
 ## v3.308.0 (2026-12-18)
 
 ### Bug fixes

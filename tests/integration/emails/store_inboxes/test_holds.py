@@ -358,9 +358,10 @@ class TestSuppressionRemoved:
 
 class TestAHoldOfUnknownTeam:
     """A hold written before holds had teams (``""``): the next event of a
-    team about the address whose scope covers it makes it that team's hold,
-    so that team's removal lifts it; before that, a removal by either team
-    lifts it (``TestSuppressionRemoved``)."""
+    team about the address of the same scope makes it that team's hold, so
+    that team's removal lifts it; before that, a removal by either team
+    lifts it (``TestSuppressionRemoved``). An event of another scope writes
+    a hold of its own."""
 
     def _suppress(self, scope, team, occurred_at):
         log = alert_log()
@@ -389,11 +390,10 @@ class TestAHoldOfUnknownTeam:
         [
             (suppression.Scope.ALL, suppression.Scope.ALL),
             (suppression.Scope.MARKETING, suppression.Scope.MARKETING),
-            (suppression.Scope.MARKETING, suppression.Scope.ALL),
         ],
-        ids=["all-by-all", "marketing-by-marketing", "marketing-by-all"],
+        ids=["all-by-all", "marketing-by-marketing"],
     )
-    def test_it_becomes_the_hold_of_a_team_whose_event_covers_it(
+    def test_it_becomes_the_hold_of_a_team_whose_event_is_of_its_scope(
         self, held, event
     ):
         row = unknown_hold(held)
@@ -418,6 +418,20 @@ class TestAHoldOfUnknownTeam:
                 at,
                 log.pk,
             )
+        ]
+
+    def test_an_event_for_every_email_leaves_a_marketing_one(self):
+        """The address's alerts stop now, not when the marketing hold was
+        written: the hold for every email is a row of its own, dated from
+        now."""
+        unknown_hold(suppression.Scope.MARKETING)
+        at = timezone.now()
+
+        self._suppress(suppression.Scope.ALL, TEAM, at)
+
+        assert self._holds() == [
+            ("", suppression.Scope.MARKETING, None),
+            (TEAM, suppression.Scope.ALL, at),
         ]
 
     def test_a_marketing_event_leaves_one_for_every_email(self):

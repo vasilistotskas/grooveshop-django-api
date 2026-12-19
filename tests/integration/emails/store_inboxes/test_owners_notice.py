@@ -11,7 +11,8 @@ from unittest import mock
 import pytest
 from celery.exceptions import Retry
 from django.core import mail
-from django.utils import timezone
+from django.utils import formats, timezone, translation
+from django.utils.translation import gettext
 
 from emails import events, inboxes, optout, suppression
 from emails import tasks as email_tasks
@@ -485,25 +486,29 @@ def test_suppress_widening_to_all_reports_and_a_repeat_does_not(tenant, owner):
     assert len(notices()) == 1
 
 
-@pytest.mark.parametrize(
-    ("held", "told"),
-    [
-        (
-            suppression.Scope.MARKETING,
-            ([[PLATFORM_OPERATOR]], [[OWNER_ACCOUNT]]),
-        ),
-        (suppression.Scope.ALL, ([], [])),
-    ],
-    ids=["marketing-widened", "every-email-renewed"],
-)
-def test_a_hold_of_unknown_team_widened_to_all_reports(
-    tenant, owner, held, told
+def _says_since(message, when, language: str) -> bool:
+    """*message* gives *when* as the date the hold began, as its template
+    renders it in *language*."""
+    with translation.override(language):
+        line = (
+            f"{gettext('Suppressed since')}: "
+            f"{formats.date_format(timezone.localtime(when), 'DATE_FORMAT')}"
+        )
+    return line in message.body
+
+
+def test_a_hold_for_every_email_over_an_unknown_marketing_one_is_new(
+    tenant, owner, settings
 ):
-    """A hold written before holds had teams, for marketing, taken by a hard
-    bounce: the inbox's alerts stop now, so the operators and the owner are
-    told, as for a new hold. One already for every email blocked them
-    before: taking it is no news."""
-    unknown_hold(held)
+    """A hold written before holds had teams, for marketing, then a hard
+    bounce: the inbox's alerts stop now, so the bounce writes a hold of its
+    own, dated now, and the operators and the owner are told of that one.
+    The marketing hold stays, and the team's removal lifts both."""
+    marketing = unknown_hold(suppression.Scope.MARKETING)
+    EmailSuppression.objects.filter(pk=marketing.pk).update(
+        created_at=timezone.now() - timedelta(days=270)
+    )
+    marketing.refresh_from_db()
 
     suppression.suppress(
         alert_log(),
@@ -512,7 +517,58 @@ def test_a_hold_of_unknown_team_widened_to_all_reports(
         **hold_now(),
     )
 
-    assert (
-        [m.to for m in platform_notices()],
-        [m.to for m in notices()],
-    ) == told
+    every_email = EmailSuppression.objects.get(scope=suppression.Scope.ALL)
+    assert list(
+        EmailSuppression.objects.order_by("pk").values_list(
+            "pk", "team", "scope", "held_since", "created_at"
+        )
+    ) == [
+        (
+            marketing.pk,
+            "",
+            suppression.Scope.MARKETING,
+            None,
+            marketing.created_at,
+        ),
+        (
+            every_email.pk,
+            TEAM,
+            suppression.Scope.ALL,
+            every_email.held_since,
+            every_email.created_at,
+        ),
+    ]
+    [operators] = platform_notices()
+    [owners] = notices()
+    assert (operators.to, owners.to) == ([PLATFORM_OPERATOR], [OWNER_ACCOUNT])
+    assert _says_since(
+        operators, every_email.created_at, settings.LANGUAGE_CODE
+    )
+    assert _says_since(owners, every_email.created_at, "en")
+    assert not _says_since(owners, marketing.created_at, "en")
+
+    # This team's removal (``TEAM``: the platform's endpoint) at the
+    # provider.
+    with mock.patch.object(events, "endpoint_team", return_value=TEAM):
+        events.removed(
+            every_email.address_hash, timezone.now() + timedelta(seconds=1)
+        )
+
+    assert not EmailSuppression.objects.exists()
+
+
+def test_a_hold_of_unknown_team_for_every_email_taken_tells_nobody(
+    tenant, owner
+):
+    """One already for every email blocked the alerts before: an event
+    that takes it is no news."""
+    unknown_hold(suppression.Scope.ALL)
+
+    suppression.suppress(
+        alert_log(),
+        reason=suppression.Reason.HARD_BOUNCE,
+        scope=suppression.Scope.ALL,
+        **hold_now(),
+    )
+
+    assert (platform_notices(), notices()) == ([], [])

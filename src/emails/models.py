@@ -325,7 +325,7 @@ class EmailSuppression(TimeStampMixinModel):
             "store's test, which only a deletion here lifts. Empty: the team "
             "is unknown, a hold written before holds had teams. A removal at "
             "the provider by either team lifts it, and the next event about "
-            "the address whose scope covers it gives it that event's team."
+            "the address of its scope gives it that event's team."
         ),
     )
     held_since = models.DateTimeField(

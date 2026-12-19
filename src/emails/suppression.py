@@ -26,8 +26,9 @@ when the mail server refused a store's test for good is held by no provider
 holds had teams has no team (``""``: unknown): a removal at the provider by
 either team lifts it when it was written before the removal
 (``emails.events._clear``), and the next event of a team about the address
-whose scope covers it makes it that team's (:func:`hold`). Every writer of
-an address's holds takes :func:`lock`.
+of its scope makes it that team's (:func:`hold`); an event of another scope
+writes a hold of its own. Every writer of an address's holds takes
+:func:`lock`.
 """
 
 from __future__ import annotations
@@ -140,34 +141,28 @@ def suppress(
     )
 
 
-def _adopt_unknown(address_hash: str, *, team: str, scope: str) -> bool:
+def _adopt_unknown(address_hash: str, *, team: str, scope: str) -> None:
     """Make the address's hold of unknown team (``""``, written before
-    holds had teams) *team*'s hold of *scope*, when *team* has none and
-    *scope* covers it: one for every email covers both scopes, a marketing
-    one only a marketing hold. The same scope is taken first. Until an
+    holds had teams) of *scope* *team*'s hold of it, when *team* has none.
+    Only the same scope is taken: a hold for every email over an unknown
+    marketing one is a new hold of its own, dated from now, since that is
+    when the address's alerts stop, and the marketing one stays. Until an
     event takes it, a removal by either team lifts it
-    (``emails.events._clear``). Whether it widened a marketing hold to
-    every email: the address's alerts stop now, which is news."""
+    (``emails.events._clear``)."""
     if EmailSuppression.objects.filter(
         address_hash=address_hash, team=team, scope=scope
     ).exists():
-        return False
-    covered = (Scope.ALL, Scope.MARKETING) if scope == Scope.ALL else (scope,)
-    for held in covered:
-        unknown = (
-            EmailSuppression.objects.filter(
-                address_hash=address_hash, team="", scope=held
-            )
-            .order_by("pk")
-            .first()
+        return
+    unknown = (
+        EmailSuppression.objects.filter(
+            address_hash=address_hash, team="", scope=scope
         )
-        if unknown is not None:
-            widened = unknown.scope != scope
-            unknown.team = team
-            unknown.scope = scope
-            unknown.save(update_fields=["team", "scope", "updated_at"])
-            return widened
-    return False
+        .order_by("pk")
+        .first()
+    )
+    if unknown is not None:
+        unknown.team = team
+        unknown.save(update_fields=["team", "updated_at"])
 
 
 def hold(
@@ -188,15 +183,14 @@ def hold(
     hold of this scope, or, when there is one, moves it to this event when
     the event is newer (an older one, delivered late, leaves it), so the
     hold's time is always its team's latest event of the scope. When *team*
-    has no hold of this scope, a hold of unknown team whose scope this one
-    covers becomes it instead of a second row (the provider holds the
-    address for *team*, so *team*'s removal lifts it, where before either
-    team's did); a held address is not new, so it is not reported again,
-    unless a marketing hold became one for every email, which stops the
-    address's alerts now. Holds of other teams and scopes are left as they
-    are. A hold it writes for every email is reported to the store when it
-    is one of its inboxes (``inboxes.report_new_hold``), after its event's
-    time, reason and source log are saved.
+    has no hold of this scope, a hold of unknown team of the same scope
+    becomes it instead of a second row (the provider holds the address for
+    *team*, so *team*'s removal lifts it, where before either team's did); a
+    held address is not new, so it is not reported again. A hold for every
+    email over an unknown marketing one is a row of its own. Holds of other
+    teams and scopes are left as they are. A hold for every email it writes
+    is reported to the store when the address is one of its inboxes
+    (``inboxes.report_new_hold``).
     """
     if not team:
         raise ValueError("A hold is written with the team that holds it")
@@ -208,9 +202,8 @@ def hold(
                 extra={"email_log_id": source_log.pk if source_log else None},
             )
             return
-        widened = team != Team.NONE and _adopt_unknown(
-            address_hash, team=team, scope=scope
-        )
+        if team != Team.NONE:
+            _adopt_unknown(address_hash, team=team, scope=scope)
         row, created = EmailSuppression.objects.get_or_create(
             address_hash=address_hash,
             team=team,
@@ -237,5 +230,3 @@ def hold(
                     "updated_at",
                 ]
             )
-        if widened:
-            inboxes.report_new_hold(row)

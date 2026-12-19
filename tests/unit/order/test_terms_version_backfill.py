@@ -12,6 +12,7 @@ import importlib
 
 import pytest
 from django.apps import apps
+from django.db import connection
 
 from order.checkout.legal_acceptance import OrderLegalAcceptanceService
 from order.factories.order import OrderFactory
@@ -83,3 +84,25 @@ def test_an_order_with_a_pointer_keeps_it():
     Order.objects.filter(pk=order.pk).update(terms_version=_terms("el"))
 
     assert _filled(order) == _terms("el")
+
+
+def _row_version(order: Order) -> str:
+    """The row's ``ctid``: every write makes a new version of a Postgres
+    row at a new place, a NULL written over NULL included."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT ctid::text FROM {Order._meta.db_table} WHERE id = %s",
+            [order.pk],
+        )
+        return cursor.fetchone()[0]
+
+
+def test_an_order_without_rows_is_not_written():
+    """The pass leaves an order without terms rows untouched: rewriting it
+    from NULL to NULL would lock and copy every such row for nothing."""
+    order = OrderFactory(num_order_items=0)
+    before = _row_version(order)
+
+    _filled(order)
+
+    assert _row_version(order) == before

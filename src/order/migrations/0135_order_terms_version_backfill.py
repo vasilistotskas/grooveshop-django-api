@@ -19,7 +19,7 @@ staff) keeps no pointer.
 """
 
 from django.db import migrations
-from django.db.models import Case, OuterRef, Subquery, When
+from django.db.models import Case, Exists, OuterRef, Subquery, When
 
 # ``page_config.legal_documents.TERMS_SLUG``, as it was when this ran.
 TERMS_SLUG = "terms"
@@ -28,10 +28,11 @@ TERMS_SLUG = "terms"
 def fill_terms_version(apps, schema_editor) -> None:
     Order = apps.get_model("order", "Order")
     OrderLegalAcceptance = apps.get_model("order", "OrderLegalAcceptance")
+    terms_rows = OrderLegalAcceptance.objects.filter(
+        order=OuterRef("pk"), document__page__slug=TERMS_SLUG
+    )
     last_placement = (
-        OrderLegalAcceptance.objects.filter(
-            order=OuterRef("pk"), document__page__slug=TERMS_SLUG
-        )
+        terms_rows
         # Annotated, then ordered by: an outer reference resolves in an
         # annotation, not in an ``order_by`` expression of a subquery.
         .annotate(
@@ -43,9 +44,11 @@ def fill_terms_version(apps, schema_editor) -> None:
         .order_by("other_language", "-accepted_at", "-id")
         .values("document")[:1]
     )
-    Order._base_manager.filter(terms_version__isnull=True).update(
-        terms_version=Subquery(last_placement)
-    )
+    # Only the orders that have a terms row: the rest would be rewritten
+    # from NULL to NULL, a row lock and a dead tuple each for nothing.
+    Order._base_manager.filter(
+        Exists(terms_rows), terms_version__isnull=True
+    ).update(terms_version=Subquery(last_placement))
 
 
 class Migration(migrations.Migration):

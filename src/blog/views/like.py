@@ -4,7 +4,6 @@ from django.db.models import Count, Q
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from blog.models.post import BlogPost
 from core.api.views import BaseModelViewSet
 
 
@@ -17,6 +16,9 @@ class BlogLikeViewSet(BaseModelViewSet):
     def unlike(self, request, pk=None):
         return self._set_like(request.user, liked=False)
 
+    def like_changed(self, target) -> None:
+        """Run after this account's like was added to or removed from target."""
+
     @transaction.atomic
     def _set_like(self, user, *, liked: bool):
         # Conflict suppression protects the through row, but two concurrent
@@ -28,8 +30,7 @@ class BlogLikeViewSet(BaseModelViewSet):
                 target.likes.add(user)
             else:
                 target.likes.remove(user)
-            if isinstance(target, BlogPost):
-                target.save()
+            self.like_changed(target)
 
         # Count and membership must describe the same database snapshot.
         state = target.likes.aggregate(

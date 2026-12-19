@@ -242,6 +242,11 @@ class BlogPostViewSet(BlogLikeViewSet):
     ordering_fields = list(BLOG_POST_ORDERING.fields)
     ordering = list(BLOG_POST_ORDERING.default)
 
+    def like_changed(self, target) -> None:
+        # The save moves updated_at, reindexes the post's translations and
+        # invalidates the blog cache, as the toggle does.
+        target.save()
+
     def get_permissions(self):
         if self.action in (
             "create",

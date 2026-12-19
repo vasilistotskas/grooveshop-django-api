@@ -47,8 +47,12 @@ from shipping.carriers.flat_rate import FlatRateCarrier
 from shipping.models import ShippingProvider
 from tenant import legal_identity
 from tenant.enum import AIProvider
-from tenant.features import effective_features
+from tenant.features import agent_commerce_on
 from tenant.membership import bound_tenant
+from tenant.permissions import (
+    IsAgentCommerceEnabled,
+    IsAgentCommerceRuntimeEnabled,
+)
 
 # Lazy: the payment providers import the order models, which import this
 # app's models, which import this module.
@@ -341,19 +345,16 @@ TENANT_FIELDS: tuple[str, ...] = tuple(
         for fields, _entry in table
         for field in fields
     )
-) + ("ai_provider",)
+) + ("ai_provider", IsAgentCommerceEnabled.feature_flag)
 
-#: The store settings the generated blocks read, besides the chat
-#: assistant's switches (``CHAT_FEATURE``).
+#: The store settings the generated blocks read.
 SETTING_KEYS: tuple[str, ...] = (
     *legal_identity.SELLER_SETTING_KEYS.values(),
     legal_identity.IN_LIQUIDATION_KEY,
     DPO_SETTING,
     "MYDATA_ENABLED",
+    IsAgentCommerceRuntimeEnabled.setting_key,
 )
-
-#: The feature whose state decides whether the AI provider is a recipient.
-CHAT_FEATURE = "chat_widget"
 
 
 def _filled(tenant: object, fields: tuple[str, ...]) -> bool:
@@ -425,8 +426,10 @@ def recipients(tenant: object) -> list[Recipient]:
         for fields, recipient in ADVERTISING_RECIPIENTS
         if _filled(tenant, fields)
     ]
+    # The shopping chat (``/chat``) answers while agent commerce is on,
+    # whether or not the store shows its widget.
     ai_provider = getattr(tenant, "ai_provider", "")
-    if ai_provider and effective_features(tenant)[CHAT_FEATURE]:
+    if ai_provider and agent_commerce_on(tenant):
         provider = AIProvider(ai_provider)
         found.append(
             Recipient(

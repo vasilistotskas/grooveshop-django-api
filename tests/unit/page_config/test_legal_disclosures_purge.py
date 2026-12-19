@@ -17,7 +17,11 @@ from extra_settings.models import Setting
 from page_config.cache_surfaces import SURFACES
 from page_config.models import ContentPage
 from page_config.tasks import purge_legal_disclosures
-from tests.utils.staff import store_tenant
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_tenant,
+    unbind_store_tenant,
+)
 from tests.utils.store_settings import switch_store_settings
 
 pytestmark = pytest.mark.django_db
@@ -50,10 +54,16 @@ def test_a_setting_the_pages_state_purges_them(name):
     assert stale.call_args_list == [call(ContentPage)]
 
 
-@pytest.mark.usefixtures("in_a_store")
-def test_the_chat_assistants_switch_purges_them():
-    with patch(STALE) as stale:
-        switch_store_settings(CHAT_WIDGET_ENABLED=True)
+def test_the_agent_commerce_switch_purges_them():
+    """The switch the gateway's shopping chat answers on decides whether
+    the store's AI provider is a recipient. Its save also moves the
+    store's resolve cache, which reads the store's row."""
+    previous = bind_store_tenant(store_tenant("shop_one"))
+    try:
+        with patch(STALE) as stale:
+            switch_store_settings(AGENT_COMMERCE_ENABLED=False)
+    finally:
+        unbind_store_tenant(previous)
 
     assert stale.call_args_list == [call(ContentPage)]
 

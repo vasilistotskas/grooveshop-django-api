@@ -16,7 +16,11 @@ from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from shipping.models import ShippingProvider
 from tenant.enum import AIFeature, SuspendedReason
-from tenant.features import effective_features, effective_preferences
+from tenant.features import (
+    agent_commerce_on,
+    effective_features,
+    effective_preferences,
+)
 from tenant.models import Tenant, TenantDomain
 
 
@@ -272,10 +276,8 @@ class TenantConfigSerializer(serializers.Serializer):
         # production until this guard existed.
         if obj.schema_name == tenant_utils.get_public_schema_name():
             return False
-        if not obj.agent_commerce_enabled:
-            return False
         with tenant_utils.schema_context(obj.schema_name):
-            return bool(store_settings.store_setting("AGENT_COMMERCE_ENABLED"))
+            return agent_commerce_on(obj)
 
     def get_product_feeds_enabled(self, obj) -> bool:
         # Subordinate to the agent-commerce gate.

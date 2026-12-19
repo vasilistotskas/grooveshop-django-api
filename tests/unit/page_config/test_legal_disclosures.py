@@ -138,20 +138,38 @@ class TestRecipients:
         ]
 
     @override_settings(EMAIL_TRANSPORT="smtp")
-    def test_the_ai_provider_only_while_the_chat_assistant_is_on(self, store):
+    @pytest.mark.parametrize("widget", [True, False], ids=["shown", "hidden"])
+    def test_the_ai_provider_while_agent_commerce_is_on(self, store, widget):
+        """The shopping chat answers at ``/chat`` whether or not the store
+        shows its widget."""
         store.ai_provider = AIProvider.MISTRAL
         store.agent_commerce_enabled = True
         switch_store_settings(
-            AGENT_COMMERCE_ENABLED=True, CHAT_WIDGET_ENABLED=False
+            AGENT_COMMERCE_ENABLED=True, CHAT_WIDGET_ENABLED=widget
         )
-        assert _names(recipients(store)) == PLATFORM
 
-        switch_store_settings(CHAT_WIDGET_ENABLED=True)
         found = recipients(store)
 
         assert _names(found) == [*PLATFORM, "Mistral AI"]
         with translation.override("en"):
             assert str(found[-1].outside_eu) == "No"
+
+    @override_settings(EMAIL_TRANSPORT="smtp")
+    @pytest.mark.parametrize(
+        ("plan", "switch"),
+        [(False, True), (True, False)],
+        ids=["plan-off", "switched-off"],
+    )
+    def test_no_ai_provider_while_agent_commerce_is_off(
+        self, store, plan, switch
+    ):
+        store.ai_provider = AIProvider.MISTRAL
+        store.agent_commerce_enabled = plan
+        switch_store_settings(
+            AGENT_COMMERCE_ENABLED=switch, CHAT_WIDGET_ENABLED=True
+        )
+
+        assert _names(recipients(store)) == PLATFORM
 
 
 class TestExpandGeneratedBlocks:
